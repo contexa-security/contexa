@@ -34,7 +34,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 @Slf4j
 @Configuration
 @ConditionalOnClass(RedisTemplate.class)
-@AutoConfigureAfter(RedisAutoConfiguration.class)
+//@AutoConfigureAfter(RedisAutoConfiguration.class)
 public class UnifiedRedisConfiguration {
 
     // SOAR 승인 요청 알림 채널 이름
