@@ -1,14 +1,19 @@
 package io.contexa.contexaidentity.security.core.adapter.auth;
 
-import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
-import io.contexa.contexaidentity.security.core.dsl.common.SafeHttpFormLoginCustomizer;
+import io.contexa.contexaidentity.security.core.dsl.configurer.impl.FormAuthenticationConfigurer;
 import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexaidentity.security.enums.AuthType;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.FormLoginConfigurer;
+import org.springframework.stereotype.Component;
 
-public final class FormAuthenticationAdapter extends AbstractAuthenticationAdapter<FormOptions> {
+/**
+ * 단일 Form 인증 어댑터 (MFA 없음)
+ */
+@Component
+public final class FormAuthenticationAdapter extends BaseFormAuthenticationAdapter<FormLoginConfigurer<HttpSecurity>> {
 
     @Override
     public String getId() {
@@ -16,41 +21,29 @@ public final class FormAuthenticationAdapter extends AbstractAuthenticationAdapt
     }
 
     @Override
-    public int getOrder() {
-        return 100;
+    protected FormLoginConfigurer<HttpSecurity> createConfigurer() {
+        return new FormLoginConfigurer<>();
     }
 
     @Override
-    protected void configureHttpSecurity(HttpSecurity http, FormOptions opts,
-                                         AuthenticationFlowConfig currentFlow,
-                                         PlatformAuthenticationSuccessHandler successHandler,
-                                         PlatformAuthenticationFailureHandler failureHandler) throws Exception {
-        http.formLogin(form -> {
-            form
-                    .loginProcessingUrl(opts.getLoginProcessingUrl())
-                    .usernameParameter(opts.getUsernameParameter())
-                    .passwordParameter(opts.getPasswordParameter())
-                    .failureUrl(opts.getFailureUrl())
-                    .permitAll(opts.isPermitAll())
-                    .successHandler(successHandler)
-                    .failureHandler(failureHandler);
+    protected void configureFormAuthentication(FormLoginConfigurer<HttpSecurity> configurer,
+                                               FormOptions opts,
+                                               PlatformAuthenticationSuccessHandler successHandler,
+                                               PlatformAuthenticationFailureHandler failureHandler) {
+        configurer
+                .loginProcessingUrl(opts.getLoginProcessingUrl())
+                .usernameParameter(opts.getUsernameParameter())
+                .passwordParameter(opts.getPasswordParameter())
+                .loginPage(opts.getLoginPage())
+                .failureUrl(opts.getFailureUrl())
+                .successHandler(successHandler)
+                .failureHandler(failureHandler)
+                .permitAll(opts.isPermitAll());
+    }
 
-            if (opts.getLoginPage() != null) {
-                form.loginPage(opts.getLoginPage());
-            }
-
-            if (opts.getSecurityContextRepository() != null) {
-                form.securityContextRepository(opts.getSecurityContextRepository());
-            }
-
-            SafeHttpFormLoginCustomizer rawLogin = opts.getRawFormLoginCustomizer();
-            if (rawLogin != null) {
-                try {
-                    rawLogin.customize(form);
-                } catch (Exception e) {
-                    throw new RuntimeException("Error customizing raw form login for " + getId(), e);
-                }
-            }
-        });
+    @Override
+    protected void configureSecurityContext(FormLoginConfigurer<HttpSecurity> configurer,
+                                            FormOptions opts) {
+        configurer.securityContextRepository(opts.getSecurityContextRepository());
     }
 }
