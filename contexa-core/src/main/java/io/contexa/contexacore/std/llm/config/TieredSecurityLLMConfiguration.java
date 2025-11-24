@@ -1,7 +1,6 @@
 package io.contexa.contexacore.std.llm.config;
 
 import io.contexa.contexacore.config.TieredLLMProperties;
-import io.contexa.contexacore.std.advisor.config.AdvisorConfiguration;
 import io.contexa.contexacore.std.llm.core.LLMOperations;
 import io.contexa.contexacore.std.llm.core.UnifiedLLMOrchestrator;
 import io.contexa.contexacore.std.llm.handler.DefaultStreamingHandler;
@@ -57,9 +56,6 @@ import java.util.Map;
 @Configuration
 @RequiredArgsConstructor
 @AutoConfigureBefore(ChatClientAutoConfiguration.class)
-@Import({
-    AdvisorConfiguration.class
-})
 public class TieredSecurityLLMConfiguration {
 
     // 설정 파일에서 우선순위 읽기 (LlmConfig 기능 통합)
