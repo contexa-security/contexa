@@ -1,4 +1,4 @@
-package io.contexa.contexaidentity.security.properties;
+package io.contexa.contexacommon.properties;
 
 import lombok.Data;
 
@@ -11,4 +11,3 @@ public class OAuth2TokenSettings {
     private String tokenEndpoint = "/oauth2/token";
     private String scope = "read";
 }
-

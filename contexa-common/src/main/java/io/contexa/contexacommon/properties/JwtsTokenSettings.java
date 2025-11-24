@@ -1,4 +1,4 @@
-package io.contexa.contexaidentity.security.properties;
+package io.contexa.contexacommon.properties;
 
 import lombok.Data;
 
@@ -9,4 +9,3 @@ public class JwtsTokenSettings {
     private String logoutUri = "/api/auth/logout";
     private String refreshUri = "/api/auth/refresh";
 }
-

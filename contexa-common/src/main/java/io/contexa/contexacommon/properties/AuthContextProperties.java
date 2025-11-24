@@ -1,6 +1,6 @@
-package io.contexa.contexaidentity.security.properties;
+package io.contexa.contexacommon.properties;
 
-import io.contexa.contexaidentity.security.enums.*;
+import io.contexa.contexacommon.enums.*;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
@@ -79,5 +79,3 @@ public class AuthContextProperties {
     private String scopesClaim = "scopes";
 
 }
-
-

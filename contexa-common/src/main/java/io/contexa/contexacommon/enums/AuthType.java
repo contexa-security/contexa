@@ -1,4 +1,4 @@
-package io.contexa.contexaidentity.security.enums;
+package io.contexa.contexacommon.enums;
 
 /**
  * 인증 팩터 타입

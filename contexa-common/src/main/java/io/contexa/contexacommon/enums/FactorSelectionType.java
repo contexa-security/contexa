@@ -1,4 +1,4 @@
-package io.contexa.contexaidentity.security.enums;
+package io.contexa.contexacommon.enums;
 
 /**
  * 토큰 저장소 타입을 정의하는 Enum

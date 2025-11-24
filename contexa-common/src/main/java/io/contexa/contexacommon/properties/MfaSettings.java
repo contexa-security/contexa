@@ -1,4 +1,4 @@
-package io.contexa.contexaidentity.security.properties;
+package io.contexa.contexacommon.properties;
 
 import lombok.Getter;
 import lombok.Setter;

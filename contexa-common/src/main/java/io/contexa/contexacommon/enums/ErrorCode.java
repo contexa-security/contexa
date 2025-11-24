@@ -1,4 +1,4 @@
-package io.contexa.contexaidentity.security.enums;
+package io.contexa.contexacommon.enums;
 
 public enum ErrorCode {
 
@@ -24,4 +24,3 @@ public enum ErrorCode {
         return message;
     }
 }
-
