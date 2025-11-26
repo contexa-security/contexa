@@ -1,8 +1,4 @@
 spring:
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.actuate.autoconfigure.tracing.otlp.OtlpAutoConfiguration
-
   datasource:
     url: jdbc:postgresql://localhost:5432/identity
     username: admin
