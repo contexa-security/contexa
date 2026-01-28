@@ -1250,6 +1250,57 @@
     }
 
     // ===========================
+    // Module 5: Global Fetch Interceptor
+    // ===========================
+
+    /**
+     * MFA Challenge automatic handling via global fetch wrapping
+     *
+     * When SDK is loaded, it automatically wraps window.fetch to detect
+     * MFA_CHALLENGE_REQUIRED responses and redirect to MFA page.
+     *
+     * This allows users to use fetch() normally without additional code,
+     * and MFA challenges are handled automatically.
+     */
+    (function installGlobalFetchInterceptor() {
+        const originalFetch = window.fetch;
+
+        window.fetch = async function(...args) {
+            const response = await originalFetch.apply(this, args);
+
+            // Detect 401 response
+            if (response.status === 401) {
+                try {
+                    // Clone response to read body (original can only be read once)
+                    const clonedResponse = response.clone();
+                    const data = await clonedResponse.json();
+
+                    // Check for MFA_CHALLENGE_REQUIRED response
+                    if (data.error === 'MFA_CHALLENGE_REQUIRED' && data.mfaUrl) {
+                        ContexaMFAUtils.log(
+                            `MFA Challenge detected, redirecting to: ${data.mfaUrl}`,
+                            'info',
+                            data
+                        );
+
+                        // Auto redirect to MFA page
+                        window.location.href = data.mfaUrl;
+
+                        // Wait during redirect (keep Promise until page navigation)
+                        return new Promise(() => {});
+                    }
+                } catch (e) {
+                    // Ignore if JSON parsing fails (normal 401 response)
+                }
+            }
+
+            return response;
+        };
+
+        ContexaMFAUtils.log('Global fetch interceptor installed for MFA Challenge handling', 'debug');
+    })();
+
+    // ===========================
     // Public API Export
     // ===========================
 
