@@ -1,6 +1,3 @@
-// 라이브러리 JAR로 전환 (Library JAR conversion)
-// Starter 패턴에 부합하도록 bootJar 비활성화 (Disable bootJar for Starter pattern)
-// 독립 실행은 examples 모듈에서 제공 (Standalone execution provided by examples module)
 bootJar.enabled = false
 jar.enabled = true
 
