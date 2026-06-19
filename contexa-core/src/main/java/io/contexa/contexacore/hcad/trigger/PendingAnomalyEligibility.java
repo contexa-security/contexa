@@ -18,6 +18,10 @@ package io.contexa.contexacore.hcad.trigger;
 public record PendingAnomalyEligibility(
         String userId,
         String contextBindingHash,
+        String actorSessionKey,
         String baseKey
 ) {
+    public PendingAnomalyEligibility(String userId, String contextBindingHash, String baseKey) {
+        this(userId, contextBindingHash, baseKey, baseKey);
+    }
 }
