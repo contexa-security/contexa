@@ -19,6 +19,10 @@ public class SecurityIntentUserSectionBuilder implements SecurityPromptSectionBu
 
     @Override
     public String build(SecurityDecisionPromptSections template, SecurityPromptBuildContext context) {
-        return template.buildIntentSignalContextSection(context.getCanonicalSecurityContext());
+        String intentSection = template.buildIntentSignalContextSection(context.getCanonicalSecurityContext());
+        if (intentSection == null || intentSection.isBlank()) {
+            return intentSection;
+        }
+        return intentSection + System.lineSeparator() + SecurityDecisionContractSectionBuilder.runtimeReasoningGate();
     }
 }
