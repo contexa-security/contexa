@@ -57,6 +57,8 @@ import io.contexa.contexacore.autonomous.event.listener.ZeroTrustEventListener;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.execution.DelegatedExecutionFingerprintService;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustChallengeFlowStarter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustEnforcementExceptionResolver;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustExceptionHandler;
 import io.contexa.contexacore.autonomous.handler.handler.AuditingHandler;
@@ -1050,10 +1052,33 @@ public class CoreAutonomousAutoConfiguration {
     @ConditionalOnMissingBean
     public ZeroTrustExceptionHandler zeroTrustExceptionHandler(
             ObjectProvider<ZeroTrustChallengeFlowStarter> challengeFlowStarters) {
-        return new ZeroTrustExceptionHandler((request, response) -> {
-            ZeroTrustChallengeFlowStarter starter = challengeFlowStarters.getIfUnique();
+        return new ZeroTrustExceptionHandler(new LookedUpChallengeFlowStarter(challengeFlowStarters));
+    }
+
+    /**
+     * The identity module's starter, looked up when an answer is written so the bean order does not matter. Both of its
+     * answers go to it: the step-up flow of a person, and the confirmation an agent's accountable person is asked for
+     * (F-6: a starter that only started the flow left every agent with the plain CHALLENGE answer of a person).
+     */
+    static final class LookedUpChallengeFlowStarter implements ZeroTrustChallengeFlowStarter {
+
+        private final ObjectProvider<ZeroTrustChallengeFlowStarter> starters;
+
+        LookedUpChallengeFlowStarter(ObjectProvider<ZeroTrustChallengeFlowStarter> starters) {
+            this.starters = starters;
+        }
+
+        @Override
+        public Optional<String> start(HttpServletRequest request, HttpServletResponse response) {
+            ZeroTrustChallengeFlowStarter starter = starters.getIfUnique();
             return starter == null ? Optional.empty() : starter.start(request, response);
-        });
+        }
+
+        @Override
+        public boolean answerAgentChallenge(HttpServletRequest request, HttpServletResponse response) {
+            ZeroTrustChallengeFlowStarter starter = starters.getIfUnique();
+            return starter != null && starter.answerAgentChallenge(request, response);
+        }
     }
 
     /**
