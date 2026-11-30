@@ -36,6 +36,13 @@ class InMemorySecurityContextDataStoreContractTest extends AbstractSecurityConte
     }
 
     @Override
+    protected SecurityContextDataStore createStoreWithChallengeValidity(Duration validity) {
+        InMemorySecurityContextDataStore store = (InMemorySecurityContextDataStore) createStore();
+        store.setChallengeValidity(validity);
+        return store;
+    }
+
+    @Override
     protected SecurityContextDataStore createStoreWithLoginFailureRetention(Duration retention) {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         store.setLoginFailureRetention(retention);

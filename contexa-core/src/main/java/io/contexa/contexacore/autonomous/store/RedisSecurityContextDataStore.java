@@ -20,6 +20,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.store.ApplicationNamespace;
 import io.contexa.contexacommon.store.StoreFailures;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionPrecedence;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustRedisKeys;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.util.ErrorLogThrottle;
@@ -54,6 +55,13 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private final RedisTemplate<String, Object> redisTemplate;
     private volatile DefaultRedisScript<Long> verifyStoppedRequestsScript =
             verifyStoppedRequestsScript(ZeroTrustAction.ALLOW.getDefaultTtl());
+    /**
+     * A request a filter stopped waits for the step-up while the challenge that stopped it is in force (N-LRN-3), as
+     * long as an installation lets a CHALLENGE last (K-1).
+     */
+    private volatile Duration stoppedRequestTtl = ZeroTrustAction.CHALLENGE.getDefaultTtl();
+    private volatile DefaultRedisScript<Long> holdStoppedRequestScript =
+            holdStoppedRequestScript(ZeroTrustAction.CHALLENGE.getDefaultTtl());
 
     private static final int MAX_SESSION_ACTIONS = 100;
     private static final int MAX_PREVIOUS_SESSION_IDS = 20;
@@ -67,8 +75,6 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     /** The record of a stopped request is stored moments after its decision; a day covers a delayed store (W5-4). */
     private static final Duration VERIFICATION_OUTCOME_TTL = Duration.ofDays(1);
     private static final Duration PROMOTION_LEARNING_TTL = Duration.ofDays(30);
-    /** A request a filter stopped waits for the step-up while the challenge that stopped it is in force (N-LRN-3). */
-    private static final Duration STOPPED_REQUEST_TTL = ZeroTrustAction.CHALLENGE.getDefaultTtl();
     /** A verified stopped request is sent again under the ALLOW the step-up writes (N-LRN-3). */
     private static final int MAX_STOPPED_REQUESTS = 20;
     /** The member that marks a user's stopped requests verified; a request member is serialized text (N-LRN-3). */
@@ -119,18 +125,20 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
      * Keeps a request a filter stopped under the user's challenge (N-LRN-3): a stop after a verification keeps the
      * stopped requests anew, the first stop sets how long they are kept, and only the first distinct ones are kept.
      */
-    private static final DefaultRedisScript<Long> HOLD_STOPPED_REQUEST_SCRIPT = new DefaultRedisScript<>(
-            "if redis.call('sismember', KEYS[1], '" + STOPPED_REQUESTS_VERIFIED + "') == 1 then "
-                    + "redis.call('del', KEYS[1]) end "
-                    + "local size = redis.call('scard', KEYS[1]) "
-                    + "if size == 0 then "
-                    + "redis.call('sadd', KEYS[1], ARGV[1]) "
-                    + "redis.call('pexpire', KEYS[1], " + STOPPED_REQUEST_TTL.toMillis() + ") "
-                    + "elseif size < " + MAX_STOPPED_REQUESTS + " then "
-                    + "redis.call('sadd', KEYS[1], ARGV[1]) "
-                    + "end "
-                    + "return 1",
-            Long.class);
+    private static DefaultRedisScript<Long> holdStoppedRequestScript(Duration stoppedRequestTtl) {
+        return new DefaultRedisScript<>(
+                "if redis.call('sismember', KEYS[1], '" + STOPPED_REQUESTS_VERIFIED + "') == 1 then "
+                        + "redis.call('del', KEYS[1]) end "
+                        + "local size = redis.call('scard', KEYS[1]) "
+                        + "if size == 0 then "
+                        + "redis.call('sadd', KEYS[1], ARGV[1]) "
+                        + "redis.call('pexpire', KEYS[1], " + stoppedRequestTtl.toMillis() + ") "
+                        + "elseif size < " + MAX_STOPPED_REQUESTS + " then "
+                        + "redis.call('sadd', KEYS[1], ARGV[1]) "
+                        + "end "
+                        + "return 1",
+                Long.class);
+    }
     /**
      * Marks the user's stopped requests verified while the ALLOW the step-up writes is in force, leaving out ARGV[1]
      * when given (N-LRN-3); requests already verified stay as they are.
@@ -1060,7 +1068,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             return;
         }
         try {
-            redisTemplate.execute(HOLD_STOPPED_REQUEST_SCRIPT, List.of(ZeroTrustRedisKeys.stoppedRequests(userId)),
+            redisTemplate.execute(holdStoppedRequestScript, List.of(ZeroTrustRedisKeys.stoppedRequests(userId)),
                     requestSignature);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to keep a request a filter stopped: userId={}", userId, e);
@@ -1383,6 +1391,17 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     /** Q-28: a verified stopped request is sent again under the ALLOW the step-up writes, so it lasts as long. */
     public void setAllowValidity(Duration allowValidity) {
         this.verifyStoppedRequestsScript = verifyStoppedRequestsScript(ZeroTrustAction.allowValidity(allowValidity));
+    }
+
+    /** K-1: a stopped request waits as long as the CHALLENGE that stopped it lasts. */
+    public void setChallengeValidity(Duration challengeValidity) {
+        Duration ttl = ZeroTrustActionPrecedence.validity(challengeValidity, ZeroTrustAction.CHALLENGE.getDefaultTtl());
+        this.stoppedRequestTtl = ttl;
+        this.holdStoppedRequestScript = holdStoppedRequestScript(ttl);
+    }
+
+    public Duration stoppedRequestTtl() {
+        return stoppedRequestTtl;
     }
 
     public void setLoginFailureRetention(Duration retention) {

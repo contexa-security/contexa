@@ -98,11 +98,6 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         static StoredAction of(ZeroTrustAction action, Map<Object, Object> analysis) {
             return new StoredAction(action, action == ZeroTrustAction.CHALLENGE && analysis.containsKey(TECHNICAL_CHALLENGE));
         }
-
-        /** How long what was read stands while Redis does not answer: as long as it lasts by itself. */
-        Duration ttl() {
-            return technical ? TECHNICAL_CHALLENGE_TTL : action.getDefaultTtl();
-        }
     }
 
     /**
@@ -240,6 +235,48 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         this.allowValidity = ZeroTrustActionPrecedence.allowValidity(allowValidity);
     }
 
+    private volatile Duration challengeValidity = ZeroTrustAction.CHALLENGE.getDefaultTtl();
+    private volatile Duration escalateValidity = ZeroTrustAction.ESCALATE.getDefaultTtl();
+    private volatile Duration technicalChallengeValidity = TECHNICAL_CHALLENGE_TTL;
+
+    /** K-1: how long a CHALLENGE restricts the user, the CHALLENGE held for other sessions included. */
+    public void setChallengeValidity(Duration challengeValidity) {
+        this.challengeValidity = ZeroTrustActionPrecedence.challengeValidity(challengeValidity);
+    }
+
+    public Duration challengeValidity() {
+        return challengeValidity;
+    }
+
+    /** K-1: how long an ESCALATE stays stored. */
+    public void setEscalateValidity(Duration escalateValidity) {
+        this.escalateValidity = ZeroTrustActionPrecedence.escalateValidity(escalateValidity);
+    }
+
+    public Duration escalateValidity() {
+        return escalateValidity;
+    }
+
+    /** K-1: how long a CHALLENGE no model decided stays in force (Q-5). */
+    public void setTechnicalChallengeValidity(Duration technicalChallengeValidity) {
+        this.technicalChallengeValidity =
+                ZeroTrustActionPrecedence.technicalChallengeValidity(technicalChallengeValidity);
+    }
+
+    public Duration technicalChallengeValidity() {
+        return technicalChallengeValidity;
+    }
+
+    private Duration ttlOf(ZeroTrustAction action, Map<String, Object> fields) {
+        return ZeroTrustActionPrecedence.ttlOf(action, fields, allowValidity, challengeValidity, escalateValidity,
+                technicalChallengeValidity);
+    }
+
+    /** How long what was read stands while Redis does not answer: as long as it lasts by itself. */
+    private Duration heldWhileUnreadable(StoredAction stored) {
+        return stored.technical() ? technicalChallengeValidity : ttlOf(stored.action(), null);
+    }
+
     /**
      * D-1 (PR-84): the restrictions this server read last. A read that fails used to answer PENDING_ANALYSIS, which every
      * reader lets through, so a Redis outage lifted every BLOCK and CHALLENGE. Each read refreshes this, so a restriction
@@ -285,7 +322,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     private ZeroTrustAction read(String userId, StoredAction stored) {
         ZeroTrustAction action = stored.action();
         if (action.isAccessRestricted()) {
-            restrictionsRead.put(ZeroTrustUserKey.of(userId), Restriction.of(action, stored.ttl(), null));
+            restrictionsRead.put(ZeroTrustUserKey.of(userId), Restriction.of(action, heldWhileUnreadable(stored), null));
         } else {
             restrictionsRead.invalidate(ZeroTrustUserKey.of(userId));
         }
@@ -451,7 +488,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         // The hold outlives an outage as a restriction does: the sessions that did not answer stay stopped. It has the
         // time of the CHALLENGE it was made from, a short one when no model decided it, and stands no longer than that.
         Long left = stringRedisTemplate.getExpire(ZeroTrustRedisKeys.autonomousChallengeHold(userId), TimeUnit.MILLISECONDS);
-        Duration ttl = left != null && left > 0 ? Duration.ofMillis(left) : ZeroTrustAction.CHALLENGE.getDefaultTtl();
+        Duration ttl = left != null && left > 0 ? Duration.ofMillis(left) : challengeValidity;
         restrictionsRead.put(ZeroTrustUserKey.of(userId),
                 Restriction.of(ZeroTrustAction.CHALLENGE, ttl, answered ? contextBindingHash : null));
         return answered ? action : ZeroTrustAction.CHALLENGE;
@@ -476,7 +513,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                         utf8(HOLD_SINCE_FIELD),
                         utf8(decidedAt != null ? decidedAt.toString() : Instant.now().toString()),
                         utf8(contextBindingHash != null ? contextBindingHash : ""),
-                        utf8(Long.toString(ZeroTrustAction.CHALLENGE.getDefaultTtl().toMillis()))});
+                        utf8(Long.toString(challengeValidity.toMillis()))});
     }
 
     @Override
@@ -767,7 +804,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                 fields.putAll(additionalFields);
             }
 
-            Duration ttl = ZeroTrustActionPrecedence.ttlOf(action, additionalFields, allowValidity);
+            Duration ttl = ttlOf(action, additionalFields);
             replaceAnalysisAtomically(analysisKey, fields, ttl);
 
             String lastActionKey = ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId);
@@ -891,7 +928,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             fields.put("action", newAction.name());
             fields.put("updatedAt", Instant.now().toString());
 
-            Duration ttl = ZeroTrustActionPrecedence.ttlOf(newAction, null, allowValidity);
+            Duration ttl = ttlOf(newAction, null);
             replaceAnalysisAtomically(analysisKey, fields, ttl);
 
             String lastActionKey = ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId);
@@ -926,7 +963,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                 fields.put("contextBindingHash", contextBindingHash);
             }
 
-            Duration ttl = ZeroTrustActionPrecedence.ttlOf(newAction, null, allowValidity);
+            Duration ttl = ttlOf(newAction, null);
             replaceAnalysisAtomically(analysisKey, fields, ttl);
 
             String lastActionKey = ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId);
@@ -1230,7 +1267,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             fields.put("action", newAction.name());
             fields.put("updatedAt", Instant.now().toString());
 
-            Duration ttl = ZeroTrustActionPrecedence.ttlOf(newAction, null, allowValidity);
+            Duration ttl = ttlOf(newAction, null);
             redisTemplate.execute(new SessionCallback<List<Object>>() {
                 @Override
                 public List<Object> execute(RedisOperations operations) throws DataAccessException {
@@ -1523,7 +1560,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             args.add(serialize(hashValueSerializer, known.name()));
         }
 
-        Duration ttl = ZeroTrustActionPrecedence.ttlOf(action, additionalFields, allowValidity);
+        Duration ttl = ttlOf(action, additionalFields);
         args.add(utf8(Long.toString(ttl != null ? ttl.toMillis() : 0L)));
         args.add(utf8(action.name()));
         args.add(utf8(Long.toString(LAST_VERIFIED_ACTION_TTL.toMillis())));

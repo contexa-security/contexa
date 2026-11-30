@@ -74,6 +74,13 @@ class RedisSecurityContextDataStoreContractTest extends AbstractSecurityContextD
     }
 
     @Override
+    protected SecurityContextDataStore createStoreWithChallengeValidity(Duration validity) {
+        RedisSecurityContextDataStore store = new RedisSecurityContextDataStore(redisTemplate);
+        store.setChallengeValidity(validity);
+        return store;
+    }
+
+    @Override
     protected SecurityContextDataStore createStoreWithLoginFailureRetention(Duration retention) {
         RedisSecurityContextDataStore store = new RedisSecurityContextDataStore(redisTemplate);
         store.setLoginFailureRetention(retention);

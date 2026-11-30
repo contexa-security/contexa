@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
 import io.contexa.contexacore.autonomous.execution.ObjectiveResourceCompatibilityCatalog;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import jakarta.annotation.PostConstruct;
 import lombok.AccessLevel;
 import lombok.Data;
@@ -65,6 +66,25 @@ public class SecurityZeroTrustProperties {
      * every time. Production belongs between 10 and 20 minutes; a test lowers it to watch decisions follow each other.
      */
     private Duration allowValidity = ZeroTrustAction.ALLOW.getDefaultTtl();
+
+    /**
+     * K-1: how long a CHALLENGE restricts the user unless the step-up, an administrator or a stricter decision ends it
+     * first. Production keeps 30 minutes; a test lowers it with allow-validity to run decisions faster. A time that is
+     * not positive reads as the default.
+     */
+    private Duration challengeValidity = ZeroTrustAction.CHALLENGE.getDefaultTtl();
+
+    /**
+     * K-1: how long an ESCALATE stays stored before it ends. Production keeps 5 minutes; a time that is not positive
+     * reads as the default.
+     */
+    private Duration escalateValidity = ZeroTrustAction.ESCALATE.getDefaultTtl();
+
+    /**
+     * K-1: how long a CHALLENGE no model decided (the analysis failed, Q-5) stays in force before the next decision.
+     * Production keeps 60 seconds; a time that is not positive reads as the default.
+     */
+    private Duration technicalChallengeValidity = ZeroTrustActionRepository.TECHNICAL_CHALLENGE_TTL;
 
     public enum EnforcementMode {
         DISABLED,

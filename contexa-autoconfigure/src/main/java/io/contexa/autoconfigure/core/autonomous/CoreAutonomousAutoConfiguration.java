@@ -1098,7 +1098,12 @@ public class CoreAutonomousAutoConfiguration {
             // the application's template only when Contexa's own is missing (a lazy host's template is not made for nothing)
             ZeroTrustActionRedisRepository repository = new ZeroTrustActionRedisRepository(redisTemplate,
                     contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
-            securityZeroTrustProperties.ifAvailable(properties -> repository.setAllowValidity(properties.getAllowValidity()));
+            securityZeroTrustProperties.ifAvailable(properties -> {
+                repository.setAllowValidity(properties.getAllowValidity());
+                repository.setChallengeValidity(properties.getChallengeValidity());
+                repository.setEscalateValidity(properties.getEscalateValidity());
+                repository.setTechnicalChallengeValidity(properties.getTechnicalChallengeValidity());
+            });
             // Resolved at the read: the recorder needs this repository.
             repository.setBlockRecord(userId -> {
                 IBlockedUserRecorder recorder = blockedUserRecorder.getIfUnique();
@@ -1130,7 +1135,10 @@ public class CoreAutonomousAutoConfiguration {
                 ObjectProvider<SecurityPlaneProperties> securityPlaneProperties,
                 ObjectProvider<SecurityZeroTrustProperties> securityZeroTrustProperties) {
             RedisSecurityContextDataStore store = new RedisSecurityContextDataStore(redisTemplate);
-            securityZeroTrustProperties.ifAvailable(zeroTrust -> store.setAllowValidity(zeroTrust.getAllowValidity()));
+            securityZeroTrustProperties.ifAvailable(zeroTrust -> {
+                store.setAllowValidity(zeroTrust.getAllowValidity());
+                store.setChallengeValidity(zeroTrust.getChallengeValidity());
+            });
             SecurityPlaneProperties properties = securityPlaneProperties.getIfAvailable();
             if (properties != null) {
                 store.setLoginFailureRetention(Duration.ofMinutes(
@@ -1161,6 +1169,9 @@ public class CoreAutonomousAutoConfiguration {
                           ? properties.getStandalone().getMaxDecisionUsers() : 0);
           if (properties != null) {
               repository.setAllowValidity(properties.getAllowValidity());
+              repository.setChallengeValidity(properties.getChallengeValidity());
+              repository.setEscalateValidity(properties.getEscalateValidity());
+              repository.setTechnicalChallengeValidity(properties.getTechnicalChallengeValidity());
           }
           return repository;
       }
@@ -1215,6 +1226,7 @@ public class CoreAutonomousAutoConfiguration {
         SecurityZeroTrustProperties zeroTrustProperties = securityZeroTrustProperties.getIfAvailable();
         if (zeroTrustProperties != null) {
             store.setAllowValidity(zeroTrustProperties.getAllowValidity());
+            store.setChallengeValidity(zeroTrustProperties.getChallengeValidity());
         }
         if (zeroTrustProperties != null && zeroTrustProperties.getStandalone() != null) {
             store.setHeldLearningBudgetBytes(zeroTrustProperties.getStandalone().getMaxHeldLearningBytes());

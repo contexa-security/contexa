@@ -119,6 +119,38 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         return allowValidity;
     }
 
+    private volatile Duration challengeValidity = ZeroTrustAction.CHALLENGE.getDefaultTtl();
+    private volatile Duration escalateValidity = ZeroTrustAction.ESCALATE.getDefaultTtl();
+    private volatile Duration technicalChallengeValidity = TECHNICAL_CHALLENGE_TTL;
+
+    /** K-1: how long a CHALLENGE restricts the user. */
+    public void setChallengeValidity(Duration challengeValidity) {
+        this.challengeValidity = ZeroTrustActionPrecedence.challengeValidity(challengeValidity);
+    }
+
+    public Duration challengeValidity() {
+        return challengeValidity;
+    }
+
+    /** K-1: how long an ESCALATE stays stored. */
+    public void setEscalateValidity(Duration escalateValidity) {
+        this.escalateValidity = ZeroTrustActionPrecedence.escalateValidity(escalateValidity);
+    }
+
+    public Duration escalateValidity() {
+        return escalateValidity;
+    }
+
+    /** K-1: how long a CHALLENGE no model decided stays in force (Q-5). */
+    public void setTechnicalChallengeValidity(Duration technicalChallengeValidity) {
+        this.technicalChallengeValidity =
+                ZeroTrustActionPrecedence.technicalChallengeValidity(technicalChallengeValidity);
+    }
+
+    public Duration technicalChallengeValidity() {
+        return technicalChallengeValidity;
+    }
+
     public InMemoryZeroTrustActionRepository() {
         this(DEFAULT_FAIL_COUNT_TTL, Clock.systemUTC());
     }
@@ -287,7 +319,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
 
     private Duration timeLeft(long expiresAtMs) {
         long left = expiresAtMs - clock.millis();
-        return left > 0 && expiresAtMs != Long.MAX_VALUE ? Duration.ofMillis(left) : ZeroTrustAction.CHALLENGE.getDefaultTtl();
+        return left > 0 && expiresAtMs != Long.MAX_VALUE ? Duration.ofMillis(left) : challengeValidity;
     }
 
     @Override
@@ -1101,7 +1133,8 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     private Duration ttlOf(ZeroTrustAction action, Map<String, Object> fields) {
-        Duration ttl = ZeroTrustActionPrecedence.ttlOf(action, fields, allowValidity);
+        Duration ttl = ZeroTrustActionPrecedence.ttlOf(action, fields, allowValidity, challengeValidity, escalateValidity,
+                technicalChallengeValidity);
         return ttl != null ? ttl : NO_TTL;
     }
 

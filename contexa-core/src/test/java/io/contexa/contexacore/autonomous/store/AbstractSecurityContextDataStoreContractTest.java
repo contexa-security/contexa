@@ -40,6 +40,9 @@ abstract class AbstractSecurityContextDataStoreContractTest {
 
     protected abstract SecurityContextDataStore createStoreWithAllowValidity(Duration validity);
 
+    /** K-1: a store whose stopped requests wait for the given CHALLENGE validity. */
+    protected abstract SecurityContextDataStore createStoreWithChallengeValidity(Duration validity);
+
     /** BR-C14: a store keeping the given number of observations in each scope. */
     protected abstract SecurityContextDataStore createStoreWithObservationCapacity(int capacity);
 
@@ -303,6 +306,44 @@ abstract class AbstractSecurityContextDataStoreContractTest {
         passTime(Duration.ofSeconds(6));
 
         assertThat(store.takeVerifiedStoppedRequest("user-window-late", "POST /api/a")).as("past the time").isFalse();
+    }
+
+    private void assertAStoppedRequestWaits(SecurityContextDataStore store, String user, Duration time) {
+        store.holdStoppedRequest(user + "-in-time", "POST /api/a");
+        store.holdStoppedRequest(user + "-late", "POST /api/a");
+        passTime(time.minusSeconds(5));
+
+        store.verifyStoppedRequests(user + "-in-time", null);
+        assertThat(store.takeVerifiedStoppedRequest(user + "-in-time", "POST /api/a")).as("within the time").isTrue();
+
+        passTime(Duration.ofSeconds(6));
+
+        store.verifyStoppedRequests(user + "-late", null);
+        assertThat(store.takeVerifiedStoppedRequest(user + "-late", "POST /api/a")).as("past the time").isFalse();
+    }
+
+    @Test
+    @DisplayName("K-1: 설정이 없으면 정지된 요청은 운영 CHALLENGE 시간(1800초) 동안 본인 확인을 기다린다")
+    void stoppedRequests_waitTheProductionChallengeWithoutASetting() {
+        assertAStoppedRequestWaits(store, "user-challenge-default", Duration.ofSeconds(1800));
+    }
+
+    @Test
+    @DisplayName("K-1: CHALLENGE 시간을 설정하면 정지된 요청은 그 시간 동안만 본인 확인을 기다린다")
+    void stoppedRequests_waitTheChallengeSet() {
+        assertAStoppedRequestWaits(createStoreWithChallengeValidity(Duration.ofSeconds(40)), "user-challenge-set",
+                Duration.ofSeconds(40));
+    }
+
+    @Test
+    @DisplayName("K-1: 0, 음수, 빈 CHALLENGE 설정은 기본값(1800초)으로 읽는다")
+    void stoppedRequests_aChallengeValidityThatIsNotPositiveReadsAsTheDefault() {
+        String[] names = {"zero", "negative", "empty"};
+        Duration[] invalid = {Duration.ZERO, Duration.ofSeconds(-1), null};
+        for (int i = 0; i < invalid.length; i++) {
+            assertAStoppedRequestWaits(createStoreWithChallengeValidity(invalid[i]), "user-challenge-" + names[i],
+                    Duration.ofSeconds(1800));
+        }
     }
 
     @Test

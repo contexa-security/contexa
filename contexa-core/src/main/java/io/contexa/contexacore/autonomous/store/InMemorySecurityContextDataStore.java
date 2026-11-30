@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.store;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionPrecedence;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 
 import java.time.Clock;
@@ -74,8 +75,11 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private static final char CHALLENGE_VERIFIED_KEY_SEPARATOR = '\0';
     private static final Duration MFA_VERIFIED_TTL = Duration.ofHours(1);
     private static final Duration LOGIN_FAILURE_MINIMUM_RETENTION = Duration.ofMinutes(5);
-    /** A request a filter stopped waits for the step-up while the challenge that stopped it is in force (N-LRN-3). */
-    private static final Duration STOPPED_REQUEST_TTL = ZeroTrustAction.CHALLENGE.getDefaultTtl();
+    /**
+     * A request a filter stopped waits for the step-up while the challenge that stopped it is in force (N-LRN-3), as
+     * long as an installation lets a CHALLENGE last (K-1).
+     */
+    private volatile Duration stoppedRequestTtl = ZeroTrustAction.CHALLENGE.getDefaultTtl();
     /** A verified stopped request is sent again under the ALLOW the step-up writes (N-LRN-3). */
     private volatile Duration verifiedStoppedRequestTtl = ZeroTrustAction.ALLOW.getDefaultTtl();
     /**
@@ -705,7 +709,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
             StoppedRequests held = slot.value();
             if (held == null || held.verified()) {
                 // A stop after a verification belongs to a new challenge, so the stopped requests are kept anew.
-                slot.set(new StoppedRequests(Set.of(requestSignature), false), STOPPED_REQUEST_TTL);
+                slot.set(new StoppedRequests(Set.of(requestSignature), false), stoppedRequestTtl);
             } else if (!held.signatures().contains(requestSignature)
                     && held.signatures().size() < MAX_STOPPED_REQUESTS) {
                 Set<String> signatures = new LinkedHashSet<>(held.signatures());
@@ -999,6 +1003,16 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     /** Q-28: a verified stopped request is sent again under the ALLOW the step-up writes, so it lasts as long. */
     public void setAllowValidity(Duration allowValidity) {
         this.verifiedStoppedRequestTtl = ZeroTrustAction.allowValidity(allowValidity);
+    }
+
+    /** K-1: a stopped request waits as long as the CHALLENGE that stopped it lasts. */
+    public void setChallengeValidity(Duration challengeValidity) {
+        this.stoppedRequestTtl = ZeroTrustActionPrecedence.validity(challengeValidity,
+                ZeroTrustAction.CHALLENGE.getDefaultTtl());
+    }
+
+    public Duration stoppedRequestTtl() {
+        return stoppedRequestTtl;
     }
 
     public void setLoginFailureRetention(Duration retention) {
