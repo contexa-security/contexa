@@ -420,6 +420,21 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         }
     }
 
+    /**
+     * Q-38, F-7: whether a failure is the provider's rate limit, the 429 of the provider's own message anywhere in the
+     * chain (a retries-exhausted failure keeps the last attempt as its cause), so that a step that names the failure
+     * itself names the limit as this orchestrator does instead of an unavailable model.
+     */
+    public static boolean providerRateLimited(Throwable error) {
+        for (Throwable current = error; current != null; current = current.getCause() != current ? current.getCause() : null) {
+            Integer status = httpStatus(current.getMessage());
+            if (status != null && status == PROVIDER_RATE_LIMITED_STATUS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static Integer httpStatus(String message) {
         Matcher matcher = HTTP_STATUS.matcher(message != null ? message.trim() : "");
         if (!matcher.find()) {

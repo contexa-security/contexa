@@ -70,6 +70,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public class LLMExecutionStep implements PipelineStep {
 
     private static final String OUTPUT_TRUNCATED = "OUTPUT_TRUNCATED";
+    /** F-7 (Q-38): the provider's rate limit, named as the orchestrator names it; not a model outage. */
+    private static final String PROVIDER_RATE_LIMITED = "PROVIDER_RATE_LIMITED";
 
     private final SecurityDecisionV1OutputInspector v1OutputInspector = new SecurityDecisionV1OutputInspector();
 
@@ -322,6 +324,9 @@ public class LLMExecutionStep implements PipelineStep {
         // D-8: nor a call the model ended at its context window, which a larger output limit does not change.
         if (failedCall != null && endedAtTheContextWindow(failedCall)) {
             return UnifiedLLMOrchestrator.MODEL_CONTEXT_WINDOW_EXCEEDED;
+        }
+        if (UnifiedLLMOrchestrator.providerRateLimited(error)) {
+            return PROVIDER_RATE_LIMITED;
         }
         return "MODEL_UNAVAILABLE";
     }

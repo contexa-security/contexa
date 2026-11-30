@@ -37,7 +37,10 @@ import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionRawOutputContractInspector;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV1OutputInspector;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV21OutputInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.retry.TransientAiException;
+import reactor.core.Exceptions;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -1296,6 +1299,33 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata("securityDecisionFallbackReason", String.class)).isEqualTo("LLM_EXECUTION_FAILED");
         assertThat(llmClient.rawExecutions).isEqualTo(1);
         assertThat(llmClient.entityExecutions).isZero();
+    }
+
+    /** F-7 (D-42): the provider's 429 after the retries ran out is the rate limit, as the orchestrator names it. */
+    @Test
+    @DisplayName("A decision failure whose retries ended on the provider's 429 is recorded as the rate limit, not as an unavailable model")
+    void aRateLimitedProviderIsNamedAsTheRateLimitAfterTheRetries() {
+        RecordingLlmClient llmClient = new RecordingLlmClient();
+        llmClient.rawError = Exceptions.retryExhausted("Retries exhausted: 4/4",
+                new TransientAiException("HTTP 429 - {\"type\":\"rate_limit_error\"}"));
+        LLMExecutionStep step = new LLMExecutionStep(llmClient);
+        PipelineExecutionContext context = new PipelineExecutionContext("exec-security-decision-rate-limited");
+        context.addStepResult(
+                PipelineConfiguration.PipelineStep.PROMPT_GENERATION,
+                new PromptGenerationResult(new Prompt("runtime selection prompt"), "system", "user", Map.of(), null));
+        context.addMetadata("aiGenerationType", SecurityDecisionResponseLite.class);
+        AIRequest<TestContext> request = new AIRequest<>(new TestContext(), new TemplateType("security"),
+                new DiagnosisType("decision"));
+        request.withParameter("structuredOutputPolicy", StructuredOutputPolicy.RAW_FORBIDDEN.name());
+
+        Object response = step.execute(request, context).block();
+
+        assertThat(response).isEqualTo("");
+        assertThat(context.getMetadata("securityDecisionParseFailureCategory", String.class))
+                .isEqualTo("PROVIDER_RATE_LIMITED");
+        assertThat(context.getMetadata("structuredOutputFailureCategory", String.class))
+                .isEqualTo("PROVIDER_RATE_LIMITED");
+        assertThat(context.getMetadata("securityDecisionFallbackReason", String.class)).isEqualTo("LLM_EXECUTION_FAILED");
     }
 
     @Test
