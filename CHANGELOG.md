@@ -4,6 +4,28 @@ All notable changes to the open-source CONTEXA core are documented in this file.
 
 The format is based on Keep a Changelog and the project follows semantic versioning in principle.
 
+## [Unreleased]
+
+### Fixed
+
+- **A decision SHADOW only observed is no longer a past refusal.** Under SHADOW the user never sees a CHALLENGE, so
+  Contexa's own CHALLENGE came back into the next decision as an unverified past refusal and kept the same user
+  challenged. Only decisions that were enforced count as past refusals now.
+- **The SANDBOX isolation chain stays when Contexa turns itself off at start.** When Contexa could not reach its
+  database or Redis at start, a SANDBOX application without a chain and a user of its own lost the isolation chain and
+  Spring Boot's default chain answered its requests with 401. The isolation chain (no filters) is now kept on that
+  path. Paths an operator turns Contexa off on purpose are unchanged.
+
+### Added
+
+- `contexa.security.zerotrust.challenge-validity` (default 30 minutes), `escalate-validity` (default 5 minutes) and
+  `technical-challenge-validity` (default 60 seconds): how long those decisions last, as `allow-validity` already
+  sets for an ALLOW. Without a setting nothing changes.
+- `contexa.security.zerotrust.baseline.learning.shadow-challenge-as-verified` (off by default): learn a request that
+  SHADOW only recorded as a CHALLENGE into the baseline and the work profile, as ENFORCE learns a request after the
+  step-up. It lowers the false positives SHADOW shows but also learns an attacker's challenged requests; measure
+  detection on your own data before turning it on.
+
 ## [0.2.0] - 2026-11-27
 
 ### Upgrade notes: how the application names its user
