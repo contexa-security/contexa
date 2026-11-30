@@ -25,10 +25,12 @@ import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.collector.DefaultProtectableWorkProfileCollector;
+import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfileCollector;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -375,6 +377,41 @@ class VerificationLearningServiceTest {
         event.addMetadata("requestUri", uri);
         event.addMetadata("granted", false);
         return event;
+    }
+
+    /**
+     * D-43: a request the memory of SHADOW holds a CHALLENGE for is learned into the baseline and the work profile at
+     * the reduced weight, with no past record and no outcome, since no one was verified.
+     */
+    @Test
+    @DisplayName("a SHADOW challenge is learned into the baseline and the work profile only")
+    void aShadowChallengeIsLearnedIntoTheBaselineAndTheWorkProfileOnly() {
+        ProtectableWorkProfileCollector collector = mock(ProtectableWorkProfileCollector.class);
+        PastRecordQuery pastRecords = mock(PastRecordQuery.class);
+        VerificationLearningService shadow = new VerificationLearningService(store, learning, collector, null);
+        shadow.setPastRecordQuery(pastRecords);
+        SecurityEvent challenged = event("request-shadow");
+
+        assertThat(shadow.learnShadowChallenge(challenged)).isTrue();
+
+        ArgumentCaptor<SecurityDecision> decision = ArgumentCaptor.forClass(SecurityDecision.class);
+        verify(learning).learnBaselineOnly(eq("alice"), decision.capture(), eq(challenged));
+        assertThat(decision.getValue().getAction()).isEqualTo(ZeroTrustAction.ALLOW);
+        verify(learning, never()).learnAndStore(any(), any(), any());
+        verify(collector).recordVerified(challenged, 0.5);
+        verifyNoMoreInteractions(pastRecords);
+        assertThat(challenged.getMetadata()).doesNotContainKeys("verifiedBy", "learnedBy");
+    }
+
+    @Test
+    @DisplayName("a request without a user is not learned as a SHADOW challenge")
+    void aRequestWithoutAUserIsNotLearnedAsAShadowChallenge() {
+        SecurityEvent anonymous = SecurityEvent.builder().eventId("event-anonymous").build();
+
+        assertThat(service.learnShadowChallenge(anonymous)).isFalse();
+        assertThat(service.learnShadowChallenge(null)).isFalse();
+
+        verifyNoMoreInteractions(learning);
     }
 
     private static SecurityEvent event(String requestId) {

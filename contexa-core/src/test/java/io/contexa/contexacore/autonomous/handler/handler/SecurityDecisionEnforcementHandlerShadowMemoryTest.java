@@ -9,6 +9,7 @@ import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.service.SecurityLearningService;
+import io.contexa.contexacore.autonomous.service.VerificationLearningService;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
@@ -60,6 +61,8 @@ class SecurityDecisionEnforcementHandlerShadowMemoryTest {
     private BlockingSignalBroadcaster broadcaster;
     @Mock
     private AiSecurityDecisionObservationWriter writer;
+    @Mock
+    private VerificationLearningService verificationLearning;
 
     private final InMemorySecurityContextDataStore contextStore = new InMemorySecurityContextDataStore();
     private final ContextObservationRecorder recorder = new ContextObservationRecorder(contextStore);
@@ -195,6 +198,69 @@ class SecurityDecisionEnforcementHandlerShadowMemoryTest {
         assertThat(handler.handle(contextWith(event("request-down"), ZeroTrustAction.ALLOW))).isTrue();
 
         verify(learning, never()).learnBaselineOnly(anyString(), any(), any());
+    }
+
+    private SecurityDecisionEnforcementHandler learningHandler(SecurityZeroTrustProperties.EnforcementMode mode,
+                                                               boolean challengeAsVerified) {
+        SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
+        properties.setMode(mode);
+        properties.getBaseline().getLearning().setShadowChallengeAsVerified(challengeAsVerified);
+        SecurityDecisionEnforcementHandler built = new SecurityDecisionEnforcementHandler(
+                enforcedStore, learning, blockedUserRecorder, broadcaster, properties, Runnable::run,
+                () -> writer, contextStore, recorder);
+        built.setShadowMemory(shadowMemory);
+        built.setVerificationLearningService(verificationLearning);
+        return built;
+    }
+
+    @Test
+    @DisplayName("D-43: with the setting a CHALLENGE of SHADOW is learned as ENFORCE learns it after the step-up")
+    void aShadowChallengeIsLearnedWithTheSetting() {
+        SecurityEvent event = event("request-shadow-challenge");
+
+        assertThat(learningHandler(SecurityZeroTrustProperties.EnforcementMode.SHADOW, true)
+                .handle(contextWith(event, ZeroTrustAction.CHALLENGE))).isTrue();
+
+        ArgumentCaptor<SecurityEvent> learned = ArgumentCaptor.forClass(SecurityEvent.class);
+        verify(verificationLearning).learnShadowChallenge(learned.capture());
+        assertThat(learned.getValue().getUserId()).isEqualTo(USER);
+        verify(verificationLearning, never()).hold(any(), any());
+        verify(learning, never()).learnBaselineOnly(anyString(), any(), any());
+    }
+
+    @Test
+    @DisplayName("D-43: without the setting a CHALLENGE of SHADOW is not learned, as before")
+    void aShadowChallengeIsNotLearnedWithoutTheSetting() {
+        learningHandler(SecurityZeroTrustProperties.EnforcementMode.SHADOW, false)
+                .handle(contextWith(event("request-shadow-default"), ZeroTrustAction.CHALLENGE));
+
+        verify(verificationLearning, never()).learnShadowChallenge(any());
+        verify(verificationLearning, never()).hold(any(), any());
+    }
+
+    @Test
+    @DisplayName("D-43: a BLOCK of SHADOW, or a CHALLENGE kept out by a stricter one, is never learned")
+    void aShadowBlockOrAKeptOutChallengeIsNotLearned() {
+        SecurityDecisionEnforcementHandler learningOn = learningHandler(SecurityZeroTrustProperties.EnforcementMode.SHADOW, true);
+        learningOn.handle(contextWith(event("request-shadow-block"), ZeroTrustAction.BLOCK));
+        when(shadowMemory.writeFinalAction(anyString(), any(ZeroTrustAction.class), anyMap()))
+                .thenReturn(ZeroTrustActionRepository.FinalActionWrite.KEPT_STRICTER);
+        learningOn.handle(contextWith(event("request-shadow-kept"), ZeroTrustAction.CHALLENGE));
+
+        verify(verificationLearning, never()).learnShadowChallenge(any());
+    }
+
+    @Test
+    @DisplayName("D-43: under ENFORCE a CHALLENGE is held for the step-up and not learned at once, whatever the setting")
+    void underEnforceAChallengeIsHeldNotLearned() {
+        when(enforcedStore.writeFinalAction(anyString(), any(ZeroTrustAction.class), anyMap()))
+                .thenReturn(ZeroTrustActionRepository.FinalActionWrite.APPLIED);
+
+        learningHandler(SecurityZeroTrustProperties.EnforcementMode.ENFORCE, true)
+                .handle(contextWith(event("request-enforce-challenge"), ZeroTrustAction.CHALLENGE));
+
+        verify(verificationLearning).hold(any(), eq(ZeroTrustAction.CHALLENGE));
+        verify(verificationLearning, never()).learnShadowChallenge(any());
     }
 
     @Test

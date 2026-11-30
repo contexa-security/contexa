@@ -288,6 +288,22 @@ public class VerificationLearningService {
         return true;
     }
 
+    /**
+     * D-43: learns a request the memory of SHADOW holds a CHALLENGE for, as {@link #learnStepUp} learns a request once
+     * its user passed the step-up: the baseline, and the work profile at the reduced weight. No past record is stored
+     * and no outcome is written on the decision's record, since no one was verified. False without a user.
+     */
+    public boolean learnShadowChallenge(SecurityEvent event) {
+        if (event == null || !StringUtils.hasText(event.getUserId())) {
+            return false;
+        }
+        if (securityLearningService != null) {
+            securityLearningService.learnBaselineOnly(event.getUserId().trim(), stepUpDecision(), event);
+        }
+        learnWorkProfile(event);
+        return true;
+    }
+
     /** Adds the request to the user's work profile at the reduced weight. */
     public void learnWorkProfile(SecurityEvent event) {
         if (event == null || workProfileCollector == null) {

@@ -307,6 +307,15 @@ public class SecurityZeroTrustProperties {
              */
             private double verifiedWeight = 0.5;
             /**
+             * D-43, SHADOW only: a request the memory of SHADOW holds a CHALLENGE for is learned as ENFORCE learns it
+             * once its user passes the step-up (the baseline, and the work profile at {@code verifiedWeight}), with no
+             * past record of it. SHADOW shows no step-up, so without this a user who is challenged is never learned and
+             * keeps being challenged. A request a SHADOW BLOCK or ESCALATE holds is never learned. The request of an
+             * attacker the CHALLENGE would have stopped is learned as well, so the detection SHADOW measures with this
+             * is a lower bound.
+             */
+            private boolean shadowChallengeAsVerified = false;
+            /**
              * docs/agent A3-4: how long a value learned without a verification stays in the stored baseline when it is
              * not seen again; the default is the usual comparison's fallback window.
              */

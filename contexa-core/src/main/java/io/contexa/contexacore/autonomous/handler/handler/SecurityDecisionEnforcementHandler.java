@@ -271,6 +271,8 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
                 commitContextObservations(event, result.getAction(), standing(enforcement));
                 if (!shadowed(enforcement)) {
                     holdForVerification(event, result.getAction());
+                } else if (learnsShadowChallenge(enforcement, result)) {
+                    learnShadowChallenge(event);
                 }
             }
         } catch (UnauditedFinalDecisionException e) {
@@ -618,6 +620,29 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             log.error("[SecurityDecisionEnforcementHandler] Failed to hold a stopped request: eventId={}",
                     event.getEventId(), e);
         }
+    }
+
+    /**
+     * D-43: whether a CHALLENGE the memory of SHADOW holds is learned as ENFORCE learns a request once its user passed
+     * the step-up (setting baseline.learning.shadow-challenge-as-verified, off by default).
+     */
+    private boolean learnsShadowChallenge(Enforcement enforcement, ProcessingResult result) {
+        return enforcement == Enforcement.SHADOW_APPLIED && verificationLearningService != null
+                && ZeroTrustAction.fromString(result.getAction()) == ZeroTrustAction.CHALLENGE
+                && securityZeroTrustProperties != null && securityZeroTrustProperties.getBaseline() != null
+                && securityZeroTrustProperties.getBaseline().getLearning() != null
+                && securityZeroTrustProperties.getBaseline().getLearning().isShadowChallengeAsVerified();
+    }
+
+    /** D-43: learns the request on the learning executor, from a copy of the event taken here (QF-55). */
+    private void learnShadowChallenge(SecurityEvent event) {
+        SecurityEvent learned = event.detachedCopy();
+        CompletableFuture.runAsync(() -> verificationLearningService.learnShadowChallenge(learned), baselineLearningExecutor)
+                .exceptionally(ex -> {
+                    log.error("[SecurityDecisionEnforcementHandler] Shadow challenge learning failed (non-critical): userId={}",
+                            learned.getUserId(), ex);
+                    return null;
+                });
     }
 
     /** Records the request's staged context observations under its final outcome, once (W2-7). */
