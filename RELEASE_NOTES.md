@@ -1,5 +1,18 @@
 # Release Notes
 
+## v0.2.1
+
+Release date: 2026-11-30
+Release stage: fix release for 0.2.0, without breaking changes
+
+- a decision SHADOW only observed is no longer counted as a past refusal in the next decision
+- the SANDBOX isolation chain stays when Contexa turns itself off at start because its database or Redis is not reachable
+- an agent's request a CHALLENGE stopped in the request gets 403 `AGENT_CONFIRMATION_REQUIRED` and its accountable person is asked to confirm
+- a provider's 429 that outlasted the retries is recorded as `PROVIDER_RATE_LIMITED`
+- trips are looked up on a company network as well, and a trip to another company site explains the network
+- `contexa.security.zerotrust.challenge-validity`, `escalate-validity` and `technical-challenge-validity` set how long those decisions last
+- `contexa.security.zerotrust.baseline.learning.shadow-challenge-as-verified` (off by default) learns a request that SHADOW only recorded as a CHALLENGE
+
 ## v0.2.0
 
 Release date: 2026-11-27

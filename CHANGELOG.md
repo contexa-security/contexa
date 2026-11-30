@@ -4,10 +4,21 @@ All notable changes to the open-source CONTEXA core are documented in this file.
 
 The format is based on Keep a Changelog and the project follows semantic versioning in principle.
 
-## [Unreleased]
+## [0.2.1] - 2026-11-30
 
 ### Fixed
 
+- **An agent's request a CHALLENGE stopped in the request asks its accountable person to confirm.** The exception
+  handler was given a starter that only started a person's step-up, so such an agent got a person's plain 401
+  `ZERO_TRUST_CHALLENGE` and no confirmation was asked for. It now gets 403 `AGENT_CONFIRMATION_REQUIRED` and its
+  accountable person is asked to confirm, as for a CHALLENGE already in force. A person's request is unchanged.
+- **A provider's rate limit is recorded as the rate limit.** When the provider's 429 outlasted the retries, the
+  decision record said `MODEL_UNAVAILABLE`; it now says `PROVIDER_RATE_LIMITED`, as the orchestrator already named it.
+  The decision (CHALLENGE) is unchanged.
+- **Trips are looked up on a company network as well.** On a company network the company records said "travel looked
+  up, none found" without reading the trips, so a person on a trip to another company site was never explained by the
+  trip. The trips are now read there too; the network zone stays the company's, and a trip that holds the address is a
+  fact of the decision.
 - **A decision SHADOW only observed is no longer a past refusal.** Under SHADOW the user never sees a CHALLENGE, so
   Contexa's own CHALLENGE came back into the next decision as an unverified past refusal and kept the same user
   challenged. Only decisions that were enforced count as past refusals now.
