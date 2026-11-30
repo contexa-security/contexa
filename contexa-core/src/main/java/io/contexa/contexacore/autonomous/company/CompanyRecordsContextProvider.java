@@ -436,33 +436,41 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
                     .toList();
         }
 
-        /** The zone of the request's network: a company network, the person's registered trip, or external. */
+        /**
+         * The zone of the request's network: a company network, the person's registered trip, or external. The trips
+         * are looked up on a company network as well, since the travel record is said to be looked up whenever the
+         * host integrates trips (F-8: a trip whose network is a company site's network was never read there, and the
+         * prompt said no registered trip holds the address); the zone of a company network stays the company's.
+         */
         private void network() {
             String address = request.clientIp();
             if (address == null) {
                 return;
             }
+            String companyZone = null;
             for (NetworkZone network : company.networks()) {
                 if (Boolean.TRUE.equals(NetworkBlocks.contains(network.cidr(), address))) {
-                    zone = network.zone().trim().toUpperCase(Locale.ROOT);
-                    return;
+                    companyZone = network.zone().trim().toUpperCase(Locale.ROOT);
+                    break;
                 }
             }
             if (integrated.contains(CompanyRecordKind.TRAVEL)) {
                 Travel found = first(person.travel(), record -> !outside(record.validFrom(), record.validUntil())
                         && Boolean.TRUE.equals(NetworkBlocks.contains(record.network(), address)));
                 if (found != null) {
-                    zone = TRAVEL_ZONE;
                     trip = TravelRecord.builder()
                             .planId(found.id())
                             .city(found.city())
                             .country(found.country())
                             .network(found.network())
                             .build();
-                    return;
                 }
             }
-            if (!company.networks().isEmpty()) {
+            if (companyZone != null) {
+                zone = companyZone;
+            } else if (trip != null) {
+                zone = TRAVEL_ZONE;
+            } else if (!company.networks().isEmpty()) {
                 zone = EXTERNAL_ZONE;
             }
         }

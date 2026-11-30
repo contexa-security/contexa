@@ -28,6 +28,7 @@ import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Travel;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Usage;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.FrictionProfile;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -214,6 +215,23 @@ class CompanyRecordsContextProviderTest {
         assertThat(profile.getTravel().getPlanId()).isEqualTo("TRV-1");
         assertThat(enrich(export(ALICE, "HX-310", 900, OUTSIDE_IP)).getLocation().getNetworkZone())
                 .isEqualTo(CompanyRecordsContextProvider.EXTERNAL_ZONE);
+    }
+
+    /** F-8 (D-45): a trip to a company site is read on that site's company network, and the zone stays the company's. */
+    @Test
+    @DisplayName("Trips are read on a company network too: a trip holding that network is kept as a fact and the zone stays the company's")
+    void aTripToACompanySiteIsReadOnTheCompanyNetwork() {
+        person(new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, null, null, null,
+                List.of(new Travel("TRV-2", ALICE, "Daejeon", "KR", "10.40.12.0/24", AT.minus(Duration.ofDays(1)),
+                        AT.plus(Duration.ofDays(2)))), null, null, null, null));
+
+        CanonicalSecurityContext context = enrich(export(ALICE, "HX-310", 10, OFFICE_IP));
+        FrictionProfile profile = context.getFrictionProfile();
+
+        assertThat(context.getLocation().getNetworkZone()).isEqualTo("CORPORATE");
+        assertThat(profile.getCheckedRecordKinds()).contains("TRAVEL");
+        assertThat(profile.getTravel().getPlanId()).isEqualTo("TRV-2");
+        assertThat(profile.getTravel().getNetwork()).isEqualTo("10.40.12.0/24");
     }
 
     @Test
