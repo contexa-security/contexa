@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.tiered.service;
 
 import java.util.Locale;
 import io.contexa.contexacore.autonomous.agent.AgentLearningControl;
+import io.contexa.contexacore.autonomous.audit.AgentDecisionRecord;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
@@ -504,6 +505,11 @@ public class SecurityDecisionPostProcessor {
 
         if (event.getEventId() != null) {
             metadata.put("eventId", event.getEventId());
+        }
+        Object enforcementOutcome = event.getMetadata() != null
+                ? event.getMetadata().get(AgentDecisionRecord.ENFORCEMENT_OUTCOME) : null;
+        if (enforcementOutcome != null) {
+            metadata.put(AgentDecisionRecord.ENFORCEMENT_OUTCOME, enforcementOutcome.toString());
         }
         if (event.getUserId() != null) {
             metadata.put("userId", event.getUserId());

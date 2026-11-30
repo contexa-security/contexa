@@ -18,6 +18,7 @@ package io.contexa.contexacore.std.rag.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacore.autonomous.audit.AgentDecisionRecord;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
 import io.contexa.contexacore.autonomous.context.support.PastRecordGroup;
@@ -133,11 +134,12 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
                 + " where " + SCOPE_CONDITION
                 + " and metadata::jsonb ->> 'documentType' in (select jsonb_array_elements_text(cast(? as jsonb)))"
                 + " and coalesce(metadata::jsonb ->> 'timestamp', '') >= ?"
+                + " and coalesce(metadata::jsonb ->> '" + AgentDecisionRecord.ENFORCEMENT_OUTCOME + "', '') <> ?"
                 + " order by metadata::jsonb ->> 'timestamp' desc nulls last, id::text limit ?";
         return jdbcTemplate.query(sql,
                 (rs, rowNum) -> new Document(rs.getString("id"), rs.getString("content"), metadata(rs.getString("metadata"))),
                 withTail(scopeArguments(scope, json(containment)), json(PastDeniedDecisions.DOCUMENT_TYPES),
-                        since != null ? since.toString() : "", limit).toArray());
+                        since != null ? since.toString() : "", AgentDecisionRecord.OBSERVED_ONLY, limit).toArray());
     }
 
     @Override

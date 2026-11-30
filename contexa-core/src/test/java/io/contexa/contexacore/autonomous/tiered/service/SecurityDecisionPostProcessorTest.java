@@ -32,6 +32,8 @@ import java.time.ZoneId;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
+import io.contexa.contexacore.autonomous.audit.AgentDecisionRecord;
+import org.junit.jupiter.api.DisplayName;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
@@ -169,6 +171,46 @@ class SecurityDecisionPostProcessorTest {
         assertThat(metadata.get("llmAuditRiskScore")).isEqualTo(0.72);
         assertThat(metadata.get("confidence")).isEqualTo(0.61);
         assertThat(metadata.get("llmAuditConfidence")).isEqualTo(0.61);
+    }
+
+    @Test
+    @DisplayName("SHADOW에서 관찰만 한 판정의 문서는 그 집행 결과를 지니고, 집행 결과가 없는 판정의 문서는 그 칸이 없다(D-41)")
+    void aDecisionDocumentCarriesTheEnforcementOutcomeOfItsEvent() {
+        SecurityDecisionPostProcessor processor = new SecurityDecisionPostProcessor(dataStore, unifiedVectorService);
+        SecurityDecision decision = SecurityDecision.builder()
+                .action(ZeroTrustAction.CHALLENGE)
+                .autonomousAction(ZeroTrustAction.CHALLENGE)
+                .reasoning("The device is new.")
+                .processingLayer(1)
+                .build();
+        doNothing().when(unifiedVectorService).storeDocument(any(Document.class));
+        SecurityEvent observed = challengeEvent("event-shadow-observed");
+        observed.addMetadata(AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.OBSERVED_ONLY);
+        SecurityEvent unmarked = challengeEvent("event-unmarked");
+
+        processor.storeInVectorDatabase(observed, decision);
+        processor.storeInVectorDatabase(unmarked, decision);
+
+        ArgumentCaptor<Document> documentCaptor = ArgumentCaptor.forClass(Document.class);
+        verify(unifiedVectorService, times(2)).storeDocument(documentCaptor.capture());
+        assertThat(documentCaptor.getAllValues().get(0).getMetadata())
+                .containsEntry("documentType", "suspicious")
+                .containsEntry(AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.OBSERVED_ONLY);
+        assertThat(documentCaptor.getAllValues().get(1).getMetadata())
+                .doesNotContainKey(AgentDecisionRecord.ENFORCEMENT_OUTCOME);
+    }
+
+    private static SecurityEvent challengeEvent(String eventId) {
+        SecurityEvent event = SecurityEvent.builder()
+                .eventId(eventId)
+                .sessionId("session-1")
+                .userId("alice")
+                .description("GET /drawings")
+                .timestamp(LocalDateTime.of(2026, 3, 30, 9, 24).atZone(ZoneId.systemDefault()).toInstant())
+                .build();
+        event.addMetadata("requestPath", "/drawings");
+        event.addMetadata("httpMethod", "GET");
+        return event;
     }
 
     /** Q-11 (PR-59): a past record names the session by the reference the search leaves out. */

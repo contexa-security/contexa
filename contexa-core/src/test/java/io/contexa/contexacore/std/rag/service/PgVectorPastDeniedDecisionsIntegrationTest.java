@@ -15,11 +15,13 @@
  */
 package io.contexa.contexacore.std.rag.service;
 
+import io.contexa.contexacore.autonomous.audit.AgentDecisionRecord;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
 import io.contexa.contexacore.autonomous.context.support.PastRecordQuery;
 import io.contexa.contexacore.autonomous.context.support.PastRecordScope;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.ai.document.Document;
@@ -93,6 +95,19 @@ class PgVectorPastDeniedDecisionsIntegrationTest {
                 LocalDateTime.of(2026, 9, 14, 3, 17), PastDeniedDecisions.LIMIT);
 
         assertThat(denied).extracting(Document::getId).containsExactly(id("01"), id("02"), id("03"));
+    }
+
+    @Test
+    @DisplayName("SHADOW에서 관찰만 한 판정은 과거 거부에서 빠지고 실제로 집행한 판정은 남는다(D-41)")
+    void aDecisionShadowOnlyObservedIsNotAPastDeniedDecision() {
+        Document observed = record("10", "suspicious", "alice", "EXPORT", "2026-10-12T09:00:00", "s-old");
+        observed.getMetadata().put(AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.OBSERVED_ONLY);
+        Document applied = record("11", "suspicious", "alice", "EXPORT", "2026-10-12T08:00:00", "s-old");
+        applied.getMetadata().put(AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.APPLIED);
+        store.add(List.of(observed, applied));
+        List<Document> denied = query.deniedDecisions(new PastRecordScope("alice", PURPOSE, "EXPORT", List.of("s-now")),
+                LocalDateTime.of(2026, 9, 14, 3, 17), PastDeniedDecisions.LIMIT);
+        assertThat(denied).extracting(Document::getId).containsExactly(id("11"), id("01"), id("02"));
     }
 
     @Test
