@@ -13,6 +13,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.type.AnnotationMetadata;
+import org.springframework.util.ClassUtils;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,6 +41,9 @@ public class AiSecurityImportSelector implements DeferredImportSelector, Ordered
     /** What this selector publishes once it switched Contexa on. An application's own settings can name the mode, not this. */
     public static final String ACTIVATION_SOURCE = "contexaAiSecurityAnnotation";
     private static final String AI_SECURITY_CONFIGURATION = "io.contexa.autoconfigure.ai.AiSecurityConfiguration";
+    /** The isolation chain alone, for a SANDBOX application that starts without Contexa for want of its database or Redis. */
+    public static final String SANDBOX_ISOLATION_WITHOUT_CONTEXA =
+            "io.contexa.autoconfigure.ai.SandboxIsolationWithoutContexaConfiguration";
     /** Spring Boot's selectors of auto-configurations stand at {@code LOWEST_PRECEDENCE - 1} and {@code - 2}. */
     private static final int BEFORE_AUTO_CONFIGURATIONS = Ordered.LOWEST_PRECEDENCE - 100;
     private final Function<Environment, String> databaseProblem;
@@ -83,8 +87,11 @@ public class AiSecurityImportSelector implements DeferredImportSelector, Ordered
         ContexaOperatingProfile.refuseReactive(environment);
         ContexaOperatingProfile.refuseDistributedWithoutRedis(environment, getClass().getClassLoader());
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(ContexaOperatingProfile.modeSet(environment, mode), environment);
-        if (staysOffWithoutItsEngine(profile) || staysOffWithoutItsDatabase(profile)) {
+        if (staysOffWithoutItsEngine(profile)) {
             return new String[0];
+        }
+        if (staysOffWithoutItsDatabase(profile)) {
+            return isolationWithoutContexa();
         }
 
         Map<String, Object> activation = new LinkedHashMap<>();
@@ -122,9 +129,24 @@ public class AiSecurityImportSelector implements DeferredImportSelector, Ordered
     }
 
     /**
+     * What a SANDBOX application without Contexa's database or Redis imports: nothing of Contexa but the isolation chain.
+     * Contexa asks the application to declare spring-boot-starter-security and promises an application with neither a
+     * chain nor users of its own that every request passes as before Contexa came; without the chain Spring Boot's
+     * default one would ask those requests for a sign-in (finding D-44 of the Seumstone rehearsal). The chain's own
+     * condition leaves an application with a chain or users of its own as it is. Without the auto-configuration module on
+     * the class path nothing is imported, as before.
+     */
+    private String[] isolationWithoutContexa() {
+        return ClassUtils.isPresent(SANDBOX_ISOLATION_WITHOUT_CONTEXA, getClass().getClassLoader())
+                ? new String[]{SANDBOX_ISOLATION_WITHOUT_CONTEXA}
+                : new String[0];
+    }
+
+    /**
      * An application Contexa is kept apart from (SANDBOX) runs without Contexa rather than not at all: with Contexa's
-     * database down it starts exactly as it does with Contexa off. Where Contexa is the main security configuration (FULL)
-     * nobody could sign in without it, so that application fails to start, as it always did.
+     * database down it starts exactly as it does with Contexa off, but for the isolation chain
+     * ({@link #isolationWithoutContexa()}). Where Contexa is the main security configuration (FULL) nobody could sign in
+     * without it, so that application fails to start, as it always did.
      */
     private boolean staysOffWithoutItsDatabase(ContexaOperatingProfile profile) {
         if (profile.mode() == SecurityMode.FULL) {
