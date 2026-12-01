@@ -198,6 +198,10 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
 
         Optional<Users> existingUser = resolveUser(bridgeSubjectKey, keyOfTheGivenId, externalSubjectId, givenSubjectId,
                 organizationId);
+        if (existingUser.isEmpty()) {
+            userRepository.lockCopyCreation(copyLockKey(bridgeSubjectKey));
+            existingUser = userRepository.findByBridgeSubjectKey(bridgeSubjectKey);
+        }
         String copyKey = bridgeSubjectKey;
         if (existingUser.isPresent() && !bridgeSubjectKey.equals(existingUser.get().getBridgeSubjectKey())
                 && !mergeTheOtherCopies(existingUser.get(), externalSubjectId, givenSubjectId, organizationId)) {
@@ -872,6 +876,14 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
                 externalSubjectId
         );
         return "brg_" + hash(canonical);
+    }
+
+    /**
+     * The advisory lock key of a copy key: the first 64 bits of the SHA-256 in hex that follows "brg_" (every copy key
+     * is made by {@link #generateBridgeSubjectKey}).
+     */
+    static long copyLockKey(String copyKey) {
+        return Long.parseUnsignedLong(copyKey.substring(4, 20), 16);
     }
 
     private String hash(String value) {

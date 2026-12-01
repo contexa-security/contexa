@@ -32,6 +32,7 @@ import io.contexa.contexacommon.security.bridge.sync.DefaultBridgeUserMirrorSync
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -40,6 +41,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -187,6 +189,78 @@ class DefaultBridgeUserMirrorSyncServiceTest {
         BridgeUserMirrorSyncResult result = service.sync(authenticationStamp(), authorizationStamp(), requestContext());
 
         assertThat(result).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a node that finds no copy takes the copy key's lock, looks again, and uses the copy another node made meanwhile")
+    void aNodeThatFindsNoCopyLocksAndLooksAgain() {
+        BridgeProperties properties = new BridgeProperties();
+        properties.getSync().setMinRefreshIntervalSeconds(3600);
+        String copyKey = "brg_" + sha256("SUBJECT|org-a|USR001");
+        AtomicReference<Users> stored = new AtomicReference<>();
+        AtomicReference<BridgeUserProfile> storedProfile = new AtomicReference<>();
+
+        UserRepository otherNodeUsers = mock(UserRepository.class);
+        BridgeUserProfileRepository otherNodeProfiles = mock(BridgeUserProfileRepository.class);
+        when(otherNodeUsers.save(any(Users.class))).thenAnswer(invocation -> {
+            Users user = invocation.getArgument(0);
+            user.setId(100L);
+            stored.set(user);
+            return user;
+        });
+        when(otherNodeProfiles.save(any(BridgeUserProfile.class))).thenAnswer(invocation -> {
+            storedProfile.set(invocation.getArgument(0));
+            return invocation.getArgument(0);
+        });
+        new DefaultBridgeUserMirrorSyncService(otherNodeUsers, otherNodeProfiles, properties, new ObjectMapper(), null)
+                .sync(authenticationStamp(), authorizationStamp(), requestContext());
+        assertThat(stored.get()).as("the copy the other node made").isNotNull();
+
+        UserRepository users = mock(UserRepository.class);
+        BridgeUserProfileRepository profiles = mock(BridgeUserProfileRepository.class);
+        AtomicBoolean locked = new AtomicBoolean();
+        when(users.lockCopyCreation(anyLong())).thenAnswer(invocation -> {
+            locked.set(true);
+            return 1;
+        });
+        when(users.findByBridgeSubjectKey(anyString()))
+                .thenAnswer(invocation -> locked.get() ? Optional.ofNullable(stored.get()) : Optional.empty());
+        when(profiles.findById(anyLong())).thenAnswer(invocation -> Optional.ofNullable(storedProfile.get()));
+
+        BridgeUserMirrorSyncResult result = new DefaultBridgeUserMirrorSyncService(users, profiles, properties,
+                new ObjectMapper(), null).sync(authenticationStamp(), authorizationStamp(), requestContext());
+
+        assertThat(result.created()).isFalse();
+        assertThat(result.internalUserId()).isEqualTo(100L);
+        assertThat(result.internalUsername()).isEqualTo(copyKey);
+        InOrder order = inOrder(users);
+        order.verify(users).lockCopyCreation(Long.parseUnsignedLong(copyKey.substring(4, 20), 16));
+        order.verify(users).findByBridgeSubjectKey(copyKey);
+        verify(users, never()).save(any(Users.class));
+    }
+
+    @Test
+    @DisplayName("a node that finds the copy takes no lock")
+    void aNodeThatFindsTheCopyTakesNoLock() {
+        UserRepository users = mock(UserRepository.class);
+        BridgeUserProfileRepository profiles = mock(BridgeUserProfileRepository.class);
+        AtomicReference<Users> stored = new AtomicReference<>();
+        when(users.findByBridgeSubjectKey(anyString())).thenAnswer(invocation -> Optional.ofNullable(stored.get()));
+        when(users.save(any(Users.class))).thenAnswer(invocation -> {
+            Users user = invocation.getArgument(0);
+            user.setId(100L);
+            stored.set(user);
+            return user;
+        });
+        when(profiles.save(any(BridgeUserProfile.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        DefaultBridgeUserMirrorSyncService service = new DefaultBridgeUserMirrorSyncService(users, profiles,
+                new BridgeProperties(), new ObjectMapper(), null);
+        service.sync(authenticationStamp(), authorizationStamp(), requestContext());
+        clearInvocations(users, profiles);
+
+        service.sync(authenticationStamp(), authorizationStamp(), requestContext("/reports/view", "GET", "request-2"));
+
+        verify(users, never()).lockCopyCreation(anyLong());
     }
 
     @Test

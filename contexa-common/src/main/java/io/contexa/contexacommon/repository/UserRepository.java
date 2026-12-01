@@ -62,6 +62,14 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 
     Optional<Users> findByBridgeSubjectKey(String bridgeSubjectKey);
 
+    /**
+     * Holds, until the transaction ends, the PostgreSQL advisory lock of one person's copy key: two nodes that make the
+     * first copy of one person at the same moment take turns, and the second then finds the first one's row instead of
+     * meeting the unique name of the table.
+     */
+    @Query(value = "select 1 from pg_advisory_xact_lock(:key)", nativeQuery = true)
+    Integer lockCopyCreation(@Param("key") long key);
+
     /** The id of the account of this name, when it is one of Contexa's own and not a bridge copy of a user signed in elsewhere. */
     @Query("SELECT u.id FROM Users u WHERE u.username = :username AND u.bridgeManaged = false")
     Optional<Long> findOwnAccountId(@Param("username") String username);
