@@ -175,34 +175,46 @@ public class IamSeedDataAutoConfiguration {
             OssSchemaMaintenanceBacklog maintenanceBacklog,
             Environment environment) {
         return () -> {
-            boolean enterpriseManaged = contexaOssSchemaGovernance.hasProvenance(OssSchemaGovernance.ENTERPRISE_OWNER);
-            boolean ossProvenanceExists = contexaOssSchemaGovernance.hasProvenance(OssSchemaGovernance.OSS_OWNER);
-            boolean enterpriseRequested = environment.getProperty(
-                    "contexa.enterprise.enabled", Boolean.class, false);
-            ContexaSchemaInventory.DatabaseObjects preInstallationObjects =
-                    ContexaSchemaInventory.readDatabase(dataSource);
-            SchemaInstallState schemaInstallState = detectSchemaInstallState(dataSource);
-            if (shouldRejectUnverifiedEnterpriseSchema(
-                    enterpriseRequested, ossProvenanceExists, schemaInstallState, preInstallationObjects)) {
-                throw new IllegalStateException(
-                        "Enterprise schema coordination rejected a non-empty database without verified OSS "
-                                + "provenance. No schema changes were applied.");
+            try (ContexaSchemaInstallLock installLock = ContexaSchemaInstallLock.acquire(dataSource)) {
+                initializeUnderTheInstallLock(dataSource, contexaOssSchemaGovernance, maintenanceBacklog, environment);
             }
-            if (schemaInstallState == SchemaInstallState.ABSENT) {
-                contexaOssSchemaGovernance.assertNoOssOwnershipCollisions(preInstallationObjects);
-            }
-            initializeSchemaAndSeedData(dataSource, schemaInstallState, enterpriseManaged,
-                    enterpriseRequested ? maintenanceBacklog : null, seedLocations(environment),
-                        environment.getProperty(VECTOR_DIMENSIONS_PROPERTY, Integer.class, SCHEMA_VECTOR_DIMENSIONS));
-            OssSchemaGovernance.GovernanceReport report = contexaOssSchemaGovernance.initializeAndRecordOss(
-                    schemaInstallState == SchemaInstallState.ABSENT ? preInstallationObjects : null);
-            log.info("[IamSeedData] OSS schema provenance verified. version={}, tables={}, views={}, checksum={}, "
-                            + "hostTables={}, hostViews={}, unownedTables={}, unownedViews={}",
-                    report.inventory().version(), report.inventory().tables().size(),
-                    report.inventory().views().size(), report.inventory().checksum(),
-                    report.ownership().host().tables().size(), report.ownership().host().views().size(),
-                    report.ownership().unowned().tables().size(), report.ownership().unowned().views().size());
         };
+    }
+
+    /**
+     * The schema's installation or maintenance and the seed data, run while this node holds the installation lock
+     * ({@link ContexaSchemaInstallLock}), so that nodes starting together on one database take their turns.
+     */
+    private void initializeUnderTheInstallLock(DataSource dataSource, OssSchemaGovernance contexaOssSchemaGovernance,
+                                               OssSchemaMaintenanceBacklog maintenanceBacklog, Environment environment)
+            throws Exception {
+        boolean enterpriseManaged = contexaOssSchemaGovernance.hasProvenance(OssSchemaGovernance.ENTERPRISE_OWNER);
+        boolean ossProvenanceExists = contexaOssSchemaGovernance.hasProvenance(OssSchemaGovernance.OSS_OWNER);
+        boolean enterpriseRequested = environment.getProperty(
+                "contexa.enterprise.enabled", Boolean.class, false);
+        ContexaSchemaInventory.DatabaseObjects preInstallationObjects =
+                ContexaSchemaInventory.readDatabase(dataSource);
+        SchemaInstallState schemaInstallState = detectSchemaInstallState(dataSource);
+        if (shouldRejectUnverifiedEnterpriseSchema(
+                enterpriseRequested, ossProvenanceExists, schemaInstallState, preInstallationObjects)) {
+            throw new IllegalStateException(
+                    "Enterprise schema coordination rejected a non-empty database without verified OSS "
+                            + "provenance. No schema changes were applied.");
+        }
+        if (schemaInstallState == SchemaInstallState.ABSENT) {
+            contexaOssSchemaGovernance.assertNoOssOwnershipCollisions(preInstallationObjects);
+        }
+        initializeSchemaAndSeedData(dataSource, schemaInstallState, enterpriseManaged,
+                enterpriseRequested ? maintenanceBacklog : null, seedLocations(environment),
+                    environment.getProperty(VECTOR_DIMENSIONS_PROPERTY, Integer.class, SCHEMA_VECTOR_DIMENSIONS));
+        OssSchemaGovernance.GovernanceReport report = contexaOssSchemaGovernance.initializeAndRecordOss(
+                schemaInstallState == SchemaInstallState.ABSENT ? preInstallationObjects : null);
+        log.info("[IamSeedData] OSS schema provenance verified. version={}, tables={}, views={}, checksum={}, "
+                        + "hostTables={}, hostViews={}, unownedTables={}, unownedViews={}",
+                report.inventory().version(), report.inventory().tables().size(),
+                report.inventory().views().size(), report.inventory().checksum(),
+                report.ownership().host().tables().size(), report.ownership().host().views().size(),
+                report.ownership().unowned().tables().size(), report.ownership().unowned().views().size());
     }
 
     /**
