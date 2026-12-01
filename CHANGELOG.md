@@ -19,6 +19,16 @@ The format is based on Keep a Changelog and the project follows semantic version
 - **A failure of the MFA flow is answered as an MFA failure.** When the MFA state machine failed (for example its
   store was out of reach), the sign-in page said the user name or password was wrong. It now says an error occurred in
   MFA processing and asks the user to sign in again (`mfa.login.error.mfa`, English and Korean).
+- **A person signed in by an application without Spring Security can use the agent confirmation pages.** In mode
+  SANDBOX the person the bridge resolved through a `ContexaSubjectResolver` reaches `/contexa/agent-confirmations` and
+  `/contexa/api/agent-confirmations` as the request's principal, while the application's security context stays empty;
+  a class-level method security of the security context on the two controllers answered that person with 500. The
+  controllers now name the signed-in person themselves and refuse a request without one with the missing
+  authentication, which a chain's exception translation answers as before (FULL: the sign-in page; SANDBOX: 401).
+- **The console can be signed in to behind an application chain that asks every request for a sign-in.** The console's
+  MFA sign-in pages load Contexa's scripts from `/js/contexa-*.js`, which the console chain did not take before sign-in,
+  so such a chain answered the script with its own sign-in page and the sign-in could not go on. The console chain now
+  takes those scripts before sign-in, as it takes `/contexa/css/**`, `/contexa/js/**` and `/contexa/img/**`.
 
 ## [0.2.1] - 2026-11-30
 
