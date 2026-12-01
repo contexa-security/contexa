@@ -64,4 +64,23 @@ class ContexaAdminRealmRequestsTest {
         assertThat(takes("GET", "/css/site.css")).isFalse();
         assertThat(takes("GET", "/password-change")).isFalse();
     }
+
+    /**
+     * seumstone-poc D-31: the console's MFA sign-in pages load Contexa's scripts from /js/contexa-*.js
+     * (DefaultMfaPageGeneratingFilter), where the files are. Left to an application chain that asks every request for a
+     * sign-in, the script came back as that chain's sign-in page and nobody could sign in to the console.
+     */
+    @Test
+    @DisplayName("the console chain takes Contexa's sign-in scripts under /js before sign-in, and no other script of the application")
+    void takesContexasSignInScriptsBeforeSignIn() {
+        assertThat(takes("GET", "/js/contexa-mfa-sdk.js")).isTrue();
+        assertThat(takes("GET", "/js/contexa-login-page.js")).isTrue();
+        assertThat(takes("GET", "/js/contexa-ott-request-page.js")).isTrue();
+        assertThat(takes("GET", "/js/contexa-ott-verify-page.js")).isTrue();
+        assertThat(takes("GET", "/js/contexa-passkey-page.js")).isTrue();
+
+        assertThat(takes("GET", "/js/site.js")).isFalse();
+        assertThat(takes("GET", "/js/vendor/contexa-mfa-sdk.js")).isFalse();
+        assertThat(takes("GET", "/app/js/contexa-mfa-sdk.js")).isFalse();
+    }
 }

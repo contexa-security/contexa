@@ -82,13 +82,19 @@ public final class ContexaAdminRealm {
                 beforeSignIn());
     }
 
-    /** The look of the sign-in page and the password change an expired account is sent to, open before sign-in. */
+    /**
+     * The look of the sign-in page, its scripts and the password change an expired account is sent to, open before
+     * sign-in. The MFA sign-in pages load Contexa's scripts from /js/contexa-*.js (DefaultMfaPageGeneratingFilter), where
+     * the files are; left to an application chain that asks every request for a sign-in, they came back as that chain's
+     * sign-in page and the console could not be signed in to (seumstone-poc D-31).
+     */
     public static RequestMatcher beforeSignIn() {
         PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
         return new OrRequestMatcher(
                 paths.matcher("/contexa/css/**"),
                 paths.matcher("/contexa/js/**"),
                 paths.matcher("/contexa/img/**"),
+                paths.matcher("/js/contexa-*.js"),
                 paths.matcher(ContexaConsolePaths.PASSWORD_CHANGE));
     }
 
