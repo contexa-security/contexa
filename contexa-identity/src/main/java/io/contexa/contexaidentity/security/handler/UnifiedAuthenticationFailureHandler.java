@@ -35,6 +35,7 @@ import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
+import io.contexa.contexaidentity.security.statemachine.core.service.AbstractMfaStateMachineService;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
@@ -61,6 +62,7 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
 
     /** What a person is told of a failure of the MFA flow; the exception's own text stays in the log and the audit. */
     static final String MFA_FAILURE_MESSAGE = "An error occurred during MFA processing. Please sign in again.";
+    private static final int MAX_CAUSE_DEPTH = 16;
 
     private final MfaStateMachineIntegrator stateMachineIntegrator;
     private final MfaSessionRepository sessionRepository;
@@ -264,7 +266,7 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
         String errorMessage = LocalCredentialsVerifier.SIGN_IN_REFUSED;
         FailureType failureType = FailureType.PRIMARY_AUTH_FAILED;
 
-        if (exception.getMessage() != null && exception.getMessage().contains("MFA")) {
+        if (mfaFlowFailure(exception)) {
             errorCode = "MFA_GLOBAL_FAILURE";
             // The exception's text names what failed inside (a store, a key, a state): it is the operators', in the
             // log line above and the audit, and the person is told what to do.
@@ -430,6 +432,26 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
         MfaState currentState = factorContext.getCurrentState();
         return currentState == MfaState.FACTOR_CHALLENGE_PRESENTED_AWAITING_VERIFICATION ||
                 currentState == MfaState.FACTOR_VERIFICATION_PENDING;
+    }
+
+    /**
+     * Whether the MFA flow itself failed rather than the credentials: the exception names MFA, or a cause in its chain
+     * is the MFA state machine's (a refused lock or a failed start of the flow after a correct password, which the
+     * filters wrap in a message without that word).
+     */
+    static boolean mfaFlowFailure(AuthenticationException exception) {
+        if (exception.getMessage() != null && exception.getMessage().contains("MFA")) {
+            return true;
+        }
+        Throwable cause = exception.getCause();
+        for (int depth = 0; cause != null && depth < MAX_CAUSE_DEPTH; depth++) {
+            if (cause instanceof MfaStateMachineIntegrator.StateMachineIntegrationException
+                    || cause instanceof AbstractMfaStateMachineService.MfaStateMachineException) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 
     private void recordAuthenticationFailureContext(String username, HttpServletRequest request) {

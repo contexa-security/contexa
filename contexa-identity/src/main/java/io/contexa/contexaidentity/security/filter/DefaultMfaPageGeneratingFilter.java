@@ -1628,6 +1628,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
         String footerText = msg(request, "mfa.login.footer", "Multi-factor authentication (MFA) will proceed after login.");
         String errorInputText = msg(request, "mfa.login.error.input", "Please enter username and password.");
         String errorFailedText = msg(request, "mfa.login.error.failed", "Login failed: Please check your username or password.");
+        String errorMfaText = msg(request, "mfa.login.error.mfa", "An error occurred during MFA processing. Please sign in again.");
         String expiredText = msg(request, "password.change.subtitle", "Your password has expired. Please set a new password.");
         String successText = msg(request, "mfa.login.success", "Login successful!");
         String successRedirectText = msg(request, "mfa.login.success.redirect", "Login successful! Redirecting to home...");
@@ -1699,6 +1700,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                     <div class="container"
                          data-msg-error-input="%s"
                          data-msg-error-failed="%s"
+                         data-msg-error-mfa="%s"
                          data-msg-expired="%s"
                          data-msg-success-redirect="%s"
                          data-msg-success-mfa="%s"
@@ -1731,6 +1733,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                             const formFooter = document.getElementById('form-footer');
                             const msgErrorInput = container.dataset.msgErrorInput;
                             const msgErrorFailed = container.dataset.msgErrorFailed;
+                            const msgErrorMfa = container.dataset.msgErrorMfa;
                             const msgExpired = container.dataset.msgExpired;
                             const msgSuccessRedirect = container.dataset.msgSuccessRedirect;
                             const msgSuccessMfa = container.dataset.msgSuccessMfa;
@@ -1787,7 +1790,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                                     const refused = error.response || {};
                                     // the page says it in its own language: the answer carries its code, and its text is the server's
                                     const said = (refused.error === 'PRIMARY_AUTH_FAILED' || refused.errorCode === 'PRIMARY_AUTH_FAILED')
-                                            ? msgErrorFailed : error.message;
+                                            ? msgErrorFailed
+                                            : (refused.error === 'MFA_GLOBAL_FAILURE' || refused.errorCode === 'MFA_GLOBAL_FAILURE')
+                                                    ? msgErrorMfa : error.message;
                                     if ((refused.error === 'CREDENTIALS_EXPIRED' || refused.errorCode === 'CREDENTIALS_EXPIRED')
                                             && refused.nextStepUrl) {
                                         // The password is right and has expired: on to the page that changes it.
@@ -1826,13 +1831,15 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                 pageTitle,
                 errorInputText,
                 errorFailedText,
+                errorMfaText,
                 expiredText,
                 successRedirectText,
                 successMfaText,
                 successText,
                 loginTitle,
                 loginDesc,
-                errorMessage != null ? "<div class=\"message error\">" + errorFailedText + "</div>" : "",
+                errorMessage != null ? "<div class=\"message error\">"
+                        + ("mfa_global_failure".equals(errorMessage) ? errorMfaText : errorFailedText) + "</div>" : "",
                 logoutMessage != null ? "<div class=\"message success\">" + logoutMsgText + "</div>"
                         : passwordChanged ? "<div class=\"message success\">" + passwordChangedText + "</div>" : "",
                 usernamePh,
@@ -1876,6 +1883,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
         String footerText = msg(request, "mfa.login.footer", "Multi-factor authentication (MFA) will proceed after login.");
         String errorInputText = msg(request, "mfa.login.error.input", "Please enter username and password.");
         String errorFailedText = msg(request, "mfa.login.error.failed", "Login failed: Please check your username or password.");
+        String errorMfaText = msg(request, "mfa.login.error.mfa", "An error occurred during MFA processing. Please sign in again.");
         String expiredText = msg(request, "password.change.subtitle", "Your password has expired. Please set a new password.");
         String successText = msg(request, "mfa.login.success", "Login successful!");
         String successRedirectText = msg(request, "mfa.login.success.redirect", "Login successful! Redirecting to home...");
@@ -1947,6 +1955,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                     <div class="container"
                          data-msg-error-input="%s"
                          data-msg-error-failed="%s"
+                         data-msg-error-mfa="%s"
                          data-msg-expired="%s"
                          data-msg-success-redirect="%s"
                          data-msg-success-mfa="%s"
@@ -1979,6 +1988,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                             const formFooter = document.getElementById('form-footer');
                             const msgErrorInput = container.dataset.msgErrorInput;
                             const msgErrorFailed = container.dataset.msgErrorFailed;
+                            const msgErrorMfa = container.dataset.msgErrorMfa;
                             const msgExpired = container.dataset.msgExpired;
                             const msgSuccessRedirect = container.dataset.msgSuccessRedirect;
                             const msgSuccessMfa = container.dataset.msgSuccessMfa;
@@ -2035,7 +2045,9 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                                     const refused = error.response || {};
                                     // the page says it in its own language: the answer carries its code, and its text is the server's
                                     const said = (refused.error === 'PRIMARY_AUTH_FAILED' || refused.errorCode === 'PRIMARY_AUTH_FAILED')
-                                            ? msgErrorFailed : error.message;
+                                            ? msgErrorFailed
+                                            : (refused.error === 'MFA_GLOBAL_FAILURE' || refused.errorCode === 'MFA_GLOBAL_FAILURE')
+                                                    ? msgErrorMfa : error.message;
                                     if ((refused.error === 'CREDENTIALS_EXPIRED' || refused.errorCode === 'CREDENTIALS_EXPIRED')
                                             && refused.nextStepUrl) {
                                         // The password is right and has expired: on to the page that changes it.
@@ -2074,13 +2086,15 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
                 pageTitle,
                 errorInputText,
                 errorFailedText,
+                errorMfaText,
                 expiredText,
                 successRedirectText,
                 successMfaText,
                 successText,
                 loginTitle,
                 loginDesc,
-                errorMessage != null ? "<div class=\"message error\">" + errorFailedText + "</div>" : "",
+                errorMessage != null ? "<div class=\"message error\">"
+                        + ("mfa_global_failure".equals(errorMessage) ? errorMfaText : errorFailedText) + "</div>" : "",
                 logoutMessage != null ? "<div class=\"message success\">" + logoutMsgText + "</div>"
                         : passwordChanged ? "<div class=\"message success\">" + passwordChangedText + "</div>" : "",
                 usernamePh,
