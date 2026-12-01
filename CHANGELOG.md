@@ -4,6 +4,22 @@ All notable changes to the open-source CONTEXA core are documented in this file.
 
 The format is based on Keep a Changelog and the project follows semantic versioning in principle.
 
+## [Unreleased]
+
+### Fixed
+
+- **Servers that start together on an empty database install Contexa's schema one at a time.** Each server read the
+  database as not installed, or as half installed while another was part way through, and stopped its start; one
+  server of several came up and the others needed a restart. On PostgreSQL the installation and maintenance of the
+  schema now run under one advisory lock, so the first server installs and the others wait (up to 5 minutes) and find
+  the schema complete. Another database is initialized as before.
+- **One person seen by two servers at once gets one user copy.** Two servers that made the copy of a person who had
+  none at the same moment both inserted it, and one request failed on the unique constraint. The making of a copy now
+  takes a transaction lock of that copy's key and looks again, so the second server finds the copy the first made.
+- **A failure of the MFA flow is answered as an MFA failure.** When the MFA state machine failed (for example its
+  store was out of reach), the sign-in page said the user name or password was wrong. It now says an error occurred in
+  MFA processing and asks the user to sign in again (`mfa.login.error.mfa`, English and Korean).
+
 ## [0.2.1] - 2026-11-30
 
 ### Fixed
