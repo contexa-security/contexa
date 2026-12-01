@@ -31,7 +31,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,10 +50,14 @@ import java.util.stream.Collectors;
  * Where an agent follows the confirmation of its request (docs/agent A5-2): it polls the confirmation the gate
  * answered with, and it may ask for one itself for a request a policy lets through only once confirmed. Only the
  * agent the confirmation is about reads it.
+ * <p>
+ * The caller is the user Contexa decides for: the application's signed-in user, or, in mode SANDBOX, the user only the
+ * bridge resolved, which {@code SandboxUserPathGuard} hands in as the request's principal without writing the
+ * application's security context. So no method security of the security context stands here; a request without a
+ * signed-in user is refused with the missing authentication, which a chain's exception translation answers.
  */
 @RestController
 @RequestMapping("/contexa/api/agent-confirmations")
-@PreAuthorize("isAuthenticated()")
 public class AgentConfirmationApiController {
 
     /** The methods an ask may name: what a request to the application can carry. */
@@ -87,6 +91,7 @@ public class AgentConfirmationApiController {
     @GetMapping("/{id}")
     public ResponseEntity<ConfirmationStatus> status(@PathVariable("id") String id, Authentication authentication,
                                                      HttpServletRequest request) {
+        requireSignedIn(authentication);
         ZeroTrustSubject subject = agent(authentication, request);
         if (subject == null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -100,6 +105,7 @@ public class AgentConfirmationApiController {
     @PostMapping
     public ResponseEntity<?> ask(@RequestBody(required = false) ConfirmationAsk ask, Authentication authentication,
                                  HttpServletRequest request) {
+        requireSignedIn(authentication);
         ZeroTrustSubject subject = agent(authentication, request);
         if (subject == null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -157,6 +163,13 @@ public class AgentConfirmationApiController {
 
     private static String truncate(String value, int length) {
         return value.length() > length ? value.substring(0, length) : value;
+    }
+
+    /** Refuses a request without a signed-in user, as the method security that stood here did. */
+    private static void requireSignedIn(@Nullable Authentication authentication) {
+        if (!ContexaIdentity.signedIn(authentication)) {
+            throw new AuthenticationCredentialsNotFoundException("No signed-in user for the agent confirmation API");
+        }
     }
 
     /** The agent the request is from, or null for a person's request. */

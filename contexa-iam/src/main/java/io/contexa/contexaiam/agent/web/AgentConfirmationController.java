@@ -34,7 +34,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.Nullable;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -61,11 +61,16 @@ import java.util.Optional;
  * asks, with approve, refuse and report) and, once decided, its result with the authorization it was recorded as.
  * Only the person the confirmation is for decides it, in their own session: an agent's request is refused here even
  * when it carries the person's token.
+ * <p>
+ * The person is the one Contexa decides for: the application's signed-in user, or, in mode SANDBOX, the user only the
+ * bridge resolved, which {@code SandboxUserPathGuard} hands to these pages as the request's principal without writing the
+ * application's security context. So the pages ask no method security of the security context; every handler names the
+ * person itself, and a request without one is refused with the missing authentication, which a chain's exception
+ * translation answers with its sign-in.
  */
 @Slf4j
 @Controller
 @RequestMapping("/contexa/agent-confirmations")
-@PreAuthorize("isAuthenticated()")
 public class AgentConfirmationController {
 
     private static final String PAGE = "redirect:/contexa/agent-confirmations/";
@@ -229,8 +234,8 @@ public class AgentConfirmationController {
      * request the bridge stamped as an agent's is refused.
      */
     private static String person(Authentication authentication, HttpServletRequest request) {
-        if (authentication == null || !StringUtils.hasText(authentication.getName())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (!ContexaIdentity.signedIn(authentication) || !StringUtils.hasText(authentication.getName())) {
+            throw new AuthenticationCredentialsNotFoundException("No signed-in person for the agent confirmation pages");
         }
         if (request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP) instanceof DelegationStamp stamp
                 && StringUtils.hasText(stamp.agentId())) {
@@ -238,7 +243,7 @@ public class AgentConfirmationController {
         }
         String person = ContexaIdentity.userId(request, authentication);
         if (person == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            throw new AuthenticationCredentialsNotFoundException("No signed-in person for the agent confirmation pages");
         }
         return person;
     }

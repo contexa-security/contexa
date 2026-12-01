@@ -47,6 +47,7 @@ import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepos
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.admin.web.agent.service.AgentContainmentAdminService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -56,7 +57,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
@@ -71,6 +76,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -112,7 +118,7 @@ class AgentConfirmationPagesTest {
     @Test
     void onlyThePersonDecidesInTheirOwnSessionNeverAnAgent() {
         String id = ask().confirmationId();
-        TestingAuthenticationToken alice = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken alice = signedIn("alice");
         MockHttpServletRequest agentRequest = new MockHttpServletRequest("POST", "/contexa/agent-confirmations/" + id);
         agentRequest.setAttribute(BridgeRequestAttributes.DELEGATION_STAMP, new DelegationStamp("alice",
                 "report-agent", true, null, null, null, List.of(), List.of(), null, null, null, null, Map.of()));
@@ -120,7 +126,7 @@ class AgentConfirmationPagesTest {
         assertThatThrownBy(() -> pages.approve(id, null, alice, agentRequest, new RedirectAttributesModelMap()))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
-        assertThatThrownBy(() -> pages.approve(id, null, new TestingAuthenticationToken("mallory", null),
+        assertThatThrownBy(() -> pages.approve(id, null, signedIn("mallory"),
                 new MockHttpServletRequest(), new RedirectAttributesModelMap()))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
@@ -154,7 +160,7 @@ class AgentConfirmationPagesTest {
         AgentConfirmation asked = service.request(new AgentConfirmationService.ConfirmationRequest(AGENT, "hash-1",
                 "POST", "/api/exports?project=GB-500", AgentConfirmation.DECISION_CHALLENGE, null, "req-1",
                 null)).orElseThrow();
-        TestingAuthenticationToken alice = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken alice = signedIn("alice");
 
         ExtendedModelMap model = new ExtendedModelMap();
         assertThat(pages.confirmation(asked.confirmationId(), alice, new MockHttpServletRequest(), model))
@@ -174,8 +180,8 @@ class AgentConfirmationPagesTest {
         String english = render("contexa/agent-confirmation", Locale.ENGLISH, decided);
         assertThat(english).contains("confirmationResult", "Refused", asked.confirmationId(), "not this project")
                 .doesNotContain("approveForm");
-        assertThatThrownBy(() -> pages.confirmation(asked.confirmationId(), new TestingAuthenticationToken("bob",
-                null), new MockHttpServletRequest(), new ExtendedModelMap()))
+        assertThatThrownBy(() -> pages.confirmation(asked.confirmationId(), signedIn("bob"),
+                new MockHttpServletRequest(), new ExtendedModelMap()))
                 .isInstanceOf(ResponseStatusException.class);
 
         ExtendedModelMap list = new ExtendedModelMap();
@@ -189,7 +195,7 @@ class AgentConfirmationPagesTest {
         AgentConfirmation asked = ask();
         AgentConfirmation approved = service.approve(asked.confirmationId(), "alice", null);
         ExtendedModelMap model = new ExtendedModelMap();
-        pages.confirmation(asked.confirmationId(), new TestingAuthenticationToken("alice", null),
+        pages.confirmation(asked.confirmationId(), signedIn("alice"),
                 new MockHttpServletRequest(), model);
 
         assertThat(render("contexa/agent-confirmation", Locale.KOREAN, model)).contains("인가 기록",
@@ -215,7 +221,7 @@ class AgentConfirmationPagesTest {
                 mock(CentralAuditFacade.class));
         pages.setStops(new AgentContainmentAdminService(containment, registry, records, null));
         LocaleContextHolder.setLocale(Locale.ENGLISH);
-        TestingAuthenticationToken alice = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken alice = signedIn("alice");
 
         ExtendedModelMap model = new ExtendedModelMap();
         pages.list(alice, new MockHttpServletRequest(), model);
@@ -231,7 +237,7 @@ class AgentConfirmationPagesTest {
         pages.release("DELEGATED", "report-agent", " ", alice, new MockHttpServletRequest(), blank);
         assertThat(blank.getFlashAttributes()).containsKey("errorMessage");
         RedirectAttributesModelMap byBob = new RedirectAttributesModelMap();
-        pages.release("DELEGATED", "report-agent", "trusted", new TestingAuthenticationToken("bob", null),
+        pages.release("DELEGATED", "report-agent", "trusted", signedIn("bob"),
                 new MockHttpServletRequest(), byBob);
         assertThat(byBob.getFlashAttributes()).containsKey("errorMessage");
         assertThat(actions.getCurrentAction("alice::agent::report-agent")).isEqualTo(ZeroTrustAction.BLOCK);
@@ -255,29 +261,80 @@ class AgentConfirmationPagesTest {
         AgentConfirmation asked = ask();
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
 
-        assertThat(api.status(asked.confirmationId(), new TestingAuthenticationToken("alice", null), fromAgent)
+        assertThat(api.status(asked.confirmationId(), signedIn("alice"), fromAgent)
                 .getBody()).satisfies(status -> {
             assertThat(status.status()).isEqualTo("PENDING");
             assertThat(status.refused()).isFalse();
             assertThat(status.authorizationId()).isNull();
         });
-        assertThat(api.status(asked.confirmationId(), new TestingAuthenticationToken("alice", null),
+        assertThat(api.status(asked.confirmationId(), signedIn("alice"),
                 agentRequest("alice", "other-agent")).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         // The person's own request is no agent's.
-        assertThat(api.status(asked.confirmationId(), new TestingAuthenticationToken("alice", null),
+        assertThat(api.status(asked.confirmationId(), signedIn("alice"),
                 new MockHttpServletRequest()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
 
         ConfirmationStatus requested =
                 (ConfirmationStatus) api.ask(
                 new ConfirmationAsk("post", "/api/exports?format=zip", null,
                         "The weekly export was moved to tonight"),
-                new TestingAuthenticationToken("alice", null), fromAgent).getBody();
+                signedIn("alice"), fromAgent).getBody();
         assertThat(requested.trigger()).isEqualTo(AgentConfirmation.REQUESTED);
         assertThat(store.find(requested.confirmationId())).map(AgentConfirmation::reason)
                 .contains("The weekly export was moved to tonight");
         assertThat(api.ask(new ConfirmationAsk("GET", "api/no-slash", null, null),
-                new TestingAuthenticationToken("alice", null), fromAgent).getStatusCode())
+                signedIn("alice"), fromAgent).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * seumstone-poc D-48 (2): in mode SANDBOX a person only the bridge resolved (an application without Spring Security)
+     * reaches these pages as the request's principal, handed in by SandboxUserPathGuard, while the security context stays
+     * the application's and empty. A method security of the security context on these controllers answered that person
+     * with 500 (AuthenticationCredentialsNotFoundException); the handlers name the person themselves instead.
+     */
+    @Test
+    @DisplayName("the confirmation controllers ask no method security of the security context")
+    void theConfirmationControllersAskNoMethodSecurityOfTheSecurityContext() {
+        for (Class<?> controller : List.of(AgentConfirmationController.class, AgentConfirmationApiController.class)) {
+            assertThat(controller.isAnnotationPresent(PreAuthorize.class)).as(controller.getSimpleName()).isFalse();
+            assertThat(Arrays.stream(controller.getDeclaredMethods())
+                    .filter(method -> method.isAnnotationPresent(PreAuthorize.class)).toList())
+                    .as(controller.getSimpleName()).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a page without a signed-in person is refused with the missing authentication, which a chain sends to its sign-in")
+    void aPageWithoutASignedInPersonIsRefusedWithTheMissingAuthentication() {
+        AgentConfirmation asked = ask();
+
+        assertThatThrownBy(() -> pages.list(null, new MockHttpServletRequest(), new ExtendedModelMap()))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        assertThatThrownBy(() -> pages.list(new AnonymousAuthenticationToken("key", "anonymousUser",
+                AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")), new MockHttpServletRequest(), new ExtendedModelMap()))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        assertThatThrownBy(() -> pages.confirmation(asked.confirmationId(), null, new MockHttpServletRequest(),
+                new ExtendedModelMap()))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        assertThatThrownBy(() -> pages.approve(asked.confirmationId(), null, null, new MockHttpServletRequest(),
+                new RedirectAttributesModelMap()))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        assertThat(store.find(asked.confirmationId())).map(AgentConfirmation::status).contains(asked.status());
+    }
+
+    @Test
+    @DisplayName("the agent's status and ask refuse a request without a signed-in user with the missing authentication")
+    void theAgentsStatusAndAskRefuseARequestWithoutASignedInUser() {
+        AgentConfirmationApiController api = new AgentConfirmationApiController(service);
+        AgentConfirmation asked = ask();
+        MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
+
+        assertThatThrownBy(() -> api.status(asked.confirmationId(), null, fromAgent))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        assertThatThrownBy(() -> api.ask(new ConfirmationAsk("POST", "/api/exports", null, "nightly"), null, fromAgent))
+                .isInstanceOf(AuthenticationCredentialsNotFoundException.class);
+        assertThat(api.status(asked.confirmationId(), signedIn("alice"), fromAgent).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
     }
 
     /**
@@ -314,7 +371,7 @@ class AgentConfirmationPagesTest {
     @Test
     void anAskNamesAStandardMethodAndATargetThatFitsWhereItIsKept() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
-        TestingAuthenticationToken token = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken token = signedIn("alice");
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
 
         for (String refused : List.of("PROPFIND", "CONNECT", "FETCH-EVERYTHING-NOW", "GET /x", "POST\r\nX: y")) {
@@ -347,7 +404,7 @@ class AgentConfirmationPagesTest {
     @Test
     void anAskWhoseTargetCarriesWhatNoRequestLineCarriesIsRefused() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
-        TestingAuthenticationToken token = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken token = signedIn("alice");
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
         List<Integer> unwritable = List.of(0x20, 0x09, 0x0A, 0x0D, 0x0B, 0x00, 0x7F, 0x85, 0xA0, 0x2028, 0x2029, 0x202E,
                 0x2066, 0x200B, 0xFEFF, 0x3000);
@@ -373,7 +430,7 @@ class AgentConfirmationPagesTest {
     @Test
     void anAskOfAnAgentWhoseIdentifiersAConfirmationCannotKeepIsRefused() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
-        TestingAuthenticationToken token = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken token = signedIn("alice");
 
         for (MockHttpServletRequest unkeepable : List.of(agentRequest("alice", "report-agent", "d".repeat(65)),
                 agentRequest("alice", "a".repeat(256), null))) {
@@ -393,7 +450,7 @@ class AgentConfirmationPagesTest {
         AgentConfirmation disguised = service.request(new AgentConfirmationService.ConfirmationRequest(AGENT, "hash-1",
                 "POST", "/api/%65xport/x?format=%7A", AgentConfirmation.DECISION_CHALLENGE, null, "req-1", null))
                 .orElseThrow();
-        TestingAuthenticationToken alice = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken alice = signedIn("alice");
         ExtendedModelMap model = new ExtendedModelMap();
         pages.confirmation(disguised.confirmationId(), alice, new MockHttpServletRequest(), model);
 
@@ -409,7 +466,7 @@ class AgentConfirmationPagesTest {
 
     @Test
     void aTargetThatMeansWhatItSaysShowsOneRequestAndMarkupInAPathStaysText() {
-        TestingAuthenticationToken alice = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken alice = signedIn("alice");
         ExtendedModelMap plain = new ExtendedModelMap();
         pages.confirmation(ask().confirmationId(), alice, new MockHttpServletRequest(), plain);
         assertThat(render("contexa/agent-confirmation", Locale.ENGLISH, plain)).doesNotContain("routedPath");
@@ -434,7 +491,7 @@ class AgentConfirmationPagesTest {
         ConfirmationStatus requested =
                 (ConfirmationStatus) api.ask(
                 new ConfirmationAsk("POST", "/api/exports?format=zip", null, null),
-                new TestingAuthenticationToken("alice", null), fromAgent).getBody();
+                signedIn("alice"), fromAgent).getBody();
 
         assertThat(store.find(requested.confirmationId())).hasValueSatisfying(asked -> {
             assertThat(asked.tenantId()).isEqualTo("tenant-a");
@@ -463,7 +520,7 @@ class AgentConfirmationPagesTest {
         AgentConfirmationApiController api = new AgentConfirmationApiController(mailing);
         api.setCallGuard(new AgentCallGuard(limits, new SecurityZeroTrustProperties.DenialAlarm(), notices, null, null,
                 null));
-        TestingAuthenticationToken token = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken token = signedIn("alice");
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
 
         List<HttpStatusCode> answers = new ArrayList<>();
@@ -503,7 +560,7 @@ class AgentConfirmationPagesTest {
         guard.setEnforcing(() -> false);
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         api.setCallGuard(guard);
-        TestingAuthenticationToken token = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken token = signedIn("alice");
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
 
         for (int target = 1; target <= 3; target++) {
@@ -529,7 +586,7 @@ class AgentConfirmationPagesTest {
         fromAgent.addHeader("Host", "attacker.test");
         return ((ConfirmationStatus) api.ask(
                 new ConfirmationAsk("POST", "/api/exports", null, null),
-                new TestingAuthenticationToken("alice", null), fromAgent).getBody()).confirmationId();
+                signedIn("alice"), fromAgent).getBody()).confirmationId();
     }
 
     /**
@@ -538,7 +595,7 @@ class AgentConfirmationPagesTest {
      */
     @Test
     void thePageShowsWhetherTheRequestHasABodyAndHowLarge() {
-        TestingAuthenticationToken alice = new TestingAuthenticationToken("alice", null);
+        TestingAuthenticationToken alice = signedIn("alice");
         AgentConfirmation sized = service.request(new AgentConfirmationService.ConfirmationRequest(AGENT, "hash-1",
                 "POST", "/api/exports", AgentConfirmation.DECISION_CHALLENGE, null, "req-1", null, 1234L)).orElseThrow();
         AgentConfirmation none = service.request(new AgentConfirmationService.ConfirmationRequest(AGENT, "hash-2",
@@ -574,7 +631,7 @@ class AgentConfirmationPagesTest {
 
     private String page(String confirmationId, Locale locale) {
         ExtendedModelMap model = new ExtendedModelMap();
-        pages.confirmation(confirmationId, new TestingAuthenticationToken("alice", null), new MockHttpServletRequest(),
+        pages.confirmation(confirmationId, signedIn("alice"), new MockHttpServletRequest(),
                 model);
         return render("contexa/agent-confirmation", locale, model);
     }
@@ -589,7 +646,7 @@ class AgentConfirmationPagesTest {
                 (ConfirmationStatus) api.ask(
                         new ConfirmationAsk("GET",
                                 "/api/exports?token=s3cr3t-value&format=zip", null, null),
-                        new TestingAuthenticationToken("alice", null), fromAgent).getBody();
+                        signedIn("alice"), fromAgent).getBody();
 
         assertThat(store.find(requested.confirmationId())).map(AgentConfirmation::target)
                 .hasValueSatisfying(kept -> assertThat(kept).contains("format=zip").doesNotContain("s3cr3t-value"));
@@ -603,8 +660,13 @@ class AgentConfirmationPagesTest {
 
         assertThat(target.length()).isLessThanOrEqualTo(AgentConfirmation.MAX_TARGET_LENGTH);
         assertThat(api.ask(new ConfirmationAsk("GET", target, null, null),
-                new TestingAuthenticationToken("alice", null), agentRequest("alice", "report-agent")).getStatusCode())
+                signedIn("alice"), agentRequest("alice", "report-agent")).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    /** A signed-in person, as a chain or SandboxUserPathGuard hands one to the pages: authenticated. */
+    private static TestingAuthenticationToken signedIn(String name) {
+        return new TestingAuthenticationToken(name, null, "ROLE_USER");
     }
 
     private AgentConfirmation ask() {
