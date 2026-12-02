@@ -36,9 +36,9 @@ import java.util.regex.Pattern;
  * A refused start says why and what to change, instead of a stack trace.
  * <p>
  * With mode FULL Contexa's main chain takes every request the chains before it leave. Spring Security refuses an application
- * chain that takes every request ahead of it ({@link UnreachableFilterChainException}, finding F-2) while it builds its filter,
- * before Contexa's own start-up check could name that chain. That refusal is told in the words of the check (R-14 of
- * docs/agent/운영모드-정상화-구현계획.md, {@link OwnershipStartupDiagnostics#applicationChainsRefused}): the application's
+ * chain that takes every request ahead of it ({@link UnreachableFilterChainException}) while it builds its filter,
+ * before Contexa's own start-up check could name that chain. That refusal is told in the words of the check
+ * ({@link OwnershipStartupDiagnostics#applicationChainsRefused}): the application's
  * chain by its bean name, and what to change. Where Contexa does not run in mode FULL Spring Security's own words stand.
  */
 class ContexaOperatingProfileFailureAnalyzer implements FailureAnalyzer {

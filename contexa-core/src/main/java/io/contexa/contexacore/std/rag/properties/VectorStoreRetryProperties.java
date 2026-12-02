@@ -25,7 +25,7 @@ import org.springframework.validation.annotation.Validated;
 import java.time.Duration;
 
 /**
- * Settings of the retry of vector document stores that failed (BR-C4, QF-8): a document whose store failed waits in a
+ * Settings of the retry of vector document stores that failed: a document whose store failed waits in a
  * bounded queue and is stored again in the background, so that a store outage of minutes does not lose the records
  * the engine learns from.
  */

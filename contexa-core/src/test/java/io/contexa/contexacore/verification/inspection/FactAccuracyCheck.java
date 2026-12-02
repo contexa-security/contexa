@@ -74,14 +74,17 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
 
     private static final String CONTEXT = "canonicalContext.";
     private static final String PAST_RECORDS_SOURCE = "pastRecords";
-    /** v1.0 (D3): where a package seals the similar cases a similar-case variant drew. */
+    /** v1.0: where a package seals the similar cases a similar-case variant drew. */
     private static final String SIMILAR_CASES_SOURCE = PromptInspectionSources.PAST_RECORDS + "."
             + SimilarCases.SEALED_KEY;
-    /** v1.0 (F4): the failed logins line the host's auth.failure_count gives. */
+    /** v1.0: the failed logins line the host's auth.failure_count gives. */
     private static final Pattern HOST_FAILURE_COUNT = Pattern.compile("\\d+ recent failed logins \\(window not stated\\)");
     private static final String SEALED_BASELINE_STATE = PromptExecutionMetadata.PROMPT_BASELINE_STATUS;
     private static final String STATE_SOURCE = "executionMetadata." + SEALED_BASELINE_STATE;
-    /** The baseline state the evidence line named before Q-79 A1: {@code state SPARSE_PERSONAL_HISTORY}. */
+    /**
+     * The baseline state the evidence line named before the state was BaselineStatus's only:
+     * {@code state SPARSE_PERSONAL_HISTORY}.
+     */
     private static final Pattern FORMER_STATE = Pattern.compile("(?:^|, )state ([A-Z_]+)(?=$|[,;])");
     private static final PromptBlock REQUEST = PromptBlock.REQUEST;
     /** {@code FAMILY (source) METHOD (template ..., method ...)}: the family, then the method when one is drawn. */
@@ -117,7 +120,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
             "USER_BASELINE.UsualClients");
 
     /**
-     * v21.9 (A2-4): the entries of both dictionaries whose v21 line this check compares with its sealed sources, though
+     * v21.9: the entries of both dictionaries whose v21 line this check compares with its sealed sources, though
      * their v20 line is not comparable.
      */
     public static final Set<String> COMPARED_IN_V21 = Set.of("DECISION_FACTS.Delegation");
@@ -162,17 +165,17 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
             Map.entry("PAST_RECORDS.ValidatedCases", new NotComparable("canonicalContext",
                     "the validated cases are the v19 reasoning memory section's text; the inspector does not render again")),
             Map.entry("SECOND_PASS.FirstPassVerdict", new NotComparable("firstPassPrompt",
-                    "the second pass block is drawn from the first pass, whose prompt is not sealed apart (W6-6)")),
+                    "the second pass block is drawn from the first pass, whose prompt is not sealed apart")),
             Map.entry("SECOND_PASS.NewlyKnown", new NotComparable("firstPassPrompt",
-                    "the second pass block is drawn from the first pass, whose prompt is not sealed apart (W6-6)")),
+                    "the second pass block is drawn from the first pass, whose prompt is not sealed apart")),
             Map.entry("SECOND_PASS.NewPastRecord{i}", new NotComparable("firstPassPrompt",
-                    "the second pass block is drawn from the first pass, whose prompt is not sealed apart (W6-6)")));
+                    "the second pass block is drawn from the first pass, whose prompt is not sealed apart")));
 
     /** Why a drawn line of an entry is not compared: the source it reads and the reason. */
     public record NotComparable(String source, String reason) {
     }
 
-    /** v1.0 (plan 2.8): the entries v1.0 adds that this check compares with their sealed sources, when drawn. */
+    /** v1.0: the entries v1.0 adds that this check compares with their sealed sources, when drawn. */
     public static final Set<String> COMPARED_V1 = Set.of("REQUEST.TargetType", "REQUEST.NetworkZone",
             "SESSION.BurstPattern", "SESSION.HostDecisionCounts", "DECISION_FACTS.RecordsLookedUp",
             "DECISION_FACTS.ScopeDenied", "DECISION_FACTS.ScopeHabits", "DECISION_FACTS.DelegationControls",
@@ -201,11 +204,11 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     private static final String NOT_SEALED = "<not sealed>";
     private static final String FACTS_NOT_KNOWN = "the request facts the render takes it from are not sealed or do not read";
 
-    /** Whether the check reads a v21 package, whose lines the v21 render draws (A2-4 to A2-11). */
+    /** Whether the check reads a v21 package, whose lines the v21 render draws. */
     private final boolean v21;
-    /** Whether the check reads a v1.0 package, which draws the v21 lines and the lines v1.0 adds (plan 2.8). */
+    /** Whether the check reads a v1.0 package, which draws the v21 lines and the lines v1.0 adds. */
     private final boolean v1;
-    /** The dictionary a v1.0 package is read with: the records one, or the one with the conclusion lines (D6). */
+    /** The dictionary a v1.0 package is read with: the records one, or the one with the conclusion lines. */
     private final List<PromptDictionaryEntry> v1Dictionary;
 
     public FactAccuracyCheck() {
@@ -253,10 +256,10 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
         }
         Map<String, InspectedPrompt.Line> request = lines(tally.subject().prompt(), REQUEST);
         subject(tally, request.get("Subject"), context, v21);
-        // v21.9 (A2-11): only a v21 render draws the credential.
+        // v21.9: only a v21 render draws the credential.
         timed(tally, request.get("Credential"), context,
                 at -> AgentLineValues.credential(context.getAttributes(), at), CONTEXT + "attributes", "credential");
-        // docs/agent F-5: only a v21 render draws the confirmation; its times are against its own use.
+        // Only a v21 render draws the confirmation; its times are against its own use.
         expected(tally, request.get("Confirmation"), AgentLineValues.confirmation(context.getAttributes()),
                 CONTEXT + "attributes", "confirmation");
         roles(tally, request.get("Roles"), context);
@@ -264,7 +267,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
         time(tally, request.get("Time"), context);
         action(tally, request.get("Action"), context);
         target(tally, request.get("Target"), context);
-        // v21.4 (finding 7): only a v21 render draws the target scope.
+        // v21.4: only a v21 render draws the target scope.
         expected(tally, request.get("TargetScope"), RequestLineValues.targetScope(context.getResource()),
                 CONTEXT + "resource.scope", "target scope");
         size(tally, request.get("Size"), context);
@@ -273,11 +276,11 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
         device(tally, request.get("Device"), context);
         baseline(tally, lines(tally.subject().prompt(), PromptBlock.USER_BASELINE), context);
         session(tally, lines(tally.subject().prompt(), PromptBlock.SESSION), context);
-        // v21.9 (A2-9): only a v21 render draws what an agent did so far in its session.
+        // v21.9: only a v21 render draws what an agent did so far in its session.
         timed(tally, lines(tally.subject().prompt(), PromptBlock.SESSION).get("DelegationActivity"), context,
                 at -> AgentLineValues.delegationActivity(context, at), CONTEXT + "sessionNarrativeProfile.sessionDecisions",
                 "agent session activity");
-        // v21.12 (A4-3, A4-1, A4-6): whose baseline an agent's lines state, its usual order and its clients.
+        // v21.12: whose baseline an agent's lines state, its usual order and its clients.
         Map<String, InspectedPrompt.Line> baselineLines = lines(tally.subject().prompt(), PromptBlock.USER_BASELINE);
         expected(tally, baselineLines.get("BaselineSubject"), AgentLineValues.baselineSubject(context),
                 CONTEXT + "delegation", "baseline subject");
@@ -287,15 +290,15 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                 CONTEXT + "workProfile.agentBaseline", "usual clients");
         Map<String, InspectedPrompt.Line> facts = lines(tally.subject().prompt(), PromptBlock.DECISION_FACTS);
         if (v21) {
-            // v21.9 (A2-4, A2-10): the delegation by its fields and who wrote the records.
+            // v21.9: the delegation by its fields and who wrote the records.
             timed(tally, facts.get("Delegation"), context, at -> AgentLineValues.delegation(context, at),
                     CONTEXT + "delegation", "delegation");
             timed(tally, facts.get("RecordProvenance"), context, at -> AgentLineValues.recordProvenance(context, at),
                     CONTEXT + "frictionProfile", "record provenance");
-            // v21.10 (A2-12): whose company records the lines are.
+            // v21.10: whose company records the lines are.
             expected(tally, facts.get("RecordsHolder"), AgentLineValues.recordsHolder(context),
                     CONTEXT + "frictionProfile.recordsHolderId", "records holder");
-            // CQ-1: where an argument value first appeared, as the host stated it with the call.
+            // Where an argument value first appeared, as the host stated it with the call.
             expected(tally, facts.get("ArgumentOrigin"), AgentLineValues.argumentOrigins(context),
                     CONTEXT + "attributes.argumentOrigins", "argument origin");
         }
@@ -323,7 +326,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     }
 
     /**
-     * v1.0 (plan 2.8 F1 to F8, D5): the lines v1.0 adds, each compared with the sealed source the render draws it from,
+     * v1.0: the lines v1.0 adds, each compared with the sealed source the render draws it from,
      * by the same values the render writes (V1LineValues).
      */
     private static void v1Lines(PromptInspectionTally tally, CanonicalSecurityContext context) {
@@ -484,7 +487,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                 return;
             }
         }
-        // R1b-7 (P3 extra 35): the whole line, with the coverage warnings and the bridge's hints.
+        // The whole line, with the coverage warnings and the bridge's hints.
         CanonicalSecurityContext.WorkProfile workProfile = context.getWorkProfile();
         BaselineView view = workProfile != null ? workProfile.getBaselineView() : null;
         whole(tally, line, CONTEXT + "coverage", "coverage", List.of(),
@@ -493,7 +496,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
 
     /**
      * Whether the coverage line states the part as one of its parts: at its start or after {@code "; "}, followed by
-     * the end, {@code "; "} or {@code ": "}. The levels are pointed at first; the whole line follows (R1b-7).
+     * the end, {@code "; "} or {@code ": "}. The levels are pointed at first; the whole line follows.
      */
     private static boolean statesPart(String value, String part) {
         return Pattern.compile("(^|; )" + Pattern.quote(part) + "($|; |: )").matcher(value).find();
@@ -581,7 +584,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     }
 
     /**
-     * docs/agent A3-5: a past record's target is one of the targets of the sealed past records and denied decisions the
+     * A past record's target is one of the targets of the sealed past records and denied decisions the
      * render draws, quoted as the render quotes it.
      */
     private static void pastRecordTarget(PromptInspectionTally tally, InspectedPrompt.Line line, String source,
@@ -610,7 +613,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     }
 
     /**
-     * docs/agent B3-3: a validated case memory text is one of the stored texts of the sealed reasoning memory, quoted
+     * A validated case memory text is one of the stored texts of the sealed reasoning memory, quoted
      * as the render quotes it.
      */
     private static void validatedCaseText(PromptInspectionTally tally, InspectedPrompt.Line line, String source,
@@ -628,7 +631,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     }
 
     /**
-     * CQ-1: a tool output sentence is one of the sentences the sealed argument origins quote for the values the argument
+     * A tool output sentence is one of the sentences the sealed argument origins quote for the values the argument
      * origin line states, quoted as the render quotes it.
      */
     private static void toolOutputExcerpt(PromptInspectionTally tally, InspectedPrompt.Line line, String source,
@@ -690,7 +693,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
         BaselineView view = workProfile != null ? workProfile.getBaselineView() : null;
         String source = CONTEXT + "workProfile.baselineView";
         Map<String, String> drawnFromView = view != null && view.observed() ? BaselineLineValues.of(view) : Map.of();
-        // P3-extra-41: of a user of whom nothing personal is known no view is sealed, and the render can only say that
+        // Of a user of whom nothing personal is known no view is sealed, and the render can only say that
         // the usual values are not learned; the sealed state is then the source.
         boolean nothingLearned = view == null && BaselineLineValues.NONE.equals(sealedBaselineState(tally));
         for (String name : VIEW_LINES) {
@@ -746,7 +749,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     }
 
     /**
-     * R1b-1: the status line names the baseline state the render sealed (W3-19); its reasons read the personal baseline
+     * The status line names the baseline state the render sealed; its reasons read the personal baseline
      * snapshot, which is not sealed, so the state is what is compared. A package that seals no state cannot be compared.
      */
     private static void baselineStatus(PromptInspectionTally tally, InspectedPrompt.Line line) {
@@ -780,8 +783,8 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
 
     /**
      * The evidence line (dictionary 1.3): with an observed view, the sealed view's window and observations; without one,
-     * the sealed trust profiles it names. The baseline state is BaselineStatus's only (Q-79 A1); a line in the form
-     * before Q-79 still names it, and then it is the state the render sealed (W3-19), not comparable when the package
+     * trust profiles it names. The baseline state is BaselineStatus's only; a line in the earlier form still names it,
+     * and then it is the state the render sealed, not comparable when the package seals none.
      * seals none.
      */
     private static void evidence(PromptInspectionTally tally, InspectedPrompt.Line line, BaselineView view,
@@ -914,7 +917,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                     CONTEXT + "session.passwordAgeDays", "password age");
         }
         else if (v1 && lines.get("FailedLogins") != null) {
-            // v1.0 (F4): without a session the line can only be the host's failure count.
+            // v1.0: without a session the line can only be the host's failure count.
             hostFailureCount(tally, lines.get("FailedLogins"));
         }
         expected(tally, lines.get("RecentSensitiveAccess"), SessionLineValues.recentSensitiveAccess(scope),
@@ -1076,7 +1079,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
         List<String> sealed = effective ? authorization.getEffectiveRoles()
                 : context.getActor() != null ? context.getActor().getRoleSet() : List.of();
         if (listedSame(tally, line, sealed, effective ? "authorization.effectiveRoles" : "actor.roleSet", "roles", ", ")) {
-            // R1b-7 (P3 extra 35): the whole line, with the scope tags, the flow and the host source.
+            // The whole line, with the scope tags, the flow and the host source.
             whole(tally, line, CONTEXT + "authorization", "roles", List.of(), parts -> RequestLineValues.roles(context));
         }
     }
@@ -1089,7 +1092,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                 : context.getActor() != null ? context.getActor().getAuthoritySet() : List.of();
         if (listedSame(tally, line, sealed, effective ? "authorization.effectivePermissions" : "actor.authoritySet",
                 "permissions", ", ")) {
-            // R1b-7 (P3 extra 35): the whole line, with the host source.
+            // The whole line, with the host source.
             whole(tally, line, CONTEXT + "authorization", "permissions", List.of(),
                     parts -> RequestLineValues.permissions(context));
         }
@@ -1166,7 +1169,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                     "the path template is not the sealed one");
             return;
         }
-        // R1b-7 (P3 extra 35): the whole line. The method and the protected method the render takes from the request's
+        // The whole line. The method and the protected method the render takes from the request's
         // metadata first are sealed as the request facts; without a sealed path template, the render's template may
         // come from a URL template the package does not seal.
         Map<String, Object> facts = tally.subject().sources().requestFacts();
@@ -1230,7 +1233,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                     "the target is not named by the sealed path template");
             return;
         }
-        // N-INJ-3: the line says only where the business label is; its text is compared on its UNTRUSTED TEXT line.
+        // The line says only where the business label is; its text is compared on its UNTRUSTED TEXT line.
         String label = RequestLineValues.targetLabel(resource);
         if (!Objects.equals(label, drawnLabel)) {
             mismatch(tally, line, label, drawnLabel, CONTEXT + "resource.businessLabel", label != null
@@ -1238,7 +1241,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                     : "the target names a business label the sealed resource does not hold");
             return;
         }
-        // N-INJ-4: a category that is not a token is named only by where it is (its text: an UNTRUSTED TEXT line).
+        // A category that is not a token is named only by where it is (its text: an UNTRUSTED TEXT line).
         String category = RequestLineValues.targetCategory(resource);
         if (!Objects.equals(category, drawnCategory)) {
             mismatch(tally, line, category, drawnCategory, CONTEXT + "resource.resourceCategory",
@@ -1265,7 +1268,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
             mismatch(tally, line, expected, head, CONTEXT + "device", "the device is not the sealed one");
             return;
         }
-        // R1b-7 (P3 extra 35): the whole line. Whether the host declared the device new or known is not sealed.
+        // The whole line. Whether the host declared the device new or known is not sealed.
         String seen = RequestLineValues.deviceSeen(false, context);
         List<OpenPart> open = Objects.equals(seen, RequestLineValues.deviceSeen(true, context)) ? List.of()
                 : List.of(new OpenPart(seen, seen == null, CONTEXT + "session.newDevice",
@@ -1286,7 +1289,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
             return;
         }
         String head = head(line.entryLine().value());
-        // v21.9 (A2-4): an agent on its own is named by its registration.
+        // v21.9: an agent on its own is named by its registration.
         AgentLineValues.Agent agent = v21 ? AgentLineValues.agent(context) : null;
         String expectedHead = agent != null && !agent.delegated() ? agent.id() : userId;
         if (!expectedHead.equals(head)) {
@@ -1294,7 +1297,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                     "the subject is another user than the sealed one");
             return;
         }
-        // R1b-7 (P3 extra 35): the whole line. Without a sealed request time the account age counts to the event time.
+        // The whole line. Without a sealed request time the account age counts to the event time.
         Instant at = context.getRequestObservedAt();
         String account = RequestLineValues.accountAge(actor, at);
         List<OpenPart> open = at == null && RequestLineValues.accountCreatedKnown(actor)
@@ -1355,7 +1358,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
             mismatch(tally, line, sealed, head, CONTEXT + "resource.resourceClass", "the resource class is not the sealed one");
             return;
         }
-        // R1b-7 (P3 extra 35): the whole line, with the sensitivity and the flags.
+        // The whole line, with the sensitivity and the flags.
         whole(tally, line, CONTEXT + "resource", "resource class", List.of(),
                 parts -> RequestLineValues.resourceClass(context.getResource()));
     }
@@ -1377,7 +1380,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
                     "the network zone is not the sealed one");
             return;
         }
-        // R1b-7 (P3 extra 35): the whole line. The band is the one of the request's source address, sealed as the
+        // The whole line. The band is the one of the request's source address, sealed as the
         // request facts' client address, or of the sealed band; without learning evidence the render draws the sealed
         // band as written, so a band other than the sealed sources give is left unchecked.
         CanonicalSecurityContext.Location location = context.getLocation();
@@ -1399,7 +1402,7 @@ public final class FactAccuracyCheck implements PromptInspectionCheck {
     }
 
     /**
-     * R1b-7 (P3 extra 35): the whole drawn line is the line the render's value function draws from the sealed sources.
+     * The whole drawn line is the line the render's value function draws from the sealed sources.
      * A part the render may take from an unsealed source is matched only by the value the sealed sources give; a line
      * that differs from the sealed one only there is left unchecked with why, never pointed at.
      */

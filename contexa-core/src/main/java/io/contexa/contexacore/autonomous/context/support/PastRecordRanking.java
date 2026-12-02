@@ -31,8 +31,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The order of retrieved past records (W3-3). A vector store orders by distance alone, so documents at the same
- * distance come back in whatever order the plan and the storage give (W0-8). The records are ranked here by fixed
+ * The order of retrieved past records. A vector store orders by distance alone, so documents at the same
+ * distance come back in whatever order the plan and the storage give. The records are ranked here by fixed
  * keys instead: the higher similarity first, then the latest record, then the stored document ID; and the copies of one
  * record (the same event, else the same text) take one place, the best ranked one. A record the prompt context
  * authorization made again has a new document ID and no score, so the stored ID and the score it was found with are

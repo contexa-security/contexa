@@ -30,7 +30,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 /**
- * The approved agents of the agent registry (A1-2, AG-12b): a client is an agent when the registry holds it as
+ * The approved agents of the agent registry: a client is an agent when the registry holds it as
  * allowlisted through the life cycle interface and in service. An agent only observed in requests, registered as not
  * approved, suspended or deregistered is not one. A registry that cannot answer cannot say that a client is no agent, which
  * tenant it belongs to, or that it is not suspended: what it could not read is reported as unreadable, never as absent,

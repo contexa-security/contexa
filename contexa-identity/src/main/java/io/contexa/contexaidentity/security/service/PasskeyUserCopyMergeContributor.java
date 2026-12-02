@@ -25,7 +25,7 @@ import org.springframework.security.web.webauthn.management.UserCredentialReposi
 import java.util.function.Supplier;
 
 /**
- * bridge v2 B5-3 (docs/agent/bridge-v2-B5-2-B5-3-설계안.md 3, decision Q4): the passkeys of two copies of one person when the
+ * The passkeys of two copies of one person when the
  * synchronisation merges them. A passkey belongs to the user entity named after its copy. The merged copy's passkeys go to
  * the kept copy by the name of their user entity, which leaves the user handle the authenticator holds and the credentials
  * as they are. When both copies hold passkeys, Contexa does not drop one the user registered: the copies stay apart until

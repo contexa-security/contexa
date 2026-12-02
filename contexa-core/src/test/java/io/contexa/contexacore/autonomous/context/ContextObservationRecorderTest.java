@@ -19,6 +19,7 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -27,10 +28,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W2-7: what the collectors observed about a request is recorded once, under the request's final outcome. */
+/** What the collectors observed about a request is recorded once, under the request's final outcome. */
 class ContextObservationRecorderTest {
 
     @Test
+    @DisplayName("A request is known by its request ID else its correlation ID else its event ID")
     void aRequestIsKnownByItsRequestIdElseItsCorrelationIdElseItsEventId() {
         SecurityEvent event = SecurityEvent.builder().eventId("event-1").build();
         assertThat(ContextObservationRecorder.requestKey(event)).isEqualTo("event-1");
@@ -39,7 +41,7 @@ class ContextObservationRecorderTest {
         event.addMetadata("requestId", "request-1");
         assertThat(ContextObservationRecorder.requestKey(event)).isEqualTo("request-1");
         assertThat(ContextObservationRecorder.requestKey(null)).isNull();
-        // A protected method's call is a request of its own within the HTTP request (P2 correction 4).
+        // A protected method's call is a request of its own within the HTTP request.
         event.addMetadata("resourceId", "ops#readDocument");
         assertThat(ContextObservationRecorder.requestKey(event)).isEqualTo("request-1|ops#readDocument");
         event.addMetadata("protectableResourceId", "ops#exportDocuments");
@@ -47,6 +49,7 @@ class ContextObservationRecorderTest {
     }
 
     @Test
+    @DisplayName("Each protected call of one HTTP request is staged and recorded on its own")
     void eachProtectedCallOfOneHttpRequestIsStagedAndRecordedOnItsOwn() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -72,6 +75,7 @@ class ContextObservationRecorderTest {
     }
 
     @Test
+    @DisplayName("The staged snapshot answers a second resolution and the observations are recorded once")
     void theStagedSnapshotAnswersASecondResolutionAndTheObservationsAreRecordedOnce() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -99,6 +103,7 @@ class ContextObservationRecorderTest {
     }
 
     @Test
+    @DisplayName("Only an enforced allow is learnable and no decision means no decision line")
     void onlyAnEnforcedAllowIsLearnableAndNoDecisionMeansNoDecisionLine() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -122,9 +127,10 @@ class ContextObservationRecorderTest {
     }
 
     @Test
+    @DisplayName("The session a decision is recorded under is among the users sessions")
     void theSessionADecisionIsRecordedUnderIsAmongTheUsersSessions() {
-        // CF-07: a token login (sid) or a client's own token session is counted with the user's other sessions; an
-        // agent acting for a person is not counted as that person (A1-11).
+        // A token login (sid) or a client's own token session is counted with the user's other sessions; an
+        // agent acting for a person is not counted as that person.
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
         SecurityEvent tokenLogin = event("request-login");

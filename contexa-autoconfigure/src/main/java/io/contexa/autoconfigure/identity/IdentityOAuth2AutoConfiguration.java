@@ -166,7 +166,7 @@ import io.contexa.contexacommon.jdbc.LibraryTableNames;
 /**
  * Contexa's OAuth2 plane: its authorization server (the internal client, the agents' clients and their tokens), its resource
  * server and its in-process token client, where Contexa is the main security configuration of the application (mode FULL).
- * The mode decides whether it is there, not the ownership (R-11 of docs/agent/운영모드-정상화-구현계획.md). In mode SANDBOX
+ * The mode decides whether it is there, not the ownership. In mode SANDBOX
  * the application keeps its own sign-in and Contexa issues no tokens: an agent's requests are judged from the claims of the
  * application's own tokens, and the console offers no registration of agents. An application without the authorization
  * server library starts without it.
@@ -174,7 +174,7 @@ import io.contexa.contexacommon.jdbc.LibraryTableNames;
  * The components of types Spring Boot and Spring Security pick by type for the application (the decoder and encoder of tokens,
  * the keys, the stores and settings of the authorization server, the client registrations and the authorized client manager)
  * are beans of their type only where the application has none of the type; elsewhere they are held beans of the same name
- * (R-17). Seen by type, Spring Boot's resource server, client and authorization server configurations would stand back from
+ * Seen by type, Spring Boot's resource server, client and authorization server configurations would stand back from
  * them, and the application's own configuration of its properties would be gone. Contexa's code takes them by their names.
  */
 @Slf4j
@@ -233,8 +233,8 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * Contexa's own decoder: what Contexa issues is checked with its keys, whatever decoders the application has for its own
-     * purposes. In mode FULL, where the application has no decoder, whatever asks for a JwtDecoder gets this one (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md). An application that verifies another issuer's tokens on Contexa's chain gives a bean
+     * purposes. In mode FULL, where the application has no decoder, whatever asks for a JwtDecoder gets this one.
+     * An application that verifies another issuer's tokens on Contexa's chain gives a bean
      * of this name.
      */
     @Bean(name = "contexaJwtDecoder")
@@ -273,7 +273,7 @@ public class IdentityOAuth2AutoConfiguration {
     }
 
     /**
-     * Checks a token's lifetime, its issuer and its configured audiences (A1-7). The expected issuer is the one the
+     * Checks a token's lifetime, its issuer and its configured audiences. The expected issuer is the one the
      * authorization server issues under.
      */
     private JwtDecoder jwtDecoder(JWKSource<SecurityContext> jwkSource, AuthorizationServerSettings serverSettings) {
@@ -288,7 +288,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * The encoder Contexa signs its tokens with, of its own keys taken by their name. In mode FULL, where the application has
-     * no encoder, it is offered by type (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+     * no encoder, it is offered by type.
      */
     @Bean(name = "contexaJwtEncoder")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -312,7 +312,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * Contexa's keys, from the configured key store or generated for the run. In mode FULL, where the application has no key
-     * source, they are offered by type (R-17 of docs/agent/운영모드-정상화-구현계획.md), and Spring Boot generates no keys of its own.
+     * source, they are offered by type, and Spring Boot generates no keys of its own.
      */
     @Bean(name = "contexaJwkSource")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -406,8 +406,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * The store of the authorizations (the tokens) Contexa's authorization server issued, over Contexa's tables and its own
-     * clients. In mode FULL, where the application has no such store, it is offered by type (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md).
+     * clients. In mode FULL, where the application has no such store, it is offered by type.
      */
     @Bean(name = "contexaAuthorizationService")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -466,7 +465,7 @@ public class IdentityOAuth2AutoConfiguration {
     /**
      * The clients of Contexa's authorization server in Contexa's tables: the internal client, stored at the first start and
      * kept in step with the settings, and the agents' clients. In mode FULL, where the application has no client repository,
-     * it is offered by type (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+     * it is offered by type.
      */
     @Bean(name = "contexaRegisteredClientRepository")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -593,7 +592,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * The endpoints and the issuer of Contexa's authorization server. In mode FULL, where the application has no settings, they
-     * are offered by type (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+     * are offered by type.
      */
     @Bean(name = "contexaAuthorizationServerSettings")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -682,7 +681,7 @@ public class IdentityOAuth2AutoConfiguration {
 
         return context -> {
 
-            // docs/agent A5-3: a suspended agent gets no token, for itself or for a person.
+            // A suspended agent gets no token, for itself or for a person.
             refuseSuspendedAgent(context, agentClientDirectory.getIfAvailable(),
                     authContextProperties.getOauth2().getClientId());
 
@@ -690,14 +689,14 @@ public class IdentityOAuth2AutoConfiguration {
 
             admitExchange(context, accountGuard.getIfAvailable());
 
-            // docs/agent F-2: a delegation the person (or Contexa's stop) revoked ends the agent's exchange for them.
+            // A delegation the person (or Contexa's stop) revoked ends the agent's exchange for them.
             if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())
                     && AuthorizationGrantType.TOKEN_EXCHANGE.equals(context.getAuthorizationGrantType())) {
                 try {
                     refuseRevokedDelegation(context, delegationRegistry.getIfAvailable(),
                             agentClientDirectory.getIfAvailable());
                 } catch (OAuth2AuthenticationException refused) {
-                    // docs/agent G-9: in the report-only mode the refusal of a revoked delegation is logged and the token is
+                    // In the report-only mode the refusal of a revoked delegation is logged and the token is
                     // issued. A registry that cannot be read is no revoked delegation the operator chose to let through.
                     if (zeroTrustEnforcing() || OAuth2ErrorCodes.TEMPORARILY_UNAVAILABLE.equals(refused.getError().getErrorCode())) {
                         throw refused;
@@ -707,7 +706,7 @@ public class IdentityOAuth2AutoConfiguration {
                 }
             }
 
-            // docs/agent OC-1: a token an agent gets by token exchange for a person names the person's delegation.
+            // A token an agent gets by token exchange for a person names the person's delegation.
             if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())
                     && AuthorizationGrantType.TOKEN_EXCHANGE.equals(context.getAuthorizationGrantType())
                     && authContextProperties.getOauth2().isDelegationClaimEnabled()) {
@@ -720,7 +719,7 @@ public class IdentityOAuth2AutoConfiguration {
             }
 
             // RFC 9068: an access token names the client it was issued to. A resource server then tells a client's
-            // own token (client credentials, sub = client_id) from a person's token issued to the same client (A1-2).
+            // own token (client credentials, sub = client_id) from a person's token issued to the same client.
             if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType()) && context.getRegisteredClient() != null) {
                 context.getClaims().claim("client_id", context.getRegisteredClient().getClientId());
             }
@@ -858,11 +857,11 @@ public class IdentityOAuth2AutoConfiguration {
     static final String DELEGATION_ID_CLAIM = "delegation_id";
 
     /**
-     * docs/agent OC-1: names the delegation the person holds with the agent the client is, when one holds now. The
+     * Names the delegation the person holds with the agent the client is, when one holds now. The
      * person is the exchange's subject; an agent that is not approved and in service gets no delegation.
      */
     /**
-     * docs/agent A5-3: refuses to issue a token to a client that is a suspended agent. The token engine knows no tenant
+     * Refuses to issue a token to a client that is a suspended agent. The token engine knows no tenant
      * of a client, so a suspension of the client in any tenant refuses it. When the suspension cannot be read, the token
      * waits as well ({@code temporarily_unavailable}, nothing of the cause in the answer): a failure of the store must not
      * lift a restriction. The internal client is the sign-in of a person and no agent, so its tokens never ask the directory.
@@ -904,9 +903,9 @@ public class IdentityOAuth2AutoConfiguration {
     }
 
     /**
-     * docs/agent F-2: an agent exchanging a person's token gets none when the person's latest delegation to it was
-     * revoked and none holds now. Without any delegation recorded the exchange goes on (OC-1); an expired one goes
-     * on as well, and the agent's request then waits for the person's confirmation (A5-2).
+     * An agent exchanging a person's token gets none when the person's latest delegation to it was
+     * revoked and none holds now. Without any delegation recorded the exchange goes on; an expired one goes
+     * on as well, and the agent's request then waits for the person's confirmation.
      */
     static void refuseRevokedDelegation(JwtEncodingContext context, DelegationRegistry registry,
                                         AgentClientDirectory agents) {
@@ -985,7 +984,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * Checks the tokens Contexa issued with Contexa's decoder and store, taken by their names: wherever the application could
-     * take them they are held beans (R-17 of docs/agent/운영모드-정상화-구현계획.md), and a qualifier does not unwrap a holder.
+     * take them they are held beans, and a qualifier does not unwrap a holder.
      */
     @Bean(name = "contexaOauth2TokenValidator")
     @ConditionalOnMissingBean(TokenValidator.class)
@@ -1001,7 +1000,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * Contexa's token service, of Contexa's own type; the client manager, registrations, store and clients of Contexa's OAuth2
-     * plane it works with are taken by their names (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+     * plane it works with are taken by their names.
      */
     @Bean(name = "contexaOauth2TokenService")
     @ConditionalOnMissingBean(TokenService.class)
@@ -1037,7 +1036,7 @@ public class IdentityOAuth2AutoConfiguration {
     /**
      * The sign-out of Contexa's flows with the tokens: besides the MFA flow, the session and Zero Trust, it ends the person's
      * tokens in Contexa's authorization server and those agents got by exchanging them. Contexa's store and clients are taken
-     * by their names (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+     * by their names.
      */
     @Bean("contexaCompositeLogoutHandler")
     @ConditionalOnMissingBean(name = "contexaCompositeLogoutHandler")
@@ -1099,8 +1098,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * The registration of Contexa's internal client, with which the in-process token client asks Contexa's authorization server
-     * for a person's tokens. In mode FULL, where the application has no registrations, it is offered by type (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md).
+     * for a person's tokens. In mode FULL, where the application has no registrations, it is offered by type.
      */
     @Bean(name = "contexaClientRegistrationRepository")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -1264,8 +1262,7 @@ public class IdentityOAuth2AutoConfiguration {
     }
 
     /**
-     * The repository of authorized clients in the session. In mode FULL, where the application has none, it is offered by type
-     * (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+     * The repository of authorized clients in the session. In mode FULL, where the application has none, it is offered by type.
      */
     @Bean(name = "contexaAuthorizedClientRepository")
     @ConditionalOnMode(SecurityMode.FULL)
@@ -1287,8 +1284,7 @@ public class IdentityOAuth2AutoConfiguration {
 
     /**
      * The in-process token client of Contexa's internal client, over Contexa's registrations, clients and store taken by their
-     * names. In mode FULL, where the application has no manager, it is offered by type (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md).
+     * names. In mode FULL, where the application has no manager, it is offered by type.
      */
     @Bean(name = "contexaAuthorizedClientManager")
     @ConditionalOnMode(SecurityMode.FULL)

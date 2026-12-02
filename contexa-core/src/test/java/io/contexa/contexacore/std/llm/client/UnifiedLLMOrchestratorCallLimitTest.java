@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * P3-EXTRA-9: the provider call waits on its own executor under the platform limit, lowered to the calling layer's model
+ * The provider call waits on its own executor under the platform limit, lowered to the calling layer's model
  * call limit when the execution context carries one. Waiting on the pipeline cannot bound it, since the pipeline runs on
  * the calling thread.
  */

@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 
 /**
  * The old policy builder addresses. The builder screen is part of the policy center now and has no template of its
- * own, so the addresses send the administrator there instead of failing with a missing template (D03): the builder to
+ * own, so the addresses send the administrator there instead of failing with a missing template: the builder to
  * the creation tab, the builder for a resource to the resources tab, where a resource is defined and its policy made.
  */
 @Controller

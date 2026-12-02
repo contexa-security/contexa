@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the Zero Trust console's screens receive (console design 6). Every number is a {@link MetricValue}: its name,
+ * What the Zero Trust console's screens receive. Every number is a {@link MetricValue}: its name,
  * its definition, its value and, for a ratio, its numerator and denominator, or the reason it has no value.
  */
 public final class ZeroTrustConsoleDtos {
@@ -29,7 +29,7 @@ public final class ZeroTrustConsoleDtos {
     }
 
     /**
-     * A number with its definition (console design 2): its name and what it counts, its value, its numerator and
+     * A number with its definition: its name and what it counts, its value, its numerator and
      * denominator for a ratio, its unit, and the reason it has none when no value can be given.
      */
     public record MetricValue(String key, String label, String description, Double value, Long numerator,
@@ -40,7 +40,7 @@ public final class ZeroTrustConsoleDtos {
     public record Period(String key, String from, String to) {
     }
 
-    /** The band above every screen (console design 6.0). */
+    /** The band above every screen. */
     public record Header(Period period, String mode, String modeSince, long decisions, long users,
                          List<Share> bundles, List<Share> models, boolean standalone, String tenant) {
     }
@@ -84,7 +84,7 @@ public final class ZeroTrustConsoleDtos {
     public record RankedItem(String item, long count, Map<String, Long> byDetail, String note) {
     }
 
-    // ----- overview (6.1) -----
+    // ----- overview -----
 
     public record Overview(Header header, OverviewSummary summary, CoverageCard coverage, StoppedCard stopped,
                            ImpactCard impact, TrustCard trust, List<DayPoint> trend, List<Share> stopReasonGroups,
@@ -92,7 +92,7 @@ public final class ZeroTrustConsoleDtos {
     }
 
     /**
-     * Design 6.1: the key numbers of the period of the same length before this one, for the change beside each; a
+     * The key numbers of the period of the same length before this one, for the change beside each; a
      * number without a denominator in that period is null.
      */
     public record Previous(Period period, Double coverage, Double stopped, Double challengePass, Double modelDecided) {
@@ -117,7 +117,7 @@ public final class ZeroTrustConsoleDtos {
                             MetricValue modelLess) {
     }
 
-    // ----- threats and business impact (6.2) -----
+    // ----- threats and business impact -----
 
     /**
      * @param whenStopped       the stopped decisions by weekday (1 Monday to 7 Sunday) and four-hour band (0 to 5)
@@ -152,11 +152,11 @@ public final class ZeroTrustConsoleDtos {
     public record ChallengedUser(String user, long challenges, long passed, String mainReason, String baseline) {
     }
 
-    /** N17: a user's challenges of the period and the moment of the latest one (K104). */
+    /** A user's challenges of the period and the moment of the latest one. */
     public record UserChallenges(String user, long challenges, String lastAt) {
     }
 
-    // ----- trust (6.3) -----
+    // ----- trust -----
 
     public record Trust(Header header, SourceSection source, EvidenceSection evidence, OutcomeSection outcomes,
                         QualitySection quality, List<BundleModelRow> changes, List<DayPoint> trend) {
@@ -182,7 +182,7 @@ public final class ZeroTrustConsoleDtos {
 
     /** One prompt bundle and model, the period it decided in and how its decisions came out. */
     /**
-     * Plan 3.10 (2): the decisions of one prompt version since {@code from}: how many, the median decision time, the
+     * The decisions of one prompt version since {@code from}: how many, the median decision time, the
      * share asked again and the share of no usable answer (null without decisions), and the decisions per action.
      */
     public record VersionDecisions(String version, String from, long decisions, Long medianMs, Double retriedRatio,
@@ -194,7 +194,7 @@ public final class ZeroTrustConsoleDtos {
     }
 
     /**
-     * Quality plan 3.6: the operation metrics of a prompt version beside those of the version it replaced, over two
+     * The operation metrics of a prompt version beside those of the version it replaced, over two
      * periods of the same length on either side of the change, from the hourly table.
      *
      * @param version         the version asked about
@@ -218,7 +218,7 @@ public final class ZeroTrustConsoleDtos {
     }
 
     /**
-     * Quality plan 3.7: the operation metrics of one prompt version over a period of the quality report, from the
+     * The operation metrics of one prompt version over a period of the quality report, from the
      * hourly table, counted as the version change counts them.
      *
      * @param firstHour the first hour the version decided in within the period
@@ -234,7 +234,7 @@ public final class ZeroTrustConsoleDtos {
     public record PeriodRate(String key, long events, long trials) {
     }
 
-    // ----- decision records (6.4) -----
+    // ----- decision records -----
 
     public record DecisionPage(List<DecisionRow> rows, String nextCursor) {
     }
@@ -260,7 +260,7 @@ public final class ZeroTrustConsoleDtos {
 
     /**
      * A reason with the fact it cites: the fact's value as the engine gave it to the model, and in words of the
-     * request's language (K122: the role scope's codes read by their words).
+     * request's language (the role scope's codes read by their words).
      */
     public record ReasonView(int rank, String code, String group, String fact, String factName, String factValue,
                              String factText) {
@@ -277,7 +277,7 @@ public final class ZeroTrustConsoleDtos {
                              String action, String hypothesis, String firstReason, String reason) {
     }
 
-    /** An administrator's evaluation of a decision (console decision 11.3). */
+    /** An administrator's evaluation of a decision. */
     public record Evaluation(Boolean valid, String reason, String note) {
     }
 
@@ -285,20 +285,20 @@ public final class ZeroTrustConsoleDtos {
     }
 
     /**
-     * Quality plan 3.6: the outcome that the request a decision allowed was a breach, kept on its decision.
+     * The outcome that the request a decision allowed was a breach, kept on its decision.
      *
      * @param already whether the decision had the outcome already, which is then the one returned
      */
     public record BreachConfirmed(String outcomeId, String observationId, String requestId, boolean already) {
     }
 
-    // ----- adoption (6.5) -----
+    // ----- adoption -----
 
     /**
      * @param trend the SHADOW decisions of each day: what would have been stopped, and the share with an established
      *              baseline, from which the screen reads how the baseline grows
      */
-    /** @param pastWindows the measuring windows the AI monitor's reset closed, newest first (console plan 5-2 ⑤) */
+    /** @param pastWindows the measuring windows the AI monitor's reset closed, newest first */
     public record Adoption(Header header, String verdict, int unmet, String observedMode, String observedSince,
                            long observedDays, List<Criterion> criteria, WouldHave wouldHave, List<DayPoint> trend,
                            List<ModeChange> modeHistory, List<PastWindow> pastWindows) {
@@ -306,7 +306,7 @@ public final class ZeroTrustConsoleDtos {
 
     /**
      * A measuring window the AI monitor kept when an operator restarted it: its span, its decisions, its failure and
-     * timeout shares, its p95 and the readiness it found. The windows stop with the reset (console design 11.4); the ones
+     * timeout shares, its p95 and the readiness it found. The windows stop with the reset; the ones
      * kept stay readable.
      */
     public record PastWindow(String startedAt, String endedAt, long decisions, Double failureRate, Double timeoutRate,
@@ -325,10 +325,10 @@ public final class ZeroTrustConsoleDtos {
     public record ModeChange(String at, String from, String to, String by, String reason) {
     }
 
-    // ----- operations (6.6) -----
+    // ----- operations -----
 
     /**
-     * @param providers the decisions by the provider that answered, with its models (console plan 5-2 ①)
+     * @param providers the decisions by the provider that answered, with its models
      * @param triggers  the decisions by what started their analysis: a protected method, an AuthZEN evaluation (5-2 ②)
      */
     public record Operations(Header header, List<Component> components, Throughput throughput,
@@ -346,7 +346,7 @@ public final class ZeroTrustConsoleDtos {
     public record FailureDay(String day, Map<String, Long> byKind) {
     }
 
-    /** @param averageMs the stage's mean, from the summed times (console plan 5-2 ④); null when nothing was measured */
+    /** @param averageMs the stage's mean, from the summed times; null when nothing was measured */
     public record StageLatency(String stage, Long p50Ms, Long p95Ms, Long averageMs, long measured) {
     }
 

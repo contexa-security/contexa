@@ -22,7 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 
 /**
- * In-memory rapid re-entry windows. Z-16 (N-1): each window is a key of an {@link ExpiringKeySpace} that lasts the
+ * In-memory rapid re-entry windows. Each window is a key of an {@link ExpiringKeySpace} that lasts the
  * window, taken only while none is in force as the Redis store sets its key (SET NX PX); an ended window reads as
  * absent, and the sweep ({@code InMemoryStateSweeper}) releases the ended ones.
  */

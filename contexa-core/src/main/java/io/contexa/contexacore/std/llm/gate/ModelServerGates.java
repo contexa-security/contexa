@@ -24,7 +24,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The gates of the model servers the application calls, one per server (O-1). A call waits at its server's gate at most
+ * The gates of the model servers the application calls, one per server. A call waits at its server's gate at most
  * until the event's deadline its {@link ModelCallTimer} carries, and without one at most the event budget.
  */
 @Slf4j

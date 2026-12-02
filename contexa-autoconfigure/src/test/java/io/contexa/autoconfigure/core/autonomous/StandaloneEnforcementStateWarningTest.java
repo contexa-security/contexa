@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * PR-52 (Q-6): in standalone a restart ends the decisions in force that live in memory, a CHALLENGE among them. A BLOCK
+ * In standalone a restart ends the decisions in force that live in memory, a CHALLENGE among them. A BLOCK
  * that ctxa_blocked_user holds in force is written again when the server starts, and one it does not hold is not; the
  * start says exactly that, as standalone is for development.
  */

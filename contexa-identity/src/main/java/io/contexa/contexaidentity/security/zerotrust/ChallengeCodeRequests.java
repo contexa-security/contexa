@@ -24,7 +24,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Console design 6.2: the "code requested" step of a challenge's funnel (required, then a code requested, then
+ * The "code requested" step of a challenge's funnel (required, then a code requested, then
  * passed). A code mailed to a user whose decision in force is a CHALLENGE answers that challenge, so it is kept as an
  * outcome of the challenged request; a code mailed to anyone else (a sign-in, a user not challenged) is no such step.
  * A resent code adds another outcome; the console counts a decision once.

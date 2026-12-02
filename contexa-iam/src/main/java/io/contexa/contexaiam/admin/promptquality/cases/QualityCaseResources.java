@@ -26,7 +26,7 @@ import org.springframework.lang.Nullable;
 import java.util.List;
 
 /**
- * The resource and resource class of a labelled case (quality P46), worked out from its input as the decision rows of
+ * The resource and resource class of a labelled case, worked out from its input as the decision rows of
  * the operation are: the class is the one the decision row of the same input gets
  * ({@link DecisionConsoleColumns#resourceClass(String, Object)}: the class the canonical context gives the resource,
  * else SENSITIVE for a request that marks its resource sensitive), in the vocabulary of the resource classes

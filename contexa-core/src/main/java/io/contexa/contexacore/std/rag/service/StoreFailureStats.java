@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.rag.service;
 
 /**
- * What became of the vector document stores that failed (BR-C4, QF-8), counted in documents since the service started.
+ * What became of the vector document stores that failed, counted in documents since the service started.
  * A document that leaves the queue on purpose (deleted by id, or its user purged) is counted in none of retried,
  * dropped and pending, and a store that fails again while the same document already waits replaces the waiting copy and counts as
  * a failed store of its own, so {@code failed + deferred = retried + dropped + pending + removed on purpose + replaced}.
@@ -27,14 +27,14 @@ package io.contexa.contexacore.std.rag.service;
  * @param dropped  documents given up (tries or age used up) or pushed out of a full queue; each is also logged as an
  *                 error
  * @param deferred documents taken in for the retry without a store attempt, because the learning executor had no room
- *                 for their store (QF-25 b)
+ *                 for their store
  */
 public record StoreFailureStats(long failed, long pending, long retried, long dropped, long deferred) {
 
     /** The stats of a service that keeps no retry queue. */
     public static final StoreFailureStats NONE = new StoreFailureStats(0, 0, 0, 0, 0);
 
-    /** The stats without a deferred store (the form before QF-25 b). */
+    /** The stats without a deferred store (the form before deferred stores were counted). */
     public StoreFailureStats(long failed, long pending, long retried, long dropped) {
         this(failed, pending, retried, dropped, 0);
     }

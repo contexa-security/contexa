@@ -24,10 +24,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * R4-C9: the decision path honours no verification probe. The former server-issued capability opens no override or
+ * The decision path honours no verification probe. The former server-issued capability opens no override or
  * simulation header and no trusted anomaly signal, a fault scenario attribute travels nowhere, and the synthetic user
  * and session attributes name neither the user nor the session. Request attributes keep carrying the model settings an
- * application chose (R4-L7).
+ * application chose.
  */
 class ZeroTrustEventPublisherProbeRemovedTest {
 
@@ -81,7 +81,7 @@ class ZeroTrustEventPublisherProbeRemovedTest {
         assertThat(event.getSessionId()).isEqualTo(httpSession);
     }
 
-    /** R4-L5: the resource URL template is the route the request matched; no verification attribute replaces it. */
+    /** The resource URL template is the route the request matched; no verification attribute replaces it. */
     @Test
     void theResourceUrlTemplateIsTheMatchedRouteWhateverTheVerificationAttributeSays() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/reports/7");
@@ -95,7 +95,7 @@ class ZeroTrustEventPublisherProbeRemovedTest {
                 .containsEntry("resourceUrlTemplate", "/api/reports/{reportId}");
     }
 
-    /** R4-L6: the round and demo headers of the verification runs are not copied into the event; nothing reads them. */
+    /** The round and demo headers of the verification runs are not copied into the event; nothing reads them. */
     @Test
     void theRoundAndDemoHeadersAreNotCopiedIntoTheEvent() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/reports/export");

@@ -25,7 +25,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R4-L6: the canonical context cache key takes its revision from the event's own revision keys only. The former
+ * The canonical context cache key takes its revision from the event's own revision keys only. The former
  * verification revision ({@code officialVerification.revisionNo}) is a trace key nothing sets in the kept code; the
  * event metadata the key hashes already separates any event that carries it, so only the source shows the change.
  */

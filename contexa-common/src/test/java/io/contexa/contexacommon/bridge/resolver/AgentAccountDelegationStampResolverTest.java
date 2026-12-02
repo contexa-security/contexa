@@ -22,6 +22,7 @@ import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacommon.security.subject.AgentClientStatusUnavailableException;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -44,7 +45,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A1-13: an approved agent signed in with its own account (a session login) is that agent acting on its own; a person's
+ * An approved agent signed in with its own account (a session login) is that agent acting on its own; a person's
  * account is not looked up beyond the one directory question and yields no stamp.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -66,6 +67,7 @@ class AgentAccountDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("An approved agent's session login is that agent acting on its own")
     void anApprovedAgentsSessionLoginIsThatAgentActingOnItsOwn() {
         signIn(UsernamePasswordAuthenticationToken.authenticated("report-bot", null, AuthorityUtils.NO_AUTHORITIES));
 
@@ -81,6 +83,7 @@ class AgentAccountDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A person's account yields no stamp")
     void aPersonsAccountYieldsNoStamp() {
         signIn(UsernamePasswordAuthenticationToken.authenticated("alice", null, AuthorityUtils.NO_AUTHORITIES));
 
@@ -88,6 +91,7 @@ class AgentAccountDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("An anonymous or missing authentication is not looked up")
     void anAnonymousOrMissingAuthenticationIsNotLookedUp() {
         assertThat(resolver.resolve(null, null, new BridgeProperties())).isEmpty();
         signIn(new AnonymousAuthenticationToken("key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
@@ -96,6 +100,7 @@ class AgentAccountDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A failed lookup reads the principal as a person")
     void aFailedLookupReadsThePrincipalAsAPerson() {
         AgentAccountDelegationStampResolver failing = new AgentAccountDelegationStampResolver((tenantId, clientId) -> {
             throw new IllegalStateException("registry down");
@@ -107,6 +112,7 @@ class AgentAccountDelegationStampResolverTest {
 
     /** Reading a request is not a decision: it asks the directory the question meant for requests, never the one that decides. */
     @Test
+    @DisplayName("An account is read with the directory's answer for a request and not its answer for a decision")
     void anAccountIsReadWithTheDirectorysAnswerForARequestAndNotItsAnswerForADecision() {
         AgentAccountDelegationStampResolver fromMemory = new AgentAccountDelegationStampResolver(new AgentClientDirectory() {
             @Override
@@ -130,6 +136,7 @@ class AgentAccountDelegationStampResolverTest {
 
     /** A directory that cannot be read says so, and the account is read as a person, as a failed lookup always was. */
     @Test
+    @DisplayName("An account the directory cannot be asked about is read as a person")
     void anAccountTheDirectoryCannotBeAskedAboutIsReadAsAPerson() {
         AgentAccountDelegationStampResolver unreadable = new AgentAccountDelegationStampResolver(new AgentClientDirectory() {
             @Override
@@ -147,8 +154,9 @@ class AgentAccountDelegationStampResolverTest {
         assertThat(unreadable.resolve(null, null, new BridgeProperties())).isEmpty();
     }
 
-    /** PR-200: a registry that stays away is told once and then counted, not once a request with its stack. */
+    /** A registry that stays away is told once and then counted, not once a request with its stack. */
     @Test
+    @DisplayName("A registry that stays away is told once and not once a request")
     void aRegistryThatStaysAwayIsToldOnceAndNotOnceARequest(CapturedOutput output) {
         AgentAccountDelegationStampResolver unreadable = new AgentAccountDelegationStampResolver(new AgentClientDirectory() {
             @Override
@@ -173,6 +181,7 @@ class AgentAccountDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A token's tenant scopes the lookup")
     void aTokensTenantScopesTheLookup() {
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256")
                 .claims(claims -> claims.putAll(Map.of("sub", "report-bot", "tid", "acme")))

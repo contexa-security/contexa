@@ -54,12 +54,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * R-9: Contexa adjusts the default options of the chat model it calls for the model that runs (sampling values the
+ * Contexa adjusts the default options of the chat model it calls for the model that runs (sampling values the
  * newest models refuse, the token limit field of OpenAI's reasoning models, the system prompt cache). It does so on an
  * instance of its own; the application's chat model beans keep the options the application gave them, and the
  * application's own calls send what they send without Contexa.
  */
-@DisplayName("Spring AI 모델 옵션 조정은 Contexa 인스턴스에만 적용된다")
+@DisplayName("The adjustment of the Spring AI model options applies to Contexa's own instance only")
 class ApplicationChatModelOptionsScopeTest {
 
     private static final String ANSWER = "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\","
@@ -94,7 +94,7 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("앱의 Anthropic 모델 빈은 Contexa가 있어도 앱이 준 기본 옵션 그대로다")
+    @DisplayName("The application's Anthropic model bean keeps the default options the application gave it, with Contexa present")
     void theApplicationsAnthropicModelKeepsItsOptions() {
         runner().withBean("anthropicChatModel", ChatModel.class, () -> applicationsAnthropicModel(null))
                 .run(context -> {
@@ -110,7 +110,7 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("앱의 OpenAI 모델 빈은 Contexa가 있어도 앱이 준 기본 옵션 그대로다")
+    @DisplayName("The application's OpenAI model bean keeps the default options the application gave it, with Contexa present")
     void theApplicationsOpenAiModelKeepsItsOptions() {
         runner().withPropertyValues("contexa.llm.selection.chat.priority=openai")
                 .withBean("openAiChatModel", ChatModel.class, ApplicationChatModelOptionsScopeTest::applicationsOpenAiModel)
@@ -126,7 +126,7 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("Contexa가 부르는 Anthropic 모델은 앱 빈의 복사본이고 Contexa의 조정이 붙으며 앱의 클라이언트와 재시도를 그대로 쓴다")
+    @DisplayName("The Anthropic model Contexa calls is a copy of the application's bean, carries Contexa's adjustments, and keeps using the application's client and retry")
     void contexaCallsACopyOfTheApplicationsAnthropicModel() {
         runner().withBean("anthropicChatModel", ChatModel.class, () -> applicationsAnthropicModel(null))
                 .run(context -> {
@@ -148,7 +148,7 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("Contexa가 부르는 OpenAI 모델은 앱 빈의 복사본이고 추론 모델의 토큰 한도 필드와 샘플링 조정이 복사본에만 붙는다")
+    @DisplayName("The OpenAI model Contexa calls is a copy of the application's bean, and the token limit field of reasoning models and the sampling adjustment are put on the copy only")
     void contexaCallsACopyOfTheApplicationsOpenAiModel() {
         runner().withPropertyValues("contexa.llm.selection.chat.priority=openai")
                 .withBean("openAiChatModel", ChatModel.class, ApplicationChatModelOptionsScopeTest::applicationsOpenAiModel)
@@ -173,7 +173,7 @@ class ApplicationChatModelOptionsScopeTest {
      * model it calls, sends no sampling value and marks the system prompt.
      */
     @Test
-    @DisplayName("앱의 호출 본문은 Contexa가 없을 때와 같고 Contexa의 호출 본문에만 조정이 실린다")
+    @DisplayName("The body of the application's call is the same as without Contexa, and only the body of Contexa's call carries the adjustment")
     void onlyContexasCallCarriesTheAdjustment() throws Exception {
         List<String> bodies = new CopyOnWriteArrayList<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -216,7 +216,7 @@ class ApplicationChatModelOptionsScopeTest {
      * body it sends without Contexa; Contexa's call carries what Contexa asks for in its request.
      */
     @Test
-    @DisplayName("복사할 수 없는 앱 Anthropic 하위 클래스 모델도 Contexa 호출 뒤 앱 호출 본문이 Contexa가 없을 때와 같다")
+    @DisplayName("An application Anthropic subclass model that cannot be copied sends the same call body after a Contexa call as without Contexa")
     void anApplicationsAnthropicSubclassSendsTheBodyOfWithoutContexa() throws Exception {
         FakeProviders providers = FakeProviders.start();
         try {
@@ -246,7 +246,7 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("복사할 수 없는 앱 OpenAI 하위 클래스 모델도 Contexa 호출 뒤 앱 호출 본문이 Contexa가 없을 때와 같다")
+    @DisplayName("An application OpenAI subclass model that cannot be copied sends the same call body after a Contexa call as without Contexa")
     void anApplicationsOpenAiSubclassSendsTheBodyOfWithoutContexa() throws Exception {
         FakeProviders providers = FakeProviders.start();
         try {

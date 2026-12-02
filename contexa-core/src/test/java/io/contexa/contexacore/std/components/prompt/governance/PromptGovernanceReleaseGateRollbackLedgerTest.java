@@ -44,9 +44,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * N-GOV-1: an applied release transition writes the rollback ledger only when the bundle declares a rollback target and
+ * An applied release transition writes the rollback ledger only when the bundle declares a rollback target and
  * the transition has a rollback state; a retirement, or a shadow release without a target, leaves the ledger as it is
  * instead of writing a row its NOT NULL columns refuse.
  */
@@ -92,6 +93,7 @@ class PromptGovernanceReleaseGateRollbackLedgerTest {
     }
 
     @Test
+    @DisplayName("A retirement is applied and writes no rollback row")
     void aRetirementIsAppliedAndWritesNoRollbackRow() {
         registry("PRODUCTION", null);
 
@@ -102,6 +104,7 @@ class PromptGovernanceReleaseGateRollbackLedgerTest {
     }
 
     @Test
+    @DisplayName("A shadow release without a rollback target is applied and writes no rollback row")
     void aShadowReleaseWithoutARollbackTargetIsAppliedAndWritesNoRollbackRow() {
         registry("DRAFT", null);
 
@@ -112,6 +115,7 @@ class PromptGovernanceReleaseGateRollbackLedgerTest {
     }
 
     @Test
+    @DisplayName("A shadow release with a rollback target keeps its planned rollback")
     void aShadowReleaseWithARollbackTargetKeepsItsPlannedRollback() {
         registry("DRAFT", "2026.10.16-v20.23");
 
@@ -125,7 +129,7 @@ class PromptGovernanceReleaseGateRollbackLedgerTest {
     }
 
     private PromptGovernanceReleaseGateService.ReleaseTransitionReceipt transition(PromptReleaseStatus target) {
-        return service.transitionPromptRelease(SCOPE, KEY, VERSION, target, "platform-admin", "N-GOV-1 test",
+        return service.transitionPromptRelease(SCOPE, KEY, VERSION, target, "platform-admin", "rollback ledger test",
                 "OSS_OPERATOR_API");
     }
 

@@ -52,9 +52,10 @@ import java.util.Set;
 import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Build verification of the security decision prompt bundles (W1-18, W3-16): for every bundle the build runs, the
+ * Build verification of the security decision prompt bundles: for every bundle the build runs, the
  * element hashes of the code are recomputed and must equal the manifest of the bundle's version. A changed element
  * under the same version name fails the build; the computed manifest is written to build/prompt-bundles so a new
  * version can be frozen from it.
@@ -63,7 +64,7 @@ class SecurityDecisionPromptBundleTest {
 
     private static final String MINIMUM_ACTION_RULES_SOURCE =
             "src/main/java/io/contexa/contexacore/autonomous/context/decision/MinimumActionRules.java";
-    /** The v1.0 response check (K30): the v21 check and the v1.0 rules, read through the short answer's adapter. */
+    /** The v1.0 response check: the v21 check and the v1.0 rules, read through the short answer's adapter. */
     private static final List<String> INSPECTOR_SOURCES = List.of(
             "src/main/java/io/contexa/contexacore/std/pipeline/processor/SecurityDecisionV21OutputInspector.java",
             "src/main/java/io/contexa/contexacore/autonomous/tiered/prompt/SecurityDecisionAnswerChecks.java",
@@ -86,6 +87,7 @@ class SecurityDecisionPromptBundleTest {
     }
 
     @Test
+    @DisplayName("Golden render is deterministic")
     void goldenRenderIsDeterministic() {
         for (SecurityDecisionPromptBundles.Bundle bundle : SecurityDecisionPromptBundles.ALL) {
             assertThat(SecurityDecisionGoldenRender.digest(renderAll(bundle)))
@@ -95,6 +97,7 @@ class SecurityDecisionPromptBundleTest {
     }
 
     @Test
+    @DisplayName("System text is the same for every case of a profile")
     void systemTextIsTheSameForEveryCaseOfAProfile() {
         for (SecurityDecisionPromptBundles.Bundle bundle : SecurityDecisionPromptBundles.ALL) {
             for (PromptBudgetProfile profile : SecurityDecisionGoldenRender.PROFILES) {
@@ -109,9 +112,10 @@ class SecurityDecisionPromptBundleTest {
 
     /**
      * Every bundle's change summary fits the registry and change ledger columns the bundle is registered into at start
-     * (the first v20.6 summary did not, and the host failed to start; TO-1 real server).
+     * (the first v20.6 summary did not, and the host failed to start).
      */
     @Test
+    @DisplayName("Every bundles change summary fits the registry columns")
     void everyBundlesChangeSummaryFitsTheRegistryColumns() throws NoSuchFieldException {
         for (Class<?> record : List.of(PromptGovernanceRegistryRecord.class, PromptGovernanceChangeRecord.class)) {
             int length = record.getDeclaredField("changeSummary").getAnnotation(Column.class).length();
@@ -123,8 +127,9 @@ class SecurityDecisionPromptBundleTest {
         }
     }
 
-    /** R4-B9 (Q-78 request 2): the verifier contracts of the former quality assurance are no element of a bundle. */
+    /** The verifier contracts of the former quality assurance are no element of a bundle. */
     @Test
+    @DisplayName("The verifier contracts are no element of the bundles the build runs")
     void theVerifierContractsAreNoElementOfTheBundlesTheBuildRuns() {
         for (SecurityDecisionPromptBundles.Bundle bundle : SecurityDecisionPromptBundles.ALL) {
             PromptGovernanceDescriptor descriptor = bundle.descriptor();
@@ -136,6 +141,7 @@ class SecurityDecisionPromptBundleTest {
     }
 
     @Test
+    @DisplayName("Code matches the manifest of every bundle the build runs")
     void codeMatchesTheManifestOfEveryBundleTheBuildRuns() throws IOException {
         for (SecurityDecisionPromptBundles.Bundle bundle : SecurityDecisionPromptBundles.ALL) {
             codeMatchesTheManifestOf(bundle);
@@ -171,7 +177,7 @@ class SecurityDecisionPromptBundleTest {
                         + " (computed manifest: " + written.toAbsolutePath() + ")")
                 .isEmpty();
         assertThat(shipped.bundleHash()).isEqualTo(computed.bundleHash());
-        // W5-7 D1: the manifest declares the vocabulary its build writes, and reads it.
+        // The manifest declares the vocabulary its build writes, and reads it.
         assertThat(shipped.vocabularyVersion()).as(descriptor.promptVersion()).isEqualTo(VocabularyVersion.CURRENT);
         assertThat(shipped.compatibleVocabularyVersions()).as(descriptor.promptVersion())
                 .contains(VocabularyVersion.CURRENT);
@@ -182,7 +188,7 @@ class SecurityDecisionPromptBundleTest {
     /**
      * The golden renders of a bundle: every case with the L1 and L2 budget profiles, and the second analysis as well:
      * the second-pass layout over a case's first prompt, for each case with past records the first pass could not
-     * retrieve (W3-9).
+     * retrieve.
      */
     private static List<SecurityDecisionGoldenRender.RenderedCase> renderAll(SecurityDecisionPromptBundles.Bundle bundle) {
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -216,32 +222,32 @@ class SecurityDecisionPromptBundleTest {
         List<SecurityDecisionGoldenRender.RenderedCase> rendered = rendered(bundle);
         long secondPasses = rendered.size() - (long) golden.cases().size() * SecurityDecisionGoldenRender.PROFILES.size();
         List<PromptBundleElement> elements = new ArrayList<>();
-        // docs/agent A4-4: the product version states no automation client boundary, so an agent's request leaves nothing
+        // The product version states no automation client boundary, so an agent's request leaves nothing out of it (a
         // out of it (a version with the decision rules leaves it out, PreparedPartsEquivalenceTest).
         elements.add(PromptBundleHashes.present("B1", systemTexts(rendered),
                 "rendered system text of the L1 and L2 budget profiles"));
         elements.add(PromptBundleHashes.present("B2", SecurityDecisionPromptDictionary.contentTextV1(), "prompt dictionary "
                 + SecurityDecisionPromptDictionary.V1_VERSION + ": every entry with all its fields, the block"
-                + " header labels and the block titles (plan 2.9)"));
+                + " header labels and the block titles"));
         elements.add(PromptBundleHashes.presentHash("B3", SecurityDecisionGoldenRender.digest(rendered),
                 "golden render digest: " + golden.cases().size() + " cases x L1/L2 and " + secondPasses
                         + " second passes, inputs " + golden.contentSha256()));
         elements.add(PromptBundleHashes.present("B4", outputContract(),
-                "format instructions, the output contract v5 schema and the response fields (K30)"));
-        // D2: v1.0 keeps the minimum action rules; it states them when the host enforces them and records them always.
+                "format instructions, the output contract v5 schema and the response fields"));
+        // v1.0 keeps the minimum action rules; it states them when the host enforces them and records them always.
         elements.add(PromptBundleHashes.present("B5", Files.readString(Path.of(MINIMUM_ACTION_RULES_SOURCE),
                         StandardCharsets.UTF_8) + MinimumActionRules.Settings.DEFAULTS,
                 "minimum action rules P1-P3 (D2): the rule source and the default settings"));
         elements.add(PromptBundleHashes.present("B6", sources(INSPECTOR_SOURCES),
                 "v1.0 response check sources: the v21 check, the past record claim, the boundaries and the floors,"
-                        + " and the fallback actions, read through the short answer's adapter (K30)"));
+                        + " and the fallback actions, read through the short answer's adapter"));
         elements.add(PromptBundleHashes.present("B7", retrievalSettings(), "retrieval counts, thresholds, waits and document truncation defaults"));
         elements.add(PromptBundleHashes.present("B8", budgetProfiles(), "all prompt budget profiles"));
         elements.add(PromptBundleHashes.marker("B9", PromptBundleElementState.ABSENT,
-                "no verifier contracts: the former quality assurance contracts are not part of the prompt (R4-B9, Q-78)"));
-        // W5-7 D1: the vocabulary the build's data is written in; every bundle of a build declares the same one.
+                "no verifier contracts: the former quality assurance contracts are not part of the prompt"));
+        // The vocabulary the build's data is written in; every bundle of a build declares the same one.
         elements.add(PromptBundleHashes.present("B10", vocabulary(), "vocabulary " + VocabularyVersion.CURRENT
-                + ": the version and the classifier sources it was given for (W5-7)"));
+                + ": the version and the classifier sources it was given for"));
         elements.add(PromptBundleHashes.marker("B11", PromptBundleElementState.INCLUDED,
                 "the second analysis renders inside B3: the L2 budget profile and the second-pass layout (W3-9)"));
         Map<String, String> excluded = golden.excludedCases();
@@ -264,7 +270,7 @@ class SecurityDecisionPromptBundleTest {
                 descriptor.supportedModelProfiles());
     }
 
-    /** The vocabulary version and the classifier sources, as its pin test reads them (W5-7 D1). */
+    /** The vocabulary version and the classifier sources, as its pin test reads them. */
     private static String vocabulary() throws IOException {
         StringBuilder text = new StringBuilder(VocabularyVersion.CURRENT).append('\n');
         for (String source : VocabularyVersion.SOURCES) {

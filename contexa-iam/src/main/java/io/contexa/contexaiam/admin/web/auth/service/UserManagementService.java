@@ -30,7 +30,7 @@ public interface UserManagementService {
     List<UserListDto> getUsers();
     Page<UserListDto> getUsers(String keyword, Pageable pageable);
 
-    /** K92: the users of a page of IDs a filter of the list chose, in the page's order. */
+    /** The users of a page of IDs a filter of the list chose, in the page's order. */
     Page<UserListDto> getUsers(Page<Long> ids);
     UserDto getUser(Long id);
 

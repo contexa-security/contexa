@@ -61,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-/** Plan step 9 (N1): the dashboard's page and JSON, an administrator's only, with the period it is asked for. */
+/** The dashboard's page and JSON, an administrator's only, with the period it is asked for. */
 class DashboardControllerTest {
 
     private final DashboardService service = mock(DashboardService.class);

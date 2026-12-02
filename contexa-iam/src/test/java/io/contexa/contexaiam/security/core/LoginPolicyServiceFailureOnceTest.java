@@ -22,7 +22,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** W1-9: one failed sign-in seen by the failure event and by the failure handler is handled once. */
+/** One failed sign-in seen by the failure event and by the failure handler is handled once. */
 class LoginPolicyServiceFailureOnceTest {
 
     @AfterEach

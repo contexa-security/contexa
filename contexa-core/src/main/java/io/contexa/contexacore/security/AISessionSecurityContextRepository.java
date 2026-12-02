@@ -91,7 +91,7 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
                 .build();
     }
 
-    /** Q-14: keeps open sessions in step with their accounts; without it a session keeps what it signed in with. */
+    /** Keeps open sessions in step with their accounts; without it a session keeps what it signed in with. */
     /** A repository of Contexa's administrators keeps its context under a key of its own, apart from the application's. */
     @Override
     public void setSpringSecurityContextKey(String springSecurityContextKey) {

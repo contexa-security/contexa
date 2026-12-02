@@ -44,7 +44,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * The console's company records (docs/agent OC-2): what the company's integrations put, by kind, person and target,
+ * The console's company records: what the company's integrations put, by kind, person and target,
  * with who put each and when. It shows the records as they are kept and decides nothing.
  */
 @Controller

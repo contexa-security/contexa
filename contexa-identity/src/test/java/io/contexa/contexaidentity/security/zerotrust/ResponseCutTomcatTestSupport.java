@@ -89,7 +89,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Responses cut on a real servlet container (embedded Tomcat on a random port) through the access filter, with the
- * BLOCK made by the decision enforcement itself (docs/showcase/응답차단-수정계획.md RT-6): a synchronous stream, an
+ * BLOCK made by the decision enforcement itself: a synchronous stream, an
  * asynchronous {@link StreamingResponseBody} and a character stream are cut right after the BLOCK, a response cut before
  * its commit sends 403 and the marker only, two responses of the user in flight are both cut, and a signal left from an
  * earlier block does not cut a new response. Subclasses give the decision store and the broadcaster (memory, Redis).
@@ -151,7 +151,7 @@ abstract class ResponseCutTomcatTestSupport {
     }
 
     /**
-     * R-12 (real server, 2026-10-20 07:46, A3 run-600d38a0d9dd): a BLOCK decided in the request, before any response,
+     * A BLOCK decided in the request, before any response,
      * is answered by the engine's own deny response (ZeroTrustExceptionHandler); it reaches the client whole.
      */
     @Test
@@ -275,7 +275,7 @@ abstract class ResponseCutTomcatTestSupport {
         assertThat(reading.broken()).isFalse();
     }
 
-    // ---- a response started while an ALLOW was in force (K8, PR-63) ----
+    // ---- a response started while an ALLOW was in force ----
 
     private String allowedUser() {
         String user = newUser();
@@ -291,7 +291,7 @@ abstract class ResponseCutTomcatTestSupport {
     }
 
     @Test
-    @DisplayName("an asynchronous stream started under an ALLOW is cut right after the BLOCK (the shape K8 measured)")
+    @DisplayName("an asynchronous stream started under an ALLOW is cut right after the BLOCK (the shape seen on a real server)")
     void anAsynchronousStreamStartedUnderAnAllowIsCut() throws Exception {
         assertCutRightAfterTheBlock("/cut/async", allowedUser());
     }

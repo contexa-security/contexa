@@ -26,6 +26,7 @@ import io.contexa.contexacore.autonomous.service.SecurityLearningService;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter.PersistedFinalDecision;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-83: every final decision passes this handler, so a result that names ESCALATE or no action at all, as a processing
+ * Every final decision passes this handler, so a result that names ESCALATE or no action at all, as a processing
  * strategy other than the two layers may leave it, ends here by the Layer2 terminal policy with
  * allow-escalate-final-action off. With it on the handler keeps what it has always done.
  */
@@ -65,6 +66,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A result without a final action ends as the terminal action")
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "ESCALATE", "E", "NOT_AN_ACTION"})
     void aResultWithoutAFinalActionEndsAsTheTerminalAction(String action) {
@@ -83,6 +85,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
 
     /** A terminal BLOCK is a BLOCK the enforcement writes in full: its flag, its signal and its record. */
     @Test
+    @DisplayName("A terminal block is enforced as a block")
     void aTerminalBlockIsEnforcedAsABlock() {
         handler.setEscalateTerminalAction(ZeroTrustAction.BLOCK);
 
@@ -94,6 +97,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A models decision passes untouched")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "BLOCK"})
     void aModelsDecisionPassesUntouched(String action) {
         handler.setEscalateTerminalAction(ZeroTrustAction.CHALLENGE);
@@ -108,6 +112,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
 
     /** A decision the layers already ended is not ended twice: its own record stands. */
     @Test
+    @DisplayName("A terminalized decision keeps its record")
     void aTerminalizedDecisionKeepsItsRecord() {
         handler.setEscalateTerminalAction(ZeroTrustAction.CHALLENGE);
         ProcessingResult result = ProcessingResult.builder().success(true).action("CHALLENGE")
@@ -121,6 +126,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
     }
 
     @ParameterizedTest
+    @DisplayName("An allowed final escalate stays")
     @NullAndEmptySource
     @ValueSource(strings = {"ESCALATE"})
     void anAllowedFinalEscalateStays(String action) {
@@ -135,6 +141,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
 
     /** A retry restores the final decision an earlier version recorded; an ESCALATE among them ends as well. */
     @Test
+    @DisplayName("A restored escalate ends as the terminal action")
     void aRestoredEscalateEndsAsTheTerminalAction() {
         handler.setEscalateTerminalAction(ZeroTrustAction.CHALLENGE);
 
@@ -145,6 +152,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
     }
 
     @Test
+    @DisplayName("A restored decision other than escalate stays")
     void aRestoredDecisionOtherThanEscalateStays() {
         handler.setEscalateTerminalAction(ZeroTrustAction.CHALLENGE);
 
@@ -155,6 +163,7 @@ class SecurityDecisionEnforcementEscalateTerminalTest {
     }
 
     @Test
+    @DisplayName("A restored escalate stays when a final escalate is allowed")
     void aRestoredEscalateStaysWhenAFinalEscalateIsAllowed() {
         handler.restoreFinalDecision(event(), persisted("ESCALATE"));
 

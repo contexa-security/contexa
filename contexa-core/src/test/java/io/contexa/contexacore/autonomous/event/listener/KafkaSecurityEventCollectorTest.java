@@ -73,7 +73,7 @@ class KafkaSecurityEventCollectorTest {
     }
 
     @Test
-    @DisplayName("중복 listener 등록은 하나로 유지하고 active listener 에게만 이벤트를 전달해야 한다")
+    @DisplayName("A duplicate listener registration must stay one, and events must be delivered only to active listeners")
     void shouldPreventDuplicateRegistrationAndDispatchOnlyToActiveListeners() throws Exception {
         ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("evt")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
@@ -96,9 +96,9 @@ class KafkaSecurityEventCollectorTest {
         inOrder.verify(acknowledgment).acknowledge();
     }
 
-    /** PR-91: an analysed event holds its whole context, and nothing ever read the events kept here. */
+    /** An analysed event holds its whole context, and nothing ever read the events kept here. */
     @Test
-    @DisplayName("listener 에게 전달한 이벤트를 붙들지 않아야 한다")
+    @DisplayName("An event delivered to the listeners must not be held on to")
     void shouldNotHoldTheEventOnceItsListenersHaveIt() throws Exception {
         WeakReference<Object> consumed = consumed();
 
@@ -137,7 +137,7 @@ class KafkaSecurityEventCollectorTest {
     }
 
     @Test
-    @DisplayName("shutdown 이후에는 consume 를 거부하고 ack 하지 않아야 한다")
+    @DisplayName("After shutdown, consume must be rejected and not acknowledged")
     void shouldRejectConsumeWhenCollectorStopped() throws Exception {
         collector.shutdown();
 
@@ -148,7 +148,7 @@ class KafkaSecurityEventCollectorTest {
     }
 
     @Test
-    @DisplayName("리스너 실패 시 DLQ 전송은 비차단으로 시도하고 원본 ack 없이 재전달 경계로 남겨야 한다")
+    @DisplayName("On listener failure, the DLQ send is attempted without blocking and the original is left unacknowledged, at the redelivery boundary")
     void shouldRequestDlqAndAvoidAckWhenListenerFails() throws Exception {
         ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("evt")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)

@@ -33,9 +33,9 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.9: MODEL_COMPATIBILITY_MISSING, BUDGET_PROFILE_MISSING, TOKEN_COUNTING_POLICY_MISSING, CACHE_POLICY_MISSING and
+ * MODEL_COMPATIBILITY_MISSING, BUDGET_PROFILE_MISSING, TOKEN_COUNTING_POLICY_MISSING, CACHE_POLICY_MISSING and
  * COMPACTION_POLICY_MISSING are the product policy a version inherits and an organization cannot change: every prompt
- * the build ships declares it whole, the security decision and the prompts other than it (plan 3.11, K79), and the
+ * the build ships declares it whole, the security decision and the prompts other than it, and the
  * start fails when one does not.
  */
 class ProductPromptPolicyTest {
@@ -54,7 +54,7 @@ class ProductPromptPolicyTest {
         assertThat(ProductPromptPolicy.of("cortex.unshipped", QUERIES)).isEmpty();
     }
 
-    /** K79: a prompt other than the security decision has the policy its product declares, and none without it. */
+    /** A prompt other than the security decision has the policy its product declares, and none without it. */
     @Test
     void aPromptOtherThanTheSecurityDecisionHasThePolicyOfItsProduct() {
         for (QueryTransformPrompt query : QueryTransformPrompt.ALL) {
@@ -80,7 +80,7 @@ class ProductPromptPolicyTest {
                 .containsExactly("MODEL_COMPATIBILITY_MISSING", "TOKEN_COUNTING_POLICY_MISSING");
     }
 
-    /** K79: another prompt whose product declares no compatible model profile fails the start too. */
+    /** Another prompt whose product declares no compatible model profile fails the start too. */
     @Test
     void anotherPromptWithoutACompatibleModelProfileFailsTheStart() {
         PromptGovernanceDescriptor undeclared = PromptGovernanceSupport.buildDefaultDescriptor("cortex.undeclared",

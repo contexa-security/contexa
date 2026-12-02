@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * W6-12 (P6-CHANGE-9): the pgvector lookup names, for the seal, the conditions and the order of its SQL, one entry per
+ * The pgvector lookup names, for the seal, the conditions and the order of its SQL, one entry per
  * condition of the scope and per order key of records(). A change of that SQL changes these words with it.
  */
 class PgVectorPastRecordQuerySelectionTest {

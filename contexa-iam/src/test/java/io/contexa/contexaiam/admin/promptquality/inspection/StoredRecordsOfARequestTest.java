@@ -70,9 +70,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Q-11 (PR-59, PR-64): what a request leaves in the rows PostgreSQL keeps, read as measurement M11 reads them: the whole
+ * What a request leaves in the rows PostgreSQL keeps, each whole row read as text. The request goes through what it
  * row as text. The request goes through what it goes through in an application: the publisher makes its event from the
  * servlet request and the protected call, the agent takes it from the batch, the canonical context is drawn from it, and
  * the assembler and the observation writer store it. Only the model is left out. A test of one writer sees the columns
@@ -152,6 +153,7 @@ class StoredRecordsOfARequestTest {
     }
 
     @Test
+    @DisplayName("A request leaves no live session ID and no secret value in the rows")
     void aRequestLeavesNoLiveSessionIdAndNoSecretValueInTheRows() throws Exception {
         decide();
 
@@ -167,6 +169,7 @@ class StoredRecordsOfARequestTest {
 
     /** What a decision reads stays: which session, what was called and with which argument names and plain facts. */
     @Test
+    @DisplayName("The records keep what a decision reads")
     void theRecordsKeepWhatADecisionReads() throws Exception {
         decide();
 
@@ -188,6 +191,7 @@ class StoredRecordsOfARequestTest {
 
     /** The seal stays whole and a replay reads what was sealed. */
     @Test
+    @DisplayName("The seal holds and a replay reads what was sealed")
     void theSealHoldsAndAReplayReadsWhatWasSealed() throws Exception {
         decide();
 

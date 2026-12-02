@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -34,7 +35,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-16 (PR-66): the decisions after a passed step-up are told of it. The release keeps it as a fact of the context the
+ * The decisions after a passed step-up are told of it. The release keeps it as a fact of the context the
  * client goes on in, so only that context's requests carry it. It is the same under both ownerships.
  */
 class ChallengeResolutionVerifiedFactTest {
@@ -54,6 +55,7 @@ class ChallengeResolutionVerifiedFactTest {
     }
 
     @Test
+    @DisplayName("A released challenge is kept as a fact of the context the client goes on in")
     void aReleasedChallengeIsKeptAsAFactOfTheContextTheClientGoesOnIn() {
         assertThat(resolution.releaseChallenge(USER, CONTEXT, request, null)).isTrue();
 
@@ -61,6 +63,7 @@ class ChallengeResolutionVerifiedFactTest {
     }
 
     @Test
+    @DisplayName("A step-up passed after the challenge ended is a fact as well")
     void aStepUpPassedAfterTheChallengeEndedIsAFactAsWell() {
         when(repository.getActionFromHash(USER)).thenReturn(null);
 
@@ -70,6 +73,7 @@ class ChallengeResolutionVerifiedFactTest {
     }
 
     @Test
+    @DisplayName("An ESCALATE is not released and leaves no fact")
     void anEscalateIsNotReleasedAndLeavesNoFact() {
         when(repository.getActionFromHash(USER)).thenReturn(ZeroTrustAction.ESCALATE);
 
@@ -79,6 +83,7 @@ class ChallengeResolutionVerifiedFactTest {
     }
 
     @Test
+    @DisplayName("A store that fails does not undo the release")
     void aStoreThatFailsDoesNotUndoTheRelease() {
         doThrow(new IllegalStateException("store")).when(store).markChallengeVerified(any(), any(), any());
 

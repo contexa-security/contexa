@@ -23,15 +23,17 @@ import org.springframework.security.oauth2.server.authorization.web.authenticati
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * The internal token request authenticates Contexa's client the way Spring's token endpoint reads it (RFC 6749 2.3.1:
  * form-encoded, then Basic). A secret with '+', '/', '=' or '%', such as a Base64 value, was decoded by Spring into a
- * different secret, and every sign-in of an OAuth2 flow failed with invalid_client (A7-0).
+ * different secret, and every sign-in of an OAuth2 flow failed with invalid_client.
  */
 class OAuth2TokenRequestWrapperTest {
 
     @Test
+    @DisplayName("Spring reads the configured client id and secret of the internal token request")
     void springReadsTheConfiguredClientIdAndSecret() {
         String secret = "k+9/Qw==%2Fz &x";
         OAuth2TokenRequestWrapper request = OAuth2TokenRequestWrapper.authenticatedUser(new MockHttpServletRequest(),

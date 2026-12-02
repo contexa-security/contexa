@@ -19,6 +19,7 @@ import io.contexa.contexacore.autonomous.context.inference.ObjectiveDriftEvaluat
 import io.contexa.contexacore.autonomous.execution.ObjectiveResourceCompatibilityCatalog;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -31,6 +32,7 @@ class ObjectiveDriftEvaluatorTest {
     private final ObjectiveDriftEvaluator evaluator = new ObjectiveDriftEvaluator();
 
     @Test
+    @DisplayName("Evaluate should use explicit delegation scope when present")
     void evaluateShouldUseExplicitDelegationScopeWhenPresent() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -62,6 +64,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Evaluate should fallback to objective contract when explicit scope is missing")
     void evaluateShouldFallbackToObjectiveContractWhenExplicitScopeIsMissing() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -91,6 +94,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Evaluate should remain unknown when comparable inputs are missing")
     void evaluateShouldRemainUnknownWhenComparableInputsAreMissing() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -109,6 +113,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A write under a read only delegation is a drift not a read")
     void aWriteUnderAReadOnlyDelegationIsADriftNotARead() {
         CanonicalSecurityContext context = context("CREATE");
         CanonicalSecurityContext.Delegation delegation = CanonicalSecurityContext.Delegation.builder()
@@ -119,12 +124,13 @@ class ObjectiveDriftEvaluatorTest {
 
         ObjectiveDriftEvaluation evaluation = evaluator.evaluate(delegation, context);
 
-        // S-16: a create used to read as READ and stay inside a READ-only scope (W2-1).
+        // A create used to read as READ and stay inside a READ-only scope.
         assertThat(evaluation.objectiveDrift()).isTrue();
         assertThat(evaluation.facts()).anyMatch(fact -> fact.contains("Current action family is not listed"));
     }
 
     @Test
+    @DisplayName("An action no source names is not compared with the delegated scope")
     void anActionNoSourceNamesIsNotComparedWithTheDelegatedScope() {
         CanonicalSecurityContext context = context("UNKNOWN");
         CanonicalSecurityContext.Delegation delegation = CanonicalSecurityContext.Delegation.builder()
@@ -141,6 +147,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The facts name the request by its action family and the operation it was compared as")
     void theFactsNameTheRequestByItsActionFamilyAndTheOperationItWasComparedAs() {
         CanonicalSecurityContext context = context("WRITE");
         CanonicalSecurityContext.Delegation delegation = CanonicalSecurityContext.Delegation.builder()
@@ -160,6 +167,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("An action the delegation vocabulary has no operation for is not compared and not called unknown")
     void anActionTheDelegationVocabularyHasNoOperationForIsNotComparedAndNotCalledUnknown() {
         CanonicalSecurityContext context = context("EXECUTE");
         CanonicalSecurityContext.Delegation delegation = CanonicalSecurityContext.Delegation.builder()
@@ -179,6 +187,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The delegated scope is compared with the resources category")
     void theDelegatedScopeIsComparedWithTheResourcesCategory() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -202,12 +211,13 @@ class ObjectiveDriftEvaluatorTest {
 
         ObjectiveDriftEvaluation evaluation = evaluator.evaluate(delegation, context);
 
-        // W2-10: the type said CRITICAL, a class; the delegated scope names categories.
+        // The type said CRITICAL, a class; the delegated scope names categories.
         assertThat(evaluation.currentResourceFamily()).isEqualTo("TENANT_DATA");
         assertThat(evaluation.objectiveDrift()).isFalse();
     }
 
     @Test
+    @DisplayName("A class word type leaves the category to the path and not to the class")
     void aClassWordTypeLeavesTheCategoryToThePathAndNotToTheClass() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -249,6 +259,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A requested resource broader than the constraint is outside it")
     void aRequestedResourceBroaderThanTheConstraintIsOutsideIt() {
         CanonicalSecurityContext.Delegation delegation = CanonicalSecurityContext.Delegation.builder()
                 .delegated(true)
@@ -260,18 +271,19 @@ class ObjectiveDriftEvaluatorTest {
         ObjectiveDriftEvaluation broader = evaluator.evaluate(delegation, read("/api/tenants/t1"));
         ObjectiveDriftEvaluation within = evaluator.evaluate(delegation, read("/api/tenants/t1/reports/7"));
 
-        // N-ID-1 (D5): the request lies within a raw constraint when its resource starts with it; a constraint that
+        // The request lies within a raw constraint when its resource starts with it; a constraint that
         // starts with the request's resource names something narrower than what is asked for.
         assertThat(broader.facts()).anyMatch(fact -> fact.contains("Current resource does not match delegated raw resource constraints"));
         assertThat(within.facts()).anyMatch(fact -> fact.contains("Current resource matches delegated raw resource constraints"));
     }
 
     /**
-     * A2-4 (AG2 on control D): a delegation scoped to a business record ({@code HX-310}) is compared with the request's
-     * business target, its host-recorded scope and the identifiers in its path, not with the protected method's id.
-     * The drawing HX-310-DWG-00002 of project HX-310 was reported as outside the delegation.
+     * A delegation scoped to a business record ({@code HX-310}) is compared with the request's business target, its
+     * host-recorded scope and the identifiers in its path, not with the protected method's id. The drawing
+     * HX-310-DWG-00002 of project HX-310 was once reported as outside the delegation.
      */
     @Test
+    @DisplayName("A business scoped delegation is compared with the requests business target")
     void aBusinessScopedDelegationIsComparedWithTheRequestsBusinessTarget() {
         CanonicalSecurityContext drawing = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -293,11 +305,12 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     /**
-     * A2-1, A2-2: an objective the application declares (here a report: its project documents, read and export up to
+     * An objective the application declares (here a report: its project documents, read and export up to
      * 500 items) is the scope a delegation of that objective is compared with, in the words of the methods'
      * {@code @Protectable} category and actions.
      */
     @Test
+    @DisplayName("An applications objective contract is the compared scope")
     void anApplicationsObjectiveContractIsTheComparedScope() {
         ObjectiveDriftEvaluator withContracts = new ObjectiveDriftEvaluator(new ObjectiveResourceCompatibilityCatalog(
                 List.of(new ObjectiveResourceCompatibilityCatalog.ObjectiveContractDefinition("REPORTING",
@@ -327,6 +340,7 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The applications contracts join the built in ones")
     void theApplicationsContractsJoinTheBuiltInOnes() {
         ObjectiveResourceCompatibilityCatalog catalog = new ObjectiveResourceCompatibilityCatalog(List.of(
                 new ObjectiveResourceCompatibilityCatalog.ObjectiveContractDefinition(" reporting ", List.of("search"),
@@ -342,10 +356,11 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     /**
-     * RL-6: the quantity limits the delegation itself states (apart from the objective's own export limit of the
+     * The quantity limits the delegation itself states (apart from the objective's own export limit of the
      * application's contract): the items one request may carry and the items the agent may export in its session.
      */
     @Test
+    @DisplayName("The quantity limits a delegation states are compared with the request and the session")
     void theQuantityLimitsADelegationStatesAreComparedWithTheRequestAndTheSession() {
         CanonicalSecurityContext.Delegation limited = CanonicalSecurityContext.Delegation.builder()
                 .delegated(true)
@@ -400,10 +415,11 @@ class ObjectiveDriftEvaluatorTest {
     }
 
     /**
-     * RL-10: the standing delegation of an agent on its own is compared with the request as a delegation is, and a request
+     * The standing delegation of an agent on its own is compared with the request as a delegation is, and a request
      * that has neither is not compared.
      */
     @Test
+    @DisplayName("A standing delegation is compared with the request as a delegation is")
     void aStandingDelegationIsComparedWithTheRequestAsADelegationIs() {
         CanonicalSecurityContext.Delegation standing = CanonicalSecurityContext.Delegation.builder()
                 .standing(true)

@@ -73,6 +73,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LLMExecutionStepTest {
 
     @Test
+    @DisplayName("Execute should build execution context with canonical runtime selection options")
     void executeShouldBuildExecutionContextWithCanonicalRuntimeSelectionOptions() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         LLMExecutionStep step = new LLMExecutionStep(llmClient);
@@ -128,6 +129,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should send prompt generation result prompt object to LLM client without rebuilding it")
     void executeShouldSendPromptGenerationResultPromptObjectToLlmClientWithoutRebuildingIt() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         LLMExecutionStep step = new LLMExecutionStep(llmClient);
@@ -159,6 +161,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should use raw guarded execution for security decision targets")
     void executeShouldUseRawGuardedExecutionForSecurityDecisionTargets() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Verified identity and scope support the request.");
@@ -191,6 +194,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Security decision should retry actual raw pipeline when action is missing")
     void securityDecisionShouldRetryActualRawPipelineWhenActionIsMissing() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = "{\"reasoning\":\"Authorization allows this request.\"}";
@@ -208,8 +212,9 @@ class LLMExecutionStepTest {
                 .isEqualTo("CHALLENGE");
     }
 
-    /** B5, B6: a CHALLENGE where the conclusions ask for the low risk boundary's ALLOW is asked again, naming it. */
+    /** A CHALLENGE where the conclusions ask for the low risk boundary's ALLOW is asked again, naming it. */
     @Test
+    @DisplayName("Security decision should retry actual raw pipeline on low risk boundary challenge")
     void securityDecisionShouldRetryActualRawPipelineOnLowRiskBoundaryChallenge() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("CHALLENGE", "Fresh verification is required before allowing access.");
@@ -227,8 +232,9 @@ class LLMExecutionStepTest {
                 .isEqualTo("CHALLENGE");
     }
 
-    /** B5, B6: a BLOCK the conclusions give no decisive evidence for is asked again, naming the boundary. */
+    /** A BLOCK the conclusions give no decisive evidence for is asked again, naming the boundary. */
     @Test
+    @DisplayName("Security decision should retry block without decisive evidence")
     void securityDecisionShouldRetryBlockWithoutDecisiveEvidence() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("BLOCK", "Weak MFA and provisional baseline justify blocking.");
@@ -247,8 +253,9 @@ class LLMExecutionStepTest {
                 .isEqualTo("BLOCK");
     }
 
-    /** B5, B6: a CHALLENGE no boundary of the conclusions turns (a SENSITIVE resource is no low risk) is kept at once. */
+    /** A CHALLENGE no boundary of the conclusions turns (a SENSITIVE resource is no low risk) is kept at once. */
     @Test
+    @DisplayName("Security decision should not retry legitimate verification challenge")
     void securityDecisionShouldNotRetryLegitimateVerificationChallenge() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("CHALLENGE", "Fresh verification is required before allowing access.");
@@ -263,10 +270,11 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * Plan 6-2 (D6): in a version with the decision rules a boundary the answer still breaks after the retry fails the
+     * In a version with the decision rules a boundary the answer still breaks after the retry fails the
      * retry and replaces the answer, recorded as a validation failure of the response contract.
      */
     @Test
+    @DisplayName("Security decision should fail the retry audit when contradiction persists")
     void securityDecisionShouldFailTheRetryAuditWhenContradictionPersists() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("CHALLENGE", "Fresh verification is required before allowing access.");
@@ -286,11 +294,12 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * A16 (from v19): a reason that rests on past records of the same target while the prompt draws none is asked again
-     * with its name. Left after the retry it is no decision rule, so the answer stays as the model gave it and the
-     * finding is recorded, also in a version with the decision rules (V-5).
+     * Carried over from v19: a reason that rests on past records of the same target while the prompt draws none is asked
+     * again with its name. Left after the retry it is no decision rule, so the answer stays as the model gave it and the
+     * finding is recorded, also in a version with the decision rules.
      */
     @Test
+    @DisplayName("A past record claim left after the retry is kept with its finding")
     void aPastRecordClaimLeftAfterTheRetryIsKeptWithItsFinding() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         String ragClaim = answer("ALLOW", "Authorization allows access, and authorized RAG is relevant to the same resource.");
@@ -315,8 +324,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class)).isNull();
     }
 
-    /** W4-5: a retry tells the model what was wrong: its previous answer and the violation follow the same prompt. */
+    /** A retry tells the model what was wrong: its previous answer and the violation follow the same prompt. */
     @Test
+    @DisplayName("A retry tells the model what was wrong")
     void aRetryTellsTheModelWhatWasWrong() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = "{\"reasoning\":\"Authorization allows this request.\"}";
@@ -338,8 +348,9 @@ class LLMExecutionStepTest {
         assertThat(retry.get(first.size() + 1).getText()).contains("PARSER_ACTION_MISSING");
     }
 
-    /** W4-5: an answer cut at the output limit is asked again once, with the same prompt and twice the limit. */
+    /** An answer cut at the output limit is asked again once, with the same prompt and twice the limit. */
     @Test
+    @DisplayName("A truncated answer is asked again with twice the output limit")
     void aTruncatedAnswerIsAskedAgainWithTwiceTheOutputLimit() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = "{\"action\":\"AL";
@@ -361,11 +372,12 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * N-OUT-2: a reasoning model can spend the whole output limit reasoning; the provider then ends at the limit
+     * A reasoning model can spend the whole output limit reasoning; the provider then ends at the limit
      * with no text, which the orchestrator fails as an empty answer. That answer is cut too: it is asked again once,
      * with the same prompt and twice the limit.
      */
     @Test
+    @DisplayName("An answer cut at the output limit before any text is asked again with twice the output limit")
     void anAnswerCutAtTheOutputLimitBeforeAnyTextIsAskedAgainWithTwiceTheOutputLimit() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.firstFinishReason = "length";
@@ -388,8 +400,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata("securityDecisionOutputRetrySucceeded", Boolean.class)).isTrue();
     }
 
-    /** N-OUT-2: the call again is the one retry; cut before any text again, it fails as an empty answer does. */
+    /** The call again is the one retry; cut before any text again, it fails as an empty answer does. */
     @Test
+    @DisplayName("An answer cut before any text twice is asked again once")
     void anAnswerCutBeforeAnyTextTwiceIsAskedAgainOnce() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.firstFinishReason = "length";
@@ -408,8 +421,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata("securityDecisionOutputRetrySucceeded", Boolean.class)).isFalse();
     }
 
-    /** N-OUT-2 keeps: an empty answer the provider did not cut at the output limit fails at once, not asked again. */
+    /** As before: an empty answer the provider did not cut at the output limit fails at once, not asked again. */
     @Test
+    @DisplayName("An empty answer not cut at the output limit is not asked again")
     void anEmptyAnswerNotCutAtTheOutputLimitIsNotAskedAgain() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.firstFinishReason = "stop";
@@ -429,12 +443,13 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * N-OUT-3: every output retry is kept in the order it was asked, with why it was asked and whether its answer kept
+     * Every output retry is kept in the order it was asked, with why it was asked and whether its answer kept
      * the contract; the single retry fields keep the last one. An answer cut before any text is asked again with twice
-     * the limit, and an answer that then breaks a rule is that retry failed on the rule (P8 N-OUT-2 host, N2A), here a
-     * boundary a version with the decision rules replaces (plan 6-2, D6).
+     * the limit, and an answer that then breaks a rule is that retry failed on the rule, here a
+     * boundary a version with the decision rules replaces.
      */
     @Test
+    @DisplayName("A truncated retry whose answer breaks a rule is kept with its reason and the rule")
     void aTruncatedRetryWhoseAnswerBreaksARuleIsKeptWithItsReasonAndTheRule() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.firstFinishReason = "length";
@@ -458,8 +473,9 @@ class LLMExecutionStepTest {
                 .isEqualTo("REQUIRED_LOW_RISK_BOUNDARY_ACTION_MISMATCH");
     }
 
-    /** N-OUT-3: a corrective retry whose answer keeps the contract is kept as succeeded, naming no rule. */
+    /** A corrective retry whose answer keeps the contract is kept as succeeded, naming no rule. */
     @Test
+    @DisplayName("A corrective retry that succeeds is kept with its reason")
     void aCorrectiveRetryThatSucceedsIsKeptWithItsReason() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = "{\"reasoning\":\"Authorization allows this request.\"}";
@@ -476,8 +492,9 @@ class LLMExecutionStepTest {
                 .isEqualTo("PARSER_ACTION_MISSING");
     }
 
-    /** N-OUT-3: a retry whose call fails is kept once, as failed and naming no rule. */
+    /** A retry whose call fails is kept once, as failed and naming no rule. */
     @Test
+    @DisplayName("A retry whose call fails is kept once as failed")
     void aRetryWhoseCallFailsIsKeptOnceAsFailed() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.firstFinishReason = "length";
@@ -499,18 +516,19 @@ class LLMExecutionStepTest {
     /** An answer the check asks again: it gives no reason code. */
     private static final String REJECTED = "{\"action\":\"CHALLENGE\",\"riskScore\":0.4,\"hypothesis\":\"H1\","
             + "\"reasonCodes\":[],\"reason\":\"MFA is not verified.\"}";
-    /** The answer after the retry, which the decision keeps as the model gave it (V-5), its findings recorded. */
+    /** The answer after the retry, which the decision keeps as the model gave it, its findings recorded. */
     private static final String KEPT = "{\"action\":\"ALLOW\",\"riskScore\":0.1,\"hypothesis\":\"H1\","
             + "\"reasonCodes\":[],\"reason\":\"The read is as usual.\"}";
 
     /**
-     * QF-50 (DD-65 A): a corrective retry goes out with the first call's output limit and a longer prompt (the first
+     * A corrective retry goes out with the first call's output limit and a longer prompt (the first
      * answer and what was wrong follow it), so the model can spend the whole limit thinking and the provider ends at the
-     * limit before any text. That retry is asked again once with twice the limit, as a cut first answer is (N-OUT-2,
-     * W4-5), and the decision is read from that answer. Through the orchestrator, so the thinking-only answer fails as
+     * limit before any text. That retry is asked again once with twice the limit, as a cut first answer is, and the
+     * decision is read from that answer. Through the orchestrator, so the thinking-only answer fails as
      * it does in production.
      */
     @Test
+    @DisplayName("A corrective retry cut before any text is asked again with twice the output limit")
     void aCorrectiveRetryCutBeforeAnyTextIsAskedAgainWithTwiceTheOutputLimit() {
         ScriptedChatModel model = new ScriptedChatModel(ScriptedChatModel.answer(REJECTED, "end_turn"),
                 ScriptedChatModel.thinkingOnly("max_tokens"), ScriptedChatModel.answer(KEPT, "end_turn"));
@@ -534,17 +552,18 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS, String.class))
                 .isEqualTo(SecurityDecisionAnswerChecks.REASON_CODES_MISSING);
         assertThat(context.getMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, List.class))
-                .as("one retry, as the seal's integrity check reads a model call stage (N-OUT-3)")
+                .as("one retry, as the seal's integrity check reads a model call stage")
                 .isEqualTo(List.of(Map.of("reason", SecurityDecisionAnswerChecks.REASON_CODES_MISSING,
                         "succeeded", false, "failureReason", SecurityDecisionAnswerChecks.REASON_CODES_MISSING)));
     }
 
     /**
-     * QF-50 (DD-65 A, C): the corrective retry asked again with twice the limit is the last call. Cut before any text
+     * The corrective retry asked again with twice the limit is the last call. Cut before any text
      * again, it fails as the doubled retry does, without a fourth call, and the failure is named by why the provider
      * ended, as the orchestrator names it, not as an unavailable model.
      */
     @Test
+    @DisplayName("A corrective retry cut before any text twice fails as output truncated")
     void aCorrectiveRetryCutBeforeAnyTextTwiceFailsAsOutputTruncated() {
         ScriptedChatModel model = new ScriptedChatModel(ScriptedChatModel.answer(REJECTED, "end_turn"),
                 ScriptedChatModel.thinkingOnly("max_tokens"), ScriptedChatModel.thinkingOnly("max_tokens"));
@@ -569,10 +588,11 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * QF-50 (DD-65 A): the corrective retry asked again is the same corrective prompt with twice the limit, under the
+     * The corrective retry asked again is the same corrective prompt with twice the limit, under the
      * model call limit every call of the decision has.
      */
     @Test
+    @DisplayName("A corrective retry asked again keeps its prompt and the call limit")
     void aCorrectiveRetryAskedAgainKeepsItsPromptAndTheCallLimit() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = "{\"reasoning\":\"Authorization allows this request.\"}";
@@ -596,11 +616,12 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * QF-50 (DD-65 A) keeps every other retry: an empty corrective answer the provider did not end at the output limit
+     * Every other retry stays as it was: an empty corrective answer the provider did not end at the output limit
      * is not asked again, and a corrective answer cut with text is read as the retry's answer (here it breaks the
      * contract, which its structured category names ahead of the output limit).
      */
     @Test
+    @DisplayName("A corrective retry is asked again only when cut before any text")
     void aCorrectiveRetryIsAskedAgainOnlyWhenCutBeforeAnyText() {
         RecordingLlmClient empty = new RecordingLlmClient();
         empty.rawResponse = "{\"reasoning\":\"Authorization allows this request.\"}";
@@ -629,12 +650,13 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * QF-50 (DD-65 C): a raw execution failure is named by the model call it belongs to. A doubled retry the provider
+     * A raw execution failure is named by the model call it belongs to. A doubled retry the provider
      * ended at the output limit before any text again is OUTPUT_TRUNCATED, as the orchestrator names it; a provider
      * outage on the retry of an answer cut at the limit is a model outage (the first call's finish reason does not name
      * it); a timeout stays a timeout whatever the call's finish reason.
      */
     @Test
+    @DisplayName("A raw execution failure is named by the call it belongs to")
     void aRawExecutionFailureIsNamedByTheCallItBelongsTo() {
         RecordingLlmClient truncated = new RecordingLlmClient();
         truncated.finishReasons.put(1, "max_tokens");
@@ -670,10 +692,11 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * T6 (design 4.5-D): an answer the provider ended in its thinking at the output limit is asked again with twice the
+     * An answer the provider ended in its thinking at the output limit is asked again with twice the
      * answer limit plus the same thinking allowance (the allowance is not doubled), as Claude Haiku 5.5 thinks by default.
      */
     @Test
+    @DisplayName("An answer cut in its thinking is asked again with twice the answer limit and the same allowance")
     void anAnswerCutInItsThinkingIsAskedAgainWithTwiceTheAnswerLimitAndTheSameAllowance() {
         ScriptedChatModel model = ScriptedChatModel.claude("claude-haiku-5-5", ScriptedChatModel.thinkingOnly("max_tokens"),
                 ScriptedChatModel.answer(ALLOW_ANSWER, "end_turn"));
@@ -692,8 +715,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata("providerThinking", String.class)).isEqualTo("ABSENT");
     }
 
-    /** T6: with a thinking budget the doubled retry is twice the answer limit plus the budget, not twice both. */
+    /** With a thinking budget the doubled retry is twice the answer limit plus the budget, not twice both. */
     @Test
+    @DisplayName("An answer cut in its budgeted thinking is asked again with the budget once")
     void anAnswerCutInItsBudgetedThinkingIsAskedAgainWithTheBudgetOnce() {
         ScriptedChatModel model = ScriptedChatModel.claude("claude-sonnet-4-6", ScriptedChatModel.thinkingOnly("max_tokens"),
                 ScriptedChatModel.answer(ALLOW_ANSWER, "end_turn"));
@@ -710,10 +734,11 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * T7 (D-8): a call the model ended at its context window is its own failure category, not a cut answer, and is
+     * A call the model ended at its context window is its own failure category, not a cut answer, and is
      * not asked again with twice the limit (a larger output limit does not make the window larger).
      */
     @Test
+    @DisplayName("An answer ended at the context window is its own category and not asked again")
     void anAnswerEndedAtTheContextWindowIsItsOwnCategoryAndNotAskedAgain() {
         ScriptedChatModel model = ScriptedChatModel.claude("claude-haiku-5-5",
                 ScriptedChatModel.thinkingOnly("model_context_window_exceeded"));
@@ -732,8 +757,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata("securityDecisionOutputRetryAttempted", Boolean.class)).isNull();
     }
 
-    /** T7 (D-8): an answer with text ended at the context window keeps today's corrective retry, at the same limit. */
+    /** An answer with text ended at the context window keeps today's corrective retry, at the same limit. */
     @Test
+    @DisplayName("An answer with text ended at the context window is not asked with twice the limit")
     void anAnswerWithTextEndedAtTheContextWindowIsNotAskedWithTwiceTheLimit() {
         ScriptedChatModel model = ScriptedChatModel.claude("claude-haiku-5-5",
                 ScriptedChatModel.answer("{\"action\":\"AL", "model_context_window_exceeded"),
@@ -749,11 +775,12 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * T9: a security decision takes its Anthropic thinking settings from the strategy's platform parameters only: the
+     * A security decision takes its Anthropic thinking settings from the strategy's platform parameters only: the
      * call's own keys sent as request parameters and platform keys in the pipeline's metadata are ignored, and a
      * request that is no security decision takes none.
      */
     @Test
+    @DisplayName("A security decision takes its Anthropic thinking from the platform parameters only")
     void aSecurityDecisionTakesItsAnthropicThinkingFromThePlatformParametersOnly() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = ALLOW_ANSWER;
@@ -782,8 +809,9 @@ class LLMExecutionStepTest {
         assertThat(plainClient.lastExecutionContext.getMetadata()).doesNotContainKey("anthropicThinking");
     }
 
-    /** T10: what the call sent for thinking reaches the pipeline's record, from where the event and the seal take it. */
+    /** What the call sent for thinking reaches the pipeline's record, from where the event and the seal take it. */
     @Test
+    @DisplayName("The thinking the call sent reaches the call record")
     void theThinkingTheCallSentReachesTheCallRecord() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = ALLOW_ANSWER;
@@ -803,8 +831,9 @@ class LLMExecutionStepTest {
                 assertThat(context.getMetadata(key, Object.class)).as(key).isEqualTo(value));
     }
 
-    /** W4-6: a security decision runs with the platform's determinism settings, never the request's. */
+    /** A security decision runs with the platform's determinism settings, never the request's. */
     @Test
+    @DisplayName("A security decision runs with the platform determinism settings")
     void aSecurityDecisionRunsWithThePlatformDeterminismSettings() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -824,8 +853,9 @@ class LLMExecutionStepTest {
                 "RUNTIME_MODEL_SELECTION");
     }
 
-    /** N-OUT-1 (G1-8): a security decision runs on the tier its layer put on the request. */
+    /** A security decision runs on the tier its layer put on the request. */
     @Test
+    @DisplayName("A security decision runs on the tier of its layer")
     void aSecurityDecisionRunsOnTheTierOfItsLayer() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -840,8 +870,9 @@ class LLMExecutionStepTest {
                 "RUNTIME_MODEL_SELECTION");
     }
 
-    /** N-OUT-1 (G1-2): a re-call keeps the first answer, the retry answer and its action on the call record. */
+    /** A re-call keeps the first answer, the retry answer and its action on the call record. */
     @Test
+    @DisplayName("A re call keeps both answers on the call record")
     void aReCallKeepsBothAnswersOnTheCallRecord() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         String first = answer("CHALLENGE", "Fresh verification is required before allowing access.");
@@ -857,8 +888,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata("securityDecisionRetryAction", String.class)).isEqualTo("CHALLENGE");
     }
 
-    /** N-OUT-1 (G1-2): the provider's finish reason reaches the call record. */
+    /** The provider's finish reason reaches the call record. */
     @Test
+    @DisplayName("The providers finish reason reaches the call record")
     void theProvidersFinishReasonReachesTheCallRecord() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -871,11 +903,12 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * N-OUT-1 (G1-1): a rule left broken after the retry records the fallback the rule asks for: the low risk boundary
+     * A rule left broken after the retry records the fallback the rule asks for: the low risk boundary
      * of a version with the decision rules its ALLOW, a minimum action floor the host enforces (in every version) the
      * review ESCALATE gives.
      */
     @Test
+    @DisplayName("A violation left after the retry records the fallback the rule asks")
     void aViolationLeftAfterTheRetryRecordsTheFallbackTheRuleAsks() {
         RecordingLlmClient lowRisk = new RecordingLlmClient();
         lowRisk.rawResponse = answer("CHALLENGE", "Fresh verification is required before allowing access.");
@@ -901,8 +934,9 @@ class LLMExecutionStepTest {
                 String.class)).isEqualTo("ESCALATE");
     }
 
-    /** W4-6: the call record carries the platform's determinism settings and the ones the provider did not take. */
+    /** The call record carries the platform's determinism settings and the ones the provider did not take. */
     @Test
+    @DisplayName("The call record carries the determinism the provider did not take")
     void theCallRecordCarriesTheDeterminismTheProviderDidNotTake() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -924,14 +958,15 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * W4-5 (plan 7, K32): in enforce mode an answer weaker than a minimum action floor of the conclusions is retried
+     * In enforce mode an answer weaker than a minimum action floor of the conclusions is retried
      * with the rule it broke.
      */
     @Test
+    @DisplayName("An enforced minimum action rule is retried with the rule it broke")
     void anEnforcedMinimumActionRuleIsRetriedWithTheRuleItBroke() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "The export looks routine.");
-        // P3 asks for a review (Q-87), so the corrected answer escalates.
+        // P3 asks for a review, so the corrected answer escalates.
         llmClient.secondRawResponse = answer("ESCALATE", "No approval covers the export.");
         LLMExecutionStep step = new LLMExecutionStep(llmClient);
         PipelineExecutionContext context = securityDecisionContext("exec-w45-enforce", CRITICAL_USER_PROMPT);
@@ -944,8 +979,9 @@ class LLMExecutionStepTest {
         assertThat(retry.get(retry.size() - 1).getText()).contains("MIN_P3_POLICY_NOT_SATISFIED", "requires ESCALATE");
     }
 
-    /** W4-5 (plan 7): in observe mode the rules are only recorded, so the answer is kept without a retry. */
+    /** In observe mode the rules are only recorded, so the answer is kept without a retry. */
     @Test
+    @DisplayName("An observed minimum action rule is not retried")
     void anObservedMinimumActionRuleIsNotRetried() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "The export looks routine.");
@@ -1017,7 +1053,7 @@ class LLMExecutionStepTest {
                 new SecurityDecisionStandardPromptTemplate.SessionContext(), null, List.of()));
     }
 
-    /** Plan 6-2 (D6): the request of a version with the decision rules, as the strategy names it. */
+    /** The request of a version with the decision rules, as the strategy names it. */
     private static SecurityDecisionRequest withDecisionRules(SecurityDecisionRequest request) {
         request.withParameter(SecurityDecisionV1OutputInspector.FALLBACK_PARAMETER, true);
         return request;
@@ -1044,7 +1080,7 @@ class LLMExecutionStepTest {
         return context;
     }
 
-    /** A CRITICAL export no approval covers, whose conclusions meet the floor P3 (K32: the floors read them). */
+    /** A CRITICAL export no approval covers, whose conclusions meet the floor P3 (the floors read them). */
     private static SecurityDecisionRequest ruledRequest(String mode) {
         SecurityDecisionRequest request = requestOn(statedContext("CRITICAL", "EXPORT", new PolicySatisfaction(false,
                 PolicyReason.NO_RECORD, List.of(), "no approval for GB-500", List.of("EXPORT_APPROVAL"))));
@@ -1067,8 +1103,9 @@ class LLMExecutionStepTest {
     private AIRequest<TestContext> securityRequest() {
         return new AIRequest<>(new TestContext(), new TemplateType("security"), new DiagnosisType("decision"));
     }
-    /** P3-EXTRA-9: the platform's model call limit of a security decision reaches the execution context. */
+    /** The platform's model call limit of a security decision reaches the execution context. */
     @Test
+    @DisplayName("Security decision carries the platform call limit to the provider call")
     void securityDecisionCarriesThePlatformCallLimitToTheProviderCall() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -1090,6 +1127,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Security decision should ignore runtime options and apply platform output limit")
     void securityDecisionShouldIgnoreRuntimeOptionsAndApplyPlatformOutputLimit() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -1138,10 +1176,11 @@ class LLMExecutionStepTest {
     }
 
     /**
-     * R4-L4: a security decision takes no model and no output limit from the request; the former verification pin is
+     * A security decision takes no model and no output limit from the request; the former verification pin is
      * an ignored override like any other, and the model call uses the configured model and the platform limit.
      */
     @Test
+    @DisplayName("A security decision takes no pinned model or output limit from the request")
     void aSecurityDecisionTakesNoPinnedModelOrOutputLimitFromTheRequest() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -1163,8 +1202,9 @@ class LLMExecutionStepTest {
                 .doesNotContainEntry("requestedModelSourceKey", "officialVerificationPinnedModelId");
     }
 
-    /** W4-2: the output schema the strategy asked for reaches the model call, and whether it went out comes back. */
+    /** The output schema the strategy asked for reaches the model call, and whether it went out comes back. */
     @Test
+    @DisplayName("Security decision should pass the output schema to the model call")
     void securityDecisionShouldPassTheOutputSchemaToTheModelCall() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -1186,8 +1226,9 @@ class LLMExecutionStepTest {
         assertThat(context.getMetadata(ExecutionContext.OUTPUT_SCHEMA_APPLIED, Boolean.class)).isTrue();
     }
 
-    /** W3-8: the prompt cache key the prompt step recorded reaches the model call, and whether it was sent comes back. */
+    /** The prompt cache key the prompt step recorded reaches the model call, and whether it was sent comes back. */
     @Test
+    @DisplayName("Security decision should pass the prompt cache key to the model call")
     void securityDecisionShouldPassThePromptCacheKeyToTheModelCall() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -1210,6 +1251,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should derive actual prompt budget telemetry from provider usage")
     void executeShouldDeriveActualPromptBudgetTelemetryFromProviderUsage() {
         ObservedPromptTokenUsageRegistry.clear();
         RecordingLlmClient llmClient = new RecordingLlmClient();
@@ -1227,7 +1269,7 @@ class LLMExecutionStepTest {
         context.addMetadata("aiGenerationType", SecurityDecisionResponseLite.class);
         context.addMetadata("budgetMaxInputTokens", 1500);
         context.addMetadata("llmTotalPromptLength", 1860);
-        // R4-L4: the calibration is kept under the model the provider answered with; no request pins it.
+        // The calibration is kept under the model the provider answered with; no request pins it.
         context.addMetadata("providerResponseModel", "gpt-4o-mini");
 
         TestContext domainContext = new TestContext();
@@ -1250,6 +1292,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should bypass security decision entity failure with raw guarded execution")
     void executeShouldBypassSecurityDecisionEntityFailureWithRawGuardedExecution() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.entityError = new IllegalStateException("schema mismatch");
@@ -1277,6 +1320,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should return empty raw result for security decision raw execution failure")
     void executeShouldReturnEmptyRawResultForSecurityDecisionRawExecutionFailure() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawError = new IllegalStateException("connection refused");
@@ -1301,7 +1345,7 @@ class LLMExecutionStepTest {
         assertThat(llmClient.entityExecutions).isZero();
     }
 
-    /** F-7 (D-42): the provider's 429 after the retries ran out is the rate limit, as the orchestrator names it. */
+    /** The provider's 429 after the retries ran out is the rate limit, as the orchestrator names it. */
     @Test
     @DisplayName("A decision failure whose retries ended on the provider's 429 is recorded as the rate limit, not as an unavailable model")
     void aRateLimitedProviderIsNamedAsTheRateLimitAfterTheRetries() {
@@ -1329,6 +1373,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should use validated converter when native structured output is disabled")
     void executeShouldUseValidatedConverterWhenNativeStructuredOutputIsDisabled() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.rawResponse = answer("ALLOW", "Canonical facts support this request.");
@@ -1362,6 +1407,7 @@ class LLMExecutionStepTest {
     }
 
     @Test
+    @DisplayName("Execute should resolve runtime model ID alias from context metadata")
     void executeShouldResolveRuntimeModelIdAliasFromContextMetadata() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         LLMExecutionStep step = new LLMExecutionStep(llmClient);
@@ -1397,9 +1443,9 @@ class LLMExecutionStepTest {
         private String rawResponse = "raw-response";
         private String secondRawResponse;
         private Throwable rawError;
-        /** N-OUT-2: the error of the first call only; the calls after it answer as usual. */
+        /** The error of the first call only; the calls after it answer as usual. */
         private Throwable firstRawError;
-        /** QF-50: the finish reason, error or answer of one call (the first is 1), ahead of the fields above. */
+        /** The finish reason, error or answer of one call (the first is 1), ahead of the fields above. */
         private final Map<Integer, String> finishReasons = new HashMap<>();
         private final Map<Integer, Throwable> rawErrors = new HashMap<>();
         private final Map<Integer, String> rawResponses = new HashMap<>();
@@ -1411,7 +1457,7 @@ class LLMExecutionStepTest {
         private Boolean actualTokenUsageAvailable;
         private Boolean promptCacheKeyApplied;
         private Boolean outputSchemaApplied;
-        /** T10: what the provider call records, put on every call. */
+        /** What the provider call records, put on every call. */
         private final Map<String, Object> callRecords = new LinkedHashMap<>();
 
         @Override

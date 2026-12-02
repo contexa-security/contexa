@@ -33,6 +33,7 @@ import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,7 +63,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-72: a user's calls at one moment on the distributed stores, through the agent, the enforcement and the real Redis.
+ * A user's calls at one moment on the distributed stores, through the agent, the enforcement and the real Redis.
  * A later decision of the same user is no failure of an earlier one; the request that made it goes on.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_BACKLOG_REDIS_PORT", matches = "[0-9]+")
@@ -93,6 +94,7 @@ class ConcurrentDecisionsRedisPipelineTest {
     }
 
     @Test
+    @DisplayName("Calls of one user at once are all decided")
     void callsOfOneUserAtOnceAreAllDecided() throws Exception {
         Pipeline pipeline = new Pipeline();
         List<Throwable> failures = new ArrayList<>();
@@ -107,6 +109,7 @@ class ConcurrentDecisionsRedisPipelineTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A restriction among calls at once is the one in force and no call fails")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void aRestrictionAmongCallsAtOnceIsTheOneInForceAndNoCallFails(String restriction) throws Exception {
         Pipeline pipeline = new Pipeline();
@@ -128,6 +131,7 @@ class ConcurrentDecisionsRedisPipelineTest {
 
     /** A retry that restores its persisted decision while the user's next decisions land keeps its idempotency. */
     @Test
+    @DisplayName("Restoring a persisted decision among calls at once does not fail")
     void restoringAPersistedDecisionAmongCallsAtOnceDoesNotFail() throws Exception {
         Pipeline pipeline = new Pipeline();
         pipeline.persisted = true;

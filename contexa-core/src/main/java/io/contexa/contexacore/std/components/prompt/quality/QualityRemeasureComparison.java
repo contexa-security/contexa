@@ -25,13 +25,13 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Plan 3.6: a version measured again on schedule, or after the model setting changed, against its measurement before.
+ * A version measured again on schedule, or after the model setting changed, against its measurement before.
  * The two may differ in the model setting or in the published case set (new cases, a changed answer), so they are not
  * taken the same way the gate asks for. The comparison pairs the cases both sets hold with the same content, and reads
  * the cases the later set adds on their own:
  *
  * <ul>
- * <li>Worse: the paired comparison of a rate the gate rests on says worse (plan 3.3: beyond the noise, confirmed by the
+ * <li>Worse: the paired comparison of a rate the gate rests on says worse (beyond the noise, confirmed by the
  * exact test), or a case that may not fail once now fails (a case that must be caught allowed, a case that must not be
  * blocked blocked) where it did not before.</li>
  * <li>Changed: nothing is shown worse, but the version newly misses or newly stops a paired case, a rate it rests on
@@ -66,7 +66,7 @@ public record QualityRemeasureComparison(Verdict verdict, Map<QualityMetric, Qua
 
     private static final QualityActionBasis BASIS = QualityActionBasis.FIRST_ANSWER;
 
-    /** The rates the gate rests on (plan 3.4). */
+    /** The rates the gate rests on. */
     static final List<QualityMetric> GATED = List.of(QualityMetric.MISS, QualityMetric.FALSE_STOP,
             QualityMetric.OVER_BLOCK, QualityMetric.FRICTION, QualityMetric.DEFERRAL,
             QualityMetric.CITATION_ACCURACY);

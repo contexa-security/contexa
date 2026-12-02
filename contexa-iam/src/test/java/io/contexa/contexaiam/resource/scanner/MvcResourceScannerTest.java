@@ -48,7 +48,7 @@ class MvcResourceScannerTest {
         assertThat(scanner.isConfiguredScannerPackage(MvcResourceScannerTest.class, prefixes)).isTrue();
     }
 
-    /** PR-49: the application's controllers were not listed until someone wrote its package into the console. */
+    /** The application's controllers were once not listed until someone wrote its package into the console. */
     @Test
     @DisplayName("should scan the application's own packages beside the configured ones")
     void scansTheApplicationsOwnPackages() {

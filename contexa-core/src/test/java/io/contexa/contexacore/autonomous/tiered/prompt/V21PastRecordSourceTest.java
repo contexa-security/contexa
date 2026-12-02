@@ -42,7 +42,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-C6 (bundle v21.19, QF-13 and QF-14): a v21 past record line states how its record was learned and, when a record has
+ * A v21 past record line states how its record was learned and, when a record has
  * arguments that came from a tool's output, names them; both fields stand before the authorization. The v19 and v20
  * lines are the twelve fields they were, the sealed package keeps the two metadata keys, and the inspector compares
  * every v21 line with the sealed records.

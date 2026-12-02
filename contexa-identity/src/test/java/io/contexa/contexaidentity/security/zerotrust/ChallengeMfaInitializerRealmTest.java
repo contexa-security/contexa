@@ -42,32 +42,32 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-13 of docs/agent/운영모드-정상화-구현계획.md: the flow of Contexa's administrators lies under the console's prefix and joins
+ * The flow of Contexa's administrators lies under the console's prefix and joins
  * an application's own flows. A step-up names it for a request of the console only; any other request, also one of the
  * application's users under that prefix, is never put into it by a fallback.
  */
-@DisplayName("CHALLENGE의 흐름 선택은 콘솔 요청이 아니면 관리 흐름을 고르지 않는다(R-13)")
+@DisplayName("The flow choice of a CHALLENGE never picks the administrators' flow outside a console request")
 class ChallengeMfaInitializerRealmTest {
 
     private final MfaStateMachineIntegrator stateMachine = mock(MfaStateMachineIntegrator.class);
     private final MfaPolicyProvider policy = mock(MfaPolicyProvider.class);
 
     @Test
-    @DisplayName("앱 흐름에 MFA 흐름이 없을 때 앱 요청의 흐름은 관리 흐름이 아니다")
+    @DisplayName("Without an MFA flow of the application's, the flow of an application request is not the administrators' flow")
     void anApplicationsRequestIsNotPutIntoTheAdministratorsFlow() {
         assertThat(chosenFlow(new MockHttpServletRequest("GET", "/h/reports")))
                 .isNotEqualTo(ContexaSignInRealm.adminFlowTypeName());
     }
 
     @Test
-    @DisplayName("관리 영역 접두어 아래의 앱 사용자 경로(콘솔이 아님)도 관리 흐름을 고르지 않는다")
+    @DisplayName("A path of the application's user under the console prefix (not the console) does not pick the administrators' flow either")
     void theUsersOwnPathUnderTheConsolePrefixIsNotPutIntoTheAdministratorsFlow() {
         assertThat(chosenFlow(new MockHttpServletRequest("GET", "/contexa/admin/api/aiam/zero-trust/decisions")))
                 .isNotEqualTo(ContexaSignInRealm.adminFlowTypeName());
     }
 
     @Test
-    @DisplayName("콘솔 요청은 지금처럼 관리 흐름을 고른다")
+    @DisplayName("A console request picks the administrators' flow, as before")
     void aRequestOfTheConsoleIsPutIntoTheAdministratorsFlow() {
         MockHttpServletRequest console = new MockHttpServletRequest("GET", "/contexa/admin/users");
         ConsoleSession.mark(console);

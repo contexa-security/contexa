@@ -16,16 +16,16 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
 /**
- * The sources an UNTRUSTED TEXT line names (W3-6, N-INJ-1, N-INJ-3, N-INJ-4): the one list the render draws them by
- * and the prompt inspector compares them by (R1b-3).
+ * The sources an UNTRUSTED TEXT line names: the one list the render draws them by
+ * and the prompt inspector compares them by.
  */
 public final class UntrustedTextSources {
 
     /** The document description an outside author wrote. */
     public static final String DOCUMENT_DESCRIPTION = "document description (external author)";
-    /** The host's business label of the target, its free text (a document title, an export's description), N-INJ-3. */
+    /** The host's business label of the target, its free text (a document title, an export's description). */
     public static final String BUSINESS_LABEL = "business label (host text)";
-    /** The host's resource category when it is not a token, its free text (N-INJ-4). */
+    /** The host's resource category when it is not a token, its free text. */
     public static final String RESOURCE_CATEGORY = "resource category (host text)";
     /** The request's body. */
     public static final String REQUEST_BODY = "request body (requester)";
@@ -43,22 +43,22 @@ public final class UntrustedTextSources {
     public static final String SESSION_REQUEST_PATHS = "session request paths (requester)";
     /** A ticket the requester names. */
     public static final String CLAIMED_TICKET = "ticket named by the requester (requester)";
-    /** What the caller passed to the protected method, as the publisher summarised it (v21, A2-8). */
+    /** What the caller passed to the protected method, as the publisher summarised it (v21). */
     public static final String CALL_ARGUMENTS = "call arguments (requester)";
-    /** The target of a past record or a past denied decision: path variables a requester wrote (v21, A3-5). */
+    /** The target of a past record or a past denied decision: path variables a requester wrote (v21). */
     public static final String PAST_RECORD_TARGET = "past record target (requester)";
-    /** The target of a similar case line: path variables a requester wrote (v1.0, D3). */
+    /** The target of a similar case line: path variables a requester wrote (v1.0). */
     public static final String SIMILAR_CASE_TARGET = "similar case target (requester)";
-    /** The objective of a delegation in the words it was written in (v21, A2-5). */
+    /** The objective of a delegation in the words it was written in (v21). */
     public static final String DELEGATION_OBJECTIVE = "delegation objective (host text)";
     /**
      * A stored text of the validated case memory: an earlier analysis' summary, a threat signal's summary or matched
-     * threat knowledge, written outside this request (v21, B3-3).
+     * threat knowledge, written outside this request (v21).
      */
     public static final String VALIDATED_CASE_MEMORY = "validated case memory (stored text)";
     /**
      * The sentence of a tool's output in which the host found an argument value of the request for the first time,
-     * quoted by the host (v21, CQ-1): the output was written outside this request, and may carry any instruction.
+     * quoted by the host (v21): the output was written outside this request, and may carry any instruction.
      */
     public static final String TOOL_OUTPUT_EXCERPT = "tool output excerpt (host-quoted)";
 

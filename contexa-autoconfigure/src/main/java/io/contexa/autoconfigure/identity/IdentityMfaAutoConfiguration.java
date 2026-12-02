@@ -70,7 +70,7 @@ public class IdentityMfaAutoConfiguration {
                 userRepository, applicationContext, actionRedisRepository, zeroTrustProperties);
     }
 
-    /** A1-13: an approved agent's own account signs in by Contexa's zero trust action alone, never with factors. */
+    /** An approved agent's own account signs in by Contexa's zero trust action alone, never with factors. */
     @Bean(name = "contexaAgentAccountMfaPolicyEvaluator")
     @ConditionalOnMissingBean
     public AgentAccountMfaPolicyEvaluator agentAccountMfaPolicyEvaluator(

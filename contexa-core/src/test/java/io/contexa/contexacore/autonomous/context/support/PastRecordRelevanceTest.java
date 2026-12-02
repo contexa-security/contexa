@@ -1,5 +1,6 @@
 package io.contexa.contexacore.autonomous.context.support;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -9,7 +10,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A past record relates to the request through the path template and the target the path names (W2-8, A-8): the same
+ * A past record relates to the request through the path template and the target the path names: the same
  * protected method on another project is the same action on a different resource, never the same resource.
  */
 class PastRecordRelevanceTest {
@@ -19,6 +20,7 @@ class PastRecordRelevanceTest {
     private static final String EXPORTS = "/api/projects/{projectKey}/exports";
 
     @Test
+    @DisplayName("A record of the same project export is the same resource")
     void aRecordOfTheSameProjectExportIsTheSameResource() {
         PastRecordRelevance.Subject request = exportRequest("GB-500");
         PastRecordRelevance.Subject record = exportRecord("GB-500");
@@ -30,6 +32,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("An export of another project is the same action on a different resource though the method is the same")
     void anExportOfAnotherProjectIsTheSameActionOnADifferentResourceThoughTheMethodIsTheSame() {
         PastRecordRelevance.Subject request = exportRequest("GB-500");
         List<PastRecordRelevance.Subject> records = List.of(exportRecord("PLM-OPS"), exportRecord("PLM-OPS"));
@@ -41,6 +44,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("Records of the same and of another target together are mixed")
     void recordsOfTheSameAndOfAnotherTargetTogetherAreMixed() {
         PastRecordRelevance.Subject request = exportRequest("GB-500");
 
@@ -49,6 +53,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("Another action on the same target is another action yet the same target")
     void anotherActionOnTheSameTargetIsAnotherActionYetTheSameTarget() {
         PastRecordRelevance.Subject request = exportRequest("GB-500");
         PastRecordRelevance.Subject read = PastRecordRelevance.Subject.ofRecord(Map.of(
@@ -63,6 +68,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("Another path template is another action")
     void anotherPathTemplateIsAnotherAction() {
         PastRecordRelevance.Subject request = exportRequest("GB-500");
         PastRecordRelevance.Subject document = PastRecordRelevance.Subject.ofRecord(Map.of(
@@ -75,6 +81,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("The target is the set of the template values and the query is not part of it")
     void theTargetIsTheSetOfTheTemplateValuesAndTheQueryIsNotPartOfIt() {
         PastRecordRelevance.Subject request = PastRecordRelevance.Subject.ofRequest(Map.of(
                 "requestPath", "/api/projects/GB-500/documents/D-7?page=2",
@@ -101,6 +108,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("A path without a template compares its identifier segments")
     void aPathWithoutATemplateComparesItsIdentifierSegments() {
         PastRecordRelevance.Subject request = PastRecordRelevance.Subject.ofRequest(
                 Map.of("requestPath", "/api/customers/C-1001", "httpMethod", "GET"), null);
@@ -116,6 +124,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("A cut path knows its target only when the paths are the same")
     void aCutPathKnowsItsTargetOnlyWhenThePathsAreTheSame() {
         PastRecordRelevance.Subject request = PastRecordRelevance.Subject.ofRequest(
                 Map.of("requestPath", "/admin/api/security-test/sensitive/resource-001"), null);
@@ -132,6 +141,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("A request without a path or no records says so")
     void aRequestWithoutAPathOrNoRecordsSaysSo() {
         PastRecordRelevance.Subject noPath = PastRecordRelevance.Subject.ofRequest(
                 Map.of("resourceId", EXPORT_METHOD), null);
@@ -141,6 +151,7 @@ class PastRecordRelevanceTest {
     }
 
     @Test
+    @DisplayName("The request path comes from the description when no path is set")
     void theRequestPathComesFromTheDescriptionWhenNoPathIsSet() {
         PastRecordRelevance.Subject request = PastRecordRelevance.Subject.ofRequest(
                 Map.of("protectableResourceUrl", EXPORTS), "POST /api/projects/GB-500/exports");

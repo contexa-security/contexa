@@ -29,9 +29,10 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Bundle v21.13 (docs/agent B3-3): the validated case memory's lines that hold stored free text (an earlier analysis'
+ * Bundle v21.13: the validated case memory's lines that hold stored free text (an earlier analysis'
  * summary, a threat signal's summary, matched threat knowledge) leave the ValidatedCases line, and the UNTRUSTED TEXT
  * block quotes each of their texts once; the counts and states stay. The inspector compares the quoted texts with the
  * sealed reasoning memory.
@@ -48,6 +49,7 @@ class V21ValidatedCaseMemoryTest {
     private static final String CROSS_TENANT_FACT = "Signal sig-7 spans 3 tenants for objective families REPORTING.";
 
     @Test
+    @DisplayName("A v21 render quotes the stored memory texts and keeps the counts on the validated cases line")
     void aV21RenderQuotesTheStoredMemoryTextsAndKeepsTheCountsOnTheValidatedCasesLine() {
         InspectionGolden.Render v21 = render(SecurityDecisionPromptBundles.V1);
 
@@ -66,6 +68,7 @@ class V21ValidatedCaseMemoryTest {
     }
 
     @Test
+    @DisplayName("The inspector points at a quoted memory text the sealed memory does not hold")
     void theInspectorPointsAtAQuotedMemoryTextTheSealedMemoryDoesNotHold() {
         InspectionGolden.Render v21 = render(SecurityDecisionPromptBundles.V1);
         String line = Arrays.stream(v21.userPrompt().split("\n"))

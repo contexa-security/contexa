@@ -27,7 +27,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-25: Redis Cluster is out of this release. Contexa's final decision writes use multi-key scripts without hash tags, so
+ * Redis Cluster is out of this release. Contexa's final decision writes use multi-key scripts without hash tags, so
  * a cluster may refuse them. The application starts all the same, and the start says so at ERROR.
  */
 @ExtendWith(OutputCaptureExtension.class)

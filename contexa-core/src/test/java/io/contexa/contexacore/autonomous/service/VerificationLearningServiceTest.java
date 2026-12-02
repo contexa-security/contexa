@@ -54,7 +54,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 /**
- * W5-2: the request a restriction stopped is learned from its own facts, at a reduced weight, once the user passes
+ * The request a restriction stopped is learned from its own facts, at a reduced weight, once the user passes
  * the step-up the decision asked for or an administrator releases the block.
  */
 class VerificationLearningServiceTest {
@@ -74,8 +74,9 @@ class VerificationLearningServiceTest {
         service = new VerificationLearningService(store, learning, new DefaultProtectableWorkProfileCollector(store), null);
     }
 
-    /** BR-C6 (QF-14): a request learned after the user passed the step-up says it was learned after verification. */
+    /** A request learned after the user passed the step-up says it was learned after verification. */
     @Test
+    @DisplayName("A step up learned request states that it was learned after verification")
     void aStepUpLearnedRequestStatesThatItWasLearnedAfterVerification() {
         service.hold(event("request-1"), ZeroTrustAction.CHALLENGE);
 
@@ -88,10 +89,11 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * BR-C6 (QF-13): a stopped request that had arguments from a tool's output keeps their classification, and nothing of
+     * A stopped request that had arguments from a tool's output keeps their classification, and nothing of
      * their values, until it is learned: the record learned after the step-up still names those arguments.
      */
     @Test
+    @DisplayName("A held request keeps the classification of its arguments and no value")
     void aHeldRequestKeepsTheClassificationOfItsArgumentsAndNoValue() {
         SecurityEvent challenged = event("request-1");
         challenged.addMetadata("argumentOrigins", ArgumentOrigins.of(
@@ -111,6 +113,7 @@ class VerificationLearningServiceTest {
     }
 
     @Test
+    @DisplayName("A stopped request is learned from its own facts once the user passes the step up")
     void aStoppedRequestIsLearnedFromItsOwnFactsOnceTheUserPassesTheStepUp() {
         SecurityEvent challenged = event("request-1");
         service.hold(challenged, ZeroTrustAction.CHALLENGE);
@@ -139,7 +142,7 @@ class VerificationLearningServiceTest {
                 .doesNotContainKey("notJson");
         assertThat(decision.getValue().resolveAutonomousAction()).isEqualTo(ZeroTrustAction.ALLOW);
         assertThat(decision.getValue().getReasoning()).contains("step-up");
-        // W5-7: a v6 line keeps the weight in its v5 place, before the vocabulary and the request identity.
+        // A v6 line keeps the weight in its v5 place, before the vocabulary and the request identity.
         assertThat(store.getRecentWorkProfileObservations("tenant-acme", "alice", 10)).singleElement()
                 .satisfies(line -> assertThat(weightOf(line)).isEqualTo("0.5"));
 
@@ -149,10 +152,11 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * P3-EXTRA-3: the held request keeps no canonical context, so the item count and network zone the decision used
+     * The held request keeps no canonical context, so the item count and network zone the decision used
      * are kept as plain values and the learning after the check reads them.
      */
     @Test
+    @DisplayName("The item count and zone the decision used survive the hold")
     void theItemCountAndZoneTheDecisionUsedSurviveTheHold() {
         SecurityEvent challenged = event("request-zone");
         challenged.addMetadata("sealedEvidence.canonicalContext", CanonicalSecurityContext.builder()
@@ -173,10 +177,11 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * W5-1: the step-up vouches for the identity values of the request it answered (compared or not), so held
+     * The step-up vouches for the identity values of the request it answered (compared or not), so held
      * requests with them are promoted; a request kept without its decision's context vouches for nothing.
      */
     @Test
+    @DisplayName("A step up promotes the held requests with the verified requests identity values")
     void aStepUpPromotesTheHeldRequestsWithTheVerifiedRequestsIdentityValues() {
         LearningPromotionService promotion = mock(LearningPromotionService.class);
         service.setLearningPromotionService(promotion);
@@ -196,12 +201,13 @@ class VerificationLearningServiceTest {
         assertThat(service.learnStepUp("alice", "request-verified")).isTrue();
         assertThat(service.learnStepUp("alice", "request-plain")).isTrue();
 
-        // QF-29: the held requests of the user within the tenant of the request the step-up answered.
+        // The held requests of the user within the tenant of the request the step-up answered.
         verify(promotion).promoteVerified("tenant-acme", "alice", List.of("DEVICE=Safari/18 on MAC", "TIME=03"));
         verifyNoMoreInteractions(promotion);
     }
 
     @Test
+    @DisplayName("Only a restriction is held")
     void onlyARestrictionIsHeld() {
         service.hold(event("request-allow"), ZeroTrustAction.ALLOW);
         service.hold(event("request-pending"), ZeroTrustAction.PENDING_ANALYSIS);
@@ -219,6 +225,7 @@ class VerificationLearningServiceTest {
     }
 
     @Test
+    @DisplayName("An administrators release takes the blocked request once and learns its work profile at the weight")
     void anAdministratorsReleaseTakesTheBlockedRequestOnceAndLearnsItsWorkProfileAtTheWeight() {
         service.hold(event("request-1"), ZeroTrustAction.BLOCK);
 
@@ -236,6 +243,7 @@ class VerificationLearningServiceTest {
     }
 
     @Test
+    @DisplayName("The weight comes from the settings")
     void theWeightComesFromTheSettings() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         properties.getBaseline().getLearning().setVerifiedWeight(0.25);
@@ -257,10 +265,11 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * W5-4: the outcome is kept by the event of the stopped request before its record is written, so a record stored
+     * The outcome is kept by the event of the stopped request before its record is written, so a record stored
      * after the verification ended still takes it; no record lookup is needed for that.
      */
     @Test
+    @DisplayName("The outcome is kept by the event for a record stored after the verification")
     void theOutcomeIsKeptByTheEventForARecordStoredAfterTheVerification() {
         service.hold(event("request-early"), ZeroTrustAction.CHALLENGE);
 
@@ -270,6 +279,7 @@ class VerificationLearningServiceTest {
     }
 
     @Test
+    @DisplayName("A verification or a release writes how the decision ended on its record")
     void aVerificationOrAReleaseWritesHowTheDecisionEndedOnItsRecord() {
         List<String[]> written = new ArrayList<>();
         service.setPastRecordQuery(new PastRecordQuery() {
@@ -300,7 +310,7 @@ class VerificationLearningServiceTest {
         service.take("alice", "request-verified", VerificationLearningService.Verification.STEP_UP);
         service.take("alice", "request-released", VerificationLearningService.Verification.ADMIN_RELEASE);
 
-        // W5-4: the record of the decision the request had, under its own event, says how it ended.
+        // The record of the decision the request had, under its own event, says how it ended.
         assertThat(written).extracting(row -> row[0]).containsExactlyElementsOf(new ArrayList<>() {
             {
                 addAll(PastDeniedDecisions.documentIds("event-request-verified"));
@@ -314,10 +324,11 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * N-LRN-3: the request the filter stopped under the challenge is another request than the challenged one. The first
+     * The request the filter stopped under the challenge is another request than the challenged one. The first
      * one sent again after the step-up is learned from its own facts as the challenged request is; no other is.
      */
     @Test
+    @DisplayName("The first request sent again of the ones the filter stopped is learned at the weight")
     void theFirstRequestSentAgainOfTheOnesTheFilterStoppedIsLearnedAtTheWeight() {
         service.hold(event("request-1"), ZeroTrustAction.CHALLENGE);
         service.holdStopped(stopped("POST", "/api/projects/PLM-OPS/exports"));
@@ -340,11 +351,12 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * N-LRN-3: a synchronous request the decision challenged did not run. The step-up learns it from its kept facts and
+     * A synchronous request the decision challenged did not run. The step-up learns it from its kept facts and
      * the user sends it again itself, so a copy of it the filter stopped before the step-up is not learned twice;
      * another request the filter stopped is.
      */
     @Test
+    @DisplayName("A synchronous challenged request is not learned twice when a copy of it was stopped")
     void aSynchronousChallengedRequestIsNotLearnedTwiceWhenACopyOfItWasStopped() {
         SecurityEvent challenged = event("request-sync");
         challenged.addMetadata("protectableSync", true);
@@ -380,7 +392,7 @@ class VerificationLearningServiceTest {
     }
 
     /**
-     * D-43: a request the memory of SHADOW holds a CHALLENGE for is learned into the baseline and the work profile at
+     * A request the memory of SHADOW holds a CHALLENGE for is learned into the baseline and the work profile at
      * the reduced weight, with no past record and no outcome, since no one was verified.
      */
     @Test

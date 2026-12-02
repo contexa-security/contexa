@@ -21,6 +21,7 @@ import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.openai.api.OpenAiApi;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Token counts that mean the same for every provider: Anthropic counts its prompt cache reads and writes apart from
@@ -40,6 +41,7 @@ class ProviderUsageTest {
     }
 
     @Test
+    @DisplayName("The cached prompt tokens are the ones the provider served from its prompt cache")
     void theCachedPromptTokensAreTheOnesTheProviderServedFromItsPromptCache() {
         DefaultUsage anthropic = new DefaultUsage(3329, 838, 4167, new AnthropicApi.Usage(3329, 838, 12, 4372));
         DefaultUsage openAi = new DefaultUsage(4337, 212, 4549, new OpenAiApi.Usage(212, 4337, 4549,
@@ -54,6 +56,7 @@ class ProviderUsageTest {
     }
 
     @Test
+    @DisplayName("An OpenAI usage keeps its counts and names its reasoning tokens")
     void anOpenAiUsageKeepsItsCountsAndNamesItsReasoningTokens() {
         DefaultUsage usage = new DefaultUsage(4337, 212, 4549, new OpenAiApi.Usage(212, 4337, 4549, null,
                 new OpenAiApi.Usage.CompletionTokenDetails(157, null, null, null)));

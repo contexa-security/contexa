@@ -42,6 +42,7 @@ class IpAccessFilterTest {
     private final IpAccessRuleService ipAccessRuleService = mock(IpAccessRuleService.class);
 
     @Test
+    @DisplayName("Denies when deny rule matches")
     void deniesWhenDenyRuleMatches() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         MockHttpServletRequest request = requestFrom("203.0.113.10");
@@ -57,6 +58,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Allows when no deny rule and no active allow rules")
     void allowsWhenNoDenyRuleAndNoActiveAllowRules() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         MockHttpServletRequest request = requestFrom("203.0.113.10");
@@ -72,6 +74,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Denies when allow list is active and client does not match allow rule")
     void deniesWhenAllowListIsActiveAndClientDoesNotMatchAllowRule() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         MockHttpServletRequest request = requestFrom("203.0.113.10");
@@ -87,6 +90,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Allows when allow list is active and client matches allow rule")
     void allowsWhenAllowListIsActiveAndClientMatchesAllowRule() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         MockHttpServletRequest request = requestFrom("203.0.113.10");
@@ -102,6 +106,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Deny rule wins when deny and allow both match")
     void denyRuleWinsWhenDenyAndAllowBothMatch() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         MockHttpServletRequest request = requestFrom("203.0.113.10");
@@ -119,6 +124,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Ignores forwarded header when trusted proxy list is empty")
     void ignoresForwardedHeaderWhenTrustedProxyListIsEmpty() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         MockHttpServletRequest request = requestFrom("10.0.0.1");
@@ -136,6 +142,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Uses forwarded header only when remote address is trusted proxy")
     void usesForwardedHeaderOnlyWhenRemoteAddressIsTrustedProxy() throws Exception {
         TieredStrategyProperties.Security security = new TieredStrategyProperties.Security();
         security.setTrustedProxies(List.of("10.0.0.1"));
@@ -155,6 +162,7 @@ class IpAccessFilterTest {
     }
 
     @Test
+    @DisplayName("Ignores forwarded header when remote address is not trusted proxy")
     void ignoresForwardedHeaderWhenRemoteAddressIsNotTrustedProxy() throws Exception {
         TieredStrategyProperties.Security security = new TieredStrategyProperties.Security();
         security.setTrustedProxies(List.of("10.0.0.1"));
@@ -179,8 +187,9 @@ class IpAccessFilterTest {
         return request;
     }
 
-    /** PR-65: "/favicon" as a prefix let a denied address through to the application's /favicon-report. */
+    /** "/favicon" as a prefix once let a denied address through to the application's /favicon-report. */
     @Test
+    @DisplayName("A path that only starts like a static file meets the rules")
     void aPathThatOnlyStartsLikeAStaticFileMeetsTheRules() throws Exception {
         IpAccessRuleService service = mock(IpAccessRuleService.class);
         IpAccessFilter filter = new IpAccessFilter(service, new TieredStrategyProperties.Security());
@@ -197,12 +206,12 @@ class IpAccessFilterTest {
     }
 
     /**
-     * M4 of docs/agent/운영모드-정상화-구현계획.md: the address control covers every path of the application unless the
+     * The address control covers every path of the application unless the
      * operator narrows it, so without rules it must leave the application's request exactly as it came: the same request
      * and response go on once, and nothing is written, set or committed on the response.
      */
     @Test
-    @DisplayName("주소 규칙이 없으면 고객 요청은 그대로 고객에게 간다")
+    @DisplayName("Without address rules the application's request goes on to the application as it came")
     void withoutRulesTheApplicationsRequestGoesOnUntouched() throws Exception {
         IpAccessRuleRepository repository = mock(IpAccessRuleRepository.class);
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY)).thenReturn(List.of());
@@ -229,8 +238,9 @@ class IpAccessFilterTest {
         assertThat(new String(request.getContentAsByteArray(), StandardCharsets.UTF_8)).isEqualTo("{\"quantity\":3}");
     }
 
-    /** PR-196: the rules are read as Contexa's own work; the application's part of the request is not. */
+    /** The rules are read as Contexa's own work; the application's part of the request is not. */
     @Test
+    @DisplayName("The rules are read as Contexa's own work and the application runs outside it")
     void theRulesAreReadAsContexasOwnWorkAndTheApplicationRunsOutsideIt() throws Exception {
         IpAccessFilter filter = new IpAccessFilter(ipAccessRuleService);
         List<String> seen = new ArrayList<>();

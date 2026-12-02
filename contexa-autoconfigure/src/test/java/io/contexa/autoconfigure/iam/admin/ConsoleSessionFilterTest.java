@@ -41,7 +41,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Q-17, Q-14: what the console's chain adds to its requests. */
+/** What the console's chain adds to its requests. */
 class ConsoleSessionFilterTest {
 
     private static final String KEY = "CONTEXA_ADMIN_SECURITY_CONTEXT";

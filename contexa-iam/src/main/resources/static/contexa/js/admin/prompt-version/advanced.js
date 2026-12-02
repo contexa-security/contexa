@@ -1,5 +1,5 @@
 /*
- * Prompt versions, the advanced screen (plan 3.10, screen 5), for the operators: the document folder, the import and
+ * Prompt versions, the advanced screen, for the operators: the document folder, the import and
  * the download of a version, a canary of a version for some users, a version running alongside the decisions, the
  * history, and the emergency rollback another operator approves.
  */
@@ -24,7 +24,7 @@
             return;
         }
         PV.band(list, {page: PV.PAGES + '/advanced'});
-        // Quality plan 3.8: the way back to the list above the title keeps the prompt and the scope.
+        // The way back to the list above the title keeps the prompt and the scope.
         const back = document.querySelector('#pv-crumbs a[data-pv-crumb="list"]');
         if (back) {
             back.setAttribute('href', PV.page(''));
@@ -175,7 +175,7 @@
         const now = running.canary ? t('pv.canary.now', running.canary, running.canaryPercent == null ? '—'
             : running.canaryPercent, running.canaryTenants || t('pv.canary.all'), running.canaryPaths || t('pv.canary.all'))
             : t('pv.canary.none');
-        // Quality plan 3.4: a canary passes the quality gate as using a version does, in the same confirmation, and a
+        // A canary passes the quality gate as using a version does, in the same confirmation, and a
         // gate that blocks on quality alone is overridden with the reason given.
         const start = PV.button(t('pv.canary.start'), 'fa-play', async () => {
             const number = Number(version.value);
@@ -252,7 +252,7 @@
                 field(t('pv.shadow.daily'), daily)),
             el('p', {class: 'zt-muted', text: t('pv.shadow.cost')}),
             el('div', {class: 'zt-card-foot'}, start,
-                // Quality plan 3.8: the results of running alongside moved to measure and compare with the trials.
+                // The results of running alongside moved to measure and compare with the trials.
                 PV.button(t('pv.shadow.compare'), 'fa-balance-scale', null, {href: PV.measurePage(''),
                     name: 'shadow-results'}),
                 stop));

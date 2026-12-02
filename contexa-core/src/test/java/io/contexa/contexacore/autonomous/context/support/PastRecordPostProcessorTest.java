@@ -27,7 +27,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-S4: the past record post-processing step behind Spring AI's DocumentPostProcessor contract gives exactly what the
+ * The past record post-processing step behind Spring AI's DocumentPostProcessor contract gives exactly what the
  * ranking gave before, whatever the query.
  */
 class PastRecordPostProcessorTest {

@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Quality plan 3.8: the menus the seed puts in the prompt quality assurance group are the menus of the screens' menu
+ * The menus the seed puts in the prompt quality assurance group are the menus of the screens' menu
  * bar, at the same addresses and in the same order. In the open source edition the side menu shows them; with the
  * enterprise edition on, the rule that hides the open source prompt quality menus (the enterprise edition brings its
  * own) hides the new menus as it hides the earlier ones.

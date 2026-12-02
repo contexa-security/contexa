@@ -17,6 +17,7 @@ package io.contexa.contexaidentity.security.statemachine.core.persist;
 
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.statemachine.StateMachineContext;
 import org.springframework.statemachine.support.DefaultExtendedState;
@@ -30,7 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (4.3, F6): the MFA state machine context of an abandoned flow lapses in either mode, the persistence TTL
+ * The MFA state machine context of an abandoned flow lapses in either mode, the persistence TTL
  * ({@code contexa.identity.statemachine.persistence.ttl-minutes}) after its last write; a read does not keep it.
  */
 abstract class AbstractMfaStateMachinePersistTtlContractTest {
@@ -45,6 +46,7 @@ abstract class AbstractMfaStateMachinePersistTtlContractTest {
     protected abstract StateMachineContext<MfaState, MfaEvent> read(String id) throws Exception;
 
     @Test
+    @DisplayName("A context lasts the TTL from its last write")
     void aContextLastsTheTtlFromItsLastWrite() throws Exception {
         usePersist(Duration.ofSeconds(2));
         String id = id();
@@ -61,6 +63,7 @@ abstract class AbstractMfaStateMachinePersistTtlContractTest {
     }
 
     @Test
+    @DisplayName("A read does not keep the context")
     void aReadDoesNotKeepTheContext() throws Exception {
         usePersist(Duration.ofSeconds(2));
         String id = id();

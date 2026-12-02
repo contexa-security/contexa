@@ -82,9 +82,10 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality P46 on a database with the schema of a new installation: the coverage of the cases of a scope by resource
+ * On a database with the schema of a new installation: the coverage of the cases of a scope by resource
  * class beside the decisions of the hourly table of the console (its tenant's, every tenant's for the platform, the
  * hours of the period, decisions only), the class of a kept case read from its stored input, the metrics of a
  * measurement class by class on both bases, and the comparison of two versions class by class on what the gate reads.
@@ -185,6 +186,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** The cases of the scope by class beside the decisions of its tenant in the period. */
     @Test
+    @DisplayName("The coverage of a scope stands beside the decisions of its tenant")
     void theCoverageOfAScopeStandsBesideTheDecisionsOfItsTenant() {
         PromptQualityCases cases = cases(true);
         // A confirmed case on a NORMAL resource, and one on a PUBLIC resource that waits: only the first is counted.
@@ -251,6 +253,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** A published set is read as it was published, and only a set of the scope. */
     @Test
+    @DisplayName("A published set is read as published and the request is checked")
     void aPublishedSetIsReadAsPublishedAndTheRequestIsChecked() {
         PromptQualityCases cases = cases(false);
         cases.copy(TENANT, PROMPT, sourceKey(), onAnotherResource("NORMAL", "Ops#readNotice"), allowed(),
@@ -279,6 +282,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** A measurement that lets the critical threats through: worse there alone, none for the classes no case has. */
     @Test
+    @DisplayName("A measurement is scored class by class on both bases")
     void aMeasurementIsScoredClassByClassOnBothBases() throws Exception {
         PromptVersionService versions = new PromptVersionService(() -> jdbc,
                 SecurityDecisionPromptDocument.productReleases(), Map.of(), PromptVersionAudit.none(),
@@ -339,6 +343,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** Two versions class by class on the measurements the gate reads, and nothing when it reads none. */
     @Test
+    @DisplayName("Two versions are compared class by class on what the gate reads")
     void twoVersionsAreComparedClassByClassOnWhatTheGateReads() {
         PromptQualityCases cases = cases(false);
         List<QualityAnswer> before = new ArrayList<>();

@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.6: which decisions are sealed. The window after a change and the share of the requests seal as before; beside
+ * Which decisions are sealed. The window after a change and the share of the requests seal as before; beside
  * them a decision that stopped the request is sealed, and an allowed one with a sign of risk, while the day's packages
  * are under the daily limit the store counts.
  */

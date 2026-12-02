@@ -30,11 +30,11 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-12 and R-17 of docs/agent/운영모드-정상화-구현계획.md: the copy of a user is skipped for one of Contexa's accounts only
+ * The copy of a user is skipped for one of Contexa's accounts only
  * where the application's users sign in as Contexa's accounts: FULL with CONTEXA_OWNED, and FULL with HOST_OWNED while the
  * application has no store of its own (Contexa's main chain then signs them in from Contexa's).
  */
-@DisplayName("앱 사용자가 Contexa 계정으로 로그인하는지의 판단(R-12, R-17)")
+@DisplayName("Whether the application's users sign in as Contexa accounts")
 class ApplicationsUsersAreContexaAccountsTest {
 
     private static final UserDetailsService CONTEXAS = username -> {
@@ -45,7 +45,7 @@ class ApplicationsUsersAreContexaAccountsTest {
     };
 
     @Test
-    @DisplayName("FULL + HOST_OWNED에서 앱 저장소가 있으면 앱 사용자는 Contexa 계정이 아니다")
+    @DisplayName("With FULL + HOST_OWNED and a store of the application's, its users are not Contexa accounts")
     void fullWithHostOwnedAndAnApplicationsStore() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton(ContexaUserStore.BEAN_NAME, new HeldBean<>(CONTEXAS));
@@ -55,7 +55,7 @@ class ApplicationsUsersAreContexaAccountsTest {
     }
 
     @Test
-    @DisplayName("FULL + HOST_OWNED에서 앱 저장소가 없으면 Contexa 저장소가 로그인시키므로 Contexa 계정이다")
+    @DisplayName("With FULL + HOST_OWNED and no store of the application's, Contexa's store signs the users in, so they are Contexa accounts")
     void fullWithHostOwnedWithoutAnApplicationsStore() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton(ContexaUserStore.BEAN_NAME, CONTEXAS);
@@ -64,7 +64,7 @@ class ApplicationsUsersAreContexaAccountsTest {
     }
 
     @Test
-    @DisplayName("FULL + CONTEXA_OWNED는 앱 저장소가 있어도 Contexa 계정이다")
+    @DisplayName("With FULL + CONTEXA_OWNED the users are Contexa accounts even when the application has a store")
     void fullWithContexaOwned() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton(ContexaUserStore.BEAN_NAME, new HeldBean<>(CONTEXAS));
@@ -74,7 +74,7 @@ class ApplicationsUsersAreContexaAccountsTest {
     }
 
     @Test
-    @DisplayName("SANDBOX는 앱이 로그인시키므로 Contexa 계정이 아니다")
+    @DisplayName("In SANDBOX the application signs its users in, so they are not Contexa accounts")
     void sandbox() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton(ContexaUserStore.BEAN_NAME, new HeldBean<>(CONTEXAS));

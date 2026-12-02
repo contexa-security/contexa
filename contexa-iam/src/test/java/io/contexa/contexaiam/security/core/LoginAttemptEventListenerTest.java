@@ -58,7 +58,7 @@ class LoginAttemptEventListenerTest {
         RequestContextHolder.resetRequestAttributes();
     }
 
-    /** PR-69: a new forged address on every attempt kept the count of the real one at zero. */
+    /** A new forged address on every attempt once kept the count of the real one at zero. */
     @Test
     @DisplayName("A failed sign-in counts against the address that made it, not one the client wrote in a header")
     void aForgedForwardedHeaderDoesNotChangeTheAddress() {
@@ -129,7 +129,7 @@ class LoginAttemptEventListenerTest {
     }
 
     @Test
-    @DisplayName("고객 로그인 실패는 판정 기록과 주소 집계로만 넘기고 같은 이름의 Contexa 계정은 건드리지 않는다")
+    @DisplayName("An application sign-in failure goes only to the decision record and the address count and leaves the Contexa account of the same name alone")
     void aFailedSignInOfTheApplicationsOwnUserTouchesNoAccountOfContexas() {
         LoginAttemptEventListener hostSignIns = new LoginAttemptEventListener(handler, () -> false);
 
@@ -143,7 +143,7 @@ class LoginAttemptEventListenerTest {
     }
 
     @Test
-    @DisplayName("고객 로그인 성공은 같은 이름의 Contexa 계정에 아무것도 기록하지 않는다")
+    @DisplayName("An application sign-in success records nothing on the Contexa account of the same name")
     void aSuccessfulSignInOfTheApplicationsOwnUserRecordsNothing() {
         LoginAttemptEventListener hostSignIns = new LoginAttemptEventListener(handler, () -> false);
 
@@ -155,7 +155,7 @@ class LoginAttemptEventListenerTest {
     }
 
     @Test
-    @DisplayName("Contexa 계정 로그인은 지금처럼 계정 정책으로 넘긴다")
+    @DisplayName("A Contexa account sign-in goes to the account policy, as before")
     void aSignInOfAnAccountOfContexasGoesToTheAccountPolicy() {
         LoginAttemptEventListener contexaSignIns = new LoginAttemptEventListener(handler, () -> true);
 

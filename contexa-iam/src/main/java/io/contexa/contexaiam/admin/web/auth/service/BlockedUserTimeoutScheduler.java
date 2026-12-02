@@ -51,7 +51,7 @@ public class BlockedUserTimeoutScheduler {
     private final BlockedUserJpaRepository blockedUserJpaRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final CentralAuditFacade centralAuditFacade;
-    /** Console design 7.3: records the block kept after its answer time; null records none. */
+    /** Records the block kept after its answer time; null records none. */
     private ZeroTrustDecisionOutcomes decisionOutcomes;
 
     @Autowired(required = false)
@@ -93,7 +93,7 @@ public class BlockedUserTimeoutScheduler {
 
             user.setStatus(BlockedUserStatus.TIMEOUT_RESPONDED);
             blockedUserJpaRepository.save(user);
-            // Console design 7.3: nobody asked for a release within the answer time; the block stays.
+            // Nobody asked for a release within the answer time; the block stays.
             if (decisionOutcomes != null) {
                 decisionOutcomes.record(user.getRequestId(), user.getUserId(), user.getTenantId(),
                         ZeroTrustDecisionOutcomes.Kind.BLOCK_KEPT, "contexa",

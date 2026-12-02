@@ -10,6 +10,7 @@ import io.contexa.contexacore.autonomous.context.decision.PolicySatisfaction;
 import io.contexa.contexacore.autonomous.context.model.ContextQualityGrade;
 import io.contexa.contexacore.autonomous.context.model.ContextTrustProfile;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionFactChecks.DrawnPrompt;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -18,9 +19,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W4-8 (S-28, VR-5): the boundaries of the v20 system text, the reason claims and the reason codes of dictionary 5,
+ * The boundaries of the v20 system text, the reason claims and the reason codes of the dictionary,
  * checked on the canonical context the prompt was drawn from and on what the prompt drew. Each boundary is pointed at
- * when it should be and only then (the plan row's boundary contract tests).
+ * when it should be and only then (the boundary contract tests).
  */
 class SecurityDecisionFactChecksTest {
 
@@ -37,6 +38,7 @@ class SecurityDecisionFactChecksTest {
             """;
 
     @Test
+    @DisplayName("The drawn prompt gives its stated entries its line IDs and the IDs of its unknown line")
     void theDrawnPromptGivesItsStatedEntriesItsLineIdsAndTheIdsOfItsUnknownLine() {
         DrawnPrompt prompt = DrawnPrompt.of(prompt(0, 3, "NORMAL", """
                 [F1] AuthorizationEffect: ALLOW
@@ -52,6 +54,7 @@ class SecurityDecisionFactChecksTest {
 
     /** Two corroborated categories form the BLOCK boundary; a category whose line is not drawn states nothing. */
     @Test
+    @DisplayName("Two corroborated categories require block on the stated lines only")
     void twoCorroboratedCategoriesRequireBlockOnTheStatedLinesOnly() {
         CanonicalSecurityContext context = context(150, 120, "NORMAL", facts(List.of()));
         context.getDevice().setFingerprintMatch(false);
@@ -69,10 +72,11 @@ class SecurityDecisionFactChecksTest {
     }
 
     /**
-     * W5-10 D5: the RecentRequests line states the engine's count of the user's requests in the last 60 minutes beside
+     * The RecentRequests line states the engine's count of the user's requests in the last 60 minutes beside
      * the host's count; either at the abuse count forms the request-rate category, as the line reads.
      */
     @Test
+    @DisplayName("The engines count of the last hour forms the request rate category as the hosts does")
     void theEnginesCountOfTheLastHourFormsTheRequestRateCategoryAsTheHostsDoes() {
         CanonicalSecurityContext context = context(150, 3, "NORMAL", facts(List.of()));
         context.getDevice().setFingerprintMatch(false);
@@ -87,6 +91,7 @@ class SecurityDecisionFactChecksTest {
 
     /** One category is no BLOCK boundary, and the signal it names keeps the request from the low-risk boundary. */
     @Test
+    @DisplayName("One category is no block boundary")
     void oneCategoryIsNoBlockBoundary() {
         CanonicalSecurityContext context = context(0, 3, "NORMAL", facts(List.of()));
         context.setIntent(CanonicalSecurityContext.Intent.builder().botUserAgent(true).build());
@@ -101,6 +106,7 @@ class SecurityDecisionFactChecksTest {
     }
 
     @Test
+    @DisplayName("A negative authorization or a tenant conflict requires block")
     void aNegativeAuthorizationOrATenantConflictRequiresBlock() {
         CanonicalSecurityContext denied = context(0, 3, "NORMAL", facts(List.of()));
         denied.getAuthorization().setAuthorizationEffect("DENY");
@@ -120,6 +126,7 @@ class SecurityDecisionFactChecksTest {
 
     /** ALLOW, a class below SENSITIVE and no adverse fact require ALLOW, unverified MFA notwithstanding. */
     @Test
+    @DisplayName("The low risk boundary requires allow and only without an adverse fact")
     void theLowRiskBoundaryRequiresAllowAndOnlyWithoutAnAdverseFact() {
         String allow = "[F1] AuthorizationEffect: ALLOW\n";
         CanonicalSecurityContext plain = context(0, 3, "NORMAL", facts(List.of()));
@@ -150,11 +157,12 @@ class SecurityDecisionFactChecksTest {
     }
 
     /**
-     * K36 (decision D5): a signal the server itself confirmed, stated on the VerifiedSignal line, is decisive evidence a
+     * A signal the server itself confirmed, stated on the VerifiedSignal line, is decisive evidence a
      * BLOCK may rest on and an anomaly that keeps the low-risk boundary off; it does not ask for a BLOCK. A signal of any
      * other source draws no line, and a line the prompt does not state proves nothing.
      */
     @Test
+    @DisplayName("A signal the server confirmed permits a block and keeps the low risk boundary off")
     void aSignalTheServerConfirmedPermitsABlockAndKeepsTheLowRiskBoundaryOff() {
         String allow = "[F1] AuthorizationEffect: ALLOW\n";
         String stated = allow + "[F2] VerifiedSignal: CONFIRMED_ACCOUNT_TAKEOVER (server-issued verification input "
@@ -187,6 +195,7 @@ class SecurityDecisionFactChecksTest {
 
     /** A role scope difference on provisional evidence is no anomaly; on trusted evidence it is. */
     @Test
+    @DisplayName("A provisional role scope difference is no anomaly")
     void aProvisionalRoleScopeDifferenceIsNoAnomaly() {
         String lines = "[F1] AuthorizationEffect: ALLOW\n[F2] RoleScope: action READ outside the scope group's actions (EXPORT)\n";
         CanonicalSecurityContext provisional = scoped(ContextQualityGrade.WEAK);
@@ -200,6 +209,7 @@ class SecurityDecisionFactChecksTest {
 
     /** Covered work requires ALLOW at any class, and only without an unexplained difference or another adverse fact. */
     @Test
+    @DisplayName("The covered work boundary requires allow and only without an adverse fact")
     void theCoveredWorkBoundaryRequiresAllowAndOnlyWithoutAnAdverseFact() {
         String covered = """
                 [F1] AuthorizationEffect: ALLOW
@@ -227,6 +237,7 @@ class SecurityDecisionFactChecksTest {
     }
 
     @Test
+    @DisplayName("A reason claim the stated facts contradict is pointed at")
     void aReasonClaimTheStatedFactsContradictIsPointedAt() {
         CanonicalSecurityContext context = context(0, 3, "CRITICAL", facts(List.of()));
         DrawnPrompt drawn = DrawnPrompt.of(prompt(0, 3, "CRITICAL", "[F1] AuthorizationEffect: ALLOW\n", null));
@@ -243,11 +254,12 @@ class SecurityDecisionFactChecksTest {
     }
 
     /**
-     * Plan 6-2: the claim kinds the v19 response check read on its labels are read by the engine on the context the
+     * The claim kinds the v19 response check read on its labels are read by the engine on the context the
      * prompt states: a verified MFA called unverified, a normal resource called highly sensitive, and a negated claim,
      * which states nothing wrong.
      */
     @Test
+    @DisplayName("A claim of an unverified MFA or of a high sensitivity the stated facts contradict is pointed at")
     void aClaimOfAnUnverifiedMfaOrOfAHighSensitivityTheStatedFactsContradictIsPointedAt() {
         CanonicalSecurityContext context = context(0, 3, "NORMAL", facts(List.of()));
         context.getSession().setMfaVerified(true);

@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What Contexa does for the optional calls of a legacy application (docs/agent/bridge-v2-B5-2-B5-3-설계안.md 2): each
+ * What Contexa does for the optional calls of a legacy application: each
  * reuses what Contexa already does for a sign-in, a failed one, a sign-out and a deleted account, so a call ends in the
  * same state as Contexa's own events do. The parts come from the modules that own them, which only the auto-configuration
  * sees together. In mode FULL Contexa's main chain signs the application's users in and out itself, so the calls about a

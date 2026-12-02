@@ -31,7 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * HMAC-SHA256 signatures over record hashes (docs/agent A5-6). The keys come from
+ * HMAC-SHA256 signatures over record hashes. The keys come from
  * {@code contexa.security.evidence.signing.keys} (key ID to a Base64 secret of at least 32 bytes) and new signatures
  * use {@code active-key-id}; older keys stay listed so the records they signed still verify. Without a configured key
  * an ephemeral key is generated and reported: records then verify only until the application restarts, after which

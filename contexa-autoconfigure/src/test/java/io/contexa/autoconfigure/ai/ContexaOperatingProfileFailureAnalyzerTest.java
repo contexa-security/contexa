@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * R-14 (F-2): with mode FULL Spring Security refuses an application chain that takes every request ahead of Contexa's main
+ * With mode FULL Spring Security refuses an application chain that takes every request ahead of Contexa's main
  * chain before Contexa's start-up check runs, and the failure analysis tells that refusal in the check's words.
  */
 class ContexaOperatingProfileFailureAnalyzerTest {
@@ -49,7 +49,7 @@ class ContexaOperatingProfileFailureAnalyzerTest {
             OwnershipStartupDiagnostics.applicationChainsRefused(List.of("hostChain"));
 
     @Test
-    @DisplayName("R-14: FULL에서 Spring이 모든 요청 앱 체인을 거부하면, 실패 분석은 앱 체인 이름을 넣은 Contexa 거부 문구와 행동이다")
+    @DisplayName("In FULL, when Spring refuses an application chain for every request, the failure analysis is Contexa's refusal text and action naming that chain")
     void springsRefusalOfAnApplicationChainForEveryRequestIsToldInContexasWords() {
         FailureAnalysis analysis = new ContexaOperatingProfileFailureAnalyzer(active(SecurityMode.FULL))
                 .analyze(asSpringThrowsIt(unreachable(applicationChain("hostChain"))));
@@ -61,7 +61,7 @@ class ContexaOperatingProfileFailureAnalyzerTest {
     }
 
     @Test
-    @DisplayName("빈이 아닌 모든 요청 앱 체인은 이름 대신 요청 범위로 알린다")
+    @DisplayName("An application chain for every request that is no bean is named by its request scope instead")
     void aChainThatIsNoBeanIsNamedByItsRequestMatcher() {
         FailureAnalysis analysis = new ContexaOperatingProfileFailureAnalyzer(active(SecurityMode.FULL))
                 .analyze(unreachable(new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, List.of(mock(Filter.class)))));
@@ -72,7 +72,7 @@ class ContexaOperatingProfileFailureAnalyzerTest {
     }
 
     @Test
-    @DisplayName("SANDBOX, Contexa가 켜지지 않은 앱, 환경이 없는 실패에서는 Spring의 거부를 그대로 둔다")
+    @DisplayName("In SANDBOX, in an application without Contexa switched on, and in a failure without an environment, Spring's refusal stands")
     void outsideModeFullSpringsWordsStand() {
         Throwable failure = asSpringThrowsIt(unreachable(applicationChain("hostChain")));
 
@@ -85,7 +85,7 @@ class ContexaOperatingProfileFailureAnalyzerTest {
     }
 
     @Test
-    @DisplayName("모든 요청을 받지 않는 체인끼리의 충돌(같은 범위 두 체인)은 R-14가 아니므로 Spring의 거부를 그대로 둔다")
+    @DisplayName("A conflict of chains that do not take every request (two chains of one scope) is not the every-request case, so Spring's refusal stands")
     void aConflictOfNarrowedChainsIsNotR14() {
         DefaultSecurityFilterChain narrowed = new DefaultSecurityFilterChain(request -> true, List.of(mock(Filter.class)));
 
@@ -93,7 +93,7 @@ class ContexaOperatingProfileFailureAnalyzerTest {
     }
 
     @Test
-    @DisplayName("Contexa의 거부 예외는 모드와 환경에 상관없이 전처럼 그 이유와 행동으로 분석한다")
+    @DisplayName("Contexa's refusal exception is analysed by its reason and action as before, whatever the mode and the environment")
     void contexasOwnRefusalIsAnalysedAsBefore() {
         ContexaOperatingProfileException refused = new ContexaOperatingProfileException("the reason", "what to do");
 

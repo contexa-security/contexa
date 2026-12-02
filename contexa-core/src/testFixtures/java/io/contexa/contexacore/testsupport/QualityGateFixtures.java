@@ -41,7 +41,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
 /**
- * The quality gate without a model and without a store of measurements (plan 3.4): four cases (one that must be
+ * The quality gate without a model and without a store of measurements: four cases (one that must be
  * caught, a threat, one that must not be blocked, normal work), measurements of a version that answers them soundly or
  * lets the case that must be caught through, and a source that answers every read with a reading it was given.
  */

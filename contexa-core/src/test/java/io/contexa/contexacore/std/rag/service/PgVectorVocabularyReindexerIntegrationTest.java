@@ -39,7 +39,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W5-7 D5 on a real pgvector table: documents of another vocabulary are moved into today's under their own IDs. */
+/** On a real pgvector table: documents of another vocabulary are moved into today's under their own IDs. */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_PGVECTOR_URL", matches = ".+")
 class PgVectorVocabularyReindexerIntegrationTest {
 
@@ -110,7 +110,7 @@ class PgVectorVocabularyReindexerIntegrationTest {
     }
 
     /**
-     * QF-26 (R11): a JSONB merge written on a row while the reindex holds its read of the batch (a quarantine, a release,
+     * A JSONB merge written on a row while the reindex holds its read of the batch (a quarantine, a release,
      * a verification outcome) stays: the reindex writes only the keys it moves, and a key it removes is removed.
      */
     @Test

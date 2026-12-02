@@ -28,9 +28,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The cause classification (quality plan 3.5): a wrong answer of a measurement, or a decision an administrator rated
+ * The cause classification: a wrong answer of a measurement, or a decision an administrator rated
  * inadequate, is put down to a cause by deterministic rules, which an administrator may correct. The same record gives
- * the same cause; no model is asked (plan 3.1, 7).
+ * the same cause; no model is asked.
  * <p>
  * Each of the seven rules comes to one of three states for an answer: the cause applies, it does not apply, or it could
  * not be computed because what it reads is not there. The answer is put down to the first cause that applies in the

@@ -48,7 +48,7 @@ class SeedTextResponseAdviceTest {
     }
 
     @Test
-    @DisplayName("D31: a list read by a page script shows the seed texts in the language of the page")
+    @DisplayName("A list read by a page script shows the seed texts in the language of the page")
     void aListReadByAPageScriptShowsTheSeedTextsInThePageLanguage() {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         Map<String, Object> group = Map.of("id", 2, "name", GROUP_KO, "tags", List.of(GROUP_KO, "other"));
@@ -67,7 +67,7 @@ class SeedTextResponseAdviceTest {
     }
 
     @Test
-    @DisplayName("D31: an answer without a seed text, and the answer of a write, are written as they are")
+    @DisplayName("An answer without a seed text, and the answer of a write, are written as they are")
     void otherAnswersAreWrittenAsTheyAre() {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         Object plain = Map.of("name", "A group an administrator named");

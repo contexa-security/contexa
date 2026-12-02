@@ -127,7 +127,7 @@ public class SecurityEvent {
     }
 
     /**
-     * Whether the map is a synchronized wrapper (QF-55). The analysis of an attempt writes to the metadata of its event
+     * Whether the map is a synchronized wrapper. The analysis of an attempt writes to the metadata of its event
      * on one thread while another thread reads it when the budget ends, so the map of an attempt is guarded. A step that
      * makes the metadata writable must keep a guarded map: a copy in a plain map has no lock, and the two threads then
      * meet in it ({@link java.util.ConcurrentModificationException}).
@@ -148,7 +148,7 @@ public class SecurityEvent {
     }
 
     /**
-     * A copy of the event with a metadata map of its own, for work handed to another thread (QF-55): what that work
+     * A copy of the event with a metadata map of its own, for work handed to another thread: what that work
      * writes on the copy never reaches this event, and what is written on this event afterwards never reaches the copy.
      * The entries keep their order and a synchronized map is read under its lock; the values themselves are shared.
      */

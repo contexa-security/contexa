@@ -43,7 +43,7 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 
 /**
- * The dashboard's hourly tables (plan step 9, N7 and N20), kept the way the Zero Trust console keeps its own
+ * The dashboard's hourly tables, kept the way the Zero Trust console keeps its own
  * ({@code ZeroTrustHourlyStats}): every interval the current and the previous hour are rebuilt, and every hour an audit
  * record written late (the audit is written asynchronously) reached since the last pass; the first pass after a start
  * rebuilds the last 48 hours and then fills, a few hours a pass, the hours of the last 90 days that have no row yet.
@@ -53,7 +53,7 @@ import java.util.function.Supplier;
  *     <li>The seal check of the decision records (VERIFIED, MISMATCH, UNVERIFIABLE counted by hour). A check reads the
  *     store up to three times, which is why no screen counts the period's records itself. A record changed after its
  *     hour was checked is found when the hour is checked again: the hours checked longest ago are checked again, a few
- *     thousand records a pass. The records that do not match are kept by ID beside the hour's counts (K92), so the
+ *     thousand records a pass. The records that do not match are kept by ID beside the hour's counts, so the
  *     security event log lists the records the dashboard counts.</li>
  * </ul>
  */
@@ -83,7 +83,7 @@ public class DashboardHourlyStats {
     static final String ANONYMOUS = "anonymousUser";
 
     /**
-     * K92, K141: a decision record the seal check found not matching its seal, of the audit log read as {@code a}: what
+     * A decision record the seal check found not matching its seal, of the audit log read as {@code a}: what
      * the dashboard's broken seals count and the security event log lists, the records the audit log still keeps.
      */
     public static final String SEAL_MISMATCHED = "a.event_category = 'SECURITY_DECISION' AND EXISTS "
@@ -200,7 +200,7 @@ public class DashboardHourlyStats {
                        AND NOT EXISTS (SELECT 1 FROM ctxa_dashboard_seal_hourly s
                                         WHERE s.bucket_start = date_trunc('hour', a.timestamp))
                     """, Timestamp.class, since, until).forEach(hour -> sealBackfill.add(hour.toInstant()));
-            // K92: an hour counted before its mismatched records were kept by ID is checked again, so the list of
+            // An hour counted before its mismatched records were kept by ID is checked again, so the list of
             // them holds what the count says.
             jdbc.queryForList("""
                     SELECT s.bucket_start
@@ -291,7 +291,7 @@ public class DashboardHourlyStats {
                     """, bucket, checked, mismatched.size(), unverifiable, at);
         }
         if (!mismatched.isEmpty()) {
-            // K92: the records themselves, under the hour they were counted in.
+            // The records themselves, under the hour they were counted in.
             jdbc.batchUpdate("""
                     INSERT INTO ctxa_dashboard_seal_mismatch (audit_id, bucket_start, computed_at) VALUES (?, ?, ?)
                     ON CONFLICT (audit_id) DO UPDATE SET bucket_start = EXCLUDED.bucket_start,
@@ -337,7 +337,7 @@ public class DashboardHourlyStats {
                     DELETE FROM ctxa_dashboard_seal_mismatch
                      WHERE ctid IN (SELECT ctid FROM ctxa_dashboard_seal_mismatch WHERE bucket_start < ? LIMIT ?)
                     """, aggregateCutoff);
-            // K141: a record the audit retention deleted is no broken seal any more; the next start checks its hour
+            // A record the audit retention deleted is no broken seal any more; the next start checks its hour
             // again and counts what is left there (queueBackfill)
             for (int batch = 0; batch < PURGE_MAX_BATCHES; batch++) {
                 int count = jdbc.update("""

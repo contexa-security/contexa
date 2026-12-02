@@ -53,7 +53,7 @@ class AsyncPoolsGiveBackIdleThreadsTest {
     }
 
     @Test
-    @DisplayName("work a full pool turns away runs on the caller as Contexa's own work (PR-196)")
+    @DisplayName("work a full pool turns away runs on the caller as Contexa's own work")
     void workAFullPoolTurnsAwayRunsAsContexasOwnWork() {
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.registerBean(SecurityPlaneProperties.class, SecurityPlaneProperties::new);

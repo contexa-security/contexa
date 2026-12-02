@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The scope of a vector search or of a written document (W2-15): the one user and the one organisation it requires.
+ * The scope of a vector search or of a written document: the one user and the one organisation it requires.
  * A search whose filter requires one user is a personal search; pgvector applies a filter after it walks an
  * approximate index, so such a search reads the user's records exactly. A written document reaches the searches whose
  * results it can change: its user's, its organisation's and those that require neither.

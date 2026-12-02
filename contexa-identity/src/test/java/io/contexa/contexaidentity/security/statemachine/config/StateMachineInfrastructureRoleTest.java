@@ -33,7 +33,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-29: Spring State Machine declares its annotation post processor on a configuration of its own, and Spring's checker
+ * Spring State Machine declares its annotation post processor on a configuration of its own, and Spring's checker
  * wrote a warning about that library into the start log of every application that turned Contexa on.
  */
 @ExtendWith(OutputCaptureExtension.class)

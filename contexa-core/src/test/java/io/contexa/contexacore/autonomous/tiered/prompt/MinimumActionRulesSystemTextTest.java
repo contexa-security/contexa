@@ -25,18 +25,20 @@ import io.contexa.contexacore.std.llm.client.StructuredOutputMode;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W4-4 (dictionary 6), K32: when the host enforces the minimum action rules, the system text states the rules the host
+ * When the host enforces the minimum action rules, the system text states the rules the host
  * turned on, with the values the host set, and nothing about them when none is on or when the host only observes them;
- * a changed setting is not served from the cached system text. Plan 6-2: the v20 system text said this before; the
+ * a changed setting is not served from the cached system text. The v20 system text said this before; the
  * product document's minimum action part says it now.
  */
 class MinimumActionRulesSystemTextTest {
 
     @Test
+    @DisplayName("The system text states the rules the host turned on with its values")
     void theSystemTextStatesTheRulesTheHostTurnedOnWithItsValues() {
         SecurityDecisionPromptSections sections = sections();
         sections.setMinimumActionSettings(new MinimumActionRules.Settings(true, 3, "CRITICAL", false, true, "CHALLENGE"),
@@ -54,8 +56,9 @@ class MinimumActionRulesSystemTextTest {
                 .doesNotContain("P1:").doesNotContain("P3:");
     }
 
-    /** K32: the host only observing the rules, the system text says nothing about them. */
+    /** The host only observing the rules, the system text says nothing about them. */
     @Test
+    @DisplayName("An observed rule is not stated")
     void anObservedRuleIsNotStated() {
         SecurityDecisionPromptSections sections = sections();
         sections.setMinimumActionSettings(MinimumActionRules.Settings.DEFAULTS, "OBSERVE");
@@ -63,8 +66,9 @@ class MinimumActionRulesSystemTextTest {
         assertThat(sections.buildSystemInstructionV1(contextOf())).doesNotContain("Minimum action rules");
     }
 
-    /** Q-87 (N-P3-1): every rule names its floor; P3's is a review, with the reason a verification does not do. */
+    /** Every rule names its floor; P3's is a review, with the reason a verification does not do. */
     @Test
+    @DisplayName("Every rule names its floor")
     void everyRuleNamesItsFloor() {
         SecurityDecisionPromptSections sections = sections();
         sections.setMinimumActionSettings(MinimumActionRules.Settings.DEFAULTS, "ENFORCE");
@@ -75,6 +79,7 @@ class MinimumActionRulesSystemTextTest {
     }
 
     @Test
+    @DisplayName("A changed setting is not served from the cached system text")
     void aChangedSettingIsNotServedFromTheCachedSystemText() {
         SecurityDecisionPromptSections sections = sections();
         sections.setMinimumActionSettings(MinimumActionRules.Settings.DEFAULTS, "ENFORCE");

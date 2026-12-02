@@ -59,8 +59,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
-/** docs/agent OC-5: an operator replays a sealed decision with a chosen bundle through the admin API. */
+/** An operator replays a sealed decision with a chosen bundle through the admin API. */
 class SealedDecisionReplaysTest {
 
     private static final String BUNDLE = SecurityDecisionPromptBundles.V1.version();
@@ -77,7 +78,7 @@ class SealedDecisionReplaysTest {
     private final SealedEvidencePackage sealed = sealed();
 
     /**
-     * The replays hand the service one request (quality plan 3.3). The stand-in reads it as the six values the stubs
+     * The replays hand the service one request. The stand-in reads it as the six values the stubs
      * and the verifications of the tests below name; what the request carries besides is read from the request itself.
      */
     @BeforeEach
@@ -89,17 +90,19 @@ class SealedDecisionReplaysTest {
         });
     }
 
-    /** Plan 6-2: without the version tables, v1.0, the one bundle the build runs, is the replay target. */
+    /** Without the version tables, v1.0, the one bundle the build runs, is the replay target. */
     @Test
+    @DisplayName("Without the version tables the bundle of the build is the replay target")
     void withoutTheVersionTablesTheBundleOfTheBuildIsTheReplayTarget() {
         assertThat(replays.bundles()).containsExactly(SecurityDecisionPromptBundles.V1.version());
     }
 
     /**
-     * Plan 3.8 (10), 3.9: the replay targets are the versions of the database that are not hidden, newest first; a
+     * The replay targets are the versions of the database that are not hidden, newest first; a
      * replay names a version, hidden or not, and draws it; a name the table does not have is refused before the replay.
      */
     @Test
+    @DisplayName("The replay targets are the shown versions of the database and a replay names one")
     void theReplayTargetsAreTheShownVersionsOfTheDatabaseAndAReplayNamesOne() {
         PromptVersionCatalog catalog = mock(PromptVersionCatalog.class);
         List<PromptVersionCatalog.Entry> entries = List.of(entry(3, false), entry(2, true), entry(1, false));
@@ -126,11 +129,12 @@ class SealedDecisionReplaysTest {
     }
 
     /**
-     * Quality plan 3.2 (P24, P28): a given decision is drawn in the time zone it fixes, with the version of the scope
+     * A given decision is drawn in the time zone it fixes, with the version of the scope
      * its request names; a version only another scope has is refused, and so is a time zone that is none. A package of
      * the store is replayed as before: a version of the platform scope, in the time zone of the server.
      */
     @Test
+    @DisplayName("A given decision is drawn in its time zone with the version of the scope asked")
     void aGivenDecisionIsDrawnInItsTimeZoneWithTheVersionOfTheScopeAsked() {
         PromptVersionCatalog catalog = mock(PromptVersionCatalog.class);
         when(catalog.versions(eq("TENANT_A"), any())).thenReturn(List.of(new PromptVersionCatalog.Entry("TENANT_A",
@@ -165,6 +169,7 @@ class SealedDecisionReplaysTest {
     }
 
     @Test
+    @DisplayName("A sealed decision is replayed with the given baselines and the replay is audited")
     void aSealedDecisionIsReplayedWithTheGivenBaselinesAndTheReplayIsAudited() throws Exception {
         when(packages.findByCorrelationId("req-1")).thenReturn(Optional.of(sealed));
         when(service.replay(eq(sealed), any(), any(), eq(BUNDLE), eq(SealedDecisionReplays.TIMEOUT), eq(List.of("m2"))))
@@ -187,11 +192,12 @@ class SealedDecisionReplaysTest {
         assertThat(audited.getValue().getPrincipalName()).isEqualTo("admin-1");
         assertThat(audited.getValue().getDetails()).containsEntry("bundleVersion", BUNDLE)
                 .containsEntry("baselines", "GIVEN").containsEntry("packageId", "pkg-1")
-                // Quality plan 3.7: the sealed evidence lists the replays with the time each took.
+                // The sealed evidence lists the replays with the time each took.
                 .containsEntry("elapsedMs", 12L);
     }
 
     @Test
+    @DisplayName("Without baselines the ones kept now are read and left as they are")
     void withoutBaselinesTheOnesKeptNowAreReadAndLeftAsTheyAre() {
         when(packages.findByPackageId("pkg-1")).thenReturn(Optional.of(sealed));
         BaselineVector kept = new BaselineVector();
@@ -221,6 +227,7 @@ class SealedDecisionReplaysTest {
      * may have changed since the decision, are not read.
      */
     @Test
+    @DisplayName("A package that sealed its baselines is replayed with them")
     void aPackageThatSealedItsBaselinesIsReplayedWithThem() {
         BaselineVector personal = BaselineVector.builder().userId("tenant-a::alice")
                 .normalIpRanges(new String[]{"10.1.0.0/16"}).updateCount(42L).build();
@@ -255,6 +262,7 @@ class SealedDecisionReplaysTest {
      * not taken for the one the decision had.
      */
     @Test
+    @DisplayName("A package that sealed that there was no baseline is replayed with none")
     void aPackageThatSealedThatThereWasNoBaselineIsReplayedWithNone() {
         sealed.setBaselineSnapshotJson("{\"baselineEstablished\":false,"
                 + "\"decisionBaselines\":{\"personal\":null,\"organization\":null}}");
@@ -274,6 +282,7 @@ class SealedDecisionReplaysTest {
      * was, with the baselines kept now.
      */
     @Test
+    @DisplayName("A package sealed before the baselines is replayed with the ones kept now")
     void aPackageSealedBeforeTheBaselinesIsReplayedWithTheOnesKeptNow() {
         sealed.setBaselineSnapshotJson("{\"baselineEstablished\":true,\"isNewUser\":false}");
         when(packages.findByPackageId("pkg-1")).thenReturn(Optional.of(sealed));
@@ -293,6 +302,7 @@ class SealedDecisionReplaysTest {
 
     /** Baselines given with the replay come before the ones the package sealed. */
     @Test
+    @DisplayName("Baselines given with the replay come before the sealed ones")
     void baselinesGivenWithTheReplayComeBeforeTheSealedOnes() throws Exception {
         sealed.setBaselineSnapshotJson("{\"decisionBaselines\":{\"personal\":null,\"organization\":null}}");
         when(packages.findByPackageId("pkg-1")).thenReturn(Optional.of(sealed));
@@ -309,6 +319,7 @@ class SealedDecisionReplaysTest {
     }
 
     @Test
+    @DisplayName("The API answers with the status of each outcome")
     void theApiAnswersWithTheStatusOfEachOutcome() {
         SealedDecisionReplayApiController api = new SealedDecisionReplayApiController(replays);
         when(packages.findByCorrelationId("req-1")).thenReturn(Optional.of(sealed));
@@ -334,8 +345,9 @@ class SealedDecisionReplaysTest {
                 .containsExactly("/contexa/admin/api/sealed-decisions");
     }
 
-    /** PR-77: a package changed after its seal is still replayed; the answer and the audit say what it was drawn from. */
+    /** A package changed after its seal is still replayed; the answer and the audit say what it was drawn from. */
     @Test
+    @DisplayName("A package changed after its seal is replayed and the answer and the audit say so")
     void aPackageChangedAfterItsSealIsReplayedAndTheAnswerAndTheAuditSaySo() throws Exception {
         seal();
         sealed.setDecisionJson("{\"action\":\"BLOCK\"}");
@@ -354,6 +366,7 @@ class SealedDecisionReplaysTest {
     }
 
     @Test
+    @DisplayName("An intact package reads verified")
     void anIntactPackageReadsVerified() {
         seal();
         when(packages.findByPackageId("pkg-1")).thenReturn(Optional.of(sealed));
@@ -369,6 +382,7 @@ class SealedDecisionReplaysTest {
     }
 
     @Test
+    @DisplayName("A package that cannot be verified says so")
     void aPackageThatCannotBeVerifiedSaysSo() {
         sealed.setPackageHash(null);
         when(packages.findByPackageId("pkg-1")).thenReturn(Optional.of(sealed));
@@ -381,10 +395,11 @@ class SealedDecisionReplaysTest {
     }
 
     /**
-     * K71: the state of a package is told without the decision pipeline, as a replay tells it, for the version screen
+     * The state of a package is told without the decision pipeline, as a replay tells it, for the version screen
      * that shows its user prompt; nothing is asked or audited.
      */
     @Test
+    @DisplayName("The state of a package is told without the pipeline")
     void theStateOfAPackageIsToldWithoutThePipeline() {
         SealedDecisionReplays withoutPipeline = new SealedDecisionReplays(packages, () -> null, baselines, audit, JSON,
                 integrity);
@@ -401,6 +416,7 @@ class SealedDecisionReplaysTest {
 
     /** A replay that gave no answer is audited with the package's state as well. */
     @Test
+    @DisplayName("A failed replay still tells the package's state")
     void aFailedReplayStillTellsThePackagesState() {
         seal();
         sealed.setCanonicalContextJson("{}");
@@ -418,11 +434,12 @@ class SealedDecisionReplaysTest {
     }
 
     /**
-     * Quality plan 3.2, 5 stage 3: a decision that is in no store (a labelled case built in memory in the sealed form)
+     * A decision that is in no store (a labelled case built in memory in the sealed form)
      * is replayed from the inputs and the baselines given with it: no package is looked up, the baselines kept now are
      * not read, the context format of its inputs goes to the replay, and there is no seal whose state could be told.
      */
     @Test
+    @DisplayName("A decision that is in no store is replayed from its given inputs and baselines")
     void aDecisionThatIsInNoStoreIsReplayedFromItsGivenInputsAndBaselines() {
         when(service.replay(any(), any(), any(), any(), any(), any())).thenReturn(result("CHALLENGE", null));
         SealedEvidencePackage given = sealed();
@@ -466,6 +483,7 @@ class SealedDecisionReplaysTest {
      * whatever the server has learned since. A baseline its snapshot keeps is the one it is drawn with.
      */
     @Test
+    @DisplayName("A given decision is never drawn with the baselines kept now")
     void aGivenDecisionIsNeverDrawnWithTheBaselinesKeptNow() {
         when(service.replay(any(), any(), any(), any(), any(), any())).thenReturn(result("ALLOW", null));
         SealedEvidencePackage withoutBaselines = sealed();
@@ -489,6 +507,7 @@ class SealedDecisionReplaysTest {
 
     /** A given decision names the context format of its inputs, and needs the engine's pipeline like any replay. */
     @Test
+    @DisplayName("A given decision names the context format of its inputs")
     void aGivenDecisionNamesTheContextFormatOfItsInputs() {
         ReplayRequest request = new ReplayRequest(BUNDLE, null, null, null);
 
@@ -505,11 +524,12 @@ class SealedDecisionReplaysTest {
     }
 
     /**
-     * Quality plan 3.3: the second pass is asked with the second layer's own model, the one the server is set to, when
+     * The second pass is asked with the second layer's own model, the one the server is set to, when
      * the request says so; it counts as one of the models a replay may ask, and a request body that does not name it
      * asks the named models only, as before.
      */
     @Test
+    @DisplayName("The second pass is asked with the server's own model when the request says so")
     void theSecondPassIsAskedWithTheServersOwnModelWhenTheRequestSaysSo() throws Exception {
         when(packages.findByPackageId("pkg-1")).thenReturn(Optional.of(sealed));
         when(service.replay(any(), any(), any(), any(), any(), any())).thenReturn(result("ESCALATE", null));
@@ -544,6 +564,7 @@ class SealedDecisionReplaysTest {
     }
 
     @Test
+    @DisplayName("A baseline that is not one is refused")
     void aBaselineThatIsNotOneIsRefused() {
         when(packages.findByCorrelationId("req-1")).thenReturn(Optional.of(sealed));
 

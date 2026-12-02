@@ -241,7 +241,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * Q-18: binds whether every spelling of a name reads one decision, for the stores and the signals that key by user.
+     * Binds whether every spelling of a name reads one decision, for the stores and the signals that key by user.
      * The binding is created eagerly because no other bean depends on it.
      */
     @Bean("contexaUserKeyBinding")
@@ -274,9 +274,9 @@ public class CoreAutonomousAutoConfiguration {
             ObjectProvider<DistributedLockService> lockServiceProvider,
             ObjectProvider<SecurityContextDataStore> contextDataStoreProvider) {
         BaselineLearningService service = new BaselineLearningService(contexaBaselineDataStore, zeroTrustProperties);
-        // The personal and organization baseline updates run under the configured lock service (W5-8).
+        // The personal and organization baseline updates run under the configured lock service.
         service.setLockService(lockServiceProvider.getIfAvailable());
-        // docs/agent A3-8: a quarantined agent's baseline is neither learned nor read.
+        // A quarantined agent's baseline is neither learned nor read.
         SecurityContextDataStore contextDataStore = contextDataStoreProvider.getIfAvailable();
         if (contextDataStore != null) {
             service.setLearningQuarantine(subject -> AgentLearningControl.learningQuarantined(contextDataStore,
@@ -317,7 +317,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * docs/agent A3-8: an operator's quarantine, release and removal of what an agent, or a delegation, learned. The
+     * An operator's quarantine, release and removal of what an agent, or a delegation, learned. The
      * decision records are reached through the past record lookup of the vector store when there is one.
      */
     @Bean(name = "contexaAgentLearningControl")
@@ -332,7 +332,7 @@ public class CoreAutonomousAutoConfiguration {
                 });
     }
 
-    /** A1-6: the agents Contexa knows; the database registry of the IAM module replaces this one when present. */
+    /** The agents Contexa knows; the database registry of the IAM module replaces this one when present. */
     @Bean(name = "contexaDefaultAgentRegistry")
     @ConditionalOnMissingBean(AgentRegistry.class)
     public AgentRegistry defaultAgentRegistry() {
@@ -351,7 +351,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * A1-2: the approved agents, by the client their tokens are issued to. The resource server admits a client's own
+     * The approved agents, by the client their tokens are issued to. The resource server admits a client's own
      * token without a user account only for these, and the delegation stamp reads such a token as the agent's.
      */
     @Bean(name = "contexaAgentClientDirectory")
@@ -364,7 +364,7 @@ public class CoreAutonomousAutoConfiguration {
                 contexaActiveAgentList.getIfAvailable());
     }
 
-    /** A1-6: every agent request reaches the registry. */
+    /** Every agent request reaches the registry. */
     @Bean(name = "contexaAgentRegistryRecorder")
     @ConditionalOnMissingBean
     public AgentRegistryRecorder agentRegistryRecorder(AgentRegistry contexaAgentRegistry,
@@ -374,7 +374,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * docs/agent OC-1: the delegations Contexa keeps; the database registry of the IAM module replaces this one when
+     * The delegations Contexa keeps; the database registry of the IAM module replaces this one when
      * present.
      */
     @Bean(name = "contexaDefaultDelegationRegistry")
@@ -384,7 +384,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * docs/agent OC-1: agent requests are decided with the delegations Contexa keeps; an application that keeps them in
+     * Agent requests are decided with the delegations Contexa keeps; an application that keeps them in
      * its own system declares its own lookup instead.
      */
     @Bean(name = "contexaDelegationRecordLookup")
@@ -393,7 +393,7 @@ public class CoreAutonomousAutoConfiguration {
         return new RegistryDelegationRecordLookup(contexaDelegationRegistry);
     }
 
-    /** docs/agent OC-1: a deleted account's delegations go with it. */
+    /** A deleted account's delegations go with it. */
     @Bean(name = "contexaDelegationPurgeContributor")
     @ConditionalOnMissingBean(DelegationPurgeContributor.class)
     public DelegationPurgeContributor delegationPurgeContributor(DelegationRegistry contexaDelegationRegistry) {
@@ -401,7 +401,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * docs/agent OC-2: the company records Contexa keeps; the database store of the IAM module replaces this one when
+     * The company records Contexa keeps; the database store of the IAM module replaces this one when
      * present, and an application whose records live elsewhere declares its own.
      */
     @Bean(name = "contexaDefaultCompanyRecordStore")
@@ -411,7 +411,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * docs/agent OC-2: every request a company rule covers is judged with the company records of the person who answers
+     * Every request a company rule covers is judged with the company records of the person who answers
      * for it; an application's own friction providers run beside it.
      */
     @Bean(name = "contexaCompanyRecordsContextProvider")
@@ -420,14 +420,14 @@ public class CoreAutonomousAutoConfiguration {
         return new CompanyRecordsContextProvider(contexaCompanyRecordStore);
     }
 
-    /** docs/agent OC-2: a deleted account's company records go with it. */
+    /** A deleted account's company records go with it. */
     @Bean(name = "contexaCompanyRecordsPurgeContributor")
     @ConditionalOnMissingBean(CompanyRecordsPurgeContributor.class)
     public CompanyRecordsPurgeContributor companyRecordsPurgeContributor(CompanyRecordStore contexaCompanyRecordStore) {
         return new CompanyRecordsPurgeContributor(contexaCompanyRecordStore);
     }
 
-    /** A1-4, OC-1: the delegation record reaches every agent request. */
+    /** The delegation record reaches every agent request. */
     @Bean(name = "contexaRecordedDelegationContextProvider")
     @ConditionalOnMissingBean(RecordedDelegationContextProvider.class)
     public RecordedDelegationContextProvider recordedDelegationContextProvider(DelegationRecordLookup contexaDelegationRecordLookup) {
@@ -470,7 +470,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * A2-1: the objective contracts delegations are compared with: Contexa's own, the ones the application writes in
+     * The objective contracts delegations are compared with: Contexa's own, the ones the application writes in
      * {@code contexa.security.zerotrust.agent.objective-contracts} and the ones its {@link ObjectiveContractSource} beans
      * declare (in that order, a later contract of the same family taking the earlier one's place).
      */
@@ -494,11 +494,11 @@ public class CoreAutonomousAutoConfiguration {
     public PromptContextComposer promptContextComposer(ObjectProvider<PromptSlotPlanProvider> slotPlanProvider) {
         return new PromptContextComposer(
                 new PromptSlotRenderer(),
-                // Plan 6-2: the slot plans of the one dictionary the prompts are drawn with, unless the host gives its own.
+                // The slot plans of the one dictionary the prompts are drawn with, unless the host gives its own.
                 slotPlanProvider.getIfAvailable(SecurityDecisionPromptDictionary::v1SlotPlanProvider));
     }
 
-    /** Where the context collectors stage a request's observations until its final decision commits them (W2-7). */
+    /** Where the context collectors stage a request's observations until its final decision commits them. */
     @Bean(name = "contexaContextObservationRecorder")
     @ConditionalOnMissingBean
     public ContextObservationRecorder contextObservationRecorder(SecurityContextDataStore dataStore) {
@@ -551,7 +551,7 @@ public class CoreAutonomousAutoConfiguration {
             ObjectProvider<PromptBundleSelector> promptBundleSelector,
             ObjectProvider<PromptVersionStore> promptVersionStore,
             SecurityZeroTrustProperties securityZeroTrustProperties) {
-        // Plan 3.4: the version resolver of the console chooses the version of each decision; without a selector bean
+        // The version resolver of the console chooses the version of each decision; without a selector bean
         // the configured name runs (contexa.security.tiered.prompt-bundle.active).
         SecurityDecisionStandardPromptTemplate template = new SecurityDecisionStandardPromptTemplate(
                 contexaSecurityEventEnricher,
@@ -561,10 +561,10 @@ public class CoreAutonomousAutoConfiguration {
                 promptGovernanceDescriptorResolver.getIfAvailable(PromptGovernanceDescriptorResolver::identity),
                 promptRuntimeGovernanceRuleProvider.getIfAvailable(PromptRuntimeGovernanceRuleProvider::none),
                 promptBundleSelector.getIfAvailable());
-        // Plan 3.8 (2, 11): the versions are read from the database store, the product documents behind it; without
+        // The versions are read from the database store, the product documents behind it; without
         // the store only the product documents are.
         template.setPromptVersionStore(promptVersionStore.getIfAvailable());
-        // W4-4: the system text states the minimum action rules the strategies check, with the host's settings; K32:
+        // The system text states the minimum action rules the strategies check, with the host's settings;
         // the v1.0 text states them when the host enforces them, as the response check then holds an answer to them.
         template.setMinimumActionSettings(securityZeroTrustProperties.getMinimumAction().toRules(),
                 securityZeroTrustProperties.getMinimumAction().getMode().name());
@@ -573,7 +573,7 @@ public class CoreAutonomousAutoConfiguration {
 
     /**
      * The executor of the learning writes. With no room, a decision document store the enforcement hands over under the
-     * request's lock is left to the vector store retry (QF-25 b, R12); every other task runs on the caller as before.
+     * request's lock is left to the vector store retry; every other task runs on the caller as before.
      */
     @Bean(name = "contexaSecurityLearningPostProcessExecutor", destroyMethod = "shutdown", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaSecurityLearningPostProcessExecutor")
@@ -603,9 +603,9 @@ public class CoreAutonomousAutoConfiguration {
                 baselineLearningServiceProvider.getIfAvailable(),
                 postProcessorProvider.getIfAvailable(),
                 contexaSecurityLearningPostProcessExecutor);
-        // The analysis layers' decision documents are stored once the decision is enforced (W5-3).
+        // The analysis layers' decision documents are stored once the decision is enforced.
         service.setContextObservationRecorder(contextObservationRecorderProvider.getIfAvailable());
-        // Q-15: the late writes of a request whose account was deleted after it was taken in are discarded.
+        // The late writes of a request whose account was deleted after it was taken in are discarded.
         service.setDeletedAccountWriteFence(deletedAccountWriteFence.getIfAvailable());
         return service;
     }
@@ -629,7 +629,7 @@ public class CoreAutonomousAutoConfiguration {
                 threatOutcomeForwardingService,
                 blockingSignalBroadcaster
                 );
-        // Console design 7.3: a release or a kept block is recorded as the block decision's outcome.
+        // A release or a kept block is recorded as the block decision's outcome.
         service.setDecisionOutcomes(decisionOutcomes.getIfAvailable());
         return service;
     }
@@ -642,13 +642,13 @@ public class CoreAutonomousAutoConfiguration {
             @Qualifier("contexaObjectMapper") ObjectMapper objectMapper,
             ObjectProvider<EvidenceSigner> evidenceSigner) {
         CentralAuditFacade facade = new CentralAuditFacade(auditLogRepository, eventPublisher, objectMapper);
-        // docs/agent A5-6: decision records are signed and linked.
+        // Decision records are signed and linked.
         evidenceSigner.ifAvailable(facade::setEvidenceSigner);
         return facade;
     }
 
     /**
-     * docs/agent A5-6: the signer of decision records and sealed evidence, HMAC-SHA256 over the configured keys
+     * The signer of decision records and sealed evidence, HMAC-SHA256 over the configured keys
      * ({@code contexa.security.evidence.signing}); an ephemeral key, reported, without one.
      */
     @Bean(name = "contexaEvidenceSigner")
@@ -759,7 +759,7 @@ public class CoreAutonomousAutoConfiguration {
         return strategy;
     }
 
-    /** The host's minimum-action rule settings (W4-4) for a security decision strategy. */
+    /** The host's minimum-action rule settings for a security decision strategy. */
     private static void applyMinimumActionSettings(AbstractTieredStrategy strategy, SecurityZeroTrustProperties properties) {
         strategy.setMinimumActionSettings(properties.getMinimumAction().toRules(),
                 properties.getMinimumAction().getMode().name());
@@ -830,7 +830,7 @@ public class CoreAutonomousAutoConfiguration {
         SecurityDecisionPostProcessor postProcessor = new SecurityDecisionPostProcessor(dataStore, contexaUnifiedVectorService);
         SecurityZeroTrustProperties properties = securityZeroTrustProperties.getIfAvailable();
         if (properties != null && properties.getBaseline() != null && properties.getBaseline().getPromotion() != null) {
-            // The past record of an allowed request the learning promotion holds is stored held (W5-1).
+            // The past record of an allowed request the learning promotion holds is stored held.
             postProcessor.setLearningPromotionSettings(properties.getBaseline().getPromotion().toPolicy());
         }
         return postProcessor;
@@ -857,7 +857,7 @@ public class CoreAutonomousAutoConfiguration {
                 securityMonitor, dataStore, contexaCentralAuditFacade,
                 processingOrchestrator, securityPlaneProperties, llmAnalysisExecutor);
         agent.setCoverageCounter(coverageCounter.getIfAvailable());
-        // docs/agent RL-12 (QD), PR-82: a queued event is read against the stored decisions again at its turn.
+        // A queued event is read against the stored decisions again at its turn.
         agent.setQueuedEventRecheck(new SecurityPlaneAgent.QueuedEventRecheck() {
             @Override
             public boolean answeredWithoutAnalysis(SecurityEvent event) {
@@ -898,7 +898,7 @@ public class CoreAutonomousAutoConfiguration {
         return new ShadowDecisionMemory(actionRepository, securityZeroTrustProperties::isEnforcementEnabled);
     }
 
-    /** docs/agent RL-12 (QD): what answers a queued agent event without a new analysis when its turn comes. */
+    /** What answers a queued agent event without a new analysis when its turn comes. */
     @Bean(name = "contexaQueuedAgentEventRecheck")
     @ConditionalOnMissingBean
     public QueuedAgentEventRecheck queuedAgentEventRecheck(
@@ -929,7 +929,7 @@ public class CoreAutonomousAutoConfiguration {
                 contexaContextObservationRecorder);
     }
 
-    /** Learns, once the user is verified, the request a restriction stopped, at a reduced weight (W5-2). */
+    /** Learns, once the user is verified, the request a restriction stopped, at a reduced weight. */
     @Bean(name = "contexaVerificationLearningService")
     @ConditionalOnMissingBean
     public VerificationLearningService verificationLearningService(
@@ -943,7 +943,7 @@ public class CoreAutonomousAutoConfiguration {
                 securityLearningService.getIfAvailable(), protectableWorkProfileCollector.getIfAvailable(),
                 securityZeroTrustProperties);
         service.setLearningPromotionService(learningPromotionService.getIfAvailable());
-        // W5-4: a verification or a release writes how the decision ended on the decision's record.
+        // A verification or a release writes how the decision ended on the decision's record.
         UnifiedVectorService vectors = unifiedVectorService.getIfAvailable();
         service.setPastRecordQuery(vectors != null ? vectors.pastRecordQuery() : null);
         return service;
@@ -951,7 +951,7 @@ public class CoreAutonomousAutoConfiguration {
 
     /**
      * Holds back an allowed request whose first-seen values on a sensitive resource no record explains, and learns it
-     * once they are seen on other days or verified (W5-1, plan L1).
+     * once they are seen on other days or verified.
      */
     @Bean(name = "contexaLearningPromotionService")
     @ConditionalOnMissingBean
@@ -964,14 +964,14 @@ public class CoreAutonomousAutoConfiguration {
         LearningPromotionService service = new LearningPromotionService(securityContextDataStore,
                 securityLearningService.getIfAvailable(), protectableWorkProfileCollector.getIfAvailable(),
                 securityZeroTrustProperties);
-        // QF-28: a user's held requests are promoted under the configured lock service, one promotion at a time.
+        // A user's held requests are promoted under the configured lock service, one promotion at a time.
         service.setLockService(lockServiceProvider.getIfAvailable());
         return service;
     }
 
     /**
-     * Keeps a request answered by the decision in force, which reaches no analysis, in its session (N-SES-1), and
-     * learns the first one sent again after a passed step-up of those a web filter stopped (N-LRN-3).
+     * Keeps a request answered by the decision in force, which reaches no analysis, in its session, and
+     * learns the first one sent again after a passed step-up of those a web filter stopped.
      */
     @Bean(name = "contexaUnanalysedRequestRecorder")
     @ConditionalOnMissingBean
@@ -1028,15 +1028,15 @@ public class CoreAutonomousAutoConfiguration {
                 contexaSecurityPlaneAgent,
                 ShadowDecisionMemory.answersOf(shadowMemory.getIfAvailable(), actionRepository));
         service.setUnanalysedRequestRecorder(unanalysedRequestRecorder.getIfAvailable());
-        // A1-5: contexa.security.zerotrust.protectable.unrecorded-agent-request
+        // contexa.security.zerotrust.protectable.unrecorded-agent-request
         service.setUnrecordedAgentRequest(securityZeroTrustProperties.getProtectable().getUnrecordedAgentRequest());
-        // docs/agent F-1: past what an ALLOW answers, an agent's request is decided in place.
+        // Past what an ALLOW answers, an agent's request is decided in place.
         service.setAgentAllowReuse(agentAllowReuse.getIfAvailable());
-        // docs/agent RL-12: one agent's requests that come in numbers are analysed once per question.
+        // One agent's requests that come in numbers are analysed once per question.
         service.setAgentDecisionFlights(agentDecisionFlights.getIfAvailable());
-        // PR-54: a synchronous request waits for its verdict as long as a request of the flights does.
+        // A synchronous request waits for its verdict as long as a request of the flights does.
         service.setDecisionWait(securityZeroTrustProperties.getAgent().getFlight().getWait());
-        // Q-23: where decisions are not enforced no sensitive request is held for one.
+        // Where decisions are not enforced no sensitive request is held for one.
         service.setEnforcing(securityZeroTrustProperties::isEnforcementEnabled);
         // A call from a changed context past the person's decisions of a new context is refused for itself alone; the
         // limit is the one the sign-ins take from.
@@ -1058,7 +1058,7 @@ public class CoreAutonomousAutoConfiguration {
     /**
      * The identity module's starter, looked up when an answer is written so the bean order does not matter. Both of its
      * answers go to it: the step-up flow of a person, and the confirmation an agent's accountable person is asked for
-     * (F-6: a starter that only started the flow left every agent with the plain CHALLENGE answer of a person).
+     * (a starter that only started the flow would leave every agent with the plain CHALLENGE answer of a person).
      */
     static final class LookedUpChallengeFlowStarter implements ZeroTrustChallengeFlowStarter {
 
@@ -1082,7 +1082,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * The decisions of a protected method are answered ahead of the application's exception handlers (Q-9). Its own class
+     * The decisions of a protected method are answered ahead of the application's exception handlers. Its own class
      * so that an application without Spring MVC, where nothing answers through a resolver, does not load the type. An
      * application that looks for a resolver by type does not meet this one; the DispatcherServlet finds it all the same.
      */
@@ -1103,7 +1103,7 @@ public class CoreAutonomousAutoConfiguration {
     @ConditionalOnBean(RedisTemplate.class)
     static class DistributedRepositoryConfiguration {
 
-        /** BR-C11 (DD-52): each baseline is kept for the configured retention after its last learning. */
+        /** Each baseline is kept for the configured retention after its last learning. */
         @Bean(name = "contexaBaselineDataStore")
         @ConditionalOnMissingBean(BaselineDataStore.class)
         public RedisBaselineDataStore baselineDataStore(
@@ -1168,7 +1168,7 @@ public class CoreAutonomousAutoConfiguration {
             if (properties != null) {
                 store.setLoginFailureRetention(Duration.ofMinutes(
                         Math.max(1, properties.getContext().getLoginFailureWindowMinutes())));
-                // BR-C14: how many observations each work profile and role scope keeps.
+                // How many observations each work profile and role scope keeps.
                 store.setObservationCapacity(properties.getContext().getObservationCapacity());
             }
             return store;
@@ -1187,7 +1187,7 @@ public class CoreAutonomousAutoConfiguration {
       @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "standalone", matchIfMissing = true)
       public InMemoryZeroTrustActionRepository inMemoryZeroTrustActionRepository(
               ObjectProvider<SecurityZeroTrustProperties> securityZeroTrustProperties) {
-          // QF-42: the bound on users the store keeps; without a setting the one derived from the maximum heap.
+          // The bound on users the store keeps; without a setting the one derived from the maximum heap.
           SecurityZeroTrustProperties properties = securityZeroTrustProperties.getIfAvailable();
           InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(
                   properties != null && properties.getStandalone() != null
@@ -1201,7 +1201,7 @@ public class CoreAutonomousAutoConfiguration {
           return repository;
       }
 
-      /** BR-C11 (DD-52): the in-memory store keeps each baseline for the same configured retention. */
+      /** The in-memory store keeps each baseline for the same configured retention. */
       @Bean(name = "contexaBaselineDataStore")
       @ConditionalOnMissingBean(BaselineDataStore.class)
       @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "standalone", matchIfMissing = true)
@@ -1244,10 +1244,10 @@ public class CoreAutonomousAutoConfiguration {
         if (properties != null) {
             store.setLoginFailureRetention(Duration.ofMinutes(
                     Math.max(1, properties.getContext().getLoginFailureWindowMinutes())));
-            // BR-C14: how many observations each work profile and role scope keeps.
+                // How many observations each work profile and role scope keeps.
             store.setObservationCapacity(properties.getContext().getObservationCapacity());
         }
-        // QF-42: the byte budget of the held learning records; without a setting the one derived from the maximum heap.
+        // The byte budget of the held learning records; without a setting the one derived from the maximum heap.
         SecurityZeroTrustProperties zeroTrustProperties = securityZeroTrustProperties.getIfAvailable();
         if (zeroTrustProperties != null) {
             store.setAllowValidity(zeroTrustProperties.getAllowValidity());
@@ -1260,7 +1260,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * QF-32: the default infrastructure mode keeps what is learned in memory; one warning at startup says so when the
+     * The default infrastructure mode keeps what is learned in memory; one warning at startup says so when the
      * in-memory baseline, observation and hold stores are the ones in use.
      */
     @Bean(name = "contexaStandaloneLearningStateWarning")
@@ -1269,7 +1269,7 @@ public class CoreAutonomousAutoConfiguration {
             ObjectProvider<BaselineDataStore> baselineDataStore,
             ObjectProvider<SecurityContextDataStore> securityContextDataStore,
             ObjectProvider<SecurityZeroTrustProperties> zeroTrust) {
-        // B-3: OBSERVE and DISABLED learn nothing, so nothing is lost on restart and the start has nothing to say
+        // OBSERVE and DISABLED learn nothing, so nothing is lost on restart and the start has nothing to say
         return new StandaloneLearningStateWarning(() -> analyses(zeroTrust) ? baselineDataStore.getIfAvailable() : null,
                 () -> analyses(zeroTrust) ? securityContextDataStore.getIfAvailable() : null);
     }
@@ -1281,7 +1281,7 @@ public class CoreAutonomousAutoConfiguration {
     }
 
     /**
-     * Q-7: what the outage of a store means for the decisions. The decision service tells an outage from a decision, and
+     * What the outage of a store means for the decisions. The decision service tells an outage from a decision, and
      * the calls that went on without one are written to the audit log.
      */
     @Bean(name = "contexaDecisionStores")
@@ -1293,13 +1293,13 @@ public class CoreAutonomousAutoConfiguration {
         });
     }
 
-    /** Q-6: one warning at startup says that a restart ends the decisions in force when they are kept in memory. */
+    /** One warning at startup says that a restart ends the decisions in force when they are kept in memory. */
     @Bean(name = "contexaStandaloneEnforcementStateWarning")
     @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "standalone", matchIfMissing = true)
     public StandaloneEnforcementStateWarning standaloneEnforcementStateWarning(
             ObjectProvider<ZeroTrustActionRepository> actionRepository,
             ObjectProvider<SecurityZeroTrustProperties> zeroTrust) {
-        // B-3: OBSERVE and DISABLED hold no decision, so a restart ends none and the start has nothing to say
+        // OBSERVE and DISABLED hold no decision, so a restart ends none and the start has nothing to say
         return new StandaloneEnforcementStateWarning(() -> analyses(zeroTrust) ? actionRepository.getIfAvailable() : null);
     }
 
@@ -1325,7 +1325,7 @@ public class CoreAutonomousAutoConfiguration {
         return restorer;
     }
 
-    /** Discards the late writes of a deleted account's requests for the analysis budget and a margin (Q-15). */
+    /** Discards the late writes of a deleted account's requests for the analysis budget and a margin. */
     @Bean(name = "contexaDeletedAccountWriteFence")
     @ConditionalOnMissingBean
     public DeletedAccountWriteFence deletedAccountWriteFence(
@@ -1386,7 +1386,7 @@ public class CoreAutonomousAutoConfiguration {
         return new UserAccountDeletionListener(contexaUserEngineStatePurger);
     }
 
-    /** Q-14: a change of accounts reaches the sessions that are open once it has committed. */
+    /** A change of accounts reaches the sessions that are open once it has committed. */
     @Bean(name = "contexaUserAccountChangeListener")
     @ConditionalOnMissingBean
     public UserAccountChangeListener userAccountChangeListener(

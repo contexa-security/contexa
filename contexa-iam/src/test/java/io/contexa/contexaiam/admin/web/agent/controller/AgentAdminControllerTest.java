@@ -37,6 +37,7 @@ import io.contexa.contexaiam.admin.web.agent.service.AgentLearningAdminService;
 import io.contexa.contexaiam.admin.web.agent.service.AgentProvisioning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -63,8 +64,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-6 (AM-1, AM-2): the console shows the agents the registry holds, as they are; docs/agent A3-8: an administrator
- * quarantines, releases or removes what an agent learned, and every action is audited.
+ * The console shows the agents the registry holds, as they are; an administrator quarantines, releases or
+ * removes what an agent learned, and every action is audited.
  */
 class AgentAdminControllerTest {
 
@@ -92,6 +93,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("The list shows every agent, latest seen first")
     void theListShowsEveryAgentLatestSeenFirst() {
         ExtendedModelMap model = new ExtendedModelMap();
 
@@ -108,8 +110,9 @@ class AgentAdminControllerTest {
         assertThat(model.get("currentFilter")).isEqualTo("all");
     }
 
-    /** docs/agent A5-2 (AM-1): each agent's delegations that hold now are counted; ended ones are not. */
+    /** Each agent's delegations that hold now are counted; ended ones are not. */
     @Test
+    @DisplayName("The list counts the delegations that hold now")
     @SuppressWarnings("unchecked")
     void theListCountsTheDelegationsThatHoldNow() {
         Instant now = Instant.now();
@@ -134,6 +137,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("The list filters by status and keyword")
     void theListFiltersByStatusAndKeyword() {
         ExtendedModelMap deregistered = new ExtendedModelMap();
         ExtendedModelMap unregistered = new ExtendedModelMap();
@@ -150,6 +154,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("The detail shows one agent and an unknown one goes back to the list")
     void theDetailShowsOneAgentAndAnUnknownOneGoesBackToTheList() {
         ExtendedModelMap model = new ExtendedModelMap();
         RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
@@ -167,6 +172,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("The detail shows whether the agent's learning is quarantined")
     void theDetailShowsWhetherTheAgentsLearningIsQuarantined() {
         contextStore.setLearningQuarantined("agent:agent-7", true);
         ExtendedModelMap model = new ExtendedModelMap();
@@ -183,6 +189,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("An administrator quarantines the learning of an agent and it is audited")
     void anAdministratorQuarantinesTheLearningOfAnAgentAndItIsAudited() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("admin-1", null, List.of()));
@@ -206,6 +213,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("An action without a reason or of an unknown kind is refused and not audited")
     void anActionWithoutAReasonOrOfAnUnknownKindIsRefusedAndNotAudited() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("admin-1", null, List.of()));
@@ -222,8 +230,9 @@ class AgentAdminControllerTest {
         verify(records, never()).removeAgentRecords(any(), any());
     }
 
-    /** docs/agent OC-1: the agent's screen shows the delegations people gave it and revokes one with a reason. */
+    /** The agent's screen shows the delegations people gave it and revokes one with a reason. */
     @Test
+    @DisplayName("The detail shows the agent's delegations and an administrator revokes one")
     @SuppressWarnings("unchecked")
     void theDetailShowsTheAgentsDelegationsAndAnAdministratorRevokesOne() {
         SecurityContextHolder.getContext().setAuthentication(
@@ -253,6 +262,7 @@ class AgentAdminControllerTest {
 
     /** The console takes a delegation back as the admin API does, so it refuses an agent as the admin API does. */
     @Test
+    @DisplayName("An agent holding an administrator's token revokes no delegation on the console")
     void anAgentHoldingAnAdministratorsTokenRevokesNoDelegationOnTheConsole() {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("admin-1", null, List.of()));
@@ -277,6 +287,7 @@ class AgentAdminControllerTest {
     }
 
     @Test
+    @DisplayName("Only administrators see the agents")
     void onlyAdministratorsSeeTheAgents() {
         assertThat(AgentAdminController.class.getAnnotation(PreAuthorize.class).value()).isEqualTo("hasAuthority('ROLE_ADMIN')");
     }

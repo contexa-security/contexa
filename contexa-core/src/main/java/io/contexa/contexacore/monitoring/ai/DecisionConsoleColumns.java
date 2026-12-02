@@ -45,7 +45,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The console columns of one decision row (console design 7.1), read from what the engine already put on the event and
+ * The console columns of one decision row, read from what the engine already put on the event and
  * the processing result: the attempt it was, the stage and source of the action, when it takes effect, who acted and
  * on what, the bundle, the most likely explanation, how much context the model had, the tokens and calls, and the
  * summary the decision detail shows. Nothing here changes a decision; a value the engine did not keep stays null.
@@ -128,7 +128,7 @@ public final class DecisionConsoleColumns {
                 timing,
                 actorKind(text(meta.get("executionSubjectKind"))),
                 resourceClass(context, meta),
-                // Plan 3.7: the version the decision ran (v2.0) and its content hash, as fixed when it started.
+                // The version the decision ran (v2.0) and its content hash, as fixed when it started.
                 text(meta.get(SecurityDecisionPromptSections.EVENT_BUNDLE_VERSION)),
                 text(meta.get(SecurityDecisionPromptSections.EVENT_BUNDLE_CONTENT_HASH)),
                 mostLikely(result),
@@ -149,13 +149,13 @@ public final class DecisionConsoleColumns {
                 summary(result, facts, meta, reasons, context, source[0], breaches),
                 reasons,
                 !breaches.isEmpty(),
-                // Quality plan 3.6: what the response check found of the reason codes of the answer the decision kept;
+                // What the response check found of the reason codes of the answer the decision kept;
                 // none for a decision no model answer stands behind.
                 result != null ? result.getCitationCheck() : null);
     }
 
     /**
-     * K17 (decision D11): the decision rules the model's answers still broke after their retry, as the layers kept
+     * The decision rules the model's answers still broke after their retry, as the layers kept
      * them on the event; each with the layer, the rule as the response check named it and its codes.
      */
     static List<Map<String, Object>> ruleBreaches(Map<String, Object> meta) {
@@ -193,7 +193,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * Console design 5: a decision counts once. A row the engine wrote for a timeout or a rejection holds no decision; a
+     * A decision counts once. A row the engine wrote for a timeout or a rejection holds no decision; a
      * re-judgement of a model-less challenge and a retry that writes a kept result again are the same request once more.
      */
     static String attemptKind(Map<String, Object> meta, ZeroTrustAction finalAction) {
@@ -214,7 +214,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * Who set the action (console design 6.3): the model; the engine, over the model's answer (the second analysis
+     * Who set the action: the model; the engine, over the model's answer (the second analysis
      * ended an ESCALATE, the escalation protection); no model (a technical fallback, an answer in no usable form, a
      * contract fallback). A stricter action kept in force is known only after the store and is set then.
      */
@@ -246,7 +246,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * When the action takes effect (console design 5): before the response for a synchronous decision, from the next
+     * When the action takes effect: before the response for a synchronous decision, from the next
      * request for an asynchronous one, whose first request has gone by. The queue of the asynchronous analysis leaves
      * its marks; a synchronous decision has none.
      */
@@ -277,7 +277,7 @@ public final class DecisionConsoleColumns {
     /**
      * The resource class of a decision row: the class the canonical context gives the resource, else SENSITIVE when
      * the request marks the resource sensitive, else none. The labelled cases of the quality measurement take the class
-     * of their input with this rule, so a case is counted under the class its decisions are (quality P46).
+     * of their input with this rule, so a case is counted under the class its decisions are.
      *
      * @param declared          the resource class of the canonical context, or null
      * @param sensitiveResource the request's {@code isSensitiveResource}: a flag, its text, or null
@@ -358,7 +358,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * What the decision detail shows (console design 6.4): the reason codes with the facts they cite, the explanations
+     * What the decision detail shows: the reason codes with the facts they cite, the explanations
      * the model weighed, the differences from the usual, the unknown facts and the model's sentence. Bounded so a row
      * never carries the whole event.
      */
@@ -368,8 +368,8 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * The summary with the usual values of the baseline view the prompt read (K27), the model's sentence apart from
-     * the engine's (K25) and the decision rules the model's answers still broke (K17).
+     * The summary with the usual values of the baseline view the prompt read, the model's sentence apart from
+     * the engine's and the decision rules the model's answers still broke.
      */
     static Map<String, Object> summary(ProcessingResult result, DecisionFacts facts, Map<String, Object> meta,
                                        List<Reason> reasons, CanonicalSecurityContext context, String source,
@@ -415,7 +415,7 @@ public final class DecisionConsoleColumns {
                 item.put("different", deviation.different());
                 item.put("explanation", deviation.explanation() != null ? deviation.explanation().name() : null);
                 item.put("explainedBy", deviation.explainedBy());
-                // K27: how often the request's value was seen and what the usual values were, as the prompt read them.
+                // How often the request's value was seen and what the usual values were, as the prompt read them.
                 item.put("seen", deviation.seen());
                 item.put("of", deviation.of());
                 List<String> usual = usualValues(view, deviation.dimension());
@@ -428,10 +428,10 @@ public final class DecisionConsoleColumns {
                 deviations.add(item);
             }
             summary.put("deviations", deviations);
-            // K27: a row stored from here on keeps the usual values; a row without this mark was stored before.
+            // A row stored from here on keeps the usual values; a row without this mark was stored before.
             summary.put("usualKept", true);
             if (view != null) {
-                // Design 6.4 (3): what the usual behaviour was learned from: the requests and the days it covers.
+                // What the usual behaviour was learned from: the requests and the days it covers.
                 summary.put("baselineLearned", view.learnedUpdates());
                 summary.put("baselineDays", view.daysCovered());
             }
@@ -445,7 +445,7 @@ public final class DecisionConsoleColumns {
         else if (meta.get("promptEvidenceCompletenessReasons") instanceof Collection<?> unknownReasons) {
             summary.put("unknownReasons", List.copyOf(unknownReasons));
         }
-        // K25: the model's own sentence and the engine's are kept apart; only the model's is shown as its words.
+        // The model's own sentence and the engine's are kept apart; only the model's is shown as its words.
         String[] sentences = sentences(result, source);
         if (sentences[0] != null) {
             summary.put("modelReason", truncate(SensitiveValueSanitizer.sanitizeText(sentences[0]), 1_000));
@@ -460,7 +460,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * K25: the model's own sentence and the engine's, apart. The model's words are the reasoning its answer gave: the
+     * The model's own sentence and the engine's, apart. The model's words are the reasoning its answer gave: the
      * one kept before the engine replaced it with a sentence of its own, else the reasoning of a decision the model
      * made, without the sentence the engine added when it changed the action. A decision made without the model, or a
      * reasoning the platform wrote, holds only the engine's sentence.
@@ -493,7 +493,7 @@ public final class DecisionConsoleColumns {
     }
 
     /**
-     * K27: the usual values of a dimension in the baseline view the prompt read, in the notation the comparison names
+     * The usual values of a dimension in the baseline view the prompt read, in the notation the comparison names
      * the request's value with, the most frequent first where the view counts them; none without a view.
      */
     static List<String> usualValues(BaselineView view, DeviationDimension dimension) {

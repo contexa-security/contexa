@@ -1,5 +1,5 @@
 /*
- * Prompt quality assurance (quality plan 3.8): what the screens of the labelled cases and of measure and compare share,
+ * Prompt quality assurance: what the screens of the labelled cases and of measure and compare share,
  * on top of the Zero Trust console's components (window.ZT) and the prompt version screens' (window.PV: the policy
  * center's confirmation, the notices, the pager of a list). The scope travels in the address, so a link keeps it; every
  * change is a POST with the console's CSRF header; a code the server sends is shown in the reader's words.
@@ -90,7 +90,7 @@
         return t('pv.refused.other');
     }
 
-    // ----- the parts of the screens (the mockups' components, from the console's) -----
+    // ----- the parts of the screens (the components they share, from the console's) -----
 
     function span(node, columns) {
         node.classList.add('zt-span-' + columns);

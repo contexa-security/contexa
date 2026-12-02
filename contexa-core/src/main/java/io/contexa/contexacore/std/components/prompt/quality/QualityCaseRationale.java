@@ -16,8 +16,8 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * Why the expected answer of a case is the right one (plan 3.2), in Korean, in English, or both. The default set
- * carries both (plan 3.9).
+ * Why the expected answer of a case is the right one, in Korean, in English, or both. The default set
+ * carries both.
  *
  * @param korean  the reason in Korean, or null
  * @param english the reason in English, or null

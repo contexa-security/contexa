@@ -35,8 +35,8 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** docs/agent/bridge-v2-B5-2-B5-3-설계안.md 2, ContexaUsers.delete: the request path lets go of a deleted user's copy. */
-@DisplayName("bridge v2 사용자 삭제: 요청 경로가 기억한 사본을 아이디 규칙대로 비운다")
+/** ContexaUsers.delete: the request path lets go of a deleted user's copy. */
+@DisplayName("Deleting a user: the request path forgets the copy it kept, by the user id rule")
 class BridgeRuntimeSupportForgetTest {
 
     private static final BridgeUserMirrorSyncResult KIM_COPY =
@@ -51,7 +51,7 @@ class BridgeRuntimeSupportForgetTest {
     }
 
     @Test
-    @DisplayName("아이디 규칙이 같은 사람으로 보는 철자로 지워도 그 사람의 기억이 비고, 다른 사람의 기억은 남는다")
+    @DisplayName("Deleting under any spelling the user id rule takes for the same person forgets that person, and another person's copy stays kept")
     void theDeletedUsersCopyIsForgottenUnderAnySpellingOfTheRule() {
         when(sync.sync(any(), any(), any(), anyBoolean())).thenReturn(KIM_COPY);
         support.setUserKey(id -> id.toLowerCase(Locale.ROOT));
@@ -66,7 +66,7 @@ class BridgeRuntimeSupportForgetTest {
     }
 
     @Test
-    @DisplayName("빈 아이디로는 아무 기억도 지우지 않는다")
+    @DisplayName("A blank user id forgets nothing")
     void aBlankUserIdForgetsNothing() {
         when(sync.sync(any(), any(), any(), anyBoolean())).thenReturn(KIM_COPY);
         support.synchronizeUser(null, stamp("kim01"), null, request(), true);

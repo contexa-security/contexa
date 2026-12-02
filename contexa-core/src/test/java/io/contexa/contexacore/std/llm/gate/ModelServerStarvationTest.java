@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * O-1 reproduced with a fake server that loads one model at a time and runs two requests at once, the way a local
+ * A fake server that loads one model at a time and runs two requests at once, the way a local
  * Ollama with one GPU does: requests of the loaded model are handed to it as they come, and a request for another
  * model waits, with everything behind it, until every request handed to the loaded model is done. A burst of decisions
  * then starves the embedding of a vector store write past its time limit; through the gate it is not.

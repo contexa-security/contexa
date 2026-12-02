@@ -49,7 +49,7 @@ public class AdminOverrideService {
     private final DecisionFeedbackForwardingService decisionFeedbackForwardingService;
     private final ThreatOutcomeForwardingService threatOutcomeForwardingService;
     private final BlockingSignalBroadcaster blockingSignalBroadcaster;
-    /** Console design 7.3: records an administrator's release or keeping of a block; null records none. */
+    /** Records an administrator's release or keeping of a block; null records none. */
     private ZeroTrustDecisionOutcomes decisionOutcomes;
 
     public void setDecisionOutcomes(ZeroTrustDecisionOutcomes decisionOutcomes) {
@@ -138,7 +138,7 @@ public class AdminOverrideService {
     }
 
     /**
-     * Console design 7.3: the administrator released the block (the clearest sign the decision was wrong) or kept it.
+     * The administrator released the block (the clearest sign the decision was wrong) or kept it.
      * A BLOCK overridden to BLOCK is kept; any other response releases it.
      */
     private void recordOutcome(AdminOverride override, SecurityEvent originalEvent) {
@@ -194,17 +194,17 @@ public class AdminOverrideService {
                     .analysisTime(System.currentTimeMillis())
                     .build();
 
-            // docs/agent A3-4: what an administrator released is verified, so its values never expire.
+            // What an administrator released is verified, so its values never expire.
             if (event != null && (event.getMetadata() == null
                     || event.getMetadata().get(VerificationLearningService.VERIFIED_BY) == null)) {
                 event.addMetadata(VerificationLearningService.VERIFIED_BY,
                         VerificationLearningService.Verification.ADMIN_RELEASE.name());
             }
-            // BR-C6: the record of what an administrator released says so, whatever verified the request before.
+            // The record of what an administrator released says so, whatever verified the request before.
             if (event != null) {
                 event.addMetadata(VectorDocumentMetadata.LEARNED_BY, LearnedBy.ADMIN_RELEASE.name());
             }
-            // The baseline learning takes the user's update lock itself (W5-8). The lock is not re-entrant, so the
+            // The baseline learning takes the user's update lock itself. The lock is not re-entrant, so the
             // approval does not hold it around the learning.
             securityLearningService.learnAndStore(userId, adminApprovedDecision, event);
 

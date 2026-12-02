@@ -14,7 +14,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** PV-23: an invalidation published by the service names the release's template key and contract version. */
+/** An invalidation published by the service names the release's template key and contract version. */
 class JdbcPromptGovernanceRuntimeCacheInvalidationServiceTest {
 
     private static final String PROMPT_KEY = "cortex.security-decision";

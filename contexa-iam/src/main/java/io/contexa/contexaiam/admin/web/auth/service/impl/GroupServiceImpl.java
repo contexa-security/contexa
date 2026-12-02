@@ -54,7 +54,7 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
     private final RoleHierarchyRepository roleHierarchyRepository;
     private final MessageSource messageSource;
     private final LastAdministratorGuard lastAdministratorGuard;
-    /** K75: a change of a group is audited; without the facade nothing is recorded. */
+    /** A change of a group is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
     /** The lengths of the columns of a group. */
@@ -65,7 +65,7 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
     }
 
-    /** K75: records the changes of the groups. */
+    /** Records the changes of the groups. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }

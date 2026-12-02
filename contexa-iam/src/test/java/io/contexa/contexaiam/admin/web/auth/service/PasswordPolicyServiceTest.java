@@ -136,7 +136,7 @@ class PasswordPolicyServiceTest {
             verify(repository).save(existing);
         }
 
-        /** IAM-D23: a policy no password can meet, or one that holds no one, is refused and nothing is kept. */
+        /** A policy no password can meet, or one that holds no one, is refused and nothing is kept. */
         @Test
         @DisplayName("refuses a maximum length below the minimum, and every value outside what it may take")
         void refusesAPolicyNoOneCanMeet() {

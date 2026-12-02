@@ -73,7 +73,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
- * The measurements of the prompt quality (quality plan 3.3): a prompt version, under the model setting of the server,
+ * The measurements of the prompt quality: a prompt version, under the model setting of the server,
  * on a published case set, each case run a number of times. Every answer is the replay of the case's input built in
  * memory in the sealed form, with its baselines and its context format, through the engine's pipeline; after a first
  * answer of ESCALATE the second pass is asked with the server's second-layer model, and the closing rules give the
@@ -87,7 +87,7 @@ import java.util.stream.Stream;
  * the database, so the server running the measurement stops at its next answer.</p>
  *
  * <p>An answer kept for the same case content, version, model setting and run is used again, not measured again,
- * unless the measurement is taken anew (quality P32): then every answer is asked of the model, so that two such
+ * unless the measurement is taken anew: then every answer is asked of the model, so that two such
  * measurements of one version give the noise the quality gate reads, and the schedule finds a version that came out
  * worse under the same settings. A model server too busy to answer is asked again; an answer that still did not come,
  * or a replay that could not read its case, is kept as a failure of the measurement, which the scoring leaves out as
@@ -187,7 +187,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     /**
      * Replays a case built in the sealed form with a version: the sealed decision replay of a decision given in
      * memory, with the baselines given and the second pass asked with the server's second-layer model after an
-     * ESCALATE. Quality plan 3.2: the version is the one of the measurement's scope, and the prompt is drawn in the
+     * ESCALATE. The version is the one of the measurement's scope, and the prompt is drawn in the
      * time zone the case fixes, so the same case is the same input on every server.
      */
     @FunctionalInterface
@@ -217,7 +217,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
      * A measurement as its row keeps it, with how many answers it has and why Contexa started it by itself (null for
      * one an administrator started).
      *
-     * @param anew whether it was taken anew, with no kept answer used again (quality P32): its answers are its own
+     * @param anew whether it was taken anew, with no kept answer used again: its answers are its own
      */
     public record Measure(long id, String scope, String prompt, int versionNumber, String versionContentHash,
                           long caseSetId, String caseSetVersion, int repeats, boolean anew, String settingsHash,
@@ -312,7 +312,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * Quality plan 3.5: what follows a measurement once it is done, on the server that ran it, such as putting its
+     * What follows a measurement once it is done, on the server that ran it, such as putting its
      * wrong answers down to their causes, or the evaluation ledger pointed at it. Each listener added is told, in the
      * order added; the failure of one is logged, leaves the measurement done and does not keep the others from it.
      */
@@ -323,20 +323,20 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * Quality plan 3.4: the hash of the server settings that change an answer, as this server runs now; a measurement
+     * The hash of the server settings that change an answer, as this server runs now; a measurement
      * taken under another hash is stale here.
      */
     public String settingsHash() {
         return QualityModelSetting.hash(Map.copyOf(modelSettings.get()));
     }
 
-    /** Quality plan 3.6: the server settings that change an answer, as this server runs now. */
+    /** The server settings that change an answer, as this server runs now. */
     public Map<String, String> settingsNow() {
         return Map.copyOf(modelSettings.get());
     }
 
     /**
-     * Quality plan 3.6: the server settings a measurement started with, as it keeps them; empty when it keeps none
+     * The server settings a measurement started with, as it keeps them; empty when it keeps none
      * that can be read.
      */
     public Map<String, String> settingsOf(long id) {
@@ -357,7 +357,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * Quality plan 3.4: the models this server is set to ask now, of the first layer and then the second, each once;
+     * The models this server is set to ask now, of the first layer and then the second, each once;
      * the confirmation of a version names the model setting by them.
      */
     public List<String> models() {
@@ -394,7 +394,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
 
     /**
      * What measuring the version would take, as {@link #estimate(String, String, int, Long, Integer)} tells it; taken
-     * anew (quality P32), no kept answer is used again, so every answer is a replay.
+     * anew, no kept answer is used again, so every answer is a replay.
      */
     public Estimate estimate(String scope, String prompt, int version, @Nullable Long caseSetId,
                              @Nullable Integer repeats, boolean anew) {
@@ -458,7 +458,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
 
     /**
      * Starts measuring the version as {@link #start(String, String, int, Long, Integer, String)} does; taken anew
-     * (quality P32), it uses no kept answer and asks the model for every one, and is marked so: the quality gate takes
+     * it uses no kept answer and asks the model for every one, and is marked so: the quality gate takes
      * the noise from two measurements of one version whose answers are their own.
      *
      * @param anew whether to measure anew, with no kept answer used again
@@ -470,7 +470,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
 
     /**
      * Starts measuring the version as {@link #start(String, String, int, Long, Integer, String)} does, keeping why
-     * Contexa started it by itself (quality plan 3.4, 3.6: outside the gate, the baseline, the schedule, a changed
+     * Contexa started it by itself (outside the gate, the baseline, the schedule, a changed
      * model setting).
      *
      * @param startReason why Contexa starts it, or null for an administrator's measurement
@@ -481,7 +481,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * Starts measuring the version, anew or not (quality P32), keeping why Contexa started it by itself; the one body
+     * Starts measuring the version, anew or not, keeping why Contexa started it by itself; the one body
      * the other ways to start go through.
      *
      * @param anew        whether to measure anew, with no kept answer used again
@@ -541,14 +541,14 @@ public class PromptQualityMeasurements implements AutoCloseable {
                 Math.max(1, limit));
     }
 
-    /** Quality plan 3.7: the measurements of the prompt in the scope that finished in the period, the newest first. */
+    /** The measurements of the prompt in the scope that finished in the period, the newest first. */
     public List<Measure> finished(String scope, String prompt, Instant from, Instant to, int limit) {
         return jdbc.get().query(MEASURE_SQL + " where m.registry_scope = ? and m.prompt_key = ? and m.finished_at >= ?"
                 + " and m.finished_at < ? order by m.finished_at desc, m.id desc limit ?", MEASURE_ROW, scopeOf(scope),
                 prompt, Timestamp.from(from), Timestamp.from(to), Math.max(1, limit));
     }
 
-    /** Quality plan 3.8: how many measurements the prompt has in the scope, of every version and state. */
+    /** How many measurements the prompt has in the scope, of every version and state. */
     public long count(String scope, String prompt) {
         Long count = jdbc.get().queryForObject("select count(*) from ctxa_prompt_version_measure where registry_scope = ?"
                 + " and prompt_key = ?", Long.class, scopeOf(scope), prompt);
@@ -556,7 +556,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * Quality plan 3.8: the measurements of the prompt in the scope, of every version and state, newest first, a page
+     * The measurements of the prompt in the scope, of every version and state, newest first, a page
      * of them for the list of the screen.
      */
     public List<Measure> list(String scope, String prompt, int offset, int limit) {
@@ -565,7 +565,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
                 Math.max(0, offset), Math.max(1, limit));
     }
 
-    /** Quality plan 3.8: the settings of this server that change an answer, by their stable names, as it runs now. */
+    /** The settings of this server that change an answer, by their stable names, as it runs now. */
     public Map<String, String> modelSettings() {
         return Map.copyOf(modelSettings.get());
     }
@@ -579,7 +579,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
                              boolean measurementFailed, @Nullable String citationFindings) {
     }
 
-    /** Quality plan 3.8: the answers to the case in the measurement, run by run. */
+    /** The answers to the case in the measurement, run by run. */
     public List<CaseAnswer> caseAnswers(long measureId, String caseKey) {
         return jdbc.get().query("select run_number, first_action, final_action, measurement_failed, citation_findings"
                 + " from ctxa_prompt_version_measure_answer where measure_id = ? and case_key = ? order by run_number",
@@ -592,7 +592,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     }
 
     /**
-     * Quality plan 3.2, 3.8: the latest measurements of the prompt in the scope that answered the case, newest first,
+     * The latest measurements of the prompt in the scope that answered the case, newest first,
      * each with its answers to the case, for the history of the case and what a change of its answer did.
      */
     public List<CaseHistory> caseHistory(String scope, String prompt, String caseKey, int limit) {
@@ -767,6 +767,11 @@ public class PromptQualityMeasurements implements AutoCloseable {
                 slots.acquire();
                 if (stop.any() || closed.get()) {
                     slots.release();
+                    break;
+                }
+                if (settings.callLimit() > 0 && calls.get() >= settings.callLimit()) {
+                    slots.release();
+                    stop.halt();
                     break;
                 }
                 running.add(workers.submit(() -> {
@@ -991,7 +996,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     // ----- reading a replay -----
 
     /**
-     * Quality plan 3.3, 3.10: the action a replay ends in under the closing rules: the first answer's action, or after
+     * The action a replay ends in under the closing rules: the first answer's action, or after
      * an ESCALATE the second pass asked with the server's second-layer model; null when the replay gave no usable
      * answer or the second pass after an ESCALATE gave none. The measurements and the trials compute it alike.
      */

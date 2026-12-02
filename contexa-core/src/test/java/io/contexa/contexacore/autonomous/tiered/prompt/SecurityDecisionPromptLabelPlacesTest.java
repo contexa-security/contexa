@@ -33,9 +33,9 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-14: the mapping table of the v19 labels to their v20 places, which the runtime governance rules, the rule
+ * The mapping table of the v19 labels to their v20 places, which the runtime governance rules and the rule
  * applier and the prompt quality fault injector move by, is the inventory (prompt-dictionary/v19-inventory-places.json,
- * inventory section 1) plus the two label aliases the applier accepted.
+ * label aliases the applier accepted.
  */
 class SecurityDecisionPromptLabelPlacesTest {
 

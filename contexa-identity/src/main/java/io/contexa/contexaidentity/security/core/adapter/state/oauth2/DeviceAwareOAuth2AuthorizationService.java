@@ -53,7 +53,7 @@ public class DeviceAwareOAuth2AuthorizationService implements OAuth2Authorizatio
     private final JdbcTemplate jdbcTemplate;
     private final AuthContextProperties properties;
     private final TransactionTemplate transactionTemplate;
-    /** Reads an authorization on one connection (RL-15); null where no transaction manager was given. */
+    /** Reads an authorization on one connection; null where no transaction manager was given. */
     private final TransactionTemplate readTransactions;
 
     public DeviceAwareOAuth2AuthorizationService(
@@ -89,7 +89,7 @@ public class DeviceAwareOAuth2AuthorizationService implements OAuth2Authorizatio
     }
 
     /**
-     * docs/agent RL-15. The delegate maps the row of an authorization while its query still holds the connection, and the
+     * The delegate maps the row of an authorization while its query still holds the connection, and the
      * row mapper looks the registered client up with a second query. Outside a transaction that is a second connection:
      * when as many callers as the pool has connections read at once, each holds one and waits for another, and the pool
      * of the engine stands still until the connection timeout ends the waits. Inside a transaction both queries use the
@@ -176,7 +176,7 @@ public class DeviceAwareOAuth2AuthorizationService implements OAuth2Authorizatio
     }
 
     /**
-     * docs/agent A5-3: the principal's authorizations through the client whose access or refresh token still works,
+     * The principal's authorizations through the client whose access or refresh token still works,
      * with a refresh token or without one (client credentials and token exchange issue none), so that the tokens an
      * agent's client holds can be revoked. {@link #findActiveByPrincipalName} keeps answering the sign-ins only.
      *

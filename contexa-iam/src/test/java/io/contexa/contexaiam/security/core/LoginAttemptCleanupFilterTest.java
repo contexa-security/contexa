@@ -32,7 +32,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** PR-69: what the cleanup leaves behind stops the next failure of the same name on that worker thread from counting. */
+/** What the cleanup leaves behind stops the next failure of the same name on that worker thread from counting. */
 class LoginAttemptCleanupFilterTest {
 
     private final LoginAttemptCleanupFilter filter = new LoginAttemptCleanupFilter();

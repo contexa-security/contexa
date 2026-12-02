@@ -8,6 +8,7 @@ package io.contexa.contexaidentity.security.filter;
 
 import io.contexa.contexacommon.domain.UserDto;
 import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AccountExpiredException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -35,8 +36,9 @@ import static org.mockito.Mockito.when;
 
 class RestAuthenticationProviderTest {
 
-    /** PR-69: the right password from a blocked address signed in; the block is read before the credentials are. */
+    /** The right password from a blocked address signed in; the block is read before the credentials are. */
     @Test
+    @DisplayName("A blocked address is refused without reading the credentials")
     void aBlockedAddressIsRefusedWithoutReadingTheCredentials() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -53,6 +55,7 @@ class RestAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("Rejects an expired account")
     void rejectsExpiredAccount() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -71,6 +74,7 @@ class RestAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("Rejects an account for external authentication only")
     void rejectsExternalAuthenticationOnlyAccount() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -94,6 +98,7 @@ class RestAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("An unknown user and a wrong password fail alike")
     void anUnknownUserAndAWrongPasswordFailAlike() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -115,6 +120,7 @@ class RestAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("An unknown user costs the password check a wrong password costs")
     void anUnknownUserCostsThePasswordCheckAWrongPasswordCosts() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -132,6 +138,7 @@ class RestAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("A refused account costs the password check a wrong password costs")
     void aRefusedAccountCostsThePasswordCheckAWrongPasswordCosts() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -153,6 +160,7 @@ class RestAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("The right password of an active account signs in")
     void theRightPasswordOfAnActiveAccountSignsIn() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);

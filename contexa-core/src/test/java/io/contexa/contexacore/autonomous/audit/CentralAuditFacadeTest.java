@@ -66,7 +66,7 @@ class CentralAuditFacadeTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-6: decision records are signed and linked in the order they are saved; others are not")
+    @DisplayName("Decision records are signed and linked in the order they are saved; others are not")
     void decisionRecordsAreSignedAndLinked() {
         EvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", Base64.getEncoder()
                 .encodeToString("k1-0123456789abcdef0123456789abcd".getBytes())), null);

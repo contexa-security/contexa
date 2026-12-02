@@ -108,9 +108,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * PR-80: an MFA flow on real Redis, with the distributed service, its Kryo persist, its Redisson lock and the real
+ * An MFA flow on real Redis, with the distributed service, its Kryo persist, its Redisson lock and the real
  * actions and guards, one read of Redis per request as the filters read it. Nothing here keeps a flow between requests
  * except Redis.
  */
@@ -201,6 +202,7 @@ class MfaFlowOnRedisTest {
 
     @ParameterizedTest
     @MethodSource("signIns")
+    @DisplayName("A challenged user answers the challenge through Redis")
     void aChallengedUserAnswersTheChallengeThroughRedis(Authentication signIn) {
         String flow = startedChallenge(signIn);
 
@@ -241,6 +243,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("The attempts of a challenge are counted across requests until it ends")
     void theAttemptsOfAChallengeAreCountedAcrossRequestsUntilItEnds() {
         String flow = startedChallenge(OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES));
         FactorContext selecting = loaded(flow);
@@ -270,6 +273,7 @@ class MfaFlowOnRedisTest {
      * another version). The stored flow may have ended; the copy must not take its place.
      */
     @Test
+    @DisplayName("A flow that cannot be read is not replaced by the copy a request holds")
     void aFlowThatCannotBeReadIsNotReplacedByTheCopyARequestHolds() {
         String flow = newFlowId();
         store(flow, MfaState.MFA_RETRY_LIMIT_EXCEEDED, UNREADABLE);
@@ -284,6 +288,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("The filters see a flow that cannot be read as no flow and a refused event")
     void theFiltersSeeAFlowThatCannotBeReadAsNoFlowAndARefusedEvent() {
         String flow = newFlowId();
         store(flow, MfaState.FACTOR_VERIFICATION_PENDING, UNREADABLE);
@@ -295,6 +300,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("Saving over a flow that cannot be read is refused")
     void savingOverAFlowThatCannotBeReadIsRefused() {
         String flow = newFlowId();
         store(flow, MfaState.MFA_RETRY_LIMIT_EXCEEDED, UNREADABLE);
@@ -312,6 +318,7 @@ class MfaFlowOnRedisTest {
      * must still find the flow.
      */
     @Test
+    @DisplayName("A read beside a write finds the flow")
     void aReadBesideAWriteFindsTheFlow() throws Exception {
         String flow = startedChallenge(OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES));
         long end = System.currentTimeMillis() + 3_000;
@@ -340,6 +347,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("A flow that is gone gives a request nothing to continue")
     void aFlowThatIsGoneGivesARequestNothingToContinue() {
         String flow = newFlowId();
         FactorContext copy = copyHeldByARequest(flow);
@@ -352,6 +360,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("A flow that never existed reads as no flow")
     void aFlowThatNeverExistedReadsAsNoFlow() {
         assertThat(integrator.loadFactorContext(newFlowId())).isNull();
     }

@@ -24,7 +24,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 
 /**
- * Ends the MFA flow of the session that logs out (PR-89). A flow kept in a shared store outlives the HTTP session
+ * Ends the MFA flow of the session that logs out. A flow kept in a shared store outlives the HTTP session
  * unless it is ended here, and whoever held its cookie could finish a sign-in the user had left. The HTTP session
  * cleanup listener does the same when a session ends without a logout. Runs first: the request still names the flow.
  */

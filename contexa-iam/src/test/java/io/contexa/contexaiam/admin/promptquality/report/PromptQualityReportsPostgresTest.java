@@ -98,9 +98,10 @@ import java.util.zip.ZipInputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.7, 3.2 on a database with the schema of a new installation: the quality report holds what its sources
+ * On a database with the schema of a new installation: the quality report holds what its sources
  * hold, section by section; a part without data says none and why instead of zero; the scope and the period bound
  * what it reads; and no value a case, a decision or an administrator's text holds of a person comes out as it is.
  */
@@ -195,6 +196,7 @@ class PromptQualityReportsPostgresTest {
      * rollbacks of the period in the scope.
      */
     @Test
+    @DisplayName("Every section holds what its source holds")
     void everySectionHoldsWhatItsSourceHolds() throws Exception {
         PromptQualityMeasurements runner = measurements();
         Fixture fixture = everything();
@@ -355,6 +357,7 @@ class PromptQualityReportsPostgresTest {
 
     /** No value of a person comes out as it is: not in the JSON, not in either readable file. */
     @Test
+    @DisplayName("No value of a person leaves the prompt")
     void noValueOfAPersonLeavesThePrompt() throws Exception {
         PromptQualityMeasurements runner = measurements();
         everything();
@@ -383,6 +386,7 @@ class PromptQualityReportsPostgresTest {
 
     /** The scope bounds the versions, the cases and the history; its tenant bounds the decisions. */
     @Test
+    @DisplayName("The scope and its tenant bound what is read")
     void theScopeAndItsTenantBoundWhatIsRead() throws Exception {
         PromptQualityMeasurements runner = measurements();
         everything();
@@ -406,6 +410,7 @@ class PromptQualityReportsPostgresTest {
 
     /** The period bounds what happened; the version in use and its latest measurement are those of now. */
     @Test
+    @DisplayName("The period bounds what happened")
     void thePeriodBoundsWhatHappened() throws Exception {
         PromptQualityMeasurements runner = measurements();
         Fixture fixture = everything();
@@ -437,6 +442,7 @@ class PromptQualityReportsPostgresTest {
      * no reversals; and a rate without a denominator has no value. Without a runner nothing can be measured.
      */
     @Test
+    @DisplayName("Without data every part says none and why")
     void withoutDataEveryPartSaysNoneAndWhy() throws Exception {
         PromptQualityMeasurements runner = measurements();
 
@@ -482,6 +488,7 @@ class PromptQualityReportsPostgresTest {
      * the gate is named, as the paired comparisons list them all.
      */
     @Test
+    @DisplayName("The texts of the report are in both bundles")
     void theTextsOfTheReportAreInBothBundles() throws IOException {
         Set<String> english = reportKeys("contexa/i18n/messages.properties");
         Set<String> korean = reportKeys("contexa/i18n/messages_ko.properties");

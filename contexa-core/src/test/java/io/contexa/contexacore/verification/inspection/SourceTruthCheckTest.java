@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.Fricti
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.OnCallRecord;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFacts;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * W6-7 (P6-CHANGE-5), plan 2.1 of the prompt quality redesign: the facts the sealed decision collected are compared with
+ * The facts the sealed decision collected are compared with
  * the host's own records of them, not the prompt's lines; without a host source the check says the facts are not
  * compared.
  */
@@ -42,6 +43,7 @@ class SourceTruthCheckTest {
     private static final Instant AT = Instant.parse("2026-09-30T05:30:00Z");
 
     @Test
+    @DisplayName("Without a host source the facts are not compared")
     void withoutAHostSourceTheFactsAreNotCompared() {
         PromptInspectionTally tally = tally(collected());
 
@@ -52,6 +54,7 @@ class SourceTruthCheckTest {
     }
 
     @Test
+    @DisplayName("A collected value holding the source piece matches and another value is a mismatch")
     void aCollectedValueHoldingTheSourcePieceMatchesAndAnotherValueIsAMismatch() {
         PromptInspectionTally tally = tally(collected());
         PromptFactSourceVerifier verifier = subject -> List.of(
@@ -73,6 +76,7 @@ class SourceTruthCheckTest {
 
     /** The prompt's lines are not read: a line that says otherwise than what was collected changes nothing here. */
     @Test
+    @DisplayName("The prompts lines are not read")
     void thePromptsLinesAreNotRead() {
         PromptInspectionTally tally = tally(collected(), """
                 === DECISION FACTS ===
@@ -89,6 +93,7 @@ class SourceTruthCheckTest {
     }
 
     @Test
+    @DisplayName("A fact the source keeps and the decision did not collect is a mismatch")
     void aFactTheSourceKeepsAndTheDecisionDidNotCollectIsAMismatch() {
         CanonicalSecurityContext context = collected();
         context.getFrictionProfile().setOnCall(null);
@@ -104,6 +109,7 @@ class SourceTruthCheckTest {
     }
 
     @Test
+    @DisplayName("A fact the sealed decision facts name unknown is its missing notation")
     void aFactTheSealedDecisionFactsNameUnknownIsItsMissingNotation() {
         CanonicalSecurityContext context = collected();
         context.getFrictionProfile().setOnCall(null);
@@ -120,6 +126,7 @@ class SourceTruthCheckTest {
 
     /** A line the sealed context keeps no structured value of cannot be compared, and says so. */
     @Test
+    @DisplayName("A fact of a line without a structured value is not compared")
     void aFactOfALineWithoutAStructuredValueIsNotCompared() {
         PromptInspectionTally tally = tally(collected());
         PromptFactSourceVerifier verifier = subject -> List.of(
@@ -136,6 +143,7 @@ class SourceTruthCheckTest {
     }
 
     @Test
+    @DisplayName("Without the sealed context the facts are not compared")
     void withoutTheSealedContextTheFactsAreNotCompared() {
         PromptInspectionTally tally = tally(null);
         PromptFactSourceVerifier verifier = subject -> List.of(
@@ -149,6 +157,7 @@ class SourceTruthCheckTest {
     }
 
     @Test
+    @DisplayName("A source that cannot be read now inspects the package again later")
     void aSourceThatCannotBeReadNowInspectsThePackageAgainLater() {
         PromptInspectionTally tally = tally(collected());
         PromptFactSourceVerifier verifier = subject -> {
@@ -160,10 +169,11 @@ class SourceTruthCheckTest {
     }
 
     /**
-     * N-SRC-2: a host that does not keep the records of the sealed decision (the run rows the showcase removes when the
+     * A host that does not keep the records of the sealed decision (for example run rows a host removes when the
      * run ends) has the facts counted once as not compared, where it looked; it is not a source without facts.
      */
     @Test
+    @DisplayName("A host that does not keep the decisions records counts the facts as not compared")
     void aHostThatDoesNotKeepTheDecisionsRecordsCountsTheFactsAsNotCompared() {
         PromptInspectionTally tally = tally(collected());
         PromptFactSourceVerifier verifier = new PromptFactSourceVerifier() {
@@ -189,8 +199,9 @@ class SourceTruthCheckTest {
         });
     }
 
-    /** N-SRC-2: a host that keeps the records but no fact of them leaves nothing to compare, and nothing is counted. */
+    /** A host that keeps the records but no fact of them leaves nothing to compare, and nothing is counted. */
     @Test
+    @DisplayName("A host that keeps no fact of the decision leaves nothing to compare")
     void aHostThatKeepsNoFactOfTheDecisionLeavesNothingToCompare() {
         PromptInspectionTally tally = tally(collected());
 

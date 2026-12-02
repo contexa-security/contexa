@@ -23,7 +23,7 @@ import java.time.Instant;
 import java.util.function.Consumer;
 
 /**
- * The stores Contexa's requests read, and the record of what passed while they could not decide (Q-7). A store outage is
+ * The stores Contexa's requests read, and the record of what passed while they could not decide. A store outage is
  * no reason to stop the application: its protected calls go on as the operating mode specifies, and nothing decided them.
  * Without Redis or the database nothing can write that down at the moment it happens, so the calls are counted here and
  * the count is reported at ERROR at once and once a minute, and written to the audit log when the database takes it.

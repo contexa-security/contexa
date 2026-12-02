@@ -43,7 +43,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-2 (decision D6): the functions of the measured v1.0 variants are versions of v1.0, so the variant bundles went
+ * The functions of the measured v1.0 variants are versions of v1.0, so the variant bundles went
  * without a function lost. A version that includes the prepared decision rules states the conclusion lines the fallback
  * variants stated, word for word, every rule they stated, and replaces an answer that still breaks one (their fallback,
  * V1RetryFallbackTest); the record variant is the product version; a version without the similar case reading runs no

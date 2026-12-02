@@ -24,6 +24,7 @@ import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumen
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionInUse;
 import io.contexa.contexacore.std.llm.gate.ModelServerGates;
 import io.contexa.contexacore.std.rag.QueryTransformPrompt;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -48,7 +49,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 6-7: the three query rewrites of the RAG searches draw from their product documents the very prompts the code
+ * The three query rewrites of the RAG searches draw from their product documents the very prompts the code
  * drew before the move, letter for letter, and draw the version an organization made once the resolver chooses it.
  */
 class QueryTransformPromptVersionTest {
@@ -57,6 +58,7 @@ class QueryTransformPromptVersionTest {
     private final CoreRAGAutoConfiguration configuration = new CoreRAGAutoConfiguration(new ContexaRagProperties());
 
     @Test
+    @DisplayName("Every query rewrite draws the golden prompt from its product document")
     void everyQueryRewriteDrawsTheGoldenPromptFromItsProductDocument() throws IOException {
         for (QueryTransformPrompt prompt : QueryTransformPrompt.ALL) {
             assertThat(drawn(prompt, PromptVersionInUse.productOnly())).as(prompt.prompt()).isEqualTo(golden(prompt));
@@ -64,6 +66,7 @@ class QueryTransformPromptVersionTest {
     }
 
     @Test
+    @DisplayName("Every query rewrite draws the chosen version")
     void everyQueryRewriteDrawsTheChosenVersion() {
         for (QueryTransformPrompt prompt : QueryTransformPrompt.ALL) {
             AssembledPrompt two = new PromptAssembler().apply(prompt.product(), new PromptVersionDocumentReader().read(

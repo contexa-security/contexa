@@ -54,7 +54,7 @@ public class DelegatedExecutionPolicyContextAdapter {
                     null,
                     null);
         }
-        // An agent acting on its own (A1-3) is an agent subject as a delegated one is.
+        // An agent acting on its own is an agent subject as a delegated one is.
         boolean agentExecution = context.delegatedExecution()
                 || DelegatedExecutionContext.EXECUTION_MODE_AUTONOMOUS_AGENT.equals(context.executionMode());
         String subjectType = context.serviceClientPrincipal()

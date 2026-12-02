@@ -91,7 +91,7 @@ class ColdPathEventProcessorTest {
         verify(expertStrategy, never()).evaluate(any(SecurityEvent.class));
     }
 
-    /** W4-3: the reason codes of the deciding layer reach the processing result (Layer1 decides, then Layer2). */
+    /** The reason codes of the deciding layer reach the processing result (Layer1 decides, then Layer2). */
     @Test
     void theDecidingLayersReasonCodesReachTheResult() {
         SecurityEvent event = SecurityEvent.builder().userId("user-w43").sourceIp("10.0.0.9").build();
@@ -323,7 +323,7 @@ class ColdPathEventProcessorTest {
     }
 
     /**
-     * R4-L3: the former verification markers (a probe path, an OFFICIAL_VERIFICATION scenario, the verification
+     * The former verification markers (a probe path, an OFFICIAL_VERIFICATION scenario, the verification
      * boundary mode) are event text like any other, so such runs get the escalate overload protection too.
      */
     @Test

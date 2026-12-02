@@ -17,13 +17,14 @@ package io.contexa.contexacore.autonomous.context.support;
 
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** RL-6: what an agent exported in its session, counted in one place for the prompt's line and the delegation's limits. */
+/** What an agent exported in its session, counted in one place for the prompt's line and the delegation's limits. */
 class SessionExportsTest {
 
     private static SessionDecisionRecord record(String action, String outcome, Integer items) {
@@ -31,6 +32,7 @@ class SessionExportsTest {
     }
 
     @Test
+    @DisplayName("Only the exports that ran are counted by their items")
     void onlyTheExportsThatRanAreCountedByTheirItems() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .sessionNarrativeProfile(CanonicalSecurityContext.SessionNarrativeProfile.builder()
@@ -52,6 +54,7 @@ class SessionExportsTest {
     }
 
     @Test
+    @DisplayName("A context without a session exported nothing")
     void aContextWithoutASessionExportedNothing() {
         assertThat(SessionExports.exportedItems(null)).isZero();
         assertThat(SessionExports.exportedItems(CanonicalSecurityContext.builder().build())).isZero();

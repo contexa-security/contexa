@@ -68,7 +68,7 @@ public class CustomMethodSecurityExpressionRoot extends AbstractAISecurityExpres
     @Override
     protected ZeroTrustAction getCurrentAction() {
         String userId = extractUserId();
-        // docs/agent A5-1: an agent acting for the user is judged by its own decision. The decision the context load
+        // An agent acting for the user is judged by its own decision. The decision the context load
         // left on the request is the user's when a session loaded it before the bridge stamped the agent.
         ZeroTrustSubject subject = userId != null ? decisionSubject(userId) : null;
         boolean delegatedAgent = subject != null && subject.delegatedAgent();

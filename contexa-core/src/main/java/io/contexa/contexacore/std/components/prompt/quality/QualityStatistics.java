@@ -20,7 +20,7 @@ import java.math.BigInteger;
 import java.math.MathContext;
 
 /**
- * The statistics of the quality measurement (plan 3.3). Everything is a closed form or an exact count, so the same
+ * The statistics of the quality measurement. Everything is a closed form or an exact count, so the same
  * input always gives the same number.
  */
 public final class QualityStatistics {

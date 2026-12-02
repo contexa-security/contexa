@@ -35,6 +35,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 class SealedEvidenceAdvisorsTest {
 
@@ -52,6 +53,7 @@ class SealedEvidenceAdvisorsTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("each advisor observes its own class only")
     void eachAdvisorObservesItsOwnClassOnly() {
         PointcutAdvisor prompt = (PointcutAdvisor) SealedEvidenceAdvisors.promptCapture(
                 beansWith(SealedEvidencePromptCaptureAspect.class), mock(ObjectProvider.class));
@@ -69,6 +71,7 @@ class SealedEvidenceAdvisorsTest {
     /** Without the capture nothing was proxied before, and nothing is now. */
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("without the capture nothing is proxied")
     void withoutTheCaptureNothingIsProxied() {
         PointcutAdvisor advisor = (PointcutAdvisor) SealedEvidenceAdvisors.layer2Completion(
                 new DefaultListableBeanFactory(), mock(ObjectProvider.class));
@@ -77,6 +80,7 @@ class SealedEvidenceAdvisorsTest {
     }
 
     @Test
+    @DisplayName("the completion reaches the aspect with the event")
     void theCompletionReachesTheAspectWithTheEvent() throws Throwable {
         List<SecurityEvent> completed = new ArrayList<>();
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();

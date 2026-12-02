@@ -86,7 +86,7 @@ public class SecurityDecisionResponseProcessor implements DomainResponseProcesso
         List<SecurityDecisionOutputContract.Citation> reasonCodes =
                 lite.getReasonCodes() == null ? List.of() : List.copyOf(lite.getReasonCodes());
         normalized.setReasonCodes(reasonCodes);
-        // W4-2: a response with reason codes keeps its reason within the limit of the output contract, which holds its
+        // A response with reason codes keeps its reason within the limit of the output contract, which holds its
         // sentence of 40 words and which the provider schema cannot carry.
         int reasoningLimit = reasonCodes.isEmpty()
                 ? MAX_REASONING_CHARS

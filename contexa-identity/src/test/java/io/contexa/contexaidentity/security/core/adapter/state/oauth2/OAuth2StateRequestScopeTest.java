@@ -57,7 +57,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-10: an OAuth2 flow with the token request scope narrows its chain to token requests and its authentication
+ * An OAuth2 flow with the token request scope narrows its chain to token requests and its authentication
  * URLs; without the option the chain is left as it was.
  */
 @ExtendWith(MockitoExtension.class)

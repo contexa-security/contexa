@@ -32,7 +32,7 @@ import java.util.List;
 
 /**
  * Contexa's pages for the signed-in user of an application that signs its users in itself (mode SANDBOX, with either
- * ownership; ownership design S-3): the
+ * ownership): the
  * decision screens, the step-up, and an agent's delegations and confirmations. They answer the user the application
  * signed in, so an anonymous request gets 401 here instead of reaching them, whatever the application's own rules let
  * through. It runs after the application's chain and never changes its authentication.
@@ -62,7 +62,7 @@ public class SandboxUserPathGuard extends OncePerRequestFilter {
             ADMIN_SELF_SERVICE_PREFIXES.get(1) + "/*");
 
     /**
-     * The user is the one Contexa decides for (R-10): the application's signed-in user, else the user the bridge resolved
+     * The user is the one Contexa decides for: the application's signed-in user, else the user the bridge resolved
      * for Contexa alone. Such a user is not in the application's security context, so Contexa's own pages behind this
      * guard are given the request with that user as its principal; the security context stays as the application left it.
      */

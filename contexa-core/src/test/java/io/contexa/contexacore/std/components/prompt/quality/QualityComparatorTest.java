@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.3: the statistics and the paired comparison of two versions. The comparison is made root by root with an
+ * The statistics and the paired comparison of two versions. The comparison is made root by root with an
  * exact test, says one of four things, and calls "the same" whatever two measurements of one version differ by.
  */
 class QualityComparatorTest {
@@ -70,7 +70,7 @@ class QualityComparatorTest {
 
     @Test
     void theWilsonIntervalIsTheOneOfTheLocalMeasurement() {
-        // 13 of 45 and 0 of 15 as the local aggregation gave them; 0 of 15 and 0 of 300 are the numbers of plan 3.2.
+        // 13 of 45 and 0 of 15 as the local aggregation gave them; 0 of 300 is a larger sample with no event.
         assertThat(QualityStatistics.wilson(13.0 / 45, 45)[0]).isCloseTo(0.1773008248284927, EXACT);
         assertThat(QualityStatistics.wilson(13.0 / 45, 45)[1]).isCloseTo(0.43368540574761577, EXACT);
         assertThat(QualityStatistics.wilson(0, 15)[0]).isZero();

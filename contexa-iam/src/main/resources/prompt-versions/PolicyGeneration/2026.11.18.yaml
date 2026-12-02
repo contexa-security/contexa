@@ -1,5 +1,5 @@
-# The product prompt of the policy generation of Contexa release 2026.11.18 (plan 3.11). It is the release
-# 2026.11.17 with the sentence the data part draws when a request has no data (K53), where the earlier release
+# The product prompt of the policy generation of Contexa release 2026.11.18. It is the release
+# 2026.11.17 with the sentence the data part draws when a request has no data, where the earlier release
 # drew the word null.
 # Every sentence of the prompt is here; the code holds the values it fills in and the order of the data.
 # A part marked locked: true is a rule of Contexa an organization's version cannot change or delete.

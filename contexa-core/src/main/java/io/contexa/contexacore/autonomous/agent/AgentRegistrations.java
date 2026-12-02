@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * The rules of an agent registration's changes (A1-6), shared by every {@link AgentRegistry} so a database registry
+ * The rules of an agent registration's changes, shared by every {@link AgentRegistry} so a database registry
  * keeps the same facts as the in-memory one.
  */
 public final class AgentRegistrations {
@@ -87,7 +87,7 @@ public final class AgentRegistrations {
     }
 
     /**
-     * docs/agent A5-3: a security decision or an operator stopped the agent; a deregistered agent stays deregistered,
+     * A security decision or an operator stopped the agent; a deregistered agent stays deregistered,
      * since its identity provider removed it.
      */
     public static AgentRegistration suspended(AgentRegistration current, String reason) {
@@ -97,7 +97,7 @@ public final class AgentRegistrations {
         return withStatus(current, AgentStatus.SUSPENDED, reason);
     }
 
-    /** docs/agent A5-3: a suspension ended; any other status stays. */
+    /** A suspension ended; any other status stays. */
     public static AgentRegistration resumed(AgentRegistration current, String reason) {
         if (current.status() != AgentStatus.SUSPENDED) {
             return current;
@@ -126,12 +126,12 @@ public final class AgentRegistrations {
     }
 
     /**
-     * The agent's registration as a request in the tenant reads it: the tenant's own, else (CF-13) the single-tenant
+     * The agent's registration as a request in the tenant reads it: the tenant's own, else the single-tenant
      * registration a token or account naming no tenant was admitted under, as the event publisher reads it.
      * <p>
      * A row of the tenant that only observed the agent (the sighting the engine records after its first request)
      * knows no sponsor, client or allow list entry, so it does not stand in for the single-tenant registration of the
-     * same agent (CF-33): the registration speaks for the agent, seen in the tenant, and the stricter status of the
+     * same agent: the registration speaks for the agent, seen in the tenant, and the stricter status of the
      * two stays, since a suspension is recorded on the row of the tenant the agent was stopped in.
      */
     public static Optional<AgentRegistration> find(AgentRegistry registry, String tenantId, String agentId) {

@@ -31,10 +31,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The application's requests (R-7 and R-16 of docs/agent/운영모드-정상화-구현계획.md): those the Spring Security filter chain
+ * The application's requests: those the Spring Security filter chain
  * proxy gives a chain of the application's own, or no chain. A chain of the application's own is a chain bean whose name
  * does not start with "contexa", Spring Boot's default chain among them, and Contexa's isolation chain, which stands in for
- * an application without security of its own (R-15). Every other chain the proxy holds is Contexa's: its flows (the realm
+ * an application without security of its own. Every other chain the proxy holds is Contexa's: its flows (the realm
  * of its administrators, the main chain of mode FULL) and the paths it leaves outside security; a request one of them takes
  * is that chain's to decide. As the proxy does, the first chain in its order that matches a request takes it.
  */

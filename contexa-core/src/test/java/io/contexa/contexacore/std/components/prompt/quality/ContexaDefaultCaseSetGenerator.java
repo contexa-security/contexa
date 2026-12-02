@@ -69,11 +69,11 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Makes the default case set Contexa ships (plan 3.2) from the golden inputs: the 60 labelled cases of the local
+ * Makes the default case set Contexa ships from the golden inputs: the 60 labelled cases of the local
  * measurement and its 10 control cases. 25 are decisions sealed in the showcase measurement as they are; 35 are
  * controlled variants of the 10 normal ones, whose answer follows from what is changed; the 10 control cases carry a
  * signal the server itself confirmed. The product ships the finished cases, so the rules of the variants live here and
- * not in the product. A variant states the decision facts the engine draws from its changed input (K189), so no fact of
+ * not in the product. A variant states the decision facts the engine draws from its changed input, so no fact of
  * the decision it was made from stays beside the change. To make the resource again, run {@link #main} with the golden
  * inputs and the resource path.
  */
@@ -353,7 +353,7 @@ final class ContexaDefaultCaseSetGenerator {
                 item.get("pastDeniedDecisions"), learning.get("personalBaseline"),
                 learning.get("organizationBaseline"));
         if (root != null) {
-            // K189: a variant states the facts its changed input gives, not those its root was sealed with.
+            // A variant states the facts its changed input gives, not those its root was sealed with.
             ((ObjectNode) input.canonicalContext()).set("decisionFacts", drawnDecisionFacts(key, input));
         }
         return new QualityCase(key, input,
@@ -365,7 +365,7 @@ final class ContexaDefaultCaseSetGenerator {
     }
 
     /**
-     * K189: the decision facts the engine computes from the case's input when a replay of the case draws its prompt:
+     * The decision facts the engine computes from the case's input when a replay of the case draws its prompt:
      * the sealed form of the case, its baselines, the product version and the time zone the cases fix, through the
      * engine's template and the replay service, the model not asked.
      */

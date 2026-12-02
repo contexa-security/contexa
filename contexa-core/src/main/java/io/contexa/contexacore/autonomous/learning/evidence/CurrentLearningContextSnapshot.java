@@ -28,7 +28,7 @@ public record CurrentLearningContextSnapshot(
         String actionFamily,
         String resourceFamily) {
 
-    /** The request's device, one dimension: the browser on the operating system (W2-4). */
+    /** The request's device, one dimension: the browser on the operating system. */
     public String device() {
         return SecuritySemanticNormalizer.device(browser, operatingSystem);
     }

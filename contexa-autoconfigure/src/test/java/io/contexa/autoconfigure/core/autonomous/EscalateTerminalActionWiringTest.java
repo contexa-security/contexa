@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepos
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -41,7 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-83: the decision store learns what a stored ESCALATE ends as from the Layer2 settings, whichever store the
+ * The decision store learns what a stored ESCALATE ends as from the Layer2 settings, whichever store the
  * application runs on: the defaults end it as CHALLENGE, allow-escalate-final-action keeps it.
  */
 class EscalateTerminalActionWiringTest {
@@ -49,6 +50,7 @@ class EscalateTerminalActionWiringTest {
     private static final Map<String, Object> FINAL = Map.of("observationId", "o-1", "processingGeneration", "g-1");
 
     @Test
+    @DisplayName("The defaults end a stored ESCALATE as CHALLENGE")
     void theDefaultsEndAStoredEscalateAsChallenge() {
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository();
         repository.saveFinalAction("alice", ZeroTrustAction.ESCALATE, FINAL);
@@ -59,6 +61,7 @@ class EscalateTerminalActionWiringTest {
     }
 
     @Test
+    @DisplayName("The configured fallback action ends a stored ESCALATE")
     void theConfiguredFallbackEndsAStoredEscalate() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setEscalateFallbackAction(ZeroTrustAction.ALLOW);
@@ -71,6 +74,7 @@ class EscalateTerminalActionWiringTest {
     }
 
     @Test
+    @DisplayName("allow-escalate-final-action keeps a stored ESCALATE")
     void allowEscalateFinalActionKeepsAStoredEscalate() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setAllowEscalateFinalAction(true);
@@ -84,6 +88,7 @@ class EscalateTerminalActionWiringTest {
 
     /** A store the application declares itself is told as well; the built-in ones are not the only ones bound. */
     @Test
+    @DisplayName("A decision store the application declares is told as well")
     void aStoreTheApplicationDeclaresIsToldToo() {
         ZeroTrustActionRepository own = mock(ZeroTrustActionRepository.class);
 
@@ -93,6 +98,7 @@ class EscalateTerminalActionWiringTest {
     }
 
     @Test
+    @DisplayName("An application without a decision store starts")
     void anApplicationWithoutAStoreStarts() {
         ObjectProvider<ZeroTrustActionRepository> none =
                 new DefaultListableBeanFactory().getBeanProvider(ZeroTrustActionRepository.class);
@@ -103,6 +109,7 @@ class EscalateTerminalActionWiringTest {
 
     /** The enforcement ends what no layer ended, by the same settings. */
     @Test
+    @DisplayName("The enforcement handler is told the terminal action")
     void theEnforcementHandlerIsToldTheTerminalAction() throws Exception {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setEscalateFallbackAction(ZeroTrustAction.BLOCK);
@@ -113,6 +120,7 @@ class EscalateTerminalActionWiringTest {
     }
 
     @Test
+    @DisplayName("The enforcement handler keeps an allowed final ESCALATE")
     void theEnforcementHandlerKeepsAnAllowedFinalEscalate() throws Exception {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setAllowEscalateFinalAction(true);
@@ -124,6 +132,7 @@ class EscalateTerminalActionWiringTest {
 
     /** The access filter never promotes under the defaults, and keeps the promotion with the setting on. */
     @Test
+    @DisplayName("The access filter is told the terminal action")
     void theAccessFilterIsToldTheTerminalAction() throws Exception {
         Object filter = invoke(new IdentitySecurityCoreAutoConfiguration(), "zeroTrustAccessControlFilter",
                 new TieredStrategyProperties());
@@ -132,6 +141,7 @@ class EscalateTerminalActionWiringTest {
     }
 
     @Test
+    @DisplayName("The access filter keeps the promotion when a final ESCALATE is allowed")
     void theAccessFilterKeepsThePromotionWithAnAllowedFinalEscalate() throws Exception {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setAllowEscalateFinalAction(true);

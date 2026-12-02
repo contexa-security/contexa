@@ -26,7 +26,7 @@ import org.springframework.security.config.annotation.web.configuration.WebSecur
 /**
  * Static resources stay outside every security chain where Contexa is the application's main security configuration (mode
  * FULL). It is a setting of the whole application's security, which in mode SANDBOX stays the application's own, with
- * either ownership (R-11 of docs/agent/운영모드-정상화-구현계획.md).
+ * either ownership.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnMode(SecurityMode.FULL)

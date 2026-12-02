@@ -49,7 +49,7 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
     private static final Set<String> CONTEXA_MODEL_BEANS = Set.of(
             "contexaOllamaChatModel", "contexaDedicatedOllamaEmbeddingModel", "contexaSharedOllamaEmbeddingModel");
 
-    /** R-9: the chat models Contexa calls are its own instances of the application's beans. */
+    /** The chat models Contexa calls are its own instances of the application's beans. */
     private final ContexaChatModelCopies chatModelCopies;
 
     private volatile Snapshot snapshot;
@@ -224,7 +224,7 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
     }
 
     /**
-     * What Contexa calls for a model bean: its own instance of an application's chat model (R-9), or the bean as it is
+     * What Contexa calls for a model bean: its own instance of an application's chat model, or the bean as it is
      * (Contexa's own model beans, embedding models).
      */
     private <T> T contexas(String beanName, T bean, Class<T> beanType) {
@@ -447,7 +447,7 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
     /**
      * Stops the start where two bindings answer to a name someone chose for one of them (a bean name, a runtime id, an alias).
      * A model id two of the application's own beans run is no such name: the application starts with them as it does alone
-     * (A-19), and the id is kept as ambiguous, so that Contexa stops only when it is asked for that id (see findBinding).
+     * and the id is kept as ambiguous, so that Contexa stops only when it is asked for that id (see findBinding).
      *
      * @return the model ids several of the application's beans run, each with the reason a request for it is refused
      */

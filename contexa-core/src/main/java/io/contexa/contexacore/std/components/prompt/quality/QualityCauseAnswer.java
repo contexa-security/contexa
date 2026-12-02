@@ -20,7 +20,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * An answer of a measurement as the cause classification reads it (quality plan 3.3, 3.5): its actions before and
+ * An answer of a measurement as the cause classification reads it: its actions before and
  * after the rules of the engine, whether the engine set the action without the model, the citations and how long the
  * model calls of the first pass took.
  *

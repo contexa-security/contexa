@@ -21,7 +21,7 @@ import java.security.MessageDigest;
 import java.util.Locale;
 
 /**
- * The short answer of the output contract v5 (v1.0, K30) as the v21 response check reads an answer. A v5 answer names
+ * The short answer of the output contract v5 (v1.0) as the v21 response check reads an answer. A v5 answer names
  * only the explanation it judged most likely ({@code hypothesis}); the check reads the explanations of a v4 answer
  * ({@code hypotheses}), so the answer is handed to it with that one explanation as the list, with no fact lists. The
  * check's own code stays as v21 and the v1.0 variants hash it in their bundles (B6); the answer the decision records

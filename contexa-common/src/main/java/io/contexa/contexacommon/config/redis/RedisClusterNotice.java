@@ -23,7 +23,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.lang.Nullable;
 
 /**
- * Q-25: Contexa keeps a final decision with scripts and transactions over several keys that carry no hash tag, and a
+ * Contexa keeps a final decision with scripts and transactions over several keys that carry no hash tag, and a
  * Redis Cluster refuses those across slots, so this release supports a single server and Sentinel. An application on a
  * cluster is not stopped for it: the start says so once, at ERROR, and goes on.
  */

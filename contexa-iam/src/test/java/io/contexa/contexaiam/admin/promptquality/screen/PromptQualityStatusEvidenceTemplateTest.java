@@ -43,9 +43,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.6 to 3.8: the state of quality and the sealed evidence draw their title, their question and the menu
+ * The state of quality and the sealed evidence draw their title, their question and the menu
  * bar of the group with their own menu lit up, in Korean and in English; the frame their scripts draw in (the band with
  * the period, the notices, the confirmation), the data their scripts read, and their scripts with the version of the
  * files; without the bar's data they draw no bar. Every word their scripts name is in both languages.
@@ -58,6 +59,7 @@ class PromptQualityStatusEvidenceTemplateTest {
     private final SpringTemplateEngine engine = engine();
 
     @Test
+    @DisplayName("The state of quality draws its frame with its menu lit in both languages")
     void theStateOfQualityDrawsItsFrameWithItsMenuLitInBothLanguages() {
         String korean = render("status", Locale.KOREAN, true, null);
         assertThat(korean).contains("id=\"pv-title\">품질 현황</h1>")
@@ -77,6 +79,7 @@ class PromptQualityStatusEvidenceTemplateTest {
     }
 
     @Test
+    @DisplayName("The sealed evidence draws its list and a decision with its menu lit in both languages")
     void theSealedEvidenceDrawsItsListAndADecisionWithItsMenuLitInBothLanguages() {
         String list = render("evidence", Locale.KOREAN, true, null);
         assertThat(list).contains("id=\"pv-title\">봉인 증거</h1>")
@@ -101,6 +104,7 @@ class PromptQualityStatusEvidenceTemplateTest {
     }
 
     @Test
+    @DisplayName("Without the data of the bar no bar is drawn")
     void withoutTheDataOfTheBarNoBarIsDrawn() {
         for (String screen : List.of("status", "evidence")) {
             assertThat(render(screen, Locale.ENGLISH, false, null)).doesNotContain("data-pqa-tab", "pc-tab-nav")
@@ -110,6 +114,7 @@ class PromptQualityStatusEvidenceTemplateTest {
 
     /** Every word of the two screens, the report button and the two menus is in both bundles and translated. */
     @Test
+    @DisplayName("Every word of the screens is in both languages")
     void everyWordOfTheScreensIsInBothLanguages() throws IOException {
         Properties english = properties("contexa/i18n/messages.properties");
         Properties korean = properties("contexa/i18n/messages_ko.properties");
@@ -130,7 +135,7 @@ class PromptQualityStatusEvidenceTemplateTest {
             assertThat(english.getProperty(key)).as(key).isNotBlank().isNotEqualTo(korean.getProperty(key));
         }
         // The glossary says what the daily sample holds now: stopped decisions at random, allowed ones by risk and
-        // at random (quality plan 3.6).
+        // at random.
         assertThat(korean.getProperty("zt.console.glossary.review.help")).doesNotContain("멈춘 판정에서 매일 무작위로 뽑음")
                 .contains("허용 판정");
         assertThat(english.getProperty("zt.console.glossary.review.help"))
@@ -138,14 +143,15 @@ class PromptQualityStatusEvidenceTemplateTest {
     }
 
     /**
-     * Plan 3.12 D7, as the sealed prompt detail had it: the engine's reason that a package of a version this build no
-     * longer ships cannot be inspected again (PromptInspectorTest holds the engine to "(decision D7)") is shown in the
+     * As the sealed prompt detail had it: the engine's reason that a package of a version this build no
+     * longer ships cannot be inspected again is shown in the
      * reader's words, and each finding says whether it is a mismatch or could not be checked, in both languages.
      */
     @Test
+    @DisplayName("The findings of the evidence say the engine reason and the outcome in the reader's words")
     void theFindingsOfTheEvidenceSayTheEngineReasonAndTheOutcomeInTheReadersWords() throws IOException {
         String script = evidenceScript();
-        assertThat(script).contains("const EARLIER_VERSION = '(decision D7)';")
+        assertThat(script).contains("const EARLIER_VERSION = 'so it cannot be inspected again';")
                 .contains("m('finding.earlierVersion')").contains("m('finding.reason', reasonText(finding.reason))")
                 .contains("m('finding.outcome.' + outcome)").contains("[outcomeWord(finding.outcome), checkName(");
         Properties english = properties("contexa/i18n/messages.properties");
@@ -168,6 +174,7 @@ class PromptQualityStatusEvidenceTemplateTest {
      * checks, with the filters by verdict and by check; the verdicts are those the screens offer, in their order.
      */
     @Test
+    @DisplayName("The sealed evidence shows what the sealed prompt screens showed")
     void theSealedEvidenceShowsWhatTheSealedPromptScreensShowed() throws IOException {
         String script = evidenceScript();
         assertThat(script).contains("'data-counts': check.code").contains("m('detail.counts',")
@@ -199,10 +206,11 @@ class PromptQualityStatusEvidenceTemplateTest {
     }
 
     /**
-     * Quality plan 3.2 (supplement P-6): every window that makes a case of a decision says what of the person the case
-     * keeps, drawn by the one shared function; the replay's result shows the model the server names (K227).
+     * Every window that makes a case of a decision says what of the person the case
+     * keeps, drawn by the one shared function; the replay's result shows the model the server names.
      */
     @Test
+    @DisplayName("Every window that makes a case states the person's data and the replay shows its model")
     void everyWindowThatMakesACaseSaysThePersonsDataAndTheReplayShowsItsModel() throws IOException {
         assertThat(script("prompt-quality/case-answer.js")).contains("function privacyNotice()")
                 .contains("ZT.t('pqa.cases.detail.privacy')").contains("ZT.t('pqa.cases.detail.privacyLine')")

@@ -1,5 +1,5 @@
 /*
- * Prompt versions, a version (plan 3.10, screen 2): its parts in order with what it changed against its base, the user
+ * Prompt versions, a version: its parts in order with what it changed against its base, the user
  * blocks, the finished prompt with the values of the latest real decision, its size and the decisions it made, and
  * what can be done to it.
  */
@@ -45,7 +45,7 @@
     }
 
     /**
-     * Quality plan 3.4: the version just saved with "save and measure" is being measured, or why its measurement could
+     * The version just saved with "save and measure" is being measured, or why its measurement could
      * not start (the version is saved either way). Said once: the address forgets it, so a later draw does not repeat it.
      */
     function savedNotice(row) {
@@ -72,7 +72,7 @@
     function tools(view, decision) {
         const row = view.version;
         const nodes = [];
-        // Quality plan 3.8: a version is measured in measure and compare, where the trials moved.
+        // A version is measured in measure and compare, where the trials moved.
         if (decision && view.trialsOffered && row.state !== 'USED' && !row.hidden) {
             nodes.push(PV.button(t('pv.action.measure'), 'fa-vial', null,
                 {href: PV.measurePage('', {candidate: row.number}), name: 'measure'}));
@@ -92,7 +92,7 @@
         return nodes;
     }
 
-    /** Plan 3.6: the changes (importable on another server) or the whole version (to read). */
+    /** The changes (importable on another server) or the whole version (to read). */
     function downloadMenu(row) {
         const menu = el('details', {class: 'pv-menu'}, el('summary', {class: 'modern-btn-secondary'},
             el('i', {class: 'fas fa-file-download', 'aria-hidden': 'true'}), el('span', {text: t('pv.action.download')})));
@@ -128,7 +128,7 @@
                 : t('pv.version.product')});
     }
 
-    /** K69: the system prompt and the blocks the version adds to the user prompt, with their headers. */
+    /** The system prompt and the blocks the version adds to the user prompt, with their headers. */
     function sizeCard(view) {
         const size = view.size || {};
         const added = size.addedUserTokens || 0;
@@ -215,7 +215,7 @@
 
     function part(view, one) {
         const details = el('details', {class: 'pv-part', 'data-pv-mark': one.mark, 'data-pv-part': one.key},
-            // K106: the title and the summary lead the head, so the marks of the parts share one column
+            // The title and the summary lead the head, so the marks of the parts share one column
             el('summary', {class: 'pv-part-head'}, el('span', {class: 'pv-part-lead'},
                 el('span', {class: 'pv-part-title pv-cut', text: one.position + ' ' + PV.partName(one)}),
                 el('span', {class: 'zt-muted pv-part-summary pv-cut', text: summary(one)})),
@@ -276,7 +276,7 @@
     function preview(view) {
         const shown = view.preview || {};
         if (shown.example) {
-            // Plan 3.11: a prompt other than the security decision, drawn with its fixed example input.
+            // A prompt other than the security decision, drawn with its fixed example input.
             return el('div', {class: 'zt-stack'},
                 el('p', {class: 'zt-muted', text: t('pv.preview.example')}),
                 shown.system ? el('div', {class: 'zt-item'}, el('strong', {text: t('pv.preview.system')}),
@@ -289,7 +289,7 @@
         el('div', {class: 'zt-item'}, el('strong', {text: t('pv.preview.format')}),
             PV.textBox(shown.format, t('pv.preview.format')))];
         if (shown.user) {
-            // Plan 3.10 (2): a decision another version drew is drawn again with this one; when it cannot be, why.
+            // A decision another version drew is drawn again with this one; when it cannot be, why.
             const notDrawn = shown.notDrawn === 'UNAVAILABLE' ? t('pv.preview.notDrawn.unavailable')
                 : shown.notDrawn ? t('pv.preview.notDrawn.failed') : null;
             nodes.push(el('div', {class: 'zt-item'}, el('strong', {text: t('pv.preview.user')}),
@@ -299,7 +299,7 @@
                         ? t('pv.preview.userSame', ZT.time(shown.capturedAt))
                         : t('pv.preview.userOther', ZT.time(shown.capturedAt), shown.drawnWith || '—')}),
                 notDrawn ? el('span', {class: 'zt-muted', text: notDrawn}) : null,
-                // K71: the state of the sealed package the user prompt comes from, as the replay screen tells it.
+                // The state of the sealed package the user prompt comes from, as the replay screen tells it.
                 shown.integrity ? el('span', {class: 'zt-muted', 'data-pv-integrity': shown.integrity,
                     text: t('pv.preview.integrity.' + shown.integrity)}) : null,
                 PV.textBox(shown.user, t('pv.preview.user'))));

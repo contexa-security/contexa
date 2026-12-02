@@ -64,7 +64,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 6-7 on a database with the schema of a new installation: the seven prompts other than the security decision
+ * On a database with the schema of a new installation: the seven prompts other than the security decision
  * register their product document as their v1.0 beside it, each with its own numbers and registry row; the setting
  * {@code prompt-bundle.active} names a version of the security decision only; the label of another prompt is what its
  * call draws, through the store; and the version screen shows that prompt drawn with its example input.
@@ -162,7 +162,7 @@ class PromptVersionOtherPromptsPostgresTest {
     }
 
     /**
-     * Plan 3.4: a prompt other than the security decision has no means of measurement: "save and measure" is refused
+     * A prompt other than the security decision has no means of measurement: "save and measure" is refused
      * before anything is saved, and "save and use" uses the version at once as before.
      */
     @Test
@@ -213,7 +213,7 @@ class PromptVersionOtherPromptsPostgresTest {
         assertThat(query.preview().system()).isNull();
         assertThat(query.preview().user()).contains("Original Query: who exported the payroll report last night");
 
-        // K69: another prompt's size counts a block added to its user prompt as that prompt draws it, under its title.
+        // Another prompt's size counts a block added to its user prompt as that prompt draws it, under its title.
         versions.create(null, "prompt: ResourceNaming\nbasedOn: v1.0\ntitle: Finance names\nuser:\n"
                 + "  - key: finance-terms\n    add-after: reference\n    title: Finance terms\n    text: |\n"
                 + "      A ledger is a book of accounts.\n", PromptVersionRecord.SCREEN, null, "admin", null);
@@ -222,7 +222,7 @@ class PromptVersionOtherPromptsPostgresTest {
                 + "A ledger is a book of accounts.\n".length()));
         assertThat(terms.size().baseAddedUserTokens()).isZero();
         assertThat(terms.size().estimatedDeltaMs()).isNull();
-        // K131: changed in the next version, the block is still the version's own, in the size and the prompt.
+        // Changed in the next version, the block is still the version's own, in the size and the prompt.
         versions.create(null, "prompt: ResourceNaming\nbasedOn: v2.0\ntitle: Finance names\nuser:\n"
                 + "  - key: finance-terms\n    text: |\n      A ledger is a book of the accounts of a year.\n",
                 PromptVersionRecord.SCREEN, null, "admin", null);
@@ -234,7 +234,7 @@ class PromptVersionOtherPromptsPostgresTest {
     }
 
     /**
-     * K53 (plan 3.3): an installation of the policy generation's release 2026.11.17 registers the release that names
+     * An installation of the policy generation's release 2026.11.17 registers the release that names
      * no data with its sentence as its next Contexa version; without a label that version runs, and a label on the
      * earlier one keeps it with what it always drew.
      */

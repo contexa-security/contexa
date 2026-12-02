@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The admin dashboard's answer (plan step 9, approved mockup v4): one JSON document the dashboard's script draws, a
+ * The admin dashboard's answer: one JSON document the dashboard's script draws, a
  * part for each card. A number of the period is the period's; a number of "now" is the state at the time of the call.
  * The Zero Trust part is the console's own overview, so the dashboard and the console say the same.
  */
@@ -66,13 +66,13 @@ public final class DashboardDtos {
     public record AdoptionState(String verdict, int unmet) {
     }
 
-    /** N12: the parts of the decision path and their state, as the operations screen shows them. */
+    /** The parts of the decision path and their state, as the operations screen shows them. */
     public record OperationsPart(List<Component> components) {
     }
 
     /**
      * The resources by protection, the policies by approval, the policy check's findings (null counts when the check
-     * could not run), the policy changes of the last seven days and the permissions nothing uses (N5, N14).
+     * could not run), the policy changes of the last seven days and the permissions nothing uses.
      */
     public record PolicyPart(long resourceTotal, long resourcePolicyConnected, long resourcePermissionCreated,
                              long resourceNeedsDefinition, long policyCount, long activePolicies, long pendingApproval,
@@ -82,8 +82,8 @@ public final class DashboardDtos {
 
     /**
      * The accounts now. userCount, groupCount, roleCount and permissionCount are the access center's counts;
-     * activeAccounts and mfaEnabled are counted among the enabled accounts of people (N4); admins and adminsWithoutMfa
-     * by the console's administrator rule (N2); locked, dormant and expired among the enabled accounts of people (N3).
+     * activeAccounts and mfaEnabled are counted among the enabled accounts of people; admins and adminsWithoutMfa
+     * by the console's administrator rule; locked, dormant and expired among the enabled accounts of people.
      */
     public record IamPart(long userCount, long groupCount, long roleCount, long permissionCount, long activeAccounts,
                           long mfaEnabled, long admins, long adminsWithoutMfa, long usersWithoutFactor, long locked,
@@ -91,20 +91,20 @@ public final class DashboardDtos {
     }
 
     /**
-     * The failed authentications of the period and of each of the last seven days (N15), the administrator overrides
-     * and the broken decision record seals of the period (N7), the deny rules in force (N9) and the sessions of the
-     * last 30 minutes (N8).
+     * The failed authentications of the period and of each of the last seven days, the administrator overrides
+     * and the broken decision record seals of the period, the deny rules in force and the sessions of the
+     * last 30 minutes.
      */
     public record SecurityPart(long authFailure, List<DayCount> failuresByDay, long overrides, long sealMismatch,
                                long ipDeny, long recentSessions) {
     }
 
-    /** N6: the users blocked now, by the state of the latest record of each. */
+    /** The users blocked now, by the state of the latest record of each. */
     public record BlockedPart(long inForce, List<Count> byLatestStatus) {
     }
 
     /**
-     * N10, N16: the agents by status, the delegations and confirmations now, the alarms of the period and the agents
+     * The agents by status, the delegations and confirmations now, the alarms of the period and the agents
      * narrowed or stopped now, and when each kind last happened.
      */
     public record AgentsPart(List<Count> byStatus, long delegations, long confirmations, long confirmationsOverdue,
@@ -112,7 +112,7 @@ public final class DashboardDtos {
                              Map<String, String> lastAt) {
     }
 
-    /** The settings in effect and the latest mode change (N13). */
+    /** The settings in effect and the latest mode change. */
     public record SystemPart(String mode, String modeSince, LastChange lastModeChange, String combining,
                              String missingMethodDecision, String noMatchingUrlDecision, int auditRetentionDays,
                              boolean standalone) {
@@ -123,7 +123,7 @@ public final class DashboardDtos {
     }
 
     /**
-     * N17: the users to look at, the most problem signals first, and how many users have a signal at all; capped when
+     * The users to look at, the most problem signals first, and how many users have a signal at all; capped when
      * a source had more users than were read, and the count is then a lower bound.
      */
     public record AttentionPart(long withSignals, boolean capped, List<AttentionRow> rows) {
@@ -138,7 +138,7 @@ public final class DashboardDtos {
     }
 
     /**
-     * N19: the period's admin changes by kind and the latest of them; the action is null when no words name it, and the
+     * The period's admin changes by kind and the latest of them; the action is null when no words name it, and the
      * kind names it then.
      */
     public record ChangesPart(List<Count> byKind, List<ChangeRow> recent) {
@@ -147,7 +147,7 @@ public final class DashboardDtos {
     public record ChangeRow(String at, String actor, String kind, String action, String target) {
     }
 
-    /** N20: the period's refused requests of signed-in users, and the resources and users refused most. */
+    /** The period's refused requests of signed-in users, and the resources and users refused most. */
     public record DenialsPart(long total, List<Count> resources, List<Count> users) {
     }
 }

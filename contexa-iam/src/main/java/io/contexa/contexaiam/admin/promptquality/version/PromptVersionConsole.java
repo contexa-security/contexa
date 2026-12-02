@@ -107,7 +107,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * What the prompt version screens show and do (plan 3.10), composed from the versions, the registry the labels live in,
+ * What the prompt version screens show and do, composed from the versions, the registry the labels live in,
  * the release gate every label move passes, the trials, the sealed decisions and the hourly decision table. A label is
  * moved only through the release gate, and every applied move tells the runtime caches and is audited.
  */
@@ -115,9 +115,9 @@ public class PromptVersionConsole {
 
     private static final Logger log = LoggerFactory.getLogger(PromptVersionConsole.class);
 
-    /** The shares of users a canary may take (plan 3.4). */
+    /** The shares of users a canary may take. */
     public static final List<Integer> CANARY_PERCENTS = List.of(10, 25, 50);
-    /** The shares of requests a shadow may run on (plan 3.10, screen 5). */
+    /** The shares of requests a shadow may run on. */
     public static final List<Integer> SHADOW_PERCENTS = List.of(5, 10);
     /** The most shadow runs a day an operator may allow. */
     public static final int SHADOW_DAILY_LIMIT_MAX = 10_000;
@@ -128,23 +128,23 @@ public class PromptVersionConsole {
     static final String SHADOW = "SHADOW";
     static final String UNUSED = "UNUSED";
     static final String HIDDEN = "HIDDEN";
-    /** Why the finished prompt shows the latest decision as it was drawn (plan 3.10 (2)). */
+    /** Why the finished prompt shows the latest decision as it was drawn. */
     static final String NOT_DRAWN_UNAVAILABLE = "UNAVAILABLE";
     static final String NOT_DRAWN_FAILED = "FAILED";
     private static final int HISTORY_LIMIT = 50;
     /**
-     * Plan 2.1: the conditions a version inherits from the policy of its product, which every shipped prompt declares;
+     * The conditions a version inherits from the policy of its product, which every shipped prompt declares;
      * the confirmation names them apart from what the customers act on.
      */
     static final Set<String> PRODUCT_POLICY_CONDITIONS = Set.of("CHANGE_LEDGER_MISSING", "MODEL_COMPATIBILITY_MISSING",
             "BUDGET_PROFILE_MISSING", "TOKEN_COUNTING_POLICY_MISSING", "CACHE_POLICY_MISSING", "COMPACTION_POLICY_MISSING");
-    /** Plan 3.4: where a version decides without passing the release gate: the setting, or the newest Contexa version. */
+    /** Where a version decides without passing the release gate: the setting, or the newest Contexa version. */
     static final Set<String> OUTSIDE_GATE_SOURCES = Set.of("CONFIGURATION", "BUILD_DEFAULT");
     /** A request to override the quality gate without a reason. */
     static final String OVERRIDE_REASON_REQUIRED = "OVERRIDE_REASON_REQUIRED";
-    /** Plan 3.4: a measurement asked for a prompt other than the security decision, which has no labelled cases. */
+    /** A measurement asked for a prompt other than the security decision, which has no labelled cases. */
     static final String MEASURE_NOT_OFFERED = "MEASURE_NOT_OFFERED";
-    /** Plan 3.4: this application has no runner of measurements (the replay of decisions is not in it). */
+    /** This application has no runner of measurements (the replay of decisions is not in it). */
     static final String NO_MEASUREMENT_RUNNER = "NO_MEASUREMENT_RUNNER";
     private static final int SHADOW_CASE_LIMIT = 50;
 
@@ -216,13 +216,13 @@ public class PromptVersionConsole {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** Plan 3.11: the prompts other than the security decision, whose finished prompt is drawn with an example input. */
+    /** The prompts other than the security decision, whose finished prompt is drawn with an example input. */
     public void setVersionedPrompts(VersionedPrompts versionedPrompts) {
         this.versionedPrompts = versionedPrompts != null ? versionedPrompts : new VersionedPrompts(List.of());
     }
 
     /**
-     * Plan 3.10 (2): draws a sealed decision of the security decision again with a version, the model not asked
+     * Draws a sealed decision of the security decision again with a version, the model not asked
      * (SealedDecisionReplays.drawPackage).
      */
     @FunctionalInterface
@@ -236,7 +236,7 @@ public class PromptVersionConsole {
         Optional<String> userPrompt(String packageId, String version);
 
         /**
-         * K71: the state of the sealed package as a replay of it tells it (VERIFIED, MISMATCH or UNVERIFIABLE); empty
+         * The state of the sealed package as a replay of it tells it (VERIFIED, MISMATCH or UNVERIFIABLE); empty
          * when the package is gone or its state is not known. It needs no decision pipeline.
          */
         default Optional<String> integrity(String packageId) {
@@ -244,7 +244,7 @@ public class PromptVersionConsole {
         }
     }
 
-    /** Plan 3.4: starts the measurement of a saved version of the security decision ("save and measure"). */
+    /** Starts the measurement of a saved version of the security decision ("save and measure"). */
     @FunctionalInterface
     public interface MeasureStarter {
 
@@ -259,13 +259,13 @@ public class PromptVersionConsole {
 
     private Supplier<MeasureStarter> measureStarter = () -> null;
 
-    /** Plan 3.4: what starts the measurement of a saved version; a supplier of null without a measurement runner. */
+    /** What starts the measurement of a saved version; a supplier of null without a measurement runner. */
     public void setMeasureStarter(Supplier<MeasureStarter> measureStarter) {
         this.measureStarter = orNone(measureStarter);
     }
 
     /**
-     * Plan 3.4: reads what the confirmation names beside the verdict of the quality gate (the case set, the models, a
+     * Reads what the confirmation names beside the verdict of the quality gate (the case set, the models, a
      * measurement that waits or runs, the names of cases) where the gate reads its measurements.
      */
     @FunctionalInterface
@@ -281,17 +281,17 @@ public class PromptVersionConsole {
 
     private Supplier<QualityDetailsReader> qualityDetails = () -> null;
 
-    /** Plan 3.4: what reads the details of the quality gate; a supplier of null without a store of measurements. */
+    /** What reads the details of the quality gate; a supplier of null without a store of measurements. */
     public void setQualityDetails(Supplier<QualityDetailsReader> qualityDetails) {
         this.qualityDetails = orNone(qualityDetails);
     }
 
-    /** Plan 3.10 (2): what draws a sealed decision again for the finished prompt; a supplier of null without one. */
+    /** What draws a sealed decision again for the finished prompt; a supplier of null without one. */
     public void setSealedDrawing(Supplier<SealedDrawing> sealedDrawing) {
         this.sealedDrawing = orNone(sealedDrawing);
     }
 
-    // ----- the list (screen 1) -----
+    // ----- the list -----
 
     /** The prompt the screens show when the address names none: the security decision when it is shipped. */
     public String defaultPrompt() {
@@ -336,7 +336,7 @@ public class PromptVersionConsole {
         return scopes.isEmpty() ? List.of(PromptVersionService.PLATFORM_SCOPE) : scopes;
     }
 
-    // ----- a version (screen 2) -----
+    // ----- a version -----
 
     public Optional<VersionView> version(String scope, String prompt, int number) {
         String scopeName = scopeOf(scope);
@@ -367,7 +367,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * K69: the size of a version against its base, its system prompt and the blocks it adds to the user prompt as the
+     * The size of a version against its base, its system prompt and the blocks it adds to the user prompt as the
      * prompt draws them, and for the security decision the decision time that size is estimated to add.
      */
     private Size size(String prompt, AssembledPrompt version, AssembledPrompt base) {
@@ -466,14 +466,14 @@ public class PromptVersionConsole {
 
     /**
      * The finished prompt: the system text the version draws with the host's defaults, the output format, and the user
-     * prompt of the latest sealed decision of the prompt drawn with this version (plan 3.10 (2)): the prompt the
+     * prompt of the latest sealed decision of the prompt drawn with this version: the prompt the
      * decision was drawn with when that was this version, else the decision drawn again with this version from its
      * sealed inputs, the model not asked. A decision that cannot be drawn again is shown as it was drawn, with why and
      * with the blocks this version adds listed beside it.
      */
     private Preview preview(String prompt, AssembledPrompt version, String name, List<PartView> user) {
         if (!decisionPrompt(prompt)) {
-            // Plan 3.11: a prompt other than the security decision is shown drawn with its fixed example input.
+            // A prompt other than the security decision is shown drawn with its fixed example input.
             return versionedPrompts.find(prompt)
                     .map(found -> found.example(version))
                     .map(example -> new Preview(example.system() == null || example.system().isEmpty() ? null
@@ -484,7 +484,7 @@ public class PromptVersionConsole {
         }
         String system = SecurityDecisionPromptDocument.systemPreview(version);
         String format = SecurityDecisionPromptDocument.outputFormatPreview();
-        // K131: the blocks the version draws as the organization's, added by it or by a version before it, changed or not.
+        // The blocks the version draws as the organization's, added by it or by a version before it, changed or not.
         Set<String> organizationBlocks = version.user().stream()
                 .filter(part -> part.action() == PromptVersionDocument.Action.ADD && !part.prepared())
                 .map(PromptVersionDocument.Part::key).collect(Collectors.toSet());
@@ -503,7 +503,7 @@ public class PromptVersionConsole {
         Object[] row = latest.get(0);
         String drawnWith = (String) row[3];
         SealedDrawing drawing = sealedDrawing.get();
-        // K71: the user prompt shown comes from the sealed package, drawn again or as it was drawn; its state is told
+        // The user prompt shown comes from the sealed package, drawn again or as it was drawn; its state is told
         // as a replay of it tells it.
         String integrity = integrityOf(drawing, (String) row[4]);
         if (name.equals(drawnWith)) {
@@ -538,7 +538,7 @@ public class PromptVersionConsole {
                 added, false, false, notDrawn, integrity);
     }
 
-    /** K71: the state of the sealed package (VERIFIED, MISMATCH or UNVERIFIABLE); null when it cannot be told. */
+    /** The state of the sealed package (VERIFIED, MISMATCH or UNVERIFIABLE); null when it cannot be told. */
     private static String integrityOf(SealedDrawing drawing, String packageId) {
         if (drawing == null || packageId == null) {
             return null;
@@ -566,7 +566,7 @@ public class PromptVersionConsole {
         }
     }
 
-    // ----- a new version (screen 3) -----
+    // ----- a new version -----
 
     /**
      * What the new version screen starts from: the base's parts (the fixed ones folded, the others editable with the
@@ -599,7 +599,7 @@ public class PromptVersionConsole {
         List<Carried> carried = List.of();
         String carriedFrom = null;
         if (carry != null) {
-            // K134: every change the version's chain of organization versions made to its product version is carried.
+            // Every change the version's chain of organization versions made to its product version is carried.
             Optional<PromptVersionRecord> carrying = versions.find(scopeName, key, carry);
             Optional<AssembledPrompt> carryingVersion = carrying
                     .flatMap(record -> versions.assembled(scopeName, key, record.number()));
@@ -626,10 +626,10 @@ public class PromptVersionConsole {
     }
 
     /**
-     * K134 (plan 3.3): the changes an organization's version makes to the product version it stands on, made by it or
+     * The changes an organization's version makes to the product version it stands on, made by it or
      * by any version of its chain of bases, each with whether the new base can take it, as the checks before a save
      * judge it. In the version's order: a part it changed (its latest title and text), a part or block it added, changed
-     * since or not (K131), with its place, and a prepared part it put in; then the parts it took out, in the product's
+     * since or not, with its place, and a prepared part it put in; then the parts it took out, in the product's
      * order.
      */
     static List<Carried> carried(AssembledPrompt version, AssembledPrompt product, AssembledPrompt base) {
@@ -696,11 +696,11 @@ public class PromptVersionConsole {
         return current == null ? null : versions.assembled(scope, prompt, current.number()).orElse(null);
     }
 
-    /** The checks before saving (plan 3.5) of what the new version screen holds. */
+    /** The checks before saving of what the new version screen holds. */
     public CheckView check(String scope, DraftForm form) {
         String scopeName = scopeOf(scope);
         String yaml = documentOf(scopeName, form);
-        // The length limit is the decision prompt's (plan 3.5, check 4); another prompt shows none (plan 3.11).
+        // The length limit is the decision prompt's; another prompt shows none.
         PromptAssembler.LengthLimit lengthLimit = decisionPrompt(promptOf(form.prompt())) ? limit.get() : null;
         PromptVersionService.Preview preview;
         try {
@@ -730,7 +730,7 @@ public class PromptVersionConsole {
         Long delta = null;
         Double msPerToken = msPerInputToken();
         if (msPerToken != null && (tokens != 0 || baseTokens != 0)) {
-            // K64: the blocks added to the user prompt are read by the model as the system prompt is.
+            // The blocks added to the user prompt are read by the model as the system prompt is.
             delta = Math.round((tokens - baseTokens + userTokens - baseUserTokens) * msPerToken);
         }
         return new CheckView(problems.isEmpty(), checks, problems.stream()
@@ -754,7 +754,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * Saves what the screen holds as the next version. Plan 3.4: a version of the security decision is measured at once
+     * Saves what the screen holds as the next version. A version of the security decision is measured at once
      * when the screen asked to ("save and measure"; the earlier "save and use for decisions" asks the same), and is used
      * for decisions only through the confirmation, which shows its quality gate. A version of another prompt, which has
      * no means of measurement, is used at once when the screen asked to. A measurement that cannot start leaves the
@@ -835,10 +835,10 @@ public class PromptVersionConsole {
     // ----- labels -----
 
     /**
-     * What the confirmation of "use for decisions" shows (plan 3.4, 3.9): the gate's answer and the latest trial; plan
-     * 3.4: the quality gate (its conditions with their numbers, the cases that changed, the state of the
-     * measurements, the mode, whether a reason would override it), and the version in use when it decides outside the
-     * gate; plan 2.1: the conditions of the product policy apart from the blockers the customers act on.
+     * What the confirmation of "use for decisions" shows: the gate's answer and the latest trial; the quality gate
+     * (its conditions with their numbers, the cases that changed, the state of the measurements, the mode, whether a
+     * reason would override it), and the version in use when it decides outside the gate; the conditions of the
+     * product policy apart from the blockers the customers act on.
      */
     public UseCheck useCheck(String scope, String prompt, int number) {
         return useCheck(scope, prompt, number, PromptBundleState.ACTIVE);
@@ -846,7 +846,7 @@ public class PromptVersionConsole {
 
     /**
      * The same for a move to the target: ACTIVE (use for decisions) or CANARY (a canary for some users), which the
-     * quality gate looks at the same way (plan 3.4), so the confirmation of a canary shows it too.
+     * quality gate looks at the same way, so the confirmation of a canary shows it too.
      *
      * @throws IllegalArgumentException for another target
      */
@@ -892,7 +892,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * Plan 3.4: the details of the quality gate the confirmation names beside the verdict, with the names of the cases
+     * The details of the quality gate the confirmation names beside the verdict, with the names of the cases
      * the rows name; none when they cannot be read, the verdict shown without them.
      */
     private QualityDetails qualityDetails(String scope, String prompt, String candidate, Used used,
@@ -912,13 +912,13 @@ public class PromptVersionConsole {
         }
     }
 
-    /** Uses the version for decisions (plan 3.4): the label moves through the release gate; a rollback is the same. */
+    /** Uses the version for decisions: the label moves through the release gate; a rollback is the same. */
     public Receipt use(String scope, String prompt, int number, String actor, String reason) {
         return use(scope, prompt, number, actor, reason, null);
     }
 
     /**
-     * Plan 3.4: uses the version for decisions, overriding a blocking quality gate with the operator's reason; the
+     * Uses the version for decisions, overriding a blocking quality gate with the operator's reason; the
      * override is audited with who gave it and why. Going back to a version the scope used for decisions takes no
      * quality condition; an urgent new version that fixes a failure takes this way too.
      *
@@ -942,7 +942,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * Hides a version (plan 3.3); one in use, a canary or a shadow cannot be hidden. In use is also the version the
+     * Hides a version; one in use, a canary or a shadow cannot be hidden. In use is also the version the
      * decisions run without a label: the one the setting names, or the newest Contexa version.
      */
     public void hide(String scope, String prompt, int number, String actor) {
@@ -956,14 +956,14 @@ public class PromptVersionConsole {
         versions.hide(scopeName, key, number, actor);
     }
 
-    /** Starts a canary of the version (plan 3.4): a share of users, and the tenants and addresses it covers. */
+    /** Starts a canary of the version: a share of users, and the tenants and addresses it covers. */
     public Receipt startCanary(String scope, String prompt, int number, int percent, String tenants, String paths,
                                String actor, String reason) {
         return startCanary(scope, prompt, number, percent, tenants, paths, actor, reason, null);
     }
 
     /**
-     * Plan 3.4: starts a canary of the version, overriding a blocking quality gate with the operator's reason, which is
+     * Starts a canary of the version, overriding a blocking quality gate with the operator's reason, which is
      * audited.
      *
      * @param overrideReason why the quality gate is overridden; null asks for no override, a blank reason is refused
@@ -1015,7 +1015,7 @@ public class PromptVersionConsole {
         return receipt;
     }
 
-    /** Runs the version alongside the decisions (plan 3.4): a share of requests, within a number of runs a day. */
+    /** Runs the version alongside the decisions: a share of requests, within a number of runs a day. */
     public Receipt startShadow(String scope, String prompt, int number, int samplePercent, int dailyLimit,
                                String actor, String reason) {
         if (!SHADOW_PERCENTS.contains(samplePercent)) {
@@ -1088,7 +1088,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * Rolls back at once to an earlier version (plan 3.4): applied now, finished when another operator approves; the
+     * Rolls back at once to an earlier version: applied now, finished when another operator approves; the
      * target is a version the scope used for decisions before, any other is refused.
      */
     public PromptBundleRollbackService.Result emergencyRollback(String scope, String prompt, int number, String reason,
@@ -1153,14 +1153,14 @@ public class PromptVersionConsole {
                 receipt.qualityOverridden());
     }
 
-    /** Plan 3.4: an override needs a reason; a request without one is refused before anything moves. */
+    /** An override needs a reason; a request without one is refused before anything moves. */
     private static void requireOverrideReason(String overrideReason) {
         if (overrideReason != null && overrideReason.isBlank()) {
             throw new RefusedException(OVERRIDE_REASON_REQUIRED);
         }
     }
 
-    /** Plan 3.4, 3.9: who overrode the quality gate and why, with the verdict it passed over. */
+    /** Who overrode the quality gate and why, with the verdict it passed over. */
     private void auditOverride(Receipt receipt, String scope, String prompt, String version, String actor,
                                String overrideReason) {
         if (receipt.qualityOverridden()) {
@@ -1176,7 +1176,7 @@ public class PromptVersionConsole {
         }
     }
 
-    // ----- the trials (screen 4) -----
+    // ----- the trials -----
 
     public TrialStart trials(String scope, String prompt) {
         String scopeName = scopeOf(scope);
@@ -1214,7 +1214,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * The shadow runs of the period paired with the decisions of their requests (plan 3.9, "results alongside"), of
+     * The shadow runs of the period paired with the decisions of their requests, of
      * every version of the prompt, so a shadow that stopped keeps its results for the period, as the release
      * comparison showed them.
      */
@@ -1226,7 +1226,7 @@ public class PromptVersionConsole {
         List<String> names = versions.list(scopeName, key, true).stream().map(PromptVersionRecord::name).toList();
         List<JdbcPromptInspectionQueries.ShadowPair> pairs = queries == null || names.isEmpty() ? List.of()
                 : queries.shadowPairs(from, to, names);
-        // Plan 3.9: the sealed decisions of the period per version, stage and action, as the release comparison showed.
+        // The sealed decisions of the period per version, stage and action, as the release comparison showed.
         List<StageOutcome> outcomes = queries == null || names.isEmpty() ? List.of()
                 : queries.bundleOutcomes(from, to, names).stream().map(outcome -> new StageOutcome(
                         outcome.bundleVersion(), outcome.stage(), outcome.action(), outcome.packages(), outcome.failed(),
@@ -1260,7 +1260,7 @@ public class PromptVersionConsole {
                 List.copyOf(outcomes));
     }
 
-    // ----- advanced (screen 5) -----
+    // ----- advanced -----
 
     public AdvancedView advanced(String scope, String prompt) {
         String scopeName = scopeOf(scope);
@@ -1341,7 +1341,7 @@ public class PromptVersionConsole {
     // ----- the parts every screen reads -----
 
     /**
-     * The version decisions run now, by the resolver's order (plan 3.4): the label, else the setting, else the newest
+     * The version decisions run now, by the resolver's order: the label, else the setting, else the newest
      * Contexa version; null when no version of the prompt is registered.
      */
     Used used(String scope, String prompt, List<PromptVersionRecord> records) {
@@ -1422,7 +1422,7 @@ public class PromptVersionConsole {
         }
     }
 
-    /** A product version newer than the product version the version in use stands on (plan 3.3). */
+    /** A product version newer than the product version the version in use stands on. */
     private NewProduct newProduct(String scope, String prompt, Used used, List<PromptVersionRecord> records) {
         if (used == null || used.version() == null) {
             return null;
@@ -1559,7 +1559,7 @@ public class PromptVersionConsole {
     }
 
     /**
-     * Plan 3.4: the version in use when it decides without passing the release gate (the setting, or the newest
+     * The version in use when it decides without passing the release gate (the setting, or the newest
      * Contexa version) and the state of its measurement here; null when the label decides or for another prompt.
      */
     private OutsideGate outsideGate(String scope, String prompt, Used used) {
@@ -1584,7 +1584,7 @@ public class PromptVersionConsole {
         return new OutsideGate(used.version(), used.source(), measurement, detail);
     }
 
-    /** Plan 3.4: the quality gate of a target as the confirmation shows it; null when it does not apply. */
+    /** The quality gate of a target as the confirmation shows it; null when it does not apply. */
     private static QualityCheck qualityCheck(PromptGovernanceReleaseGateService.ReleaseGateTarget target) {
         QualityGateVerdict verdict = target.quality();
         if (verdict == null) {

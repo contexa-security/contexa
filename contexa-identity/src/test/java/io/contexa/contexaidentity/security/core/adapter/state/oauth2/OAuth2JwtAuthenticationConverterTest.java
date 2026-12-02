@@ -16,6 +16,7 @@
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -87,6 +88,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A role taken from the account stays out of a token that still names it")
     void aRoleTakenFromTheAccountStaysOutOfATokenThatStillNamesIt() {
         Jwt jwt = userJwt("user1", "read", "roles", List.of("ADMIN", "USER", "SCOPE_read"));
         stubUserDetails("user1", List.of(new SimpleGrantedAuthority("ROLE_USER")));
@@ -95,6 +97,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A role claim written with its prefix adds nothing either")
     void aRoleClaimWrittenWithItsPrefixAddsNothingEither() {
         Jwt jwt = buildJwt("user1", "roles", List.of("ROLE_ADMIN"));
         stubUserDetails("user1", List.of());
@@ -103,6 +106,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("An authorities claim adds nothing the account does not hold")
     void anAuthoritiesClaimAddsNothingTheAccountDoesNotHold() {
         Jwt jwt = buildJwt("user1", "authorities", List.of("READ_PRIVILEGE", "WRITE_PRIVILEGE"));
         stubUserDetails("user1", List.of(new SimpleGrantedAuthority("READ_PRIVILEGE")));
@@ -111,6 +115,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A scope named in a role claim is no scope")
     void aScopeNamedInARoleClaimIsNoScope() {
         Jwt jwt = buildJwt("user1", "authorities", List.of("SCOPE_admin"));
         stubUserDetails("user1", List.of());
@@ -119,6 +124,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("The account's authorities and the token's scopes make the authentication")
     void theAccountsAuthoritiesAndTheTokensScopesMakeTheAuthentication() {
         Jwt jwt = userJwt("user1", "read reports.write", "roles", List.of("USER"));
         stubUserDetails("user1", List.of(new SimpleGrantedAuthority("ROLE_USER"), new SimpleGrantedAuthority("ORDER_READ")));
@@ -128,6 +134,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("The account is read for every request")
     void theAccountIsReadForEveryRequest() {
         Jwt jwt = userJwt("user1", "read", "roles", List.of("ADMIN"));
         stubUserDetails("user1", List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
@@ -139,6 +146,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A disabled account's token is refused as its session would end")
     void aDisabledAccountsTokenIsRefusedAsItsSessionWouldEnd() {
         when(userDetailsService.loadUserByUsername("user1")).thenReturn(account(false, false, false));
 
@@ -147,6 +155,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("An application's disabled user is refused too")
     void anApplicationsDisabledUserIsRefusedToo() {
         when(userDetailsService.loadUserByUsername("user1"))
                 .thenReturn(User.withUsername("user1").password("{noop}x").disabled(true).build());
@@ -157,6 +166,7 @@ class OAuth2JwtAuthenticationConverterTest {
 
     /** UserDetails.isEnabled() is false for such an account, so that it cannot sign in with a password here. */
     @Test
+    @DisplayName("An account that signs in elsewhere only is no disabled account")
     void anAccountThatSignsInElsewhereOnlyIsNoDisabledAccount() {
         when(userDetailsService.loadUserByUsername("user1")).thenReturn(account(true, true, false));
 
@@ -166,6 +176,7 @@ class OAuth2JwtAuthenticationConverterTest {
 
     /** Failed passwords lock an account: anyone can do that to a user, so it ends no token that is out, as no session. */
     @Test
+    @DisplayName("A locked account's token goes on as its session does")
     void aLockedAccountsTokenGoesOnAsItsSessionDoes() {
         when(userDetailsService.loadUserByUsername("user1")).thenReturn(account(true, false, true));
 
@@ -175,6 +186,7 @@ class OAuth2JwtAuthenticationConverterTest {
 
     /** An identity provider's token: its roles were never read without an account, and still are not. */
     @Test
+    @DisplayName("A foreign token with role claims and no account is refused")
     void aForeignTokenWithRoleClaimsAndNoAccountIsRefused() {
         when(userDetailsService.loadUserByUsername("someone")).thenThrow(new UsernameNotFoundException("none"));
 
@@ -183,6 +195,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("Convert should throw on a null subject")
     void convert_shouldThrowOnNullSubject() {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "RS256")
@@ -196,6 +209,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("An approved agent client's own token authenticates with the token's scopes only")
     void anApprovedAgentClientsOwnTokenAuthenticatesWithTheTokensScopesOnly() {
         OAuth2JwtAuthenticationConverter clientAware = converterWith(new AuthContextProperties(),
                 (tenantId, clientId) -> "report-client".equals(clientId) ? Optional.of("report-bot") : Optional.empty());
@@ -216,6 +230,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("An approved agent client named like a person carries its scopes and nothing of the person")
     void anApprovedAgentClientNamedLikeAPersonCarriesItsScopesAndNothingOfThePerson() {
         OAuth2JwtAuthenticationConverter clientAware = converterWith(new AuthContextProperties(),
                 (tenantId, clientId) -> "alice".equals(clientId) ? Optional.of("report-bot") : Optional.empty());
@@ -226,6 +241,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("The internal client's own token is refused even when the directory would name it")
     void theInternalClientsOwnTokenIsRefusedEvenWhenTheDirectoryWouldNameIt() {
         OAuth2JwtAuthenticationConverter clientAware = converterWith(new AuthContextProperties(),
                 (tenantId, clientId) -> Optional.of("any-agent"));
@@ -236,6 +252,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A client neither approved nor listed is refused")
     void aClientNeitherApprovedNorListedIsRefused() {
         OAuth2JwtAuthenticationConverter clientAware = converterWith(new AuthContextProperties(), AgentClientDirectory.NONE);
         when(userDetailsService.loadUserByUsername("stray-client")).thenThrow(new UsernameNotFoundException("none"));
@@ -245,6 +262,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A service client listed in the settings authenticates with its scopes")
     void aServiceClientListedInTheSettingsAuthenticatesWithItsScopes() {
         AuthContextProperties properties = new AuthContextProperties();
         properties.getOauth2().setServiceClientIds(List.of("batch-client"));
@@ -258,6 +276,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A delegated token whose user has no account is refused")
     void aDelegatedTokenWhoseUserHasNoAccountIsRefused() {
         OAuth2JwtAuthenticationConverter clientAware = converterWith(new AuthContextProperties(),
                 (tenantId, clientId) -> Optional.of("report-bot"));
@@ -268,6 +287,7 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     @Test
+    @DisplayName("A user's token still takes the user's authorities when client principals are configured")
     void aUsersTokenStillTakesTheUsersAuthoritiesWhenClientPrincipalsAreConfigured() {
         OAuth2JwtAuthenticationConverter clientAware = converterWith(new AuthContextProperties(),
                 (tenantId, clientId) -> Optional.of("report-bot"));
@@ -279,10 +299,11 @@ class OAuth2JwtAuthenticationConverterTest {
     }
 
     /**
-     * docs/agent A5-3: every token of a suspended agent is refused, its own and those it holds for a person; a person's
+     * Every token of a suspended agent is refused, its own and those it holds for a person; a person's
      * token through another client still works.
      */
     @Test
+    @DisplayName("Every token of a suspended agent is refused")
     void everyTokenOfASuspendedAgentIsRefused() {
         AgentClientDirectory directory = new AgentClientDirectory() {
             @Override
@@ -313,6 +334,7 @@ class OAuth2JwtAuthenticationConverterTest {
      * internal client never asks the directory, so a directory in trouble does not touch it.
      */
     @Test
+    @DisplayName("When the suspension cannot be read, the tokens of that client are refused and a person's sign-in is not")
     void whenTheSuspensionCannotBeReadTheTokensOfThatClientAreRefusedAndAPersonsSignInIsNot() {
         AtomicInteger asked = new AtomicInteger();
         AgentClientDirectory directory = new AgentClientDirectory() {
@@ -349,6 +371,7 @@ class OAuth2JwtAuthenticationConverterTest {
      * would reach the application as a server error.
      */
     @Test
+    @DisplayName("A client's own token is refused when the agent of the client cannot be read after the suspension was")
     void aClientsOwnTokenIsRefusedWhenTheAgentOfTheClientCannotBeReadAfterTheSuspensionWas() {
         AgentClientDirectory directory = new AgentClientDirectory() {
             @Override
@@ -373,6 +396,7 @@ class OAuth2JwtAuthenticationConverterTest {
      * the agent is suspended there, as the token of an agent of no tenant is.
      */
     @Test
+    @DisplayName("The token a suspended agent of a tenant holds for a person is refused")
     void theTokenASuspendedAgentOfATenantHoldsForAPersonIsRefused() {
         InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
         registry.register(new AgentRegistrationRequest("tenant-a", "tenant-bot", "Tenant bot", "AGENT", "tenant-client",

@@ -235,7 +235,7 @@ class PermissionListOutsideSessionTest {
             return new JpaTransactionManager(entityManagerFactory);
         }
 
-        /** Contexa's query factory as the start declares it: by its name, and no autowire candidate (F-02). */
+        /** Contexa's query factory as the start declares it: by its name, and no autowire candidate. */
         @Bean(name = "contexaJpaQueryFactory", defaultCandidate = false)
         JPAQueryFactory jpaQueryFactory(EntityManager entityManager) {
             return new JPAQueryFactory(entityManager);

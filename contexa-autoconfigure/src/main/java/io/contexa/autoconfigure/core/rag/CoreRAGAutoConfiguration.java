@@ -153,7 +153,7 @@ public class CoreRAGAutoConfiguration {
     }
 
     /**
-     * The metadata index of the pgvector table, created at start when Spring AI initialises the schema (W2-15), so
+     * The metadata index of the pgvector table, created at start when Spring AI initialises the schema, so
      * that a personal search reads one user's rows directly. A store that is not pgvector has none.
      */
     @Bean(name = "contexaPgVectorMetadataIndexInitializer")
@@ -167,7 +167,7 @@ public class CoreRAGAutoConfiguration {
 
     /**
      * Moves the past-record documents stored under another classification vocabulary into today's once the context
-     * is ready (W5-7 D5), on a background thread so that the start does not wait for it. A store that is not
+     * is ready, on a background thread so that the start does not wait for it. A store that is not
      * pgvector has none to move.
      */
     @Bean(name = "contexaPgVectorVocabularyReindexOnStart")
@@ -192,7 +192,7 @@ public class CoreRAGAutoConfiguration {
         };
     }
 
-    /** Vector searches and stores; all configured threads run before work queues (W2-15). */
+    /** Vector searches and stores; all configured threads run before work queues. */
     @Bean(name = "contexaVectorOperationExecutor", destroyMethod = "shutdown", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaVectorOperationExecutor")
     public ExecutorService vectorOperationExecutor(PgVectorStoreProperties pgVectorStoreProperties) {
@@ -211,7 +211,7 @@ public class CoreRAGAutoConfiguration {
     }
 
     /**
-     * Where the documents whose vector store failed wait for their retry (BR-C4, QF-8): a bounded queue in memory.
+     * Where the documents whose vector store failed wait for their retry: a bounded queue in memory.
      * An adopter whose records must outlive a restart provides its own {@link FailedDocumentSink} bean.
      */
     @Bean(name = "contexaFailedDocumentSink")
@@ -232,14 +232,14 @@ public class CoreRAGAutoConfiguration {
             VectorStoreRetryProperties retryProperties,
             FailedDocumentSink contexaFailedDocumentSink,
             ObjectProvider<EmbeddingDimensionConsistencyVerifier> embeddingDimensionVerifier) {
-        // W3-18: the past records of a v20 prompt are read by an exact lookup of the pgvector table.
+        // The past records of a v20 prompt are read by an exact lookup of the pgvector table.
         UnifiedVectorService service = new UnifiedVectorService(properties, cacheLayer, vectorStore,
                 contexaVectorOperationExecutor,
                 new PgVectorPastRecordQuery(vectorStore,
                         environment.getProperty("contexa.vectorstore.pgvector.schema-name", "public"),
                         environment.getProperty("contexa.vectorstore.pgvector.table-name", "ctxa_vector_store")),
                 retryProperties, contexaFailedDocumentSink);
-        // BR-S2: a stored document names the embedding model as the start-up dimension check resolves it (read at the
+        // A stored document names the embedding model as the start-up dimension check resolves it (read at the
         // first store, not at start, so that the check's beans are not created early).
         service.setEmbeddingModelSource(() -> {
             EmbeddingDimensionConsistencyVerifier verifier = embeddingDimensionVerifier.getIfAvailable();
@@ -250,7 +250,7 @@ public class CoreRAGAutoConfiguration {
 
     /**
      * Removes the documents of a deleted account that still wait for a vector store retry when the account is purged
-     * (BR-C4), so that a retry does not bring its records back.
+     * so that a retry does not bring its records back.
      */
     @Bean(name = "contexaPendingStoreUserPurgeContributor")
     @ConditionalOnMissingBean(PendingStoreUserPurgeContributor.class)
@@ -260,8 +260,8 @@ public class CoreRAGAutoConfiguration {
     }
 
     /**
-     * Publishes the stores that failed, were retried or were deferred (BR-C4, QF-25 b) and the learnings that could not
-     * be stored (BR-S5, QF-12) to Micrometer, in the registry where Spring AI's vector store observation
+     * Publishes the stores that failed, were retried or were deferred and the learnings that could not
+     * be stored to Micrometer, in the registry where Spring AI's vector store observation
      * ({@code db.vector.client.operation}) records the store's add, delete and query operations; only where Micrometer
      * is present. Spring AI's pgvector auto-configuration hands the application's observation registry to the store
      * itself; Contexa keeps {@code spring.ai.vectorstore.observations.log-query-response} at its default (false), so
@@ -283,7 +283,7 @@ public class CoreRAGAutoConfiguration {
                     service -> registry.ifAvailable(meters -> new StoreFailureMetrics(service).bindTo(meters)));
         }
 
-        /** BR-S5 (QF-12): the baseline learnings that could not be stored; nothing is bound without either bean. */
+        /** The baseline learnings that could not be stored; nothing is bound without either bean. */
         @Bean(name = "contexaBaselineLearningLossMetrics")
         @ConditionalOnMissingBean(name = "contexaBaselineLearningLossMetrics")
         public SmartInitializingSingleton baselineLearningLossMetrics(
@@ -331,7 +331,7 @@ public class CoreRAGAutoConfiguration {
     }
 
     /**
-     * Retrieves the behaviour documents of every user: its filter has no user (BR-S7). It is created only when
+     * Retrieves the behaviour documents of every user: its filter has no user. It is created only when
      * {@code contexa.rag.behavior.shared-advisor-enabled=true} and is never the primary advisor, so that a host injecting a
      * {@link RetrievalAugmentationAdvisor} by type does not read other users' documents by accident.
      */
@@ -429,7 +429,7 @@ public class CoreRAGAutoConfiguration {
                     return originalQuery;
                 }
 
-                // Plan 3.11: the sentences are the version's, the query is put in.
+                // The sentences are the version's, the query is put in.
                 String prompt = QueryTransformPrompt.BEHAVIOR.prompt(
                         promptVersions.getIfAvailable(PromptVersionInUse::productOnly), originalQuery.text());
 
@@ -460,7 +460,7 @@ public class CoreRAGAutoConfiguration {
                     return originalQuery;
                 }
 
-                // Plan 3.11: the sentences are the version's, the query is put in.
+                // The sentences are the version's, the query is put in.
                 String prompt = QueryTransformPrompt.RISK.prompt(
                         promptVersions.getIfAvailable(PromptVersionInUse::productOnly), originalQuery.text());
 
@@ -491,7 +491,7 @@ public class CoreRAGAutoConfiguration {
                     return originalQuery;
                 }
 
-                // Plan 3.11: the sentences are the version's, the query is put in.
+                // The sentences are the version's, the query is put in.
                 String prompt = QueryTransformPrompt.POLICY.prompt(
                         promptVersions.getIfAvailable(PromptVersionInUse::productOnly), originalQuery.text());
 
@@ -506,7 +506,7 @@ public class CoreRAGAutoConfiguration {
         };
     }
 
-    /** O-1: a query rewrite is a call of the primary chat model's server and passes its gate. */
+    /** A query rewrite is a call of the primary chat model's server and passes its gate. */
     private static String throughModelServerGate(ObjectProvider<ModelServerGates> modelServerGates,
                                                  @Qualifier("contexaPrimaryChatModel") ObjectProvider<ChatModel> primaryChatModel,
                                                  Supplier<String> call) {

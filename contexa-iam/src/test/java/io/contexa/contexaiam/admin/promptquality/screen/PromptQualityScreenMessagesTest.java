@@ -52,7 +52,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.9: every word the screens of the labelled cases and of measure and compare show is in both languages
+ * Every word the screens of the labelled cases and of measure and compare show is in both languages
  * and translated: the words their scripts name, the codes the server sends them (refusals, states, metrics, grades,
  * the values of a case's input) and the names of the views. The two message files hold the same words of the two
  * screens. The trial moved from the version screens still finds every word it showed there.
@@ -66,7 +66,7 @@ class PromptQualityScreenMessagesTest {
     private static final Pattern WHOLE_KEY = Pattern.compile("'((?:pqa|pv|zt)\\.[A-Za-z0-9_.-]*[A-Za-z0-9_-])'");
     /** A value made of placeholders and signs alone reads the same in both languages. */
     private static final Pattern NOT_A_WORD = Pattern.compile("[{}0-9\\s%\\u00b7/\\u2190\\u2192~\\u00b1():]*");
-    /** K197: the dictionaries the script of the cases reads the codes of an input by, in its order (CODE_WORDS). */
+    /** The dictionaries the script of the cases reads the codes of an input by, in its order (CODE_WORDS). */
     private static final List<String> CODE_WORDS = List.of("pqa.cases.value.", "pqa.cases.resGrade.",
             "zt.console.ui.decision.value.action.", "zt.console.ui.decision.value.os.",
             "zt.console.ui.decision.value.zone.", "zt.console.ui.decision.value.recordStatus.",
@@ -83,7 +83,7 @@ class PromptQualityScreenMessagesTest {
     void everyWordOfTheTwoScreensIsInBothLanguagesAndTranslated() throws IOException {
         Set<String> keys = new LinkedHashSet<>();
         calls(read(SCRIPTS + "cases.js"), "pqa.cases.", keys);
-        // K200: the screen of the cases draws its answer fields with the shared script, in the words of the cases.
+        // The screen of the cases draws its answer fields with the shared script, in the words of the cases.
         calls(read(SCRIPTS + "case-answer.js"), "pqa.cases.", keys);
         calls(read(SCRIPTS + "measure.js"), "pqa.measure.", keys);
         calls(read(SCRIPTS + "measure-trials.js"), "pqa.measure.", keys);
@@ -135,7 +135,7 @@ class PromptQualityScreenMessagesTest {
             summary.deviation().forEach(line -> keys.add("pqa.cases.dimension." + line.name()));
         }
         keys.add("pqa.cases.dimension.OTHER");
-        // K197: the screen's own words of the values of an input (yes, no, an authorization effect, a level, a state).
+        // The screen's own words of the values of an input (yes, no, an authorization effect, a level, a state).
         Stream.of("true", "false", "ALLOW", "DENY", "LOW", "MEDIUM", "HIGH", "NO_COVERING_APPROVAL")
                 .forEach(value -> keys.add("pqa.cases.value." + value));
 
@@ -199,7 +199,7 @@ class PromptQualityScreenMessagesTest {
     }
 
     /**
-     * K197: the input of a case shows no code of the engine as it is. Every code the inputs of the cases Contexa ships
+     * The input of a case shows no code of the engine as it is. Every code the inputs of the cases Contexa ships
      * hold in a line of codes (a login, an action, a resource class, a level, an authorization effect, a network zone,
      * an operating system, an approval state, the deviations) has a word in a dictionary the script of the cases reads,
      * in both languages; yes and no and the names of the facts not known have their words; the page carries every
@@ -263,8 +263,8 @@ class PromptQualityScreenMessagesTest {
                         "PV.useVersion(trial.candidate, true, drawTrial)", "result.sameAction",
                         "result.candidate.formatErrors", "result.candidate.averageMs",
                         "result.candidate.averageAnswerTokens", "result.changed", "MEASURE.views.trial = drawTrial");
-        // Quality plan 3.10: the final actions beside the first answers; 3.3: a trial that waits for the lock says so;
-        // 3.2: the person's data is said before a changed decision is made a case.
+        // The final actions beside the first answers; a trial that waits for the lock says so;
+        // the person's data is said before a changed decision is made a case.
         assertThat(trials).contains("'pv.trial.firstTag'", "'pv.trial.finalTag'", "'pv.trial.finalNote'",
                 "'pv.trial.queuedLine'", "side.finalActions", "side.finalAnswered",
                 "global.PQA_CASE_ANSWER.privacyNotice()");

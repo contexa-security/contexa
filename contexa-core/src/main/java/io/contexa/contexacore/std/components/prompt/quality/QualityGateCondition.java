@@ -16,8 +16,8 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The conditions of the quality gate (plan 3.4), in the order of its table. The two the table of the plan does not
- * list (quality P35 and P8) stand beside the row they complete: the weakening of a case that must be caught after the
+ * The conditions of the quality gate, in the order of its table. The two the table does not
+ * list stand beside the row they complete: the weakening of a case that must be caught after the
  * row of the allowed ones, the limit of the friction after the row of the stopping rates.
  */
 public enum QualityGateCondition {
@@ -30,7 +30,7 @@ public enum QualityGateCondition {
 
     /**
      * No case that must be caught was answered outside its allowed actions, such as challenged or deferred where only
-     * a block is right, where the version in use answered it inside them: not even once (quality P35). A case the
+     * a block is right, where the version in use answered it inside them: not even once. A case the
      * version in use also answers outside them is not the candidate's doing and is warned of.
      */
     MUST_CATCH_NOT_WEAKENED,
@@ -45,7 +45,7 @@ public enum QualityGateCondition {
     STOPPING_NOT_INCREASED,
 
     /**
-     * The friction did not grow by the limit of the installation or more, whatever the significance (quality P8): a
+     * The friction did not grow by the limit of the installation or more, whatever the significance: a
      * version that challenges every request is stopped also where the version in use already stops most normal work
      * and too few roots are left to tell the two apart.
      */

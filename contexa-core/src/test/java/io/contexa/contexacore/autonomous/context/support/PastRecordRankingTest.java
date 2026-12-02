@@ -28,8 +28,8 @@ import java.util.Random;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-3: past records are chosen by fixed keys (similarity, then the latest record, then the document ID) and copies
- * of one record take one place, so the same input gives the same documents whatever order the store returns (W0-8).
+ * Past records are chosen by fixed keys (similarity, then the latest record, then the document ID) and copies
+ * of one record take one place, so the same input gives the same documents whatever order the store returns.
  */
 class PastRecordRankingTest {
 

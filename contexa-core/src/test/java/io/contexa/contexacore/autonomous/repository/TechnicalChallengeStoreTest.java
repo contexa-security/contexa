@@ -22,6 +22,7 @@ import io.contexa.contexacore.testsupport.AdjustableClock;
 import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -36,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-5 (PR-50): a CHALLENGE no model decided lasts a short time, gives way to what the model decides and never shortens
+ * A CHALLENGE no model decided lasts a short time, gives way to what the model decides and never shortens
  * a restriction the model decided. Both repositories answer alike: every scenario runs on the in-memory repository and
  * on a real Redis (set CONTEXA_BACKLOG_REDIS_PORT), under keys of their own.
  */
@@ -168,11 +169,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: it is short and marked")
     void inMemoryItIsShortAndMarked() {
         assertShortAndMarked(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: it is short and marked")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisItIsShortAndMarked() {
         assertShortAndMarked(redis());
@@ -180,6 +183,7 @@ class TechnicalChallengeStoreTest {
 
     /** On a real Redis, where the mark comes back through the hash's serializers. */
     @Test
+    @DisplayName("Redis: what a server keeps of it is as short as it is")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisWhatAServerKeepsOfItIsAsShortAsItIs() {
         ZeroTrustActionRedisRepository repository = new ZeroTrustActionRedisRepository(
@@ -207,11 +211,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: the models challenge keeps its own time")
     void inMemoryTheModelsChallengeKeepsItsOwnTime() {
         assertTheModelsChallengeKeepsItsOwnTime(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: the models challenge keeps its own time")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheModelsChallengeKeepsItsOwnTime() {
         assertTheModelsChallengeKeepsItsOwnTime(redis());
@@ -232,11 +238,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: an allow of the model replaces it")
     void inMemoryAnAllowOfTheModelReplacesIt() {
         assertAnAllowOfTheModelReplacesIt(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: an allow of the model replaces it")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnAllowOfTheModelReplacesIt() {
         assertAnAllowOfTheModelReplacesIt(redis());
@@ -259,11 +267,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: what no model reached does not lift it")
     void inMemoryWhatNoModelReachedDoesNotLiftIt() {
         assertWhatNoModelReachedDoesNotLiftIt(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: what no model reached does not lift it")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisWhatNoModelReachedDoesNotLiftIt() {
         assertWhatNoModelReachedDoesNotLiftIt(redis());
@@ -281,11 +291,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: a challenge of the model replaces it with its own time")
     void inMemoryAChallengeOfTheModelReplacesItWithItsOwnTime() {
         assertAChallengeOfTheModelReplacesItWithItsOwnTime(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a challenge of the model replaces it with its own time")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAChallengeOfTheModelReplacesItWithItsOwnTime() {
         assertAChallengeOfTheModelReplacesItWithItsOwnTime(redis());
@@ -304,11 +316,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: a block replaces it")
     void inMemoryABlockReplacesIt() {
         assertABlockReplacesIt(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a block replaces it")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisABlockReplacesIt() {
         assertABlockReplacesIt(redis());
@@ -328,11 +342,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: it never shortens the models challenge")
     void inMemoryItNeverShortensTheModelsChallenge() {
         assertItNeverShortensTheModelsChallenge(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: it never shortens the models challenge")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisItNeverShortensTheModelsChallenge() {
         assertItNeverShortensTheModelsChallenge(redis());
@@ -352,11 +368,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: it never replaces a block or an escalate")
     void inMemoryItNeverReplacesABlockOrAnEscalate() {
         assertItNeverReplacesABlockOrAnEscalate(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: it never replaces a block or an escalate")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisItNeverReplacesABlockOrAnEscalate() {
         assertItNeverReplacesABlockOrAnEscalate(redis());
@@ -374,11 +392,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: the block flag keeps it out")
     void inMemoryTheBlockFlagKeepsItOut() {
         assertTheBlockFlagKeepsItOut(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: the block flag keeps it out")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheBlockFlagKeepsItOut() {
         assertTheBlockFlagKeepsItOut(redis());
@@ -396,11 +416,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: the next failure renews it")
     void inMemoryTheNextFailureRenewsIt() {
         assertTheNextFailureRenewsIt(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: the next failure renews it")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheNextFailureRenewsIt() {
         assertTheNextFailureRenewsIt(redis());
@@ -425,11 +447,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: a passed step up takes the mark with it")
     void inMemoryAPassedStepUpTakesTheMarkWithIt() {
         assertAPassedStepUpTakesTheMarkWithIt(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a passed step up takes the mark with it")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAPassedStepUpTakesTheMarkWithIt() {
         assertAPassedStepUpTakesTheMarkWithIt(redis());
@@ -447,18 +471,20 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: an approved override takes the mark with it")
     void inMemoryAnApprovedOverrideTakesTheMarkWithIt() {
         assertAnApprovedOverrideTakesTheMarkWithIt(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: an approved override takes the mark with it")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnApprovedOverrideTakesTheMarkWithIt() {
         assertAnApprovedOverrideTakesTheMarkWithIt(redis());
     }
 
     /*
-     * RC X5 (m10 S5 round 2, 11-12): the model challenged a person; a session that answered went on, its next request
+     * The model challenged a person; a session that answered went on, its next request
      * got a CHALLENGE no model decided, and another session answered that one. What the model's CHALLENGE held for the
      * sessions that never answered was then cut to the short one's time, and a new sign-in went on a minute later.
      */
@@ -480,11 +506,13 @@ class TechnicalChallengeStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: an answer under it never shortens what the models challenge holds")
     void inMemoryAnAnswerUnderItNeverShortensWhatTheModelsChallengeHolds() {
         assertAnAnswerUnderItNeverShortensWhatTheModelsChallengeHolds(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: an answer under it never shortens what the models challenge holds")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnAnswerUnderItNeverShortensWhatTheModelsChallengeHolds() {
         assertAnAnswerUnderItNeverShortensWhatTheModelsChallengeHolds(redis());

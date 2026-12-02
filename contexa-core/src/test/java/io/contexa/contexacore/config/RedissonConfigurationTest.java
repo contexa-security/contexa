@@ -26,6 +26,7 @@ import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Contexa's Redisson client connects to the Redis the application describes, with everything the application says about it, and does not
@@ -53,6 +54,7 @@ class RedissonConfigurationTest {
     }
 
     @Test
+    @DisplayName("the password, the database, the user and TLS of the application's Redis are used")
     void thePasswordTheDatabaseTheUserAndTlsOfTheApplicationsRedisAreUsed() throws Exception {
         String yaml = RedissonConfiguration.configFor(standalone("svc", "s3cret", 4, true), new RedisProperties()).toYAML();
 
@@ -68,6 +70,7 @@ class RedissonConfigurationTest {
     }
 
     @Test
+    @DisplayName("the properties are used when Spring Boot made no connection details")
     void thePropertiesAreUsedWhenSpringBootMadeNoConnectionDetails() throws Exception {
         RedisProperties properties = new RedisProperties();
         properties.setHost("props.example");

@@ -23,7 +23,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * The narrowed scope of an agent's requests (docs/agent A5-4, IETF Transaction Tokens: a scope only narrows): until
+ * The narrowed scope of an agent's requests (IETF Transaction Tokens: a scope only narrows): until
  * {@code until}, only the operations of {@code allowed} pass. A later narrowing intersects with it and never widens
  * it; it ends only when its period ends.
  *

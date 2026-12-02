@@ -137,7 +137,7 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
     }
 
     /**
-     * @param identityResolution how the identity of a request is made (bridge v2); without one, the resolution of an
+     * @param identityResolution how the identity of a request is made; without one, the resolution of an
      *                           application that declared nothing for the bridge
      */
     public BridgeResolutionFilter(
@@ -170,9 +170,9 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Makes the identity of the request (bridge v2, {@link IdentityResolution}) and keeps it under
+     * Makes the identity of the request ({@link IdentityResolution}) and keeps it under
      * {@link BridgeRequestAttributes#SUBJECT_IDENTITY}. A request of the application's signed-in Spring Security user is
-     * then resolved for that user as before; where Contexa keeps an identity of its own (SANDBOX, R-10), a request the
+     * then resolved for that user as before; where Contexa keeps an identity of its own (SANDBOX), a request the
      * application's Spring Security signed nobody in to is resolved for the user the application named for Contexa alone
      * (its resolver or the request attribute), and the security context stays empty.
      * <p>
@@ -200,7 +200,7 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
     }
 
     /**
-     * R-10: the user a protected method is decided for, made known after this filter ran (an application that signs the
+     * The user a protected method is decided for, made known after this filter ran (an application that signs the
      * user in to Spring Security, or puts the user in the request attribute, in an MVC interceptor or a controller).
      * Called at the decision; a request resolved for its user already is left as it is, and the application's resolver,
      * called once a request, is not called again. Only where Contexa keeps an identity of its own (SANDBOX): under FULL,
@@ -254,7 +254,7 @@ public class BridgeResolutionFilter extends OncePerRequestFilter {
     }
 
     /**
-     * bridge v2 B5-2, ContexaBridge.signedIn: the application tells Contexa that the user it names signed in on this
+     * ContexaBridge.signedIn: the application tells Contexa that the user it names signed in on this
      * request. The user becomes Contexa's identity of the request, as one the application names in the request attribute
      * does, and the sign-in waits for the copy of the user (within the guard's bound), which writes when and from where the
      * user signed in. A request on Contexa's own paths is left alone, as at any sign-in.

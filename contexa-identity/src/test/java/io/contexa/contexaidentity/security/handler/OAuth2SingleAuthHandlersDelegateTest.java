@@ -20,6 +20,7 @@ import io.contexa.contexaidentity.security.token.dto.TokenPair;
 import io.contexa.contexaidentity.security.token.service.TokenService;
 import io.contexa.contexaidentity.security.token.transport.TokenTransportResult;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -48,7 +49,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * CF-01: the success and failure handlers an application sets on a single-factor flow in the OAuth2 state run, under
+ * The success and failure handlers an application sets on a single-factor flow in the OAuth2 state run, under
  * the rule of the MFA handlers: the application's handler gets the result first (the tokens on success) and Contexa
  * writes its own response only when that handler wrote none.
  */
@@ -59,6 +60,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
     private final Authentication alice = UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of());
 
     @Test
+    @DisplayName("The application's success handler gets the tokens and its response stands")
     void theApplicationsSuccessHandlerGetsTheTokensAndItsResponseStands() throws Exception {
         OAuth2SingleAuthSuccessHandler handler = successHandler();
         PlatformAuthenticationSuccessHandler application = mock(PlatformAuthenticationSuccessHandler.class);
@@ -84,6 +86,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
     }
 
     @Test
+    @DisplayName("Contexa writes its response when the application's success handler wrote none")
     void contexaWritesItsResponseWhenTheApplicationsSuccessHandlerWroteNone() throws Exception {
         OAuth2SingleAuthSuccessHandler handler = successHandler();
         PlatformAuthenticationSuccessHandler application = mock(PlatformAuthenticationSuccessHandler.class);
@@ -96,6 +99,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
     }
 
     @Test
+    @DisplayName("Without an application handler, the success response is Contexa's")
     void withoutAnApplicationHandlerTheSuccessResponseIsContexas() throws Exception {
         successHandler().onAuthenticationSuccess(jsonRequest(), new MockHttpServletResponse(), alice);
 
@@ -105,6 +109,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
     }
 
     @Test
+    @DisplayName("The application's failure handler runs and its response stands")
     void theApplicationsFailureHandlerRunsAndItsResponseStands() throws Exception {
         OAuth2SingleAuthFailureHandler handler = new OAuth2SingleAuthFailureHandler(responseWriter, null);
         PlatformAuthenticationFailureHandler application = mock(PlatformAuthenticationFailureHandler.class);
@@ -127,6 +132,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
     }
 
     @Test
+    @DisplayName("Contexa writes the failure when the application's handler wrote none or there is none")
     void contexaWritesTheFailureWhenTheApplicationsHandlerWroteNoneOrThereIsNone() throws Exception {
         OAuth2SingleAuthFailureHandler handler = new OAuth2SingleAuthFailureHandler(responseWriter, null);
         handler.setDelegateHandler(mock(PlatformAuthenticationFailureHandler.class));
@@ -140,6 +146,7 @@ class OAuth2SingleAuthHandlersDelegateTest {
     }
 
     @Test
+    @DisplayName("An unknown user, a wrong password and a locked account get the same answer")
     void anUnknownUserAWrongPasswordAndALockedAccountGetTheSameAnswer() throws Exception {
         OAuth2SingleAuthFailureHandler handler = new OAuth2SingleAuthFailureHandler(responseWriter, null);
 

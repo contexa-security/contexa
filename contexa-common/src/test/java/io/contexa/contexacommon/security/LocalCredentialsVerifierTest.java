@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** PR-42, on a real password hash: each way a sign-in fails costs exactly one comparison, the work a stopwatch sees. */
+/** On a real password hash: each way a sign-in fails costs exactly one comparison, the work a stopwatch sees. */
 class LocalCredentialsVerifierTest {
 
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(4);

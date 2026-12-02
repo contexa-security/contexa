@@ -55,7 +55,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The labelled cases of the prompt quality measurement and their published sets (quality plan 3.2, 3.9), by the scope
+ * The labelled cases of the prompt quality measurement and their published sets, by the scope
  * of the prompt versions. The default set Contexa ships is read from the product and is read only: a case of it is
  * changed by copying it, the copy naming it as its root. The cases an administrator promotes from a sealed decision
  * or copies from another case are kept here, apart from the sealed decisions, each with who submitted it and who set
@@ -89,11 +89,11 @@ public class PromptQualityCases {
         /** The case, its answer or its input is not one a case can have. */
         INVALID,
         /**
-         * Quality plan 3.6: the decision is not sealed, so there is no input of it to make a case of (its evaluation
+         * The decision is not sealed, so there is no input of it to make a case of (its evaluation
          * alone can be kept).
          */
         NOT_SEALED,
-        /** Quality plan 3.6: the two versions of the trial did not decide the sealed decision differently. */
+        /** The two versions of the trial did not decide the sealed decision differently. */
         NOT_DIVERGENT
     }
 
@@ -119,7 +119,7 @@ public class PromptQualityCases {
      * @param sealedPackageId the sealed package it was promoted from, or null
      * @param subjectUserId   whose decision its input is, or null
      * @param labelledBy      who set its present answer
-     * @param secondAnalysis  quality plan 3.6: whether it was promoted from a decision the second analysis decided; the
+     * @param secondAnalysis  whether it was promoted from a decision the second analysis decided; the
      *                        package holds the second analysis's input, so the first pass replayed from it may read
      *                        another input than the decision's first pass did
      */
@@ -138,7 +138,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.6: the cases kept in a scope, counted apart by where they came from.
+     * The cases kept in a scope, counted apart by where they came from.
      *
      * @param kept           every case kept in the scope
      * @param operation      those promoted from a decision of the operation
@@ -196,7 +196,7 @@ public class PromptQualityCases {
         this.defaultSetSource = defaultSet != null ? defaultSet : QualityCaseSetReader::contexaDefault;
     }
 
-    /** Whether the prompt has labelled cases: only the security decision has decisions to measure (plan 3.4). */
+    /** Whether the prompt has labelled cases: only the security decision has decisions to measure. */
     public static boolean offeredFor(String prompt) {
         return SecurityDecisionPromptDocument.PROMPT.equals(prompt);
     }
@@ -246,7 +246,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.8: how many cases the prompt has in the scope, as the menu bar of the screens counts them: the
+     * How many cases the prompt has in the scope, as the menu bar of the screens counts them: the
      * cases of the default set Contexa ships and the cases kept in the scope, waiting for confirmation or not.
      */
     public long count(String scope, String prompt) {
@@ -259,7 +259,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.2: a sealed decision as a case of the operation, with the answer the administrator gives. Its
+     * A sealed decision as a case of the operation, with the answer the administrator gives. Its
      * input is the package's sealed sections with the baselines given, else those the package sealed with its
      * decision; it names the package, which is then kept past its retention for as long as the case is.
      *
@@ -287,7 +287,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.2: a case of the customer made from another case, of the default set or kept here, with the
+     * A case of the customer made from another case, of the default set or kept here, with the
      * input changed or as it is and an answer of its own; it names the source's root as its root, so it is counted
      * with its original. A case of the default set is changed this way, and only this way.
      *
@@ -310,7 +310,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.2: a new answer of a kept case. The change is kept with the answer it replaces; with two-person
+     * A new answer of a kept case. The change is kept with the answer it replaces; with two-person
      * confirmation the case waits again for an administrator other than the one who changed it. An answer the same
      * as the present one changes nothing.
      *
@@ -356,7 +356,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.2: another administrator confirms the answer of a case, which may then enter a published set.
+     * Another administrator confirms the answer of a case, which may then enter a published set.
      *
      * @throws RefusedException when there is no such case, its answer is confirmed already, or the one confirming it
      *                          set it
@@ -386,7 +386,7 @@ public class PromptQualityCases {
         return kept(scope, prompt, key).orElseThrow();
     }
 
-    /** Quality plan 3.6: the cases kept in the scope, with those promoted from the second analysis counted apart. */
+    /** The cases kept in the scope, with those promoted from the second analysis counted apart. */
     public Counts counts(String scope, String prompt) {
         return jdbc.get().queryForObject("select count(*), count(*) filter (where origin = ?), count(*) filter (where"
                 + " second_analysis), count(*) filter (where status = ?) from ctxa_prompt_version_case where"
@@ -408,7 +408,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.2: deletes a kept case with what holds its data: the changes of its answer, the answers measured
+     * Deletes a kept case with what holds its data: the changes of its answer, the answers measured
      * on it and the prompts drawn from it that nothing else names. A published set that held it keeps its key and
      * content hash, and reads it as missing. A case of the default set cannot be deleted.
      *
@@ -427,7 +427,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.2: the deletion of a person reaches the cases whose decision is the person's, in every scope.
+     * The deletion of a person reaches the cases whose decision is the person's, in every scope.
      *
      * @return how many cases were deleted
      */
@@ -514,7 +514,7 @@ public class PromptQualityCases {
     // ----- the published sets -----
 
     /**
-     * Quality plan 3.2: publishes the case set of the scope: the default set of this build and the confirmed cases
+     * Publishes the case set of the scope: the default set of this build and the confirmed cases
      * kept in the scope, fixed by their content hashes. A case that waits for confirmation is not in it. The same
      * cases published again are the set published before.
      */
@@ -523,7 +523,7 @@ public class PromptQualityCases {
     }
 
     /**
-     * Quality plan 3.4: publishes the default set of this build alone in the scope, as the automatic measurement does
+     * Publishes the default set of this build alone in the scope, as the automatic measurement does
      * when nothing is published there yet: the cases kept in the scope are not in it. The same set published again is
      * the set published before.
      */
@@ -587,12 +587,12 @@ public class PromptQualityCases {
                 scopeOf(scope), prompt, version).stream().findFirst();
     }
 
-    /** Quality plan 3.7: every set published in the scope, the latest first. */
+    /** Every set published in the scope, the latest first. */
     public List<PublishedSet> publishedSets(String scope, String prompt) {
         return publishedSets(scope, prompt, Integer.MAX_VALUE);
     }
 
-    /** Quality plan 3.8: the sets published in the scope, the latest first, for a measurement to choose from. */
+    /** The sets published in the scope, the latest first, for a measurement to choose from. */
     public List<PublishedSet> publishedSets(String scope, String prompt, int limit) {
         return jdbc.get().query(SET_SQL + " where registry_scope = ? and prompt_key = ? order by published_at desc, id desc"
                 + " limit ?", SET_ROW, scopeOf(scope), prompt, Math.max(1, limit));

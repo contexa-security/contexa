@@ -67,7 +67,7 @@ public class AdminRealmConfigurer implements SecurityConfigurer {
         requestCache.setRequestMatcher(new NegatedRequestMatcher(ContexaAdminRealm.api()));
 
         http.securityMatcher(ContexaAdminRealm.requests())
-                // The request is the console's (Q-17): its decisions are bound apart and its refusals answer on console pages
+                // The request is the console's: its decisions are bound apart and its refusals answer on console pages
                 .addFilterBefore(new ConsoleRequestMark(http.getSharedObject(SecurityContextRepository.class)), SecurityContextHolderFilter.class)
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository))
                 .requestCache(cache -> cache.requestCache(requestCache))

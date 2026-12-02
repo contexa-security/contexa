@@ -111,7 +111,7 @@ public class AiSecurityConfiguration {
 
     /**
      * The flow of Contexa's administrators for a {@link PlatformConfig} the application declares itself, which takes the
-     * place of the default one above (R-13): see {@link ContexaAdminFlow}. Static, as a post-processor is made before the
+     * place of the default one above: see {@link ContexaAdminFlow}. Static, as a post-processor is made before the
      * configuration classes.
      */
     @Bean(name = "contexaAdminFlowPostProcessor")
@@ -130,7 +130,7 @@ public class AiSecurityConfiguration {
                         AISessionSecurityContextRepository.class));
     }
 
-    /** The rules of the chain of Contexa's administrators (R-13): its requests, its keys, its sign-out. */
+    /** The rules of the chain of Contexa's administrators: its requests, its keys, its sign-out. */
     @Bean(name = "contexaAdminRealmConfigurer")
     @ConditionalOnMissingBean
     public AdminRealmConfigurer adminRealmConfigurer() {
@@ -144,7 +144,7 @@ public class AiSecurityConfiguration {
         return new BridgeResolutionConfigurer(bridgeResolutionFilterProvider.getIfAvailable());
     }
 
-    /** What an installation should know at start about its ownership (findings F-1, F-2, F-8). */
+    /** What an installation should know at start about its ownership. */
     @Bean(name = "contexaOwnershipStartupDiagnostics")
     @ConditionalOnMissingBean
     public OwnershipStartupDiagnostics ownershipStartupDiagnostics(ConfigurableListableBeanFactory beanFactory) {
@@ -152,7 +152,7 @@ public class AiSecurityConfiguration {
                 environment.getProperty("contexa.startup.class-path-report", Boolean.class, true));
     }
 
-    /** The refusal of WebFlux routes from their bean definitions, before Contexa touches its database (PR-174). */
+    /** The refusal of WebFlux routes from their bean definitions, before Contexa touches its database. */
     @Bean(name = "contexaReactiveRoutesDefinitionCheck")
     public static ReactiveRoutesDefinitionCheck reactiveRoutesDefinitionCheck() {
         return new ReactiveRoutesDefinitionCheck();

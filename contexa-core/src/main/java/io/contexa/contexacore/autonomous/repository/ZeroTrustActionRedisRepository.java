@@ -69,7 +69,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
     /**
      * A restriction this server read, and until when it holds; a BLOCK holds until a read says otherwise. A CHALLENGE held
-     * for the sessions that did not answer it (Q-12) names the session that read it answered: only that one goes on.
+     * for the sessions that did not answer it names the session that read it answered: only that one goes on.
      */
     private record Restriction(ZeroTrustAction action, long untilMillis, String answeredContext) {
 
@@ -106,7 +106,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
      * CHALLENGE held for other sessions. ARGV: hash field names of action and previousAction, whether
      * the BLOCK flag refuses the new action ('1' when it is less strict than a BLOCK), the refusing
      * stored action values, the hash field of the technical CHALLENGE mark and the stored action
-     * values that refuse the new action unless that mark is there (Q-5), the plain and stored value
+     * values that refuse the new action unless that mark is there, the plain and stored value
      * of every action, the analysis TTL in milliseconds (0 keeps no TTL), the action name, the last
      * verified TTL in milliseconds, a context flag and value, whether a held CHALLENGE refuses it
      * ('1' when it is less strict, unless its context answered), then the hash field/value pairs.
@@ -177,11 +177,11 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             """, Long.class);
 
     /**
-     * Q-12: starts what is held for the other sessions from the CHALLENGE in force, with the time it has left, or adds
+     * Starts what is held for the other sessions from the CHALLENGE in force, with the time it has left, or adds
      * a session to what is held. KEYS: analysis hash, held contexts. ARGV: hash field name of action, the plain and
      * stored CHALLENGE, the field of the decision's time and that time, the context (empty without one), the TTL to
      * use when the CHALLENGE shows none. Returns 1 when something is held and 0 when nothing is. What an earlier
-     * CHALLENGE holds and outlasts the one in force (a short CHALLENGE no model decided, Q-5) is not shortened by it:
+     * CHALLENGE holds and outlasts the one in force (a short CHALLENGE no model decided) is not shortened by it:
      * the context is added to it.
      */
     private static final DefaultRedisScript<Long> HOLD_CHALLENGE_SCRIPT = new DefaultRedisScript<>("""
@@ -222,7 +222,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     private final StringRedisTemplate stringRedisTemplate;
     private final Duration failCountTtl;
 
-    /** Set by a final write the calling thread made that a stricter action in effect kept out (W5-3). */
+    /** Set by a final write the calling thread made that a stricter action in effect kept out. */
     private final ThreadLocal<Boolean> finalWriteKeptStricter = new ThreadLocal<>();
 
     /** What a stored ESCALATE is replaced with when it is read; null keeps it. */
@@ -230,7 +230,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
     private volatile Duration allowValidity = ZeroTrustAction.ALLOW.getDefaultTtl();
 
-    /** Q-28: how long an ALLOW answers its context without a new analysis. */
+    /** How long an ALLOW answers its context without a new analysis. */
     public void setAllowValidity(Duration allowValidity) {
         this.allowValidity = ZeroTrustActionPrecedence.allowValidity(allowValidity);
     }
@@ -239,7 +239,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     private volatile Duration escalateValidity = ZeroTrustAction.ESCALATE.getDefaultTtl();
     private volatile Duration technicalChallengeValidity = TECHNICAL_CHALLENGE_TTL;
 
-    /** K-1: how long a CHALLENGE restricts the user, the CHALLENGE held for other sessions included. */
+    /** How long a CHALLENGE restricts the user, the CHALLENGE held for other sessions included. */
     public void setChallengeValidity(Duration challengeValidity) {
         this.challengeValidity = ZeroTrustActionPrecedence.challengeValidity(challengeValidity);
     }
@@ -248,7 +248,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         return challengeValidity;
     }
 
-    /** K-1: how long an ESCALATE stays stored. */
+    /** How long an ESCALATE stays stored. */
     public void setEscalateValidity(Duration escalateValidity) {
         this.escalateValidity = ZeroTrustActionPrecedence.escalateValidity(escalateValidity);
     }
@@ -257,7 +257,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         return escalateValidity;
     }
 
-    /** K-1: how long a CHALLENGE no model decided stays in force (Q-5). */
+    /** How long a CHALLENGE no model decided stays in force. */
     public void setTechnicalChallengeValidity(Duration technicalChallengeValidity) {
         this.technicalChallengeValidity =
                 ZeroTrustActionPrecedence.technicalChallengeValidity(technicalChallengeValidity);
@@ -278,7 +278,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     }
 
     /**
-     * D-1 (PR-84): the restrictions this server read last. A read that fails used to answer PENDING_ANALYSIS, which every
+     * The restrictions this server read last. A read that fails used to answer PENDING_ANALYSIS, which every
      * reader lets through, so a Redis outage lifted every BLOCK and CHALLENGE. Each read refreshes this, so a restriction
      * lifted while Redis answers is gone from it too.
      */
@@ -398,7 +398,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
             Map<Object, Object> analysis = settledAnalysis(userId);
             Object actionValue = analysis.get("action");
-            // Z-16 (1-a): outside a request a decision past its TTL lapses as it does in one
+            // Outside a request a decision past its TTL lapses as it does in one
             // (ZeroTrustActionPrecedence: an ALLOW or CHALLENGE lapses with its TTL); only an unresolved ESCALATE stays.
             StoredAction stored = actionValue != null
                     ? StoredAction.of(ZeroTrustAction.fromString(actionValue.toString()), analysis)
@@ -467,7 +467,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     }
 
     /**
-     * Q-12: what the context reads under a CHALLENGE held for the sessions that did not answer it. Only a read that
+     * What the context reads under a CHALLENGE held for the sessions that did not answer it. Only a read that
      * would be less strict is looked at, so what is stricter than the CHALLENGE costs nothing.
      */
     private ZeroTrustAction heldBack(String userId, String contextBindingHash, ZeroTrustAction action) {
@@ -838,7 +838,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
 
         // A less strict result never replaces an active user-level BLOCK, CHALLENGE or ESCALATE, whichever
-        // session it was analysed for (RL-13). A BLOCK is active while its analysis says so or its flag
+        // session it was analysed for. A BLOCK is active while its analysis says so or its flag
         // stands. The check and the write run in one script so that a concurrent final write cannot slip
         // in between. A refused write is reported as applied because the stricter action stays in effect;
         // reporting it as a failure would only cause retries.
@@ -862,7 +862,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
         // The script checked and wrote in one step, so its answer is the outcome of this write, as the in-memory
         // repository's write under the user's lock is. The keys are not read back: a later decision of the same user
-        // may have replaced this one by then, and that is no failed write (PR-72).
+        // may have replaced this one by then, and that is no failed write.
         return true;
     }
 
@@ -1101,7 +1101,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
         // BLOCK, ESCALATE and CHALLENGE restrict the user rather than the session that logs out, so
         // an active one keeps every key. Each action is passed plain and serialized; ARGV[1] is BLOCK and
-        // ARGV[3] ESCALATE. Z-16 (1-b): an ESCALATE whose analysis expired unresolved still reads as ESCALATE
+        // ARGV[3] ESCALATE. An ESCALATE whose analysis expired unresolved still reads as ESCALATE
         // through its last verified key, so it is kept too, as in the in-memory repository.
         RedisSerializer<Object> hashValueSerializer = (RedisSerializer<Object>) redisTemplate.getHashValueSerializer();
         List<String> retainedActions = new ArrayList<>();
@@ -1325,7 +1325,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
      * as typed, when that is another key), the analysis hash and the CHALLENGE held for the other sessions. They were three
      * round trips to Redis one after the other and a protected request makes the call seven times, and a round trip is most
      * of what a request waits for, so they are asked for in one. What each answers is what its own read answers.
-     * PR-189: the last-verified action and its context come in the same trip. A user with no analysis, which is every
+     * The last-verified action and its context come in the same trip. A user with no analysis, which is every
      * request before the first decision, cost two more round trips for them on the thread of the request.
      */
     private record OneTrip(String blocked, String blockedAsTyped, Map<Object, Object> analysis, List<Object> held,

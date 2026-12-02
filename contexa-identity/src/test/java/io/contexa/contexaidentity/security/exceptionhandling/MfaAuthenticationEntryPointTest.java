@@ -88,7 +88,7 @@ class MfaAuthenticationEntryPointTest {
         assertThat(response.getRedirectedUrl()).endsWith("/mfa/challenge/passkey");
     }
 
-    /** IAM-D77: a console page whose name holds a step's name is not that step's page. */
+    /** A console page whose name holds a step's name is not that step's page. */
     @Test
     void aPageWhoseNameHoldsAStepNameGoesToTheLoginPage() throws Exception {
         when(defaultProvider.getPasskeyRegistrationPage()).thenReturn("/webauthn/register");

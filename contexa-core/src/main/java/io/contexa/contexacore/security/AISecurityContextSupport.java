@@ -124,8 +124,7 @@ public class AISecurityContextSupport {
 
     /**
      * Expiry of the access token behind an OAuth2 token authentication (a JWT or an opaque bearer token), or null for
-     * any other authentication. The identifier tracked for such a request is dead once the token has expired
-     * (QF-57).
+     * any other authentication. The identifier tracked for such a request is dead once the token has expired.
      */
     @Nullable
     public static Instant accessTokenExpiry(@Nullable Authentication auth) {

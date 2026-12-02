@@ -36,7 +36,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Acts on revocation and risk signals another system sent (docs/agent A5-8; IETF AIMS: no cached decision after a
+ * Acts on revocation and risk signals another system sent (IETF AIMS: no cached decision after a
  * revocation; OpenID SSF, CAEP, RISC). For every event of a verified token, the subject's decision in force is
  * invalidated with its cache, so the subject's next request is decided again; a restriction in force (BLOCK,
  * ESCALATE, CHALLENGE) stays, since a signal never weakens a decision. An event that ends sessions (session revoked,

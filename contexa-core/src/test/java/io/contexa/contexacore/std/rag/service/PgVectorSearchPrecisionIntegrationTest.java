@@ -42,9 +42,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * W2-15 on a real pgvector: with an approximate index the filter is applied after the index is scanned, so a search
+ * Search precision on a real pgvector: with an approximate index the filter is applied after the index is scanned, so a search
  * scoped to one user loses that user's records once the planner walks the HNSW index. At production size the planner
- * walks the index on its own (the W2-15 experiment, 200,000 records: one record of twenty); on this small table the
+ * walks the index on its own (in an experiment with 200,000 records: one record of twenty); on this small table the
  * session makes reading the whole table as dear as at that size ({@code seq_page_cost}), so that the searches meet
  * the production plan. Scans stay enabled: turning one off is the exact search's own setting.
  */
@@ -91,7 +91,7 @@ class PgVectorSearchPrecisionIntegrationTest {
     }
 
     @Test
-    @DisplayName("a search scoped to one user finds every nearest record of that user even where the index is walked (W2-15)")
+    @DisplayName("a search scoped to one user finds every nearest record of that user even where the index is walked")
     void aPersonalSearchFindsEveryNearestRecordOfTheUser() {
         List<Document> found = layer().similaritySearch(SearchRequest.builder().query("record").topK(10)
                 .similarityThresholdAll()
@@ -104,7 +104,7 @@ class PgVectorSearchPrecisionIntegrationTest {
     }
 
     @Test
-    @DisplayName("a broad search keeps walking the index until it has as many records as asked (W2-15)")
+    @DisplayName("a broad search keeps walking the index until it has as many records as asked")
     void aBroadSearchKeepsWalkingTheIndexUntilItHasEnoughRecords() {
         // One in two records is the organisation's: a candidate list of 100 holds about 50 of them, so 60 needs the
         // index walk to go on past the candidate list.
@@ -118,7 +118,7 @@ class PgVectorSearchPrecisionIntegrationTest {
     }
 
     @Test
-    @DisplayName("the metadata index is created once and is the one a personal search reads (W2-15)")
+    @DisplayName("the metadata index is created once and is the one a personal search reads")
     void theMetadataIndexIsCreatedOnceAndServesThePersonalSearch() {
         PgVectorMetadataIndex.ensure(jdbc, "public", TABLE);
         PgVectorMetadataIndex.ensure(jdbc, "public", TABLE);
@@ -132,7 +132,7 @@ class PgVectorSearchPrecisionIntegrationTest {
     }
 
     @Test
-    @DisplayName("storing an event's record again overwrites its row instead of adding a second one (W2-15)")
+    @DisplayName("storing an event's record again overwrites its row instead of adding a second one")
     void storingAnEventsRecordAgainOverwritesItsRow() {
         UnifiedVectorService service = new UnifiedVectorService(new PgVectorStoreProperties(), layer(), store);
 
@@ -146,7 +146,7 @@ class PgVectorSearchPrecisionIntegrationTest {
     }
 
     @Test
-    @DisplayName("a schema or table name that is not a plain identifier is refused (W2-15)")
+    @DisplayName("a schema or table name that is not a plain identifier is refused")
     void anUnsafeNameIsRefused() {
         assertThatThrownBy(() -> PgVectorMetadataIndex.ensure(jdbc, "public; DROP TABLE x", TABLE))
                 .isInstanceOf(IllegalArgumentException.class);

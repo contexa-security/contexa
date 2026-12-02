@@ -23,7 +23,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.2: the masking of a quality report names a person by a pseudonym of the report alone and scrubs the
+ * The masking of a quality report names a person by a pseudonym of the report alone and scrubs the
  * free texts of the persons, e-mail addresses and IP addresses, without taking the words around them.
  */
 class QualityReportMaskingTest {

@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the in-memory decision store keeps a bounded number of users. Past the bound the users whose decision was
+ * The in-memory decision store keeps a bounded number of users. Past the bound the users whose decision was
  * written the longest ago go first; a user whose state restricts never goes, nor one decided within its TTL.
  */
 class InMemoryZeroTrustActionRepositoryUserBoundTest {

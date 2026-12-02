@@ -129,8 +129,9 @@ class Layer2ExpertStrategyTest {
         assertThat(decision.getProcessingLayer()).isEqualTo(2);
     }
 
-    /** N-OUT-1 (G1-8): the second layer runs on tier 2 and records the model that answered. */
+    /** The second layer runs on tier 2 and records the model that answered. */
     @Test
+    @DisplayName("The second layer runs on tier two and records the model that answered")
     void theSecondLayerRunsOnTierTwoAndRecordsTheModelThatAnswered() {
         SecurityEvent event = buildTestEvent();
         SecurityDecisionResponse response = new SecurityDecisionResponse();
@@ -149,10 +150,11 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * 판정층 8절 7: no analysis follows the second pass and no person reviews a request, so a second pass ESCALATE is
-     * terminalized also where a policy rule (P3) asks for one; the Q-87 exception is withdrawn.
+     * No analysis follows the second pass and no person reviews a request, so a second pass ESCALATE is
+     * terminalized also where a policy rule (P3) asks for one; that rule has no exception.
      */
     @Test
+    @DisplayName("An escalate the policy rule asks for is terminalized too")
     void anEscalateThePolicyRuleAsksForIsTerminalizedToo() {
         SecurityEvent event = buildTestEvent();
         event.addMetadata("sealedEvidence.canonicalContext", CanonicalSecurityContext.builder()
@@ -174,6 +176,7 @@ class Layer2ExpertStrategyTest {
 
     /** Under a rule whose floor is a challenge (P1) the ESCALATE is terminalized as before. */
     @Test
+    @DisplayName("An escalate under a challenge floor is still terminalized")
     void anEscalateUnderAChallengeFloorIsStillTerminalized() {
         SecurityEvent event = buildTestEvent();
         event.addMetadata("sealedEvidence.canonicalContext", CanonicalSecurityContext.builder()
@@ -197,7 +200,7 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * PR-83: a failed model call leaves no ESCALATE: no analysis follows this one and no person reviews a request, so
+     * A failed model call leaves no ESCALATE: no analysis follows this one and no person reviews a request, so
      * it ends by the same terminal policy as a second pass ESCALATE, and the record shows a technical fallback.
      */
     @Test
@@ -233,6 +236,7 @@ class Layer2ExpertStrategyTest {
 
     /** A live session signs its owner in, so an approval names it by the reference that opens nothing. */
     @Test
+    @DisplayName("An approval request carries the reference of the session")
     void anApprovalRequestCarriesTheReferenceOfTheSession() {
         SecurityEvent event = buildTestEvent();
 
@@ -247,6 +251,7 @@ class Layer2ExpertStrategyTest {
 
     /** allow-escalate-final-action keeps what it has always done: a failed call ends as ESCALATE, held for review. */
     @Test
+    @DisplayName("An allowed final escalate stays when the LLM pipeline fails")
     void anAllowedFinalEscalateStaysWhenTheLlmPipelineFails() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setAllowEscalateFinalAction(true);
@@ -267,6 +272,7 @@ class Layer2ExpertStrategyTest {
 
     /** The setting's own value ends a failure as it ends a second pass ESCALATE; one that ends nothing is CHALLENGE. */
     @ParameterizedTest
+    @DisplayName("A failed call ends as the configured fallback")
     @CsvSource({"BLOCK,BLOCK", "ALLOW,ALLOW", "CHALLENGE,CHALLENGE", "ESCALATE,CHALLENGE",
             "PENDING_ANALYSIS,CHALLENGE"})
     void aFailedCallEndsAsTheConfiguredFallback(ZeroTrustAction configured, ZeroTrustAction expected) {
@@ -283,6 +289,7 @@ class Layer2ExpertStrategyTest {
     }
 
     @Test
+    @DisplayName("A failed call ends as challenge without a configured fallback")
     void aFailedCallEndsAsChallengeWithoutAConfiguredFallback() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setEscalateFallbackAction(null);
@@ -296,6 +303,7 @@ class Layer2ExpertStrategyTest {
 
     /** The cold path reads the assessment: the proposal stays ESCALATE, what is enforced is the fallback. */
     @Test
+    @DisplayName("The assessment of a failed call carries the fallback as its enforced action")
     void theAssessmentOfAFailedCallCarriesTheFallbackAsItsEnforcedAction() {
         when(pipelineOrchestrator.execute(any(SecurityDecisionRequest.class), any(PipelineConfiguration.class), eq(SecurityDecisionResponse.class)))
                 .thenReturn(Mono.error(new RuntimeException("pipeline unavailable")));
@@ -310,6 +318,7 @@ class Layer2ExpertStrategyTest {
     }
 
     @Test
+    @DisplayName("The async analysis ends a failure the same way")
     void theAsyncAnalysisEndsAFailureTheSameWay() {
         when(pipelineOrchestrator.execute(any(SecurityDecisionRequest.class), any(PipelineConfiguration.class), eq(SecurityDecisionResponse.class)))
                 .thenReturn(Mono.error(new RuntimeException("pipeline unavailable")));
@@ -322,6 +331,7 @@ class Layer2ExpertStrategyTest {
 
     /** The async wrapper's own budget ends the wait: its fallback is the same decision. */
     @Test
+    @DisplayName("The async budget ends a failure the same way")
     void theAsyncBudgetEndsAFailureTheSameWay() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setTimeoutMs(50);
@@ -340,10 +350,11 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * PR-83: a restriction is never lowered. A model's own CHALLENGE or BLOCK stands when a step after it fails: the
+     * A restriction is never lowered. A model's own CHALLENGE or BLOCK stands when a step after it fails: the
      * failure is the platform's, the decision the model's, and a BLOCK must not become the fallback's CHALLENGE.
      */
     @ParameterizedTest
+    @DisplayName("A models restriction stands when a step after it fails")
     @ValueSource(strings = {"BLOCK", "CHALLENGE"})
     void aModelsRestrictionStandsWhenAStepAfterItFails(String modelAction) {
         strategy = strategyFailingAfterTheModel(new TieredStrategyProperties());
@@ -364,6 +375,7 @@ class Layer2ExpertStrategyTest {
 
     /** A model's ALLOW is no restriction to keep: the failed step ends it as a failure, which is the stricter end. */
     @Test
+    @DisplayName("A models allow ends as the fallback when a step after it fails")
     void aModelsAllowEndsAsTheFallbackWhenAStepAfterItFails() {
         strategy = strategyFailingAfterTheModel(new TieredStrategyProperties());
         SecurityDecisionResponse response = new SecurityDecisionResponse();
@@ -380,6 +392,7 @@ class Layer2ExpertStrategyTest {
 
     /** With the final ESCALATE allowed a failed step ends as before. */
     @Test
+    @DisplayName("An allowed final escalate stays when a step after the model fails")
     void anAllowedFinalEscalateStaysWhenAStepAfterTheModelFails() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setAllowEscalateFinalAction(true);
@@ -420,7 +433,7 @@ class Layer2ExpertStrategyTest {
     }
 
     @Test
-    @DisplayName("the expert strategy reads the ids a session had from the context store (P2 correction 5)")
+    @DisplayName("the expert strategy reads the ids a session had from the context store")
     void previousSessionIds_comeFromTheContextStore() {
         InMemorySecurityContextDataStore dataStore = new InMemorySecurityContextDataStore();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -487,6 +500,7 @@ class Layer2ExpertStrategyTest {
 
     /** allow-escalate-final-action keeps what it has always done: a call past the budget ends as ESCALATE. */
     @Test
+    @DisplayName("An allowed final escalate stays when the pipeline exceeds the layer budget")
     void anAllowedFinalEscalateStaysWhenThePipelineExceedsTheLayerBudget() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setAllowEscalateFinalAction(true);
@@ -502,7 +516,7 @@ class Layer2ExpertStrategyTest {
     }
 
     @Test
-    @DisplayName("N-OUT-1 (G1-7): the Layer2 budget holds when the pipeline runs synchronously")
+    @DisplayName("The Layer2 budget holds when the pipeline runs synchronously")
     void theLayerTwoBudgetHoldsWhenThePipelineRunsSynchronously() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer2().setTimeoutMs(200);
@@ -626,8 +640,9 @@ class Layer2ExpertStrategyTest {
         assertThat(strategy.getStrategyName()).isEqualTo("Layer2-Expert-Strategy");
     }
 
-    /** W4-3: the reason codes of the model response reach the expert assessment. */
+    /** The reason codes of the model response reach the expert assessment. */
     @Test
+    @DisplayName("Evaluate keeps the reason codes of the response")
     void evaluate_keepsTheReasonCodesOfTheResponse() {
         SecurityEvent event = buildTestEvent();
         SecurityDecisionResponse response = new SecurityDecisionResponse();
@@ -722,10 +737,11 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * R4-L2: no event metadata forces a BLOCK. A signal that names the former probe source is the event's own text, so
+     * No event metadata forces a BLOCK. A signal that names the former probe source is the event's own text, so
      * the ESCALATE proposal ends as the terminal policy says, without a confirmed-malicious constraint or explanation.
      */
     @Test
+    @DisplayName("A signal naming the former probe source forces no block")
     void aSignalNamingTheFormerProbeSourceForcesNoBlock() {
         SecurityDecisionResponse response = new SecurityDecisionResponse();
         response.setRiskScore(0.9);
@@ -751,10 +767,11 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * 판정층 E-4 (replaces W3-9's skip): a first pass that handed the request over is decided by the second pass's own
-     * model, also when its past record search found nothing new; the first verdict never becomes the final one.
+     * A first pass that handed the request over is decided by the second pass's own model, also when its past record
+     * search found nothing new (that second pass is no longer skipped); the first verdict never becomes the final one.
      */
     @Test
+    @DisplayName("A first pass with nothing new is still decided by the second pass model")
     void aFirstPassWithNothingNewIsStillDecidedByTheSecondPassModel() {
         Layer2ExpertStrategy secondPass = strategyWith(new TieredStrategyProperties());
         SecurityEvent event = firstPassEscalated("w39-nothing-new", "ZERO_RESULTS", false, FIRST_LAYOUT);
@@ -774,8 +791,9 @@ class Layer2ExpertStrategyTest {
         assertThat(event.getMetadata()).doesNotContainKey("layer2ModelCallSkipped");
     }
 
-    /** W3-9: past records the first pass could not retrieve and this pass found are the only facts added. */
+    /** Past records the first pass could not retrieve and this pass found are the only facts added. */
     @Test
+    @DisplayName("A first pass that could not retrieve past records gets only the found ones added")
     void aFirstPassThatCouldNotRetrievePastRecordsGetsOnlyTheFoundOnesAdded() {
         Layer2ExpertStrategy secondPass = strategyWith(new TieredStrategyProperties());
         String eventId = "w39-new-records";
@@ -800,11 +818,12 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * N-MISS-1 (D8): when Layer2's own search finds the records the first pass's search timed out on, the event records
+     * When Layer2's own search finds the records the first pass's search timed out on, the event records
      * this search's state with the earlier timeout apart, and the second pass still gets the first pass's state. The
      * state is the exact lookup's; the similar case search beside it finds the same record, which the prompt gets once.
      */
     @Test
+    @DisplayName("A search after the first pass timed out records its own state and the second pass keeps the first")
     void aSearchAfterTheFirstPassTimedOutRecordsItsOwnStateAndTheSecondPassKeepsTheFirst() {
         UnifiedVectorService vectorService = mock(UnifiedVectorService.class);
         Document record = new Document("User exported project GB-500.", Map.of(
@@ -856,8 +875,9 @@ class Layer2ExpertStrategyTest {
                 .containsEntry("relatedDocumentCount", 1);
     }
 
-    /** W3-9: without a model verdict (a technical fallback) Layer2 makes the first model decision, as before. */
+    /** Without a model verdict (a technical fallback) Layer2 makes the first model decision, as before. */
     @Test
+    @DisplayName("A first pass without a model verdict is analysed as before")
     void aFirstPassWithoutAModelVerdictIsAnalysedAsBefore() {
         Layer2ExpertStrategy secondPass = strategyWith(new TieredStrategyProperties());
         SecurityEvent event = firstPassEscalated("w39-technical", "ZERO_RESULTS", true, FIRST_LAYOUT);
@@ -875,10 +895,11 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * W3-9, plan 6-2: a first prompt that recorded no v1.0 layout gives the second pass nothing to build on, so Layer2
+     * A first prompt that recorded no v1.0 layout gives the second pass nothing to build on, so Layer2
      * is asked as before.
      */
     @Test
+    @DisplayName("A first prompt without the v1 layout asks layer 2 as before")
     void aFirstPromptWithoutTheV1LayoutAsksLayer2AsBefore() {
         Layer2ExpertStrategy secondPass = strategyWith(new TieredStrategyProperties());
         SecurityEvent event = firstPassEscalated("w39-no-layout", "ZERO_RESULTS", false, null);
@@ -896,11 +917,12 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * W3-16: one event runs one bundle, so the first prompt's layout decides the second pass; no setting of this layer
+     * One event runs one bundle, so the first prompt's layout decides the second pass; no setting of this layer
      * does (the user prompt format setting is gone). A v1.0 first prompt is drawn again for the second pass, which asks
-     * its model (판정층 E-4: also with nothing new).
+     * its model (also with nothing new).
      */
     @Test
+    @DisplayName("The first prompts bundle decides the second pass without any setting")
     void theFirstPromptsBundleDecidesTheSecondPassWithoutAnySetting() {
         Layer2ExpertStrategy secondPass = strategyWith(new TieredStrategyProperties());
         SecurityEvent event = firstPassEscalated("w316-v1-first", "ZERO_RESULTS", false, FIRST_LAYOUT);
@@ -918,11 +940,12 @@ class Layer2ExpertStrategyTest {
     }
 
     /**
-     * 판정층 E-4 (replaces N-RSN-1's kept first verdict): the first pass's model values reach the second pass on the
+     * The first pass's model values reach the second pass on the
      * cold path's hand-over, and the decision is the second pass model's with its own values; the first pass's
      * ESCALATE, risk score, confidence and reason codes do not become the final ones.
      */
     @Test
+    @DisplayName("The second pass decision carries its own values not the first passs")
     void theSecondPassDecisionCarriesItsOwnValuesNotTheFirstPasss() {
         Layer2ExpertStrategy secondPass = strategyWith(new TieredStrategyProperties());
         SecurityEvent event = firstPassEscalatedWithModelValues("n-rsn-1-values");
@@ -950,7 +973,7 @@ class Layer2ExpertStrategyTest {
             "riskScore", "MODEL", "confidence", "MODEL", "reasonCodes", "MODEL");
 
     /**
-     * N-RSN-1: the first pass as the cold path hands it over, with its model values in the assessment and its reason
+     * The first pass as the cold path hands it over, with its model values in the assessment and its reason
      * codes under their own key (the key written as text, so this test compiles before the impl).
      */
     private static SecurityEvent firstPassEscalatedWithModelValues(String eventId) {
@@ -970,7 +993,7 @@ class Layer2ExpertStrategyTest {
         return event;
     }
 
-    /** The layout the first pass's prompt recorded: the one version both passes run (plan 6-2). */
+    /** The layout the first pass's prompt recorded: the one version both passes run. */
     private static final String FIRST_LAYOUT = Layer2SecondPass.V1_LAYOUT;
 
     /** The exact past record lookup of a store that holds the one record, counted on the request's target. */

@@ -34,7 +34,7 @@ import org.springframework.core.env.Environment;
  * The Anthropic chat model options for the Claude models Contexa runs. Its post-processors take nothing and read the
  * environment through EnvironmentAware: a post-processor bean method that takes a bean by type makes Spring create
  * FactoryBeans and what they need while post-processors are being registered, and those beans then miss the
- * post-processors (the chat model among them). R-9: the default options of the chat models are set on Contexa's own
+ * post-processors (the chat model among them). The default options of the chat models are set on Contexa's own
  * instances ({@link ContexaChatModelCopies}), not on the application's beans.
  */
 @AutoConfiguration(beforeName = "org.springframework.ai.model.anthropic.autoconfigure.AnthropicChatAutoConfiguration")
@@ -46,7 +46,7 @@ public class AnthropicChatModelOptionsAutoConfiguration {
         return new CapabilitiesBridge();
     }
 
-    /** Design 4.5-A: the start refuses the Anthropic thinking settings a layer model or Spring AI 1.1 contradicts. */
+    /** The start refuses the Anthropic thinking settings a layer model contradicts or Contexa does not send. */
     @Bean(name = "contexaAnthropicThinkingSettingsVerifier")
     public static AnthropicThinkingSettingsVerifier anthropicThinkingSettingsVerifier() {
         return new AnthropicThinkingSettingsVerifier();

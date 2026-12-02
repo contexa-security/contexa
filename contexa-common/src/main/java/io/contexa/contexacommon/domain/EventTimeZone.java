@@ -29,7 +29,7 @@ public final class EventTimeZone {
 
     /**
      * The metadata under which an event keeps a time zone fixed for it alone, as a {@link ZoneId}: the replay of a
-     * labelled case reads its times in the case's own time zone (quality plan 3.2), whatever the server's is. Only a
+     * labelled case reads its times in the case's own time zone, whatever the server's is. Only a
      * {@link ZoneId} object counts, which no text of a request or of sealed inputs can be.
      */
     public static final String EVENT_METADATA_KEY = "eventTimeZone.fixed";

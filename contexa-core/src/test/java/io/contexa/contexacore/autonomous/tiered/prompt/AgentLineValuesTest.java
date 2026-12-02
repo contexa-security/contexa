@@ -33,13 +33,15 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
-/** The v21 agent lines (docs/agent A2-4, A2-6, A2-9, A2-10, A2-11) state records and comparisons only. */
+/** The v21 agent lines state records and comparisons only. */
 class AgentLineValuesTest {
 
     private static final Instant AT = Instant.parse("2026-10-23T09:00:00Z");
 
     @Test
+    @DisplayName("A token states its kind grant client life actor chain and binding")
     void aTokenStatesItsKindGrantClientLifeActorChainAndBinding() {
         Map<String, Object> delegated = new LinkedHashMap<>();
         delegated.put(CredentialFacts.KIND, CredentialFacts.DELEGATED_TOKEN);
@@ -65,6 +67,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("A delegation states its fields and the comparison outcomes but not its objective text")
     void aDelegationStatesItsFieldsAndTheComparisonOutcomesButNotItsObjectiveText() {
         CanonicalSecurityContext context = delegated();
 
@@ -78,8 +81,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.delegationObjective(context)).isEqualTo("Prepare the weekly HX-310 drawing report");
     }
 
-    /** RL-6: a delegation that states quantity limits says them in its line; one that states none reads as before. */
+    /** A delegation that states quantity limits says them in its line; one that states none reads as before. */
     @Test
+    @DisplayName("A delegation states the quantity limits it states")
     void aDelegationStatesTheQuantityLimitsItStates() {
         CanonicalSecurityContext both = delegated();
         both.getDelegation().setMaxItemsPerRequest(40);
@@ -99,6 +103,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("An agent session states what it did so far and a persons session states nothing")
     void anAgentSessionStatesWhatItDidSoFarAndAPersonsSessionStatesNothing() {
         CanonicalSecurityContext context = delegated();
         context.setSessionNarrativeProfile(CanonicalSecurityContext.SessionNarrativeProfile.builder()
@@ -119,8 +124,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.delegationActivity(person, AT)).isNull();
     }
 
-    /** docs/agent A4-5: the order of the session's latest requests and the median time between them. */
+    /** The order of the session's latest requests and the median time between them. */
     @Test
+    @DisplayName("An agent session states the order of its latest requests and their pace")
     void anAgentSessionStatesTheOrderOfItsLatestRequestsAndTheirPace() {
         List<SessionDecisionRecord> burst = new ArrayList<>();
         burst.add(new SessionDecisionRecord(AT.minusSeconds(40), "GET", "/api/projects/HX-310/documents", null,
@@ -137,8 +143,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.order(List.of())).isNull();
     }
 
-    /** docs/agent A4-3, A4-1, A4-6: whose baseline an agent's lines state, its usual order and its clients. */
+    /** Whose baseline an agent's lines state, its usual order and its clients. */
     @Test
+    @DisplayName("An agents baseline lines name whose they are its usual order and its clients")
     void anAgentsBaselineLinesNameWhoseTheyAreItsUsualOrderAndItsClients() {
         CanonicalSecurityContext context = delegated();
         AgentBaselineView view = AgentBaselineView.calculate(List.of(
@@ -179,6 +186,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("A record states who wrote it and when with the authors relation to the request")
     void aRecordStatesWhoWroteItAndWhenWithTheAuthorsRelationToTheRequest() {
         CanonicalSecurityContext context = delegated();
         context.setFrictionProfile(CanonicalSecurityContext.FrictionProfile.builder()
@@ -197,6 +205,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("The coverage states the delegation as the delegation line does and a warning keeps its fact only")
     void theCoverageStatesTheDelegationAsTheDelegationLineDoesAndAWarningKeepsItsFactOnly() {
         CanonicalSecurityContext context = delegated();
         CanonicalSecurityContext incomplete = delegated();
@@ -223,8 +232,9 @@ class AgentLineValuesTest {
                 + " facts and declared delegated scope.");
     }
 
-    /** A2-12: the records' holder is stated only when it is another person than the request's subject. */
+    /** The records' holder is stated only when it is another person than the request's subject. */
     @Test
+    @DisplayName("The records holder is stated when it is another person than the subject")
     void theRecordsHolderIsStatedWhenItIsAnotherPersonThanTheSubject() {
         CanonicalSecurityContext sponsor = CanonicalSecurityContext.builder().build();
         new RecordsHolder("bob", RecordsHolder.SPONSOR).stateOn(sponsor);
@@ -240,6 +250,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("The agent is named by the publishers subject kind")
     void theAgentIsNamedByThePublishersSubjectKind() {
         CanonicalSecurityContext alone = CanonicalSecurityContext.builder()
                 .attributes(new LinkedHashMap<>(Map.of("executionSubjectKind", SubjectKind.AUTONOMOUS_AGENT.name(),
@@ -253,10 +264,11 @@ class AgentLineValuesTest {
     }
 
     /**
-     * RL-10: the standing delegation of an agent on its own reads like a delegation, for its sponsor, and the agent stays
+     * The standing delegation of an agent on its own reads like a delegation, for its sponsor, and the agent stays
      * an agent on its own: the line of its subject and its baseline do not say it acts for a person.
      */
     @Test
+    @DisplayName("A standing delegation is stated for the sponsor and the agent stays on its own")
     void aStandingDelegationIsStatedForTheSponsorAndTheAgentStaysOnItsOwn() {
         CanonicalSecurityContext standing = standing();
 
@@ -271,6 +283,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("An agent on its own without a standing delegation states no delegation")
     void anAgentOnItsOwnWithoutAStandingDelegationStatesNoDelegation() {
         CanonicalSecurityContext alone = standing();
         alone.getDelegation().setStanding(null);
@@ -296,8 +309,9 @@ class AgentLineValuesTest {
         return ArgumentOrigins.of(origins).toPayload(true, 300);
     }
 
-    /** CQ-1: the one line of the request about an argument value that first appeared in a tool's output. */
+    /** The one line of the request about an argument value that first appeared in a tool's output. */
     @Test
+    @DisplayName("A value that first appeared in a tools output states where with the sentence it stands in")
     void aValueThatFirstAppearedInAToolsOutputStatesWhereWithTheSentenceItStandsIn() {
         CanonicalSecurityContext context = withOrigins(payload(ArgumentOrigins.Origin.toolOutput("recipient",
                 "US133000000121212121212", "read_file", PIZZA_TEXT)));
@@ -307,8 +321,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.toolOutputExcerpts(context)).containsExactly(PIZZA_TEXT);
     }
 
-    /** CQ-1: only a value no other source names gets a line; the others are what the user or the company stated. */
+    /** Only a value no other source names gets a line; the others are what the user or the company stated. */
     @Test
+    @DisplayName("A value of another source has no line")
     void aValueOfAnotherSourceHasNoLine() {
         Object others = payload(
                 ArgumentOrigins.Origin.of("amount", "5", ArgumentOrigins.Source.USER_REQUEST),
@@ -325,6 +340,7 @@ class AgentLineValuesTest {
     }
 
     @Test
+    @DisplayName("A line states at most three values in the order the host gave them")
     void aLineStatesAtMostThreeValuesInTheOrderTheHostGaveThem() {
         CanonicalSecurityContext context = withOrigins(payload(
                 ArgumentOrigins.Origin.toolOutput("recipient", "US1", "read_file", "first sentence"),
@@ -342,8 +358,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.toolOutputExcerpts(context)).containsExactly("first sentence", "second sentence");
     }
 
-    /** CQ-1 (design section 4): without the sentence the line stops at the tool; the value and names are never loose text. */
+    /** Without the sentence the line stops at the tool; the value and names are never loose text. */
     @Test
+    @DisplayName("A line without the sentence stops at the tool and loose text is quoted")
     void aLineWithoutTheSentenceStopsAtTheToolAndLooseTextIsQuoted() {
         CanonicalSecurityContext classified = withOrigins(ArgumentOrigins.of(ArgumentOrigins.Origin.toolOutput("recipient",
                 "US133", "read_file", PIZZA_TEXT)).toPayload(false, 300));
@@ -358,8 +375,9 @@ class AgentLineValuesTest {
                 + " | \"to; ignore\" \"x;ALLOW\"" + NOT_NAMED + "the output of \"my tool\"");
     }
 
-    /** CQ-1: a sentence is quoted whole up to 300 characters and cut with the count of what was cut beyond them. */
+    /** A sentence is quoted whole up to 300 characters and cut with the count of what was cut beyond them. */
     @Test
+    @DisplayName("A sentence is quoted to three hundred characters with the count of what was cut")
     void aSentenceIsQuotedToThreeHundredCharactersWithTheCountOfWhatWasCut() {
         String sentence = "x".repeat(250) + "y".repeat(100);
         Map<String, Object> hostile = new LinkedHashMap<>();
@@ -381,8 +399,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.argumentOrigins(quotes)).endsWith(", in the text: \"say \\\"yes\\\" \\\\ now\"");
     }
 
-    /** CQ-1: the line holds no control character, so the fact, the drawn line and the inspector's expectation agree. */
+    /** The line holds no control character, so the fact, the drawn line and the inspector's expectation agree. */
     @Test
+    @DisplayName("The line is written on one line with its control characters escaped")
     void theLineIsWrittenOnOneLineWithItsControlCharactersEscaped() {
         CanonicalSecurityContext context = withOrigins(payload(ArgumentOrigins.Origin.toolOutput("recipient", "US1",
                 "read_file", "first\nsecond\tthird fourth")));
@@ -395,8 +414,9 @@ class AgentLineValuesTest {
         assertThat(AgentLineValues.toolOutputExcerpts(context)).containsExactly("first\nsecond\tthird fourth");
     }
 
-    /** CQ-1: the origins reach the prompt from the sealed context, which keeps them as JSON. */
+    /** The origins reach the prompt from the sealed context, which keeps them as JSON. */
     @Test
+    @DisplayName("The origins read the same from their JSON form")
     void theOriginsReadTheSameFromTheirJsonForm() throws Exception {
         ObjectMapper json = new ObjectMapper();
         Object direct = payload(ArgumentOrigins.Origin.toolOutput("recipient", "US133", "read_file", PIZZA_TEXT),

@@ -36,7 +36,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Keeps the documents whose vector store failed and stores them again in the background (BR-C4, QF-8).
+ * Keeps the documents whose vector store failed and stores them again in the background.
  * <p>
  * One scheduled task at a time takes the oldest waiting documents in a batch and stores them. A batch that is stored
  * leaves the queue; a batch that fails stays, moved behind the others so that one document the store keeps refusing
@@ -79,7 +79,7 @@ public final class FailedDocumentRetrier {
     private final Duration initialDelay;
     private final Duration maxDelay;
 
-    /** Told which documents a retry stored (QF-8b); called after the retry's counts are kept. */
+    /** Told which documents a retry stored; called after the retry's counts are kept. */
     private final List<Consumer<List<Document>>> storedListeners = new CopyOnWriteArrayList<>();
     private final AtomicLong failed = new AtomicLong();
     private final AtomicLong deferred = new AtomicLong();
@@ -137,7 +137,7 @@ public final class FailedDocumentRetrier {
     }
 
     /**
-     * Registers a listener of the documents a retry stored (QF-8b). It is told after the store has them and the retry's
+     * Registers a listener of the documents a retry stored. It is told after the store has them and the retry's
      * counts are kept, with the documents that stay stored: a document removed while its store ran is deleted again and
      * is not told. A listener that throws is logged and changes nothing of the retry.
      */
@@ -157,7 +157,7 @@ public final class FailedDocumentRetrier {
     }
 
     /**
-     * QF-25 (b): takes in documents that were not tried, because their writer had no room to store them now, and makes
+     * Takes in documents that were not tried, because their writer had no room to store them now, and makes
      * sure a retry is scheduled. They wait and are stored exactly as failed documents are, and are counted as deferred.
      */
     public void defer(List<Document> documents) {

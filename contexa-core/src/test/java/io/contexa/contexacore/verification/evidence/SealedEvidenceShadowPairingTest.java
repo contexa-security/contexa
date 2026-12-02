@@ -30,9 +30,10 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * N-SHD-1: a shadow run's seal names the request its copy was made from, under the id the decision is sealed with,
+ * A shadow run's seal names the request its copy was made from, under the id the decision is sealed with,
  * so the shadow's answer is paired with the decision's answer request by request. The copy is still traced and sealed
  * under its own request id, apart from the decision (no shared trace key, correlation id or idempotency key).
  */
@@ -48,6 +49,7 @@ class SealedEvidenceShadowPairingTest {
     private final SealedEvidencePackageRepository repository = mock(SealedEvidencePackageRepository.class);
 
     @Test
+    @DisplayName("The shadow seal names the request its decision is sealed under")
     void theShadowSealNamesTheRequestItsDecisionIsSealedUnder() throws Exception {
         SecurityEvent original = event("evt-1");
         original.addMetadata("requestId", "req-1");
@@ -73,6 +75,7 @@ class SealedEvidenceShadowPairingTest {
     }
 
     @Test
+    @DisplayName("Without a request ID the shadow seal names the correlation or the event its decision is sealed under")
     void withoutARequestIdTheShadowSealNamesTheCorrelationOrTheEventItsDecisionIsSealedUnder() throws Exception {
         SecurityEvent byCorrelation = event("evt-2");
         byCorrelation.addMetadata("correlationId", "corr-2");

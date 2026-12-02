@@ -37,7 +37,7 @@ import java.util.zip.GZIPInputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.2: the default case set Contexa ships is the 60 cases and the 10 control cases of the local measurement, as
+ * The default case set Contexa ships is the 60 cases and the 10 control cases of the local measurement, as
  * finished cases in a product resource. The resource is the one the generator makes from the golden inputs, and every
  * case has the definition the local measurement wrote beside its answers.
  */
@@ -200,7 +200,7 @@ class ContexaDefaultCaseSetTest {
     }
 
     /**
-     * K189: every variant states the decision facts the engine draws from its changed input when a replay draws its
+     * Every variant states the decision facts the engine draws from its changed input when a replay draws its
      * prompt, so no fact of its root stays beside the change: an insider without the record that covered the work is
      * known to be off duty, and no removed record covers the request any more. A sealed decision keeps the facts it was
      * sealed with, as an engine before this one wrote them; a replay draws them again in any case.

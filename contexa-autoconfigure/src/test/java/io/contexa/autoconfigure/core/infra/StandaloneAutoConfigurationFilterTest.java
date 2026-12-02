@@ -58,9 +58,9 @@ class StandaloneAutoConfigurationFilterTest {
     @DisplayName("Standalone mode filtering")
     class StandaloneModeFiltering {
 
-        /** R-9: the application's third-party auto-configuration is the application's; only Contexa's own stays out. */
+        /** The application's third-party auto-configuration is the application's; only Contexa's own stays out. */
         @Test
-        @DisplayName("standalone에서도 Spring Boot의 Redis 자동 구성은 빼지 않는다(앱의 것)")
+        @DisplayName("Spring Boot's Redis auto-configuration is not excluded in standalone mode either (it belongs to the application)")
         void shouldKeepSpringBootsRedis() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {"org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration"};
@@ -85,7 +85,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("standalone에서도 Redisson의 자동 구성은 빼지 않는다(앱의 것)")
+        @DisplayName("Redisson's auto-configuration is not excluded in standalone mode either (it belongs to the application)")
         void shouldKeepRedisson() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {"org.redisson.spring.starter.RedissonAutoConfiguration"};
@@ -111,7 +111,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("모드를 적지 않으면 standalone으로 보고 Contexa 자체 Redis 자동 구성만 뺀다")
+        @DisplayName("Without a mode setting standalone is assumed and only Contexa's own Redis auto-configuration is excluded")
         void shouldDefaultToStandalone() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter(null);
             String[] classes = {
@@ -164,7 +164,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("대소문자와 상관없이 Contexa 자체 Redis·Kafka 자동 구성만 빼고 제3자 것은 남긴다")
+        @DisplayName("Whatever the letter case, only Contexa's own Redis and Kafka auto-configurations are excluded and third-party ones are kept")
         void shouldMatchCaseInsensitive() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {"com.example.REDIS_Configuration", "io.contexa.example.KAFKAProducer",
@@ -333,7 +333,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("Kafka만 설정한 앱도 제3자 Redis·Kafka 자동 구성을 그대로 두고 Contexa 것만 뺀다")
+        @DisplayName("An application that configures only Kafka also keeps the third-party Redis and Kafka auto-configurations and only Contexa's are excluded")
         void shouldKeepHostKafkaWhenHostConfiguredKafka() {
             StandaloneAutoConfigurationFilter filter = createActiveStandaloneFilter(
                     "spring.kafka.bootstrap-servers", "kafka.host.internal:9092");
@@ -367,11 +367,11 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         /**
-         * F-06: an application that uses Redis without a connection key (a password only, Spring Session, a cache type) lost
+         * An application that uses Redis without a connection key (a password only, Spring Session, a cache type) would lose
          * Spring Boot's Redis support. Contexa brings no Redis library, so what is on the class path is the application's.
          */
         @Test
-        @DisplayName("연결 설정이 없어도 제3자 Redis 자동 구성은 앱의 것이므로 남기고 Contexa 것만 뺀다")
+        @DisplayName("Even without connection settings the third-party Redis auto-configuration belongs to the application and is kept; only Contexa's is excluded")
         void shouldKeepThirdPartyInfrastructureWithoutHostConfiguration() {
             StandaloneAutoConfigurationFilter filter = createActiveStandaloneFilter(
                     "spring.data.redis.password", "secret", "spring.session.redis.namespace", "app");

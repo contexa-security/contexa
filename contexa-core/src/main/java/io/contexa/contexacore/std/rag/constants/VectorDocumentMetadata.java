@@ -73,20 +73,20 @@ public final class VectorDocumentMetadata {
      */
     public static final String LEARNING_STATE = "learningState";
     public static final String LEARNING_STATE_HELD = "HELD";
-    /** docs/agent A3-8: a record an operator quarantined with its agent's or delegation's learning; never read. */
+    /** A record an operator quarantined with its agent's or delegation's learning; never read. */
     public static final String LEARNING_STATE_QUARANTINED = "QUARANTINED";
     /**
-     * BR-C6 (QF-14): how an allowed record came to be learned, a {@code LearnedBy} name written by the store path of the
+     * How an allowed record came to be learned, a {@code LearnedBy} name written by the store path of the
      * record; a record stored before the key existed has none.
      */
     public static final String LEARNED_BY = "learnedBy";
     /**
-     * BR-C6 (QF-13): the origin class of the call arguments of a record, argument name to source kind
+     * The origin class of the call arguments of a record, argument name to source kind
      * ({@code recipient=TOOL_OUTPUT}); the classification only, never a value, a sentence or a tool.
      */
     public static final String ARG_SOURCES = "argSources";
     /**
-     * BR-S2: the embedding model a stored document's vector was made with, as {@code provider/model}
+     * The embedding model a stored document's vector was made with, as {@code provider/model}
      * ({@code ollama/mxbai-embed-large}); written by the vector service when it knows the model, left out of the text
      * an embedding model embeds. A document stored before the key existed has none.
      */
@@ -103,7 +103,7 @@ public final class VectorDocumentMetadata {
     public static final String IS_COLD_PATH = "isColdPath";
     public static final String IS_HOT_PATH = "isHotPath";
     public static final String BASELINE_VERSION = "baselineVersion";
-    /** The classification vocabulary the document's values are in (W5-7). */
+    /** The classification vocabulary the document's values are in. */
     public static final String VOCABULARY_VERSION = "vocabularyVersion";
     public static final String LAYER_NUMBER = "layerNumber";
     public static final String DECISION_TYPE = "decisionType";
@@ -115,7 +115,7 @@ public final class VectorDocumentMetadata {
         throw new UnsupportedOperationException("This is a utility class and cannot be instantiated");
     }
 
-    /** The keys a host can name an organisation with, in the order they are read (QF-15a). */
+    /** The keys a host can name an organisation with, in the order they are read. */
     private static final String[] ORGANIZATION_KEYS = {ORGANIZATION_ID, "organization_id", "orgId"};
 
     /**

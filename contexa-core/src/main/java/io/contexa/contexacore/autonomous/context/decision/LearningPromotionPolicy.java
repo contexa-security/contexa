@@ -28,7 +28,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The learning promotion of the plan (L1, W5-1): which differences an allowed request may not make usual at once. A
+ * The learning promotion: which differences an allowed request may not make usual at once. A
  * request on a resource of at least the configured class whose facts name a time, day, network or device difference
  * that no record explains is held: it is learned once the same value is held again on another day, or once the user
  * passes a verification on a request with that value. The identity dimensions and the class order are the ones the
@@ -46,7 +46,7 @@ public final class LearningPromotionPolicy {
     public static final String DECIDED_CONTEXT = "sealedEvidence.canonicalContext";
 
     /**
-     * docs/agent A3-7: the dimensions whose first value an agent's request holds back at any resource class. An agent can
+     * The dimensions whose first value an agent's request holds back at any resource class. An agent can
      * repeat a request fast enough to make its own usual behaviour, so a value it brings is learned once it is seen on
      * enough days or verified. The time and the day are left out: an agent works at any hour.
      */
@@ -55,7 +55,7 @@ public final class LearningPromotionPolicy {
 
     /**
      * The promotion switch and limits (contexa.security.zerotrust.baseline.promotion.*); {@code agentHold} is the
-     * agent rule's switch (A3-7, {@code promotion.agent.enabled}).
+     * agent rule's switch ({@code promotion.agent.enabled}).
      */
     public record Settings(boolean enabled, String minResourceClass, int minObservations, int minDistinctDays,
                            boolean verifiedPromotes, boolean agentHold) {
@@ -78,7 +78,7 @@ public final class LearningPromotionPolicy {
         if (!rules.enabled() || context == null || context.getDecisionFacts() == null) {
             return List.of();
         }
-        // A3-7: an agent's first value is held back at any resource class; a person's rule stays as it was.
+        // An agent's first value is held back at any resource class; a person's rule stays as it was.
         if (rules.agentHold() && agentRequest(context)) {
             return context.getDecisionFacts().unexplained().stream()
                     .filter(deviation -> AGENT.contains(deviation.dimension()) && deviation.current() != null)
@@ -100,7 +100,7 @@ public final class LearningPromotionPolicy {
 
     /**
      * The values that hold the request back, each named so that the same value held on another day is the same
-     * (QF-19): what {@link #valueOf} names, except that a target is the target the request names, by its digest, and a
+     * what {@link #valueOf} names, except that a target is the target the request names, by its digest, and a
      * size or a rate is the order of magnitude of its count.
      */
     public static List<String> heldValues(CanonicalSecurityContext context, Settings settings) {
@@ -110,7 +110,7 @@ public final class LearningPromotionPolicy {
                 .toList();
     }
 
-    /** The values that hold back the request of the event, from the context its decision used (QF-19). */
+    /** The values that hold back the request of the event, from the context its decision used. */
     public static List<String> heldValues(SecurityEvent event, Settings settings) {
         if (event == null || event.getMetadata() == null
                 || !(event.getMetadata().get(DECIDED_CONTEXT) instanceof CanonicalSecurityContext context)) {
@@ -120,7 +120,7 @@ public final class LearningPromotionPolicy {
     }
 
     /**
-     * A held value by what it is (QF-19). The fact names a target by its template's variables only (N-INJ-1), so two new
+     * A held value by what it is. The fact names a target by its template's variables only, so two new
      * projects would be one value: the target is the variables with a digest of the values the request bound to them,
      * which keeps the requester's text out of the kept record. The fact states a size or a rate with its count, so the
      * same habit would never repeat: it is the power-of-two band of the count ({@code SIZE=1024-2047}).

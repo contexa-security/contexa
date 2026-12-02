@@ -23,7 +23,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import java.time.Duration;
 
 /**
- * K73: the tracked sessions that ended without a word go from the active ones, and the ended ones go once their
+ * The tracked sessions that ended without a word go from the active ones, and the ended ones go once their
  * retention ends. A session that ends on a running node is marked by its HTTP session's end (ActiveSessionEndListener);
  * the sessions of a node that stopped never end that way, so a session no request reached for longer than the HTTP
  * session's idle limit, and the time its row may lag behind its last request, is no longer counted active.

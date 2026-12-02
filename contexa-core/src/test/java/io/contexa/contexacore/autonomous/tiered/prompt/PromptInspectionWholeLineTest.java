@@ -21,7 +21,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R1b-7 (P3 extra 35): the fact accuracy check compares the REQUEST lines and the coverage line whole, as the render's
+ * The fact accuracy check compares the REQUEST lines and the coverage line whole, as the render's
  * own value functions draw them from the sealed sources, not only their heads. A part the render may take from a source
  * the package does not seal is matched only by the value the sealed sources give; a line that differs only there is
  * left unchecked with why, never pointed at.
@@ -150,7 +150,7 @@ class PromptInspectionWholeLineTest {
                 });
     }
 
-    /** Plan 6-2 (decision D7): the showcase engine's v20 packages are of a bundle this build no longer ships. */
+    /** The showcase engine's v20 packages are of a bundle this build no longer ships. */
     @Test
     void theShowcaseEnginesV20PackagesAreNotReadAgain() {
         assertThat(EarlierBundleInspection.assertNotReadAgain(INSPECTOR, InspectionGolden.showcaseSealed())).isPositive();

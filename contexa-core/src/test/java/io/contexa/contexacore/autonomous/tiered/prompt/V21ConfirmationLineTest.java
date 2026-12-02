@@ -41,9 +41,10 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Bundle v21.14 (docs/agent F-5, RW-1): an agent's request the accountable person confirmed states that confirmation
+ * Bundle v21.14: an agent's request the accountable person confirmed states that confirmation
  * in a v21 render, right after the credential: who approved it and when, when and why it was asked, that it covers
  * this one request, and its authorization. Its times are told against when the request used the confirmation, not
  * against the request time a host recorded. The inspector draws the line from the sealed context; a v20 render and a
@@ -59,6 +60,7 @@ class V21ConfirmationLineTest {
     private static final long USED_AFTER_REQUEST_SECONDS = 24L * 24 * 3600;
 
     @Test
+    @DisplayName("A confirmed agent request states its confirmation after its credential")
     void aConfirmedAgentRequestStatesItsConfirmationAfterItsCredential() {
         InspectionGolden.Render confirmed = render(SecurityDecisionPromptBundles.V1,
                 V21ConfirmationLineTest::confirmedAgent);
@@ -76,6 +78,7 @@ class V21ConfirmationLineTest {
     }
 
     @Test
+    @DisplayName("The inspector compares the confirmation with the sealed context")
     void theInspectorComparesTheConfirmationWithTheSealedContext() {
         InspectionGolden.Render confirmed = render(SecurityDecisionPromptBundles.V1,
                 V21ConfirmationLineTest::confirmedAgent);
@@ -94,6 +97,7 @@ class V21ConfirmationLineTest {
     }
 
     @Test
+    @DisplayName("What is not recorded is said so and the line still meets its dictionary form")
     void whatIsNotRecordedIsSaidSoAndTheLineStillMeetsItsDictionaryForm() {
         InspectionGolden.Render bare = render(SecurityDecisionPromptBundles.V1, context -> {
             agent(context);

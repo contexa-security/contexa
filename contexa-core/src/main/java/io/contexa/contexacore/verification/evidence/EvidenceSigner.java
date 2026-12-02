@@ -18,7 +18,7 @@ package io.contexa.contexacore.verification.evidence;
 import org.springframework.lang.Nullable;
 
 /**
- * Signs the hashes of decision records and sealed evidence (docs/agent A5-6, AG-8): a keyed signature makes a changed
+ * Signs the hashes of decision records and sealed evidence: a keyed signature makes a changed
  * record whose hash was computed again detectable, which a plain hash cannot. Each signature names the key it was made
  * with, so records signed before a key change verify with their own key. The default signs with HMAC-SHA256
  * ({@link HmacEvidenceSigner}); declare a bean of this type to sign another way (a key service, an HSM).

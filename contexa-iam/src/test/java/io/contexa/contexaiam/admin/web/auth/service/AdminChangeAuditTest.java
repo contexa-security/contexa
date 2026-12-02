@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/** K75: an administrator's change is recorded as the role and user services record theirs, once it is committed. */
+/** An administrator's change is recorded as the role and user services record theirs, once it is committed. */
 class AdminChangeAuditTest {
 
     private final CentralAuditFacade facade = mock(CentralAuditFacade.class);

@@ -18,6 +18,7 @@ package io.contexa.contexaidentity.security.core.dsl.configurer.impl;
 import io.contexa.contexacommon.security.LoginPolicyHandler;
 import io.contexa.contexacore.security.ContexaUserStore;
 import io.contexa.contexaidentity.security.filter.RestAuthenticationToken;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
@@ -48,6 +49,7 @@ class RestSignInStoreTest {
             User.withUsername("administrator").password("administrator-password").roles("ADMIN").build());
 
     @Test
+    @DisplayName("Where Contexa owns the sign-in, the administrator signs in and the application's user is refused")
     void whereContexaOwnsTheSignInTheAdministratorSignsInAndTheApplicationsUserIsRefused() {
         AuthenticationProvider restSignIn = restSignIn(true);
 
@@ -58,6 +60,7 @@ class RestSignInStoreTest {
     }
 
     @Test
+    @DisplayName("Where the application keeps its sign-in, the application's store is read")
     void whereTheApplicationKeepsItsSignInTheApplicationsStoreIsRead() {
         AuthenticationProvider restSignIn = restSignIn(false);
 
@@ -77,7 +80,7 @@ class RestSignInStoreTest {
         when(context.getBeanProvider(UserDetailsService.class)).thenReturn(stores);
         if (contexaOwnsTheSignIn) {
             when(context.containsBean(ContexaUserStore.BEAN_NAME)).thenReturn(true);
-            // Contexa's store is taken by its name, a bean of the type or held (R-17)
+            // Contexa's store is taken by its name, a bean of the type or held
             when(context.getBean(ContexaUserStore.BEAN_NAME)).thenReturn(contexaStore);
         }
         when(context.getBean(PasswordEncoder.class)).thenReturn(NoOpPasswordEncoder.getInstance());

@@ -20,13 +20,13 @@ import io.contexa.contexacore.std.components.prompt.version.PromptVersionNames;
 import java.time.Instant;
 
 /**
- * One row of {@code ctxa_prompt_version} (plan 3.7): a version as it was registered.
+ * One row of {@code ctxa_prompt_version}: a version as it was registered.
  *
  * @param provider          who made it: CONTEXA (a product document) or ORGANIZATION
  * @param origin            where it came from: PRODUCT, SCREEN, IMPORT or FOLDER
  * @param originName        the release, the document's file name, or the screen's own name for the save
  * @param originContentHash the hash of the document's text as it came
- * @param contentHash       the content hash of the assembled version (plan 3.7): the same prompt, the same hash
+ * @param contentHash       the content hash of the assembled version: the same prompt, the same hash
  * @param document          the document the version was made from, as it was read
  */
 public record PromptVersionRecord(

@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Reads a set of labelled cases from its document (plan 3.2), and the default set Contexa ships as a product resource.
+ * Reads a set of labelled cases from its document, and the default set Contexa ships as a product resource.
  * The document is JSON: the name of the set and its cases, each a finished case with its whole input
  * ({@link QualityCaseDocuments}).
  */

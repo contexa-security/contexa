@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The request a confirmation is bound to (docs/agent A5-9, AG-11l): the SHA-256 of the tenant, the user, the agent,
+ * The request a confirmation is bound to: the SHA-256 of the tenant, the user, the agent,
  * the method, the path, the query parameters sorted, and the body's SHA-256. The same request sent again binds the
  * same; any other request, another agent's or another person's, binds another. Time is left out, so that the agent
  * can send the confirmed request again.

@@ -56,7 +56,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * The Zero Trust console (console design 4): its seven screens and the JSON they read. Every screen and every call is
+ * The Zero Trust console: its seven screens and the JSON they read. Every screen and every call is
  * an administrator's; the evaluation is a POST, so the console's CSRF protection covers it.
  */
 @Slf4j
@@ -66,9 +66,9 @@ public class ZeroTrustConsoleController {
 
     static final String BASE = "/contexa/admin/zero-trust";
     static final String API = "/contexa/admin/api/zero-trust";
-    /** The words of the input window of the answer of a case, which the decision's detail shows (quality plan 3.6). */
+    /** The words of the input window of the answer of a case, which the decision's detail shows. */
     static final String DECISION_CASE_WORDS = "pqa.answer.";
-    /** The notice of the person's data that every window making a case shows (quality plan 3.2, CaseAnswer). */
+    /** The notice of the person's data that every window making a case shows (CaseAnswer). */
     static final String CASE_PRIVACY_WORDS = "pqa.cases.detail.privacy";
 
     private final ZeroTrustConsoleService service;
@@ -189,7 +189,7 @@ public class ZeroTrustConsoleController {
     }
 
     /**
-     * Console plan 5-2 ⑥: a screen's numbers as a CSV (the overview, the threats and work impact, the decision trust,
+     * A screen's numbers as a CSV (the overview, the threats and work impact, the decision trust,
      * the adoption, the operations), as the AI monitor exported its tabs. The decision records have their own CSV.
      */
     @GetMapping(value = API + "/{screen:overview|impact|trust|adoption|operations}.csv", produces = "text/csv")
@@ -237,7 +237,7 @@ public class ZeroTrustConsoleController {
         ZeroTrustConsoleRange range = within(() -> service.range(period, from, to));
         ZeroTrustDecisionRecords.Filter filter = new ZeroTrustDecisionRecords.Filter(action, source, hypothesis, actor,
                 resourceClass, outcome, mode, q, baseline, weekday, band, challengedAtLeast, user);
-        // console plan 5-2 ③: the slowest decisions first, one page
+        // The slowest decisions first, one page
         return "slowest".equals(order) ? records.slowest(range, blank(tenant), filter)
                 : records.list(range, blank(tenant), filter, cursor);
     }
@@ -256,7 +256,7 @@ public class ZeroTrustConsoleController {
     public ReviewPage reviewQueue(@RequestParam(required = false) String cursor,
                                   @RequestParam(required = false) String reason, Authentication authentication) {
         requireAdmin(authentication);
-        // design 6.4: a page of the queue at a time, read on with the cursor
+        // A page of the queue at a time, read on with the cursor
         return records.reviewPage(cursor, reason);
     }
 
@@ -276,12 +276,12 @@ public class ZeroTrustConsoleController {
         }
     }
 
-    /** Quality plan 3.6: what an administrator writes when the request a decision allowed was found a breach. */
+    /** What an administrator writes when the request a decision allowed was found a breach. */
     public record Breach(String note) {
     }
 
     /**
-     * Quality plan 3.6: the request the decision allowed was found a breach, kept as the outcome of the request's
+     * The request the decision allowed was found a breach, kept as the outcome of the request's
      * decision (a miss seen in operation); a decision that has it already keeps the one it has. A decision that did not
      * allow is refused.
      */
@@ -356,7 +356,7 @@ public class ZeroTrustConsoleController {
         // the menu of the screen (data-menu.sql); a decision's detail belongs to the decision records
         model.addAttribute("activePage", "zero-trust-" + ("decision".equals(screen) ? "decisions" : screen));
         model.addAttribute("apiBase", API);
-        // Quality plan 3.6: a decision's detail makes it a labelled case with the words of the answer's input window.
+        // A decision's detail makes it a labelled case with the words of the answer's input window.
         model.addAttribute("scriptMessagesJson", "decision".equals(screen)
                 ? ZeroTrustConsoleMessages.json(messages, locale, objectMapper, ZeroTrustConsoleMessages.PREFIX,
                 DECISION_CASE_WORDS, CASE_PRIVACY_WORDS) : ZeroTrustConsoleMessages.json(messages, locale,

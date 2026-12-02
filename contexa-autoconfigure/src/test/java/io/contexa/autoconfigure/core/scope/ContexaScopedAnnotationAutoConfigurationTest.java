@@ -31,6 +31,7 @@ import org.springframework.cache.interceptor.CacheAspectSupport;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Contexa's scheduling, asynchronous execution and caching reach Contexa's own beans only. The application's annotations stay as dormant
@@ -48,10 +49,11 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     /**
-     * PR-29: the cache processor needs the manager early, and Spring's checker said so in the application's start log. The
+     * The cache processor needs the manager early, and Spring's checker said so in the application's start log. The
      * checker skips infrastructure beans. The role is read here because the logging of these tests keeps the checker quiet.
      */
     @Test
+    @DisplayName("Contexa's cache manager is an infrastructure bean")
     void theCacheManagerOfContexaIsInfrastructure() {
         runner(LegacyScopeApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -61,6 +63,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The application's dormant annotations stay dormant")
     void theApplicationsDormantAnnotationsStayDormant() {
         runner(LegacyScopeApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -78,6 +81,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The application's SchedulingConfigurer is never called when scheduling is not enabled")
     void theApplicationsSchedulingConfigurerIsNeverCalledWhenSchedulingIsNotEnabled() {
         runner(LegacyScopeApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -88,6 +92,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The application's SchedulingConfigurer is called once, not for Contexa's scheduling too")
     void theApplicationsSchedulingConfigurerIsCalledOnceNotForContexasSchedulingToo() {
         runner(LegacyScopeApplication.Enabled.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -98,6 +103,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Contexa's own annotations work")
     void contexasOwnAnnotationsWork() {
         runner(LegacyScopeApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -113,6 +119,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The application is given no cache manager or cache interceptor by Contexa")
     void theApplicationIsNotGivenACacheManagerOrACacheInterceptorByContexa() {
         runner(LegacyScopeApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -126,6 +133,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("An application that enabled scheduling and async itself is not given a second processor")
     void anApplicationThatEnabledSchedulingAndAsyncItselfIsNotGivenASecondProcessor() {
         runner(LegacyScopeApplication.Enabled.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -145,6 +153,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("An application that enabled scheduling itself runs Contexa's scheduled method too")
     void anApplicationThatEnabledSchedulingItselfRunsContexasScheduledMethodToo() {
         runner(LegacyScopeApplication.Enabled.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -156,6 +165,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("An application that enabled async execution for its own marker only still gets Contexa's async")
     void anApplicationThatEnabledAsyncExecutionForItsOwnMarkerOnlyStillGetsContexasAsync() {
         runner(LegacyScopeApplication.AsyncForItsOwnMarker.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -168,6 +178,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("An application that enabled caching itself keeps its own cache manager and its own caches")
     void anApplicationThatEnabledCachingItselfKeepsItsOwnCacheManagerAndItsOwnCaches() {
         runner(LegacyScopeApplication.CachingEnabled.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -194,6 +205,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The same cache name and key of the application's and Contexa's never meet")
     void sameCacheNameAndSameKeyNeverMeet() {
         runner(LegacyScopeApplication.CachingEnabled.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -213,6 +225,7 @@ class ContexaScopedAnnotationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The same cache name and key never meet when Contexa applies the annotations itself")
     void sameCacheNameAndSameKeyNeverMeetWhenContexaAppliesTheAnnotationsItself() {
         runner(LegacyScopeApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();

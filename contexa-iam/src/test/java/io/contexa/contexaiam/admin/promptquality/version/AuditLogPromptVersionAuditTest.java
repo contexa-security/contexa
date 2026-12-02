@@ -35,7 +35,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * Plan 3.7: what is done to a version is a record of the console's audit log in the form the history table of the
+ * What is done to a version is a record of the console's audit log in the form the history table of the
  * version screens reads: the action named by {@link PromptVersionAudit}, the prompt version category, the actor (else
  * {@code system}), the resource {@code {prompt}@{version}}, the detail as the reason and in the details, and RECORDED as
  * the decision and the outcome.

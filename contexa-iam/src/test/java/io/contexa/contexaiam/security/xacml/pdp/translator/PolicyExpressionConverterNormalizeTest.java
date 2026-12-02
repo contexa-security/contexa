@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pdp.translator;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
@@ -24,12 +25,13 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * CF-08: a policy condition keeps its structure when bare authority names are wrapped, so grouping and operator
+ * A policy condition keeps its structure when bare authority names are wrapped, so grouping and operator
  * precedence mean what the author wrote.
  */
 class PolicyExpressionConverterNormalizeTest {
 
     @Test
+    @DisplayName("Grouping and precedence are kept")
     void groupingAndPrecedenceAreKept() {
         String condition = "hasRole('ADMIN') and (isAllowed() or isPendingAnalysis())";
 
@@ -42,6 +44,7 @@ class PolicyExpressionConverterNormalizeTest {
     }
 
     @Test
+    @DisplayName("Nested calls with and inside parentheses stay intact")
     void nestedCallsWithAndInsideParenthesesStayIntact() {
         String condition = "!isDelegatedAgent() or (delegationAllowsOperation('export') and delegationAllowsResource('/a'))";
 
@@ -49,6 +52,7 @@ class PolicyExpressionConverterNormalizeTest {
     }
 
     @Test
+    @DisplayName("Bare authority names are wrapped and everything else is left alone")
     void bareAuthorityNamesAreWrappedAndEverythingElseIsLeftAlone() {
         assertThat(PolicyExpressionConverter.normalize("ROLE_ADMIN")).isEqualTo("hasAuthority('ROLE_ADMIN')");
         assertThat(PolicyExpressionConverter.normalize("ROLE_ADMIN or hasRole('MANAGER')"))

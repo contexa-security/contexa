@@ -62,7 +62,7 @@ public record PromptInspectionSubject(
     public static final String CANONICAL_CONTEXT = "canonicalContextJson";
 
     /**
-     * The sealed sources that do not read (R1b-5): the lines drawn from them are not compared, and the seal integrity
+     * The sealed sources that do not read: the lines drawn from them are not compared, and the seal integrity
      * check names each once. A source the package does not hold is not one of them.
      */
     public Set<String> unreadSources() {

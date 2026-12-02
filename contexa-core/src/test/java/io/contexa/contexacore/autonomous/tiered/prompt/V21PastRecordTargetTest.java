@@ -30,9 +30,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Bundle v21.11 (docs/agent A3-5): a past record's target is the path variables a requester wrote, so a v21 past record
+ * From bundle v21.11, a past record's target is the path variables a requester wrote, so a v21 past record
  * line writes it apart and the UNTRUSTED TEXT block quotes it; the same-target field stays the core's comparison. The
  * inspector compares the lines with the sealed records.
  */
@@ -42,6 +43,7 @@ class V21PastRecordTargetTest {
             InspectionGolden.JSON);
 
     @Test
+    @DisplayName("A v21 past record line writes its target apart and the untrusted text quotes it")
     void aV21PastRecordLineWritesItsTargetApartAndTheUntrustedTextQuotesIt() {
         Rendered rendered = firstWithATargetedPastRecord();
 
@@ -58,6 +60,7 @@ class V21PastRecordTargetTest {
     }
 
     @Test
+    @DisplayName("The inspector points at a quoted target no sealed record holds")
     void theInspectorPointsAtAQuotedTargetNoSealedRecordHolds() {
         Rendered rendered = firstWithATargetedPastRecord();
         String quoted = lines(rendered.v21().userPrompt(), "UntrustedText").stream()

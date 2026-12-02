@@ -161,7 +161,7 @@ class SealedEvidenceRetentionPostgresTest {
                 String.class)).containsExactlyInAnyOrder("failed-long-ago", "passed-long-ago");
     }
 
-    /** Plan 3.6: the capture's daily limit counts every package captured at or after a time, whoever's it is. */
+    /** The capture's daily limit counts every package captured at or after a time, whoever's it is. */
     @Test
     void thePackagesCapturedSinceATimeAreCounted() {
         seal("before", "request-1", NOW.minusSeconds(1), null);

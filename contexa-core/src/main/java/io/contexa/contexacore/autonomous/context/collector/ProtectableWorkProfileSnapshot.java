@@ -42,8 +42,8 @@ public class ProtectableWorkProfileSnapshot implements ContextSnapshot {
     String normalReadWriteExportRatio;
     String summary;
     ContextTrustProfile trustProfile;
-    /** The usual behaviour this snapshot's values come from (W2-3). */
+    /** The usual behaviour this snapshot's values come from. */
     BaselineView baselineView;
-    /** docs/agent A4-1, A4-6: an agent's usual operation order and client; none for a person's request. */
+    /** An agent's usual operation order and client; none for a person's request. */
     AgentBaselineView agentBaseline;
 }

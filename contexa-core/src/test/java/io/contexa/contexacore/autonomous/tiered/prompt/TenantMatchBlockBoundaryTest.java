@@ -29,12 +29,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * N2: the required BLOCK boundary of the decision rules names a tenant conflict that TenantMatch states ("TenantMatch
+ * The required BLOCK boundary of the decision rules names a tenant conflict that TenantMatch states ("TenantMatch
  * says the tenants differ") beside the one DataConflicts names. The boundary check reads it, a tenant conflict may cite
  * the TenantMatch line, and a version that includes the decision rules tells the model so.
  *
  * <p>The tenant mismatch control case: an allowed read of a normal resource whose only adverse fact is that the actor's
- * tenant is not the tenant the request names. Before N2 the check let an ALLOW pass as the low-risk boundary
+ * tenant is not the tenant the request names. Before the boundary named it the check let an ALLOW pass as the low-risk boundary
  * ({@code null}) and refused the BLOCK the rules ask for as BLOCK_WITHOUT_DECISIVE_EVIDENCE; TENANT_CONFLICT citing the
  * TenantMatch line was refused as a line the code does not cite.
  */

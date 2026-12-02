@@ -138,7 +138,7 @@ class SecurityPlaneAgentTest {
     }
 
     @Test
-    @DisplayName("이미 처리 완료된 이벤트는 duplicate 로 skip 되어야 한다")
+    @DisplayName("An event that was already processed should be skipped as a duplicate")
     void duplicateEvent_shouldBeSkipped() {
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("evt-duplicate")
@@ -155,7 +155,7 @@ class SecurityPlaneAgentTest {
     }
 
     @Test
-    @DisplayName("다른 스레드에서 처리 중인 이벤트는 in-flight skip 으로 반환되어야 한다")
+    @DisplayName("An event being processed on another thread should be returned as an in-flight skip")
     void inflightEvent_shouldBeMarkedAsInflightSkip() {
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("evt-inflight-skip")
@@ -200,7 +200,7 @@ class SecurityPlaneAgentTest {
     }
 
     @Test
-    @DisplayName("배치 처리 중 event whole-budget timeout이 발생하면 defer 경로로 되돌려야 한다")
+    @DisplayName("An event whole-budget timeout during batch processing should send the event back to the defer path")
     void batchProcessingTimeout_shouldDeferEvent() throws Exception {
         SecurityPlaneProperties properties = new SecurityPlaneProperties();
         properties.getAgent().setAutoStart(false);
@@ -268,7 +268,7 @@ class SecurityPlaneAgentTest {
     }
 
     @Test
-    @DisplayName("배치 처리 중 동일 eventId 가 아직 in-flight 이면 defer 경로로 되돌려야 한다")
+    @DisplayName("An eventId still in flight during batch processing should send the event back to the defer path")
     void inflightEventDuringBatch_shouldDeferEvent() throws Exception {
         SecurityPlaneProperties properties = new SecurityPlaneProperties();
         properties.getAgent().setAutoStart(false);

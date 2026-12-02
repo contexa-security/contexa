@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * One vocabulary for what a request does (W2-1): every word list of the engine's classifiers maps onto the same
+ * One vocabulary for what a request does: every word list of the engine's classifiers maps onto the same
  * families, by whole words, so one request has one action family wherever it is read.
  */
 class ActionFamilyTest {

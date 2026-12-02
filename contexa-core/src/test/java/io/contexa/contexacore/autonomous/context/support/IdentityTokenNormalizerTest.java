@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.context.support;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -24,8 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class IdentityTokenNormalizerTest {
 
     @Test
+    @DisplayName("An o auth 2 scope authority is a permission not a role")
     void anOAuth2ScopeAuthorityIsAPermissionNotARole() {
-        // N-ID-1 (D7, G6-2): Spring's OAuth2 resource server grants each token scope as a SCOPE_ authority. It is a
+        // Spring's OAuth2 resource server grants each token scope as a SCOPE_ authority. It is a
         // permission the token carries; read as a role it became the requester's role SCOPE_READ.
         assertThat(IdentityTokenNormalizer.normalizeRoleStrings(List.of("ROLE_ANALYST", "SCOPE_read", "auditor")))
                 .containsExactly("ANALYST", "AUDITOR");

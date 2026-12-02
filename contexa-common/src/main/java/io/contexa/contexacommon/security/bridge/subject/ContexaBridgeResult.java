@@ -18,7 +18,7 @@ package io.contexa.contexacommon.security.bridge.subject;
 import java.util.Objects;
 
 /**
- * What a call of {@link ContexaBridge} or {@link ContexaUsers} came to (section 6 of docs/agent/bridge-v2-연동표준-초안.md).
+ * What a call of {@link ContexaBridge} or {@link ContexaUsers} came to.
  * Contexa never throws to the application for one of these calls: the outcome tells it, and the application's request goes
  * on whatever it is.
  *

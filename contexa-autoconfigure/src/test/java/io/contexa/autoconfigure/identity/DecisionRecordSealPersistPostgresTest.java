@@ -57,9 +57,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K144: a decision record the audit facade seals and the store writes through JPA reads as sealed. The record's time is
+ * A decision record the audit facade seals and the store writes through JPA reads as sealed. The record's time is
  * the one its hash covers: the store keeps it as the record states it (to the microsecond) and does not set it to the
- * time of the write. Before K144 the auditing listener set it again on persist and every record read as a mismatch.
+ * time of the write. Previously the auditing listener set it again on persist and every record read as a mismatch.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class DecisionRecordSealPersistPostgresTest {

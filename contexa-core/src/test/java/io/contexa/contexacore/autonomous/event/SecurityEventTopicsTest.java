@@ -20,6 +20,7 @@ import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.properties.SecurityKafkaProperties;
 import org.apache.kafka.common.internals.Topic;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -33,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
- * PR-73: the topics made at start are the ones the publisher writes to and the collector reads. They are the
+ * The topics made at start are the ones the publisher writes to and the collector reads. They are the
  * application's own: the collector of one application never reads the topics of another, nor a topic that is not
  * Contexa's.
  */
@@ -44,6 +45,7 @@ class SecurityEventTopicsTest {
             "security", "security.events", "x.security.events", "ctxa", "a", "a.b", "a_b", "한글");
 
     @Test
+    @DisplayName("The name is the category and the type in lower case in the applications namespace")
     void theNameIsTheCategoryAndTheTypeInLowerCaseInTheApplicationsNamespace() {
         try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("shop")) {
             assertThat(SecurityEventTopics.of(ZeroTrustEventCategory.AUTHENTICATION, "SUCCESS"))
@@ -58,6 +60,7 @@ class SecurityEventTopicsTest {
     }
 
     @Test
+    @DisplayName("Every type the event declares has its topic made at start")
     void everyTypeTheEventDeclaresHasItsTopicMadeAtStart() throws Exception {
         try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("shop")) {
             List<String> declared = new ArrayList<>();
@@ -76,6 +79,7 @@ class SecurityEventTopicsTest {
     }
 
     @Test
+    @DisplayName("The collectors pattern reads the topics of its application and no other")
     void theCollectorsPatternReadsTheTopicsOfItsApplicationAndNoOther() {
         String clinic;
         try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("clinic")) {
@@ -105,6 +109,7 @@ class SecurityEventTopicsTest {
     }
 
     @Test
+    @DisplayName("The pattern of one application reaches no topic of another and Kafka tells their topics apart")
     void thePatternOfOneApplicationReachesNoTopicOfAnotherAndKafkaTellsTheirTopicsApart() {
         for (String reader : APPLICATIONS) {
             Pattern pattern;
@@ -128,6 +133,7 @@ class SecurityEventTopicsTest {
     }
 
     @Test
+    @DisplayName("Every topic is one Kafka accepts")
     void everyTopicIsOneKafkaAccepts() {
         for (String application : List.of("", "shop", "My App.v2", "x".repeat(400), "한".repeat(400))) {
             for (String topic : topicsOf(application)) {

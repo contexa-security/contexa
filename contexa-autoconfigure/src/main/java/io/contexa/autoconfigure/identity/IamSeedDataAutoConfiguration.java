@@ -124,7 +124,7 @@ public class IamSeedDataAutoConfiguration {
     private static final Pattern ALTER_TABLE_ADD_COLUMN_IF_NOT_EXISTS =
             Pattern.compile("^alter table (?:if exists )?(?:only )?([\\w.\"]+) .*\\badd column if not exists\\b.*");
     /**
-     * K35: a text column the schema made longer after it was first created, such as the user name of
+     * A text column the schema made longer after it was first created, such as the user name of
      * ctxa_one_time_tokens (50, then 100). The maintenance runs such a statement only on a shorter column: it never
      * shortens one, and it leaves a column of another type as it is.
      */
@@ -434,7 +434,7 @@ public class IamSeedDataAutoConfiguration {
     }
 
     /**
-     * A1-6: an OSS table added after an enterprise took over the schema has no other way in. The enterprise migrations
+     * An OSS table added after an enterprise took over the schema has no other way in. The enterprise migrations
      * run after this initializer, and the OSS inventory must be complete before them, so the tables the database lacks
      * are created here with their indexes. Tables that exist are left alone: their evolution stays the enterprise's.
      */
@@ -735,7 +735,7 @@ public class IamSeedDataAutoConfiguration {
     }
 
     /**
-     * K35: the maintenance without the varchar widenings the database does not need. A widening stays only when the
+     * The maintenance without the varchar widenings the database does not need. A widening stays only when the
      * column exists as a varchar shorter than the schema's length; a longer column, an unbounded one, a column of
      * another type and a missing column are left as they are, so the maintenance never shortens a column.
      */

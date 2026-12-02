@@ -43,7 +43,7 @@ public class PromptDictionarySlotPlanProvider implements PromptSlotPlanProvider 
 
     /**
      * The plan of a dictionary slot key ({@code DECISION FACTS.PolicySatisfied}), whose label is the entry name; nothing
-     * for any other key (W3-14: a runtime governance rule names its slot by the key).
+     * for any other key (a runtime governance rule names its slot by the key).
      */
     @Override
     public List<PromptSlotPlan> plansForSlotKey(String promptKey, String slotKey) {

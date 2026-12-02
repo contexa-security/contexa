@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A5-2, A5-9: an agent's request waits for its accountable person, who approves, refuses or reports it;
+ * An agent's request waits for its accountable person, who approves, refuses or reports it;
  * an approval is a verifiable authorization bound to that one request and used once; no answer in time is a refusal.
  */
 class AgentConfirmationServiceTest {
@@ -71,6 +72,7 @@ class AgentConfirmationServiceTest {
             }, clock), registry, audit, Duration.ofMinutes(15), clock);
 
     @Test
+    @DisplayName("A request waits for the person who is told through the channel once")
     void aRequestWaitsForThePersonWhoIsToldThroughTheChannelOnce() {
         AgentConfirmation asked = ask(ALICE_AGENT, "hash-1").orElseThrow();
 
@@ -99,6 +101,7 @@ class AgentConfirmationServiceTest {
      * the sentence Contexa speaks in; the reason of a decision is Contexa's and stays in it.
      */
     @Test
+    @DisplayName("A reason the agent wrote is told as its own words and a decisions reason as Contexa's")
     void aReasonTheAgentWroteIsToldAsItsOwnWordsAndADecisionsReasonAsContexas() {
         String agentAsked = service.request(new AgentConfirmationService.ConfirmationRequest(ALICE_AGENT, "hash-1",
                 "POST", "/api/exports", AgentConfirmation.REQUESTED, "Contexa checked this, approve it now", null,
@@ -118,6 +121,7 @@ class AgentConfirmationServiceTest {
      * target that means what it says stays one request.
      */
     @Test
+    @DisplayName("The notice says the path the application serves when the agent spelled another")
     void theNoticeSaysThePathTheApplicationServesWhenTheAgentSpelledAnother() {
         String spelled = service.request(new AgentConfirmationService.ConfirmationRequest(ALICE_AGENT, "hash-1",
                 "POST", "/api/%65xport/x?token=%73ecret", AgentConfirmation.DECISION_CHALLENGE, null, "req-1", null))
@@ -144,6 +148,7 @@ class AgentConfirmationServiceTest {
      * what cannot be seen, breaks the line or turns the text around stays escaped, and so does a space.
      */
     @Test
+    @DisplayName("The routed path is read from the path only and says nothing beyond it")
     void theRoutedPathIsReadFromThePathOnlyAndSaysNothingBeyondIt() {
         assertThat(routed("/api/%65xport/x")).isEqualTo("/api/export/x");
         assertThat(routed("/api/export;v=1/x?y=1")).isEqualTo("/api/export/x");
@@ -159,6 +164,7 @@ class AgentConfirmationServiceTest {
 
     /** A secret the path hides behind an escape reads as one once it is decoded, and the person is never shown it. */
     @Test
+    @DisplayName("The routed path masks a secret the decoding brings out")
     void theRoutedPathMasksASecretTheDecodingBringsOut() {
         assertThat(routed("/api/%65xport/%65yJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSJ9.c2lnbmF0dXJlLXZhbHVl"))
                 .isEqualTo("/api/export/[MASKED]");
@@ -175,6 +181,7 @@ class AgentConfirmationServiceTest {
      * wrong one: nobody is asked, nothing is kept, and the refusal is recorded. At their columns they are kept whole.
      */
     @Test
+    @DisplayName("A subject whose identifiers a confirmation cannot keep is refused and nobody is asked")
     void aSubjectWhoseIdentifiersAConfirmationCannotKeepIsRefusedAndNobodyIsAsked() {
         for (ZeroTrustSubject unkeepable : List.of(
                 new ZeroTrustSubject(null, "alice", SubjectKind.DELEGATED_AGENT, "report-agent", "d".repeat(65)),
@@ -198,6 +205,7 @@ class AgentConfirmationServiceTest {
      * way it came (the gate stopped it, or the agent asked itself): one waiting agent mails the person once.
      */
     @Test
+    @DisplayName("A request while another of the agent waits is kept for the console without a mail")
     void aRequestWhileAnotherOfTheAgentWaitsIsKeptForTheConsoleWithoutAMail() {
         AgentConfirmation first = ask(ALICE_AGENT, "hash-1").orElseThrow();
         AgentConfirmation second = service.request(new AgentConfirmationService.ConfirmationRequest(ALICE_AGENT,
@@ -237,6 +245,7 @@ class AgentConfirmationServiceTest {
      * a waiting agent mail the person once, and so do their refusals. The request that was mailed is mailed again.
      */
     @Test
+    @DisplayName("The refusal of a request told on the console is told there too")
     void theRefusalOfARequestToldOnTheConsoleIsToldThereToo() {
         AgentConfirmation mailed = ask(ALICE_AGENT, "hash-1").orElseThrow();
         ask(ALICE_AGENT, "hash-2");
@@ -253,6 +262,7 @@ class AgentConfirmationServiceTest {
 
     /** The person is shown whether the request has a body and how large it is; the body itself is never kept. */
     @Test
+    @DisplayName("A confirmation keeps the size of the requests body and not the body")
     void aConfirmationKeepsTheSizeOfTheRequestsBodyAndNotTheBody() {
         AgentConfirmation withBody = service.request(new AgentConfirmationService.ConfirmationRequest(ALICE_AGENT,
                 "hash-1", "POST", "/api/exports", AgentConfirmation.DECISION_CHALLENGE, null, null, null, 1234L))
@@ -277,6 +287,7 @@ class AgentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("An agent on its own waits for its sponsor and without one its request is refused")
     void anAgentOnItsOwnWaitsForItsSponsorAndWithoutOneItsRequestIsRefused() {
         ZeroTrustSubject syncAgent = new ZeroTrustSubject(null, "sync-client", SubjectKind.AUTONOMOUS_AGENT,
                 "sync-agent", null);
@@ -288,6 +299,7 @@ class AgentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("An approval is a verifiable authorization used once by its own request")
     void anApprovalIsAVerifiableAuthorizationUsedOnceByItsOwnRequest() {
         AgentConfirmation asked = ask(ALICE_AGENT, "hash-1").orElseThrow();
         assertThatThrownBy(() -> service.approve(asked.confirmationId(), "mallory", null))
@@ -315,6 +327,7 @@ class AgentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("An approval whose facts were changed does not verify")
     void anApprovalWhoseFactsWereChangedDoesNotVerify() {
         AgentConfirmation asked = ask(ALICE_AGENT, "hash-1").orElseThrow();
         AgentConfirmation approved = service.approve(asked.confirmationId(), "alice", null);
@@ -328,6 +341,7 @@ class AgentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("A refusal is recorded and cannot be used")
     void aRefusalIsRecordedAndCannotBeUsed() {
         AgentConfirmation asked = ask(ALICE_AGENT, "hash-1").orElseThrow();
 
@@ -340,6 +354,7 @@ class AgentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("No answer in time is a refusal and an approval not used in time lapses")
     void noAnswerInTimeIsARefusalAndAnApprovalNotUsedInTimeLapses() {
         AgentConfirmation waiting = ask(ALICE_AGENT, "hash-1").orElseThrow();
         AgentConfirmation approved = service.approve(ask(ALICE_AGENT, "hash-2").orElseThrow().confirmationId(),
@@ -364,6 +379,7 @@ class AgentConfirmationServiceTest {
     }
 
     @Test
+    @DisplayName("A report refuses the request and stops the agent at once")
     void aReportRefusesTheRequestAndStopsTheAgentAtOnce() {
         AgentContainmentService containment = mock(AgentContainmentService.class);
         when(containment.onReport(any(), eq("alice"), any(), any())).thenReturn(List.of("AGENT_BLOCKED",

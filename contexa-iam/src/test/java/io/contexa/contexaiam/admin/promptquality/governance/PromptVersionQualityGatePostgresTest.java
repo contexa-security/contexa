@@ -88,7 +88,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.4, 3.9, 6 (the gate bypassed): the quality gate of the security decision through the version screens on a
+ * The quality gate of the security decision through the version screens on a
  * database of their own, with the measurements of a test source. A version never used is blocked on its quality in
  * the blocking mode, a reason overrides it and the override is audited, a blank reason is refused; in the warning mode
  * it is used with the verdict kept. Going back to a version the scope used for decisions takes no quality condition,
@@ -198,7 +198,7 @@ class PromptVersionQualityGatePostgresTest {
     @Test
     void aVersionNeverUsedIsBlockedOnItsQualityAndAReasonOverridesItWithAnAuditRecord() {
         PromptVersionConsole console = console(QualityGateMode.BLOCK);
-        // Plan 3.4: the confirmation names the case set, the models and the cases beside the verdict, read where the
+        // The confirmation names the case set, the models and the cases beside the verdict, read where the
         // gate reads its measurements, for the two versions the gate compares and the cases its rows name.
         List<String> asked = new ArrayList<>();
         QualityDetails named = new QualityDetails("set-1", "model-a", null, "model-a", null,

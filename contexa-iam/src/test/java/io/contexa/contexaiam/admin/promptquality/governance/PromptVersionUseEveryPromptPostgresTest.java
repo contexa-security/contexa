@@ -77,7 +77,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K79 (plan 3.9, 3.11): every prompt the build ships is used through the release gate of the screen, the security
+ * Every prompt the build ships is used through the release gate of the screen, the security
  * decision and the seven others, each with the policy its product declares, so "use" meets no blocker; the injection
  * guard stays the security decision's; a prompt whose product the gate does not know is still blocked.
  */

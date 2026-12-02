@@ -27,13 +27,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Plan 3.9: the product policy a version inherits from its Contexa base, which an organization's version cannot change:
+ * The product policy a version inherits from its Contexa base, which an organization's version cannot change:
  * the model profiles the prompt is compatible with, its budget profiles and the token counting, cache and compaction
  * policies that govern them. The release gate reads it for a version where it reads the compatibility and budget
  * ledgers for a bundle, so MODEL_COMPATIBILITY_MISSING, BUDGET_PROFILE_MISSING, TOKEN_COUNTING_POLICY_MISSING,
  * CACHE_POLICY_MISSING and COMPACTION_POLICY_MISSING are always met by a version; the gate does not start when the
  * product declares one of them not ({@link #verify(VersionedPrompts)}). The products are those of every prompt the
- * build ships: the security decision's bundles and the prompts other than it that run from their versions (plan 3.11),
+ * build ships: the security decision's bundles and the prompts other than it that run from their versions,
  * each with the descriptor of its registry row.
  */
 public final class ProductPromptPolicy {

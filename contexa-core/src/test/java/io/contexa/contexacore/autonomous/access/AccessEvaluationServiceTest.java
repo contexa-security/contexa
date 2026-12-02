@@ -9,6 +9,7 @@ import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,7 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent B4: an AuthZEN evaluation becomes an authorization event of its own facts, never of the enforcement
+ * An AuthZEN evaluation becomes an authorization event of its own facts, never of the enforcement
  * point's call, and is decided through the synchronous decision path; only an enforced ALLOW is a true decision.
  */
 class AccessEvaluationServiceTest {
@@ -55,6 +56,7 @@ class AccessEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("The event is the evaluations own and not the enforcement points call")
     void theEventIsTheEvaluationsOwnAndNotTheEnforcementPointsCall() {
         MockHttpServletRequest pepCall = new MockHttpServletRequest("POST", "/contexa/authzen/access/v1/evaluation");
         pepCall.setRemoteAddr("10.9.9.9");
@@ -92,6 +94,7 @@ class AccessEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("Only an enforced allow is a true decision and the report only mode observes")
     void onlyAnEnforcedAllowIsATrueDecisionAndTheReportOnlyModeObserves() {
         answer(ZeroTrustAction.CHALLENGE, "The export is outside the delegated objective");
 
@@ -120,6 +123,7 @@ class AccessEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("Subjects map to their kinds and each evaluation is an event of its own")
     void subjectsMapToTheirKindsAndEachEvaluationIsAnEventOfItsOwn() {
         AccessEvaluationService.Described person = service.describe(evaluation("user", "bob", Map.of()), "pep", null);
         assertThat(person.userId()).isEqualTo("bob");
@@ -147,11 +151,12 @@ class AccessEvaluationServiceTest {
     }
 
     /**
-     * QF-18: a caller whose person passed the step-up a CHALLENGE asked for states when, as the in-process request does
+     * A caller whose person passed the step-up a CHALLENGE asked for states when, as the in-process request does
      * with the login claim challengeVerifiedAt, or the next decision reads "ChallengeVerified: none" and challenges the
      * person again for the same session.
      */
     @Test
+    @DisplayName("A caller states when the person passed the step up and nothing is claimed without it")
     void aCallerStatesWhenThePersonPassedTheStepUpAndNothingIsClaimedWithoutIt() {
         AccessEvaluationService.Described verified = service.describe(new AccessEvaluationRequest(
                 new AccessEvaluationRequest.Subject("user", "bob", null),
@@ -173,12 +178,13 @@ class AccessEvaluationServiceTest {
     }
 
     /**
-     * Python / TypeScript expansion, step 2: a tool call of an agent states its arguments and where their values came
-     * from (CQ-1) in the action's properties, as the in-process host does for a protected method. They reach the event
+     * For callers in Python or TypeScript: a tool call of an agent states its arguments and where their values came
+     * from in the action's properties, as the in-process host does for a protected method. They reach the event
      * under the keys the decision already reads, written by the same rules (a secret is hidden, a value and a quoted
      * excerpt are bounded), so a caller in another language is decided on the same facts.
      */
     @Test
+    @DisplayName("A tool call states its arguments and their origins under the keys the decision reads")
     void aToolCallStatesItsArgumentsAndTheirOriginsUnderTheKeysTheDecisionReads() {
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put("items", 400);
@@ -207,6 +213,7 @@ class AccessEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("The arguments are also taken as one bounded text and a stated value is bounded")
     void theArgumentsAreAlsoTakenAsOneBoundedTextAndAStatedValueIsBounded() {
         AccessEvaluationService.Described text = service.describe(
                 toolCall(Map.of("arguments", "x".repeat(1500))), "pep", null);
@@ -222,6 +229,7 @@ class AccessEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("A tool call without arguments or origins keeps the payload it had and a malformed statement is refused")
     void aToolCallWithoutArgumentsOrOriginsKeepsThePayloadItHadAndAMalformedStatementIsRefused() {
         AccessEvaluationService.Described plain = service.describe(toolCall(null), "pep", null);
         assertThat(plain.payload()).doesNotContainKeys(ZeroTrustEventPublisher.INVOCATION_ARGUMENTS,
@@ -238,6 +246,7 @@ class AccessEvaluationServiceTest {
     }
 
     @Test
+    @DisplayName("A batch goes in order an invalid item answers closed and the semantic stops it")
     void aBatchGoesInOrderAnInvalidItemAnswersClosedAndTheSemanticStopsIt() {
         answer(ZeroTrustAction.ALLOW, null);
         List<AccessEvaluationRequest> batch = List.of(delegatedAgentReading(), evaluation("robot", "r1", Map.of()),

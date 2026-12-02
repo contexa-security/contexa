@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The thresholds of the quality gate (plan 3.4); an installation can change each.
+ * The thresholds of the quality gate; an installation can change each.
  *
  * @param modelLessLimit        the largest share of answers decided without the model, such as 0.05
  * @param significance          the level of the exact tests, such as 0.05
@@ -48,8 +48,8 @@ public record QualityGateSettings(double modelLessLimit, double significance, in
     }
 
     /**
-     * The defaults of the plan: 5% decided without the model, the 5% level, and 200 and 300 distinct roots (plan 3.2);
-     * and a friction that grows by 20 percentage points or more blocks (quality P8): on the default case set, three more
+     * The defaults: 5% decided without the model, the 5% level, and 200 and 300 distinct roots;
+     * and a friction that grows by 20 percentage points or more blocks: on the default case set, three more
      * of the fifteen answers to cases that must be allowed, which stops a version that challenges every request with
      * one answer to spare.
      */

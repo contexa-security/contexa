@@ -14,7 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A2-1: the objective contracts delegations are compared with are Contexa's own, the ones the application writes in
+ * The objective contracts delegations are compared with are Contexa's own, the ones the application writes in
  * {@code contexa.security.zerotrust.agent.objective-contracts} and the ones its {@link ObjectiveContractSource} beans
  * declare; a later contract of a family takes the earlier one's place, and the application may replace the catalog.
  */

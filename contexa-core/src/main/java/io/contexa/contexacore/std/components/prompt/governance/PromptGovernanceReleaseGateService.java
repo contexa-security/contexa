@@ -65,17 +65,17 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     private final PromptGovernanceModelCompatibilityRepository modelCompatibilityRepository;
     private final PromptGovernanceBudgetProfileRepository budgetProfileRepository;
     private final PromptVersionCatalog versions;
-    /** Plan 3.11: the prompts other than the security decision whose products declare the policy of their versions. */
+    /** The prompts other than the security decision whose products declare the policy of their versions. */
     private final VersionedPrompts versionedPrompts;
-    /** Plan 3.4: the quality gate of the security decision: its measurements, thresholds and mode. */
+    /** The quality gate of the security decision: its measurements, thresholds and mode. */
     private final QualityGatePolicy quality;
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
-    /** N-GOV-5: the gate state of a deprecation, by a transition or by the activation of the bundle in its place. */
+    /** The gate state of a deprecation, by a transition or by the activation of the bundle in its place. */
     private static final String SUPERSEDED = "SUPERSEDED";
     private static final String NO_OTHER_ACTIVE_RELEASE = "NO_OTHER_ACTIVE_RELEASE no other active release of this"
             + " scope, prompt key and template runs in its place; activate another bundle or roll back instead.";
     /**
-     * Plan 3.9: the warning a transition to decide, or to a canary, gives when no trial decided recent sealed decisions
+     * The warning a transition to decide, or to a canary, gives when no trial decided recent sealed decisions
      * again with the version. It does not block: the "use for decisions" confirmation shows it.
      */
     public static final String TRIAL_RECOMMENDED = "TRIAL_RECOMMENDED";
@@ -83,9 +83,9 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
             + " decisions again with this version; a trial is recommended before it decides.";
     private static final String VERSION_IN_USE = "NO_OTHER_ACTIVE_RELEASE the version is used for decisions; use"
             + " another version for decisions first.";
-    /** Plan 3.4: the blocker of a version the quality gate blocks; an operator may override it with a reason. */
+    /** The blocker of a version the quality gate blocks; an operator may override it with a reason. */
     public static final String QUALITY_GATE_BLOCKED = "QUALITY_GATE_BLOCKED";
-    /** Plan 3.4: the gate state of a transition applied over a blocking quality gate, with the operator's reason. */
+    /** The gate state of a transition applied over a blocking quality gate, with the operator's reason. */
     public static final String QUALITY_GATE_OVERRIDDEN = "QUALITY_GATE_OVERRIDDEN";
     /** The longest rationale the workflow ledger keeps. */
     private static final int RATIONALE_LIMIT = 2000;
@@ -105,7 +105,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                 budgetProfileRepository, PromptVersionCatalog.none());
     }
 
-    /** Plan 3.9: the gate of the bundles and of the versions of the security decision alone. */
+    /** The gate of the bundles and of the versions of the security decision alone. */
     public PromptGovernanceReleaseGateService(
             PromptGovernanceLifecycleLedgerService lifecycleLedgerService,
             PromptGovernanceRegistryRepository registryRepository,
@@ -123,7 +123,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.9, 3.11: the gate of the bundles and of the versions of the database. A release named as a version
+     * The gate of the bundles and of the versions of the database. A release named as a version
      * ({@code v2.0}) is read from the version table and the product policy of its prompt, the security decision or one
      * of the other prompts; the start fails when the product of a prompt the build ships does not declare the policy
      * its versions inherit.
@@ -149,7 +149,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.4: the gate with the quality gate of the security decision. A version of the security decision used for
+     * The gate with the quality gate of the security decision. A version of the security decision used for
      * decisions or started as a canary passes the quality gate too, except one that goes back to a version the scope
      * used for decisions before.
      *
@@ -226,7 +226,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                 LocalDateTime.now());
     }
 
-    /** The transition to the canonical state the descriptor vocabulary's release status reads as (decision 1). */
+    /** The transition to the canonical state the descriptor vocabulary's release status reads as. */
     public ReleaseTransitionReceipt transitionPromptRelease(
             String registryScope,
             String promptKey,
@@ -240,7 +240,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * N-GOV-4: a transition to a canonical state (decision 1). The transition APIs read a requested name of any
+     * A transition to a canonical state. The transition APIs read a requested name of any
      * vocabulary through {@link PromptBundleState} and ask for the state it reads as.
      */
     public ReleaseTransitionReceipt transitionPromptRelease(
@@ -256,7 +256,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.4: a transition that may override the quality gate. A version the quality gate blocks is applied when the
+     * A transition that may override the quality gate. A version the quality gate blocks is applied when the
      * operator gives a reason and nothing else blocks it; the workflow records the override as its gate state
      * ({@link #QUALITY_GATE_OVERRIDDEN}) and its rationale. The override passes over the quality gate alone: the state
      * rules, the version in use, the injection guard and the rollback target still block.
@@ -319,7 +319,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                     safeScope,
                     promptKey.trim(),
                     promptVersion.trim(),
-                    // N-GOV-4: the previous state in the canonical vocabulary, as the target.
+                    // The previous state in the canonical vocabulary, as the target.
                     PromptBundleState.canonicalName(context.currentReleaseStatus()),
                     targetState.name(),
                     false,
@@ -337,8 +337,8 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         registryRecord.setRegistrationSource("PROMPT_RELEASE_GATE_WORKFLOW");
         registryRepository.save(registryRecord);
         if (targetState == PromptBundleState.ACTIVE) {
-            // N-GOV-5 (version management 8: a bundle is DEPRECATED when another becomes ACTIVE): the activated
-            // release is the one active release of its scope, prompt key and template. Plan 3.9: a version used for
+            // A bundle is DEPRECATED when another becomes ACTIVE: the activated
+            // release is the one active release of its scope, prompt key and template. A version used for
             // decisions before is no longer used and becomes AVAILABLE.
             deprecateSupersededReleases(registryRecord, actor.trim(), normalizedChannel);
         }
@@ -362,7 +362,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * W7-14 (PV-8): the gate's answer for every state the bundle may take next, read without writing: the blockers a
+     * The gate's answer for every state the bundle may take next, read without writing: the blockers a
      * transition to that state meets now and the evidence the gate reads for them. A state is ready exactly when a
      * transition to it would be applied, so a screen's 'ready' is this answer and follows no rule of its own.
      */
@@ -388,7 +388,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                         promptVersion.trim())
                 .orElse(null);
         PromptGovernanceReleaseApprovalRecord approval = context.releaseApprovalRecord();
-        // N-GOV-3: the families the bundle requires (its manifest's, else the default ones), covered and uncovered.
+        // The families the bundle requires (its manifest's, else the default ones), covered and uncovered.
         List<String> requiredFamilies = PromptGovernanceEmpiricalEvalService.requiredScenarioFamilies(
                 PromptBundleCatalog.shared().find(promptKey.trim(), promptVersion.trim()).orElse(null));
         List<String> coveredFamilies = evaluation != null
@@ -608,7 +608,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.9: the gate's evidence of a version of the database ({@code v2.0}). Its change record is its description
+     * The gate's evidence of a version of the database ({@code v2.0}). Its change record is its description
      * and its parts, which every version has. Its model compatibility, budget profiles and token counting, cache and
      * compaction policies are the product policy it inherits (checked at the start). Its evaluation is a trial with it,
      * which is recommended, not required. Its rollback target is the version the scope decides with now.
@@ -662,14 +662,14 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         return entry != null ? entry.number() : -1;
     }
 
-    /** The next states a release may take: a version's (plan 3.9) or a bundle's. */
+    /** The next states a release may take: a version's or a bundle's. */
     private List<String> allowedNextStates(PromptLifecycleContext context) {
         return context.version() != null ? allowedNextVersionStates(context.currentReleaseStatus())
                 : allowedNextReleaseStatuses(context.currentReleaseStatus());
     }
 
     /**
-     * Plan 3.9: the states a version moves between, the labels of the screens: AVAILABLE (not used), ACTIVE (used for
+     * The states a version moves between, the labels of the screens: AVAILABLE (not used), ACTIVE (used for
      * decisions), CANARY (used first for some users), SHADOW (run alongside the decisions) and RETIRED (hidden). A
      * version used, used first or run alongside goes back to AVAILABLE, and may take its own state again to change its
      * share; a hidden version takes no state. A row an earlier bundle left DEPRECATED reads as AVAILABLE.
@@ -690,7 +690,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.9: the blockers of a version. ILLEGAL_STATE_TRANSITION: a hidden version, or one the version table does
+     * The blockers of a version. ILLEGAL_STATE_TRANSITION: a hidden version, or one the version table does
      * not have, is not used, used first or run alongside. NO_OTHER_ACTIVE_RELEASE: the version used for decisions is
      * not hidden, nor left unused without another in its place. ROLLBACK_TARGET_MISSING: a version that is to decide in
      * place of another goes back to the one deciding now; a prompt with this version alone needs none. The product
@@ -746,7 +746,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         return blockers;
     }
 
-    /** Plan 3.9: what a transition warns of without blocking it: a version that decides without a trial. */
+    /** What a transition warns of without blocking it: a version that decides without a trial. */
     private List<String> determineWarnings(PromptLifecycleContext context, PromptBundleState target) {
         if (context.version() == null || context.version().trialFinished()
                 || (target != PromptBundleState.ACTIVE && target != PromptBundleState.CANARY)) {
@@ -756,7 +756,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.4: the state of the measurement of one version of the security decision alone, as the screens show it for
+     * The state of the measurement of one version of the security decision alone, as the screens show it for
      * a version that decides outside the gate (the setting, or the newest Contexa version); null for another prompt,
      * which has no means of measurement.
      */
@@ -770,7 +770,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.4: what the store of measurements found of one version of the security decision alone, with why (such as
+     * What the store of measurements found of one version of the security decision alone, with why (such as
      * a measurement of it that waits or runs); null for another prompt.
      */
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
@@ -783,7 +783,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.4: the quality gate of a version of the security decision used for decisions or started as a canary; null
+     * The quality gate of a version of the security decision used for decisions or started as a canary; null
      * for every other transition, prompt or bundle (the other prompts have no means of measurement), and for a version
      * that is hidden or missing (the state rules block it). Going back to a version the scope used for decisions
      * before, the one deciding now included, takes no quality condition; a canary is no going back.
@@ -818,7 +818,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.4: adds the blocker of a blocking quality gate, unless the operator overrides it with a reason and nothing
+     * Adds the blocker of a blocking quality gate, unless the operator overrides it with a reason and nothing
      * else blocks the transition. Returns whether the override was applied.
      */
     private static boolean applyQuality(List<String> blockers, QualityGateVerdict verdict, String overrideReason) {
@@ -895,7 +895,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                     targetReleaseStatus.name()));
             return blockers;
         }
-        // W6-8 (PV-5, PV-6): the evidence of a bundle of this build is the evaluation made with its own hash.
+        // The evidence of a bundle of this build is the evaluation made with its own hash.
         if (context.evaluationOfAnotherBundle()
                 && (targetReleaseStatus == PromptBundleState.CANARY || targetReleaseStatus == PromptBundleState.ACTIVE)) {
             blockers.add("EVALUATION_NOT_FOR_BUNDLE_HASH the evaluation was not made with this bundle's hash.");
@@ -953,8 +953,8 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                 blockers.add("ROLLBACK_TARGET_MISSING rollback target prompt version must be declared before production release.");
             }
         }
-        // N-GOV-5 (version management 8): a bundle is deprecated when another bundle of its scope is active in its
-        // place; a rollback is the rollback service's (W6-10), so a deprecation needs no rollback target of its own.
+        // A bundle is deprecated when another bundle of its scope is active in its
+        // place; a rollback is the rollback service's, so a deprecation needs no rollback target of its own.
         if (targetReleaseStatus == PromptBundleState.DEPRECATED
                 && otherActiveReleases(context.registryRecord()).isEmpty()) {
             blockers.add(NO_OTHER_ACTIVE_RELEASE);
@@ -1020,7 +1020,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
                 blockers.add("ROLLBACK_TARGET_MISSING rollback target prompt version must be declared before production release.");
             }
         }
-        // N-GOV-5: the same deprecation rule as a transition's.
+        // The same deprecation rule as a transition's.
         if (targetReleaseStatus == PromptBundleState.DEPRECATED
                 && otherActiveReleases(registryScope, lifecycleItem.promptKey(), lifecycleItem.templateKey(),
                 lifecycleItem.promptVersion()).isEmpty()) {
@@ -1140,7 +1140,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
             return "READY_FOR_PRODUCTION";
         }
         if (PromptBundleState.DEPRECATED == targetReleaseStatus) {
-            // N-GOV-5: another active release runs in the deprecated bundle's place; no rollback is executed.
+            // Another active release runs in the deprecated bundle's place; no rollback is executed.
             return SUPERSEDED;
         }
         if (PromptBundleState.SHADOW == targetReleaseStatus) {
@@ -1182,7 +1182,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         approvalRecord.setContractVersion(context.registryRecord().getContractVersion());
         approvalRecord.setReleaseApprovalReference(workflowReference(workflowRecord));
         approvalRecord.setReleaseStatus(targetReleaseStatus.name());
-        // N-GOV-5: a deprecation is an approved transition, not a rollback execution.
+        // A deprecation is an approved transition, not a rollback execution.
         approvalRecord.setApprovalState("APPROVED");
         approvalRecord.setApprovalChannel(approvalChannel);
         approvalRecord.setApprovedBy(actor);
@@ -1196,8 +1196,8 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
             PromptBundleState targetReleaseStatus,
             String actor,
             PromptGovernanceReleaseWorkflowRecord workflowRecord) {
-        // N-GOV-1: the ledger keeps the rollback of a declared target; a retirement, or a release without a target,
-        // has no rollback state to write, and its row would break the ledger's NOT NULL columns. N-GOV-5: a
+        // The ledger keeps the rollback of a declared target; a retirement, or a release without a target,
+        // has no rollback state to write, and its row would break the ledger's NOT NULL columns. A
         // deprecation executes no rollback (the rollback service records its executions), so it writes none either.
         if (targetReleaseStatus == PromptBundleState.RETIRED || targetReleaseStatus == PromptBundleState.DEPRECATED
                 || !StringUtils.hasText(resolveRollbackTarget(context))) {
@@ -1227,7 +1227,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * N-GOV-5: the other active releases (any vocabulary) of a release's scope, prompt key and template: an activation
+     * The other active releases (any vocabulary) of a release's scope, prompt key and template: an activation
      * deprecates them, and a deprecation needs one of them in the release's place.
      */
     private List<PromptGovernanceRegistryRecord> otherActiveReleases(PromptGovernanceRegistryRecord release) {
@@ -1246,7 +1246,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * N-GOV-5: the active releases an activation replaces become DEPRECATED, each with its workflow record. Plan 3.9: a
+     * The active releases an activation replaces become DEPRECATED, each with its workflow record. A
      * version of the database used for decisions before becomes AVAILABLE, a version that is not used.
      */
     private void deprecateSupersededReleases(PromptGovernanceRegistryRecord activated, String actor,
@@ -1276,7 +1276,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         }
     }
 
-    /** The rollback target: a version's is the version deciding now (plan 3.9); a bundle's is the declared one. */
+    /** The rollback target: a version's is the version deciding now; a bundle's is the declared one. */
     private String resolveRollbackTarget(PromptLifecycleContext context) {
         if (context.version() != null) {
             return context.version().rollbackTarget();
@@ -1388,7 +1388,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * W7-14: one state the bundle may take next, whether the gate would apply it now and what blocks it; plan 3.9: what
+     * One state the bundle may take next, whether the gate would apply it now and what blocks it, and what
      * it warns of without blocking ({@link #TRIAL_RECOMMENDED}).
      */
     public record ReleaseGateTarget(String targetState, boolean ready, String gateState, List<String> blockers,
@@ -1408,7 +1408,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         }
 
         /**
-         * Plan 3.4: whether an override with a reason would apply the transition: the quality gate blocks it and
+         * Whether an override with a reason would apply the transition: the quality gate blocks it and
          * nothing else does.
          */
         public boolean overridable() {
@@ -1417,7 +1417,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
         }
     }
 
-    /** W7-14: the gate evidence of a bundle as the gate reads it for its blockers. */
+    /** The gate evidence of a bundle as the gate reads it for its blockers. */
     public record ReleaseGateEvidence(
             boolean changeRecorded,
             String evaluationReference,
@@ -1450,13 +1450,13 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
             boolean compactionPolicyGoverned) {
     }
 
-    /** W7-14: the gate's answer for a bundle: its canonical state, every next state the gate allows, the evidence. */
+    /** The gate's answer for a bundle: its canonical state, every next state the gate allows, the evidence. */
     public record ReleaseGateAssessment(String registryScope, String promptKey, String promptVersion,
                                         String currentState, List<ReleaseGateTarget> targets,
                                         ReleaseGateEvidence evidence) {
     }
 
-    /** A transition the gate applied or blocked, with its blockers and, plan 3.9, what it warns of without blocking. */
+    /** A transition the gate applied or blocked, with its blockers and what it warns of without blocking. */
     public record ReleaseTransitionReceipt(
             String registryScope,
             String promptKey,
@@ -1492,10 +1492,10 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * Plan 3.9: what the gate reads of a version of the database: its row in the version table (null when it has
+     * What the gate reads of a version of the database: its row in the version table (null when it has
      * none), whether a trial with it finished, the version a rollback would go back to (the one deciding now), whether
      * it decides now already, whether it is the prompt's one shown version, whether it keeps the injection guard, and
-     * the version the scope decides with now (null when none), which the quality gate compares it with (plan 3.4).
+     * the version the scope decides with now (null when none), which the quality gate compares it with.
      */
     private record VersionEvidence(PromptVersionCatalog.Entry entry, boolean trialFinished, String rollbackTarget,
                                    boolean decidesNow, boolean onlyVersion, boolean injectionGuardKept,
@@ -1503,7 +1503,7 @@ public class PromptGovernanceReleaseGateService implements PromptGovernanceRelea
     }
 
     /**
-     * W6-8: an evaluation of a bundle of this build counts only when it names that bundle's hash; a version the build
+     * An evaluation of a bundle of this build counts only when it names that bundle's hash; a version the build
      * does not hold as a bundle keeps the evaluation it has.
      */
     private static boolean evaluationOfThisBundle(PromptGovernanceEvaluationRecord evaluation, String promptKey,

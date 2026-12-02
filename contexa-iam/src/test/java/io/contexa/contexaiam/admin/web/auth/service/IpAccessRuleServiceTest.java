@@ -17,6 +17,7 @@ package io.contexa.contexaiam.admin.web.auth.service;
 
 import io.contexa.contexaiam.domain.entity.IpAccessRule;
 import io.contexa.contexaiam.repository.IpAccessRuleRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
@@ -44,6 +45,7 @@ class IpAccessRuleServiceTest {
     private final IpAccessRuleService service = new IpAccessRuleService(repository);
 
     @Test
+    @DisplayName("Reports active allow rules only when at least one allow rule is not expired")
     void reportsActiveAllowRulesOnlyWhenAtLeastOneAllowRuleIsNotExpired() {
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.ALLOW))
                 .thenReturn(List.of(
@@ -54,6 +56,7 @@ class IpAccessRuleServiceTest {
     }
 
     @Test
+    @DisplayName("Reports no active allow rules when all allow rules are expired")
     void reportsNoActiveAllowRulesWhenAllAllowRulesAreExpired() {
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.ALLOW))
                 .thenReturn(List.of(allowRule("203.0.113.10", LocalDateTime.now().minusMinutes(1))));
@@ -62,6 +65,7 @@ class IpAccessRuleServiceTest {
     }
 
     @Test
+    @DisplayName("Matches allowed CIDR rules and skips expired allow rules")
     void matchesAllowedCidrRulesAndSkipsExpiredAllowRules() {
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.ALLOW))
                 .thenReturn(List.of(
@@ -73,6 +77,7 @@ class IpAccessRuleServiceTest {
     }
 
     @Test
+    @DisplayName("Matches denied CIDR rules and skips expired deny rules")
     void matchesDeniedCidrRulesAndSkipsExpiredDenyRules() {
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY))
                 .thenReturn(List.of(
@@ -84,10 +89,11 @@ class IpAccessRuleServiceTest {
     }
 
     /**
-     * PR-196: every request asks these three, and none of them opens a transaction of its own: the rules the cache holds
+     * Every request asks these three, and none of them opens a transaction of its own: the rules the cache holds
      * are still enforced while Contexa's database does not answer.
      */
     @Test
+    @DisplayName("What every request asks opens no transaction of its own")
     void whatEveryRequestAsksOpensNoTransactionOfItsOwn() throws Exception {
         AnnotationTransactionAttributeSource attributes = new AnnotationTransactionAttributeSource();
 
@@ -104,6 +110,7 @@ class IpAccessRuleServiceTest {
     }
 
     @Test
+    @DisplayName("The rules are read from the store once and answered from the cache after that")
     void theRulesAreReadFromTheStoreOnceAndAnsweredFromTheCacheAfterThat() {
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY))
                 .thenReturn(List.of(denyRule("203.0.113.0/24", LocalDateTime.now().plusMinutes(10))));
@@ -122,8 +129,9 @@ class IpAccessRuleServiceTest {
         return rule(ipAddress, IpAccessRule.RuleType.DENY, expiresAt);
     }
 
-    /** IAM-D45: an ALLOW rule that leaves out the address of the administrator saving it is refused. */
+    /** An ALLOW rule that leaves out the address of the administrator saving it is refused. */
     @Test
+    @DisplayName("Refuses an allow list without the requester's address")
     void refusesAnAllowListWithoutTheRequestersAddress() {
         when(repository.findByEnabledTrueOrderByCreatedAtDesc()).thenReturn(List.of());
 
@@ -134,8 +142,9 @@ class IpAccessRuleServiceTest {
         verify(repository, never()).save(any());
     }
 
-    /** IAM-D45: a DENY rule that matches the requester, 0.0.0.0/0 among them, is refused. */
+    /** A DENY rule that matches the requester, 0.0.0.0/0 among them, is refused. */
     @Test
+    @DisplayName("Refuses a deny rule that matches the requester")
     void refusesADenyRuleThatMatchesTheRequester() {
         when(repository.findByEnabledTrueOrderByCreatedAtDesc()).thenReturn(List.of());
 
@@ -149,6 +158,7 @@ class IpAccessRuleServiceTest {
     }
 
     @Test
+    @DisplayName("Keeps rules that leave the requester in")
     void keepsRulesThatLeaveTheRequesterIn() {
         when(repository.findByEnabledTrueOrderByCreatedAtDesc()).thenReturn(List.of());
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -159,8 +169,9 @@ class IpAccessRuleServiceTest {
         verify(repository, times(2)).save(any());
     }
 
-    /** IAM-D44: a rule that has already expired is no rule; it is refused, not kept as created. */
+    /** A rule that has already expired is no rule; it is refused, not kept as created. */
     @Test
+    @DisplayName("Refuses an expiry that has passed")
     void refusesAnExpiryThatHasPassed() {
         assertThatThrownBy(() -> service.createRule("198.51.100.7", IpAccessRule.RuleType.DENY, null, "admin",
                 LocalDateTime.of(2000, 1, 1, 0, 0), "127.0.0.1"))
@@ -169,8 +180,9 @@ class IpAccessRuleServiceTest {
         verify(repository, never()).save(any());
     }
 
-    /** IAM-D45: deleting or turning off the rule that keeps the requester on the allow list is refused. */
+    /** Deleting or turning off the rule that keeps the requester on the allow list is refused. */
     @Test
+    @DisplayName("Refuses taking the requester off the allow list")
     void refusesTakingTheRequesterOffTheAllowList() {
         IpAccessRule mine = withId(rule("127.0.0.1", IpAccessRule.RuleType.ALLOW, null), 1L);
         IpAccessRule office = withId(rule("203.0.113.0/24", IpAccessRule.RuleType.ALLOW, null), 2L);
@@ -189,8 +201,9 @@ class IpAccessRuleServiceTest {
         assertThat(mine.isEnabled()).isTrue();
     }
 
-    /** IAM-D45: turning on a DENY rule that matches the requester is refused like creating one. */
+    /** Turning on a DENY rule that matches the requester is refused like creating one. */
     @Test
+    @DisplayName("Refuses turning on a deny rule that matches the requester")
     void refusesTurningOnADenyRuleThatMatchesTheRequester() {
         IpAccessRule everyone = withId(rule("0.0.0.0/0", IpAccessRule.RuleType.DENY, null), 3L);
         everyone.setEnabled(false);
@@ -205,6 +218,7 @@ class IpAccessRuleServiceTest {
 
     /** A requester the rules shut out already is not made worse by a change, and may repair the rules. */
     @Test
+    @DisplayName("Lets a requester already shut out repair the rules")
     void letsARequesterShutOutAlreadyRepairTheRules() {
         IpAccessRule office = withId(rule("203.0.113.0/24", IpAccessRule.RuleType.ALLOW, null), 2L);
         when(repository.findByEnabledTrueOrderByCreatedAtDesc()).thenReturn(List.of(office));
@@ -216,6 +230,7 @@ class IpAccessRuleServiceTest {
     }
 
     @Test
+    @DisplayName("Refuses a rule that does not exist")
     void refusesARuleThatDoesNotExist() {
         when(repository.findById(9L)).thenReturn(Optional.empty());
 
@@ -224,8 +239,9 @@ class IpAccessRuleServiceTest {
                 .extracting("messageKey").isEqualTo("admin.ip.not.found");
     }
 
-    /** IAM-D45/D80: a change made here replaces the copy in memory and is announced to the other nodes. */
+    /** A change made here replaces the copy in memory and is announced to the other nodes. */
     @Test
+    @DisplayName("A change replaces the copy and is announced")
     void aChangeReplacesTheCopyAndIsAnnounced() {
         List<IpAccessRule> stored = new ArrayList<>();
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY)).thenAnswer(
@@ -245,8 +261,9 @@ class IpAccessRuleServiceTest {
         assertThat(announced).hasValue(1);
     }
 
-    /** IAM-D45/D80: a change another node or the database made is read once the copy is dropped. */
+    /** A change another node or the database made is read once the copy is dropped. */
     @Test
+    @DisplayName("A refresh reads the rules again")
     void aRefreshReadsTheRulesAgain() {
         List<IpAccessRule> stored = new ArrayList<>(List.of(rule("198.51.100.7", IpAccessRule.RuleType.DENY, null)));
         when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY)).thenAnswer(

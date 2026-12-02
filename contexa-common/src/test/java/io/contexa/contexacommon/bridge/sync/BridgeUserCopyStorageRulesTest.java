@@ -52,10 +52,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * The rules of the copy Contexa keeps of an application's user (bridge v2, step B5-1): what is stored, when it is written,
+ * The rules of the copy Contexa keeps of an application's user: what is stored, when it is written,
  * and under which key.
  */
-@DisplayName("레거시 사용자 사본의 저장 규칙")
+@DisplayName("Storage rules for the legacy user copy")
 class BridgeUserCopyStorageRulesTest {
 
     private static final UnaryOperator<String> DECISION_KEY = id -> Normalizer.normalize(id, Normalizer.Form.NFKC)
@@ -91,7 +91,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("예전에 만든 가짜 메일은 레거시가 메일을 주지 않으면 비운다")
+    @DisplayName("A placeholder email created earlier is cleared when the legacy application gives no email")
     void aMadeUpAddressOfBeforeIsCleared() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of()), authorization(), request("10.0.0.10"));
@@ -103,7 +103,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("관리자가 끈 사본은 동기화로 다시 켜지지 않는다")
+    @DisplayName("A copy an administrator disabled is not enabled again by synchronization")
     void aCopyAnAdministratorTurnedOffStaysOff() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of()), authorization(), request("10.0.0.10"));
@@ -116,7 +116,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("요청 IP만 바뀌면 사본에 쓰지 않는다")
+    @DisplayName("A change of only the request IP is not written to the copy")
     void anotherAddressOfTheRequestWritesNothing() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of()), authorization(), request("10.0.0.10"));
@@ -128,7 +128,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("사본에 저장하지 않는 토큰 클레임만 바뀌면 사본에 쓰지 않는다")
+    @DisplayName("A change of only the token claims the copy does not store is not written to the copy")
     void aRefreshedTokenWritesNothing() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of("jti", "token-1", "exp", "1000")), authorization(),
@@ -142,7 +142,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("저장하는 값인 표시 이름이 바뀌면 사본에 쓴다")
+    @DisplayName("A change of the display name, which is a stored value, is written to the copy")
     void aChangedDisplayNameIsWritten() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of()), authorization(), request("10.0.0.10"));
@@ -154,7 +154,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("마지막 로그인 IP는 로그인 동기화에서만 쓴다")
+    @DisplayName("The last sign-in IP is written only by the sign-in synchronization")
     void onlyASignInWritesTheLastSignIn() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of()), authorization(), request("10.0.0.10"), true);
@@ -169,7 +169,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("세션 ID와 속성 전체는 저장하지 않고 예전 값은 비운다")
+    @DisplayName("The session ID and the full attribute set are not stored and earlier values are cleared")
     void theSessionAndTheAttributesAreNotKept() {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.sync(stamp("USR001", "Alice", Map.of("tenantId", "tenant-a")), authorization(), request("10.0.0.10"));
@@ -185,7 +185,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("권한은 레거시가 준 것만 저장하고 인가 해석 결과는 저장하지 않는다")
+    @DisplayName("Only the authorities the legacy application gave are stored, not the result of the authorization resolution")
     void onlyTheApplicationsAuthoritiesAreKept() {
         DefaultBridgeUserMirrorSyncService service = storing();
 
@@ -196,7 +196,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("사본은 판정 키(접은 아이디)로 저장된다")
+    @DisplayName("The copy is stored under the decision key (the case-folded user ID)")
     void theCopyIsKeyedByTheDecisionKey() throws Exception {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.setUserKey(DECISION_KEY);
@@ -208,7 +208,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("원래 아이디로 만든 옛 사본은 찾아서 판정 키로 옮기고 새 행을 만들지 않는다")
+    @DisplayName("An older copy created under the original ID is found and moved to the decision key, and no new row is created")
     void aCopyKeptUnderTheOldKeyMovesToTheDecisionKey() throws Exception {
         DefaultBridgeUserMirrorSyncService service = storing();
         service.setUserKey(DECISION_KEY);
@@ -226,7 +226,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("다른 사본과 같은 메일도 본인 확인 뒤 사본 메일로 확정한다")
+    @DisplayName("An email equal to another copy's email is also confirmed as the copy's email after the person is verified")
     void anAddressAnotherCopyUsesCanBeConfirmed() {
         DefaultBridgeUserMirrorSyncService service = storing();
         Users copy = Users.builder().id(100L).username("brg_x").password("x").name("Alice").bridgeManaged(true)
@@ -245,7 +245,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("Contexa 계정이 쓰는 메일은 사본 메일로 확정하지 않는다")
+    @DisplayName("An email a Contexa account uses is not confirmed as a copy's email")
     void anAddressOfAContexaAccountIsNotTaken() {
         DefaultBridgeUserMirrorSyncService service = storing();
         Users copy = Users.builder().id(100L).username("brg_x").password("x").name("Alice").bridgeManaged(true)
@@ -266,7 +266,7 @@ class BridgeUserCopyStorageRulesTest {
     }
 
     @Test
-    @DisplayName("요청 경로의 기억 키에는 IP와 저장하지 않는 클레임이 들어가지 않는다")
+    @DisplayName("The memory key of the request path does not contain the IP or the claims that are not stored")
     void theFactsOfACopyLeaveOutTheRequestAndTheToken() {
         List<Object> first = BridgeUserCopyFacts.of(stamp("USR001", "Alice", Map.of("jti", "token-1", "exp", "1")));
         List<Object> refreshed = BridgeUserCopyFacts.of(stamp("USR001", "Alice", Map.of("jti", "token-2", "exp", "2")));

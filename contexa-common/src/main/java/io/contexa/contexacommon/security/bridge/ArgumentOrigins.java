@@ -27,7 +27,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * CQ-1 (argument origin): where the values of a protected method's call arguments came from, as the host (the adapter
+ * Argument origin: where the values of a protected method's call arguments came from, as the host (the adapter
  * of the agent framework) states it. A protected method may take one {@code ArgumentOrigins} parameter besides its own
  * arguments; the host fills it with one {@link Origin} for each argument value it can place: in the user's request, in
  * the company's records, in the output of a tool the agent read earlier, or made by the agent itself. A method without
@@ -170,7 +170,7 @@ public record ArgumentOrigins(List<Origin> values) {
     }
 
     /**
-     * BR-C6 (QF-13): what a record keeps of the origins, the classification of the arguments only: the argument name to
+     * What a record keeps of the origins, the classification of the arguments only: the argument name to
      * the name of its source, by name. No value, no sentence and no tool is in it. An origin without a name or a source
      * is left out; a name given twice keeps {@link Source#TOOL_OUTPUT} when either says so, else the first. At most
      * {@link #MAX_CLASSIFIED} arguments.

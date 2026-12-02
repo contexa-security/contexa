@@ -25,7 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * IAM-D62: a failed stream ends with one event named "error" whose data is {"code", "message"}, the cause read through
+ * A failed stream ends with one event named "error" whose data is {"code", "message"}, the cause read through
  * any wrapping, and never with an "ERROR:" text chunk that reads like part of the answer.
  */
 class DefaultStandardStreamingServiceErrorEventTest {

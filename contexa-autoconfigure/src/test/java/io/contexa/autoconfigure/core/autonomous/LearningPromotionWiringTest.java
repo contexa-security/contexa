@@ -34,7 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * W5-1: the learning promotion is a bean of the core configuration and reaches what holds and promotes: the enforcement
+ * The learning promotion is a bean of the core configuration and reaches what holds and promotes: the enforcement
  * handler, the learning after a step-up and the past records (with the host's promotion settings).
  */
 class LearningPromotionWiringTest {

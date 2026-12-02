@@ -70,7 +70,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class LLMExecutionStep implements PipelineStep {
 
     private static final String OUTPUT_TRUNCATED = "OUTPUT_TRUNCATED";
-    /** F-7 (Q-38): the provider's rate limit, named as the orchestrator names it; not a model outage. */
+    /** The provider's rate limit, named as the orchestrator names it; not a model outage. */
     private static final String PROVIDER_RATE_LIMITED = "PROVIDER_RATE_LIMITED";
 
     private final SecurityDecisionV1OutputInspector v1OutputInspector = new SecurityDecisionV1OutputInspector();
@@ -189,7 +189,7 @@ public class LLMExecutionStep implements PipelineStep {
             context.addMetadata("structuredOutputMode", "SECURITY_DECISION_RAW_GUARDED");
             context.addMetadata("structuredOutputPolicy", structuredOutputPolicy.name());
             context.addMetadata("securityDecisionParsingMode", "RAW_GUARDED");
-            // QF-50 (DD-65 C): the model call a failure belongs to, so its finish reason names the failure.
+            // The model call a failure belongs to, so its finish reason names the failure.
             AtomicReference<ExecutionContext> lastCall = new AtomicReference<>();
             return preparePrompt(context)
                     .flatMap(prompt -> executeSecurityDecisionRawGuarded(prompt, request, context, lastCall)
@@ -211,7 +211,7 @@ public class LLMExecutionStep implements PipelineStep {
                                 request.getRequestId(), signalType, elapsedMs);
                     })
                     .onErrorResume(error -> {
-                        // O-2: the safe-side decision is the defined outcome; the model call's own failure is logged
+                        // The safe-side decision is the defined outcome; the model call's own failure is logged
                         // where it happened, as an error when it is one.
                         log.warn("[PIPELINE-STEP] Security decision raw execution failed; fail-closed parsing will produce a challenge. Request: {}: {}",
                                 request.getRequestId(), error.toString());
@@ -316,12 +316,12 @@ public class LLMExecutionStep implements PipelineStep {
         if (structuredCategory != null) {
             return structuredCategory.name();
         }
-        // QF-50 (DD-65 C): nor is a call the provider ended at the output limit (a reasoning model can spend the whole
+        // Nor is a call the provider ended at the output limit (a reasoning model can spend the whole
         // limit reasoning), as the orchestrator names it; an earlier call's finish reason does not name this failure.
         if (failedCall != null && truncatedAtTheOutputLimit(failedCall)) {
             return OUTPUT_TRUNCATED;
         }
-        // D-8: nor a call the model ended at its context window, which a larger output limit does not change.
+        // Nor a call the model ended at its context window, which a larger output limit does not change.
         if (failedCall != null && endedAtTheContextWindow(failedCall)) {
             return UnifiedLLMOrchestrator.MODEL_CONTEXT_WINDOW_EXCEEDED;
         }
@@ -410,8 +410,8 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * A security decision: the answer is checked for its form and for what it says against the lines its prompt drew
-     * (V-5), then against the version's decision rules and the floors the host enforces (plan 2.4, D1, D6, K32).
+     * A security decision: the answer is checked for its form and for what it says against the lines its prompt drew,
+     * then against the version's decision rules and the floors the host enforces.
      */
     private <T extends DomainContext> Mono<String> executeSecurityDecisionRawGuarded(
             Prompt prompt,
@@ -430,10 +430,10 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * V-5: a v21 decision. An answer without a usable form, or one that says what the prompt's lines do not state, is
+     * A v21 decision. An answer without a usable form, or one that says what the prompt's lines do not state, is
      * asked again once with what was wrong, except an answer whose only fault is reason codes the lines do not support
-     * (RL-4: kept as it is, the codes recorded as unresolved); an answer cut at the output limit is asked again with
-     * twice the limit, and so is a corrective retry cut before any text (QF-50). The
+     * (kept as it is, the codes recorded as unresolved); an answer cut at the output limit is asked again with
+     * twice the limit, and so is a corrective retry cut before any text. The
      * answer after the retry is kept as the model gave it unless it still has no usable form (a technical failure, as
      * for every bundle); what it still says wrongly is recorded. The action is the model's either way.
      */
@@ -461,13 +461,13 @@ public class LLMExecutionStep implements PipelineStep {
                         return Mono.just(rawResponse);
                     }
                     if (initial.unsupportedCodesOnly()) {
-                        // RL-4: the action and the explanations are sound; only reason codes cite a line that exists but
+                        // The action and the explanations are sound; only reason codes cite a line that exists but
                         // that they may not cite. Asking again would let the model choose another action (a retry turned a
                         // BLOCK into an ALLOW), so the answer is kept and the codes are recorded as not supported.
                         context.addMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, initial.hypotheses());
                         context.addMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS,
                                 initialCheck.retryReason());
-                        // K157: the codes the answer is kept with are counted on the decision record too.
+                        // The codes the answer is kept with are counted on the decision record too.
                         keepCitationCheck(context, initial);
                         return Mono.just(rawResponse);
                     }
@@ -480,9 +480,9 @@ public class LLMExecutionStep implements PipelineStep {
                     String retryReason = truncated ? OUTPUT_TRUNCATED : initialCheck.retryReason();
                     context.addMetadata("securityDecisionOutputRetryAttempted", true);
                     context.addMetadata("securityDecisionOutputRetryReason", retryReason);
-                    // Plan 6-1: the answer is asked again in the words of the prompt document: a floor the host
-                    // enforces, a decision rule of a version that includes them, else the output contract (K31, K32, D6).
-                    // Plan 3.4: the correction is the one of the version the decision runs.
+                    // The answer is asked again in the words of the prompt document: a floor the host
+                    // enforces, a decision rule of a version that includes them, else the output contract.
+                    // The correction is the one of the version the decision runs.
                     ExecutionContext retryContext = buildExecutionContext(
                             truncated ? prompt
                                     : correctivePromptV1(prompt, rawResponse, retryReason, correctionKey(initial, v1Rules),
@@ -525,7 +525,7 @@ public class LLMExecutionStep implements PipelineStep {
                                 }
                                 if (!succeeded && retry.ruleViolation() != null
                                         && v1RuleFallsBack(v1Rules, retry.ruleViolation())) {
-                                    // v1.0 fallback (B5, B6) and an enforced floor (B4): the rule's action replaces the
+                                    // v1.0 fallback of a decision rule and an enforced floor: the rule's action replaces the
                                     // answer, as the v19 and v20 response checks did.
                                     context.addMetadata("securityDecisionOutputRetryFailureReason",
                                             retryCheck.retryReason());
@@ -565,8 +565,8 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * Quality plan 3.6: what the response check found of the reason codes of the answer that is kept goes with it, as
-     * its explanations do: an answer accepted as it came, one kept with reason codes the lines do not support (RL-4)
+     * What the response check found of the reason codes of the answer that is kept goes with it, as
+     * its explanations do: an answer accepted as it came, one kept with reason codes the lines do not support
      * and one kept after its retry. An answer that is replaced keeps none.
      */
     private static void keepCitationCheck(PipelineExecutionContext context,
@@ -577,9 +577,9 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * V-5: the inputs of the response check: the canonical context the prompt was drawn from (on the event), the user
-     * prompt it drew and whether the render drew a second analysis (E-3). Without the context the checks of the facts
-     * are left out and the form is still checked (plan 6-2).
+     * The inputs of the response check: the canonical context the prompt was drawn from (on the event), the user
+     * prompt it drew and whether the render drew a second analysis. Without the context the checks of the facts
+     * are left out and the form is still checked.
      */
     private static SecurityDecisionV21OutputInspector.V21Check v21Check(AIRequest<?> request,
                                                                        PipelineExecutionContext context) {
@@ -598,31 +598,31 @@ public class LLMExecutionStep implements PipelineStep {
 
     /**
      * What the answer is checked for besides its form and what it says: the boundaries on the conclusions the context
-     * kept beside its records, the floors the host enforces, and whether the version falls back (plan 2.4, D1, D6, K32).
+     * kept beside its records, the floors the host enforces, and whether the version falls back.
      */
     private static SecurityDecisionV1OutputInspector.V1Rules v1Rules(AIRequest<?> request,
                                                                     SecurityDecisionV21OutputInspector.V21Check check) {
         CanonicalSecurityContext canonical = check.context();
         DecisionFacts conclusions = canonical != null ? canonical.getConclusionFacts() : null;
         // Every version checks the boundaries on the facts its prompt states; only a version with the fallback of the
-        // decision rules replaces an answer that still breaks one (plan 2.4, D1, D6).
+        // decision rules replaces an answer that still breaks one.
         return new SecurityDecisionV1OutputInspector.V1Rules(conclusions, conclusions != null,
                 v1MinimumActionCheck(request, canonical, conclusions),
                 Boolean.TRUE.equals(request.getParameter(SecurityDecisionV1OutputInspector.FALLBACK_PARAMETER,
                         Boolean.class)));
     }
 
-    /** The check of an answer: its form and what it says (V-5), then the decision rules and the floors (plan 2.4). */
+    /** The check of an answer: its form and what it says, then the decision rules and the floors. */
     private SecurityDecisionV1OutputInspector.V1Inspection inspectV21(String rawResponse, String requestId,
                                                                     String attempt,
                                                                     SecurityDecisionV21OutputInspector.V21Check check,
                                                                     SecurityDecisionV1OutputInspector.V1Rules rules) {
-        // K30: an answer of the output contract v5 is read with its one explanation as the list of explanations.
+        // An answer of the output contract v5 is read with its one explanation as the list of explanations.
         return v1OutputInspector.inspect(SecurityDecisionCompactAnswer.withExplanations(rawResponse), requestId,
                 attempt, check, rules);
     }
 
-    /** v1.0 (B4): the minimum action check on the conclusions when the host enforces the floors; null otherwise. */
+    /** v1.0: the minimum action check on the conclusions when the host enforces the floors; null otherwise. */
     private static SecurityDecisionRawOutputContractInspector.MinimumActionCheck v1MinimumActionCheck(
             AIRequest<?> request, CanonicalSecurityContext canonical, DecisionFacts conclusions) {
         String mode = request != null ? request.getParameter("minimumActionMode", String.class) : null;
@@ -648,8 +648,8 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * Which correction of the prompt document asks again: a floor the host enforces (K32), a decision rule of a version
-     * that includes them (D6), else the output contract (K31).
+     * Which correction of the prompt document asks again: a floor the host enforces, a decision rule of a version
+     * that includes them, else the output contract.
      */
     static String correctionKey(SecurityDecisionV1OutputInspector.V1Inspection initial,
                                 SecurityDecisionV1OutputInspector.V1Rules v1Rules) {
@@ -664,8 +664,8 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * Plan 6-1: the v1.0 prompt again with the answer it got and the correction of its prompt document, with what was
-     * wrong with the answer in it; plan 3.4: the document of the version the decision runs, the product's without one.
+     * The v1.0 prompt again with the answer it got and the correction of its prompt document, with what was
+     * wrong with the answer in it; the document is the one of the version the decision runs, the product's without one.
      */
     static Prompt correctivePromptV1(Prompt prompt, String previousAnswer, String violation, String correction,
                                      AssembledPrompt version) {
@@ -682,7 +682,7 @@ public class LLMExecutionStep implements PipelineStep {
         return new Prompt(messages, prompt.getOptions());
     }
 
-    /** QF-50 (DD-65 C): one model call of a security decision, kept as the last call so its failure is named by it. */
+    /** One model call of a security decision, kept as the last call so its failure is named by it. */
     private Mono<String> securityDecisionCall(
             ExecutionContext executionContext,
             PipelineExecutionContext context,
@@ -695,7 +695,7 @@ public class LLMExecutionStep implements PipelineStep {
         });
     }
 
-    /** Quality plan 3.3: one model call added to the run's calls in their order, with the times the call left. */
+    /** One model call added to the run's calls in their order, with the times the call left. */
     private static void recordModelCall(PipelineExecutionContext context, ExecutionContext call, boolean failed) {
         Map<String, Object> times = call.getMetadata() != null ? call.getMetadata() : Map.of();
         context.addMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, PromptRuntimeTelemetrySupport.withModelCall(
@@ -705,11 +705,11 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * QF-50 (DD-65 A): the model call of the one output retry. A corrective retry goes out with the first call's output
+     * The model call of the one output retry. A corrective retry goes out with the first call's output
      * limit and a longer prompt (the answer and what was wrong follow it), so a reasoning model can spend the whole limit
      * reasoning and the provider ends at the limit before any text; that retry is asked again once with the same prompt
-     * and twice the limit (the same when the call had none, as for a cut first answer), as a first answer cut so is
-     * (N-OUT-2), and its answer is the retry's. A retry already asked with twice the limit is not asked again, and any
+     * and twice the limit (the same when the call had none, as for a cut first answer), as a first answer cut so is,
+     * and its answer is the retry's. A retry already asked with twice the limit is not asked again, and any
      * other failure stays, so a decision makes at most three model calls under the decision's time limits.
      */
     private <T extends DomainContext> Mono<String> outputRetryCall(
@@ -742,7 +742,7 @@ public class LLMExecutionStep implements PipelineStep {
         });
     }
 
-    /** N-OUT-2: whether the call failed because the provider sent no text (the orchestrator's empty answer). */
+    /** Whether the call failed because the provider sent no text (the orchestrator's empty answer). */
     private static boolean emptyAnswer(Throwable error) {
         Throwable current = error;
         while (current != null) {
@@ -756,7 +756,7 @@ public class LLMExecutionStep implements PipelineStep {
     }
 
     /**
-     * D-8: whether the model ended at its context window (Anthropic {@code model_context_window_exceeded}); such an
+     * Whether the model ended at its context window (Anthropic {@code model_context_window_exceeded}); such an
      * answer is not cut at the output limit, so it is never asked again with twice the limit.
      */
     private static boolean endedAtTheContextWindow(ExecutionContext executionContext) {
@@ -777,7 +777,7 @@ public class LLMExecutionStep implements PipelineStep {
             Inspection check,
             String rawResponse) {
         context.addMetadata("securityDecisionInitialRawOutputHash", check.rawOutputHash());
-        // N-OUT-1 (G1-2): the first answer as it came.
+        // The first answer as it came.
         context.addMetadata("securityDecisionInitialRawOutput", rawResponse);
         context.addMetadata("securityDecisionInitialRawOutputLength", check.rawOutputLength());
         context.addMetadata("securityDecisionInitialParseFailureCategory", check.parseFailureCategory());
@@ -791,7 +791,7 @@ public class LLMExecutionStep implements PipelineStep {
         }
     }
 
-    /** N-OUT-3: one output retry added to the run's retries in their order; the single retry fields keep the last. */
+    /** One output retry added to the run's retries in their order; the single retry fields keep the last. */
     private static void recordOutputRetry(PipelineExecutionContext context, String reason, boolean succeeded,
                                           String failureReason) {
         context.addMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, PromptRuntimeTelemetrySupport.withOutputRetry(
@@ -885,7 +885,7 @@ public class LLMExecutionStep implements PipelineStep {
         ResolvedValue<Boolean> disableOllamaThinking = resolveBooleanParameter(request, context, "disableOllamaThinking");
         ResolvedValue<String> boundaryMode = resolveStringParameter(request, context, "decisionBoundaryMode");
         if (securityDecisionTarget) {
-            // P3-EXTRA-9: the platform's model call limit, set by the strategy and never by the request.
+            // The platform's model call limit, set by the strategy and never by the request.
             ResolvedValue<Integer> callTimeoutMs =
                     resolveIntegerParameter(request, context, "platformSecurityDecisionCallTimeoutMs");
             if (callTimeoutMs != null && callTimeoutMs.value() > 0) {
@@ -927,14 +927,14 @@ public class LLMExecutionStep implements PipelineStep {
             recordMetadata(context, executionContext, "seed", seed.value());
         }
         if (securityDecisionTarget) {
-            // N-OUT-1 (G1-8): the tier of the analysing layer, set after the runtime selection check since it is not a
+            // The tier of the analysing layer, set after the runtime selection check since it is not a
             // request's override.
             ResolvedValue<Integer> platformTier = resolveIntegerParameter(request, context, "platformAnalysisTier");
             if (platformTier != null) {
                 executionContext.setTier(platformTier.value());
                 recordMetadata(context, executionContext, "analysisTier", platformTier.value());
             }
-            // W4-6: the platform's determinism settings, set after the runtime selection check since they are not a
+            // The platform's determinism settings, set after the runtime selection check since they are not a
             // request's override; the options factory records the ones the provider does not take.
             ResolvedValue<Double> platformTemperature =
                     resolveDoubleParameter(request, context, "platformDeterminismTemperature");
@@ -962,7 +962,7 @@ public class LLMExecutionStep implements PipelineStep {
         if (promptCacheKey != null) {
             executionContext.addMetadata("promptCacheKey", promptCacheKey.value());
         }
-        // W4-2: the output schema the provider enforces when its options support structured output.
+        // The output schema the provider enforces when its options support structured output.
         if (outputSchema != null) {
             executionContext.addMetadata(ExecutionContext.OUTPUT_SCHEMA, outputSchema.value());
         }
@@ -1343,13 +1343,13 @@ public class LLMExecutionStep implements PipelineStep {
     private void logError(String requestId, Throwable error, long startTime) {
         long totalTime = System.currentTimeMillis() - startTime;
         if (ModelServerSignals.isTimeLimit(error)) {
-            // O-2: cut by a time limit; the caller's defined outcome follows.
+            // Cut by a time limit; the caller's defined outcome follows.
             log.warn("[PIPELINE-STEP] LLM execution ended at a time limit - Request: {}, Duration: {}ms, Error: {}",
                     requestId, totalTime, error.getMessage());
             return;
         }
         if (violatedResponseContract(error)) {
-            // O-2: the model's answer broke the response contract; the safe-side fallback decision follows.
+            // The model's answer broke the response contract; the safe-side fallback decision follows.
             log.warn("[PIPELINE-STEP] LLM answer broke the response contract - Request: {}, Duration: {}ms, Error: {}",
                     requestId, totalTime, error.getMessage());
             return;

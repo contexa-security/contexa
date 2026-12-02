@@ -120,7 +120,7 @@ public class IdentityServiceAutoConfiguration {
                 authContextProperties.getOtt().isFailOnEmailError(),
                 stepUpOptionsStore.getIfAvailable(InMemoryStepUpOptionsStore::new));
         service.setUserStore(() -> codeRecipientStore(beanFactory, environment));
-        // Console design 6.2: a code mailed to a challenged user is the funnel's "code requested" of the challenge.
+        // A code mailed to a challenged user is the funnel's "code requested" of the challenge.
         service.setCodeMailed(new ChallengeCodeRequests(actionRepository::getIfAvailable, decisionOutcomes::getIfAvailable));
         boolean toConsole = codeToConsole(authContextProperties, environment, contexaEmailService.isMailSenderConfigured());
         service.setCodeToConsole(toConsole);

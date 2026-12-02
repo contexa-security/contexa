@@ -48,11 +48,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: Contexa's enforcement filters behind the application's chain decide a
+ * Contexa's enforcement filters behind the application's chain decide a
  * request of a user the bridge resolved for Contexa alone (a legacy application that signs its users in without Spring
  * Security), under the same user key, and leave the application's security context as it is.
  */
-@DisplayName("집행 필터는 bridge가 해석한 Contexa 신원으로 판정한다(R-10)")
+@DisplayName("The enforcement filters decide for the Contexa identity the bridge resolved")
 class ContexaIdentityEnforcementTest {
 
     private final ZeroTrustActionRepository actions = mock(ZeroTrustActionRepository.class);
@@ -71,7 +71,7 @@ class ContexaIdentityEnforcementTest {
     }
 
     @Test
-    @DisplayName("사용자 단위 CHALLENGE는 Spring 인증이 없는 레거시 사용자의 요청도 멈춘다")
+    @DisplayName("A CHALLENGE stored for the user stops the request of a legacy user without a Spring authentication too")
     void aStoredChallengeStopsTheBridgedUser() throws Exception {
         when(actions.getCurrentAction(eq("alice"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
         ZeroTrustChallengeFilter filter = new ZeroTrustChallengeFilter(mock(ChallengeMfaInitializer.class),
@@ -91,7 +91,7 @@ class ContexaIdentityEnforcementTest {
     }
 
     @Test
-    @DisplayName("사용자 단위 BLOCK은 Spring 인증이 없는 레거시 사용자의 요청도 막는다")
+    @DisplayName("A BLOCK stored for the user stops the request of a legacy user without a Spring authentication too")
     void aStoredBlockStopsTheBridgedUser() throws Exception {
         when(actions.getCurrentAction(eq("alice"), any())).thenReturn(ZeroTrustAction.BLOCK);
         when(actions.isBlockMfaPending("alice")).thenReturn(false);
@@ -111,7 +111,7 @@ class ContexaIdentityEnforcementTest {
     }
 
     @Test
-    @DisplayName("Contexa 사용자 경로는 bridge 신원을 들이고, 그 처리기에는 요청의 사용자로 보인다")
+    @DisplayName("Contexa's user pages take the bridge identity in, and their handlers see it as the request's user")
     void theUsersPagesTakeTheBridgedUser() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/contexa/zero-trust/blocked");
         request.setAttribute(BridgeRequestAttributes.IDENTITY, alice);
@@ -127,7 +127,7 @@ class ContexaIdentityEnforcementTest {
     }
 
     @Test
-    @DisplayName("신원이 없는 요청은 지금처럼 판정 없이 지나간다")
+    @DisplayName("A request without an identity passes without a decision, as before")
     void anUnresolvedRequestPassesAsBefore() throws Exception {
         ZeroTrustAccessControlFilter filter = new ZeroTrustAccessControlFilter(actions, responseWriter,
                 mock(IBlockedUserRecorder.class), mock(ChallengeMfaInitializer.class), mock(AuthUrlProvider.class),

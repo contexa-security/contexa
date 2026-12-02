@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Applies the delegation the host's business records keep (A1-4, AG-1e) to an agent request's canonical context, so
+ * Applies the delegation the host's business records keep to an agent request's canonical context, so
  * the objective drift evaluation and the prompt compare the request with what the person actually delegated.
  *
  * <p>The record is the delegation of record, and it only ever narrows what the request stated (a token or a session):
@@ -46,7 +46,7 @@ import java.util.Optional;
  * {@code AGENT_MISMATCH} or {@code FAILED}), {@value #RECORD_ID_ATTRIBUTE} and {@value #CONFLICTS_ATTRIBUTE} (the
  * stated facts the record overrode). A person's own request is never looked up.
  *
- * <p>RL-10: an agent on its own has no delegating person, so the lookup by its own subject finds nothing. When its
+ * <p>An agent on its own has no delegating person, so the lookup by its own subject finds nothing. When its
  * registration names a sponsor, the record is looked up a second time with the sponsor as the delegator
  * ({@link DelegationRecordQuery#standing()}): the standing delegation the sponsor recorded for the agent. It is applied
  * the same way, except that the request is not marked as delegated, since the agent still acts on its own.
@@ -57,7 +57,7 @@ public class RecordedDelegationContextProvider implements DelegationContextProvi
     public static final String LOOKUP_ATTRIBUTE = "delegationRecordLookup";
     public static final String RECORD_ID_ATTRIBUTE = "delegationRecordId";
     public static final String CONFLICTS_ATTRIBUTE = "delegationRecordConflicts";
-    /** A2-10: who wrote the delegation's record and when, as the host states it. */
+    /** Who wrote the delegation's record and when, as the host states it. */
     public static final String RECORDED_BY_ATTRIBUTE = "delegationRecordedBy";
     public static final String RECORDED_AT_ATTRIBUTE = "delegationRecordedAt";
     private static final String SUBJECT_KIND = "executionSubjectKind";
@@ -147,7 +147,7 @@ public class RecordedDelegationContextProvider implements DelegationContextProvi
     }
 
     /**
-     * RL-10: the sponsor to look the standing delegation up for, or null. Only an agent on its own has one: it names
+     * The sponsor to look the standing delegation up for, or null. Only an agent on its own has one: it names
      * the agent, the publisher recorded the sponsor from the registration, and the sponsor is another subject.
      */
     private static String standingSponsor(Map<String, Object> attributes, String agentId) {
@@ -194,7 +194,7 @@ public class RecordedDelegationContextProvider implements DelegationContextProvi
         delegation.setMaxItemsTotal(lower(delegation.getMaxItemsTotal(), record.maxItemsTotal()));
     }
 
-    /** The lower of the limits that are stated; null when neither states one (RL-6). */
+    /** The lower of the limits that are stated; null when neither states one. */
     private static Integer lower(Integer stated, Integer recorded) {
         if (stated == null) {
             return recorded;

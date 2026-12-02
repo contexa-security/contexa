@@ -44,7 +44,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-4: the console's policy list on the real queries. A page fetched together with each policy's targets made Hibernate
+ * The console's policy list on the real queries. A page fetched together with each policy's targets made Hibernate
  * read every policy into memory and cut the page there, with a warning at each opening of the list.
  */
 @DataJpaTest(properties = {

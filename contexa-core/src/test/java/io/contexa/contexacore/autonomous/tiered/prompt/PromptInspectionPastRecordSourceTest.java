@@ -8,6 +8,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -27,6 +28,7 @@ class PromptInspectionPastRecordSourceTest {
             new PromptInspector(List.of(new PastRecordNotationCheck()), InspectionGolden.JSON);
 
     @Test
+    @DisplayName("Every v20 render of the golden cases draws the sealed past records")
     void everyV20RenderOfTheGoldenCasesDrawsTheSealedPastRecords() {
         int compared = 0;
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
@@ -41,6 +43,7 @@ class PromptInspectionPastRecordSourceTest {
     }
 
     @Test
+    @DisplayName("A record line with another decision than the sealed record is pointed at")
     void aRecordLineWithAnotherDecisionThanTheSealedRecordIsPointedAt() {
         InspectionGolden.Render render = withRecords();
         String record = records(render.userPrompt()).get(0);
@@ -54,11 +57,12 @@ class PromptInspectionPastRecordSourceTest {
         assertThat(found).hasSize(1);
         assertThat(found.get(0).entry()).isEqualTo(InspectionGolden.labelOf(record));
         assertThat(found.get(0).sourceRef()).isEqualTo("ragResultsJson.relatedDocuments");
-        // The record's time relative to the request is part of the line the inspector draws (W3-13).
+        // The record's time relative to the request is part of the line the inspector draws.
         assertThat(found.get(0).expected()).isEqualTo(record.substring(record.indexOf(": ") + 2));
     }
 
     @Test
+    @DisplayName("A record the sealed summary does not hold is pointed at")
     void aRecordTheSealedSummaryDoesNotHoldIsPointedAt() {
         InspectionGolden.Render render = withRecords();
         List<String> records = records(render.userPrompt());
@@ -76,6 +80,7 @@ class PromptInspectionPastRecordSourceTest {
     }
 
     @Test
+    @DisplayName("A state line other than the sealed retrieval state is pointed at")
     void aStateLineOtherThanTheSealedRetrievalStateIsPointedAt() {
         InspectionGolden.Render render = withRecords();
         String state = Arrays.stream(render.userPrompt().split("\n")).filter(line -> InspectionGolden.bare(line).startsWith("PastRecordsState: "))
@@ -93,10 +98,11 @@ class PromptInspectionPastRecordSourceTest {
     }
 
     /**
-     * N-INS-4: the state line needs only the retrieval state the render kept, so a package sealed before the event
+     * The state line needs only the retrieval state the render kept, so a package sealed before the event
      * clock was kept still has its state line compared (its record lines cannot be timed).
      */
     @Test
+    @DisplayName("A state line is compared without the event clock")
     void aStateLineIsComparedWithoutTheEventClock() {
         InspectionGolden.Render render = withRecords();
         Map<String, Object> withoutClock = new LinkedHashMap<>(render.executionMetadata());
@@ -118,8 +124,9 @@ class PromptInspectionPastRecordSourceTest {
     }
 
     @Test
+    @DisplayName("A package sealed before the past record fields were kept is of an earlier bundle and is not read")
     void aPackageSealedBeforeThePastRecordFieldsWereKeptIsOfAnEarlierBundleAndIsNotRead() {
-        // Packages sealed before the record fields were kept are of an earlier bundle's dictionary (R1b-7): the past
+        // Packages sealed before the record fields were kept are of an earlier bundle's dictionary: the past
         // record lines are not read against this one.
         SealedEvidencePackage sealed = InspectionGolden.showcaseSealedOfAnEarlierBundle().stream()
                 .filter(candidate -> candidate.getUserPromptText().contains("\nPastRecord1: "))

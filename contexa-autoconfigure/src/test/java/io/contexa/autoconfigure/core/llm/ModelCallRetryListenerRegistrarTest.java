@@ -10,14 +10,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * IAM-D62: the RetryTemplate beans the model clients take (spring.ai.retry) get the listener that ends the retry of a
+ * The RetryTemplate beans the model clients take (spring.ai.retry) get the listener that ends the retry of a
  * Contexa model call to an unreachable server; their settings are not changed.
  */
 class ModelCallRetryListenerRegistrarTest {
 
     @Test
+    @DisplayName("A RetryTemplate bean stops a Contexa call to an unreachable server at once")
     void aRetryTemplateBeanStopsAContexaCallToAnUnreachableServerAtOnce() {
         RetryTemplate template = RetryTemplate.builder().maxAttempts(5).retryOn(ResourceAccessException.class)
                 .fixedBackoff(1).build();
@@ -33,6 +35,7 @@ class ModelCallRetryListenerRegistrarTest {
     }
 
     @Test
+    @DisplayName("Any other bean is left as it is")
     void anyOtherBeanIsLeftAsItIs() {
         Object bean = new Object();
 

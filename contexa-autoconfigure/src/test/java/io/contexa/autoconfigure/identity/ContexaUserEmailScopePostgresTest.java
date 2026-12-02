@@ -34,13 +34,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Bridge v2 B5-1 (DB-1, DB-8, decision 5) on the database customers run: a database of an older version moves to the
+ * On the database customers run: a database of an older version moves to the
  * address rule (unique among Contexa's own accounts only, whatever its case; copies may share one or have none), a
  * database whose accounts already share an address apart from its case is left as it is, and the console counts the
  * users no code can reach.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
-@DisplayName("사용자 메일 규칙의 기존 DB 이전과 콘솔 집계(실제 PostgreSQL)")
+@DisplayName("The move of an existing database to the user mail address rule, and the console counts (real PostgreSQL)")
 class ContexaUserEmailScopePostgresTest {
 
     private PostgresTestDatabase database;
@@ -63,7 +63,7 @@ class ContexaUserEmailScopePostgresTest {
     }
 
     @Test
-    @DisplayName("옛 판의 메일 고유 제약과 NOT NULL을 옮기고 부분 고유 색인을 만든다")
+    @DisplayName("The older version's unique mail constraint and NOT NULL are moved and a partial unique index is made")
     void anOlderDatabaseMovesToTheRule() {
         olderAddressRule();
 
@@ -77,7 +77,7 @@ class ContexaUserEmailScopePostgresTest {
     }
 
     @Test
-    @DisplayName("옮긴 뒤 사본끼리는 같은 메일과 빈 메일을 저장할 수 있고, Contexa 계정끼리는 대소문자만 달라도 거부된다")
+    @DisplayName("After the move, copies may store the same address or none, and Contexa accounts are refused an address that differs in case only")
     void copiesMayShareAnAddressAccountsMayNot() {
         olderAddressRule();
         ContexaUserEmailScope.apply(database.dataSource());
@@ -94,7 +94,7 @@ class ContexaUserEmailScopePostgresTest {
     }
 
     @Test
-    @DisplayName("Contexa 계정끼리 대소문자만 다른 메일이 이미 있으면 아무것도 바꾸지 않는다")
+    @DisplayName("Nothing is changed when Contexa accounts already have addresses that differ in case only")
     void accountsThatShareAnAddressLeaveTheDatabaseAsItIs() {
         olderAddressRule();
         user("ann", "Ann@corp.example", false);
@@ -110,7 +110,7 @@ class ContexaUserEmailScopePostgresTest {
     }
 
     @Test
-    @DisplayName("새로 설치한 DB에는 색인만 만들고, 다시 돌리면 바꿀 것이 없다")
+    @DisplayName("A newly installed database gets the index only, and a second run has nothing to change")
     void aDatabaseUnderTheRuleIsLeftAsItIs() {
         assertThat(ContexaUserEmailScope.apply(database.dataSource())).isEqualTo(ContexaUserEmailScope.Outcome.APPLIED);
 
@@ -118,7 +118,7 @@ class ContexaUserEmailScopePostgresTest {
     }
 
     @Test
-    @DisplayName("콘솔 집계는 메일 없는 사용자, 예전 가짜 메일 사용자, 같은 메일 사용자를 추가 인증에 답할 수 없는 사용자로 센다")
+    @DisplayName("The console counts users without an address, users with an earlier placeholder address and users sharing an address as users who cannot answer a step-up")
     void theConsoleCountsTheUsersNoCodeCanReach() {
         ContexaUserEmailScope.apply(database.dataSource());
         user("brg_none", null, true);

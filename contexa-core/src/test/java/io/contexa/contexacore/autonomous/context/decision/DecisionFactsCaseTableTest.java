@@ -37,11 +37,12 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * W2-5 case table: for every case of the showcase, the company facts of a real measured step (read back from the
+ * Case table: for every case of the reference scenario set, the company facts of a real measured step (read back from
  * records the host stated in that step's prompt, see the resource's {@code source}) give the policy satisfaction and
- * the explaining record the review expects (docs/showcase/프롬프트-전면재검토.md section 6).
+ * and the explaining record the review expects.
  */
 class DecisionFactsCaseTableTest {
 
@@ -60,6 +61,7 @@ class DecisionFactsCaseTableTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("rows")
+    @DisplayName("The case has the facts the review expects")
     void theCaseHasTheFactsTheReviewExpects(String label, JsonNode row) {
         FrictionProfile profile = profile(row.get("records"));
         CompanyRecordsEvaluator.Request request = request(row.get("request"), row.get("session"));
@@ -67,7 +69,7 @@ class DecisionFactsCaseTableTest {
 
         CompanyRecordsEvaluator.Evaluation evaluation = CompanyRecordsEvaluator.evaluate(profile, request, ZoneOffset.UTC);
 
-        // Null: a fact the policy needs is not known (P2 correction 3).
+        // Null: a fact the policy needs is not known.
         Boolean satisfied = expected.get("satisfied").isNull() ? null : expected.get("satisfied").asBoolean();
         assertThat(evaluation.policy().satisfied()).as(label + " policy satisfied").isEqualTo(satisfied);
         if (expected.has("unknown")) {

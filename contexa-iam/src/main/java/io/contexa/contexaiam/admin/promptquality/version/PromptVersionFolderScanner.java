@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The document folder (plan 3.8, 8): each node reads the folder the setting {@code contexa.prompt.versions.directory}
+ * The document folder: each node reads the folder the setting {@code contexa.prompt.versions.directory}
  * names at start and every minute. A document not registered yet, or one whose text changed, is saved as the next
  * version; the same document read again, or by another node, is the version it already is (the origin is unique). A
  * document that cannot be saved is not registered, and why is written to the scan record and logged as a warning.

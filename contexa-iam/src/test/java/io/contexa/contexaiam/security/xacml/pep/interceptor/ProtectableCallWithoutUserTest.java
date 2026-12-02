@@ -14,6 +14,7 @@ import io.contexa.contexaiam.security.xacml.pep.ProtectableRapidReentryGuard;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.Pointcut;
 import org.springframework.aop.framework.autoproxy.DefaultAdvisorAutoProxyCreator;
@@ -61,7 +62,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-10 (PR-61): a call with no user is no one's request, so there is nothing to decide. It runs and leaves a record. A call
+ * A call with no user is no one's request, so there is nothing to decide. It runs and leaves a record. A call
  * that names a user is decided, with a request or without; a visitor who is known to be nobody stays refused.
  */
 class ProtectableCallWithoutUserTest {
@@ -119,6 +120,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("A call with no user and no request runs and nothing is decided")
     void aCallWithNoUserAndNoRequestRunsAndNothingIsDecided() throws Throwable {
         assertThat(interceptor.invoke(call)).isEqualTo("done");
 
@@ -127,6 +129,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("It leaves a record")
     void itLeavesARecord() throws Throwable {
         interceptor.invoke(call);
 
@@ -134,6 +137,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("A record that fails does not stop the job")
     void aRecordThatFailsDoesNotStopTheJob() throws Throwable {
         doThrow(new IllegalStateException("the database is gone")).when(records).recordRanWithoutUser(any(), any());
 
@@ -141,6 +145,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("What the job throws is the job's")
     void whatTheJobThrowsIsTheJobs() throws Throwable {
         IllegalArgumentException failure = new IllegalArgumentException("the job failed");
         when(call.proceed()).thenThrow(failure);
@@ -149,6 +154,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("Under SHADOW a job runs too")
     void underShadowAJobRunsToo() throws Throwable {
         SecurityZeroTrustProperties shadow = new SecurityZeroTrustProperties();
         shadow.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
@@ -160,6 +166,7 @@ class ProtectableCallWithoutUserTest {
 
     /** With analysis off nothing was held back, so there is nothing to record; the job runs as every call does. */
     @Test
+    @DisplayName("With analysis off a job runs and nothing is recorded")
     void withAnalysisOffAJobRunsAndNothingIsRecorded() throws Throwable {
         SecurityZeroTrustProperties disabled = new SecurityZeroTrustProperties();
         disabled.setMode(SecurityZeroTrustProperties.EnforcementMode.DISABLED);
@@ -170,6 +177,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("A web request with no user stays refused")
     void aWebRequestWithNoUserStaysRefused() throws Throwable {
         inARequest();
 
@@ -180,6 +188,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("An anonymous visitor stays refused in a request")
     void anAnonymousVisitorStaysRefusedInARequest() throws Throwable {
         inARequest();
         signedIn(visitor());
@@ -192,6 +201,7 @@ class ProtectableCallWithoutUserTest {
 
     /** The visitor's context came along: this is a known nobody, not a call without a user. */
     @Test
+    @DisplayName("An anonymous visitor stays refused without a request")
     void anAnonymousVisitorStaysRefusedWithoutARequest() throws Throwable {
         signedIn(visitor());
 
@@ -202,6 +212,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("A user carried into a background call is decided")
     void aUserCarriedIntoABackgroundCallIsDecided() throws Throwable {
         Authentication carried = user();
         signedIn(carried);
@@ -215,6 +226,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("A restriction on the user carried into a background call stops it")
     void aRestrictionOnTheUserCarriedIntoABackgroundCallStopsIt() throws Throwable {
         signedIn(user());
         when(decisions.asyncGate(any(), any()))
@@ -227,6 +239,7 @@ class ProtectableCallWithoutUserTest {
 
     /** The two ways the measurement failed, on the real proxies and threads of @Scheduled and @Async. */
     @Test
+    @DisplayName("Scheduled and asynchronous methods run on their own threads")
     void scheduledAndAsynchronousMethodsRunOnTheirOwnThreads() throws Exception {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             context.registerBean(AuthorizationManagerMethodInterceptor.class, () -> advisor(new SecurityZeroTrustProperties()));
@@ -243,6 +256,7 @@ class ProtectableCallWithoutUserTest {
     }
 
     @Test
+    @DisplayName("A user carried by the executor is decided on its thread")
     void aUserCarriedByTheExecutorIsDecidedOnItsThread() throws Exception {
         Authentication carried = user();
         when(decisions.asyncGate(any(), any()))

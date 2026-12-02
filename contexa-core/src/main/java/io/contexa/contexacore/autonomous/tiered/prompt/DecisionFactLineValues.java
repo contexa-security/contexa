@@ -19,7 +19,7 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 
 /**
  * The DECISION FACTS values a v20 prompt draws straight from the sealed canonical context: the same functions the
- * render uses, for the prompt inspector to compare the drawn lines with the sealed sources (R1b-2). The facts the
+ * render uses, for the prompt inspector to compare the drawn lines with the sealed sources. The facts the
  * resolver decides are compared with the sealed decision facts by their own check.
  */
 public final class DecisionFactLineValues {

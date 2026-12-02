@@ -21,6 +21,7 @@ import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -88,12 +89,14 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("In memory another session cannot lift restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void inMemoryAnotherSessionCannotLiftRestriction(String restriction) {
         assertAnotherSessionCannotLift(new InMemoryZeroTrustActionRepository(), ZeroTrustAction.valueOf(restriction));
     }
 
     @ParameterizedTest
+    @DisplayName("Redis another session cannot lift restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnotherSessionCannotLiftRestriction(String restriction) {
@@ -101,6 +104,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("In memory concurrent less strict writes cannot lift restriction")
     @ValueSource(strings = {"CHALLENGE", "BLOCK"})
     void inMemoryConcurrentLessStrictWritesCannotLiftRestriction(String restriction) throws Exception {
         assertConcurrentLessStrictWritesCannotLift(new InMemoryZeroTrustActionRepository(),
@@ -108,6 +112,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Redis concurrent less strict writes cannot lift restriction")
     @ValueSource(strings = {"CHALLENGE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisConcurrentLessStrictWritesCannotLiftRestriction(String restriction) throws Exception {
@@ -115,39 +120,46 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("In memory escalate is not replaced by challenge")
     void inMemoryEscalateIsNotReplacedByChallenge() {
         assertEscalateIsNotReplacedByChallenge(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis escalate is not replaced by challenge")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisEscalateIsNotReplacedByChallenge() {
         assertEscalateIsNotReplacedByChallenge(redis);
     }
 
     @Test
+    @DisplayName("In memory stricter decision replaces restriction")
     void inMemoryStricterDecisionReplacesRestriction() {
         assertStricterDecisionReplaces(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis stricter decision replaces restriction")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisStricterDecisionReplacesRestriction() {
         assertStricterDecisionReplaces(redis);
     }
 
     @Test
+    @DisplayName("In memory allow stays bound to its context")
     void inMemoryAllowStaysBoundToItsContext() {
         assertAllowStaysBoundToItsContext(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis allow stays bound to its context")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAllowStaysBoundToItsContext() {
         assertAllowStaysBoundToItsContext(redis);
     }
 
     @Test
+    @DisplayName("In memory allow lapses to pending after analysis TTL")
     void inMemoryAllowLapsesToPendingAfterAnalysisTtl() {
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository();
         repository.setAllowValidity(Duration.ofSeconds(15));
@@ -161,6 +173,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("Redis allow lapses to pending after analysis TTL")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAllowLapsesToPendingAfterAnalysisTtl() {
         String user = user();
@@ -171,29 +184,33 @@ class ZeroTrustActionStorageReproductionTest {
         Awaitility.await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(250)).untilAsserted(() -> {
             assertThat(redis.getAnalysisData(user).action()).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS.name());
             assertThat(redis.getCurrentAction(user, SESSION_A)).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
-            // Z-16 (1-a): outside a request too, as the in-memory repository answers.
+            // Outside a request too, as the in-memory repository answers.
             assertThat(redis.getCurrentAction(user)).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
         });
     }
 
     @Test
+    @DisplayName("In memory MFA success releases challenge")
     void inMemoryMfaSuccessReleasesChallenge() {
         assertMfaSuccessReleasesChallenge(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis MFA success releases challenge")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisMfaSuccessReleasesChallenge() {
         assertMfaSuccessReleasesChallenge(redis);
     }
 
     @ParameterizedTest
+    @DisplayName("In memory approved override releases restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void inMemoryApprovedOverrideReleasesRestriction(String restriction) {
         assertApprovedOverrideReleases(new InMemoryZeroTrustActionRepository(), ZeroTrustAction.valueOf(restriction));
     }
 
     @ParameterizedTest
+    @DisplayName("Redis approved override releases restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisApprovedOverrideReleasesRestriction(String restriction) {
@@ -201,17 +218,20 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("In memory escalate promotion to block still applies")
     void inMemoryEscalatePromotionToBlockStillApplies() {
         assertEscalatePromotionToBlockStillApplies(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis escalate promotion to block still applies")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisEscalatePromotionToBlockStillApplies() {
         assertEscalatePromotionToBlockStillApplies(redis);
     }
 
     @Test
+    @DisplayName("In memory escalate that expires unresolved stays escalate for promotion")
     void inMemoryEscalateThatExpiresUnresolvedStaysEscalateForPromotion() {
         AdjustableClock clock = new AdjustableClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -226,6 +246,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("In memory expired challenge reads as pending analysis")
     void inMemoryExpiredChallengeReadsAsPendingAnalysis() {
         AdjustableClock clock = new AdjustableClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -240,6 +261,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("In memory resolved escalate is not promoted after expiry")
     void inMemoryResolvedEscalateIsNotPromotedAfterExpiry() {
         AdjustableClock clock = new AdjustableClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -253,6 +275,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("Redis escalate that expires unresolved stays escalate for promotion")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisEscalateThatExpiresUnresolvedStaysEscalateForPromotion() {
         String user = user();
@@ -265,8 +288,9 @@ class ZeroTrustActionStorageReproductionTest {
         assertThat(redis.getCurrentAction(user)).isEqualTo(ZeroTrustAction.ESCALATE);
     }
 
-    /** Z-16 (1-a): a CHALLENGE past its TTL lapses outside a request too, as in the in-memory repository. */
+    /** A CHALLENGE past its TTL lapses outside a request too, as in the in-memory repository. */
     @Test
+    @DisplayName("Redis expired challenge reads as pending analysis")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisExpiredChallengeReadsAsPendingAnalysis() {
         String user = user();
@@ -280,8 +304,9 @@ class ZeroTrustActionStorageReproductionTest {
         redis.removeAllUserData(user);
     }
 
-    /** Z-16 (1-b): a logout leaves an ESCALATE whose analysis expired unresolved, as it still reads as ESCALATE. */
+    /** A logout leaves an ESCALATE whose analysis expired unresolved, as it still reads as ESCALATE. */
     @Test
+    @DisplayName("In memory logout keeps an unresolved escalate")
     void inMemoryLogoutKeepsAnUnresolvedEscalate() {
         AdjustableClock clock = new AdjustableClock();
         InMemoryZeroTrustActionRepository repository =
@@ -295,6 +320,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("Redis logout keeps an unresolved escalate")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisLogoutKeepsAnUnresolvedEscalate() {
         String user = user();
@@ -307,6 +333,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("Redis resolved escalate is not promoted after expiry")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisResolvedEscalateIsNotPromotedAfterExpiry() {
         String user = user();
@@ -320,6 +347,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("Redis expired restriction no longer applies")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisExpiredRestrictionNoLongerApplies() {
         String user = user();
@@ -332,12 +360,14 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("In memory logout keeps restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void inMemoryLogoutKeepsRestriction(String restriction) {
         assertLogoutKeepsRestriction(new InMemoryZeroTrustActionRepository(), ZeroTrustAction.valueOf(restriction));
     }
 
     @ParameterizedTest
+    @DisplayName("Redis logout keeps restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisLogoutKeepsRestriction(String restriction) {
@@ -345,69 +375,80 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("In memory less strict final write tells the stricter action was kept")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void inMemoryLessStrictFinalWriteTellsTheStricterActionWasKept(String restriction) {
         assertLessStrictWriteTellsKept(new InMemoryZeroTrustActionRepository(), ZeroTrustAction.valueOf(restriction));
     }
 
     @ParameterizedTest
+    @DisplayName("Redis less strict final write tells the stricter action was kept")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisLessStrictFinalWriteTellsTheStricterActionWasKept(String restriction) {
         assertLessStrictWriteTellsKept(redis, ZeroTrustAction.valueOf(restriction));
     }
 
-    /** RL-13: a BLOCK written again is applied (same strength), and it replaces the recorded analysis. */
+    /** A BLOCK written again is applied (same strength), and it replaces the recorded analysis. */
     @Test
+    @DisplayName("In memory block written again is applied")
     void inMemoryBlockWrittenAgainIsApplied() {
         assertBlockWrittenAgainIsApplied(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis block written again is applied")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisBlockWrittenAgainIsApplied() {
         assertBlockWrittenAgainIsApplied(redis);
     }
 
-    /** RL-13: a BLOCK that only its flag holds (the analysis expired) is kept against a less strict write. */
+    /** A BLOCK that only its flag holds (the analysis expired) is kept against a less strict write. */
     @ParameterizedTest
+    @DisplayName("In memory block held only by its flag is kept")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "ESCALATE"})
     void inMemoryBlockHeldOnlyByItsFlagIsKept(String incoming) {
         assertBlockHeldOnlyByItsFlagIsKept(new InMemoryZeroTrustActionRepository(), ZeroTrustAction.valueOf(incoming));
     }
 
     @ParameterizedTest
+    @DisplayName("Redis block held only by its flag is kept")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "ESCALATE"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisBlockHeldOnlyByItsFlagIsKept(String incoming) {
         assertBlockHeldOnlyByItsFlagIsKept(redis, ZeroTrustAction.valueOf(incoming));
     }
 
-    /** RL-13: the administrator's release is not a final write, so an ALLOW after it takes effect. */
+    /** The administrator's release is not a final write, so an ALLOW after it takes effect. */
     @Test
+    @DisplayName("In memory allow after administrator release of block is applied")
     void inMemoryAllowAfterAdministratorReleaseOfBlockIsApplied() {
         assertAllowAfterAdministratorReleaseIsApplied(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis allow after administrator release of block is applied")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAllowAfterAdministratorReleaseOfBlockIsApplied() {
         assertAllowAfterAdministratorReleaseIsApplied(redis);
     }
 
-    /** PR-72: decisions of one user at one moment are each applied or kept out, as in the in-memory repository. */
+    /** Decisions of one user at one moment are each applied or kept out, as in the in-memory repository. */
     @Test
+    @DisplayName("In memory decisions of one user at once never fail")
     void inMemoryDecisionsOfOneUserAtOnceNeverFail() throws Exception {
         assertDecisionsAtOnceNeverFail(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis decisions of one user at once never fail")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisDecisionsOfOneUserAtOnceNeverFail() throws Exception {
         assertDecisionsAtOnceNeverFail(redis);
     }
 
     @ParameterizedTest
+    @DisplayName("In memory: a restriction among decisions at once is the one in force")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void inMemoryARestrictionAmongDecisionsAtOnceIsTheOneInForce(String restriction) throws Exception {
         assertRestrictionAmongDecisionsAtOnceIsInForce(new InMemoryZeroTrustActionRepository(),
@@ -415,6 +456,7 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Redis: a restriction among decisions at once is the one in force")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisARestrictionAmongDecisionsAtOnceIsTheOneInForce(String restriction) throws Exception {
@@ -422,11 +464,13 @@ class ZeroTrustActionStorageReproductionTest {
     }
 
     @Test
+    @DisplayName("In memory: the strictest of decisions at once is the one in force")
     void inMemoryTheStrictestOfDecisionsAtOnceIsTheOneInForce() throws Exception {
         assertStrictestOfDecisionsAtOnceIsInForce(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis: the strictest of decisions at once is the one in force")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheStrictestOfDecisionsAtOnceIsTheOneInForce() throws Exception {
         assertStrictestOfDecisionsAtOnceIsInForce(redis);
@@ -547,13 +591,15 @@ class ZeroTrustActionStorageReproductionTest {
         repository.removeAllUserData(user);
     }
 
-    /** Z-16 (1-c): a final write without its observation, processing generation, user or action fails in both. */
+    /** A final write without its observation, processing generation, user or action fails in both. */
     @Test
+    @DisplayName("In memory final write without its observation fails")
     void inMemoryFinalWriteWithoutItsObservationFails() {
         assertFinalWriteWithoutItsObservationFails(new InMemoryZeroTrustActionRepository());
     }
 
     @Test
+    @DisplayName("Redis final write without its observation fails")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisFinalWriteWithoutItsObservationFails() {
         assertFinalWriteWithoutItsObservationFails(redis);
@@ -592,7 +638,7 @@ class ZeroTrustActionStorageReproductionTest {
 
     /**
      * A final write kept out by a stricter user-level action in effect is told apart from one that took effect, so
-     * that the refused ALLOW is not learned (W5-3). It still counts as written for a caller that only asks whether
+     * that the refused ALLOW is not learned. It still counts as written for a caller that only asks whether
      * to retry.
      */
     private static void assertLessStrictWriteTellsKept(

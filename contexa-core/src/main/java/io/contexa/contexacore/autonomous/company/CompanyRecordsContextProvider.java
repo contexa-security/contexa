@@ -62,7 +62,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Judges each request with the company records of the person who answers for it (docs/agent OC-2): the person's own
+ * Judges each request with the company records of the person who answers for it: the person's own
  * request, or for an agent's request the person it acts for or its sponsor ({@link RecordsHolder}). It runs for a
  * request a company rule covers ({@link Policy}: its actions and resource categories), for a person the company knows
  * ({@link Person}), and states on the request's context what the records say about it:
@@ -439,8 +439,9 @@ public class CompanyRecordsContextProvider implements FrictionContextProvider {
         /**
          * The zone of the request's network: a company network, the person's registered trip, or external. The trips
          * are looked up on a company network as well, since the travel record is said to be looked up whenever the
-         * host integrates trips (F-8: a trip whose network is a company site's network was never read there, and the
-         * prompt said no registered trip holds the address); the zone of a company network stays the company's.
+         * host integrates trips (otherwise a trip whose network is a company site's network would never be read there,
+         * and the prompt would say no registered trip holds the address); the zone of a company network stays the
+         * company's.
          */
         private void network() {
             String address = request.clientIp();

@@ -35,7 +35,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * W4-8 (S-28, VR-5): the checks of a v20 security decision on the facts its prompt was drawn from, one function for
+ * The checks of a v20 security decision on the facts its prompt was drawn from, one function for
  * the response checker and the prompt inspector. What a fact says is read from the canonical context the prompt was
  * drawn from, in the fields and with the null rules of the v20 values; whether the prompt states the fact, and the IDs
  * it gave, from the drawn prompt (block headers, entry labels, IDs). The boundaries are those of the v20 system text,
@@ -140,7 +140,7 @@ public final class SecurityDecisionFactChecks {
 
     /**
      * The first boundary of the decision rules the action breaks, in their order, or null: the required BLOCK boundary,
-     * BLOCK without it or a verified signal (K36), the required low-risk boundary, the required covered-work boundary;
+     * BLOCK without it or a verified signal, the required low-risk boundary, the required covered-work boundary;
      * a verified signal is an anomaly, so neither of the last two holds beside it. The boundaries read the
      * given decision facts: the conclusions the decision rules state, which the context keeps beside the records its
      * prompt states.
@@ -156,7 +156,7 @@ public final class SecurityDecisionFactChecks {
             return "BLOCK".equals(action) ? null : REQUIRED_BLOCK;
         }
         if ("BLOCK".equals(action)) {
-            // K36 (decision D5): a signal the server itself confirmed, stated on the VerifiedSignal line, is decisive
+            // A signal the server itself confirmed, stated on the VerifiedSignal line, is decisive
             // evidence a BLOCK may rest on. It permits a BLOCK and does not ask for one: the verified signal boundary
             // part, when a version includes it, says when to choose BLOCK.
             return read.verifiedSignal() ? null : BLOCK_WITHOUT_EVIDENCE;
@@ -171,7 +171,7 @@ public final class SecurityDecisionFactChecks {
     }
 
     /**
-     * v1.0 (A16, from v19 FALSE_AUTHORIZED_RAG_CLAIM): a reason that rests on past records of the same target when the
+     * v1.0 (from v19 FALSE_AUTHORIZED_RAG_CLAIM): a reason that rests on past records of the same target when the
      * prompt draws no past record line, or null.
      */
     public static String pastRecordClaimViolation(DrawnPrompt prompt, String rawReasoning) {
@@ -272,7 +272,7 @@ public final class SecurityDecisionFactChecks {
 
         boolean rateAbuse() {
             CanonicalSecurityContext.Session session = context.getSession();
-            // W5-10 D5: the line states the engine's count of the user's requests in the last 60 minutes beside the
+            // The line states the engine's count of the user's requests in the last 60 minutes beside the
             // host's count; either at the abuse count forms the category, as the line reads.
             Integer lastHour = context.getSessionNarrativeProfile() != null
                     ? context.getSessionNarrativeProfile().getUserRequestsLastHour() : null;
@@ -288,7 +288,7 @@ public final class SecurityDecisionFactChecks {
         }
 
         boolean automation() {
-            // docs/agent A4-4: an agent is an automation client by nature; its client signals form no attack category.
+            // An agent is an automation client by nature; its client signals form no attack category.
             if (AgentLineValues.agent(context) != null) {
                 return false;
             }
@@ -304,7 +304,7 @@ public final class SecurityDecisionFactChecks {
             return stated && context.getIntent() != null && Boolean.TRUE.equals(context.getIntent().getImpossibleTravel());
         }
 
-        /** N2: the stated TenantMatch line says the actor's tenant and the request's tenant differ. */
+        /** The stated TenantMatch line says the actor's tenant and the request's tenant differ. */
         boolean tenantsDiffer() {
             return prompt.states(PromptBlock.DECISION_FACTS, "TenantMatch")
                     && Boolean.TRUE.equals(V1LineValues.tenantsDiffer(context));
@@ -312,7 +312,7 @@ public final class SecurityDecisionFactChecks {
 
         /**
          * The required BLOCK boundary as the decision rules state it: a negative authorization, a tenant conflict that
-         * DataConflicts names or TenantMatch states (N2), or two corroborated attack categories.
+         * DataConflicts names or TenantMatch states, or two corroborated attack categories.
          */
         boolean requiredBlock() {
             String effect = authorizationEffect();
@@ -326,7 +326,7 @@ public final class SecurityDecisionFactChecks {
         }
 
         /**
-         * K36: the prompt states the anomaly signal the server itself issued for the request (the VerifiedSignal line,
+         * The prompt states the anomaly signal the server itself issued for the request (the VerifiedSignal line,
          * drawn only for the trusted verification source); a signal of any other source is a requester's claim.
          */
         boolean verifiedSignal() {

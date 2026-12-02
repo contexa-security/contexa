@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The identity module records the facts of each completed login on the authentication, and the bridge reads them as
- * the stamp's standard fields (W1-4).
+ * the stamp's standard fields.
  */
 class LoginFactsRecorderTest {
 
@@ -148,7 +148,7 @@ class LoginFactsRecorderTest {
         AuthenticationStamp stamp = new SecurityContextAuthenticationStampResolver()
                 .resolve(null, snapshot(), new BridgeProperties()).orElseThrow();
 
-        // The principal is the account, not the per-login identifier the facts carry (P2 correction 7).
+        // The principal is the account, not the per-login identifier the facts carry.
         assertThat(stamp.principalId()).isEqualTo("frank");
         assertThat(stamp.authenticationType()).isEqualTo("PASSWORD+ONE_TIME_CODE");
         assertThat(stamp.mfaCompleted()).isTrue();

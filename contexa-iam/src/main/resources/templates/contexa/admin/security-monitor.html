@@ -50,7 +50,7 @@
                     <div class="text-2xl font-bold" style="color: #fbbf24;" th:text="${authFailure}">0</div>
                     <div class="text-xs mt-1" style="color: #94a3b8;" th:text="#{admin.security.monitor.auth.failure}">Auth Failure</div>
                 </a>
-                <!-- K105: the card opens the overrides it counts (no refused one); the category chip lists every override -->
+                <!-- The card opens the overrides it counts (no refused one); the category chip lists every override -->
                 <a th:href="@{/contexa/admin/security-monitor(category='ADMIN_OVERRIDE', filter='ADMIN_OVERRIDE_APPLIED', hours=${hours}, from=${from})}" class="rounded-lg p-3 text-center" style="background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.3); text-decoration: none;">
                     <div class="text-2xl font-bold" style="color: #818cf8;" th:text="${adminOverride}">0</div>
                     <div class="text-xs mt-1" style="color: #94a3b8;" th:text="#{admin.security.monitor.admin.override}">Admin Override</div>
@@ -59,7 +59,7 @@
 
             <div class="flex flex-wrap items-center gap-3 mb-6" style="background: rgba(30,41,59,0.4); border: 1px solid rgba(71,85,105,0.3); border-radius: 0.5rem; padding: 0.75rem 1rem;">
                 <span class="text-sm" style="color: #94a3b8;" th:text="#{admin.security.monitor.period}">Period:</span>
-                <!-- K93: up to the dashboard's longest period; K108: a period keeps every other filter of the list -->
+                <!-- Up to the dashboard's longest period; a period keeps every other filter of the list -->
                 <a th:each="period : ${periods}" th:data-period="${period.hours}"
                    th:href="@{/contexa/admin/security-monitor(hours=${period.hours}, category=${category}, filter=${filter}, keyword=${keyword}, subject=${subject})}" class="text-xs px-3 py-1 rounded-full"
                    th:style="${hours == period.hours ? 'background: rgba(99,102,241,0.3); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.5);' : 'background: rgba(71,85,105,0.2); color: #94a3b8; border: 1px solid rgba(71,85,105,0.3);'}"
@@ -80,12 +80,12 @@
                 <a th:href="@{/contexa/admin/security-monitor(hours=${hours}, from=${from}, category='ADMIN_OVERRIDE', keyword=${keyword})}" class="text-xs px-3 py-1 rounded-full"
                    th:style="${category == 'ADMIN_OVERRIDE' ? 'background: rgba(99,102,241,0.3); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.5);' : 'background: rgba(71,85,105,0.2); color: #94a3b8; border: 1px solid rgba(71,85,105,0.3);'}"
                    style="text-decoration: none;" th:text="#{admin.security.monitor.filter.admin.override}">Admin Override</a>
-                <!-- K92: the decision records the seal check found mismatched, the ones the dashboard counts -->
+                <!-- The decision records the seal check found mismatched, the ones the dashboard counts -->
                 <a th:href="@{/contexa/admin/security-monitor(hours=${hours}, from=${from}, category='SECURITY_DECISION', filter='SEAL_MISMATCH', keyword=${keyword})}" class="text-xs px-3 py-1 rounded-full"
                    th:style="${filter == 'SEAL_MISMATCH' ? 'background: rgba(248,113,113,0.3); color: #fca5a5; border: 1px solid rgba(248,113,113,0.5);' : 'background: rgba(71,85,105,0.2); color: #94a3b8; border: 1px solid rgba(71,85,105,0.3);'}"
                    style="text-decoration: none;" th:text="#{admin.security.monitor.filter.seal.mismatch}">Seal mismatch</a>
                 <span class="mx-2" style="color: #334155;">|</span>
-                <!-- docs/agent A5-5 (AM-5): the decisions of one subject kind -->
+                <!-- The decisions of one subject kind -->
                 <span class="text-sm" style="color: #94a3b8;" th:text="#{admin.security.monitor.subject}">Subject:</span>
                 <a th:each="kind : ${subjectKinds}"
                    th:href="@{/contexa/admin/security-monitor(hours=${hours}, from=${from}, subject=${kind})}" class="text-xs px-3 py-1 rounded-full"
@@ -97,7 +97,7 @@
                     <input type="hidden" name="from" th:value="${from}" th:if="${from != null}" />
                     <input type="hidden" name="category" th:value="${category}" />
                     <input type="hidden" name="filter" th:value="${filter}" />
-                    <!-- K138: a search keeps the subject chip; the list narrows both -->
+                    <!-- A search keeps the subject chip; the list narrows both -->
                     <input type="hidden" name="subject" th:value="${subject}" th:if="${subject != null}" />
                     <input type="text" name="keyword" th:value="${keyword}"
                            class="px-3 py-1 rounded-md text-xs"
@@ -150,7 +150,7 @@
                 <p class="text-xs mb-4" style="color: #64748b;" th:text="#{admin.security.monitor.ip.events.below}">Below is the full list of events with recorded IP addresses.</p>
             </div>
 
-            <!-- K92: how many records the list holds, the number a dashboard link opening it counts -->
+            <!-- How many records the list holds, the number a dashboard link opening it counts -->
             <p class="text-xs mb-2" style="color: #94a3b8;" id="security-monitor-count"
                th:text="#{admin.security.monitor.list.count(${#numbers.formatInteger(logPage.totalElements, 1, 'COMMA')})}">0 events</p>
             <div class="modern-table overflow-x-auto" tabindex="0" role="region"
@@ -223,9 +223,9 @@
                 </table>
             </div>
 
-            <!-- S10: the policy list's pagination: the first, the previous, the pages near the current one, the next and
+            <!-- The policy list's pagination: the first, the previous, the pages near the current one, the next and
                  the last. A period of 90 days holds millions of records; a link to each of their pages made the page
-                 itself too big to open. Every filter of the list stays on every link (K108). -->
+                 itself too big to open. Every filter of the list stays on every link. -->
             <nav th:if="${logPage.totalPages > 1}" id="security-monitor-pages" class="mt-6 flex justify-center"
                  th:with="currentPage=${logPage.number}, totalPages=${logPage.totalPages},
                           startPage=${T(java.lang.Math).max(0, currentPage - 2)},

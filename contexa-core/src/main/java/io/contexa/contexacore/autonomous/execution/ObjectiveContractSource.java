@@ -18,7 +18,7 @@ package io.contexa.contexacore.autonomous.execution;
 import java.util.List;
 
 /**
- * The business objectives an application declares in code (A2-1), beside the ones it writes in
+ * The business objectives an application declares in code, beside the ones it writes in
  * {@code contexa.security.zerotrust.agent.objective-contracts}. A delegation that names one of these objective families
  * is compared with its contract: the operations and resource families of the application's {@code @Protectable}
  * methods it needs, and the most items one export may carry. Every bean of this type is read once, when the catalog

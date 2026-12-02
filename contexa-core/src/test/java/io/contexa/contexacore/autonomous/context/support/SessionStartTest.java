@@ -7,7 +7,7 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-10: a session starts at its sign-in, else at its creation, else at its first analysed request. */
+/** A session starts at its sign-in, else at its creation, else at its first analysed request. */
 class SessionStartTest {
 
     @Test

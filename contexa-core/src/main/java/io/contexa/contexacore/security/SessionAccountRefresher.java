@@ -32,7 +32,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import java.util.Objects;
 
 /**
- * Keeps an open session in step with its account (Q-14). A session holds what its user could do at sign-in, so a right
+ * Keeps an open session in step with its account. A session holds what its user could do at sign-in, so a right
  * taken away stayed and a disabled user stayed signed in. A version in the shared store moves on when an administrator
  * changes accounts; a session behind it reads its account again on its next request, once: the new authorities replace
  * the old ones, and an account that is gone, disabled or under a new password ends the session.

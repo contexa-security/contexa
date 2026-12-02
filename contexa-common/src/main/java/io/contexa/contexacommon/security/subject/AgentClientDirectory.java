@@ -21,7 +21,7 @@ import org.springframework.lang.Nullable;
 import java.util.Optional;
 
 /**
- * The agents an application approved, looked up by the OAuth2 client their tokens are issued to (A1-2, AG-12b).
+ * The agents an application approved, looked up by the OAuth2 client their tokens are issued to.
  * The resource server accepts a client's own token without a user account only for a client this directory names,
  * and the delegation stamp reads such a client's tokens as the agent's. Contexa's agent registry answers it with its
  * allowlisted agents in service; an application may declare its own bean instead.
@@ -46,7 +46,7 @@ public interface AgentClientDirectory {
 
     /**
      * The identifier of the approved agent in service that signed in with this account, or empty for a person's
-     * account (A1-13). By default an account stands for the agent registered under that identifier or that client.
+     * account. By default an account stands for the agent registered under that identifier or that client.
      *
      * @param tenantId    the tenant of the request, or {@code null} for a single-tenant deployment
      * @param accountName the name the request authenticated as
@@ -80,7 +80,7 @@ public interface AgentClientDirectory {
     }
 
     /**
-     * docs/agent A5-3: whether the client is an agent a security decision or an operator suspended. Its tokens, its own
+     * Whether the client is an agent a security decision or an operator suspended. Its tokens, its own
      * and those issued to it for people, are refused until it is resumed. None by default.
      *
      * @param tenantId the tenant the token names, or {@code null} when it names none, as a token Contexa issues: such a

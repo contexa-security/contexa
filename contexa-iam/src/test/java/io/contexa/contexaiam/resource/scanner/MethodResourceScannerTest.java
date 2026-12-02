@@ -15,10 +15,12 @@ import static org.mockito.Mockito.never;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 class MethodResourceScannerTest {
 
     @Test
+    @DisplayName("Scans @Protectable methods from the packages configured in the database")
     void scansProtectableMethodsFromConfiguredDatabasePackages() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -34,6 +36,7 @@ class MethodResourceScannerTest {
     }
 
     @Test
+    @DisplayName("Excludes beans outside the packages configured in the database")
     void excludesBeansOutsideConfiguredDatabasePackages() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -47,6 +50,7 @@ class MethodResourceScannerTest {
     }
 
     @Test
+    @DisplayName("Does not make the application's beans outside the configured packages")
     void doesNotMakeTheApplicationsBeansOutsideTheConfiguredPackages() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -60,8 +64,9 @@ class MethodResourceScannerTest {
         verify(context, never()).getBean("hostsLazyBean");
     }
 
-    /** PR-49: an application's methods were not listed until someone wrote its package into the console. */
+    /** An application's methods were once not listed until someone wrote its package into the console. */
     @Test
+    @DisplayName("Scans the application's own packages beside the configured ones")
     void scansTheApplicationsOwnPackagesBesideTheConfiguredOnes() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -77,6 +82,7 @@ class MethodResourceScannerTest {
     }
 
     @Test
+    @DisplayName("A package that only starts like the application's is not scanned")
     void aPackageThatOnlyStartsLikeTheApplicationsIsNotScanned() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -92,6 +98,7 @@ class MethodResourceScannerTest {
 
     /** An application in the default package would otherwise turn the scan into a scan of every bean. */
     @Test
+    @DisplayName("The default package is no package to scan")
     void theDefaultPackageIsNoPackageToScan() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -106,6 +113,7 @@ class MethodResourceScannerTest {
 
     /** The application's packages are scanned now, and a refresh must still not make its lazy and prototype beans. */
     @Test
+    @DisplayName("Does not make the application's beans inside its packages either")
     void doesNotMakeTheApplicationsBeansInsideItsPackagesEither() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);
@@ -123,6 +131,7 @@ class MethodResourceScannerTest {
 
     /** The runtime protects every public method of a class annotated as a whole, so the console lists them too. */
     @Test
+    @DisplayName("Lists the public methods of a class protected as a whole")
     void listsThePublicMethodsOfAClassProtectedAsAWhole() {
         ApplicationContext context = mock(ApplicationContext.class);
         SystemRuntimeSettingsService settings = mock(SystemRuntimeSettingsService.class);

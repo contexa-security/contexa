@@ -29,9 +29,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A request of an agent waiting for, or given, the confirmation of the person accountable for it (docs/agent A5-2):
+ * A request of an agent waiting for, or given, the confirmation of the person accountable for it:
  * the person the agent acts for, or the sponsor of an agent acting on its own. The confirmation is bound to the one
- * request it was asked for ({@code requestHash}, A5-9) and is used once.
+ * request it was asked for ({@code requestHash}) and is used once.
  *
  * @param confirmationId  the confirmation's identifier, which the agent polls
  * @param tenantId        the tenant, or null
@@ -72,7 +72,7 @@ public record AgentConfirmation(String confirmationId, @Nullable String tenantId
 
     /** The decision in force for the agent asks for a confirmation (CHALLENGE). */
     public static final String DECISION_CHALLENGE = "DECISION_CHALLENGE";
-    /** The person's delegation to the agent has ended (expired or not started yet), docs/agent F-2. */
+    /** The person's delegation to the agent has ended (expired or not started yet). */
     public static final String DELEGATION_ENDED = "DELEGATION_ENDED";
     /** The agent asked for it itself, for a request a policy lets through only once confirmed. */
     public static final String REQUESTED = "REQUESTED";

@@ -60,9 +60,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * A1-8 (AG-11c): a delegated agent's request the URL policies grant is evaluated again as the person the agent acts
+ * A delegated agent's request the URL policies grant is evaluated again as the person the agent acts
  * for and refused when that person could not make it; every other request is decided as before.
  */
 class CustomDynamicAuthorizationManagerDelegatorTest {
@@ -100,6 +101,7 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("An agent acting for a person who may not make the request is refused")
     void anAgentActingForAPersonWhoMayNotMakeTheRequestIsRefused() {
         CustomDynamicAuthorizationManager manager = manager(new DelegatorAuthority(people), true);
         MockHttpServletRequest request = request(stamp("alice", true));
@@ -109,6 +111,7 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("An agent acting for a person who may make the request is decided as before")
     void anAgentActingForAPersonWhoMayMakeTheRequestIsDecidedAsBefore() {
         CustomDynamicAuthorizationManager manager = manager(new DelegatorAuthority(people), true);
         MockHttpServletRequest request = request(stamp("bob", true));
@@ -118,6 +121,7 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("An unknown delegator refuses and a missing source only records")
     void anUnknownDelegatorRefusesAndAMissingSourceOnlyRecords() {
         MockHttpServletRequest unknown = request(stamp("mallory", true));
         assertThat(manager(new DelegatorAuthority(people), true)
@@ -131,6 +135,7 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("A request authenticated as the delegator is not evaluated twice")
     void aRequestAuthenticatedAsTheDelegatorIsNotEvaluatedTwice() {
         Authentication bobsExchangedToken = UsernamePasswordAuthenticationToken.authenticated(
                 "bob", "n/a", AuthorityUtils.createAuthorityList("ROLE_ANALYST"));
@@ -145,6 +150,7 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("Shadow mode records the refusal without enforcing it")
     void shadowModeRecordsTheRefusalWithoutEnforcingIt() {
         MockHttpServletRequest request = request(stamp("alice", true));
 
@@ -154,6 +160,7 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("People and agents acting on their own are decided as before")
     void peopleAndAgentsActingOnTheirOwnAreDecidedAsBefore() {
         CustomDynamicAuthorizationManager manager = manager(new DelegatorAuthority(people), true);
         MockHttpServletRequest person = new MockHttpServletRequest("GET", REQUEST_PATH);

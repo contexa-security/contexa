@@ -92,7 +92,7 @@ class PromptInspectionApiControllerTest {
         mvc.perform(post(ROOT + "/packages/none/reinspect")).andExpect(status().isNotFound());
     }
 
-    /** R1b-6: a period is left to the automatic round to inspect again; its progress is one count of the period. */
+    /** A period is left to the automatic round to inspect again; its progress is one count of the period. */
     @Test
     void aPeriodIsInspectedAgainByTheRoundAndItsProgressIsOneCount() throws Exception {
         Instant from = Instant.parse("2026-10-11T00:00:00Z");

@@ -21,7 +21,7 @@ import io.micrometer.core.instrument.binder.MeterBinder;
 
 /**
  * Publishes {@link BaselineLearningService#lostLearnings()} to a Micrometer registry as
- * {@code contexa.baseline.learning.lost} (BR-S5, QF-12): the learnings that were worked out but could not be stored. It
+ * {@code contexa.baseline.learning.lost}: the learnings that were worked out but could not be stored. It
  * sits next to the vector store's {@code contexa.vector.store.*} counters in the same registry; reading it changes no
  * decision.
  */

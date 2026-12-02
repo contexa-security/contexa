@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-/** Console design 5: a metric's value, its numerator and denominator, its range and its reason when it has none. */
+/** A metric's value, its numerator and denominator, its range and its reason when it has none. */
 class ZeroTrustConsoleMetricsTest {
 
     private final ZeroTrustConsoleMetrics metrics = new ZeroTrustConsoleMetrics(null, Locale.ENGLISH);
@@ -49,7 +49,7 @@ class ZeroTrustConsoleMetricsTest {
         assertThat(empty.noDataReason()).isEqualTo(ZeroTrustConsoleMetrics.NO_DECISIONS);
     }
 
-    /** The Wilson interval: 47 of 50 is 94% with 84% to 98% around it (console design 6.3). */
+    /** The Wilson interval: 47 of 50 is 94% with 84% to 98% around it. */
     @Test
     void theRangeIsTheWilsonInterval() {
         RangedMetric ranged = metrics.ranged("reviewValid", 47, 50, null);
@@ -109,7 +109,7 @@ class ZeroTrustConsoleMetricsTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> ZeroTrustConsoleRange.of("custom", "2025-01-01", "2026-11-14", clock))
                 .isInstanceOf(IllegalArgumentException.class);
-        // K87: a screen's link names the first moment of a period of no whole days; the hourly rule reads its hour.
+        // A screen's link names the first moment of a period of no whole days; the hourly rule reads its hour.
         ZeroTrustConsoleRange since = ZeroTrustConsoleRange.of("custom", "2026-11-10T09:30:00Z", null, clock);
         assertThat(since.from()).isEqualTo(Instant.parse("2026-11-10T09:30:00Z"));
         assertThat(since.fromHour().toInstant()).isEqualTo(Instant.parse("2026-11-10T09:00:00Z"));

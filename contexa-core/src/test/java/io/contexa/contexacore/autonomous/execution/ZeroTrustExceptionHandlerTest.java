@@ -52,7 +52,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("동기 판정의 CHALLENGE는 응답 전에 본인 확인 절차를 시작하고 이어 갈 주소를 함께 보낸다")
+    @DisplayName("A synchronous CHALLENGE decision starts the verification flow before the response and sends the address to continue at")
     void aChallengeDecidedInTheRequestStartsTheStepUpFlow() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler(starter(Optional.of("/mfa/select-factor")));
 
@@ -109,7 +109,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("분석이 바빠 받지 못한 요청은 429와 Retry-After로 거절하고 통과시키지 않는다 (RL-12)")
+    @DisplayName("A request that could not be accepted because the analysis is busy is rejected with 429 and Retry-After, not let through")
     void aRequestTheAnalysisCannotTakeInIsRefusedAsBusyWithRetryAfter() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler(starter(Optional.of("/mfa/select-factor")));
 
@@ -125,7 +125,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("분석 시간 초과와 분석 필요 응답은 이전 그대로다 (RL-12)")
+    @DisplayName("The analysis timeout and analysis-required responses are unchanged")
     void theOtherPendingAnswersStayAsTheyWere() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler();
 
@@ -141,7 +141,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("CHALLENGE가 아닌 판정은 본인 확인 절차를 시작하지 않고 응답도 그대로다")
+    @DisplayName("A decision other than CHALLENGE does not start the verification flow and its response is unchanged")
     void otherDecisionsDoNotStartIt() throws Exception {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler(starter(Optional.of("/mfa/select-factor")));
 
@@ -158,7 +158,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("시작 장치가 없거나, 시작하지 못했거나, 실패해도 응답은 이전과 같다")
+    @DisplayName("The response is the same as before when there is no starter, when it could not start, or when it fails")
     void theAnswerStaysAsItWasWhenNothingStarts() {
         ZeroTrustAccessDeniedException challenge = ZeroTrustAccessDeniedException.challengeRequired("Payment");
 
@@ -175,11 +175,12 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     /**
-     * CF-22 (A5-2): an agent's request a CHALLENGE decided in it stopped is answered by the confirmation gate (the
+     * An agent's request a CHALLENGE decided in it stopped is answered by the confirmation gate (the
      * accountable person is asked); the handler then writes nothing and starts no step-up. Other decisions and a
      * starter that does not answer keep the plain answer.
      */
     @Test
+    @DisplayName("An agents challenge decided in the request is answered by its confirmation")
     void anAgentsChallengeDecidedInTheRequestIsAnsweredByItsConfirmation() {
         AtomicInteger answers = new AtomicInteger();
         ZeroTrustChallengeFlowStarter agentAware = new ZeroTrustChallengeFlowStarter() {
@@ -211,7 +212,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     /**
-     * Finding F-7 (ownership harness 2026-11-03): an application's own advice for AccessDeniedException answered
+     * An application's own advice for AccessDeniedException once answered
      * Contexa's decisions with its own 403 because this advice came last. It handles Contexa's exceptions only, so it
      * goes first.
      */
@@ -224,7 +225,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     /**
-     * Finding F-17: a browser that met a decision made inside a protected method got the error page 403 for every
+     * A browser that met a decision made inside a protected method once got the error page 403 for every
      * decision. It goes to the screen of the decision, as the request filters send it.
      */
     @Test

@@ -37,7 +37,7 @@ public interface PolicyService {
     Page<Policy> searchPolicies(String keyword, Pageable pageable);
     Page<Policy> searchPolicies(String keyword, Policy.ApprovalStatus approvalStatus, Boolean activeFilter, Pageable pageable);
 
-    /** K92: as {@link #searchPolicies(String, Policy.ApprovalStatus, Boolean, Pageable)}, of the policies of the IDs only. */
+    /** As {@link #searchPolicies(String, Policy.ApprovalStatus, Boolean, Pageable)}, of the policies of the IDs only. */
     Page<Policy> searchPolicies(String keyword, Policy.ApprovalStatus approvalStatus, Boolean activeFilter,
                                 Collection<Long> onlyIds, Pageable pageable);
     Policy findById(Long id);
@@ -51,7 +51,7 @@ public interface PolicyService {
     void deletePolicy(Long id, String changeReason);
 
     /**
-     * Deletes a role's automatic policy that has nothing left to target (D42), keeping the permissions and their links
+     * Deletes a role's automatic policy that has nothing left to target, keeping the permissions and their links
      * to the resources: a resource no other policy targets goes back from POLICY_CONNECTED to PERMISSION_CREATED.
      * Deleting a role keeps the cleanup of {@link #deletePolicy(Long, String)}.
      */

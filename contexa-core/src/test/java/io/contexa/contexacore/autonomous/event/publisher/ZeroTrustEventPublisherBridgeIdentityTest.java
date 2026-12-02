@@ -50,11 +50,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * bridge v2 step B4: the engine's events name their user by the one rule of the request's identity, a sign-in's after
+ * The engine's events name their user by the one rule of the request's identity, a sign-in's after
  * the bridge read the request again for it, and say how the bridge identified the user (source, outcome, problems)
  * beside the bridge's coverage keys, which stay.
  */
-@DisplayName("엔진 이벤트의 사용자와 bridge 신원 키(bridge v2 B4)")
+@DisplayName("The user of an engine event and the bridge identity keys")
 class ZeroTrustEventPublisherBridgeIdentityTest {
 
     private final List<Object> events = new ArrayList<>();
@@ -69,7 +69,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("로그인 이벤트의 사용자는 bridge가 로그인 때 다시 해석한 신원의 사용자 ID다")
+    @DisplayName("The user of a sign-in event is the user ID of the identity the bridge re-resolved at sign-in")
     void aSignInIsDecidedForTheIdentityReadAgainForIt() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/login");
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
@@ -86,9 +86,9 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
                 .containsEntry(ZeroTrustEventPublisher.BRIDGE_IDENTITY_OUTCOME, "RESOLVED");
     }
 
-    /** bridge v2 B5-2, ContexaBridge.signedIn: the user the application named is the identity already. */
+    /** ContexaBridge.signedIn: the user the application named is the identity already. */
     @Test
-    @DisplayName("레거시가 알린 로그인은 bridge를 다시 해석하지 않고 요청 신원의 사용자로 한 번만 엔진에 간다")
+    @DisplayName("A sign-in the legacy application reported does not resolve the bridge again and reaches the engine once, as the user of the request identity")
     void aNamedSignInGoesOnceForTheIdentityOfTheRequestWithoutTheBridge() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/legacy/login");
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
@@ -105,7 +105,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("신원이 없으면 로그인 이벤트의 사용자는 로그인 인증의 주체이고 요청 이벤트와 같은 이름 규칙을 쓴다")
+    @DisplayName("Without an identity, the user of a sign-in event is the principal of the sign-in authentication and follows the same naming rule as a request event")
     void withoutAnIdentityASignInIsNamedByTheOneSubjectRule() {
         Authentication padded = UsernamePasswordAuthenticationToken.authenticated(" alice ", null, List.of());
 
@@ -115,7 +115,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("앱 고유 principal로 로그인하면 Contexa는 필드를 추측하지 않고 사용자를 정하지 않는다")
+    @DisplayName("When the user signs in with an application-specific principal, Contexa does not guess its fields and does not decide a user")
     void aSignInOfAnApplicationsOwnPrincipalNamesNoUser() {
         Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyLoginUser("kim01"), null,
                 List.of());
@@ -126,7 +126,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("요청 이벤트의 사용자는 해석한 신원의 사용자 ID다")
+    @DisplayName("The user of a request event is the user ID of the resolved identity")
     void aRequestIsDecidedForItsResolvedIdentity() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
@@ -139,7 +139,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("엔진 이벤트에 신원의 출처·결과·문제 이름이 실린다")
+    @DisplayName("The engine event carries the source, the outcome and the problem names of the identity")
     void theEventSaysHowTheBridgeIdentifiedTheUser() {
         ZeroTrustSpringEvent event = requestEventWith(resolved("kim01", ContexaIdentity.Source.RESOLVER,
                 Set.of(SubjectProblem.EMAIL_MISSING, SubjectProblem.RESOLVER_SLOW), null));
@@ -151,7 +151,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("성립하지 않은 신원은 출처 없이 결과와 문제만 싣는다")
+    @DisplayName("An identity that did not form carries only the outcome and the problems, without a source")
     void anUnresolvedIdentityCarriesNoSource() {
         ZeroTrustSpringEvent event = requestEventWith(ContexaIdentity.unresolved(ContexaIdentity.Outcome.FAILED,
                 Set.of(SubjectProblem.RESOLVER_FAILED)));
@@ -163,7 +163,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("문제가 없는 신원은 문제 목록 키를 싣지 않는다")
+    @DisplayName("An identity without problems does not carry the problem list key")
     void anIdentityThatBrokeNothingCarriesNoProblems() {
         ZeroTrustSpringEvent event = requestEventWith(
                 resolved("kim01", ContexaIdentity.Source.REQUEST_ATTRIBUTE, Set.of(), null));
@@ -174,7 +174,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("bridge가 보지 않은 요청의 이벤트에는 신원 키가 없다")
+    @DisplayName("The event of a request the bridge did not see has no identity keys")
     void aRequestTheBridgeHasNotSeenCarriesNoIdentityKeys() {
         RequestContextHolder.setRequestAttributes(
                 new ServletRequestAttributes(new MockHttpServletRequest("GET", "/orders")));
@@ -186,7 +186,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
     }
 
     @Test
-    @DisplayName("bridge 수집 범위 키는 신원 키와 함께 그대로 남는다")
+    @DisplayName("The bridge collection scope keys stay alongside the identity keys")
     void theCoverageKeysStayBesideTheIdentityKeys() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setAttribute(BridgeRequestAttributes.COVERAGE_REPORT, new BridgeCoverageReport(
@@ -233,7 +233,7 @@ class ZeroTrustEventPublisherBridgeIdentityTest {
 
     private static ContexaIdentity resolved(String userId, ContexaIdentity.Source source, Set<SubjectProblem> problems,
                                             Authentication readFrom) {
-        return ContexaIdentity.resolved(ContexaSubject.of(userId, userId + "@seum.example").build(), source, problems,
+        return ContexaIdentity.resolved(ContexaSubject.of(userId, userId + "@corp.example").build(), source, problems,
                 readFrom);
     }
 

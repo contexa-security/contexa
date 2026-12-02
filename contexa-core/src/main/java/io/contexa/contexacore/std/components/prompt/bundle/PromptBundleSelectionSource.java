@@ -16,8 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.bundle;
 
 /**
- * What chose the bundle a prompt ran (the {@code promptBundleSelectionSource} of the execution record, version
- * management 6.3).
+ * What chose the bundle a prompt ran (the {@code promptBundleSelectionSource} of the execution record).
  */
 public enum PromptBundleSelectionSource {
     /** Nothing chose a bundle, or the chosen bundle is not one the build runs: the build's default bundle ran. */
@@ -29,13 +28,13 @@ public enum PromptBundleSelectionSource {
     /** The registry's canary release, for a request inside the canary share of its scope. */
     CANARY,
     /**
-     * W6-9 (P6-CHANGE-6): the registry's shadow release, run on sampled requests apart from the decision, sealed and
+     * The registry's shadow release, run on sampled requests apart from the decision, sealed and
      * never enforced or learned.
      */
     SHADOW,
     /**
      * A sealed decision drawn again with a chosen bundle and asked once, apart from any decision: nothing is enforced,
-     * learned or sealed (V-2.2 of the v21 plan).
+     * learned or sealed.
      */
     REPLAY
 }

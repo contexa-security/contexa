@@ -51,7 +51,7 @@ public class CapabilityRequirementResolver {
     }
 
     /**
-     * P23: a requirement of a capability this version does not have (one an upgrade removed, such as pqa-engine)
+     * A requirement of a capability this version does not have (one an upgrade removed, such as pqa-engine)
      * decides nothing; it is reported once and left, so an installation that kept it in its settings still starts.
      */
     private void reportUnknownRequirements() {
@@ -298,7 +298,7 @@ public class CapabilityRequirementResolver {
      * Whether the configured zero trust mode analyses requests (SHADOW, ENFORCE), read as SecurityZeroTrustProperties
      * reads it: enabled by default, ENFORCE by default, the mode's spelling as lenient as an enum's binding. OBSERVE and
      * DISABLED send nothing to a model, so a missing chat model or decision strategy is the state the operator chose
-     * there, not a defect to report as an error at every start (mall D1, D2).
+     * there, not a defect to report as an error at every start.
      */
     private boolean zeroTrustAnalyses() {
         if (!getBoolean("contexa.security.zerotrust.enabled", true)) {

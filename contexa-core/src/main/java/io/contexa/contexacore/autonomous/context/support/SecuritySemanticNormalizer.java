@@ -52,7 +52,7 @@ public final class SecuritySemanticNormalizer {
 
     /**
      * The login method of the first value that names one. A login of several methods keeps them all, once each, in the
-     * one order of the recorded names ({@code PASSWORD+ONE_TIME_CODE}, W5-10 D6), so that its second factor is kept.
+     * one order of the recorded names ({@code PASSWORD+ONE_TIME_CODE}), so that its second factor is kept.
      */
     public static String normalizeAuthenticationType(Object... rawValues) {
         for (Object rawValue : rawValues) {
@@ -332,10 +332,10 @@ public final class SecuritySemanticNormalizer {
     }
 
     /**
-     * Whether two network values name the same network. Learned baselines and memory documents written before W2-4
-     * hold the three-octet prefix ({@code a.b.c}) where the request now carries the band ({@code a.b.c.0/24}); both
-     * forms of the same /24 compare equal. Other values compare as written, ignoring case, so an address is not its
-     * band.
+     * Whether two network values name the same network. Learned baselines and memory documents written before the
+     * band form was introduced hold the three-octet prefix ({@code a.b.c}) where the request now carries the band
+     * ({@code a.b.c.0/24}); both forms of the same /24 compare equal. Other values compare as written, ignoring
+     * case, so an address is not its band.
      */
     public static boolean sameNetwork(String left, String right) {
         String leftKey = networkKey(left);
@@ -376,7 +376,7 @@ public final class SecuritySemanticNormalizer {
     }
 
     /**
-     * The network of a request in one form (W2-4, B-10): the IPv4 /24 band ({@code 10.40.12.0/24}) or the IPv6 /64
+     * The network of a request in one form: the IPv4 /24 band ({@code 10.40.12.0/24}) or the IPv6 /64
      * prefix ({@code 2001:db8:0:1::/64}). A band the host gives keeps its own length; a three-octet prefix, the form
      * learned baselines stored before, reads as its /24 band. Without a band, the band of the address; an address that
      * is neither IPv4 nor IPv6 gives no network.
@@ -451,7 +451,7 @@ public final class SecuritySemanticNormalizer {
     }
 
     /**
-     * The operating system in one vocabulary (W2-4, B-10): WINDOWS, MAC, IOS, ANDROID, CHROMEOS or LINUX, else the
+     * The operating system in one vocabulary: WINDOWS, MAC, IOS, ANDROID, CHROMEOS or LINUX, else the
      * name as an upper-case word. A word that names no operating system (a device class such as DESKTOP, or UNKNOWN)
      * gives no value, so that an unknown system is not stated as one.
      */

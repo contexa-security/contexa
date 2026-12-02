@@ -86,15 +86,15 @@ class BaselineLearningServiceTest {
         zeroTrustProperties.setBaseline(baselineSettings);
 
         service = new BaselineLearningService(baselineDataStore, zeroTrustProperties);
-        // The mocked store answers the read results from its stubbed baselines, as the store's default does (W5-8).
+        // The mocked store answers the read results from its stubbed baselines, as the store's default does.
         when(baselineDataStore.readUserBaseline(anyString())).thenCallRealMethod();
         when(baselineDataStore.readOrganizationBaseline(anyString())).thenCallRealMethod();
-        // ... and tells a stored save as its default does (QF-12): the default saves through saveUserBaseline.
+        // ... and tells a stored save as its default does: the default saves through saveUserBaseline.
         when(baselineDataStore.saveUserBaselineChecked(anyString(), any())).thenCallRealMethod();
     }
 
     /**
-     * QF-12: a save the store reports as failed is tried once more, a learning that still could not be stored is
+     * A save the store reports as failed is tried once more, a learning that still could not be stored is
      * counted and is not reported as learned (the store used to swallow the failure, and the learning was reported as
      * done while the baseline stayed as it was).
      */
@@ -226,6 +226,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
+    @DisplayName("Should learn one network form and the device as a browser on a system")
     void shouldLearnOneNetworkFormAndTheDeviceAsABrowserOnASystem() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(BaselineVector.builder()
                 .userId("org1_user1")
@@ -253,7 +254,7 @@ class BaselineLearningServiceTest {
         ArgumentCaptor<BaselineVector> captor = ArgumentCaptor.forClass(BaselineVector.class);
         verify(baselineDataStore).saveUserBaseline(eq("org1_user1"), captor.capture());
         BaselineVector saved = captor.getValue();
-        // W2-4: a prefix learned before is the same /24 band, "Windows" is WINDOWS and "Desktop" names no system; the
+        // A prefix learned before is the same /24 band, "Windows" is WINDOWS and "Desktop" names no system; the
         // counts move with the values. The device is learned as one value, the browser on the system.
         assertThat(saved.getNormalIpRanges()).containsExactly("10.40.12.0/24");
         assertThat(saved.getNormalIpBands()).containsExactly("10.40.12.0/24");
@@ -331,10 +332,10 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Without a personal baseline the organization baseline is not copied into one (W5-5)")
+    @DisplayName("Without a personal baseline the organization baseline is not copied into one")
     void shouldNotCopyTheOrganizationBaselineIntoAPersonalOne() {
-        // The organization baseline is a peer reference only (dictionary 2.1); an organization named by the user name
-        // is no organization at all.
+        // The organization baseline is a peer reference only (as the prompt dictionary defines it); an organization
+        // named by the user name is no organization at all.
         BaselineVector orgBaseline = BaselineVector.builder()
                 .userId("org:org1")
                 .avgTrustScore(0.75)
@@ -349,7 +350,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("The organization's usual values are the ones of at least 5% of its learned requests (W5-10 D7)")
+    @DisplayName("The organization's usual values are the ones of at least 5% of its learned requests")
     void theOrganizationsUsualValuesAreItsFrequentOnes() {
         BaselineVector orgBaseline = BaselineVector.builder()
                 .userId("org:org1")
@@ -374,7 +375,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A first learning starts from the request itself, not from the baseline of another organization (W5-5)")
+    @DisplayName("A first learning starts from the request itself, not from the baseline of another organization")
     void aFirstLearningStartsFromTheRequestItself() {
         BaselineVector orgBaseline = BaselineVector.builder()
                 .userId("org:org1")
@@ -402,7 +403,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("The organization baseline adds what each learning adds, not the member's whole history again (W5-5)")
+    @DisplayName("The organization baseline adds what each learning adds, not the member's whole history again")
     void organizationFrequenciesAddOnlyWhatEachLearningAdds() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -422,7 +423,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("The organization baseline is read into today's vocabulary and stamped with it, as a member's is (W5-7)")
+    @DisplayName("The organization baseline is read into today's vocabulary and stamped with it, as a member's is")
     void theOrganizationBaselineIsReadIntoTodaysVocabularyAndStamped() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         // Stored before the vocabulary was stamped: a login of the first vocabulary may have had a second method.
@@ -449,7 +450,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-21 (a): one member's learnings on five days do not establish the organization baseline")
+    @DisplayName("One member's learnings on five days do not establish the organization baseline")
     void oneMembersLearningsDoNotEstablishTheOrganizationBaseline() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -464,7 +465,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-21 (a): the learnings of enough members on enough dates establish the organization baseline")
+    @DisplayName("The learnings of enough members on enough dates establish the organization baseline")
     void theLearningsOfEnoughMembersOnEnoughDatesEstablishTheOrganizationBaseline() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -489,7 +490,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-21 (b): a value cut from an organization list leaves no count behind")
+    @DisplayName("A value cut from an organization list leaves no count behind")
     void aValueCutFromAnOrganizationListLeavesNoCountBehind() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -519,10 +520,11 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-21 (c): a member's baseline in an earlier vocabulary adds only what the learning added")
+    @DisplayName("A member's baseline in an earlier vocabulary adds only what the learning added")
     void aMembersBaselineInAnEarlierVocabularyAddsOnlyWhatTheLearningAdded() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
-        // Learned before W2-4: the network as a three-octet prefix, the baseline not stamped with a vocabulary.
+        // Learned before the /24 band form: the network as a three-octet prefix, the baseline not stamped with a
+        // vocabulary.
         store.saveUserBaseline("member-old", BaselineVector.builder()
                 .userId("member-old")
                 .updateCount(30L)
@@ -551,7 +553,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A client without a browser still teaches its time, network and path; only the device stays empty (W5-6)")
+    @DisplayName("A client without a browser still teaches its time, network and path; only the device stays empty")
     void aClientWithoutABrowserTeachesAllButTheDevice() {
         when(baselineDataStore.getUserBaseline("api-client")).thenReturn(null);
         for (String userAgent : new String[]{"curl/8.4.0", null}) {
@@ -579,7 +581,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A request without a browser counts on an established baseline and leaves its devices as they were (W5-6)")
+    @DisplayName("A request without a browser counts on an established baseline and leaves its devices as they were")
     void aRequestWithoutABrowserKeepsTheLearnedDevices() {
         BaselineVector current = BaselineVector.builder()
                 .userId("mixed-client")
@@ -612,7 +614,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A personal baseline not established says which conditions it misses (W5-10 D4)")
+    @DisplayName("A personal baseline not established says which conditions it misses")
     void aPersonalBaselineNotEstablishedSaysWhichConditionsItMisses() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -648,7 +650,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Twenty-five learnings on one day do not establish a baseline (W5-10 D4)")
+    @DisplayName("Twenty-five learnings on one day do not establish a baseline")
     void learningsOfOneDayDoNotEstablishABaseline() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -661,7 +663,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Learnings on five days that stopped bringing new values establish a baseline (W5-10 D4)")
+    @DisplayName("Learnings on five days that stopped bringing new values establish a baseline")
     void learningsOnFiveDaysThatConvergedEstablishABaseline() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -674,7 +676,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A baseline whose recent learnings still bring new values is not established (W5-10 D4)")
+    @DisplayName("A baseline whose recent learnings still bring new values is not established")
     void aBaselineStillBringingNewValuesIsNotEstablished() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -689,7 +691,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A baseline stored before its days were kept is not known to be established (W5-10 D4)")
+    @DisplayName("A baseline stored before its days were kept is not known to be established")
     void aBaselineStoredWithoutItsDaysIsNotKnownToBeEstablished() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         store.saveUserBaseline("user-old", BaselineVector.builder()
@@ -704,7 +706,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A user's baseline is kept under the tenant of the request (W5-10 D9)")
+    @DisplayName("A user's baseline is kept under the tenant of the request")
     void aUsersBaselineIsKeptUnderTheTenantOfTheRequest() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -723,7 +725,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-1: an agent's request learns and reads under the agent's key, never the person's")
+    @DisplayName("An agent's request learns and reads under the agent's key, never the person's")
     void anAgentsRequestLearnsAndReadsUnderTheAgentsKey() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         store.saveUserBaseline("user-p", BaselineVector.builder()
@@ -752,7 +754,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-4: a value learned without a verification leaves when it is not seen within the expiry")
+    @DisplayName("A value learned without a verification leaves when it is not seen within the expiry")
     void anUnverifiedValueLeavesWhenItIsNotSeenWithinTheExpiry() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(400));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -776,7 +778,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-4: when a dimension is full, the value whose frequency counts least after its age leaves")
+    @DisplayName("When a dimension is full, the value whose frequency counts least after its age leaves")
     void theValueWhoseAgedFrequencyCountsLeastGivesUpItsPlace() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(400));
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -798,7 +800,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A baseline learned before the tenant key is read and moved under it (W5-10 D9)")
+    @DisplayName("A baseline learned before the tenant key is read and moved under it")
     void aBaselineLearnedBeforeTheTenantKeyIsReadAndMovedUnderIt() {
         InMemoryBaselineDataStore store = new InMemoryBaselineDataStore(Duration.ofDays(30));
         store.saveUserBaseline("user-m", BaselineVector.builder()
@@ -849,7 +851,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Learnings of one user at the same time all count (W5-8)")
+    @DisplayName("Learnings of one user at the same time all count")
     void concurrentLearningsOfOneUserAllCount() throws Exception {
         SlowBaselineStore store = new SlowBaselineStore();
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -861,7 +863,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Learnings of two members of one organization at the same time all count in it (W5-8)")
+    @DisplayName("Learnings of two members of one organization at the same time all count in it")
     void concurrentLearningsOfOneOrganizationAllCount() throws Exception {
         SlowBaselineStore store = new SlowBaselineStore();
         BaselineLearningService learning = new BaselineLearningService(store, zeroTrustProperties);
@@ -874,7 +876,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A failed read is not taken for no baseline: nothing is written over it (W5-8)")
+    @DisplayName("A failed read is not taken for no baseline: nothing is written over it")
     void aFailedReadWritesNothing() {
         doReturn(BaselineDataStore.BaselineRead.failed()).when(baselineDataStore).readUserBaseline("user-f");
 
@@ -885,7 +887,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A failed read of the organization baseline writes nothing over it (W5-8)")
+    @DisplayName("A failed read of the organization baseline writes nothing over it")
     void aFailedOrganizationReadWritesNothingOverIt() {
         when(baselineDataStore.getUserBaseline("user-g")).thenReturn(null);
         doReturn(BaselineDataStore.BaselineRead.failed()).when(baselineDataStore).readOrganizationBaseline("org-g");
@@ -897,7 +899,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Without the update lock nothing is learned (W5-8)")
+    @DisplayName("Without the update lock nothing is learned")
     void aLockNotTakenLearnsNothing() {
         DistributedLockService locks = mock(DistributedLockService.class);
         when(locks.tryLockWithWait(anyString(), anyString(), any(), any())).thenReturn(false);
@@ -908,9 +910,9 @@ class BaselineLearningServiceTest {
         verify(baselineDataStore, never()).saveUserBaseline(anyString(), any());
     }
 
-    /** QF-12 b: a lock that was not taken in time is tried once more; a learning it still loses is counted. */
+    /** A lock that was not taken in time is tried once more; a learning it still loses is counted. */
     @Test
-    @DisplayName("A lock not taken twice learns nothing and the lost learning is counted (QF-12 b)")
+    @DisplayName("A lock not taken twice learns nothing and the lost learning is counted")
     void aLockNotTakenTwiceCountsALostLearning() {
         DistributedLockService locks = mock(DistributedLockService.class);
         when(locks.tryLockWithWait(anyString(), anyString(), any(), any())).thenReturn(false);
@@ -927,7 +929,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A lock taken on the second try learns, and nothing is counted as lost (QF-12 b)")
+    @DisplayName("A lock taken on the second try learns, and nothing is counted as lost")
     void aLockTakenOnTheSecondTryLearns() {
         DistributedLockService locks = mock(DistributedLockService.class);
         when(locks.tryLockWithWait(anyString(), anyString(), any(), any())).thenReturn(false, true);
@@ -944,7 +946,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A lock taken on the first try is tried once, learns as before, and nothing is counted as lost (QF-12 b)")
+    @DisplayName("A lock taken on the first try is tried once, learns as before, and nothing is counted as lost")
     void aLockTakenOnTheFirstTryIsTriedOnce() {
         DistributedLockService locks = mock(DistributedLockService.class);
         when(locks.tryLockWithWait(anyString(), anyString(), any(), any())).thenReturn(true);
@@ -1018,7 +1020,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("A learning moves a baseline of another vocabulary into today's and stamps it (W5-7)")
+    @DisplayName("A learning moves a baseline of another vocabulary into today's and stamps it")
     void aLearningMovesAnUnstampedBaselineIntoTodaysVocabulary() {
         BaselineVector unstamped = BaselineVector.builder()
                 .userId("user-v")
@@ -1135,7 +1137,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("An unparseable user agent is learned without a device and without storing null or the raw text (W5-6)")
+    @DisplayName("An unparseable user agent is learned without a device and without storing null or the raw text")
     void shouldSkipFirstLearningWhenUserAgentCannotBeParsed() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(null);
 
@@ -1186,7 +1188,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Action family learning should use the request's family from its protected method (W2-1)")
+    @DisplayName("Action family learning should use the request's family from its protected method")
     void shouldLearnTheSameActionFamilyTheContextGivesTheRequest() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(null);
 
@@ -1212,6 +1214,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
+    @DisplayName("Should learn the hosts URL template as the path family")
     void shouldLearnTheHostsUrlTemplateAsThePathFamily() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(null);
 
@@ -1230,13 +1233,14 @@ class BaselineLearningServiceTest {
 
         assertThat(service.learnIfNormal("org1_user1", decision, event)).isTrue();
 
-        // Reading another document later is the same kind of request, not a new path (W2-2).
+        // Reading another document later is the same kind of request, not a new path.
         ArgumentCaptor<BaselineVector> captor = ArgumentCaptor.forClass(BaselineVector.class);
         verify(baselineDataStore).saveUserBaseline(eq("org1_user1"), captor.capture());
         assertThat(captor.getValue().getFrequentPaths()).containsExactly("/api/documents/{documentKey}");
     }
 
     @Test
+    @DisplayName("Should read stored path families under todays rule")
     void shouldReadStoredPathFamiliesUnderTodaysRule() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(BaselineVector.builder()
                 .userId("org1_user1")
@@ -1256,6 +1260,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
+    @DisplayName("Should read stored hours and values in one order")
     void shouldReadStoredHoursAndValuesInOneOrder() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(BaselineVector.builder()
                 .userId("org1_user1")
@@ -1271,15 +1276,15 @@ class BaselineLearningServiceTest {
                 .timestamp(LocalDateTime.now().atZone(ZoneId.systemDefault()).toInstant())
                 .build();
 
-        // E-1: the stored arrays keep insertion order; the same baseline reads the same way on every run.
+        // The stored arrays keep insertion order; the same baseline reads the same way on every run.
         BaselineEvidenceSnapshot snapshot = service.buildBaselineEvidenceSnapshot("org1_user1", event);
         assertThat(snapshot.accessHours()).containsExactly("3", "9", "17");
-        // W2-4: prefixes learned before read as their /24 bands.
+        // Prefixes learned before the /24 band form read as their /24 bands.
         assertThat(snapshot.networks()).containsExactly("10.20.1.0/24", "10.40.12.0/24");
     }
 
     @Test
-    @DisplayName("the baseline evidence carries how many learned requests held each value (W2-5)")
+    @DisplayName("the baseline evidence carries how many learned requests held each value")
     void theBaselineEvidenceCarriesTheCountOfEachValue() {
         when(baselineDataStore.getUserBaseline("org1_user1")).thenReturn(BaselineVector.builder()
                 .userId("org1_user1")
@@ -1368,7 +1373,7 @@ class BaselineLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Resource class learning should never take the class from a family hint (W2-10)")
+    @DisplayName("Resource class learning should never take the class from a family hint")
     void shouldNotLearnAClassFromAFamilyHint() {
         when(baselineDataStore.getUserBaseline("org1_user3")).thenReturn(BaselineVector.builder()
                 .userId("org1_user3")
@@ -1411,8 +1416,8 @@ class BaselineLearningServiceTest {
                 .timestamp(LocalDateTime.of(2026, 3, 30, 2, 10).atZone(ZoneId.systemDefault()).toInstant())
                 .build();
 
-        // The new-user warning is the baseline evidence summary of a user without a personal baseline (W3-5: the
-        // prompt context method that also returned it had no caller and was removed).
+        // The new-user warning is the baseline evidence summary of a user without a personal baseline (the prompt
+        // context method that also returned it had no caller and was removed).
         String warning = service.buildBaselineEvidenceSnapshot("org1_user1", event).summary();
 
         assertThat(warning).contains("IP: 192.168.1.100 (range 192.168.1.0/24)");

@@ -36,7 +36,7 @@ import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
 /**
- * The admin API of agent registration (docs/agent OC-3): register an agent with its OAuth2 client (and its account),
+ * The admin API of agent registration: register an agent with its OAuth2 client (and its account),
  * rotate the client's secret, transfer the sponsor, deregister and remove. The agent is named in the body, since agent
  * identifiers may hold any character. A secret is returned once and never again.
  */

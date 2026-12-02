@@ -50,13 +50,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * R-9 (F-04): Contexa's screens bring Thymeleaf to an application's class path, and Spring Boot then configures a Thymeleaf
+ * Contexa's screens bring Thymeleaf to an application's class path, and Spring Boot then configures a Thymeleaf
  * view resolver for every view name, which is asked before JSP: an application written for JSP answered its pages with a
  * missing Thymeleaf template. Spring Boot's Thymeleaf support is left out of an application that does not use Thymeleaf
  * itself (no {@code spring.thymeleaf} setting, no template of its own, no class of its own that names Thymeleaf), switched
  * on or not; Contexa's screens have a template engine of their own. An application that uses Thymeleaf keeps it.
  */
-@DisplayName("Thymeleaf를 쓰지 않는 앱에는 Spring Boot의 Thymeleaf 자동 구성을 넣지 않는다")
+@DisplayName("Spring Boot's Thymeleaf auto-configuration is left out for an application that does not use Thymeleaf")
 class StandaloneAutoConfigurationFilterThymeleafTest {
 
     private static final String[] THYMELEAF = {
@@ -68,7 +68,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
     Path classPath;
 
     @Test
-    @DisplayName("Thymeleaf를 쓰지 않는 앱은 켜져 있든 아니든 Spring Boot의 Thymeleaf 자동 구성을 받지 않는다")
+    @DisplayName("An application that does not use Thymeleaf gets no Spring Boot Thymeleaf auto-configuration, whether or not Contexa is switched on")
     void anApplicationWithoutThymeleafGetsNoneOfSpringBootsThymeleaf() throws IOException {
         DefaultListableBeanFactory application = applicationOn(classPathWith(), NoThymeleaf.class);
 
@@ -78,7 +78,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
     }
 
     @Test
-    @DisplayName("Contexa 화면 템플릿(templates/contexa)만 있는 앱은 Thymeleaf를 쓰는 앱이 아니다")
+    @DisplayName("An application with only Contexa's screen templates (templates/contexa) is not an application that uses Thymeleaf")
     void contexasOwnTemplatesAreNotTheApplications() throws IOException {
         DefaultListableBeanFactory application = applicationOn(
                 classPathWith("templates/contexa/admin/users.html", "templates/contexa.html"), NoThymeleaf.class);
@@ -88,7 +88,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
     }
 
     @Test
-    @DisplayName("spring.thymeleaf 설정이 있는 앱은 Spring Boot의 Thymeleaf 자동 구성을 그대로 갖는다")
+    @DisplayName("An application with spring.thymeleaf settings keeps Spring Boot's Thymeleaf auto-configuration")
     void aThymeleafSettingKeepsIt() throws IOException {
         DefaultListableBeanFactory application = applicationOn(classPathWith(), NoThymeleaf.class);
 
@@ -97,7 +97,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
     }
 
     @Test
-    @DisplayName("Contexa 밖의 템플릿이 있는 앱은 Spring Boot의 Thymeleaf 자동 구성을 그대로 갖는다")
+    @DisplayName("An application with templates outside Contexa's keeps Spring Boot's Thymeleaf auto-configuration as it is")
     void aTemplateOfTheApplicationsKeepsIt() throws IOException {
         DefaultListableBeanFactory application = applicationOn(classPathWith("templates/orders/list.html"),
                 NoThymeleaf.class);
@@ -106,7 +106,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
     }
 
     @Test
-    @DisplayName("앱의 코드가 Thymeleaf를 부르면 Spring Boot의 Thymeleaf 자동 구성을 그대로 갖는다")
+    @DisplayName("An application whose code calls Thymeleaf keeps Spring Boot's Thymeleaf auto-configuration as it is")
     void aClassOfTheApplicationsThatNamesThymeleafKeepsIt() {
         DefaultListableBeanFactory application = applicationOn(getClass().getClassLoader(), MailWithThymeleaf.class);
         DefaultListableBeanFactory control = applicationOn(getClass().getClassLoader(), NoThymeleaf.class);
@@ -118,7 +118,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
     }
 
     @Test
-    @DisplayName("읽을 수 없는 클래스는 아무것도 말하지 않고 기동을 막지 않는다")
+    @DisplayName("A class that cannot be read says nothing and does not block the start")
     void aClassThatCannotBeReadSaysNothing() throws IOException {
         DefaultListableBeanFactory application = applicationOn(new URLClassLoader(new URL[]{classPathWith().toUri().toURL()},
                 getClass().getClassLoader()) {
@@ -136,7 +136,7 @@ class StandaloneAutoConfigurationFilterThymeleafTest {
      * that does not exist; without it, the page is its JSP.
      */
     @Test
-    @DisplayName("JSP 앱의 화면은 Contexa가 있어도 JSP로 간다")
+    @DisplayName("A JSP application's pages still go to JSP when Contexa is present")
     void aJspApplicationsPageGoesToItsJsp() throws IOException {
         StandaloneAutoConfigurationFilter filter = filter(switchedOn(new MockEnvironment()),
                 applicationOn(classPathWith(), JspController.class));

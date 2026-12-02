@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * The embedding model Contexa's vector store embeds with, each call through the gate of its model server (O-1), so an
+ * The embedding model Contexa's vector store embeds with, each call through the gate of its model server, so an
  * embedding goes in before the chats waiting for the same server instead of queueing behind all of them there.
  */
 public final class GatedEmbeddingModel implements EmbeddingModel {

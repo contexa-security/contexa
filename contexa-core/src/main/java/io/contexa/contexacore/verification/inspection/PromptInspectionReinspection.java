@@ -22,7 +22,7 @@ import java.util.Optional;
 /**
  * The operator's re-inspection: one sealed package at once, or a capture period by removing this inspector version's
  * results of it, so that the automatic round inspects them again; the period's progress is how many of its packages
- * have no result of this version yet (R1b-6).
+ * have no result of this version yet.
  */
 public class PromptInspectionReinspection {
 

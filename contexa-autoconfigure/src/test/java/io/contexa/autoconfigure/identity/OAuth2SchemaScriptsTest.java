@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
@@ -30,7 +31,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * RC PR-44. Whichever of the two scripts creates a table first decides its columns for the life of the database, so the
+ * Whichever of the two scripts creates a table first decides its columns for the life of the database, so the
  * scripts must describe the same columns: a database must not depend on which bean started first.
  */
 class OAuth2SchemaScriptsTest {
@@ -40,6 +41,7 @@ class OAuth2SchemaScriptsTest {
     private static final Pattern COLUMN = Pattern.compile("^(\\w+)\\s+(\\w+(?:\\(\\d+\\))?)");
 
     @Test
+    @DisplayName("Both schema scripts describe the same columns")
     void bothScriptsDescribeTheSameColumns() throws IOException {
         for (String table : List.of("ctxa_oauth2_authorization", "ctxa_oauth2_registered_client", "ctxa_oauth2_authorization_consent")) {
             assertThat(columns(START_SCRIPT, table)).as(table).isNotEmpty().isEqualTo(columns(CANONICAL_SCHEMA, table));

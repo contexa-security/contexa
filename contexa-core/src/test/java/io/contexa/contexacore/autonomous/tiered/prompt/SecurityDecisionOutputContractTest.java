@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
 import io.contexa.contexacore.std.components.prompt.version.AssembledPrompt;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -24,19 +25,21 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What the output contracts share since v3 (dictionary 4, W4-2): the four responses and the form of a fact ID. The v3
- * reason codes, schema and output block went with the v20 bundle (plan 6-2); what the v19 and v20 contract said of a
+ * What the output contracts share since v3: the four responses and the form of a fact ID. The v3
+ * reason codes, schema and output block went with the v20 bundle; what the v19 and v20 contract said of a
  * repeat and of a missing fact the v1.0 prompt and the output contract v4 codes still say.
  */
 class SecurityDecisionOutputContractTest {
 
     @Test
+    @DisplayName("The actions are the four responses in order of strength")
     void theActionsAreTheFourResponsesInOrderOfStrength() {
         assertThat(SecurityDecisionOutputContract.ACTIONS).containsExactly("ALLOW", "CHALLENGE", "ESCALATE", "BLOCK");
         assertThat(SecurityDecisionOutputContractV4.ACTIONS).isEqualTo(SecurityDecisionOutputContract.ACTIONS);
     }
 
     @Test
+    @DisplayName("A fact ID is the letter of its block and a number")
     void aFactIdIsTheLetterOfItsBlockAndANumber() {
         Pattern factId = Pattern.compile(SecurityDecisionOutputContract.FACT_ID_PATTERN);
 
@@ -45,8 +48,9 @@ class SecurityDecisionOutputContractTest {
         assertThat(SecurityDecisionOutputContractV4.FACT_ID_PATTERN).isEqualTo(SecurityDecisionOutputContract.FACT_ID_PATTERN);
     }
 
-    /** N-FRIC-1 (Q-87): a repeat in the session is a fact; alone it asks for no stronger action. */
+    /** A repeat in the session is a fact; alone it asks for no stronger action. */
     @Test
+    @DisplayName("A repeat alone is no reason for a stronger action")
     void aRepeatAloneIsNoReasonForAStrongerAction() {
         String judgment = SecurityDecisionPromptDocument.product().draw(AssembledPrompt.JUDGMENT, Set.of(), null);
 
@@ -55,8 +59,9 @@ class SecurityDecisionOutputContractTest {
         assertThat(SecurityDecisionOutputContractV4.find("REPEAT_IN_SESSION")).isPresent();
     }
 
-    /** N-UID-1 (Q-87): the missing-evidence code cites the line that names the missing fact. */
+    /** The missing-evidence code cites the line that names the missing fact. */
     @Test
+    @DisplayName("The missing evidence code cites the unknown line")
     void theMissingEvidenceCodeCitesTheUnknownLine() {
         assertThat(SecurityDecisionOutputContractV4.find("MATERIAL_MISSING_EVIDENCE").orElseThrow().citedFacts())
                 .containsExactly("UNKNOWN.Unknown");

@@ -1,5 +1,5 @@
 /*
- * Zero Trust console, decision trust (console design 6.3): "can the decisions be trusted?". Drawn as the admin
+ * Zero Trust console, decision trust: "can the decisions be trusted?". Drawn as the admin
  * dashboard draws: four key cards (the model set the action, the baseline was known, the administrators judged it
  * right, the owner passed the step-up), then who set the action and why, how the decisions turned out, whether the
  * evidence was enough (the baseline, the context, the facts the model lacked) and the answers' quality beside each
@@ -70,7 +70,7 @@
 
     /**
      * A share of the decisions as the console shows a metric, with the name and the definition of its metric in the
-     * console's messages (console design 5), so it reads the same as on the overview.
+     * console's messages, so it reads the same as on the overview.
      */
     function shareMetric(key, share, whole) {
         return {key, label: t('zt.console.metric.' + key + '.label'),
@@ -206,7 +206,7 @@
         if (reason !== 'NOT_INTEGRATED') {
             return '—';
         }
-        // Design 6.3: a fact no record supplies opens the screen its records are connected on.
+        // A fact no record supplies opens the screen its records are connected on.
         const connect = link(COMPANY_RECORDS, m('unknown.integrateLink'));
         connect.title = m('unknown.integrateHint');
         return connect;
@@ -279,7 +279,7 @@
     }
 
     /**
-     * Design 6.3: the decisions of each day by who set their action (the model, the engine over the model, no model),
+     * The decisions of each day by who set their action (the model, the engine over the model, no model),
      * stacked so a day of more decisions set without the model shows.
      */
     function sourceTrendCard(days) {

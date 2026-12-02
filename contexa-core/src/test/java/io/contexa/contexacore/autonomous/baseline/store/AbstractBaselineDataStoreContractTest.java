@@ -193,7 +193,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("deleting a user baseline removes it under every tenant and no other user's (W5-10 D9)")
+    @DisplayName("deleting a user baseline removes it under every tenant and no other user's")
     void deleteUserBaseline_removesTheUserUnderEveryTenant() {
         store.saveUserBaseline("gina", userBaseline("gina"));
         store.saveUserBaseline("tenant-a::gina", userBaseline("gina"));
@@ -210,7 +210,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a later save replaces the stored baseline whole, leaving no list of the earlier one (W5-8)")
+    @DisplayName("a later save replaces the stored baseline whole, leaving no list of the earlier one")
     void user_saveReplacesTheWholeBaseline() {
         store.saveUserBaseline("grace", BaselineVector.builder()
                 .userId("grace")
@@ -231,7 +231,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("the vocabulary version of a baseline is stored with it (W5-7)")
+    @DisplayName("the vocabulary version of a baseline is stored with it")
     void user_keepsItsVocabularyVersion() {
         store.saveUserBaseline("ivy", BaselineVector.builder()
                 .userId("ivy")
@@ -243,7 +243,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a read tells an absent baseline from a found one (W5-8)")
+    @DisplayName("a read tells an absent baseline from a found one")
     void user_readTellsAbsentFromFound() {
         assertThat(store.readUserBaseline("nobody").state()).isEqualTo(BaselineDataStore.BaselineRead.State.ABSENT);
         store.saveUserBaseline("henry", userBaseline("henry"));
@@ -257,7 +257,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-4: when each value was last seen and which values a verification gave are stored")
+    @DisplayName("when each value was last seen and which values a verification gave are stored")
     void user_keepsWhenItsValuesWereLastSeenAndWhichWereVerified() {
         store.saveUserBaseline("jane", BaselineVector.builder()
                 .userId("jane")
@@ -273,7 +273,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("QF-21: an organization baseline keeps the members and dates its learnings come from")
+    @DisplayName("an organization baseline keeps the members and dates its learnings come from")
     void org_keepsItsMembersAndDates() {
         store.saveOrganizationBaseline("org-m", BaselineVector.builder()
                 .userId("org:org-m")
@@ -290,7 +290,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-1: deleting a user's baselines removes those of the agents acting for it, in every tenant")
+    @DisplayName("deleting a user's baselines removes those of the agents acting for it, in every tenant")
     void deleteUserBaseline_removesTheBaselinesOfTheAgentsActingForTheUser() {
         store.saveUserBaseline("mia", userBaseline("mia"));
         store.saveUserBaseline("mia::agent::agt-1", userBaseline("mia"));
@@ -340,7 +340,7 @@ abstract class AbstractBaselineDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-8: deleting an agent's baselines removes every learning key of the agent only")
+    @DisplayName("deleting an agent's baselines removes every learning key of the agent only")
     void deleteAgentBaselines_removesOnlyThatAgentsKeys() {
         store.saveUserBaseline("tenant-a::kim::agent::agt-1", userBaseline("kim"));
         store.saveUserBaseline("lee::agent::agt-1", userBaseline("lee"));

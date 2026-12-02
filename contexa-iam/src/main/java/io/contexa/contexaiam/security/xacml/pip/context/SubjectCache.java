@@ -37,7 +37,7 @@ public final class SubjectCache {
     }
 
     /**
-     * Takes every copy out of the cache. A copy written before PR-87 holds the user's password hash and stays in Redis
+     * Takes every copy out of the cache. A copy written by an earlier version holds the user's password hash and stays in Redis
      * until its TTL ends, however it is read; the next request loads a copy without it.
      */
     public static void clear(ContexaCacheService cacheService) {

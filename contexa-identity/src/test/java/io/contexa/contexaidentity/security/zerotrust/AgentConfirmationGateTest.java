@@ -49,6 +49,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -84,7 +85,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * docs/agent A5-2, A5-9, F-2: an agent's request a CHALLENGE (or an ended delegation) holds waits for its accountable
+ * An agent's request a CHALLENGE (or an ended delegation) holds waits for its accountable
  * person; the approved request sent again runs once, with its own body and authorities; a revoked delegation refuses
  * the request; a request with nothing to confirm passes untouched.
  */
@@ -113,6 +114,7 @@ class AgentConfirmationGateTest {
 
     /** The person reads the query, a secret in it excepted; the request confirmed stays the very request. */
     @Test
+    @DisplayName("A secret in the query is masked and the request stays bound")
     void aSecretInTheQueryIsMaskedAndTheRequestStaysBound() throws Exception {
         MockHttpServletRequest asked = request(BODY);
         asked.setQueryString("format=zip&token=s3cr3t-value&project=HX-310");
@@ -136,6 +138,7 @@ class AgentConfirmationGateTest {
     }
 
     @Test
+    @DisplayName("A challenged request waits and the approved request runs once with its body and authorities")
     void aChallengedRequestWaitsAndTheApprovedRequestRunsOnceWithItsBodyAndAuthorities() throws Exception {
         Recording first = send(request(BODY), ZeroTrustAction.CHALLENGE);
         assertThat(first.went()).isFalse();
@@ -169,7 +172,7 @@ class AgentConfirmationGateTest {
         assertThat(ran.went()).isTrue();
         assertThat(ran.body()).isEqualTo(BODY);
         assertThat(ran.confirmation()).isEqualTo(id);
-        // docs/agent F-5: what the person confirmed travels with the request into its decision context.
+        // What the person confirmed travels with the request into its decision context.
         assertThat(ran.confirmationFacts()).containsEntry(AgentConfirmationFacts.ID, id)
                 .containsEntry(AgentConfirmationFacts.DECIDED_BY, "alice")
                 .containsEntry(AgentConfirmationFacts.TRIGGER, AgentConfirmation.DECISION_CHALLENGE)
@@ -188,6 +191,7 @@ class AgentConfirmationGateTest {
      * body stays bound by its hash and is not kept.
      */
     @Test
+    @DisplayName("A stopped request keeps the size of its body and not the body")
     void aStoppedRequestKeepsTheSizeOfItsBodyAndNotTheBody() throws Exception {
         send(request(BODY), ZeroTrustAction.CHALLENGE);
         AgentConfirmation withBody = store.find((String) writer.details.get("confirmationId")).orElseThrow();
@@ -212,8 +216,9 @@ class AgentConfirmationGateTest {
                 .contains(27L);
     }
 
-    /** CF-22: a request with nothing to confirm is bound too (a CHALLENGE decided in it may ask), its body whole. */
+    /** A request with nothing to confirm is bound too (a CHALLENGE decided in it may ask), its body whole. */
     @Test
+    @DisplayName("A request with nothing to confirm passes with its body whole")
     void aRequestWithNothingToConfirmPassesWithItsBodyWhole() throws Exception {
         MockHttpServletRequest request = request(BODY);
 
@@ -226,6 +231,7 @@ class AgentConfirmationGateTest {
     }
 
     @Test
+    @DisplayName("A revoked delegation refuses the request and an expired one asks the person")
     void aRevokedDelegationRefusesTheRequestAndAnExpiredOneAsksThePerson() throws Exception {
         gate.setDelegationRegistry(delegations);
         AgentDelegation revoked = delegations.record(delegation(NOW.minusSeconds(7200), NOW.plusSeconds(7200)));
@@ -248,11 +254,12 @@ class AgentConfirmationGateTest {
     }
 
     /**
-     * F-2 in a tenant: the ended delegation is found in the request's tenant, and (CF-13) one recorded without a
+     * In a tenant: the ended delegation is found in the request's tenant, and one recorded without a
      * tenant too, as the decision's own lookup finds it; the request is bound in its tenant. A delegation the request
      * names but that another person gave is not the request's.
      */
     @Test
+    @DisplayName("A tenant's ended delegation and one recorded without a tenant both ask the person")
     void aTenantsEndedDelegationAndOneRecordedWithoutATenantBothAskThePerson() throws Exception {
         ZeroTrustSubject inTenant = new ZeroTrustSubject("tenant-a", "alice", SubjectKind.DELEGATED_AGENT,
                 "report-agent", null);
@@ -286,10 +293,11 @@ class AgentConfirmationGateTest {
     }
 
     /**
-     * F-2 at the request's recorded time: a delegation in force at the time the host recorded for the request lets it
+     * At the request's recorded time: a delegation in force at the time the host recorded for the request lets it
      * on, as the decision reads the delegation at that time; a revocation made since still stops it.
      */
     @Test
+    @DisplayName("The delegation is read at the request's recorded time but a revocation counts from when it was made")
     void theDelegationIsReadAtTheRequestsRecordedTimeButARevocationCountsFromWhenItWasMade() throws Exception {
         Clock earlier = Clock.fixed(NOW.minus(Duration.ofMinutes(150)), ZoneOffset.UTC);
         InMemoryDelegationRegistry records = new InMemoryDelegationRegistry(Duration.ofDays(30), earlier);
@@ -309,10 +317,11 @@ class AgentConfirmationGateTest {
     }
 
     /**
-     * CF-22 (A5-2): a CHALLENGE decided in the request itself (the exception handler asks the gate) asks the person
+     * A CHALLENGE decided in the request itself (the exception handler asks the gate) asks the person
      * to confirm that very request; the approved request sent again runs once, with its body.
      */
     @Test
+    @DisplayName("A challenge decided in the request asks for that very request and the approved one runs once")
     void aChallengeDecidedInTheRequestAsksForThatVeryRequestAndTheApprovedOneRunsOnce() throws Exception {
         Recording decided = new Recording();
         decided.answer = (request, response) -> assertThat(gate.answerDecidedChallenge(request, response, subject))
@@ -337,8 +346,9 @@ class AgentConfirmationGateTest {
         assertThat(ran.confirmation()).isEqualTo(id);
     }
 
-    /** CF-22: a body over the bound size reaches the application whole and is not bound; no confirmation asks for it. */
+    /** A body over the bound size reaches the application whole and is not bound; no confirmation asks for it. */
     @Test
+    @DisplayName("A body over the bound size reaches the application whole and is not bound")
     void aBodyOverTheBoundSizeReachesTheApplicationWholeAndIsNotBound() throws Exception {
         String large = "x".repeat(3000);
         MockHttpServletRequest chunked = new MockHttpServletRequest("POST", "/api/exports") {
@@ -359,8 +369,9 @@ class AgentConfirmationGateTest {
         assertThat(store.list(null, 10)).isEmpty();
     }
 
-    /** docs/agent A5-4: outside the narrowed scope a request is refused, unless the person confirmed that one. */
+    /** Outside the narrowed scope a request is refused, unless the person confirmed that one. */
     @Test
+    @DisplayName("A request outside the narrowed scope is refused unless the person confirmed it")
     void aRequestOutsideTheNarrowedScopeIsRefusedUnlessThePersonConfirmedIt() throws Exception {
         narrowed();
 
@@ -388,6 +399,7 @@ class AgentConfirmationGateTest {
 
     /** A narrowed agent reaches no write and no export by the way its path is spelled, as the application routes it. */
     @Test
+    @DisplayName("A narrowed agent reaches no write and no export by the way its path is spelled")
     void aNarrowedAgentReachesNoWriteAndNoExportByTheWayItsPathIsSpelled() throws Exception {
         narrowed();
         Routed application = new Routed();
@@ -413,8 +425,9 @@ class AgentConfirmationGateTest {
         assertThat(application.reached).containsExactly("list");
     }
 
-    /** docs/agent A5-7: past its call limit an agent is slowed down; its refusals count toward the denial alarm. */
+    /** Past its call limit an agent is slowed down; its refusals count toward the denial alarm. */
     @Test
+    @DisplayName("Past its call limit, an agent is slowed down and its refusals count")
     void pastItsCallLimitAnAgentIsSlowedDownAndItsRefusalsCount() throws Exception {
         SecurityZeroTrustProperties.CallLimit limits = new SecurityZeroTrustProperties.CallLimit();
         limits.setPerDelegationPerMinute(2);
@@ -442,8 +455,9 @@ class AgentConfirmationGateTest {
                 .containsExactly(AgentNotice.DENIAL_RATE_ALARM);
     }
 
-    /** docs/agent G-9: in the report-only mode an ended delegation and a narrowed scope let the request on. */
+    /** In the report-only mode an ended delegation and a narrowed scope let the request on. */
     @Test
+    @DisplayName("In the report-only mode the gate's own checks let the request on")
     void inTheReportOnlyModeTheGatesOwnChecksLetTheRequestOn() throws Exception {
         gate.setEnforcing(() -> false);
         gate.setDelegationRegistry(delegations);
@@ -466,6 +480,7 @@ class AgentConfirmationGateTest {
 
     /** The link starts at the configured address and the application's path; a host the agent sent reaches no one. */
     @Test
+    @DisplayName("The confirmation link starts at the configured address never at the host the agent sent")
     void theConfirmationLinkStartsAtTheConfiguredAddressNeverAtTheHostTheAgentSent() throws Exception {
         List<AgentNotice> mailed = new ArrayList<>();
         InMemoryAgentNoticeStore kept = new InMemoryAgentNoticeStore();
@@ -509,6 +524,7 @@ class AgentConfirmationGateTest {
      * as a body too large to bind is, decided in the request as well; one that fits is kept whole.
      */
     @Test
+    @DisplayName("A target longer than a confirmation can keep asks no one and is refused")
     void aTargetLongerThanAConfirmationKeepsAsksNoOneAndIsRefused() throws Exception {
         MockHttpServletRequest fits = request(BODY);
         fits.setQueryString("q=" + "a".repeat(AgentConfirmation.MAX_TARGET_LENGTH - "/api/exports?q=".length()));
@@ -540,6 +556,7 @@ class AgentConfirmationGateTest {
      * the wrong one: an agent whose identifiers a confirmation cannot keep whole asks no one and is refused.
      */
     @Test
+    @DisplayName("An agent whose identifiers a confirmation cannot keep asks no one and is refused")
     void anAgentWhoseIdentifiersAConfirmationCannotKeepAsksNoOneAndIsRefused() throws Exception {
         for (ZeroTrustSubject unkeepable : List.of(
                 new ZeroTrustSubject(null, "alice", SubjectKind.DELEGATED_AGENT, "report-agent", "d".repeat(65)),
@@ -566,6 +583,7 @@ class AgentConfirmationGateTest {
     }
 
     @Test
+    @DisplayName("A request too large to bind is refused when it needs a confirmation")
     void aRequestTooLargeToBindIsRefusedWhenItNeedsAConfirmation() throws Exception {
         Recording refused = send(request("x".repeat(2048)), ZeroTrustAction.CHALLENGE);
 

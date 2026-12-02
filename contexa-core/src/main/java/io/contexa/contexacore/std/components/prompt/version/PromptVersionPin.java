@@ -21,7 +21,7 @@ import java.lang.ref.WeakReference;
 import java.util.function.Supplier;
 
 /**
- * One version for one request (plan 3.4): the prompt generator asks a template for the system prompt, then the user
+ * One version for one request: the prompt generator asks a template for the system prompt, then the user
  * prompt, then the descriptor of the call, on one thread. The version chosen for the request's system prompt is kept
  * for the rest of that request, so a label moved in between does not mix two versions in one call.
  */
@@ -35,7 +35,7 @@ public final class PromptVersionPin {
 
     /**
      * What the drawing gives while every request on this thread draws the version: the version screen's example of
-     * a version that does not decide (plan 3.11).
+     * a version that does not decide.
      */
     public <T> T with(AssembledPrompt version, Supplier<T> draw) {
         PromptVersionInUse.Choice before = drawing.get();

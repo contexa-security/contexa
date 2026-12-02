@@ -55,6 +55,7 @@ class ProviderAwareChatOptionsFactoryTest {
             "contexa.llm.model-capabilities.ollama.disable-thinking-patterns";
 
     @Test
+    @DisplayName("Build runtime options should use configured open AI capabilities")
     void buildRuntimeOptionsShouldUseConfiguredOpenAiCapabilities() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -82,6 +83,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Build runtime options should apply runtime open AI reasoning and verbosity")
     void buildRuntimeOptionsShouldApplyRuntimeOpenAiReasoningAndVerbosity() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -107,6 +109,7 @@ class ProviderAwareChatOptionsFactoryTest {
         clearOpenAiCapabilities();
     }
     @Test
+    @DisplayName("Normalize explicit options should apply configured open AI capabilities")
     void normalizeExplicitOptionsShouldApplyConfiguredOpenAiCapabilities() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         configureOpenAiCapabilities(CAPABILITY_MODEL);
@@ -132,6 +135,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Normalize explicit options should keep legacy open AI max tokens")
     void normalizeExplicitOptionsShouldKeepLegacyOpenAiMaxTokens() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         configureOpenAiCapabilities(CAPABILITY_MODEL);
@@ -153,6 +157,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Normalize explicit options should use configured open AI model when option model is missing")
     void normalizeExplicitOptionsShouldUseConfiguredOpenAiModelWhenOptionModelIsMissing() {
         String previous = System.getProperty("spring.ai.openai.chat.options.model");
         System.setProperty("spring.ai.openai.chat.options.model", CAPABILITY_MODEL);
@@ -188,6 +193,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Normalize explicit options should prefer configured open AI model over logical context model")
     void normalizeExplicitOptionsShouldPreferConfiguredOpenAiModelOverLogicalContextModel() {
         String previous = System.getProperty("spring.ai.openai.chat.options.model");
         System.setProperty("spring.ai.openai.chat.options.model", CAPABILITY_MODEL);
@@ -226,6 +232,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Normalize explicit options should use configured provider when model class is wrapped")
     void normalizeExplicitOptionsShouldUseConfiguredProviderWhenModelClassIsWrapped() {
         String previousModel = System.getProperty("spring.ai.openai.chat.options.model");
         String previousProvider = System.getProperty("contexa.llm.selection.chat.priority");
@@ -268,6 +275,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Build runtime options should convert default open AI max tokens when capability requires it")
     void buildRuntimeOptionsShouldConvertDefaultOpenAiMaxTokensWhenCapabilityRequiresIt() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.addMetadata("selectedModelProvider", "openai");
@@ -292,11 +300,11 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * R-9: the default options of a chat model Contexa did not make (the application's, as the application has it) are
+     * The default options of a chat model Contexa did not make (the application's, as the application has it) are
      * the application's: Contexa sets nothing in them, though its own calls on the model would leave them out.
      */
     @Test
-    @DisplayName("Contexa가 만들지 않은 채팅 모델의 실제 기본 옵션은 제자리에서 바뀌지 않는다")
+    @DisplayName("The actual default options of a chat model Contexa did not create are not changed in place")
     void anApplicationsModelKeepsItsActualOpenAiDefaultOptions() {
         configureOpenAiCapabilities(CAPABILITY_MODEL);
         try {
@@ -324,7 +332,7 @@ class ProviderAwareChatOptionsFactoryTest {
      * cannot take a default out, so a reasoning model's sampling and max_tokens leave the defaults themselves.
      */
     @Test
-    @DisplayName("Contexa가 만든 채팅 모델 인스턴스의 실제 기본 옵션은 제자리에서 그 모델이 받는 값으로 맞춘다")
+    @DisplayName("The actual default options of a chat model instance Contexa created are adjusted in place to the values that model accepts")
     void contexasOwnModelHasItsActualOpenAiDefaultOptionsSetInPlace() {
         configureOpenAiCapabilities(CAPABILITY_MODEL);
         try {
@@ -352,7 +360,7 @@ class ProviderAwareChatOptionsFactoryTest {
      * defaults is reported once, with the fields, and the defaults stay; a model with none of them is not reported.
      */
     @Test
-    @DisplayName("앱 채팅 모델의 기본 옵션에 Contexa가 뺄 값이 있으면 한 번만 error 로그로 알리고 옵션은 그대로 둔다")
+    @DisplayName("When the application chat model's default options hold a value Contexa would remove, it is reported once in an error log and the options are left as they are")
     void anApplicationsDefaultsContexaWouldLeaveOutAreReportedOnce() {
         Logger logger = (Logger) LoggerFactory.getLogger(ProviderAwareChatOptionsFactory.class);
         ListAppender<ILoggingEvent> logged = new ListAppender<>();
@@ -377,8 +385,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W3-8: the prompt cache key of the request goes to OpenAI with the other runtime options. */
+    /** The prompt cache key of the request goes to OpenAI with the other runtime options. */
     @Test
+    @DisplayName("Build runtime options should send the prompt cache key")
     void buildRuntimeOptionsShouldSendThePromptCacheKey() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -399,10 +408,11 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * W3-8: an OpenAI model outside the completion token rule gets the prompt cache key too, and nothing else of the
+     * An OpenAI model outside the completion token rule gets the prompt cache key too, and nothing else of the
      * reasoning model options (an older model refuses a reasoning effort).
      */
     @Test
+    @DisplayName("An open AI model outside the completion token rule gets only the prompt cache key")
     void anOpenAiModelOutsideTheCompletionTokenRuleGetsOnlyThePromptCacheKey() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -431,8 +441,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W3-8: explicit OpenAI options of an older model get the key on a copy; the caller's options stay as they were. */
+    /** Explicit OpenAI options of an older model get the key on a copy; the caller's options stay as they were. */
     @Test
+    @DisplayName("Normalize explicit options should add the prompt cache key to a copy")
     void normalizeExplicitOptionsShouldAddThePromptCacheKeyToACopy() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.addMetadata("promptCacheKey", "contexa-0123456789abcdef");
@@ -452,8 +463,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W3-8: without a prompt cache key an older OpenAI model keeps the generic options, as before. */
+    /** Without a prompt cache key an older OpenAI model keeps the generic options, as before. */
     @Test
+    @DisplayName("Without a prompt cache key an older open AI model keeps the generic options")
     void withoutAPromptCacheKeyAnOlderOpenAiModelKeepsTheGenericOptions() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -471,8 +483,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W4-2: a reasoning model gets the output schema as a strict JSON schema response format. */
+    /** A reasoning model gets the output schema as a strict JSON schema response format. */
     @Test
+    @DisplayName("Build runtime options should enforce the output schema")
     void buildRuntimeOptionsShouldEnforceTheOutputSchema() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -497,8 +510,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W4-2: an OpenAI model outside the completion token rule takes the provider options to carry the schema. */
+    /** An OpenAI model outside the completion token rule takes the provider options to carry the schema. */
     @Test
+    @DisplayName("An open AI model outside the completion token rule gets the output schema")
     void anOpenAiModelOutsideTheCompletionTokenRuleGetsTheOutputSchema() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -521,8 +535,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W4-2: explicit options get the schema on a copy; the caller's options stay as they were. */
+    /** Explicit options get the schema on a copy; the caller's options stay as they were. */
     @Test
+    @DisplayName("Normalize explicit options should put the output schema on a copy")
     void normalizeExplicitOptionsShouldPutTheOutputSchemaOnACopy() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.addMetadata(ExecutionContext.OUTPUT_SCHEMA, OUTPUT_SCHEMA);
@@ -543,8 +558,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** W4-2: options that cannot carry a schema get none and the context does not claim it went out. */
+    /** Options that cannot carry a schema get none and the context does not claim it went out. */
     @Test
+    @DisplayName("Options without structured output get no schema")
     void optionsWithoutStructuredOutputGetNoSchema() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(96);
@@ -563,6 +579,7 @@ class ProviderAwareChatOptionsFactoryTest {
      * defaults); the model's defaults stay as they are.
      */
     @Test
+    @DisplayName("An Anthropic model keeps its option type and its prompt cache")
     void anAnthropicModelKeepsItsOptionTypeAndItsPromptCache() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(2048);
@@ -599,7 +616,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * D-7 (QF-51): the Claude models that refuse any sampling value but the default are the Claude API's list (thinking
+     * The Claude models that refuse any sampling value but the default are the Claude API's list (thinking
      * and migration documentation, read 2026-10-30): Opus 4.7 and later, Sonnet 5 and 5.5, Haiku 5.5, Fable and Mythos.
      */
     @Test
@@ -620,6 +637,7 @@ class ProviderAwareChatOptionsFactoryTest {
      * configured chat priority names OpenAI.
      */
     @Test
+    @DisplayName("Another providers model gets no open AI options when the priority names open AI")
     void anotherProvidersModelGetsNoOpenAiOptionsWhenThePriorityNamesOpenAi() {
         String previous = System.getProperty("contexa.llm.selection.chat.priority");
         System.setProperty("contexa.llm.selection.chat.priority", "openai");
@@ -645,11 +663,11 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * R-9: the application's Claude model keeps Spring AI's default temperature (0.8), which Claude Haiku 5.5 refuses:
+     * The application's Claude model keeps Spring AI's default temperature (0.8), which Claude Haiku 5.5 refuses:
      * the application set it, and Contexa sets nothing in a model it did not make.
      */
     @Test
-    @DisplayName("앱의 Claude 모델은 그 모델이 거절하는 기본 샘플링도 앱이 준 그대로 둔다")
+    @DisplayName("The application's Claude model keeps the default sampling it rejects exactly as the application gave it")
     void anApplicationsClaudeModelKeepsItsDefaultSampling() {
         AnthropicChatModel newer = anthropicModel("claude-haiku-5-5");
 
@@ -666,7 +684,7 @@ class ProviderAwareChatOptionsFactoryTest {
      * defaults before a call, and an older Claude model keeps it; the application's model it was made from keeps its own.
      */
     @Test
-    @DisplayName("Contexa 인스턴스의 Claude 모델만 그 모델이 거절하는 기본 샘플링을 호출 전에 뺀다")
+    @DisplayName("Only the Claude model of a Contexa instance has the default sampling it rejects removed before the call")
     void contexasClaudeInstanceLosesTheRefusedDefaultSamplingBeforeACall() {
         AnthropicChatModel application = anthropicModel("claude-haiku-5-5");
         ChatModel newer = ChatModelVariants.copyOf(application).orElseThrow();
@@ -685,11 +703,12 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * W4-2: Anthropic refuses an output schema with a keyword its structured outputs do not support (HTTP 400 "property
+     * Anthropic refuses an output schema with a keyword its structured outputs do not support (HTTP 400 "property
      * 'maxItems' is not supported", checked on the API); an Anthropic request carries the schema without them, and
      * keeps the keywords it supports (a minimum of 0 or 1 items, patterns, enumerations).
      */
     @Test
+    @DisplayName("An Anthropic request carries the output schema without the keywords Anthropic refuses")
     void anAnthropicRequestCarriesTheOutputSchemaWithoutTheKeywordsAnthropicRefuses() {
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
         context.setMaxTokens(2048);
@@ -709,10 +728,11 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * W4-6: the determinism settings a provider takes are set and the ones it does not take are recorded on the call
+     * The determinism settings a provider takes are set and the ones it does not take are recorded on the call
      * (checked on the APIs 2026-10-14: gpt-6-luna takes a seed and not temperature 0; claude-haiku-5-5 takes neither).
      */
     @Test
+    @DisplayName("The determinism a provider does not take is recorded on the call")
     void theDeterminismAProviderDoesNotTakeIsRecordedOnTheCall() {
         configureOpenAiCapabilities(CAPABILITY_MODEL);
         try {
@@ -741,8 +761,9 @@ class ProviderAwareChatOptionsFactoryTest {
                 .containsEntry(ExecutionContext.DETERMINISM_NOT_APPLIED, List.of("temperature", "seed"));
     }
 
-    /** W4-6: the reasoning effort the options carry is recorded on the call; a model that takes none records none. */
+    /** The reasoning effort the options carry is recorded on the call; a model that takes none records none. */
     @Test
+    @DisplayName("The reasoning effort sent is recorded on the call")
     void theReasoningEffortSentIsRecordedOnTheCall() {
         configureOpenAiCapabilities(CAPABILITY_MODEL);
         try {
@@ -785,6 +806,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Build runtime options should turn off the thinking of an Ollama model named by the configured pattern")
     void buildRuntimeOptionsShouldTurnOffTheThinkingOfAnOllamaModelNamedByTheConfiguredPattern() {
         ExecutionContext context = ollamaContext("qwen3:8b");
         System.setProperty(OLLAMA_DISABLE_THINKING_PATTERNS_PROPERTY, "qwen3.*");
@@ -805,6 +827,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Build runtime options should turn off the thinking of an Ollama model when the call asks for")
     void buildRuntimeOptionsShouldTurnOffTheThinkingOfAnOllamaModelWhenTheCallAsksFor() {
         ExecutionContext context = ollamaContext("qwen3:8b");
         context.addMetadata("disableOllamaThinking", true);
@@ -816,6 +839,7 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     @Test
+    @DisplayName("Build runtime options should leave the thinking of an Ollama model alone when no pattern names it")
     void buildRuntimeOptionsShouldLeaveTheThinkingOfAnOllamaModelAloneWhenNoPatternNamesIt() {
         ExecutionContext context = ollamaContext("llama3.1:8b");
         System.setProperty(OLLAMA_DISABLE_THINKING_PATTERNS_PROPERTY, "qwen3.*");
@@ -833,10 +857,11 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * K13: every call asks for the same context, 16,384 tokens by default, so one model runner serves them all (Ollama
+     * Every call asks for the same context, 16,384 tokens by default, so one model runner serves them all (Ollama
      * reloads the model for another length); a short prompt fits it.
      */
     @Test
+    @DisplayName("An Ollama call asks for the configured context when its prompt fits")
     void anOllamaCallAsksForTheConfiguredContextWhenItsPromptFits() {
         ExecutionContext context = ollamaContext("qwen3:8b");
 
@@ -849,10 +874,11 @@ class ProviderAwareChatOptionsFactoryTest {
     }
 
     /**
-     * K13: a decision prompt of about 6,800 tokens with a 4,096-token answer limit was cut to the server's 4,096 tokens;
+     * A decision prompt of about 6,800 tokens with a 4,096-token answer limit was cut to the server's 4,096 tokens;
      * it fits the default context, and a longer one gets the context doubled until it fits.
      */
     @Test
+    @DisplayName("An Ollama call asks for a context its prompt and answer fit in")
     void anOllamaCallAsksForAContextItsPromptAndAnswerFitIn() {
         ExecutionContext decision = ollamaContext("qwen3:8b", "x".repeat(27_000));
         decision.setMaxTokens(4_096);
@@ -872,8 +898,9 @@ class ProviderAwareChatOptionsFactoryTest {
         assertThat(doubled.getNumCtx()).isEqualTo(32_768);
     }
 
-    /** K13: the configured context replaces the default one. */
+    /** The configured context replaces the default one. */
     @Test
+    @DisplayName("An Ollama call asks for the context the configuration names")
     void anOllamaCallAsksForTheContextTheConfigurationNames() {
         ProviderAwareChatOptionsFactory.configureOllamaContextLength(8_192);
         try {
@@ -886,15 +913,17 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** K13: a Korean syllable takes three bytes and about one token, so the estimate stays above the true count. */
+    /** A Korean syllable takes three bytes and about one token, so the estimate stays above the true count. */
     @Test
+    @DisplayName("The estimate counts a Korean syllable as a token")
     void theEstimateCountsAKoreanSyllableAsAToken() {
         assertThat(ProviderAwareChatOptionsFactory.estimatedPromptTokens(new Prompt("가".repeat(300)))).isEqualTo(300);
         assertThat(ProviderAwareChatOptionsFactory.estimatedPromptTokens(null)).isZero();
     }
 
-    /** K13: an operator's num_ctx is where the call starts; it grows from there when the prompt needs more. */
+    /** An operator's num_ctx is where the call starts; it grows from there when the prompt needs more. */
     @Test
+    @DisplayName("An Ollama call starts from the configured context")
     void anOllamaCallStartsFromTheConfiguredContext() {
         ChatModel model = new StubChatModel(OllamaChatOptions.builder().model("qwen3:8b").numCtx(8_192).build());
 
@@ -908,8 +937,9 @@ class ProviderAwareChatOptionsFactoryTest {
         assertThat(grown.getNumCtx()).isEqualTo(16_384);
     }
 
-    /** K13: the context stops at the configured largest one; the prompt that does not fit it is logged as cut. */
+    /** The context stops at the configured largest one; the prompt that does not fit it is logged as cut. */
     @Test
+    @DisplayName("An Ollama call stops at the largest configured context")
     void anOllamaCallStopsAtTheLargestConfiguredContext() {
         ProviderAwareChatOptionsFactory.configureOllamaContextLength(4_096);
         ProviderAwareChatOptionsFactory.configureOllamaMaxContextLength(8_192);
@@ -926,8 +956,9 @@ class ProviderAwareChatOptionsFactoryTest {
         }
     }
 
-    /** K13: a server that read its whole context as input cut the prompt; the call says so. */
+    /** A server that read its whole context as input cut the prompt; the call says so. */
     @Test
+    @DisplayName("A model server that read its whole context cut the prompt")
     void aModelServerThatReadItsWholeContextCutThePrompt() {
         ExecutionContext cut = ollamaContext("qwen3:8b");
         cut.addMetadata(ExecutionContext.PROVIDER_CONTEXT_LENGTH, 4_096);

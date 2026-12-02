@@ -1,5 +1,5 @@
 /*
- * The admin dashboard (plan step 9, approved mockup v4): the state of every admin area and the work to do now, drawn
+ * The admin dashboard: the state of every admin area and the work to do now, drawn
  * from /contexa/admin/api/dashboard with the admin console's components (console-common.js) and Tailwind utilities
  * only. Each area card wears its area's state in its head; three cards gather what no single screen shows: the users to
  * look at across the menus, the recent admin changes and the most refused access. Every visual form names itself in
@@ -22,7 +22,7 @@
     const RANK = {BAD: 0, WARN: 1, INFO: 2};
     const TODO_SHOWN = 8;
     const PERIODS = ['day', 'week', 'month', 'quarter'];
-    /** The security event log reads a period in hours (D2: the same period as the dashboard). */
+    /** The security event log reads a period in hours (the same period as the dashboard). */
     const HOURS = {day: 24, week: 168, month: 720, quarter: 2160};
 
     /**
@@ -101,8 +101,8 @@
     }
 
     /**
-     * The security event log over the dashboard's period, of a category when one is given; from (K103) names the
-     * moment it starts at when a count starts elsewhere than the last hours, filter (K92) the records a count counts.
+     * The security event log over the dashboard's period, of a category when one is given; from names the
+     * moment it starts at when a count starts elsewhere than the last hours, filter the records a count counts.
      */
     function events(category, from, filter) {
         return A + '/security-monitor?' + (category ? 'category=' + encodeURIComponent(category) + '&' : '')
@@ -110,16 +110,16 @@
             + 'hours=' + HOURS[periodKey] + (from ? '&from=' + encodeURIComponent(from) : '');
     }
 
-    /** K92: the list of users of a filter, the users a number counts by the rule that counts them. */
+    /** The list of users of a filter, the users a number counts by the rule that counts them. */
     function users(filter) {
         return A + '/users?filter=' + filter;
     }
 
-    /** K92: the policy list of the policies of a conflict or a duplicate, the ones the policy check counts. */
+    /** The policy list of the policies of a conflict or a duplicate, the ones the policy check counts. */
     const POLICY_ISSUES = A + '/policy-center?tab=list&health=ISSUES';
 
     /**
-     * K103: the start of the hour the period starts in, as the hourly counts read the period (DashboardQueries.hour:
+     * The start of the hour the period starts in, as the hourly counts read the period (DashboardQueries.hour:
      * the instant cut to its hour); null when the period names no start.
      */
     function periodHour() {
@@ -213,7 +213,7 @@
 
     function todoItems() {
         const items = [];
-        // guide (K90): work done elsewhere: the row says where (text), its link leads to the area's list (link)
+        // guide: work done elsewhere: the row says where (text), its link leads to the area's list (link)
         const add = (area, severity, text, href, rule, guide) => items.push({area, severity, text, href, rule, guide});
         const iam = D.iam;
         const policy = D.policy;
@@ -223,7 +223,7 @@
                 d('todo.adminsWithoutMfa.rule'));
         }
         if (security.sealMismatch > 0) {
-            // K103: the log opens from the hour the seal count starts at; K92: with the records the count counts only
+            // The log opens from the hour the seal count starts at; with the records the count counts only
             add('security', 'BAD', d('todo.sealBroken', ZT.count(security.sealMismatch)),
                 events('SECURITY_DECISION', periodHour(), 'SEAL_MISMATCH'), d('todo.sealBroken.rule'));
         }
@@ -251,7 +251,7 @@
                 ZT.count(policy.duplicateCount)), POLICY_ISSUES, d('todo.policyConflicts.rule'));
         }
         if (D.agents.confirmations > 0) {
-            // K90: a sponsor confirms an agent's request from the mail, not here: the row says so and leads to the agents
+            // A sponsor confirms an agent's request from the mail, not here: the row says so and leads to the agents
             add('agents', 'WARN', d('todo.agentConfirmations', ZT.count(D.agents.confirmations)), A + '/agents',
                 d('todo.agentConfirmations.rule'), {text: d('agents.confirmByMail'), link: d('agents.link.list')});
         }
@@ -306,7 +306,7 @@
     // ----- the work queue: the head counts by severity, a row per piece of work with its area and its button -----
 
     /**
-     * K101: a row's link in the button's place, as wide as the button: an unseen button of the same words keeps the
+     * A row's link in the button's place, as wide as the button: an unseen button of the same words keeps the
      * room and the link lies over it, its words wrapping inside.
      */
     function guideLink(item) {
@@ -316,7 +316,7 @@
     }
 
     function queueCard(items) {
-        // K101: the rows share their columns (zt-queue-rows): every severity badge at one x, every action in one place.
+        // The rows share their columns (zt-queue-rows): every severity badge at one x, every action in one place.
         const card = ZT.card(d('todo.title'), null, items.length ? form('work-queue', el('div', {class: 'zt-indicators zt-queue-rows'},
             items.slice(0, TODO_SHOWN).map(item => el('div', {class: 'zt-indicator flex-wrap', 'data-severity': item.severity,
                 title: item.rule || null},
@@ -332,7 +332,7 @@
         const counts = ['BAD', 'WARN', 'INFO'].map(severity => [severity,
             items.filter(item => item.severity === severity).length]).filter(([, n]) => n > 0);
         // The counts by severity beside the title; on a phone under it, at the top of the body, on as many lines as
-        // their words need (K89: a head keeps its two lines in every language).
+        // their words need (a head keeps its two lines in every language).
         card.querySelector('.zt-card-head').append(el('span', {class: 'flex items-center gap-2 flex-shrink-0 max-sm:hidden'},
             counts.map(([severity, n]) => severityChip(severity, n))));
         if (counts.length) {
@@ -547,7 +547,7 @@
             return foot(areaCard('agents', d('area.agents'), d('agents.aside', periodName),
                 form('empty-state', ZT.emptyNote(d('agents.none')))), ...links);
         }
-        // K90: the counts stay the hero; a sponsor confirms from the mail, so in place of a button the tile says so. The
+        // The counts stay the hero; a sponsor confirms from the mail, so in place of a button the tile says so. The
         // card's foot leads to the agents in every state, the empty one too.
         const hero = form('hero-queue', el('div', {class: 'zt-tile flex flex-wrap items-end justify-between gap-3'},
             el('div', {class: 'zt-metric'}, el('span', {class: 'zt-metric-label', text: d('agents.queue')}),
@@ -673,9 +673,9 @@
             node.title = d('attention.signal.' + signal.kind, ZT.count(signal.count));
             return node;
         };
-        // A block opens its decision; step-ups open the user's step-ups of the period in the decision records (K80, K94:
-        // by the records' exact user filter, never another user whose path holds the name); the other signals open the
-        // user, by the list's exact user filter (K100), never another user whose name holds it.
+        // A block opens its decision; step-ups open the user's step-ups of the period in the decision records
+        // (by the records' exact user filter, never another user whose path holds the name); the other signals open the
+        // user, by the list's exact user filter, never another user whose name holds it.
         const openOf = row => row.requestId ? Z + '/decisions/request/' + encodeURIComponent(row.requestId)
             : row.signals.some(signal => signal.kind === 'CHALLENGES') ? Z + '/decisions?action=CHALLENGE&user='
                 + encodeURIComponent(row.user) + '&period=' + periodKey

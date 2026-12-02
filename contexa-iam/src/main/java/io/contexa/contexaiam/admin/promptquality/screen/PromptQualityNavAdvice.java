@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Quality plan 3.8: the menu bar for every page of the prompt quality assurance group, so a screen calls the bar
+ * The menu bar for every page of the prompt quality assurance group, so a screen calls the bar
  * fragment with the name of its menu and nothing else. The bar keeps the scope the page was opened with; it reads its
  * counts only when a page draws it.
  */

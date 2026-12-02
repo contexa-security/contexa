@@ -25,6 +25,7 @@ import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * docs/agent A5-3: a BLOCK stops the agent only. Acting for a person, its delegation and the tokens its client holds
+ * A BLOCK stops the agent only. Acting for a person, its delegation and the tokens its client holds
  * for that person are revoked and the person is told; acting on its own, it is suspended, its tokens are revoked and
  * its sponsor is told. The person's own work and other agents are not touched.
  */
@@ -68,6 +69,7 @@ class AgentContainmentServiceTest {
             new AgentNotices(noticeStore, notice -> "MAIL", Clock.fixed(NOW, ZoneOffset.UTC)), audit);
 
     @Test
+    @DisplayName("A block of an agent acting for a person revokes its delegation and tokens and tells the person")
     void aBlockOfAnAgentActingForAPersonRevokesItsDelegationAndTokensAndTellsThePerson() {
         registry.register(new AgentRegistrationRequest(null, "report-agent", "Report", null, "report-client",
                 "carol", true));
@@ -110,6 +112,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("A block of an agent acting on its own suspends it and tells its sponsor")
     void aBlockOfAnAgentActingOnItsOwnSuspendsItAndTellsItsSponsor() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", null, "sync-client", "carol",
                 true));
@@ -131,10 +134,11 @@ class AgentContainmentServiceTest {
     }
 
     /**
-     * CF-13: an agent admitted under the single-tenant registration is stopped when a request in a tenant is blocked,
+     * An agent admitted under the single-tenant registration is stopped when a request in a tenant is blocked,
      * as the event publisher reads that registration for the tenant's request.
      */
     @Test
+    @DisplayName("A block in a tenant stops the agent registered without a tenant")
     void aBlockInATenantStopsTheAgentRegisteredWithoutATenant() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", null, "sync-client", "carol",
                 true));
@@ -147,6 +151,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("A reported agent is blocked at once and stopped as a block stops it")
     void aReportedAgentIsBlockedAtOnceAndStoppedAsABlockStopsIt() {
         AgentDelegation delegation = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
                 "REPORTING", "Prepare the weekly HX-310 drawing report", List.of("READ"), List.of("HX-310"), null,
@@ -163,6 +168,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("A persons block is no agent stop")
     void aPersonsBlockIsNoAgentStop() {
         SecurityEvent event = SecurityEvent.builder().userId("alice").build();
 
@@ -174,6 +180,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("A failing step is recorded and the others still run")
     void aFailingStepIsRecordedAndTheOthersStillRun() {
         AgentContainmentService failing = new AgentContainmentService(actions, registry, delegations,
                 (principal, clientId) -> {
@@ -192,6 +199,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("Releasing an agent stopped for a person clears only its decisions for that person")
     void releasingAnAgentStoppedForAPersonClearsOnlyItsDecisionsForThatPerson() {
         actions.saveAction("alice", ZeroTrustAction.ALLOW, Map.of());
         actions.saveAction("alice::agent::report-agent", ZeroTrustAction.BLOCK, Map.of());
@@ -210,6 +218,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("Releasing a suspended agent resumes it and clears its own decisions")
     void releasingASuspendedAgentResumesItAndClearsItsOwnDecisions() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", null, "sync-client", "carol",
                 true));
@@ -226,6 +235,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("The key of a confirmation is the key of the decisions")
     void theKeyOfAConfirmationIsTheKeyOfTheDecisions() {
         AgentConfirmation person = new AgentConfirmation("c-1", null, "AUTONOMOUS_AGENT", "console::bot", "agent-1", null,
                 "carol", "hash", "POST", "/orders", "trigger", "reason", null, AgentConfirmation.Status.PENDING,
@@ -235,6 +245,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("Releasing an agent named as an internal key leaves that keys decisions")
     void releasingAnAgentNamedAsAnInternalKeyLeavesThatKeysDecisions() {
         actions.saveAction("console::admin", ZeroTrustAction.BLOCK, Map.of());
         actions.saveAction(ZeroTrustUserKey.person("console::admin"), ZeroTrustAction.BLOCK, Map.of());
@@ -247,6 +258,7 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("The kill switch suspends the active agents in scope and its release resumes only those")
     void theKillSwitchSuspendsTheActiveAgentsInScopeAndItsReleaseResumesOnlyThose() {
         registry.register(new AgentRegistrationRequest(null, "a1", "A1", "REPORTING", "c1", "carol", true));
         registry.register(new AgentRegistrationRequest(null, "a2", "A2", "REPORTING", "c2", "carol", true));

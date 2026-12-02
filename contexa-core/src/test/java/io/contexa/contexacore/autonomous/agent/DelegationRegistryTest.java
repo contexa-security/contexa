@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.agent;
 
 import io.contexa.contexacore.autonomous.context.enricher.DelegationRecord;
 import io.contexa.contexacore.autonomous.context.enricher.DelegationRecordQuery;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * docs/agent OC-1: the delegations Contexa keeps, and the delegation record an agent request is decided with, without
+ * The delegations Contexa keeps, and the delegation record an agent request is decided with, without
  * application code.
  */
 class DelegationRegistryTest {
@@ -42,6 +43,7 @@ class DelegationRegistryTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
+    @DisplayName("A delegation is recorded normalised and read as the decision reads it")
     void aDelegationIsRecordedNormalisedAndReadAsTheDecisionReadsIt() {
         AgentDelegation recorded = registry.record(request(null, "alice", " report-agent ", NOW.minusSeconds(3600),
                 NOW.plus(Duration.ofDays(7)), List.of("read", " READ ", "export"), List.of(" HX-310 ", "HX-310")));
@@ -60,6 +62,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("An incomplete or too long delegation is refused")
     void anIncompleteOrTooLongDelegationIsRefused() {
         assertThatThrownBy(() -> registry.record(request(null, " ", "agent", null, NOW.plusSeconds(60), null, null)))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -72,6 +75,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A request runs under the persons holding delegation else the latest with its end")
     void aRequestRunsUnderThePersonsHoldingDelegationElseTheLatestWithItsEnd() {
         registry.record(request(null, "alice", "agent-7", NOW.minus(Duration.ofDays(10)),
                 NOW.minus(Duration.ofDays(3)), null, null));
@@ -91,6 +95,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("The named delegation comes first and a request of a tenant falls back to the single tenant deployments")
     void theNamedDelegationComesFirstAndARequestOfATenantFallsBackToTheSingleTenantDeployments() {
         AgentDelegation named = registry.record(request(null, "alice", "agent-7", NOW.minus(Duration.ofDays(5)),
                 NOW.minus(Duration.ofDays(4)), null, null));
@@ -109,6 +114,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A revoked delegation ends at its revocation and stays as a fact")
     void aRevokedDelegationEndsAtItsRevocationAndStaysAsAFact() {
         AgentDelegation delegation = registry.record(request(null, "alice", "agent-7", NOW.minusSeconds(3600),
                 NOW.plus(Duration.ofDays(1)), null, null));
@@ -129,6 +135,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("An integration states who wrote the record and when")
     void anIntegrationStatesWhoWroteTheRecordAndWhen() {
         AgentDelegation imported = registry.record(new AgentDelegationRequest(null, "alice", "agent-7", "OBJ-1",
                 "REPORTING", null, List.of("READ"), List.of("HX-310"), true, false, null,
@@ -141,6 +148,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A deleted accounts delegations go with it in every tenant and only those")
     void aDeletedAccountsDelegationsGoWithItInEveryTenantAndOnlyThose() {
         registry.record(request(null, "alice", "agent-7", NOW, NOW.plusSeconds(3600), null, null));
         registry.record(request("t-1", "alice", "agent-9", NOW, NOW.plusSeconds(3600), null, null));
@@ -154,8 +162,9 @@ class DelegationRegistryTest {
         assertThat(registry.deleteByDelegator(" ")).isZero();
     }
 
-    /** RL-6: the quantity limits a delegation states are kept with it, read by the decision, and kept when it is revoked. */
+    /** The quantity limits a delegation states are kept with it, read by the decision, and kept when it is revoked. */
     @Test
+    @DisplayName("The quantity limits of a delegation are kept read and survive its revocation")
     void theQuantityLimitsOfADelegationAreKeptReadAndSurviveItsRevocation() {
         AgentDelegation recorded = registry.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
                 "REPORTING", "Prepare the weekly HX-310 drawing report", List.of("READ", "EXPORT"), List.of("HX-310"),
@@ -176,6 +185,7 @@ class DelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A quantity limit below one is refused")
     void aQuantityLimitBelowOneIsRefused() {
         assertThatThrownBy(() -> registry.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
                 "REPORTING", null, List.of("EXPORT"), List.of("HX-310"), null, null, null, NOW.minusSeconds(60),

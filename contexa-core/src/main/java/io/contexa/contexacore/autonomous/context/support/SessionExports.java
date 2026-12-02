@@ -22,7 +22,7 @@ import org.springframework.lang.Nullable;
 import java.util.Set;
 
 /**
- * What an agent moved in its session so far, counted from the session's earlier decisions (A2-9, RL-6). The line of the
+ * What an agent moved in its session so far, counted from the session's earlier decisions. The line of the
  * prompt that states the session's activity and the comparison of a delegation's own quantity limits read it from here,
  * so they cannot disagree about how many items were exported.
  */

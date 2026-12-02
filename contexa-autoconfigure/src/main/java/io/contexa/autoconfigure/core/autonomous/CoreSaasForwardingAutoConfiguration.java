@@ -65,8 +65,8 @@ public class CoreSaasForwardingAutoConfiguration {
     private static final String SAAS_AUTHORIZED_CLIENT_MANAGER = "contexaSaasOAuth2AuthorizedClientManager";
 
     /**
-     * The registration of Contexa's own client of the SaaS endpoint. It is held in every way of running Contexa (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md): it never signs the application's users in, and seen by type Spring Boot's OAuth2 client
+     * The registration of Contexa's own client of the SaaS endpoint. It is held in every way of running Contexa: it never
+     * signs the application's users in, and seen by type Spring Boot's OAuth2 client
      * would stand back from the registrations of the application's properties. Contexa takes it by its name.
      */
     @Bean(name = "contexaSaasClientRegistrationRepository")
@@ -196,7 +196,7 @@ public class CoreSaasForwardingAutoConfiguration {
                 .build();
     }
 
-    /** The tokens of the SaaS client, from its manager taken by its name (it is held, R-17). */
+    /** The tokens of the SaaS client, from its manager taken by its name (it is held). */
     @Bean(name = "contexaSaasDecisionAccessTokenProvider")
     @ConditionalOnMissingBean
     public SaasDecisionAccessTokenProvider saasDecisionAccessTokenProvider(

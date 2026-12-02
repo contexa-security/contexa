@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The operator's re-inspection: one package at once, or a capture period by removing this inspector version's results
- * of it so that the automatic round inspects them again, its progress one count of the period (R1b-6); and the
+ * of it so that the automatic round inspects them again, its progress one count of the period; and the
  * automatic round's schedule and lock.
  */
 class PromptInspectionReinspectionTest {

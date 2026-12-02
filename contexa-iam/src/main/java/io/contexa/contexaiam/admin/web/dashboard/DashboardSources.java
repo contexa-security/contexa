@@ -39,7 +39,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.lang.Nullable;
 
 /**
- * Where the dashboard's numbers come from (plan step 9): the screens' own services, so each card says what its screen
+ * Where the dashboard's numbers come from: the screens' own services, so each card says what its screen
  * says. A source the application lacks (the agents without the autonomous plane) reads as none of it.
  */
 public record DashboardSources(

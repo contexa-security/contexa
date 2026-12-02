@@ -97,7 +97,7 @@ public class BridgeRuntimeSupport implements DisposableBean {
     }
 
     /**
-     * bridge v2 decision 7: the rule user ids are compared by, the one the decision keys and the copies use. The
+     * The rule user ids are compared by, the one the decision keys and the copies use. The
      * auto-configuration sets the decision key's rule; without it ids are compared as given.
      */
     public void setUserKey(UnaryOperator<String> userKey) {
@@ -105,7 +105,7 @@ public class BridgeRuntimeSupport implements DisposableBean {
     }
 
     /**
-     * bridge v2 B5-2, ContexaUsers.delete: what the request path keeps of the user's copy goes, under every spelling of the
+     * ContexaUsers.delete: what the request path keeps of the user's copy goes, under every spelling of the
      * user id that the rule of {@link #setUserKey} makes the same user. The requests after it ask the database again.
      */
     public void forget(String userId) {
@@ -225,7 +225,7 @@ public class BridgeRuntimeSupport implements DisposableBean {
     /**
      * One of Contexa's own accounts, the very subject the stamp names: an account Contexa's main chain signs in, or the
      * administrator of a request of the console, whose chain signs in with Contexa's own accounts wherever the console is
-     * apart from the application (R-13).
+     * apart from the application.
      */
     private boolean isContexaAccount(@Nullable Authentication authentication, AuthenticationStamp authenticationStamp) {
         if (ConsoleSession.current()) {
@@ -330,7 +330,7 @@ public class BridgeRuntimeSupport implements DisposableBean {
     }
 
     /**
-     * R-10: the user the bridge resolved, as Contexa's own identity of the request, where Contexa does not write the
+     * The user the bridge resolved, as Contexa's own identity of the request, where Contexa does not write the
      * application's security context (SANDBOX) and the application's Spring Security signed nobody in to the request.
      * It is kept in the request ({@link BridgeRequestAttributes#IDENTITY}), never in the security context, and is named by
      * the application's subject the stamp names, the key Contexa's decisions are made under; the copy of the user it
@@ -455,7 +455,7 @@ public class BridgeRuntimeSupport implements DisposableBean {
         );
     }
     /**
-     * A1-3: the same decision the event publisher and the canonical context make. A principal type the bridge only
+     * The same decision the event publisher and the canonical context make. A principal type the bridge only
      * took from a class name states no subject, as the publisher treats it.
      */
     private SubjectClassifier.Result classifySubject(AuthenticationStamp authenticationStamp,

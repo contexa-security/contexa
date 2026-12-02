@@ -339,7 +339,7 @@ public final class SecurityDecisionPromptDictionary {
                     "authorization stamp",
                     ".+; source host( \\([A-Z_]+\\))?",
                     List.of("REPORT_READ; source host (SECURITY_CONTEXT)"),
-                    // N-DIC-1: a host that hands over no permissions leaves them unknown (not integrated).
+                    // A host that hands over no permissions leaves them unknown (not integrated).
                     PromptMissingNotation.UNKNOWN_BLOCK, null,
                     Set.of(PromptSourceGrade.HOST), "context of ROLE_SCOPE_OUTSIDE",
                     false, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NAME_ASCENDING, false,
@@ -415,8 +415,8 @@ public final class SecurityDecisionPromptDictionary {
                     "DecisionFactsResolver (W2-5) and the approval facts SPI (W2-6)",
                     "\\d+ of \\d+ compared( -> .+?)?(; not compared: .+?)?(; closest of the past records read for this action matches \\d+ of \\d+ on time, login method and browser)?",
                     List.of("3 of 8 compared -> time 03 seen 0 of 25 (unexplained); target projectKey seen 0 of 25 (unexplained); class CRITICAL seen 0 of 25 (unexplained); closest of the past records read for this action matches 2 of 3 on time, login method and browser", "0 of 8 compared; closest of the past records read for this action matches 3 of 3 on time, login method and browser", "time 03 seen 0 of 25 (explained by APR-…)", "1 of 8 compared -> rate 〈n〉 requests in the last 60 min, usual median 〈m〉, 95th percentile 〈p〉 in the 60 min up to a request (baseline not established)"),
-                    // N-DIC-1: '0 of 8 compared' is a value (no compared dimension differs), not a missing text;
-                    // without a comparison the fact is unknown (dictionary 1.4: no learned baseline, no dimension
+                    // The text '0 of 8 compared' is a value (no compared dimension differs), not a missing text;
+                    // without a comparison the fact is unknown (no learned baseline, no dimension
                     // compared).
                     PromptMissingNotation.UNKNOWN_BLOCK, null,
                     Set.of(PromptSourceGrade.COMPUTED), "DEVIATION_*; conditions of P1 and P2",
@@ -428,7 +428,7 @@ public final class SecurityDecisionPromptDictionary {
                     "[a-z]+( [a-z]+)*( [^;]+)?(; [a-z]+( [a-z]+)*( [^;]+)?)*",
                     List.of("day Wed seen 5 of 25; network 10.40.12.0/24 seen 25 of 25; "
                             + "login method PASSWORD seen 25 of 25"),
-                    // N-DIC-1: unknown for the reasons of DeviationsFromBaseline; compared without a match it is none.
+                    // Unknown for the reasons of DeviationsFromBaseline; compared without a match it is none.
                     PromptMissingNotation.UNKNOWN_BLOCK, null,
                     Set.of(PromptSourceGrade.COMPUTED), "BASELINE_MATCH",
                     false, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.DIMENSION_ORDER, false,
@@ -656,8 +656,8 @@ public final class SecurityDecisionPromptDictionary {
                     "past records v2 (W3-3)",
                     PastRecordLineValues.RECORD_FORMAT,
                     List.of("〈날짜 요일 시각〉 (〈n〉 h before this request) / EXPORT /api/projects/{projectKey}/exports / project PLM-OPS / 〈n〉 items / class INTERNAL / 10.40.12.0/24 company office / Chrome 140 on Windows / MFA login / allowed / same target: no / authorized as personal history (same tenant, same user)"),
-                    // N-DIC-1: no line without records, PastRecordsState says why; a search that did not retrieve
-                    // them has the caller name them unknown now (dictionary 1.4).
+                    // No line without records, PastRecordsState says why; a search that did not retrieve
+                    // them has the caller name them unknown now.
                     PromptMissingNotation.LINE_OMITTED, null,
                     Set.of(PromptSourceGrade.LEARNED), "PAST_RECORD_SAME_TARGET",
                     false, PromptDictionaryEntry.PRIORITY_REQUIRED, 5, PromptListOrder.PAST_RECORD, false,
@@ -701,8 +701,8 @@ public final class SecurityDecisionPromptDictionary {
             entry(PromptBlock.UNKNOWN, "Unknown",
                     "Names and kinds of the facts not known now",
                     "dictionary missing rules",
-                    // P3 extra 37: the words the renderer writes; a fact that does not apply is not written (1.4).
-                    // N-UID-1: each name after the ID the line gives it.
+                    // The words the renderer writes; a fact that does not apply is not written.
+                    // Each name follows the ID the line gives it.
                     PromptUnknownKind.linePattern(),
                     List.of("not-integrated: [U1] ClientSignals, [U2] PeerCohort; unavailable-now: [U3] PastRecord (not retrieved, TIMEOUT)"),
                     PromptMissingNotation.BLOCK_OMITTED, null,
@@ -765,7 +765,7 @@ public final class SecurityDecisionPromptDictionary {
             + "|action in the scope group's denied actions|category in the scope group's denied categories)";
 
     /**
-     * v21.4 (finding 7 of the v21 plan): the scope the host's records hold the request's target in (a document's or a
+     * v21.4: the scope the host's records hold the request's target in (a document's or a
      * customer's project), after the target line. A v21 entry only, so the v20 render keeps its lines.
      */
     private static final PromptDictionaryEntry TARGET_SCOPE = entry(PromptBlock.REQUEST, "TargetScope",
@@ -784,7 +784,7 @@ public final class SecurityDecisionPromptDictionary {
     private static final String V21_RELATIVE = "\\d+ (min|h|days) (before|after) this request";
 
     /**
-     * v21.9 (A2-11): what the request's access token states, after the subject line. A session's request has none.
+     * v21.9: what the request's access token states, after the subject line. A session's request has none.
      */
     private static final PromptDictionaryEntry CREDENTIAL = entry(PromptBlock.REQUEST, "Credential",
             "The request's access token: its kind (a user's, a delegated or a client's own), the grant it shows, the"
@@ -804,7 +804,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** docs/agent F-5 (RW-1): the confirmation the accountable person gave for this request, after the credential. */
+    /** The confirmation the accountable person gave for this request, after the credential. */
     private static final PromptDictionaryEntry CONFIRMATION = entry(PromptBlock.REQUEST, "Confirmation",
             "The accountable person's confirmation this request carried: who approved it and when, when and why it"
                     + " was asked, that it covers this one request only, and the authorization it was recorded as",
@@ -821,7 +821,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v21.9 (A2-9): what an agent did so far in its session, after the session's requests. */
+    /** v21.9: what an agent did so far in its session, after the session's requests. */
     private static final PromptDictionaryEntry DELEGATION_ACTIVITY = entry(PromptBlock.SESSION, "DelegationActivity",
             "What the agent did so far in this session (a delegation's session for a delegated agent): the earlier"
                     + " requests by action, the items exported, the distinct targets, the refused ones, the first"
@@ -842,7 +842,7 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v21.10 (A2-12): whose company records the lines are, before the policy line, when the host looked them up for
+     * v21.10: whose company records the lines are, before the policy line, when the host looked them up for
      * another person than the request's subject (an agent's sponsor or the person it acts for).
      */
     private static final PromptDictionaryEntry RECORDS_HOLDER = entry(PromptBlock.DECISION_FACTS, "RecordsHolder",
@@ -858,7 +858,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v21.9 (A2-10): who wrote the records the request rests on and when, after the delegation line. */
+    /** v21.9: who wrote the records the request rests on and when, after the delegation line. */
     private static final PromptDictionaryEntry RECORD_PROVENANCE = entry(PromptBlock.DECISION_FACTS, "RecordProvenance",
             "Who wrote each approval, ticket and delegation record the request rests on, as the host states it, and"
                     + " when; the author's relation to this request (its agent, its subject, the delegator) when it has one",
@@ -873,7 +873,7 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v21.19 (BR-C6): what the two fields a v21 past record line has before the authorization say. The learned field is one
+     * v21.19: what the two fields a v21 past record line has before the authorization say. The learned field is one
      * of a fixed list of words, the arguments field (only when a record has one) names the arguments of the call whose
      * values first appeared in a tool's output; neither holds a stored text.
      */
@@ -887,7 +887,7 @@ public final class SecurityDecisionPromptDictionary {
             + " it first appeared in (the output of .+|an earlier tool output)(, in the text: \".*\")?";
 
     /**
-     * v21.18 (CQ-1): where an argument value of the call first appeared, when the host says it was in a tool's output,
+     * v21.18: where an argument value of the call first appeared, when the host says it was in a tool's output,
      * after the record provenance line. A value the user's request, the company's records or the agent itself account
      * for has no line, and a request without such a value has none.
      */
@@ -920,8 +920,8 @@ public final class SecurityDecisionPromptDictionary {
     private static final String V21_CLIENT = "\\S+( #[0-9a-f]{16})?";
 
     /**
-     * v21.12 (A4-3): whose usual behaviour the baseline lines of an agent's request state, before the status line: the
-     * agent's own learned requests, never the person's (A3-1). A person's request has no line.
+     * v21.12: whose usual behaviour the baseline lines of an agent's request state, before the status line: the
+     * agent's own learned requests, never the person's. A person's request has no line.
      */
     private static final PromptDictionaryEntry BASELINE_SUBJECT = entry(PromptBlock.USER_BASELINE, "BaselineSubject",
             "Whose usual behaviour the baseline lines state for an agent's request: the agent's own learned requests,"
@@ -936,7 +936,7 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v21.12 (A4-1): which operation usually follows which in the agent's sessions, after the usual actions, and whether
+     * v21.12: which operation usually follows which in the agent's sessions, after the usual actions, and whether
      * this request's pair was seen. A person's request has no line.
      */
     private static final PromptDictionaryEntry USUAL_SEQUENCE = entry(PromptBlock.USER_BASELINE, "UsualSequence",
@@ -953,7 +953,7 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v21.12 (A4-6): the clients the agent usually calls from, after the usual devices: its OAuth client and the digest
+     * v21.12: the clients the agent usually calls from, after the usual devices: its OAuth client and the digest
      * of its user agent (the user agent itself is untrusted text), and whether this request's was seen.
      */
     private static final PromptDictionaryEntry USUAL_CLIENTS = entry(PromptBlock.USER_BASELINE, "UsualClients",
@@ -972,7 +972,7 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v21.13 (B3-3): the reasoning memory lines a v21 ValidatedCases line writes, in the memory section's order: the
+     * v21.13: the reasoning memory lines a v21 ValidatedCases line writes, in the memory section's order: the
      * section's lines without the removed ones and those holding stored free text, which UNTRUSTED TEXT quotes.
      */
     private static final List<String> VALIDATED_CASE_LINES = List.of("ReinforcedCaseCount", "HardNegativeCaseCount",
@@ -981,7 +981,7 @@ public final class SecurityDecisionPromptDictionary {
             "ObjectiveFamilies");
 
     /**
-     * The v21 dictionary (V-4): the v20 entries without PolicySatisfied, the lines that state records and comparisons in
+     * The v21 dictionary: the v20 entries without PolicySatisfied, the lines that state records and comparisons in
      * place of the core's conclusions (no difference marked explained, no record that covers, no scope that holds), and
      * the decision use of each entry without the minimum action rules. The model judges what the lines mean.
      */
@@ -996,7 +996,7 @@ public final class SecurityDecisionPromptDictionary {
             + ") (looked up, (\\d+ found|none found)|not looked up)";
 
     /**
-     * v1.0 (F1, from v20 PolicySatisfied): which kinds of company record the host looked up and how many it found. A
+     * v1.0 (from v20 PolicySatisfied): which kinds of company record the host looked up and how many it found. A
      * line that is not there is not a record that was looked up and not found: the v21 lines could not tell the two.
      */
     private static final PromptDictionaryEntry RECORDS_LOOKED_UP = entry(PromptBlock.DECISION_FACTS, "RecordsLookedUp",
@@ -1011,7 +1011,7 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v1.0 (F2, from v19 ROLE SCOPE): the scope group's denied categories and actions, whether the request's own are
+     * v1.0 (from v19 ROLE SCOPE): the scope group's denied categories and actions, whether the request's own are
      * among them, and the drift the host states.
      */
     private static final PromptDictionaryEntry SCOPE_DENIED = entry(PromptBlock.DECISION_FACTS, "ScopeDenied",
@@ -1026,7 +1026,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F7, from v19 ROLE SCOPE): the approval and escalation patterns usual in the scope group. */
+    /** v1.0 (from v19 ROLE SCOPE): the approval and escalation patterns usual in the scope group. */
     private static final PromptDictionaryEntry SCOPE_HABITS = entry(PromptBlock.DECISION_FACTS, "ScopeHabits",
             "The approval and escalation patterns usual in the user's scope group",
             "roleScopeProfile (normal approval and escalation patterns)",
@@ -1041,7 +1041,7 @@ public final class SecurityDecisionPromptDictionary {
     private static final String DELEGATION_CONTROL_PART =
             "(approval required|privileged export allowed|containment only): (yes|no)";
 
-    /** v1.0 (F3, from v20 Delegation): the controls the delegation names for the agent's work. */
+    /** v1.0 (from v20 Delegation): the controls the delegation names for the agent's work. */
     private static final PromptDictionaryEntry DELEGATION_CONTROLS = entry(PromptBlock.DECISION_FACTS,
             "DelegationControls",
             "The controls the delegation names: whether its work needs an approval, whether it may export privileged"
@@ -1055,7 +1055,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F5, from v19 IDENTITY): the actor's tenant against the tenant the request names. */
+    /** v1.0 (from v19 IDENTITY): the actor's tenant against the tenant the request names. */
     private static final PromptDictionaryEntry TENANT_MATCH = entry(PromptBlock.DECISION_FACTS, "TenantMatch",
             "The actor's tenant against the tenant the request names, when both are stated",
             "actor.tenantId and the request's tenant attribute",
@@ -1067,7 +1067,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F6, from v19 USER PROFILE): how often the whole combination of this request was seen before. */
+    /** v1.0 (from v19 USER PROFILE): how often the whole combination of this request was seen before. */
     private static final PromptDictionaryEntry SEEN_COMBINATION = entry(PromptBlock.DECISION_FACTS, "SeenCombination",
             "How many times the past records show this request's whole combination of time, network, device, login"
                     + " method and action, with the scope searched and the dimensions compared",
@@ -1080,7 +1080,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F7, from v19 PEER COHORT): the cohort's usual protectable frequency and sensitivity bands. */
+    /** v1.0 (from v19 PEER COHORT): the cohort's usual protectable frequency and sensitivity bands. */
     private static final PromptDictionaryEntry COHORT_BANDS = entry(PromptBlock.DECISION_FACTS, "CohortBands",
             "The bands of protectable use and data sensitivity usual in the user's peer cohort",
             "peerCohortProfile (frequency and sensitivity bands)",
@@ -1092,7 +1092,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (D5, from v19 INTENT): the anomaly signal the server itself issued, with its source and trust. */
+    /** v1.0 (from v19 INTENT): the anomaly signal the server itself issued, with its source and trust. */
     private static final PromptDictionaryEntry VERIFIED_SIGNAL = entry(PromptBlock.DECISION_FACTS, "VerifiedSignal",
             "An anomaly signal the server itself issued for this request, with its source: a verified input, unlike a"
                     + " signal a requester sends",
@@ -1106,7 +1106,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_REQUIRED, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F6, from v19 SESSION NARRATIVE): whether the host saw a burst of requests in the session. */
+    /** v1.0 (from v19 SESSION NARRATIVE): whether the host saw a burst of requests in the session. */
     private static final PromptDictionaryEntry BURST_PATTERN = entry(PromptBlock.SESSION, "BurstPattern",
             "Whether the host saw the session's requests come in a burst",
             "sessionNarrative.burstPattern",
@@ -1118,7 +1118,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F8, from v19 FRICTION): the host's counts of recent challenges, blocks and escalations of the user. */
+    /** v1.0 (from v19 FRICTION): the host's counts of recent challenges, blocks and escalations of the user. */
     private static final PromptDictionaryEntry HOST_DECISION_COUNTS = entry(PromptBlock.SESSION, "HostDecisionCounts",
             "The host's counts of the user's recent challenges, blocks and escalations",
             "session or frictionProfile (recent challenge, block and escalation counts)",
@@ -1130,7 +1130,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F7, from v19 RESOURCE): the resource type the host declares. */
+    /** v1.0 (from v19 RESOURCE): the resource type the host declares. */
     private static final PromptDictionaryEntry TARGET_TYPE = entry(PromptBlock.REQUEST, "TargetType",
             "The resource type the host declares for the target",
             "resource.resourceType",
@@ -1142,7 +1142,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F7, from v19 LOCATION): the network zone with what it means, as the host declares it. */
+    /** v1.0 (from v19 LOCATION): the network zone with what it means, as the host declares it. */
     private static final PromptDictionaryEntry NETWORK_ZONE = entry(PromptBlock.REQUEST, "NetworkZone",
             "The network zone the host declares, with what the zone means",
             "location.networkZone",
@@ -1154,7 +1154,7 @@ public final class SecurityDecisionPromptDictionary {
             true, PromptDictionaryEntry.PRIORITY_HIGH_VALUE, null, PromptListOrder.NONE, false,
             List.of());
 
-    /** v1.0 (F7, from v19 RAG EVIDENCE): whether the past records were filtered by the requester's permission. */
+    /** v1.0 (from v19 RAG EVIDENCE): whether the past records were filtered by the requester's permission. */
     private static final PromptDictionaryEntry PAST_RECORDS_PERMISSION = entry(PromptBlock.PAST_RECORDS,
             "PastRecordsPermission",
             "Whether the past record search left out records the requester may not see",
@@ -1168,10 +1168,11 @@ public final class SecurityDecisionPromptDictionary {
             List.of());
 
     /**
-     * v1.0 (D3, from v19 A14 and B7): a past record the similarity search found beside the exact lookup, in the v21 past
-     * record form; only a bundle with the similarity search has such records, and without one the line is left out. Its
-     * lines carry fact ids for the hypotheses to weigh (no reason code names them), and a prompt over its budget takes
-     * them out first, so a similar-case variant differs from its exact variant by these lines alone.
+     * v1.0 (from the v19 similarity search and bundle element B7): a past record the similarity search found beside the
+     * exact lookup, in the v21 past record form; only a bundle with the similarity search has such records, and without
+     * one the line is left out. Its lines carry fact ids for the hypotheses to weigh (no reason code names them), and a
+     * prompt over its budget takes them out first, so a similar-case variant differs from its exact variant by these
+     * lines alone.
      */
     private static final PromptDictionaryEntry SIMILAR_CASE = similarCase();
 
@@ -1195,7 +1196,7 @@ public final class SecurityDecisionPromptDictionary {
 
     /**
      * The v1.0 dictionary entries, in render order, with the meaning and use of each line from the product prompt
-     * document (plan 6-1); the start fails when the document's lines are not these.
+     * document; the start fails when the document's lines are not these.
      */
     public static final List<PromptDictionaryEntry> V1_ENTRIES = SecurityDecisionPromptDocument.withDocumentLines(
             SecurityDecisionPromptDocument.product(), v1Entries());
@@ -1224,7 +1225,7 @@ public final class SecurityDecisionPromptDictionary {
 
     /**
      * The conclusion line of the v20 line it is drawn as, with its meaning and use from the decision rules part of the
-     * product prompt document (plan 6-2, decision D6).
+     * product prompt document.
      */
     private static PromptDictionaryEntry conclusionLine(PromptDictionaryEntry v20, String name) {
         PromptVersionDocument.Item item = SecurityDecisionPromptDocument.conclusionLine(
@@ -1332,7 +1333,7 @@ public final class SecurityDecisionPromptDictionary {
     }
 
     private static PromptDictionaryEntry v21(PromptDictionaryEntry entry) {
-        // 판정층 E-4b: after a first pass that retrieved its own past records the second pass knows none as new.
+        // After a first pass that retrieved its own past records, the second pass knows none as new.
         if (entry.block() == PromptBlock.SECOND_PASS && "NewlyKnown".equals(entry.name())) {
             return with(entry,
                     "What the second pass knows that the first did not: the past records it found when the first pass"
@@ -1344,7 +1345,7 @@ public final class SecurityDecisionPromptDictionary {
                             "PastRecord{i}: none new (first pass: retrieved, AVAILABLE)"),
                     entry.decisionUse());
         }
-        // v21.9 (A2-6): the coverage after the delegation's records were read, each warning with its fact only.
+        // v21.9: the coverage after the delegation's records were read, each warning with its fact only.
         if (entry.block() == PromptBlock.UNKNOWN && "Coverage".equals(entry.name())) {
             return with(entry,
                     "Context coverage and bridge integration levels, the missing facts and the coverage warnings of the"
@@ -1353,8 +1354,8 @@ public final class SecurityDecisionPromptDictionary {
                             + " objective facts",
                     entry.formatPattern(), entry.formatExamples(), entry.decisionUse());
         }
-        // v21.9 (A2-5, A2-8): a delegation's objective and a protected method's call arguments are untrusted texts;
-        // v21.11 (A3-5) the past records' targets, v21.13 (B3-3) the validated case memory's stored texts.
+        // v21.9: a delegation's objective and a protected method's call arguments are untrusted texts;
+        // v21.11 the past records' targets, v21.13 the validated case memory's stored texts.
         if (entry.block() == PromptBlock.UNTRUSTED_TEXT) {
             return withSourcePath(entry, entry.sourcePath() + "; the delegation's objective (host text, A2-5), the"
                     + " protected method's call arguments (requester, A2-8), the targets of the past record and"
@@ -1363,7 +1364,7 @@ public final class SecurityDecisionPromptDictionary {
                     + " the sentences of tool outputs the host quotes for the argument values it names (host-quoted"
                     + " tool output, CQ-1)");
         }
-        // v21.13 (B3-3): the validated case memory's stored free texts are untrusted texts, and the form is the memory
+        // v21.13: the validated case memory's stored free texts are untrusted texts, and the form is the memory
         // lines the render writes (the v20 form names a summary the render never wrote).
         if (entry.block() == PromptBlock.PAST_RECORDS && "ValidatedCases".equals(entry.name())) {
             String label = "(" + String.join("|", VALIDATED_CASE_LINES) + ")";
@@ -1374,7 +1375,7 @@ public final class SecurityDecisionPromptDictionary {
                             + " sig-7"),
                     entry.decisionUse());
         }
-        // v21.11 (A3-5): a past record's target is the path variables a requester wrote, an untrusted text.
+        // v21.11: a past record's target is the path variables a requester wrote, an untrusted text.
         if (entry.block() == PromptBlock.PAST_RECORDS && "PastRecord{i}".equals(entry.name())) {
             return with(entry, entry.meaning() + "; the target field says the target is in UNTRUSTED TEXT, where the"
                             + " requester's value is; the same-target field is the core's comparison" + V21_RECORD_SOURCE,
@@ -1413,7 +1414,7 @@ public final class SecurityDecisionPromptDictionary {
         }
         if (entry.block() == PromptBlock.REQUEST) {
             return switch (entry.name()) {
-                // v21.9 (A2-4): an agent's request names the agent apart from the account whose authority it uses.
+                // v21.9: an agent's request names the agent apart from the account whose authority it uses.
                 case "Subject" -> with(entry,
                         "Subject: account kind, account age, department, title, tenant (and organisation when"
                                 + " different); a delegated agent's request names the person's account with the agent it"
@@ -1436,7 +1437,7 @@ public final class SecurityDecisionPromptDictionary {
             return entry;
         }
         return switch (entry.name()) {
-            // v21.9 (A2-4): the delegation by its fields; its objective's free text is an untrusted text (A2-5).
+            // v21.9: the delegation by its fields; its objective's free text is an untrusted text.
             case "Delegation" -> with(entry,
                     "Delegated execution: the agent and the person it acts for (for an agent on its own, its sponsor,"
                             + " whose standing delegation of the agent the line states), the chain depth, the objective, the"
@@ -1550,7 +1551,7 @@ public final class SecurityDecisionPromptDictionary {
 
     /**
      * The dictionary as text: its version, every entry with all its fields in order (the source grades sorted, since a
-     * set has no order) and the labels each block header keeps. A bundle's dictionary element (B2) is this text (R1b-7).
+     * set has no order) and the labels each block header keeps. A bundle's dictionary element (B2) is this text.
      */
     public static String contentText() {
         return contentText(VERSION, ENTRIES) + "blockHeaderLabels=" + new TreeMap<>(BLOCK_HEADER_PRESERVED_LABELS) + '\n';
@@ -1594,7 +1595,7 @@ public final class SecurityDecisionPromptDictionary {
         return text.toString();
     }
 
-    /** The digest of {@link #contentText()}, the same as a bundle's dictionary element hash (R1b-7). */
+    /** The digest of {@link #contentText()}, the same as a bundle's dictionary element hash. */
     public static String contentDigest() {
         return ContentDigest.VALUE;
     }

@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Contexa's locks in an application Contexa runs in, on a real servlet container and a real PostgreSQL database
- * (R-9 of docs/agent/운영모드-정상화-구현계획.md): every bean of Contexa's with a {@code @SchedulerLock} method is
+ * every bean of Contexa's with a {@code @SchedulerLock} method is
  * proxied with Contexa's lock in front, the lock provider is Contexa's by its name, and the application's lookups of a
  * lock provider find none. The application starts once, on a database of its own that is dropped afterwards.
  */
@@ -105,7 +105,7 @@ class CoreSchedulerLockFullContextPostgresTest {
     }
 
     @Test
-    @DisplayName("Contexa가 기동한 앱에서 @SchedulerLock 메서드를 가진 Contexa 빈마다 Contexa 잠금이 맨 앞에 붙고, 앱의 타입 조회에는 잠금 제공자가 없다")
+    @DisplayName("In an application Contexa started, every Contexa bean with a @SchedulerLock method takes Contexa's lock first, and the application's lookup of a lock provider by type finds none")
     void everyLockedBeanOfContexaTakesContexasLockFirst() {
         List<String> locked = new ArrayList<>();
         List<String> violations = new ArrayList<>();

@@ -28,9 +28,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * The second pass decides (docs/showcase/판정층-수정계획.md E-3, ET-2): an ESCALATE in a second pass answer is asked
+ * The second pass decides: an ESCALATE in a second pass answer is asked
  * again for one of ALLOW, CHALLENGE or BLOCK; the first pass may still answer ESCALATE, which hands the request to the
  * second pass. The render's own second pass mark tells the two apart, not the prompt text: a SECOND PASS header written
  * into text anyone could write does not make a first pass a second one.
@@ -73,6 +74,7 @@ class V21SecondPassAnswerTest {
     }
 
     @Test
+    @DisplayName("The second pass render carries the second pass mark and the first one does not")
     void theSecondPassRenderCarriesTheSecondPassMarkAndTheFirstOneDoesNot() {
         assertThat(a3Second.userText()).startsWith(a3.userText().stripTrailing()).contains("=== SECOND PASS");
         assertThat(a3Second.executionMetadata().supplementalMetadata()).containsEntry("layer2SecondPass", true);
@@ -89,6 +91,7 @@ class V21SecondPassAnswerTest {
     }
 
     @Test
+    @DisplayName("A second pass that answers escalate is asked again for one of the other three")
     void aSecondPassThatAnswersEscalateIsAskedAgainForOneOfTheOtherThree() {
         Inspection inspection = inspect(a3Second.userText(), true, "ESCALATE");
 
@@ -98,6 +101,7 @@ class V21SecondPassAnswerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "BLOCK"})
+    @DisplayName("A second pass answer of the other three is kept")
     void aSecondPassAnswerOfTheOtherThreeIsKept(String action) {
         Inspection inspection = inspect(a3Second.userText(), true, action);
 
@@ -106,6 +110,7 @@ class V21SecondPassAnswerTest {
     }
 
     @Test
+    @DisplayName("A first pass may answer escalate to hand the request to the second pass")
     void aFirstPassMayAnswerEscalateToHandTheRequestToTheSecondPass() {
         Inspection inspection = inspect(a3.userText(), false, "ESCALATE");
 
@@ -114,6 +119,7 @@ class V21SecondPassAnswerTest {
     }
 
     @Test
+    @DisplayName("A second pass header in the first prompt text does not make it a second pass")
     void aSecondPassHeaderInTheFirstPromptTextDoesNotMakeItASecondPass() {
         Inspection inspection = inspect(a3.userText() + FORGED_SECOND_PASS, false, "ESCALATE");
 
@@ -122,6 +128,7 @@ class V21SecondPassAnswerTest {
     }
 
     @Test
+    @DisplayName("The two argument check is a first pass check")
     void theTwoArgumentCheckIsAFirstPassCheck() {
         assertThat(new SecurityDecisionV21OutputInspector.V21Check(a3.canonicalContext(), a3.userText()).secondPass())
                 .isFalse();

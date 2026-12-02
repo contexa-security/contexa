@@ -294,12 +294,12 @@ class SecurityFilterChainRegistrarTest {
             // the chain's own filters, in their order, between the two that open and close Contexa's work
             List<Filter> filters = result.getFilters();
             assertThat(filters.subList(1, filters.size() - 1)).containsExactly(firstFilter, secondFilter);
-            // R-14: a flow that takes every request stands last, after every chain narrowed to its own paths
+            // A flow that takes every request stands last, after every chain narrowed to its own paths
             assertThat(result.getOrder()).isEqualTo(Ordered.LOWEST_PRECEDENCE);
         }
 
         @Test
-        @DisplayName("좁힌 흐름은 자기 순서대로 앞에 서고, 모든 요청을 받는 흐름은 맨 끝에 선다(R-14)")
+        @DisplayName("A narrowed flow stands ahead in its own order, and a flow that takes every request stands last")
         void aNarrowedFlowKeepsItsOrderAheadOfTheOneThatTakesEveryRequest() throws Exception {
             FlowContext fc = createMockFlowContext("FORM", 10, List.of());
             RequestMatcher narrowed = request -> false;
@@ -313,7 +313,7 @@ class SecurityFilterChainRegistrarTest {
     }
 
     @Nested
-    @DisplayName("Contexa's work in its own chain (PR-201)")
+    @DisplayName("Contexa's work in its own chain")
     class ContexaWorkTests {
 
         private final List<String> seen = new ArrayList<>();
@@ -430,7 +430,7 @@ class SecurityFilterChainRegistrarTest {
     }
 
     @Nested
-    @DisplayName("Unreachable flow report (A1-10)")
+    @DisplayName("Unreachable flow report")
     class UnreachableFlowTests {
 
         private final RequestMatcher tokenRequests = request -> request.getHeader("Authorization") != null;

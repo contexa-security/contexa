@@ -62,7 +62,7 @@ class Layer1ContextualStrategyPipelineTest {
     private PipelineOrchestrator pipelineOrchestrator;
 
     @Test
-    @DisplayName("Layer1 파이프라인은 표준 SecurityDecisionRequest를 구성해 오케스트레이터에 전달해야 한다")
+    @DisplayName("The Layer1 pipeline builds a standard SecurityDecisionRequest and hands it to the orchestrator")
     void analyzeWithContextShouldUseStandardPipeline() {
         SecurityDecisionResponse response = new SecurityDecisionResponse();
         response.setAction("ALLOW");
@@ -106,9 +106,9 @@ class Layer1ContextualStrategyPipelineTest {
         ArgumentCaptor<SecurityDecisionRequest> requestCaptor = ArgumentCaptor.forClass(SecurityDecisionRequest.class);
         verify(pipelineOrchestrator).execute(requestCaptor.capture(), any(PipelineConfiguration.class), eq(SecurityDecisionResponse.class));
 
-        // eventId가 request context에 그대로 전달되어야 후단 evidence, prompt audit, outbox linkage가 맞물린다.
+        // The eventId reaches the request context unchanged, so the later evidence, prompt audit and outbox linkage line up.
         assertThat(requestCaptor.getValue().getContext().getSecurityEvent().getEventId()).isEqualTo("event-layer1-pipeline-001");
-        // 파이프라인 응답은 ZeroTrustAction과 audit score로 정확히 변환되어야 한다.
+        // The pipeline response is converted exactly into a ZeroTrustAction and an audit score.
         assertThat(decision.getAction()).isEqualTo(ZeroTrustAction.ALLOW);
         assertThat(decision.getReasoning()).isEqualTo("The request matches the normal work pattern.");
         assertThat(decision.resolveAuditRiskScore()).isEqualTo(0.22);
@@ -158,7 +158,7 @@ class Layer1ContextualStrategyPipelineTest {
     }
 
     @Test
-    @DisplayName("N-OUT-1 (G1-7): the Layer1 budget holds when the pipeline runs synchronously")
+    @DisplayName("The Layer1 budget holds when the pipeline runs synchronously")
     void theLayerOneBudgetHoldsWhenThePipelineRunsSynchronously() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer1().getTimeout().setLlmMs(200);
@@ -206,7 +206,7 @@ class Layer1ContextualStrategyPipelineTest {
     }
 
     @Test
-    @DisplayName("N-OUT-1 (G1-7): the Layer1 total budget holds for the asynchronous analysis")
+    @DisplayName("The Layer1 total budget holds for the asynchronous analysis")
     void theLayerOneTotalBudgetHoldsForTheAsynchronousAnalysis() {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer1().getTimeout().setLlmMs(5000);
@@ -309,9 +309,9 @@ class Layer1ContextualStrategyPipelineTest {
         assertThat(assessment.getResponseActionFallbackAction()).isEqualTo("CHALLENGE");
     }
 
-    /** W3-4: the past record search starts at the analysis entry, so the earlier stages' time counts towards it. */
+    /** The past record search starts at the analysis entry, so the earlier stages' time counts towards it. */
     @Test
-    @DisplayName("Layer1 starts the past record search at entry and waits for it where the records are first needed (W3-4)")
+    @DisplayName("Layer1 starts the past record search at entry and waits for it where the records are first needed")
     void thePastRecordSearchRunsWhileTheEarlierStagesWork() {
         TieredStrategyProperties properties = interactiveWait(150);
         UnifiedVectorService vectorService = searchTaking(400, null);
@@ -343,9 +343,9 @@ class Layer1ContextualStrategyPipelineTest {
         return ((Number) event.getMetadata().get(key)).longValue();
     }
 
-    /** W3-4: the interactive wait is counted from where the records are first needed, not from the search start. */
+    /** The interactive wait is counted from where the records are first needed, not from the search start. */
     @Test
-    @DisplayName("Layer1 waits the interactive wait from where the past records are first needed (W3-4)")
+    @DisplayName("Layer1 waits the interactive wait from where the past records are first needed")
     void theWaitIsCountedFromWhereTheRecordsAreNeeded() {
         TieredStrategyProperties properties = interactiveWait(300);
         UnifiedVectorService vectorService = searchTaking(400, null);
@@ -358,9 +358,9 @@ class Layer1ContextualStrategyPipelineTest {
         assertThat(millis(event, "layer1RagWaitMs")).isPositive();
     }
 
-    /** W3-4: the stage total counts the time blocked on the search; the search time that overlapped stays out of it. */
+    /** The stage total counts the time blocked on the search; the search time that overlapped stays out of it. */
     @Test
-    @DisplayName("Layer1 timing counts only the time blocked on the past record search towards the stage total (W3-4)")
+    @DisplayName("Layer1 timing counts only the time blocked on the past record search towards the stage total")
     void theStageTotalCountsOnlyTheTimeBlockedOnTheSearch() {
         SecurityEvent event = pastRecordEvent("event-w34-total");
 
@@ -373,7 +373,7 @@ class Layer1ContextualStrategyPipelineTest {
     }
 
     @Test
-    @DisplayName("Layer1 writes a past record search still running at the wait as not retrieved this time (W3-4)")
+    @DisplayName("Layer1 writes a past record search still running at the wait as not retrieved this time")
     void aSearchStillRunningAtTheWaitIsWrittenAsNotRetrievedThisTime() {
         TieredStrategyProperties properties = interactiveWait(150);
         UnifiedVectorService vectorService = searchTaking(900, null);
@@ -400,7 +400,7 @@ class Layer1ContextualStrategyPipelineTest {
     }
 
     /**
-     * A store whose past record search takes the given time: the exact lookup, whose state the event keeps (D3), and the
+     * A store whose past record search takes the given time: the exact lookup, whose state the event keeps, and the
      * similar case search beside it, which finds the same record.
      */
     private static UnifiedVectorService searchTaking(long millis, AtomicLong ended) {

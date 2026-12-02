@@ -26,7 +26,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: a committed request keeps its committed mark and the snapshots it was resolved with, not the observations that
+ * A committed request keeps its committed mark and the snapshots it was resolved with, not the observations that
  * ran at the commit (they hold the whole event); it is still recorded once.
  */
 class ContextObservationRecorderReleaseTest {

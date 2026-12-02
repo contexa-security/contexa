@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The manifest of one prompt bundle (version management design 6.1). The bundle hash is the identity: it is the
+ * The manifest of one prompt bundle. The bundle hash is the identity: it is the
  * SHA-256 of the eleven element hashes in a fixed order. The other fields describe the bundle and do not enter the hash.
- * N-GOV-2: {@code evaluationScenarioFamilies} names the scenario families an evaluation of this bundle must cover; a
+ * {@code evaluationScenarioFamilies} names the scenario families an evaluation of this bundle must cover; a
  * manifest that names none needs the default families of the empirical evaluation.
  */
 public record PromptBundleManifest(
@@ -59,7 +59,7 @@ public record PromptBundleManifest(
         }
     }
 
-    /** A manifest that declares no evaluation scenario families (N-GOV-2), as the bundle tests compute it. */
+    /** A manifest that declares no evaluation scenario families, as the bundle tests compute it. */
     public PromptBundleManifest(String promptKey, String bundleVersion, String bundleHash,
                                 List<PromptBundleElement> elements, PromptBundleGoldenInputs goldenInputs,
                                 String parentVersion, String changeSummary, List<String> problemIds, String author,

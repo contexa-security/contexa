@@ -82,14 +82,14 @@ class PolicyConflictAnalyzerTest {
         when(policyRepository.findAllWithDetails()).thenReturn(List.of(policies));
     }
 
-    // ── 1. 정확한 타겟 충돌 ─────────────────────────────────────
+    // ── 1. Exact target conflicts ───────────────────────────────
 
     @Nested
-    @DisplayName("정확한 타겟 충돌 감지")
+    @DisplayName("Exact target conflict detection")
     class ExactTargetConflict {
 
         @Test
-        @DisplayName("동일 URL + 동일 HTTP method + 반대 effect -> CRITICAL")
+        @DisplayName("Same URL + same HTTP method + opposite effect -> CRITICAL")
         void sameUrlSameMethodOppositeEffect() {
             Policy existing = buildPolicy(1L, "existing", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -106,7 +106,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("동일 URL + 동일 HTTP method + 동일 effect -> 충돌 없음")
+        @DisplayName("Same URL + same HTTP method + same effect -> no conflict")
         void sameUrlSameMethodSameEffect() {
             Policy existing = buildPolicy(1L, "existing", Policy.Effect.ALLOW, true);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -121,7 +121,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("동일 URL + 양쪽 null(ANY) method + 반대 effect -> CRITICAL")
+        @DisplayName("Same URL + null (ANY) method on both + opposite effect -> CRITICAL")
         void sameUrlBothAnyMethodOppositeEffect() {
             Policy existing = buildPolicy(1L, "existing", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/orders", null);
@@ -137,7 +137,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("동일 METHOD 타겟 + 반대 effect -> CRITICAL")
+        @DisplayName("Same METHOD target + opposite effect -> CRITICAL")
         void sameMethodTargetOppositeEffect() {
             Policy existing = buildPolicy(1L, "existing", Policy.Effect.DENY, true);
             buildMethodTarget(existing, "com.example.Service.doAction()");
@@ -153,14 +153,14 @@ class PolicyConflictAnalyzerTest {
         }
     }
 
-    // ── 2. 와일드카드 패턴 중첩 ─────────────────────────────────
+    // ── 2. Overlapping wildcard patterns ────────────────────────
 
     @Nested
-    @DisplayName("와일드카드 패턴 중첩 감지")
+    @DisplayName("Overlapping wildcard pattern detection")
     class WildcardOverlap {
 
         @Test
-        @DisplayName("부모 와일드카드 DENY vs 자식 경로 ALLOW -> HIGH")
+        @DisplayName("Parent wildcard DENY vs child path ALLOW -> HIGH")
         void wildcardParentDenyChildAllow() {
             Policy existing = buildPolicy(1L, "deny-all-users", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users/**", null);
@@ -176,7 +176,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("깊은 와일드카드 중첩: /api/** DENY vs /api/admin/settings ALLOW -> HIGH")
+        @DisplayName("Deep wildcard overlap: /api/** DENY vs /api/admin/settings ALLOW -> HIGH")
         void deepWildcardOverlap() {
             Policy existing = buildPolicy(1L, "deny-api", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/**", null);
@@ -192,7 +192,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("서로 다른 경로의 와일드카드는 중첩되지 않음: /api/users/* vs /api/orders/*")
+        @DisplayName("Wildcards of different paths do not overlap: /api/users/* vs /api/orders/*")
         void noOverlapDifferentPaths() {
             Policy existing = buildPolicy(1L, "deny-users", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users/*", null);
@@ -207,7 +207,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("후보의 와일드카드가 기존 구체 경로를 포함 -> HIGH")
+        @DisplayName("The candidate's wildcard covers an existing concrete path -> HIGH")
         void candidateWildcardMatchesExistingSpecific() {
             Policy existing = buildPolicy(1L, "allow-specific", Policy.Effect.ALLOW, true);
             buildUrlTarget(existing, "/api/reports/daily", null);
@@ -223,14 +223,14 @@ class PolicyConflictAnalyzerTest {
         }
     }
 
-    // ── 3. HTTP method 중첩 ─────────────────────────────────────
+    // ── 3. Overlapping HTTP methods ─────────────────────────────
 
     @Nested
-    @DisplayName("HTTP method 중첩 감지")
+    @DisplayName("Overlapping HTTP method detection")
     class HttpMethodOverlap {
 
         @Test
-        @DisplayName("동일 경로, ANY vs GET, 반대 effect -> MEDIUM")
+        @DisplayName("Same path, ANY vs GET, opposite effect -> MEDIUM")
         void anyVsSpecificMethodOppositeEffect() {
             Policy existing = buildPolicy(1L, "deny-all-methods", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "ANY");
@@ -246,7 +246,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("동일 경로, null(ANY) vs POST, 반대 effect -> MEDIUM")
+        @DisplayName("Same path, null (ANY) vs POST, opposite effect -> MEDIUM")
         void nullVsSpecificMethodOppositeEffect() {
             Policy existing = buildPolicy(1L, "deny-any", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/data", null);
@@ -262,7 +262,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("동일 경로, GET vs POST, 반대 effect -> 충돌 없음 (method 불일치)")
+        @DisplayName("Same path, GET vs POST, opposite effect -> no conflict (methods differ)")
         void differentSpecificMethods() {
             Policy existing = buildPolicy(1L, "deny-get", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -277,7 +277,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("ALL은 ANY와 동일하게 처리됨")
+        @DisplayName("ALL is treated the same as ANY")
         void allTreatedAsAny() {
             Policy existing = buildPolicy(1L, "deny-all", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/items", "ALL");
@@ -293,14 +293,14 @@ class PolicyConflictAnalyzerTest {
         }
     }
 
-    // ── 4. 자기 자신 제외 및 비활성 정책 필터링 ─────────────────
+    // ── 4. Leaving out the policy itself and inactive policies ───
 
     @Nested
-    @DisplayName("자기 제외 및 비활성 정책 필터링")
+    @DisplayName("Leaving out the policy itself and inactive policies")
     class FilteringTests {
 
         @Test
-        @DisplayName("수정 시 자기 자신과의 충돌은 무시함")
+        @DisplayName("On update, a conflict with the policy itself is ignored")
         void skipSelfOnUpdate() {
             Policy existing = buildPolicy(5L, "my-policy", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -315,7 +315,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("비활성 상태의 기존 정책은 충돌 검사에서 제외됨")
+        @DisplayName("Inactive existing policies are left out of the conflict check")
         void skipInactivePolicies() {
             Policy existing = buildPolicy(1L, "inactive-deny", Policy.Effect.DENY, false);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -330,14 +330,14 @@ class PolicyConflictAnalyzerTest {
         }
     }
 
-    // ── 5. 엣지 케이스 ──────────────────────────────────────────
+    // ── 5. Edge cases ───────────────────────────────────────────
 
     @Nested
-    @DisplayName("엣지 케이스")
+    @DisplayName("Edge cases")
     class EdgeCases {
 
         @Test
-        @DisplayName("타겟이 없는 후보 정책 -> 충돌 없음")
+        @DisplayName("A candidate policy without targets -> no conflict")
         void candidateNoTargets() {
             Policy existing = buildPolicy(1L, "existing", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -351,7 +351,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("기존 정책이 없으면 충돌 없음")
+        @DisplayName("No conflict without existing policies")
         void noExistingPolicies() {
             stubExisting();
 
@@ -364,7 +364,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("여러 기존 정책과 동시에 충돌 감지")
+        @DisplayName("Conflicts with several existing policies are detected at once")
         void multipleConflicts() {
             Policy deny1 = buildPolicy(1L, "deny-users", Policy.Effect.DENY, true);
             buildUrlTarget(deny1, "/api/users", "GET");
@@ -385,7 +385,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("기존 정책이 여러 타겟을 가질 때 일치하는 타겟만 충돌")
+        @DisplayName("When an existing policy has several targets, only the matching target conflicts")
         void multipleTargetsOnExisting() {
             Policy existing = buildPolicy(1L, "deny-both", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "GET");
@@ -402,14 +402,14 @@ class PolicyConflictAnalyzerTest {
         }
     }
 
-    // ── 6. 와일드카드 + method 복합 중첩 ────────────────────────
+    // ── 6. Combined wildcard and method overlap ─────────────────
 
     @Nested
-    @DisplayName("와일드카드와 HTTP method 복합 중첩")
+    @DisplayName("Combined wildcard and HTTP method overlap")
     class CombinedOverlap {
 
         @Test
-        @DisplayName("와일드카드 경로 + ANY method vs 구체 경로 + 특정 method -> HIGH (와일드카드 우선)")
+        @DisplayName("Wildcard path + ANY method vs concrete path + specific method -> HIGH (the wildcard takes precedence)")
         void wildcardPathAnyMethodVsSpecific() {
             Policy existing = buildPolicy(1L, "deny-wildcard", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/**", null);
@@ -425,7 +425,7 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
-        @DisplayName("와일드카드 경로 + 특정 method vs 구체 경로 + 다른 method -> 충돌 없음")
+        @DisplayName("Wildcard path + specific method vs concrete path + another method -> no conflict")
         void wildcardPathSpecificMethodVsDifferentMethod() {
             Policy existing = buildPolicy(1L, "deny-wildcard-get", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users/*", "GET");
@@ -440,14 +440,14 @@ class PolicyConflictAnalyzerTest {
         }
     }
 
-    // ── 7. 충돌 설명 정확성 ─────────────────────────────────────
+    // ── 7. Accuracy of the conflict description ─────────────────
 
     @Nested
-    @DisplayName("충돌 설명 정확성 검증")
+    @DisplayName("Accuracy of the conflict description")
     class DescriptionTests {
 
         @Test
-        @DisplayName("충돌 설명에 양쪽 effect 이름과 타겟 경로가 포함됨")
+        @DisplayName("The conflict description holds both effect names and the target path")
         void descriptionContainsEffectsAndPaths() {
             Policy existing = buildPolicy(1L, "deny-users", Policy.Effect.DENY, true);
             buildUrlTarget(existing, "/api/users", "GET");

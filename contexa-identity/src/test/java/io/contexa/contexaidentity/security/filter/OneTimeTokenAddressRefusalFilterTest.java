@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-/** PR-19: a code request that named another address than the registered one answered 500 and ended the MFA flow. */
+/** A code request that named another address than the registered one answered 500 and ended the MFA flow. */
 class OneTimeTokenAddressRefusalFilterTest {
 
     private final AuthResponseWriter responseWriter = mock(AuthResponseWriter.class);

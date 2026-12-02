@@ -36,7 +36,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * The narrowed scopes of agents (docs/agent A5-4): a decision on an agent's request narrows its later requests as the
+ * The narrowed scopes of agents: a decision on an agent's request narrows its later requests as the
  * {@link AgentScopeNarrower} says, and a request outside the scope in force is refused. A scope only narrows: a later
  * narrowing keeps only the operations both allow, and a scope ends only when its period ends. People are never
  * narrowed.
@@ -44,7 +44,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AgentScopeService {
 
-    /** The step a narrowing adds to the decision record's enforcement (A5-5). */
+    /** The step a narrowing adds to the decision record's enforcement. */
     public static final String STEP = "SCOPE_NARROWED";
     static final int LIST_LIMIT = 500;
 

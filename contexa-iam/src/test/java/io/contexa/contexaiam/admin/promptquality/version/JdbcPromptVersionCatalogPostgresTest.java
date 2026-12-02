@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Plan 3.9: the version table read by the release machinery. The catalog reads it on every call (a version saved after
+ * The version table read by the release machinery. The catalog reads it on every call (a version saved after
  * the start is seen at once), a version runs when it is there and not hidden, the version a scope decides with is the
  * one the resolver chooses (its label, else the newest Contexa version), a finished trial is evidence of a version, the
  * shadow release of a version carries its row's share and limit, and the replay targets are the shown versions.
@@ -178,7 +178,7 @@ class JdbcPromptVersionCatalogPostgresTest {
         assertThat(catalog.trialFinished("TENANT_A", PROMPT, "v2.0")).isFalse();
     }
 
-    /** Plan 3.4: the version run alongside the decisions carries its row's share and limit; a hidden one is none. */
+    /** The version run alongside the decisions carries its row's share and limit; a hidden one is none. */
     @Test
     void theShadowReleaseOfAVersionCarriesItsRowsShareAndLimit() {
         organization("Finance closing");
@@ -197,7 +197,7 @@ class JdbcPromptVersionCatalogPostgresTest {
         assertThat(later.shadowRelease(context, "user-1")).isEqualTo(PromptShadowRelease.none());
     }
 
-    /** Plan 3.8 (10): the replay targets are the shown versions of the database, newest first. */
+    /** The replay targets are the shown versions of the database, newest first. */
     @Test
     void theReplayTargetsAreTheShownVersionsOfTheDatabase() {
         organization("Finance closing");

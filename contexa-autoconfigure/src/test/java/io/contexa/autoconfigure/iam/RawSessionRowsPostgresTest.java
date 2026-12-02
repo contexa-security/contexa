@@ -141,6 +141,7 @@ class RawSessionRowsPostgresTest {
     }
 
     @Test
+    @DisplayName("Ending a session an older node tracked under its raw value ends it")
     void endingASessionAnOlderNodeTrackedUnderItsRawValueEndsIt() {
         row(RAW, "alice", false);
         controller.list(0, null, new ConcurrentModel());
@@ -153,6 +154,7 @@ class RawSessionRowsPostgresTest {
     }
 
     @Test
+    @DisplayName("The list turns the rows of older nodes into their references")
     void theListTurnsTheRowsOfOlderNodesIntoTheirReferences() {
         row(RAW, "alice", false);
         row("ANOTHER-RAW-VALUE", "bob", false);
@@ -167,6 +169,7 @@ class RawSessionRowsPostgresTest {
     }
 
     @Test
+    @DisplayName("A session forced out under its raw value stays forced out once the row is moved")
     void aSessionForcedOutUnderItsRawValueStaysForcedOutOnceTheRowIsMoved() {
         // An older node tracked the session again, under the raw value, while a newer node had it as a reference.
         row(RAW, "alice", true);
@@ -183,6 +186,7 @@ class RawSessionRowsPostgresTest {
     }
 
     @Test
+    @DisplayName("The export names no raw session value")
     void theExportNamesNoRawValue() throws Exception {
         row(RAW, "alice", false);
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -196,6 +200,7 @@ class RawSessionRowsPostgresTest {
     }
 
     @Test
+    @DisplayName("Reading twice moves nothing the second time")
     void readingTwiceMovesNothingTheSecondTime() {
         row(RAW, "alice", false);
         controller.list(0, null, new ConcurrentModel());
@@ -207,10 +212,11 @@ class RawSessionRowsPostgresTest {
     }
 
     /**
-     * K73: the sessions the console counts active are the ones that are: a session whose HTTP session ended is marked
+     * The sessions the console counts active are the ones that are: a session whose HTTP session ended is marked
      * expired at its end, one whose node stopped goes after the idle limit, and the ended ones go after their retention.
      */
     @Test
+    @DisplayName("The sessions the console counts active are the ones that are")
     void theActiveSessionsAreTheOnesThatAre() {
         LocalDateTime now = LocalDateTime.now();
         row(ref("LIVE"), "alice", false, now.minusHours(1), now.minusMinutes(5));
@@ -221,7 +227,7 @@ class RawSessionRowsPostgresTest {
         row(ref("ENDED-LAST-WEEK"), "frank", true, now.minusDays(9), now.minusDays(8));
         ConcurrentModel before = new ConcurrentModel();
         controller.list(0, null, before);
-        assertThat(before.getAttribute("activeCount")).as("what the console counted before K73").isEqualTo(4L);
+        assertThat(before.getAttribute("activeCount")).as("what the console counted before the ended sessions were marked").isEqualTo(4L);
 
         SessionManagementService service = console.getBean(SessionManagementService.class);
         MockHttpSession loggedOut = new MockHttpSession(null, "LOGGED-OUT");
@@ -240,11 +246,11 @@ class RawSessionRowsPostgresTest {
     }
 
     /**
-     * R-8 and the distributed mode: a session another node tracked ends on this one, which has no mark of it. Its end is
+     * In the distributed mode a session another node tracked ends on this one, which has no mark of it. Its end is
      * recorded by its row, and the end of a session that has no row changes nothing.
      */
     @Test
-    @DisplayName("세션 끝 기록은 이 노드의 표시가 아니라 DB 행으로 정한다: 다른 노드가 추적한 행은 끝나고, 행 없는 세션은 아무것도 바꾸지 않는다")
+    @DisplayName("The end of a session is recorded by its database row, not by what this node remembers: a row another node tracked is ended, and a session without a row changes nothing")
     void theEndOfASessionIsRecordedByItsRowNotByWhatThisNodeRemembers() {
         LocalDateTime now = LocalDateTime.now();
         row(ref("TRACKED-ELSEWHERE"), "alice", false, now.minusMinutes(10), now.minusMinutes(1));

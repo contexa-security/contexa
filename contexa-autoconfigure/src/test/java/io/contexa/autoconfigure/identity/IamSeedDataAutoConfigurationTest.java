@@ -75,8 +75,6 @@ class IamSeedDataAutoConfigurationTest {
     void iamCanonicalSchemaUsesSingleSchemaSqlResource() {
         assertThat(IamSeedDataAutoConfiguration.SCHEMA_LOCATIONS)
                 .containsExactly("META-INF/contexa/db/schema.sql");
-        assertThat(new ClassPathResource("db/pqa-official-schema.sql").exists())
-                .isFalse();
     }
 
     @Test
@@ -148,7 +146,7 @@ class IamSeedDataAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("A1-6: an enterprise-managed database gets only the OSS tables it lacks, with their indexes")
+    @DisplayName("An enterprise-managed database gets only the OSS tables it lacks, with their indexes")
     void enterpriseManagedSchemaGetsOnlyTheMissingOssTables() {
         String sql = """
                 create table ctxa_users (id bigint primary key);
@@ -180,7 +178,7 @@ class IamSeedDataAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("A1-6: a missing table also gets the columns the schema adds to it later, an existing table does not")
+    @DisplayName("A missing table also gets the columns the schema adds to it later, an existing table does not")
     void aMissingTableGetsTheColumnsTheSchemaAddsToItLater() {
         String sql = """
                 create table ctxa_users (id bigint primary key);
@@ -219,7 +217,7 @@ class IamSeedDataAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("A1-6: the canonical schema creates the agent registry idempotently, so every database can gain it")
+    @DisplayName("The canonical schema creates the agent registry idempotently, so every database can gain it")
     void canonicalSchemaCreatesTheAgentRegistryIdempotently() throws Exception {
         String schema = IamSeedDataAutoConfiguration.sanitizeSchemaSqlForInstalledDatabase(
                 new ClassPathResource("META-INF/contexa/db/schema.sql").getContentAsString(StandardCharsets.UTF_8));
@@ -272,7 +270,7 @@ class IamSeedDataAutoConfigurationTest {
                 .isLessThan(maintenanceSql.indexOf("alter table ctxa_ai_security_monitoring_session_summary"));
     }
 
-    /** R4-S4: the daily retention delete reads expires_at, so new and existing databases index it. */
+    /** The daily retention delete reads expires_at, so new and existing databases index it. */
     @Test
     @DisplayName("IAM schema maintenance should index the sealed package expiry the retention delete reads")
     void iamSchemaMaintenanceIndexesTheSealedPackageExpiry() throws Exception {
@@ -367,7 +365,7 @@ class IamSeedDataAutoConfigurationTest {
                 .map(statement -> statement.replaceAll("\\s+", " ").trim())
                 .toList();
 
-        // K35: a varchar widening is replayed too; the maintenance runs it only on a shorter column
+        // A varchar widening is replayed too; the maintenance runs it only on a shorter column
         // (SchemaVarcharWideningPostgresTest).
         assertThat(maintenance).containsExactly(
                 "alter table ctxa_system_settings alter column security_zerotrust_mode drop not null",

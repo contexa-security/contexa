@@ -20,7 +20,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The metrics of a measurement over a group of cases (plan 3.3), on one basis.
+ * The metrics of a measurement over a group of cases, on one basis.
  *
  * @param basis             the action the rates are counted on
  * @param rates             the ten rates

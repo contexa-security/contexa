@@ -224,7 +224,7 @@ class IpManagementControllerTest {
             );
         }
 
-        /** IAM-D44: a time that cannot be read is refused; taken as no time, it would keep the rule for ever. */
+        /** A time that cannot be read is refused; taken as no time, it would keep the rule for ever. */
         @Test
         @DisplayName("refuses an expiry that is not a date and time, without creating a rule")
         void refusesAnUnreadableExpiry() throws Exception {
@@ -241,7 +241,7 @@ class IpManagementControllerTest {
             verify(ipAccessRuleService, never()).createRule(any(), any(), any(), any(), any(), any());
         }
 
-        /** IAM-D45: the service's refusal (a past expiry, a rule shutting out the requester) is told, not a success. */
+        /** The service's refusal (a past expiry, a rule shutting out the requester) is told, not a success. */
         @Test
         @DisplayName("tells the refusal of the service instead of a success")
         void tellsTheRefusalOfTheService() throws Exception {
@@ -326,7 +326,7 @@ class IpManagementControllerTest {
             verify(csvExportService).export(any(), eq("ip-access-rules"), any(), any());
         }
 
-        /** IAM-D79: the download is the list the administrator sees: the same type and search word. */
+        /** The download is the list the administrator sees: the same type and search word. */
         @Test
         @DisplayName("exports the rules of the same type and search word as the list")
         @SuppressWarnings("unchecked")

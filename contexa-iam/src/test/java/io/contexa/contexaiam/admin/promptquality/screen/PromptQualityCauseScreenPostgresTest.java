@@ -55,9 +55,10 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.5, 3.8 on a database with the schema of a new installation: the view of the wrong cases and their
+ * On a database with the schema of a new installation: the view of the wrong cases and their
  * causes reads the latest finished measurement of the scope or the one asked for: the seven causes in the order of
  * precedence with their counts, the conditions and what could not be computed; the wrong answers with the actions
  * given on the basis they are wrong on, the right answer, the case's name and the reasons it cited; with the decisions
@@ -128,6 +129,7 @@ class PromptQualityCauseScreenPostgresTest {
     }
 
     @Test
+    @DisplayName("The latest finished measurement is read cause by cause with its wrong answers")
     void theLatestFinishedMeasurementIsReadCauseByCauseWithItsWrongAnswers() {
         long done = aDoneMeasurement();
         measure(cases.publish(SCOPE, PROMPT, "admin"), PromptQualityMeasurements.RUNNING, 1);
@@ -141,7 +143,7 @@ class PromptQualityCauseScreenPostgresTest {
         assertThat(view.timeLimitMillis()).isEqualTo(90_000L);
         assertThat(view.tiles()).extracting(Tile::cause).containsExactly("FORMAT_AND_MODEL", "ENGINE_CHANGED",
                 "INPUT_ERROR", "INPUT_SHORTAGE", "GROUNDING_ERROR", "UNSTABLE", "JUDGEMENT_ERROR");
-        // K189: the insider variant of the default set names no deciding fact unknown, so its answers are grounding.
+        // The insider variant of the default set names no deciding fact unknown, so its answers are grounding.
         assertThat(view.tiles()).extracting(Tile::count).containsExactly(1, 1, 0, 0, 3, 2, 3);
         assertThat(view.tiles()).extracting(Tile::fix).containsExactly("MODEL_SETTING", "RULE_SETTING",
                 "COLLECTOR_OR_RECORDS", "INTEGRATION", "PROMPT_OR_MODEL", "PROMPT_OR_MODEL", "PROMPT_VERSION");
@@ -168,6 +170,7 @@ class PromptQualityCauseScreenPostgresTest {
     }
 
     @Test
+    @DisplayName("The decisions rated inadequate come with it when asked")
     void theDecisionsRatedInadequateComeWithItWhenAsked() {
         aDoneMeasurement();
         Instant at = Instant.now().minus(2, ChronoUnit.HOURS);
@@ -195,6 +198,7 @@ class PromptQualityCauseScreenPostgresTest {
     }
 
     @Test
+    @DisplayName("An administrator changes a cause as the causes allow")
     void anAdministratorChangesACauseAsTheCausesAllow() {
         aDoneMeasurement();
         Row judged = screen.causes(null, null, false).orElseThrow().rows().stream()
@@ -217,6 +221,7 @@ class PromptQualityCauseScreenPostgresTest {
     }
 
     @Test
+    @DisplayName("Without a measurement or the causes there is no view")
     void withoutAMeasurementOrTheCausesThereIsNoView() {
         assertThat(screen.causes(null, null, true)).isEmpty();
         assertThat(screen.count(null, null)).isNull();

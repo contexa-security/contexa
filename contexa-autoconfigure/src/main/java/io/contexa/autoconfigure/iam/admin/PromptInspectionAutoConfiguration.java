@@ -63,7 +63,7 @@ import io.contexa.contexacore.verification.inspection.SealIntegrityCheck;
 public class PromptInspectionAutoConfiguration {
 
     /**
-     * docs/agent OC-4: the source truth check reads Contexa's own company records and delegations again, unless the
+     * The source truth check reads Contexa's own company records and delegations again, unless the
      * application declares its own verifier of its sources.
      */
     @Bean(name = "contexaCompanyRecordsFactSourceVerifier")
@@ -76,7 +76,7 @@ public class PromptInspectionAutoConfiguration {
     }
 
     /**
-     * The evidence audit (plan 2.1 of the prompt quality redesign): the core's seal integrity, the bundle trace right
+     * The evidence audit: the core's seal integrity, the bundle trace right
      * after it and the source truth last. The trace reads the release registry when the prompt version management keeps
      * one; otherwise it says the trace cannot be checked.
      */
@@ -89,7 +89,7 @@ public class PromptInspectionAutoConfiguration {
             @Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperations,
             ObjectProvider<SealedEvidencePackageIntegrity> integrity) {
         List<PromptInspectionCheck> checks = new ArrayList<>(PromptInspector.coreChecks());
-        // docs/agent A5-6: the seal check verifies a schema 3 package's signature with the store's signer.
+        // The seal check verifies a schema 3 package's signature with the store's signer.
         SealedEvidencePackageIntegrity sealIntegrity = integrity.getIfAvailable();
         if (sealIntegrity != null) {
             checks.replaceAll(check -> check instanceof SealIntegrityCheck ? new SealIntegrityCheck(sealIntegrity)
@@ -98,7 +98,7 @@ public class PromptInspectionAutoConfiguration {
         JdbcOperations jdbc = jdbcOperations.getIfAvailable();
         checks.add(1, new BundleTraceCheck(registryService.getIfAvailable() != null && jdbc != null
                 ? new JdbcPromptReleaseLookup(jdbc) : null));
-        // W6-7: the host's own records of the facts the sealed decision collected.
+        // The host's own records of the facts the sealed decision collected.
         checks.add(new SourceTruthCheck(sourceVerifier.getIfAvailable()));
         return new PromptInspector(checks, objectMapper);
     }
@@ -186,7 +186,7 @@ public class PromptInspectionAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.7, 3.8: one sealed decision as the sealed evidence shows it, inspected again as it is read, with
+     * One sealed decision as the sealed evidence shows it, inspected again as it is read, with
      * the replays the audit log records of it.
      */
     @Bean(name = "contexaSealedEvidenceDetails")
@@ -202,7 +202,7 @@ public class PromptInspectionAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.7, 3.8: the sealed evidence, the two sealed prompt screens joined; a sealed decision is made a
+     * The sealed evidence, the two sealed prompt screens joined; a sealed decision is made a
      * labelled case when the cases are here.
      */
     @Bean(name = "contexaSealedEvidenceController")

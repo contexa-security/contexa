@@ -16,8 +16,8 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * How the quality gate acts on its verdict (plan 3.4, 5 step 5): it goes in as a warning first and blocks once the
- * reproducibility and the discrimination checks of plan 6 have passed. An installation can lower the whole gate to a
+ * How the quality gate acts on its verdict: it goes in as a warning first and blocks once the
+ * reproducibility and the discrimination checks have passed. An installation can lower the whole gate to a
  * warning.
  */
 public enum QualityGateMode {

@@ -62,7 +62,7 @@ import org.springframework.util.StringUtils;
 public class SynchronousProtectableDecisionService {
 
     /**
-     * Q-23: how long a sensitive request waits for its verdict while the analysis is behind: the three seconds a request
+     * How long a sensitive request waits for its verdict while the analysis is behind: the three seconds a request
      * of a synchronous {@code @Protectable} is meant to take. It is the wait of one request, on a resource the host called
      * sensitive, and only then.
      */
@@ -87,7 +87,7 @@ public class SynchronousProtectableDecisionService {
     /** What a request turned away for its context is told: when the verdict is expected, a few seconds. */
     private static final int CHANGED_CONTEXT_RETRY_AFTER_SECONDS = 5;
     /**
-     * Q-7: how long a verdict may still come while a store is down. The analysis runs on the application's own client,
+     * How long a verdict may still come while a store is down. The analysis runs on the application's own client,
      * which waits far longer than a request should, so the request stops waiting for it; a verdict that comes in this
      * time still answers, as a restriction the store did not take does.
      */
@@ -132,7 +132,7 @@ public class SynchronousProtectableDecisionService {
         this.unanalysedRequestRecorder = unanalysedRequestRecorder;
     }
 
-    /** Console design 7.5: counts the calls settled here without an analysis of their own; null counts none. */
+    /** Counts the calls settled here without an analysis of their own; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }
@@ -152,7 +152,7 @@ public class SynchronousProtectableDecisionService {
         this.newContextDecisionLimit = newContextDecisionLimit;
     }
 
-    /** PR-54: the longest a synchronous decision holds the request's thread; null analyses in the request. */
+    /** The longest a synchronous decision holds the request's thread; null analyses in the request. */
     public void setDecisionWait(Duration decisionWait) {
         this.decisionWait = decisionWait != null && !decisionWait.isZero() && !decisionWait.isNegative()
                 ? decisionWait : null;
@@ -177,17 +177,17 @@ public class SynchronousProtectableDecisionService {
         return ExpiringKeySpace.<Boolean>builder(clock).ttl(UNANSWERED_CONTEXT_PAUSE).bound(UNANSWERED_CONTEXTS_KEPT).build();
     }
 
-    /** Q-7: how long a verdict may still come while a store is down. */
+    /** How long a verdict may still come while a store is down. */
     void setStoreDownWait(Duration storeDownWait) {
         this.storeDownWait = storeDownWait;
     }
 
-    /** Q-23: how long a sensitive request waits for its verdict while the analysis is behind. */
+    /** How long a sensitive request waits for its verdict while the analysis is behind. */
     void setBehindWait(Duration behindWait) {
         this.behindWait = behindWait;
     }
 
-    /** Q-23: whether decisions are enforced; where they are not nothing is held for one. */
+    /** Whether decisions are enforced; where they are not nothing is held for one. */
     public void setEnforcing(BooleanSupplier enforcing) {
         this.enforcing = enforcing != null ? enforcing : () -> true;
     }
@@ -206,14 +206,14 @@ public class SynchronousProtectableDecisionService {
     }
 
     /**
-     * docs/agent B4: decides an authorization event as a synchronous {@code @Protectable} is decided: a restriction
+     * Decides an authorization event as a synchronous {@code @Protectable} is decided: a restriction
      * in force answers it without analysis, else it is analysed in place.
      */
     public SyncDecisionResult analyze(ZeroTrustSpringEvent event) {
         String userId = event.getUserId();
         String contextBindingHash = zeroTrustEventListener.generateAuthorizationContextBindingHash(event);
 
-        // docs/agent A7-2: a synchronous request is decided itself; only a restriction in force answers it.
+        // A synchronous request is decided itself; only a restriction in force answers it.
         if (zeroTrustEventListener.shouldPublishSynchronousAuthorizationEvent(event)) {
             if (flightsApply(event)) {
                 return analyzeInFlight(event, userId, contextBindingHash);
@@ -221,7 +221,7 @@ public class SynchronousProtectableDecisionService {
             return decideInPlace(event, userId, contextBindingHash);
         }
 
-        // The restriction in force answers the request without analysis; its session still keeps it (N-SES-1).
+        // The restriction in force answers the request without analysis; its session still keeps it.
         SyncDecisionResult result = currentResult(event, userId, contextBindingHash, null);
         recordUnanalysed(event, result.action());
         // Only a restriction in force answers a synchronous request; without one it was the decision of the same
@@ -247,7 +247,7 @@ public class SynchronousProtectableDecisionService {
      */
     private SyncDecisionResult verdictOf(ZeroTrustSpringEvent event, String userId, String contextBindingHash) {
         SecurityEvent securityEvent = ZeroTrustSecurityEventConverter.convert(event);
-        // The engine takes the request in here, as a collector does for an analysis it queues (Q-15).
+        // The engine takes the request in here, as a collector does for an analysis it queues.
         securityEvent.addMetadata(DeletedAccountWriteFence.TAKEN_IN_AT, System.currentTimeMillis());
         SecurityEventContext processingContext;
         try {
@@ -283,7 +283,7 @@ public class SynchronousProtectableDecisionService {
 
     /**
      * A store kept this request from being decided. A person's protected call goes on then, as the operating mode
-     * specifies; an agent is never let through without a verdict (A1-5, RL-12), so it is refused as busy.
+     * specifies; an agent is never let through without a verdict, so it is refused as busy.
      */
     private RuntimeException undecided(ZeroTrustSpringEvent event, RuntimeException failure) {
         if (agentRequest(event)) {
@@ -297,7 +297,7 @@ public class SynchronousProtectableDecisionService {
     }
 
     /**
-     * PR-54: the analysis, for as long as the request may wait for it. Past the wait it goes on by itself on the
+     * The analysis, for as long as the request may wait for it. Past the wait it goes on by itself on the
      * analysis threads and stores its decision for the next request, so a model that does not answer does not hold the
      * application's thread for as long as the model is given.
      *
@@ -333,12 +333,12 @@ public class SynchronousProtectableDecisionService {
      * The answer to a synchronous request whose verdict did not come in time: it is not let through without one, an
      * ALLOW of an earlier request says nothing of it, and a stricter decision that landed meanwhile answers it. The
      * answer is this request's: nothing is stored, the analysis still decides. An agent is told the engine is busy, as
-     * it is when the flights have no place for it (RL-12).
+     * it is when the flights have no place for it.
      */
     private SyncDecisionResult withoutAVerdict(ZeroTrustSpringEvent event, String userId, String contextBindingHash) {
         ZeroTrustAction inForce = currentAction(event, userId, contextBindingHash);
         if ((inForce == null || !inForce.isAccessRestricted()) && contexaStores.anyDown()) {
-            // Q-7: the store held the analysis back, which says nothing of the request.
+            // The store held the analysis back, which says nothing of the request.
             throw undecided(event, null);
         }
         boolean restricted = inForce == ZeroTrustAction.BLOCK || inForce == ZeroTrustAction.ESCALATE;
@@ -374,7 +374,7 @@ public class SynchronousProtectableDecisionService {
     }
 
     /**
-     * docs/agent RL-12: an agent's request decided in place goes through the flights. The same question asked by many
+     * An agent's request decided in place goes through the flights. The same question asked by many
      * requests at once is analysed once, the analyses one agent has running are limited, and a restriction stored while
      * the request waits, or right before it would be released, answers it. A request the engine has no place or time for
      * is refused as busy; it is never let through without a verdict.
@@ -405,7 +405,7 @@ public class SynchronousProtectableDecisionService {
             case COVERED:
             case RESTRICTED:
             default:
-                // Answered by the decision in force, not analysed: its session still keeps it (N-SES-1).
+                // Answered by the decision in force, not analysed: its session still keeps it.
                 SyncDecisionResult answered = currentResult(event, userId, contextBindingHash, null);
                 if (!result.analysed()) {
                     recordUnanalysed(event, answered.action());
@@ -443,8 +443,8 @@ public class SynchronousProtectableDecisionService {
 
             @Override
             public boolean covered(AgentDecisionFlights.Request request) {
-                // A synchronous request is decided on its own whatever was allowed before (A7-2); an asynchronous
-                // one is answered by the ALLOW in force as far as the anchor reaches (F-1).
+                // A synchronous request is decided on its own whatever was allowed before; an asynchronous
+                // one is answered by the ALLOW in force as far as the anchor reaches.
                 return !request.sync() && agentAllowReuse != null
                         && currentAction(event, userId, contextBindingHash) == ZeroTrustAction.ALLOW
                         && agentAllowReuse.answers(request.subjectKey(), contextBindingHash, request.operation(),
@@ -484,7 +484,7 @@ public class SynchronousProtectableDecisionService {
      * The restriction in force for the caller of an asynchronous {@code @Protectable}: a stored BLOCK, CHALLENGE or
      * ESCALATE restricts every request of the user, so it is checked before the method runs. Null when none is in
      * force or when the event is inside a shadow boundary. The restricted request does not run and reaches no
-     * analysis; its session still keeps it (N-SES-1).
+     * analysis; its session still keeps it.
      */
     public ZeroTrustAction storedRestriction(MethodInvocation methodInvocation, Authentication authentication) {
         return asyncGate(methodInvocation, authentication).restriction();
@@ -498,7 +498,7 @@ public class SynchronousProtectableDecisionService {
 
     /**
      * What an asynchronous {@code @Protectable} does before it runs: the restriction in force ({@link
-     * #storedRestriction}), or, A1-5, a decision in place for an agent request with no decision on record. An agent
+     * #storedRestriction}), or a decision in place for an agent request with no decision on record. An agent
      * is not let through without a decision (OWASP ASI02, ASI05); a person's request proceeds while it is analysed.
      * {@code contexa.security.zerotrust.protectable.unrecorded-agent-request=proceed} lets an agent's request proceed
      * while it is analysed as well.
@@ -524,13 +524,13 @@ public class SynchronousProtectableDecisionService {
             recordUnanalysed(event, action);
             return AsyncProtectableGate.answered(action);
         }
-        // docs/agent A7-3 (CF-25): a request its accountable person confirmed is read as allowed for that request
+        // A request its accountable person confirmed is read as allowed for that request
         // (AgentRequestConfirmation), so it is not decided again in place; the analysis after it still runs.
         if (action == ZeroTrustAction.PENDING_ANALYSIS
                 && unrecordedAgentRequest == SecurityZeroTrustProperties.UnrecordedAgentRequest.DECIDE_IN_PLACE
                 && agentRequest(event) && AgentRequestConfirmation.current() == null) {
             if (flightsApply(event)) {
-                // docs/agent RL-12: a few reads of a resource the host declared non-sensitive pass while the first
+                // A few reads of a resource the host declared non-sensitive pass while the first
                 // is decided in the background; the first begins that decision, the others are only recorded.
                 AgentDecisionFlights.Pass pass = agentDecisionFlights.tryPass(
                         flightRequest(event, event.getUserId(), gateContext),
@@ -545,7 +545,7 @@ public class SynchronousProtectableDecisionService {
             }
             return AsyncProtectableGate.DECIDE_IN_PLACE;
         }
-        // docs/agent F-1: an ALLOW answers an agent's later requests only for the same operation and a few resources;
+        // An ALLOW answers an agent's later requests only for the same operation and a few resources;
         // past them the request is decided here, before it runs.
         if (action == ZeroTrustAction.ALLOW && agentAllowReuse != null && agentRequest(event)
                 && AgentRequestConfirmation.current() == null
@@ -815,7 +815,7 @@ public class SynchronousProtectableDecisionService {
     }
 
     /**
-     * Q-23: while the analysis is behind, a request to a sensitive resource does not go without a decision, or filling
+     * While the analysis is behind, a request to a sensitive resource does not go without a decision, or filling
      * the line would be a way past it. Its analysis is asked for first, among the first decisions; it waits a moment
      * for the verdict and is then refused. The refusal is this request's: nothing is stored, the user's other requests
      * go on, and the verdict that comes answers the next one. A general resource passes as it does while the engine
@@ -853,12 +853,12 @@ public class SynchronousProtectableDecisionService {
         }
     }
 
-    /** docs/agent F-1: how far an ALLOW in force answers an agent's later requests. */
+    /** How far an ALLOW in force answers an agent's later requests. */
     public void setAgentAllowReuse(AgentAllowReuse agentAllowReuse) {
         this.agentAllowReuse = agentAllowReuse;
     }
 
-    /** docs/agent F-1: an agent's request decided here; its ALLOW answers the requests like it. */
+    /** An agent's request decided here; its ALLOW answers the requests like it. */
     private void agentDecided(ZeroTrustSpringEvent event, String contextBindingHash) {
         if (agentAllowReuse != null && agentRequest(event)) {
             agentAllowReuse.decided(decisionKey(event, event.getUserId()), contextBindingHash,
@@ -890,7 +890,7 @@ public class SynchronousProtectableDecisionService {
         return subject != null && (subject.kind() == SubjectKind.HUMAN_USER || subject.console());
     }
 
-    /** The subject the publisher recorded on the event (A1-3). */
+    /** The subject the publisher recorded on the event. */
     private static boolean agentRequest(ZeroTrustSpringEvent event) {
         if (event == null || event.getPayload() == null) {
             return false;
@@ -928,9 +928,9 @@ public class SynchronousProtectableDecisionService {
 
     /**
      * What the request is answered with. Decisions come out for one user at once, each from its own analysis, and the
-     * store keeps the strictest (RL-13), so a request's own decision is not its answer until the store was looked at:
+     * store keeps the strictest, so a request's own decision is not its answer until the store was looked at:
      * a restriction in force answers it, as the flights' final gate does for an agent, whichever session it was decided
-     * for (PR-86). What is not stricter than the request's own decision changes nothing.
+     * for. What is not stricter than the request's own decision changes nothing.
      */
     private ZeroTrustAction resolveSynchronousAction(
             ZeroTrustSpringEvent event,
@@ -950,14 +950,14 @@ public class SynchronousProtectableDecisionService {
         if (decided == ZeroTrustAction.ALLOW && keptOutByStricterAction(processingContext)
                 && (stored == null || !stored.isAccessRestricted())) {
             // The write said a stricter action stays, and the store shows none: it cannot be read, or it ended this
-            // moment. Either way this ALLOW did not take effect, so it lets nothing through (PR-86).
+            // moment. Either way this ALLOW did not take effect, so it lets nothing through.
             return ZeroTrustAction.PENDING_ANALYSIS;
         }
         ZeroTrustAction inForce = confirmed(event, stored);
         return ZeroTrustActionPrecedence.keepsActiveRestriction(inForce, decided) ? inForce : decided;
     }
 
-    /** Whether the enforcement left this decision out because a stricter action stayed in effect (W5-3). */
+    /** Whether the enforcement left this decision out because a stricter action stayed in effect. */
     private static boolean keptOutByStricterAction(SecurityEventContext processingContext) {
         SecurityEvent decided = processingContext.getSecurityEvent();
         return decided != null && decided.getMetadata() != null
@@ -965,7 +965,7 @@ public class SynchronousProtectableDecisionService {
     }
 
     /**
-     * docs/agent A5-2: an agent's request the accountable person confirmed answers a CHALLENGE, for that request only;
+     * An agent's request the accountable person confirmed answers a CHALLENGE, for that request only;
      * a BLOCK or an ESCALATE stays.
      */
     private static ZeroTrustAction confirmed(ZeroTrustSpringEvent event, ZeroTrustAction action) {
@@ -974,7 +974,7 @@ public class SynchronousProtectableDecisionService {
     }
 
     /**
-     * docs/agent A5-1: the decision in force for the request's subject; an agent acting for the user reads its own
+     * The decision in force for the request's subject; an agent acting for the user reads its own
      * decision (and the user's BLOCK), everyone else the user's.
      */
     private ZeroTrustAction currentAction(ZeroTrustSpringEvent event, String userId, String contextBindingHash) {
@@ -1037,8 +1037,8 @@ public class SynchronousProtectableDecisionService {
 
     /**
      * The restriction in force, or whether the request is decided in place, or whether it passes before its verdict
-     * (RL-12) and whether its event is then analysed; none of these means it proceeds. The coverage says how the call is
-     * settled without an analysis of its own when the gate's answer settles it (console design 7.5, see
+     * and whether its event is then analysed; none of these means it proceeds. The coverage says how the call is
+     * settled without an analysis of its own when the gate's answer settles it (see
      * {@link ZeroTrustCoverageCounter#settled}); it is null when the call's own analysis decides it.
      */
     public record AsyncProtectableGate(ZeroTrustAction restriction, boolean decideInPlace, boolean passed,

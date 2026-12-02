@@ -20,7 +20,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Objects;
 
 /**
- * The decision input of a labelled case (plan 3.2), in the form the replay of a sealed decision reads: structured
+ * The decision input of a labelled case, in the form the replay of a sealed decision reads: structured
  * values, not prompt text, so the case is drawn again when the form of the prompt changes. The values are read only.
  *
  * @param canonicalContext     the canonical security context

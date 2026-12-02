@@ -17,7 +17,7 @@ package io.contexa.contexacore.autonomous.company;
 
 import io.contexa.contexacore.autonomous.service.UserStatePurgeContributor;
 
-/** Removes a deleted person's company records with the rest of their state (docs/agent OC-2). */
+/** Removes a deleted person's company records with the rest of their state. */
 public class CompanyRecordsPurgeContributor implements UserStatePurgeContributor {
 
     private final CompanyRecordStore store;

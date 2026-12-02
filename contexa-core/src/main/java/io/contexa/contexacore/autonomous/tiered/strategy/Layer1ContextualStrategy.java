@@ -283,7 +283,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
         long postProcessMs = 0L;
 
         try {
-            // The past record search starts at the entry and runs while the stages before the prompt work (W3-4).
+            // The past record search starts at the entry and runs while the stages before the prompt work.
             long ragSearchStart = System.currentTimeMillis();
             PendingRagRetrieval pendingRag = startRelatedContextRetrieval(event);
 
@@ -322,7 +322,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
                 // Apply layer1.timeout.llmMs to the blocking pipeline call so a stalled
                 // upstream model never wedges Layer 1 indefinitely. A timeout is an
                 // IllegalStateException, which the outer catch converts to a technical
-                // fallback decision (ESCALATE to Layer 2). O-1 (3): the time the model call
+                // fallback decision (ESCALATE to Layer 2). The time the model call
                 // waits at its server's gate is not counted; the event's deadline bounds it.
                 pipelineResponse = awaitPipeline(executeSecurityDecisionPipeline(
                                 pipelineOrchestrator,
@@ -409,7 +409,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
 
         } catch (Exception e) {
             if (ModelServerSignals.isTimeLimit(e)) {
-                // O-2: the analysis ended at its time limit; the escalation below is the defined outcome.
+                // The analysis ended at its time limit; the escalation below is the defined outcome.
                 log.warn("Layer 1 analysis ended at its time limit for event {}: {}", event.getEventId(), e.toString());
             } else {
                 log.error("Layer 1 analysis failed for event {}", event.getEventId(), e);
@@ -430,7 +430,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
         long totalTimeoutMs = tieredStrategyProperties.getLayer1().getTimeout().getTotalMs();
         long startTime = System.currentTimeMillis();
         return Mono.fromCallable(() -> analyzeWithContext(event))
-                // N-OUT-1 (G1-7): on a thread of its own, so the total budget holds for a synchronous analysis.
+                // On a thread of its own, so the total budget holds for a synchronous analysis.
                 .subscribeOn(ContexaBackgroundExecution.scheduler())
                 .timeout(Duration.ofMillis(totalTimeoutMs), ContexaReactorResources.timer())
                 .onErrorResume(throwable -> {
@@ -450,7 +450,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
 
     private SessionContext buildSessionContext(SecurityEvent event) {
         String sessionId = event.getSessionId();
-        // W6-9: a shadow run's copy reads no cached session and adds nothing to it.
+        // A shadow run's copy reads no cached session and adds nothing to it.
         boolean shadow = PromptShadowRun.isShadow(event);
         if (sessionId != null && !shadow) {
             SessionContext cached = sessionContextCache.getIfPresent(sessionId);
@@ -527,11 +527,11 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
     }
 
     /**
-     * Starts the past record search at the analysis entry (W3-4). The search runs on a copy of the event while the stages
+     * Starts the past record search at the analysis entry. The search runs on a copy of the event while the stages
      * before the prompt work and is waited for where the records are first needed.
      */
     private PendingRagRetrieval startRelatedContextRetrieval(SecurityEvent event) {
-        // W3-18: the bundle decides how the past records are read, so it is fixed on the event before the search copy.
+        // The bundle decides how the past records are read, so it is fixed on the event before the search copy.
         promptBundleOf(event);
         return submitRelatedContextRetrieval(copyEventForRagRetrieval(event));
     }
@@ -752,7 +752,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
 
         metadata.put("ragUnavailable", ragUnavailable);
         metadata.put("ragTimedOut", ragTimedOut);
-        // v1.0 (D3): the counts and states are the exact lookup's; the similar cases are drawn apart.
+        // v1.0: the counts and states are the exact lookup's; the similar cases are drawn apart.
         int relatedDocumentCount = SimilarCases.exact(relatedDocuments).size();
         boolean hasSearchLedgerMetadata = hasRagSearchLedgerMetadata(metadata);
         metadata.put("ragSearchExecuted", true);
@@ -890,7 +890,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
         }
         event.addMetadata("layer1SessionContextMs", sessionContextMs);
         event.addMetadata("layer1RagSearchMs", ragSearchMs);
-        // The search runs while the stages before the prompt work: only the time blocked on it adds to the total (W3-4).
+        // The search runs while the stages before the prompt work: only the time blocked on it adds to the total.
         event.addMetadata("layer1RagWaitMs", ragBlockedMs);
         event.addMetadata("layer1BehaviorAnalysisMs", behaviorAnalysisMs);
         event.addMetadata("layer1PromptPreparationMs", promptBuildMs);
@@ -978,7 +978,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
         sessionData.put("llmExecutionMs", llmExecutionMs);
         sessionData.put("responseParseMs", responseParseMs);
         sessionData.put("postProcessMs", postProcessMs);
-        // The search overlaps the earlier stages (W3-4): only the time blocked on it is preparation time.
+        // The search overlaps the earlier stages: only the time blocked on it is preparation time.
         sessionData.put("preLlmPreparationMs", sessionContextMs + ragBlockedMs + behaviorAnalysisMs + promptBuildMs);
 
         decision.setSessionContext(sessionData);
@@ -1123,7 +1123,7 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
         }
     }
 
-    /** The ids the session had before its id was replaced, from the context store (P2 correction 5). */
+    /** The ids the session had before its id was replaced, from the context store. */
     @Override
     protected List<String> previousSessionIds(String sessionId) {
         return dataStore != null ? dataStore.getSessionPreviousIds(sessionId) : List.of();

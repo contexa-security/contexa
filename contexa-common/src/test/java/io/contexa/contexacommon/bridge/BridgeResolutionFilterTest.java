@@ -52,7 +52,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 /**
  * The stamps the bridge filter makes for a signed-in Spring Security user, from the resolvers the auto-configuration
- * registers and the ones an application adds. bridge v2 B6: the session, request attribute and header channels and the
+ * registers and the ones an application adds. The session, request attribute and header channels and the
  * explicit handoff are gone, so their cases left this test; what they shared with the remaining resolvers (the derived
  * authorization, the token's delegation, the merging of authorization evidence, the copy of the user) stays.
  */
@@ -64,7 +64,7 @@ class BridgeResolutionFilterTest {
     }
 
     @Test
-    @DisplayName("명시적 인가 사실이 없으면 인증의 권한에서 인가 도장을 유도하고, 앱 보안 문맥은 그대로 둔다")
+    @DisplayName("Without explicit authorization facts the authorization stamp is derived from the authentication's authorities, and the application's security context is left as it is")
     void shouldDeriveAuthorizationStampFromAuthenticationAuthoritiesWhenExplicitAuthorizationIsMissing() throws Exception {
         BridgeResolutionFilter filter = new BridgeResolutionFilter(
                 new BridgeProperties(),
@@ -96,11 +96,11 @@ class BridgeResolutionFilterTest {
     }
 
     /**
-     * A1-1: a host's own resource server validated the token (Contexa does not own the chain); the delegation the
+     * A host's own resource server validated the token (Contexa does not own the chain); the delegation the
      * token states is taken, since the authorization server signed it.
      */
     @Test
-    @DisplayName("호스트가 검증한 토큰이 밝힌 위임을 위임 도장으로 쓴다")
+    @DisplayName("The delegation a token the host validated states becomes the delegation stamp")
     void shouldTakeTheDelegationAHostValidatedTokenStates() throws Exception {
         BridgeResolutionFilter filter = new BridgeResolutionFilter(
                 new BridgeProperties(),
@@ -131,7 +131,7 @@ class BridgeResolutionFilterTest {
     }
 
     @Test
-    @DisplayName("앱이 더한 인가 해석기의 명시적 DENY가 보안 문맥의 UNKNOWN보다 먼저 쓰이고 근거 출처가 함께 남는다")
+    @DisplayName("An explicit DENY of an authorization resolver the application added is used before the security context's UNKNOWN, and the source of the evidence is kept with it")
     void shouldPreferAnExplicitDenyOfAnotherResolverOverTheSecurityContextsUnknown() throws Exception {
         BridgeResolutionFilter filter = createSecurityContextAndApplicationFilter("app-deny-policy");
         Authentication hostAuthentication = authenticateHost("alice", "ROLE_HOST");
@@ -149,7 +149,7 @@ class BridgeResolutionFilterTest {
     }
 
     @Test
-    @DisplayName("두 인가 근거의 명시적 효과가 부딪히면 DENY로 안전하게 정하고 충돌을 기록한다")
+    @DisplayName("When the explicit effects of two authorization sources conflict, DENY is chosen to fail safe and the conflict is recorded")
     void shouldFailSafeToDenyWhenExplicitAuthorizationEffectsConflict() throws Exception {
         BridgeResolutionFilter filter = createSecurityContextAndApplicationFilter("app-deny-policy");
         Authentication hostAuthentication = authenticateHost("alice", "ROLE_HOST");
@@ -171,6 +171,7 @@ class BridgeResolutionFilterTest {
     }
 
     @Test
+    @DisplayName("Should resolve existing host authentication without header contract")
     void shouldResolveExistingHostAuthenticationWithoutHeaderContract() throws Exception {
         BridgeResolutionFilter filter = createSecurityContextFilter();
         Authentication hostAuthentication = authenticateHost("alice", "ROLE_USER", "REPORT_EXPORT");
@@ -199,7 +200,7 @@ class BridgeResolutionFilterTest {
     }
 
     @Test
-    @DisplayName("로그인이 만든 사용자 사본의 동기화 결과가 그 뒤 요청에 실리고, 앱 보안 문맥은 그대로다")
+    @DisplayName("The synchronisation result of the user copy a sign-in made is carried by the request after it, and the application's security context stays as it is")
     void shouldProjectTheUserSyncResultOfTheSignInIntoTheRequestAfterIt() throws Exception {
         BridgeProperties properties = new BridgeProperties();
         BridgeResolutionFilter filter = new BridgeResolutionFilter(
@@ -239,7 +240,7 @@ class BridgeResolutionFilterTest {
     }
 
     @Test
-    @DisplayName("보안 문맥의 JWT 사용자를 그 이름으로 도장 찍고, 사본 동기화는 요청 밖에서 한 번 한다")
+    @DisplayName("The JWT user of the security context is stamped by its name, and the copy is synchronised once outside the request")
     void shouldResolveTheSecurityContextJwtAndSynchroniseItsUserOnce() throws Exception {
         BridgeProperties properties = new BridgeProperties();
         AtomicInteger filterSyncCalls = new AtomicInteger();

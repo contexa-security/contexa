@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** IAM-D57: the sponsor of an agent in service is not removed; the agents are named. */
+/** The sponsor of an agent in service is not removed; the agents are named. */
 class AgentSponsorshipTest {
 
     private final InMemoryAgentRegistry registry = new InMemoryAgentRegistry();

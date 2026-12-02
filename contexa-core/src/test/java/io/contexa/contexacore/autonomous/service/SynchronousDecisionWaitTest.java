@@ -31,6 +31,7 @@ import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.QueryTimeoutException;
 
@@ -49,7 +50,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-54: a synchronous decision holds the application's request thread for a bounded wait. The analysis goes on after
+ * A synchronous decision holds the application's request thread for a bounded wait. The analysis goes on after
  * it, on the analysis threads, and its verdict is stored for the next request. A request whose verdict did not come in
  * time is not let through, and what it answers is not stored: only this request is refused.
  */
@@ -75,7 +76,7 @@ class SynchronousDecisionWaitTest {
         }
     }
 
-    /** M21: the analysis reads the store on the application's client, so a store that is down holds it for long. */
+    /** The analysis reads the store on the application's client, so a store that is down holds it for long. */
     private void aStoreIsDown() {
         stores = new ContexaStores();
         stores.redis().watchWith(() -> {
@@ -123,6 +124,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A verdict in time is the answer")
     void aVerdictInTimeIsTheAnswer() {
         when(agent.processSecurityEventOffThread(any()))
                 .thenReturn(CompletableFuture.completedFuture(decided("ALLOW")));
@@ -133,6 +135,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("The request thread is held for the wait and no longer")
     void theRequestThreadIsHeldForTheWaitAndNoLonger() {
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
 
@@ -146,6 +149,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("What the request answers is not stored")
     void whatTheRequestAnswersIsNotStored() {
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
 
@@ -156,6 +160,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("An allow of an earlier request does not let it through")
     void anAllowOfAnEarlierRequestDoesNotLetItThrough() {
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
         when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
@@ -164,6 +169,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A stricter decision that landed meanwhile is the answer")
     void aStricterDecisionThatLandedMeanwhileIsTheAnswer() {
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
         when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.BLOCK);
@@ -172,6 +178,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A store that is down ends the wait and the person is an outage")
     void aStoreThatIsDownEndsTheWaitAndThePersonIsAnOutage() {
         aStoreIsDown();
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
@@ -183,6 +190,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A store that is down ends the wait and the agent is busy")
     void aStoreThatIsDownEndsTheWaitAndTheAgentIsBusy() {
         aStoreIsDown();
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
@@ -194,6 +202,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A restriction in force stands while a store is down")
     void aRestrictionInForceStandsWhileAStoreIsDown() {
         aStoreIsDown();
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
@@ -206,6 +215,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A verdict that comes in the short wait is still the answer")
     void aVerdictThatComesInTheShortWaitIsStillTheAnswer() {
         aStoreIsDown();
         CompletableFuture<SecurityEventContext> soon = new CompletableFuture<>();
@@ -217,6 +227,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("No room for the analysis answers at once")
     void noRoomForTheAnalysisAnswersAtOnce() {
         when(agent.processSecurityEventOffThread(any()))
                 .thenReturn(CompletableFuture.failedFuture(new RejectedExecutionException("full")));
@@ -232,6 +243,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("A failure of the analysis stays the failure it was")
     void aFailureOfTheAnalysisStaysTheFailureItWas() {
         when(agent.processSecurityEventOffThread(any()))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("pipeline")));
@@ -241,6 +253,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("An agent is told the engine is busy")
     void anAgentIsToldTheEngineIsBusy() {
         when(agent.processSecurityEventOffThread(any())).thenReturn(new CompletableFuture<>());
 
@@ -250,6 +263,7 @@ class SynchronousDecisionWaitTest {
     }
 
     @Test
+    @DisplayName("Without a wait the analysis runs in the request as it did")
     void withoutAWaitTheAnalysisRunsInTheRequestAsItDid() {
         service.setDecisionWait(null);
         when(agent.processSecurityEvent(any())).thenReturn(decided("ALLOW"));

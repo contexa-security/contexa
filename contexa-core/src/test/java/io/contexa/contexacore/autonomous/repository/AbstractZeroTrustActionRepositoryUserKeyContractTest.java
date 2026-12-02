@@ -32,7 +32,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-18: a restriction of one spelling of a name reaches every spelling of it, in both stores. Each test uses names of
+ * A restriction of one spelling of a name reaches every spelling of it, in both stores. Each test uses names of
  * its own, so the Redis store runs beside other tests.
  */
 abstract class AbstractZeroTrustActionRepositoryUserKeyContractTest {

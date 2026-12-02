@@ -23,20 +23,20 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseL
 /**
  * What the response checks of a security decision share: the inspection of an answer, the inputs of the minimum action
  * rules, and the fallback of a rule an answer still breaks after the corrective retry. The checks themselves are the
- * v21 check of the form and of what an answer says and the v1.0 rules after it (plan 6-2: the v19 and v20 checks of
+ * v21 check of the form and of what an answer says and the v1.0 rules after it (the v19 and v20 checks of
  * this class went with their bundles).
  */
 public final class SecurityDecisionRawOutputContractInspector {
 
-    /** N-OUT-1 (G1-1): the pipeline metadata key of the fallback of a contract violation left after the retry. */
+    /** The pipeline metadata key of the fallback of a contract violation left after the retry. */
     public static final String CONTRACT_FALLBACK_ACTION = "securityDecisionContractFallbackAction";
 
     private SecurityDecisionRawOutputContractInspector() {
     }
 
     /**
-     * N-OUT-1 (G1-1, decision A): the fallback of a contract violation left after the corrective retry. It is ESCALATE
-     * (decision A: the code does not choose the response) unless the broken rule asks for one action ESCALATE does not
+     * The fallback of a contract violation left after the corrective retry. It is ESCALATE
+     * (the code does not choose the response) unless the broken rule asks for one action ESCALATE does not
      * give: a boundary that requires BLOCK gives BLOCK, the low risk boundary that requires ALLOW gives ALLOW.
      */
     public static String fallbackActionFor(String violation) {

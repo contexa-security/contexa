@@ -50,7 +50,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
     private static final int MAX_SEQUENCE_SIZE = 10;
     private static final int BURST_PROTECTABLE_THRESHOLD = 3;
     private static final int MAX_SESSION_DECISIONS = 100;
-    /** The span the user's request rate is counted over (W5-10 D5). */
+    /** The span the user's request rate is counted over. */
     private static final long HOUR_MS = 60L * 60L * 1_000L;
     private static final long BURST_INTERVAL_THRESHOLD_MS = 2_000L;
 
@@ -73,7 +73,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
 
     /**
      * The session's narrative up to this request. The collector only reads the store and adds this request to what it
-     * read; the request's own facts are recorded once its decision is known (W2-7), so resolving the same request
+     * read; the request's own facts are recorded once its decision is known, so resolving the same request
      * again neither reads a second time nor records the request twice.
      */
     @Override
@@ -135,7 +135,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
         String previousActionFamily = actionSequence.size() >= 2 ? actionSequence.get(actionSequence.size() - 2) : null;
         // The session's earlier decisions (this request has none yet): their counts and the most recent of them.
         List<SessionDecisionRecord> decisions = sessionDecisions(sessionId);
-        // The client the session first came from beside this request's (W2-14): a change of device or of network within
+        // The client the session first came from beside this request's: a change of device or of network within
         // one session is a fact of its own. The first client is recorded once a decision on the request is known.
         SessionClient currentClient = SessionClient.of(event);
         SessionClient firstClient = SessionClient.decode(dataStore.getSessionFirstClient(sessionId));
@@ -171,7 +171,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
             SecurityContextDataStore store = commit.dataStore();
             startSession(store, sessionId, currentTimestamp);
             // A request is recorded once its decision is known, which can be after a later request of the session
-            // is recorded; the store keeps the request's time so that the session reads in the order made (G4-2).
+            // is recorded; the store keeps the request's time so that the session reads in the order made.
             if (StringUtils.hasText(currentActionFamily)) {
                 store.addSessionNarrativeActionFamily(sessionId, currentActionFamily, currentTimestamp);
             }
@@ -192,7 +192,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
 
     /**
      * The user's decisions in the last 60 minutes of the event clock across the sessions the user holds, this request
-     * included (W5-10 D5); null when the store keeps no session list. A refused or held request counts as much as an
+     * included; null when the store keeps no session list. A refused or held request counts as much as an
      * allowed one: a burst is a burst whatever was decided.
      */
     private Integer userRequestsLastHour(SecurityEvent event, String sessionId, List<SessionDecisionRecord> decisions,
@@ -238,7 +238,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
 
     /**
      * The session's recorded decisions in the order their requests were made; null when the store keeps no decision
-     * history. A decision is recorded once known, which can be out of the order the requests were made (G4-2); a
+     * history. A decision is recorded once known, which can be out of the order the requests were made; a
      * decision without its time keeps its place after the one before it.
      */
     private List<SessionDecisionRecord> sessionDecisions(String sessionId) {
@@ -392,9 +392,9 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
     }
 
     /**
-     * A request's client as the session narrative compares it (W2-14): whether the request gave a User-Agent, the
+     * A request's client as the session narrative compares it: whether the request gave a User-Agent, the
      * operating system and browser it names, and the network of the request address with the zone the host declares.
-     * The store keeps it as one line. An agent's request also names its client (docs/agent A4-6): the credential's client
+     * The store keeps it as one line. An agent's request also names its client: the credential's client
      * id and the digest of its user agent, as the agent's baseline lists them; a person's line has no such part.
      */
     record SessionClient(boolean userAgentGiven, String operatingSystem, String browser, String network, String zone,
@@ -426,7 +426,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
                     agentClient(event));
         }
 
-        /** An agent's client as its baseline lists it (docs/agent A4-6); null for a person's request. */
+        /** An agent's client as its baseline lists it; null for a person's request. */
         private static String agentClient(SecurityEvent event) {
             LearningSubject subject = LearningSubject.of(event);
             if (subject == null || !subject.agent()) {
@@ -461,7 +461,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
         /**
          * "first -> current" when both requests gave a User-Agent and their operating system or browser differs; a
          * browser's version is set aside, since a browser updates within a session. When both requests are an agent's,
-         * its client is compared instead (docs/agent A4-6): an agent's runtime names no browser, and a client id or a
+         * its client is compared instead: an agent's runtime names no browser, and a client id or a
          * user agent that changes within one agent session is a change of the runtime that sends it. Null otherwise.
          */
         static String deviceChange(SessionClient first, SessionClient current) {

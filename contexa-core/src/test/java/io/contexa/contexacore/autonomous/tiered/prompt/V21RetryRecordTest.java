@@ -41,9 +41,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * V-5 of docs/showcase/프롬프트-v21-구현계획.md (발견 6), which v1.0 keeps: a retry whose answer still cites what the
+ * A v21 behaviour v1.0 keeps: a retry whose answer still cites what the
  * prompt does not give is kept as the model gave it, and the record of that retry names the same failure in the model
  * call's retry fields as in the run's retries, so the seal's integrity check reads them as one retry.
  */
@@ -56,6 +57,7 @@ class V21RetryRecordTest {
             + " night.\",\"riskScore\":0.7,\"confidence\":0.6,\"mitre\":null}";
 
     @Test
+    @DisplayName("A retry whose citation stays wrong names its failure in the call fields and in the retries")
     void aRetryWhoseCitationStaysWrongNamesItsFailureInTheCallFieldsAndInTheRetries() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -86,7 +88,7 @@ class V21RetryRecordTest {
                 .isEqualTo(failure);
         assertThat(context.getMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, List.class)).singleElement()
                 .satisfies(retry -> assertThat(((Map<?, ?>) retry).get("failureReason")).isEqualTo(failure));
-        // Quality plan 3.6: the citation check of the answer kept after its retry goes with it: the one fact it cites
+        // The citation check of the answer kept after its retry goes with it: the one fact it cites
         // is no line of the prompt.
         SecurityDecisionCitationCheck kept = context.getMetadata(SecurityDecisionCitationCheck.METADATA_KEY,
                 SecurityDecisionCitationCheck.class);
@@ -95,14 +97,14 @@ class V21RetryRecordTest {
         assertThat(kept.present()).isZero();
         assertThat(kept.flagged()).isZero();
         assertThat(kept.unsupported()).isTrue();
-        // Quality plan 3.3: the model calls of the run in their order, each with the times its call left.
+        // The model calls of the run in their order, each with the times its call left.
         assertThat(context.getMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, List.class)).isEqualTo(List.of(
                 Map.of("callMs", 40L, "gateWaitMs", 5L, "timeoutMs", 90_000L, "failed", false),
                 Map.of("callMs", 80L, "gateWaitMs", 5L, "timeoutMs", 90_000L, "failed", false)));
     }
 
     /**
-     * An answer whose only fault is a code citing a line that exists but that the code may not cite (RL-4). Its action
+     * An answer whose only fault is a code citing a line that exists but that the code may not cite. Its action
      * is one no boundary of the A3 conclusions turns, as v1.0 checks the boundaries besides (a BLOCK the conclusions
      * give no decisive evidence for is asked again for that).
      */
@@ -113,11 +115,12 @@ class V21RetryRecordTest {
             + " night.\",\"riskScore\":0.9,\"confidence\":0.8,\"mitre\":null}";
 
     /**
-     * RL-4: reason codes the lines do not support are the only fault, so the step does not ask again (a second answer
+     * Reason codes the lines do not support are the only fault, so the step does not ask again (a second answer
      * may choose another action: in the A6 measurement three BLOCK answers became ALLOW that way). The first answer is
      * kept and the codes are recorded as unresolved findings; with a made-up fact ID, as above, it still asks again.
      */
     @Test
+    @DisplayName("An answer whose only fault is unsupported codes is kept without asking again")
     void anAnswerWhoseOnlyFaultIsUnsupportedCodesIsKeptWithoutAskingAgain() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -136,7 +139,7 @@ class V21RetryRecordTest {
         assertThat(context.getMetadata(SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS, String.class))
                 .contains("REASON_CODE_MISMATCH").contains("DEVIATION_NETWORK F1");
         assertThat(context.getMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, List.class)).hasSize(2);
-        // K157 (quality plan 3.6): the codes the answer is kept with are in its citation check, which goes on to the
+        // The codes the answer is kept with are in its citation check, which goes on to the
         // decision record, although the model was not asked again.
         SecurityDecisionCitationCheck kept = context.getMetadata(SecurityDecisionCitationCheck.METADATA_KEY,
                 SecurityDecisionCitationCheck.class);
@@ -165,11 +168,12 @@ class V21RetryRecordTest {
             + "\"riskScore\":0.7,\"confidence\":0.6,\"mitre\":null}";
 
     /**
-     * 판정층 E-3 (docs/showcase/판정층-수정계획.md): the pipeline step asks a second pass that answers ESCALATE once more
+     * The pipeline step asks a second pass that answers ESCALATE once more
      * for one of ALLOW, CHALLENGE or BLOCK, by the mark the second pass render leaves; a first pass ESCALATE, which
      * hands the request to the second pass, is kept at once.
      */
     @Test
+    @DisplayName("A second pass escalate is asked once more and a first pass escalate is kept")
     void aSecondPassEscalateIsAskedOnceMoreAndAFirstPassEscalateIsKept() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -190,7 +194,7 @@ class V21RetryRecordTest {
 
         assertThat(firstResponse).isEqualTo(CITED_ESCALATE);
         assertThat(firstClient.calls).isEqualTo(1);
-        // Quality plan 3.6: an answer accepted as it came keeps its citation check too: three facts, all on lines.
+        // An answer accepted as it came keeps its citation check too: three facts, all on lines.
         SecurityDecisionCitationCheck accepted = firstContext.getMetadata(SecurityDecisionCitationCheck.METADATA_KEY,
                 SecurityDecisionCitationCheck.class);
         assertThat(accepted.cited()).isEqualTo(3);
@@ -203,12 +207,13 @@ class V21RetryRecordTest {
     }
 
     /**
-     * QF-50 (DD-65 A): a corrective retry goes out with the first call's output limit and a longer prompt, so the
+     * A corrective retry goes out with the first call's output limit and a longer prompt, so the
      * model can spend the whole limit thinking and the provider ends at the limit before any text. That retry is asked
      * again once with twice the limit, and the decision is read from that answer as the retry's (one retry, as the
      * seal's integrity check reads it). Through the orchestrator, so the thinking-only answer fails as in production.
      */
     @Test
+    @DisplayName("A corrective retry cut before any text is asked again with twice the output limit")
     void aCorrectiveRetryCutBeforeAnyTextIsAskedAgainWithTwiceTheOutputLimit() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -237,7 +242,7 @@ class V21RetryRecordTest {
         assertThat(context.getMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, List.class))
                 .isEqualTo(List.of(Map.of("reason", reason, "succeeded", true)));
         assertThat(context.getMetadata(SecurityDecisionV21OutputInspector.HYPOTHESES, List.class)).hasSize(4);
-        // Quality plan 3.3: three model calls in their order; the corrective retry cut before any text is a failed one.
+        // Three model calls in their order; the corrective retry cut before any text is a failed one.
         List<Object> failed = new ArrayList<>();
         for (Object call : context.getMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, List.class)) {
             failed.add(((Map<?, ?>) call).get("failed"));
@@ -246,10 +251,11 @@ class V21RetryRecordTest {
     }
 
     /**
-     * Quality plan 3.6: a decision whose event carries no canonical context is not checked for its citations, which
+     * A decision whose event carries no canonical context is not checked for its citations, which
      * its record tells apart from an answer without a wrong one; an answer the engine replaces keeps no check.
      */
     @Test
+    @DisplayName("An unchecked answer is told apart and a replaced answer keeps no citation check")
     void anUncheckedAnswerIsToldApartAndAReplacedAnswerKeepsNoCitationCheck() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         JsonNode a3 = golden.cases().stream().filter(item -> "A3".equals(item.path("caseKey").asText())).findFirst()

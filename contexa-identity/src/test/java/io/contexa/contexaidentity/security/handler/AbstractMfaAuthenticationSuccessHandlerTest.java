@@ -151,7 +151,7 @@ class AbstractMfaAuthenticationSuccessHandlerTest {
         verify(aiRepository).saveContext(contextCaptor.capture(), eq(request), eq(response));
         assertThat(contextCaptor.getValue().getAuthentication().getName()).isEqualTo("admin");
 
-        // R-13: the chain of Contexa's administrators names its own repository on the request, and that one keeps the context
+        // The chain of Contexa's administrators names its own repository on the request, and that one keeps the context
         SecurityContextRepository adminRepository = mock(SecurityContextRepository.class);
         MockHttpServletRequest adminRequest = new MockHttpServletRequest("POST", "/contexa/admin/login/mfa-ott");
         adminRequest.addHeader("Accept", "application/json");
@@ -515,7 +515,7 @@ class AbstractMfaAuthenticationSuccessHandlerTest {
     }
 
     @Nested
-    @DisplayName("Zero Trust challenge release (W1-5)")
+    @DisplayName("Zero Trust challenge release")
     class ChallengeRelease {
 
         private final ZeroTrustActionRepository actionRepository = mock(ZeroTrustActionRepository.class);
@@ -607,7 +607,7 @@ class AbstractMfaAuthenticationSuccessHandlerTest {
         }
 
         @Test
-        @DisplayName("Q-87 (N-P3-1): an ESCALATE waits for a review; even the MFA the challenge flow started keeps it")
+        @DisplayName("An ESCALATE waits for a review; even the MFA the challenge flow started keeps it")
         void anEscalateIsNotLiftedByAnMfa() throws Exception {
             when(actionRepository.getActionFromHash("admin")).thenReturn(ZeroTrustAction.ESCALATE);
 
@@ -620,7 +620,7 @@ class AbstractMfaAuthenticationSuccessHandlerTest {
         }
 
         @Test
-        @DisplayName("the passed step-up learns the request the challenge stopped from its own facts (W5-2)")
+        @DisplayName("the passed step-up learns the request the challenge stopped from its own facts")
         void challengeMfaLearnsTheChallengedRequest() throws Exception {
             when(actionRepository.getActionFromHash("admin")).thenReturn(ZeroTrustAction.CHALLENGE);
             when(actionRepository.getAnalysisData("admin")).thenReturn(new ZeroTrustActionRepository.ZeroTrustAnalysisData(
@@ -635,7 +635,7 @@ class AbstractMfaAuthenticationSuccessHandlerTest {
         }
 
         @Test
-        @DisplayName("without the facts of the challenged request the step-up is learned as before (W5-2)")
+        @DisplayName("without the facts of the challenged request the step-up is learned as before")
         void challengeMfaWithoutHeldFactsLearnsAsBefore() throws Exception {
             when(actionRepository.getActionFromHash("admin")).thenReturn(ZeroTrustAction.CHALLENGE);
             when(actionRepository.getAnalysisData("admin")).thenReturn(new ZeroTrustActionRepository.ZeroTrustAnalysisData(

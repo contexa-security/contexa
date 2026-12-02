@@ -36,7 +36,7 @@ import java.time.Instant;
 /**
  * Answers the zero-trust decisions made at a protected method. It goes before every other advice: it handles Contexa's
  * own exceptions only, and an application's advice for {@code AccessDeniedException} (a subtype) would otherwise turn
- * every decision into the application's own 403 (finding F-7, ownership harness 2026-11-03). A browser is sent to the
+ * every decision into the application's own 403. A browser is sent to the
  * screen of the decision, as the request filters send it; an API client gets the status and the JSON body.
  * <p>
  * An order cannot go ahead of an application's advice of the same order or of a handler inside a controller, so these
@@ -72,10 +72,10 @@ public class ZeroTrustExceptionHandler implements Ordered {
     @ExceptionHandler(ZeroTrustAccessDeniedException.class)
     public ResponseEntity<ZeroTrustErrorResponse> handleZeroTrustDenied(
             ZeroTrustAccessDeniedException ex, HttpServletRequest request, HttpServletResponse servletResponse) {
-        // R-12: this deny response answers the decision itself and carries no protected data; a BLOCK must not cut it.
+        // This deny response answers the decision itself and carries no protected data; a BLOCK must not cut it.
         BlockableResponseWrapper.permitOwnDenyResponse(servletResponse);
 
-        // O-2: a denial is the decision working as meant, not a failure.
+        // A denial is the decision working as meant, not a failure.
         log.warn("Zero Trust access denied - action: {}, resource: {}, risk: {}, reason: {}",
             ex.getAction(), ex.getResourceId(), ex.getRiskScore(), ex.getReason());
 
@@ -83,7 +83,7 @@ public class ZeroTrustExceptionHandler implements Ordered {
             return null;
         }
         if (ex.getBusyRetryAfterSeconds() > 0) {
-            // RL-12: refused because the engine had no place or time to analyse the request; try again later.
+            // Refused because the engine had no place or time to analyse the request; try again later.
             servletResponse.setHeader("Retry-After", Integer.toString(ex.getBusyRetryAfterSeconds()));
         }
 
@@ -182,7 +182,7 @@ public class ZeroTrustExceptionHandler implements Ordered {
     }
 
     /**
-     * docs/agent A5-2: an agent's request a CHALLENGE decided in the request stopped asks its accountable person to
+     * An agent's request a CHALLENGE decided in the request stopped asks its accountable person to
      * confirm it; the answer is written there, so this handler writes none (a null entity leaves it as it is).
      */
     private boolean answeredForAgent(ZeroTrustAccessDeniedException ex, HttpServletRequest request,

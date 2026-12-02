@@ -44,7 +44,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.3 A20 to A27, D3): a v1.0 package is inspected as a dictionary prompt with its variant's dictionary; the
+ * A v1.0 package is inspected as a dictionary prompt with its variant's dictionary; the
  * lines v1.0 adds, the conclusion lines of a variant with the decision rules and the similar case lines are compared with
  * the sealed sources the render drew them from.
  */

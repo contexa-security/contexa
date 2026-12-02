@@ -16,10 +16,10 @@
 package io.contexa.contexacore.autonomous.agent;
 
 /**
- * Records a person's approval of an agent's request as a verifiable authorization (docs/agent A5-2, IETF AIMS 10.7):
+ * Records a person's approval of an agent's request as a verifiable authorization (IETF AIMS 10.7):
  * where Contexa is the authorization server, an authorization of its own server; where the host owns the
  * authorization server, the host's implementation. The approved request runs only when its authorization verifies,
- * and the authorization is spent by that one use (A5-9).
+ * and the authorization is spent by that one use.
  */
 public interface AgentConfirmationAuthorizer {
 

@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
- * The agent registry held in memory (A1-6): the default when no database registry is configured, and the reference
+ * The agent registry held in memory: the default when no database registry is configured, and the reference
  * for the rules every {@link AgentRegistry} follows. Agents are lost on restart.
  */
 public class InMemoryAgentRegistry implements AgentRegistry {
@@ -102,7 +102,7 @@ public class InMemoryAgentRegistry implements AgentRegistry {
         return registration;
     }
 
-    /** N10: the agents counted by status where they are kept, without sorting them as {@link #list} does. */
+    /** The agents counted by status where they are kept, without sorting them as {@link #list} does. */
     @Override
     public Map<AgentStatus, Long> countByStatus(String tenantId) {
         String tenantKey = tenantId != null ? AgentRegistrations.tenantKey(tenantId) : null;

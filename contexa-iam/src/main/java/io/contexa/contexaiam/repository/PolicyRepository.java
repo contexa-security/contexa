@@ -61,7 +61,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
     @Query("SELECT DISTINCT p FROM Policy p LEFT JOIN FETCH p.targets WHERE p.id IN :ids")
     List<Policy> findAllWithTargetsByIdIn(@Param("ids") Collection<Long> ids);
 
-    /** K92: as {@link #searchIdsByFilters}, of the policies of the IDs only. */
+    /** As {@link #searchIdsByFilters}, of the policies of the IDs only. */
     @Query(value = "SELECT p.id FROM Policy p " +
             "WHERE p.id IN :ids" +
             " AND (:pattern IS NULL OR LOWER(p.name) LIKE :pattern)" +
@@ -83,7 +83,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
         return withTargets(searchIdsByFilters(pattern, approvalStatus, activeFilter, pageable));
     }
 
-    /** K92: as {@link #searchByFilters}, of the policies of the IDs only; none when there are none. */
+    /** As {@link #searchByFilters}, of the policies of the IDs only; none when there are none. */
     default Page<Policy> searchByFiltersAmong(String pattern, Policy.ApprovalStatus approvalStatus, Boolean activeFilter,
                                               Collection<Long> ids, Pageable pageable) {
         if (ids == null || ids.isEmpty()) {
@@ -97,7 +97,7 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
     }
 
     /**
-     * PR-4: a page and a fetched collection in one query cannot be cut in the database, so Hibernate read every policy into
+     * A page and a fetched collection in one query cannot be cut in the database, so Hibernate read every policy into
      * memory for each page. The page is cut on the ids, and the targets are read for those policies only.
      */
     private Page<Policy> withTargets(Page<Long> ids) {

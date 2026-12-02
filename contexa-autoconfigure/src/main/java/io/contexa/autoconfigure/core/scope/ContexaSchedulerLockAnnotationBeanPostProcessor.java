@@ -44,7 +44,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * ShedLock's {@code @SchedulerLock} for Contexa's own beans, in Contexa's own lock store, without
- * {@code @EnableSchedulerLock} for the application (R-9 of docs/agent/운영모드-정상화-구현계획.md).
+ * {@code @EnableSchedulerLock} for the application.
  * <p>
  * {@code @EnableSchedulerLock} registers an advisor bean, which every auto-proxy creator of the context applies to every
  * bean, and it locks with the lock provider found by type. Switched on by Contexa, it brought the application's dormant

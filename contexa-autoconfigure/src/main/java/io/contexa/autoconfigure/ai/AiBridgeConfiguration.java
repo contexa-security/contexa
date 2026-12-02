@@ -130,8 +130,8 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * A1-1: the delegation an access token states comes first, since the authorization server signed it; a token that
-     * names no agent yields no stamp, and an approved agent's own account is asked last. A1-2: a client the agent
+     * The delegation an access token states comes first, since the authorization server signed it; a token that
+     * names no agent yields no stamp, and an approved agent's own account is asked last. A client the agent
      * registry approves is read as that agent even when its token carries no agent claim.
      */
     @Bean(name = "contexaTokenDelegationStampResolver")
@@ -141,7 +141,7 @@ public class AiBridgeConfiguration {
         return new TokenDelegationStampResolver(agentClientDirectory.getIfAvailable(() -> AgentClientDirectory.NONE));
     }
 
-    /** A1-11: the token claim names the agent session key reads, registered for every filter of a request. */
+    /** The token claim names the agent session key reads, registered for every filter of a request. */
     @Bean(name = "contexaAgentSessionKeyRegistrar")
     @ConditionalOnMissingBean
     public AgentSessionKeyRegistrar agentSessionKeyRegistrar(BridgeProperties bridgeProperties) {
@@ -149,7 +149,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * A1-13: last, an approved agent signed in with its own account (a session login) is that agent; no other channel
+     * Last, an approved agent signed in with its own account (a session login) is that agent; no other channel
      * stated an agent by then, and a person's account yields nothing.
      */
     @Bean(name = "contexaAgentAccountDelegationStampResolver")
@@ -185,7 +185,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * bridge v2 B5-2: the optional calls of a legacy application ({@link ContexaBridge}, {@link ContexaUsers}), bound to
+     * The optional calls of a legacy application ({@link ContexaBridge}, {@link ContexaUsers}), bound to
      * what Contexa does for its own sign-ins, sign-outs and deleted accounts, and unbound when the context closes.
      */
     @Bean("contexaBridgeApiBinding")
@@ -212,7 +212,7 @@ public class AiBridgeConfiguration {
         };
     }
 
-    /** bridge v2: what resolving the identities of requests came to, counted for the console and the start report. */
+    /** What resolving the identities of requests came to, counted for the console and the start report. */
     @Bean(name = "contexaIdentityDiagnostics")
     @ConditionalOnMissingBean
     public IdentityDiagnostics identityDiagnostics() {
@@ -255,7 +255,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * bridge v2 B6 (plan 3.5, upgrade path): an installation that still sets one of the {@link #REMOVED_SETTINGS} is told
+     * Upgrade path: an installation that still sets one of the {@link #REMOVED_SETTINGS} is told
      * once at start which keys are no longer read and what names the user of a request instead. The start goes on, and
      * only the names of the keys are written, never their values.
      */
@@ -324,7 +324,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * The bridge's place in Contexa's filter slot (R-10 of docs/agent/운영모드-정상화-구현계획.md), whatever the mode: first,
+     * The bridge's place in Contexa's filter slot, whatever the mode: first,
      * right after the Spring Security filter chain, before Contexa's other filters, which read what it stamps. Under mode
      * FULL it also runs first inside Contexa's own chain; being a once-per-request filter under one name, it resolves a
      * request that chain took once.

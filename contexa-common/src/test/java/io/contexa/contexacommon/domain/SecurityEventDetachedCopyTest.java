@@ -9,7 +9,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** QF-55: the copy of an event handed to another thread shares no metadata map with the event. */
+/** The copy of an event handed to another thread shares no metadata map with the event. */
 class SecurityEventDetachedCopyTest {
 
     @Test

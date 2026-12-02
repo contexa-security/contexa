@@ -7,9 +7,9 @@ dependencies {
     api 'org.springframework:spring-jcl:6.1.12'
 
     // BOMs (transitive to consumer projects for version management)
-    // the version the core modules are built and tested against (root build.gradle); a consumer of the starter gets the same one (BR-S3)
+    // the version the core modules are built and tested against (root build.gradle); a consumer of the starter gets the same one
     api platform("org.springframework.ai:spring-ai-bom:1.1.8")
-    api platform("org.springframework.statemachine:spring-statemachine-bom:4.0.0")
+    api platform("org.springframework.statemachine:spring-statemachine-bom:4.0.2")
 
     // Spring Boot secures an application when Spring Security's configuration support is on its class path, so that stays
     // out: adding this starter changes nothing in an application, and the application declares
@@ -44,7 +44,7 @@ dependencies {
     testImplementation 'org.awaitility:awaitility:4.2.0'
     // the clients of the distributed mode, for the test that reads the threads Contexa starts in it
     testImplementation 'org.redisson:redisson:3.48.0'
-    testImplementation 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    testImplementation 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.2'
     testImplementation 'org.springframework.kafka:spring-kafka'
 }
 

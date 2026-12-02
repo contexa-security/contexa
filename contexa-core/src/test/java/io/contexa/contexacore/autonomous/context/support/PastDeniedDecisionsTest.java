@@ -25,7 +25,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W5-4: the recent decisions that did not allow, as facts kept for the past records block. */
+/** The recent decisions that did not allow, as facts kept for the past records block. */
 class PastDeniedDecisionsTest {
 
     @Test

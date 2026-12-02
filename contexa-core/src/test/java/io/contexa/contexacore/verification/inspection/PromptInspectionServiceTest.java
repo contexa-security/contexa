@@ -94,7 +94,7 @@ class PromptInspectionServiceTest {
         assertThat(results.findLatest("p2")).isPresent();
     }
 
-    /** R1b-5: a source a check reads that is unavailable now stops the round; the package is tried again later. */
+    /** A source a check reads that is unavailable now stops the round; the package is tried again later. */
     @Test
     void aRoundStopsWhereASourceIsUnavailableNowAndStoresNothingForThatPackage() {
         AtomicBoolean down = new AtomicBoolean(true);
@@ -110,7 +110,7 @@ class PromptInspectionServiceTest {
         assertThat(results.saves).extracting(record -> record.result().packageId()).containsExactly("p1", "p2", "p3");
     }
 
-    /** R1b-5: a package that keeps failing is tried after the others, so it never holds the front of a round. */
+    /** A package that keeps failing is tried after the others, so it never holds the front of a round. */
     @Test
     void aPackageThatKeepsFailingIsTriedAfterTheOthersAndDoesNotHoldTheRoundsFront() {
         results.failing.add("p1");

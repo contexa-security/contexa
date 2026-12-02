@@ -135,7 +135,7 @@ public class CoreLLMTieredAutoConfiguration {
     private ObjectProvider<ObservationRegistry> observationRegistryProvider;
 
     /**
-     * K148: the application's RestClient builders, the ones Spring AI builds the application's model clients with (OpenAI,
+     * The application's RestClient builders, the ones Spring AI builds the application's RestClient-based model clients
      * Anthropic), send Contexa's model calls over Reactor Netty on Contexa's event loop, with the application's settings
      * ({@code spring.http.client.*}): a call cut at its time limit closes its connection, which a blocking client (Apache
      * HttpClient, Jetty) does not. Every other request keeps the application's request factory as it is. It runs first, so a
@@ -170,7 +170,7 @@ public class CoreLLMTieredAutoConfiguration {
                 contexaProperties, contexaLlmBindingProperties);
     }
 
-    /** O-1: which model server a chat or embedding model calls. */
+    /** Which model server a chat or embedding model calls. */
     @Bean(name = "contexaModelServerResolver")
     @ConditionalOnMissingBean
     public SpringModelServerResolver modelServerResolver(Environment environment) {
@@ -178,7 +178,7 @@ public class CoreLLMTieredAutoConfiguration {
     }
 
     /**
-     * O-1: one gate per model server that every chat and embedding call passes. A call waits at most until its event's
+     * One gate per model server that every chat and embedding call passes. A call waits at most until its event's
      * deadline, and without one at most the event budget.
      */
     @Bean(name = "contexaModelServerGates")
@@ -383,7 +383,7 @@ public class CoreLLMTieredAutoConfiguration {
     public void init() {
     }
 
-    /** O-1: Contexa's vector store embeds through the gate of the embedding model's server. */
+    /** Contexa's vector store embeds through the gate of the embedding model's server. */
     private static EmbeddingModel gated(EmbeddingModel model, ObjectProvider<ModelServerGates> modelServerGates) {
         ModelServerGates gates = modelServerGates.getIfAvailable();
         return gates != null && !(model instanceof GatedEmbeddingModel) ? new GatedEmbeddingModel(model, gates) : model;
@@ -601,7 +601,7 @@ public class CoreLLMTieredAutoConfiguration {
          * The builder of Contexa's model calls that wait for their answer: a copy of the application's (its interceptors, default
          * headers and the rest kept), with a Reactor Netty request factory on Contexa's event loop made from the application's
          * settings ({@code spring.http.client.*}: timeouts, redirects, SSL bundle), the application's own Reactor Netty factory
-         * builder with its customizers when it has one. K145: the application's other clients (Apache HttpClient, Jetty) are not
+         * builder with its customizers when it has one. The application's other clients (Apache HttpClient, Jetty) are not
          * used for model calls: a model call cut at its time limit must close its connection, which their blocking read ignores.
          */
         static RestClient.Builder modelCallRestClient(
@@ -622,7 +622,7 @@ public class CoreLLMTieredAutoConfiguration {
 
         /**
          * RestClient.builder() as an application without Boot's builder has it, with Spring's Reactor Netty client and its defaults
-         * on the same connections, on Contexa's event loop. K145: an Apache HttpClient or a Jetty client on the class path is not
+         * on the same connections, on Contexa's event loop. An Apache HttpClient or a Jetty client on the class path is not
          * used for model calls (its blocking read does not end at the call's time limit).
          */
         private static RestClient.Builder defaultModelCallRestClient() {

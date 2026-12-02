@@ -46,7 +46,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.5, 3.8: the view of the wrong cases and their causes under measure and compare. The wrong answers of a
+ * The view of the wrong cases and their causes under measure and compare. The wrong answers of a
  * measurement, and when asked the decisions administrators rated inadequate, each put down to one of the seven causes
  * by the rules of the causes ({@link PromptQualityCauses}): how many each cause has, where it is fixed, the conditions
  * it is computed under, the answers of each with the actions given and the right answer, and the change of a cause an
@@ -57,7 +57,7 @@ public class PromptQualityCauseScreen {
     static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     /** The period of the decisions rated inadequate shown with a measurement: the longest of the console's screens. */
     static final Duration DECISIONS_PERIOD = Duration.ofDays(90);
-    /** The causes whose rule is computed only under a condition the screen states (plan 3.5). */
+    /** The causes whose rule is computed only under a condition the screen states. */
     static final Set<QualityCause> CONDITIONAL = Set.of(QualityCause.INPUT_SHORTAGE, QualityCause.UNSTABLE,
             QualityCause.FORMAT_AND_MODEL, QualityCause.INPUT_ERROR);
     private static final int RECENT = 50;

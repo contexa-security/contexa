@@ -97,7 +97,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("같은 사람은 보안 문맥으로 읽든 직접 전달로 읽든 사본이 하나다")
+    @DisplayName("The same person has one copy whether read from the security context or passed directly")
     void onePersonIsOneCopyWhicheverWayTheBridgeReadThem() {
         DefaultBridgeUserMirrorSyncService sync = sync();
 
@@ -113,7 +113,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("옛 키로 저장된 사본은 다른 길로 읽힌 다음 요청에서도 그 사본으로 찾아지고 새 행을 만들지 않는다")
+    @DisplayName("A copy stored under an old key is found again on the next request read by another path, and no new row is created")
     void aCopyKeptUnderTheOldKeyIsTheCopyWhicheverWayReadsThePersonNext() {
         Users kept = oldCopy("alice", "SECURITY_CONTEXT", null);
         DefaultBridgeUserMirrorSyncService sync = sync();
@@ -131,7 +131,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("이미 길마다 갈라진 사본이 있으면 가장 먼저 만든 사본을 쓰고 세 번째 사본을 만들지 않는다")
+    @DisplayName("When copies have already split per path, the earliest created copy is used and no third copy is created")
     void copiesAlreadySplitLeaveTheOldestStandingAndNoThirdIsMade() {
         Users first = oldCopy("alice", "SECURITY_CONTEXT", "org-a");
         Users second = oldCopy("alice", "EXPLICIT_HANDOFF", "org-a");
@@ -147,7 +147,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("조직이 다르면 지금처럼 다른 사본이다")
+    @DisplayName("A different organization still means a different copy, as it does now")
     void anotherOrganizationIsStillAnotherCopy() {
         DefaultBridgeUserMirrorSyncService sync = sync();
 
@@ -158,7 +158,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("옛 키로 지어낸 주소를 가진 사본에도 애플리케이션이 알려 주는 주소를 묻는다")
+    @DisplayName("The application is asked for the email address of a copy that has the made-up address of its old key")
     void theApplicationIsAskedForTheAddressOfACopyWithTheMadeUpAddressOfItsOldKey() {
         Users kept = oldCopy("alice", "SECURITY_CONTEXT", null);
         DefaultBridgeUserMirrorSyncService sync = sync();

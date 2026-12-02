@@ -56,12 +56,12 @@ public final class JdbcSealedEvidencePackageRepository implements SealedEvidence
             )
             returning id
             """;
-    /** docs/agent A5-6: the latest linked package, the one a new package is sealed after. */
+    /** The latest linked package, the one a new package is sealed after. */
     private static final String LATEST_LINKED_HASH_SQL = """
             select package_hash from ctxa_sealed_evidence_package
              where schema_version >= ? order by id desc limit 1
             """;
-    /** Q-21: the capture time of the oldest signed package kept, from the capture time index. */
+    /** The capture time of the oldest signed package kept, from the capture time index. */
     private static final String OLDEST_SIGNED_SQL = """
             select captured_at from ctxa_sealed_evidence_package
              where package_signature is not null order by captured_at limit 1
@@ -71,12 +71,12 @@ public final class JdbcSealedEvidencePackageRepository implements SealedEvidence
             select captured_at from ctxa_sealed_evidence_package
              where signature_key_id = ? and package_signature is not null order by captured_at limit 1
             """;
-    /** Q-21: walks back from the package by its key, so the package right before it answers at once. */
+    /** Walks back from the package by its key, so the package right before it answers at once. */
     private static final String PREVIOUS_KEPT_SQL = """
             select 1 from ctxa_sealed_evidence_package
              where id < ? and package_hash = ? order by id desc limit 1
             """;
-    /** Q-21: the later capture time of the package kept right before this one and of the signed one kept before it. */
+    /** The later capture time of the package kept right before this one and of the signed one kept before it. */
     private static final String CAPTURED_BEFORE_SQL = """
             select max(captured_at) from (
                 (select captured_at from ctxa_sealed_evidence_package where id < ? order by id desc limit 1)
@@ -93,7 +93,7 @@ public final class JdbcSealedEvidencePackageRepository implements SealedEvidence
      * The retention's delete: the packages past their expiry, except the ones something still stands on. The package
      * a prompt version trial decided again, and the package of a decision an administrator evaluated (the evaluation
      * names the decision's request), stay past their expiry for as long as that trial case or evaluation is kept. So
-     * does the package a labelled case was promoted from (quality plan 3.7), for as long as the case is kept: the case
+     * does the package a labelled case was promoted from, for as long as the case is kept: the case
      * names it to show the evidence of its input.
      */
     private static final String DELETE_EXPIRED_SQL = """
@@ -117,7 +117,7 @@ public final class JdbcSealedEvidencePackageRepository implements SealedEvidence
     }
 
     /**
-     * docs/agent A5-6: the integrity a schema 3 package is sealed with on insert, after the package inserted before
+     * The integrity a schema 3 package is sealed with on insert, after the package inserted before
      * it; without one a package keeps the hash it was assembled with.
      */
     public void setIntegrity(SealedEvidencePackageIntegrity integrity) {

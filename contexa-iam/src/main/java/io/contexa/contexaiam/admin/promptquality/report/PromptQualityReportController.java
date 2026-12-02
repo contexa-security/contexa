@@ -36,7 +36,7 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 
 /**
- * Quality plan 3.7, 5 step 8: the quality report of a scope over a period, downloaded as its bundle (a zip of
+ * The quality report of a scope over a period, downloaded as its bundle (a zip of
  * {@code report.json}, {@code report-ko.md} and {@code report-en.md}, masked as it is read). The button on the head of
  * the state of quality asks for it with the days of the period; the period is of whole days in UTC, the last day in
  * it. An administrator's export, as every screen of the group.

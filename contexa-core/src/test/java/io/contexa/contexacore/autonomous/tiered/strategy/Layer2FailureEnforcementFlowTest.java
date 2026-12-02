@@ -46,6 +46,7 @@ import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -67,10 +68,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-83, as measured on the real server (M20): Layer1 hands the request over and only Layer2 fails. The request goes
+ * As measured on a running server: Layer1 hands the request over and only Layer2 fails. The request goes
  * through the real Layer2, the real cold path, the real enforcement and both real repositories: the user ends under the
  * fallback action, never under an ESCALATE, and no time passing turns it into a BLOCK. No model decided that action, so
- * it ends with its short time (Q-5) and the next request is analysed. With allow-escalate-final-action on the request
+ * it ends with its short time and the next request is analysed. With allow-escalate-final-action on the request
  * is held as before.
  */
 class Layer2FailureEnforcementFlowTest {
@@ -123,12 +124,14 @@ class Layer2FailureEnforcementFlowTest {
     }
 
     @Test
+    @DisplayName("In memory: a failed second layer ends as the fallback")
     void inMemoryAFailedSecondLayerEndsAsTheFallback() {
         failingModel();
         assertEndsAsTheFallback(inMemory(), layer1(true, false), new TieredStrategyProperties());
     }
 
     @Test
+    @DisplayName("Redis: a failed second layer ends as the fallback")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAFailedSecondLayerEndsAsTheFallback() {
         failingModel();
@@ -136,12 +139,14 @@ class Layer2FailureEnforcementFlowTest {
     }
 
     @Test
+    @DisplayName("In memory: a second layer past its time ends as the fallback")
     void inMemoryASecondLayerPastItsTimeEndsAsTheFallback() {
         hangingModel();
         assertEndsAsTheFallback(inMemory(), layer1(true, false), withTimeout(new TieredStrategyProperties()));
     }
 
     @Test
+    @DisplayName("Redis: a second layer past its time ends as the fallback")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisASecondLayerPastItsTimeEndsAsTheFallback() {
         hangingModel();
@@ -150,12 +155,14 @@ class Layer2FailureEnforcementFlowTest {
 
     /** The first layer's own failure hands the request over too (TECHNICAL_FALLBACK_ESCALATE). */
     @Test
+    @DisplayName("In memory both layers failing end as the fallback")
     void inMemoryBothLayersFailingEndAsTheFallback() {
         failingModel();
         assertEndsAsTheFallback(inMemory(), layer1(false, true), new TieredStrategyProperties());
     }
 
     @Test
+    @DisplayName("Redis both layers failing end as the fallback")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisBothLayersFailingEndAsTheFallback() {
         failingModel();
@@ -179,7 +186,7 @@ class Layer2FailureEnforcementFlowTest {
         assertThat(repository.getLastVerifiedAction(user)).isEqualTo(ZeroTrustAction.CHALLENGE);
 
         // The five minutes after which an ESCALATE was promoted pass: nothing is blocked. The CHALLENGE no model decided
-        // is over by then (Q-5), so the user is neither locked out nor stopped by what the failure left.
+        // is over by then, so the user is neither locked out nor stopped by what the failure left.
         passTime(repository, user, ZeroTrustAction.ESCALATE.getDefaultTtl().plusSeconds(1));
 
         assertThat(repository.getCurrentAction(user, "context-1")).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
@@ -190,12 +197,14 @@ class Layer2FailureEnforcementFlowTest {
 
     /** allow-escalate-final-action keeps the hold of a failed second layer and leaves the promotion to the filter. */
     @Test
+    @DisplayName("In memory: an allowed final escalate stays escalate")
     void inMemoryAnAllowedFinalEscalateStaysEscalate() {
         failingModel();
         assertStaysEscalate(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: an allowed final escalate stays escalate")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnAllowedFinalEscalateStaysEscalate() {
         failingModel();
@@ -219,6 +228,7 @@ class Layer2FailureEnforcementFlowTest {
 
     /** A model that answers keeps its answer: this path of the fix touches failures only. */
     @Test
+    @DisplayName("In memory: a models block stays")
     void inMemoryAModelsBlockStays() {
         SecurityDecisionResponse block = new SecurityDecisionResponse();
         block.setAction("BLOCK");

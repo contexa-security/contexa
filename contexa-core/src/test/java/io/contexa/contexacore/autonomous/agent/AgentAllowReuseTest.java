@@ -18,18 +18,20 @@ package io.contexa.contexacore.autonomous.agent;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent F-1: how far an ALLOW answers an agent's later requests. */
+/** How far an ALLOW answers an agent's later requests. */
 class AgentAllowReuseTest {
 
     private static final String KEY = LearningSubject.agentKey("alice", "agent-7");
 
     @Test
+    @DisplayName("An allow answers the later requests of the same operation within its limits")
     void anAllowAnswersTheLaterRequestsOfTheSameOperationWithinItsLimits() {
         AgentAllowReuse reuse = new AgentAllowReuse(2, 2, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "DOC-1");
@@ -40,8 +42,9 @@ class AgentAllowReuseTest {
         assertThat(reuse.answers(KEY, "context-2", ActionFamily.READ, "DOC-2")).as("another context").isFalse();
     }
 
-    /** RL-5: an ALLOW answers one sensitive resource, so each further record is decided on its own. */
+    /** An ALLOW answers one sensitive resource, so each further record is decided on its own. */
     @Test
+    @DisplayName("An allow answers fewer distinct resources when the resource is sensitive")
     void anAllowAnswersFewerDistinctResourcesWhenTheResourceIsSensitive() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "CUS-1");
@@ -54,8 +57,9 @@ class AgentAllowReuseTest {
         assertThat(reuse.answers(KEY, "context-1", ActionFamily.READ, "DOC-4", false)).isFalse();
     }
 
-    /** RC-01: an ALLOW decided for a general resource never answers a sensitive one, whatever the sets would say. */
+    /** An ALLOW decided for a general resource never answers a sensitive one, whatever the sets would say. */
     @Test
+    @DisplayName("An allow decided for a general resource never answers a sensitive one")
     void anAllowDecidedForAGeneralResourceNeverAnswersASensitiveOne() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "DOC-1", false);
@@ -64,8 +68,9 @@ class AgentAllowReuseTest {
         assertThat(reuse.answers(KEY, "context-1", ActionFamily.READ, "DOC-2", false)).isTrue();
     }
 
-    /** RC-02: an ALLOW decided for a sensitive resource answers general ones within the general limits. */
+    /** An ALLOW decided for a sensitive resource answers general ones within the general limits. */
     @Test
+    @DisplayName("An allow decided for a sensitive resource answers general ones within the general limits")
     void anAllowDecidedForASensitiveResourceAnswersGeneralOnesWithinTheGeneralLimits() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "CUS-1", true);
@@ -80,8 +85,9 @@ class AgentAllowReuseTest {
         assertThat(reuse.answers(KEY, "context-1", ActionFamily.READ, "CUS-2", true)).as("a second record").isFalse();
     }
 
-    /** RC-03: the sensitive and the general ALLOW each keep their own anchor; one does not erase the other. */
+    /** The sensitive and the general ALLOW each keep their own anchor; one does not erase the other. */
     @Test
+    @DisplayName("The sensitive and the general anchor do not erase each other")
     void theSensitiveAndTheGeneralAnchorDoNotEraseEachOther() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "DOC-1", false);
@@ -92,8 +98,9 @@ class AgentAllowReuseTest {
         assertThat(reuse.answers(KEY, "context-1", ActionFamily.READ, "CUS-2", true)).isFalse();
     }
 
-    /** RC-04: a sensitive request is answered only by an anchor that names the sensitive resource it decided. */
+    /** A sensitive request is answered only by an anchor that names the sensitive resource it decided. */
     @Test
+    @DisplayName("An anchor that names no resource answers no sensitive request")
     void anAnchorThatNamesNoResourceAnswersNoSensitiveRequest() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, null, true);
@@ -105,6 +112,7 @@ class AgentAllowReuseTest {
 
     /** The request limit, the operation and the context bind both anchors alike. */
     @Test
+    @DisplayName("Both anchors are bound to their operation context and request limit")
     void bothAnchorsAreBoundToTheirOperationContextAndRequestLimit() {
         AgentAllowReuse reuse = new AgentAllowReuse(3, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "CUS-1", true);
@@ -117,10 +125,11 @@ class AgentAllowReuseTest {
     }
 
     /**
-     * RL-12: a request that joined the decision while it was being made asks the same question as the one that began
+     * A request that joined the decision while it was being made asks the same question as the one that began
      * it, so the request limit does not count it; the resource limits and the binding to operation and context hold.
      */
     @Test
+    @DisplayName("Requests that joined the same decision are answered beyond the request limit but not beyond the resource limit")
     void requestsThatJoinedTheSameDecisionAreAnsweredBeyondTheRequestLimitButNotBeyondTheResourceLimit() {
         AgentAllowReuse reuse = new AgentAllowReuse(3, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "CUS-1", true);
@@ -139,6 +148,7 @@ class AgentAllowReuseTest {
     }
 
     @Test
+    @DisplayName("Joined general requests keep the general resource limit and a sensitive anchor answers them too")
     void joinedGeneralRequestsKeepTheGeneralResourceLimitAndASensitiveAnchorAnswersThemToo() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, "DOC-1", false);
@@ -155,6 +165,7 @@ class AgentAllowReuseTest {
     }
 
     @Test
+    @DisplayName("An anchor that names no resource answers no joined sensitive request")
     void anAnchorThatNamesNoResourceAnswersNoJoinedSensitiveRequest() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         reuse.decided(KEY, "context-1", ActionFamily.READ, null, true);
@@ -164,6 +175,7 @@ class AgentAllowReuseTest {
     }
 
     @Test
+    @DisplayName("A sensitive limit never exceeds the general one and the old constructor keeps the old behaviour")
     void aSensitiveLimitNeverExceedsTheGeneralOneAndTheOldConstructorKeepsTheOldBehaviour() {
         AgentAllowReuse capped = new AgentAllowReuse(10, 2, 5, null);
         capped.decided(KEY, "context-1", ActionFamily.READ, "CUS-1");
@@ -178,6 +190,7 @@ class AgentAllowReuseTest {
 
     /** A sensitive record named in the query is a resource of its own; the pages of a general list stay one resource. */
     @Test
+    @DisplayName("The query tells a sensitive resource and no general one")
     void theQueryTellsASensitiveResourceAndNoGeneralOne() {
         Map<String, Object> record = Map.of("resourceSensitivity", "RESTRICTED",
                 RequestFactRedaction.QUERY_REFERENCE, "qry-1");
@@ -197,6 +210,7 @@ class AgentAllowReuseTest {
 
     /** An ALLOW of a read never answers a write whose path only sounds like reading. */
     @Test
+    @DisplayName("The operation of a call is no lighter than its method whatever its path says")
     void theOperationOfACallIsNoLighterThanItsMethodWhateverItsPathSays() {
         Map<String, Object> delete = Map.of("httpMethod", "DELETE", "resourceUrlTemplate", "/api/lists/{id}",
                 "protectableResourceUrl", "/api/lists/{id}", "protectableMethod", "io.app.Lists.clear",
@@ -217,6 +231,7 @@ class AgentAllowReuseTest {
     }
 
     @Test
+    @DisplayName("A request is sensitive when the sensitivity its resource declares classifies as sensitive or critical")
     void aRequestIsSensitiveWhenTheSensitivityItsResourceDeclaresClassifiesAsSensitiveOrCritical() {
         assertThat(AgentAllowReuse.sensitive(Map.of("resourceSensitivity", "RESTRICTED"))).isTrue();
         assertThat(AgentAllowReuse.sensitive(Map.of("resourceSensitivity", "CONFIDENTIAL"))).isTrue();
@@ -227,8 +242,9 @@ class AgentAllowReuseTest {
         assertThat(AgentAllowReuse.sensitive(null)).isFalse();
     }
 
-    /** RL-14: the importance the method declares is read first, and a host value can raise it but not lower it. */
+    /** The importance the method declares is read first, and a host value can raise it but not lower it. */
     @Test
+    @DisplayName("The declared importance decides before the words do")
     void theDeclaredImportanceDecidesBeforeTheWordsDo() {
         assertThat(AgentAllowReuse.sensitive(Map.of("resourceImportance", "SENSITIVE"))).isTrue();
         assertThat(AgentAllowReuse.sensitive(Map.of("resourceImportance", "SENSITIVE", "resourceSensitivity", "PUBLIC")))

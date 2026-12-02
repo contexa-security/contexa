@@ -43,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * W6-9 (P6-CHANGE-6): after the decision, the cold path runs the shadow bundle on its copy of the event as it came,
+ * After the decision, the cold path runs the shadow bundle on its copy of the event as it came,
  * and the decision's own result is the one it returns.
  */
 class ColdPathShadowRunTest {

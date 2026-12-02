@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * What a labelled case decides on (quality P46): the protected resource of its request and the class of that resource.
+ * What a labelled case decides on: the protected resource of its request and the class of that resource.
  * The measurement is of a prompt version, not of a resource; the resource enters as the input of a case. Its class is
  * the one the decision row of the same input gets, so the cases of a class stand beside the decisions of the operation
  * of that class. The quality package reads no engine: the class and the resource are worked out where the engine is

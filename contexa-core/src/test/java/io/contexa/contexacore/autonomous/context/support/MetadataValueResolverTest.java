@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-8: one reading of true and false for every metadata value. */
+/** One reading of true and false for every metadata value. */
 class MetadataValueResolverTest {
 
     @ParameterizedTest
@@ -43,7 +43,7 @@ class MetadataValueResolverTest {
     }
 
     @Test
-    @DisplayName("a sequence keeps its order and repeats, from the first name that holds one (W1-12)")
+    @DisplayName("a sequence keeps its order and repeats, from the first name that holds one")
     void normalizeSequenceKeepsOrderAndRepeats() {
         assertThat(MetadataValueResolver.normalizeSequence(List.of("EXPORT", " EXPORT ", "", "null", "READ"), List.of("OTHER")))
                 .containsExactly("EXPORT", "EXPORT", "READ");
@@ -54,7 +54,7 @@ class MetadataValueResolverTest {
     }
 
     @Test
-    @DisplayName("a sequence entry stays as written: a path or a record line is not read as an authority token (W1-12)")
+    @DisplayName("a sequence entry stays as written: a path or a record line is not read as an authority token")
     void normalizeSequenceKeepsEachEntryAsWritten() {
         assertThat(MetadataValueResolver.normalizeSequence(List.of(
                 "/api/reports?authority=admin",

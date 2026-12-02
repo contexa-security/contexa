@@ -23,7 +23,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The text a version of a prompt other than the security decision draws (plan 3.8, 3.11): the parts of a system group
+ * The text a version of a prompt other than the security decision draws: the parts of a system group
  * or the user parts in their order, each under the conditions that hold and with the values of the call in place of
  * their {@code {name}}. A value is put in once: a value that holds a {@code {name}} of its own (a requester's text)
  * stays as it is.

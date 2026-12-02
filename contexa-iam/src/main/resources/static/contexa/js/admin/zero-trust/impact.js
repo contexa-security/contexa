@@ -1,5 +1,5 @@
 /*
- * Zero Trust console, threats and business impact (console design 6.2): "what was stopped, and what did it cost?".
+ * Zero Trust console, threats and business impact: "what was stopped, and what did it cost?".
  * Drawn as the admin dashboard draws: four key cards (the stopped requests, the step-ups the owner passed, the wait,
  * the blocks), then what was suspected, how the step-ups ended and how the requests were stopped, when and why, where
  * and how much each user bore, and the ranked lists under one tab bar. A definition or a caption is a tooltip. In
@@ -38,7 +38,7 @@
         return t(P + key + (shadow ? '.shadow' : ''), ...args);
     }
 
-    /** K110: a card title in the mode's form, with its short form for a phone when it has one. */
+    /** A card title in the mode's form, with its short form for a phone when it has one. */
     function heading(key, ...args) {
         return ZT.title(P + key + (shadow ? '.shadow' : ''), ...args);
     }
@@ -90,7 +90,7 @@
 
     /** A table: words left, numbers right; a phone keeps the columns not marked wide. */
     function table(columns, items, cells) {
-        // K121: a head's word of a hyphen (Step-ups) is kept whole, as a word is, by a hyphen that does not break.
+        // A head's word of a hyphen (Step-ups) is kept whole, as a word is, by a hyphen that does not break.
         const head = el('tr', {}, columns.map(column => el('th', {scope: 'col',
             class: [column.num ? 'zt-num' : '', column.wide ? 'zt-wide' : ''].join(' ').trim() || null,
             text: String(column.label).replace(/-/g, '‑')})));
@@ -121,7 +121,7 @@
             ZT.kpi({tone: 'purple', icon: 'fa-hand-paper', label: s('kpi.stopped.label'), value: ZT.count(side.stopped || 0),
                 sub: m('kpi.stopped.sub', ZT.count(find(side.byAction, 'CHALLENGE').count),
                     ZT.count(find(side.byAction, 'ESCALATE').count), ZT.count(find(side.byAction, 'BLOCK').count)),
-                // K86: the number counts the stopped decisions, and opens them
+                // The number counts the stopped decisions, and opens them
                 href: decisions({action: 'STOPPED'})}),
             ZT.kpiMetric(pass, {tone: 'teal', icon: 'fa-user-check',
                 sub: m('kpi.pass.sub', ZT.count(challenges.passed || 0), ZT.count(challenges.required || 0)),
@@ -194,7 +194,7 @@
                     value: blocks.releaseMedian && blocks.releaseMedian.value == null
                         ? ZT.metricText(blocks.releaseMedian) + ' · ' + ZT.reason(blocks.releaseMedian.noDataReason)
                         : ZT.metricText(blocks.releaseMedian),
-                    // the definition (design 5): the buckets it is counted in and what it counts
+                    // the definition: the buckets it is counted in and what it counts
                     title: blocks.releaseMedian ? blocks.releaseMedian.description : null}]));
         }
         body.push(ZT.valueRows([{label: s('cost.escalations'), value: m('count', ZT.count(cost.escalations || 0)),
@@ -235,7 +235,7 @@
                         ZT.percent(side.reasoned > 0 ? item.count / side.reasoned : null))})),
                 ZT.bar(item.count, max, {color: C.ACCENT, label: name}));
         }));
-        // Design 6.2: the shares are of the stopped decisions with a reason code (a bundle that gives none is left out)
+        // The shares are of the stopped decisions with a reason code (a bundle that gives none is left out)
         return ZT.withTip(ZT.card(heading('reasons.title'), m('reasons.basis', ZT.count(side.reasoned || 0)), rows),
             s('reasons.caption'));
     }
@@ -278,7 +278,7 @@
         return ZT.card(heading('burden.title'), m('burden.aside'), box, ZT.valueRows([
             {label: median.label || '', value: ZT.metricText(median), title: median.description || null},
             {label: top.label || '', value: ZT.metricText(top), title: top.description || null},
-            // Design 6.2: the users challenged four times or more, their challenges in the decision list
+            // The users challenged four times or more, their challenges in the decision list
             {label: m('burden.many'), value: m('count', ZT.count(many)),
                 href: many > 0 ? decisions({action: 'CHALLENGE', challengedAtLeast: 4}) : null}]));
     }
@@ -299,7 +299,7 @@
         return table([{label: m('column.user'), fill: true}, {label: s('column.challenges'), num: true},
             {label: m('column.passed'), num: true}, {label: m('column.mainReason'), wide: true},
             {label: m('column.baseline'), wide: true}], users, user => [
-            // K99: a user opens that user's decisions alone (the exact user filter, K94)
+            // A user opens that user's decisions alone (the exact user filter)
             link(decisions({user: user.user, action: 'CHALLENGE'}), user.user), ZT.count(user.challenges),
             ZT.count(user.passed), ZT.reasonName(user.mainReason),
             user.baseline ? ZT.keyLabel(P + 'baseline.', user.baseline) : '—']);

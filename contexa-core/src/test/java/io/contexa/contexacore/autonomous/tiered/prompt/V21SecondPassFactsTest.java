@@ -26,9 +26,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * 판정층 E-4b (docs/showcase/판정층-수정계획.md): since a second pass always asks its model (E-4), its block must state
+ * Since a second pass always asks its model, its block must state
  * only what the second pass knows that the first did not. A first pass that retrieved its own past records gets none
  * as new: the second pass's search results are not drawn as new records, and the line says the first pass retrieved.
  * A first pass that could not retrieve any gets what the second pass found, as before.
@@ -61,6 +62,7 @@ class V21SecondPassFactsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"AVAILABLE", "ZERO_RESULTS"})
+    @DisplayName("A first pass that retrieved its records gets none as new")
     void aFirstPassThatRetrievedItsRecordsGetsNoneAsNew(String state) {
         String block = secondPassBlock(state);
 
@@ -71,6 +73,7 @@ class V21SecondPassFactsTest {
     }
 
     @Test
+    @DisplayName("A first pass that could not retrieve gets what the second pass found")
     void aFirstPassThatCouldNotRetrieveGetsWhatTheSecondPassFound() {
         String block = secondPassBlock("TIMEOUT");
 

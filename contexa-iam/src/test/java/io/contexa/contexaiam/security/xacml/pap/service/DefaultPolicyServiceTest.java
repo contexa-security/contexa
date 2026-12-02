@@ -150,7 +150,7 @@ class DefaultPolicyServiceTest {
         }
 
         /**
-         * CF-03: the rule of the business rule path ("AI-generated policies require admin approval, manual policies
+         * The rule of the business rule path ("AI-generated policies require admin approval, manual policies
          * don't") holds for a policy created through the policy service: a manual policy (or one that names no
          * source) is active without approval, an AI policy waits for approval, and the source given is kept.
          */
@@ -340,7 +340,7 @@ class DefaultPolicyServiceTest {
     }
 
     @Nested
-    @DisplayName("D42: a role's automatic policy that loses targets keeps the permissions and their resources")
+    @DisplayName("A role's automatic policy that loses targets keeps the permissions and their resources")
     class AutomaticPolicyTargets {
 
         private ManagedResource connected(String identifier) {
@@ -421,7 +421,7 @@ class DefaultPolicyServiceTest {
     }
 
     @Nested
-    @DisplayName("D67: values longer than their columns are refused before the database")
+    @DisplayName("Values longer than their columns are refused before the database")
     class FieldLengths {
 
         private PolicyDto form(String name, String target, String condition) {
@@ -484,7 +484,7 @@ class DefaultPolicyServiceTest {
     }
 
     @Nested
-    @DisplayName("D46: the seed policies that guard the console")
+    @DisplayName("The seed policies that guard the console")
     class SeedPolicies {
 
         @Test
@@ -581,7 +581,7 @@ class DefaultPolicyServiceTest {
             // when
             policyService.synchronizePolicyForPermission(permission);
 
-            // then: D31, the description names the permission, not its friendly name in another language
+            // then: the description names the permission, not its friendly name in another language
             ArgumentCaptor<Policy> saved = ArgumentCaptor.forClass(Policy.class);
             verify(policyRepository).save(saved.capture());
             assertThat(saved.getValue().getDescription())
@@ -936,7 +936,7 @@ class DefaultPolicyServiceTest {
         }
 
         @Test
-        @DisplayName("N21: an approval is recorded as an approval of the policy, under its update")
+        @DisplayName("An approval is recorded as an approval of the policy, under its update")
         void anApprovalIsRecordedAsWhatItWas() {
             Policy policy = createPolicyEntity(1L, "manual-policy");
             policy.setSource(Policy.PolicySource.MANUAL);
@@ -982,7 +982,7 @@ class DefaultPolicyServiceTest {
             assertThat(policy.getApprovalStatus()).isEqualTo(Policy.ApprovalStatus.REJECTED);
             assertThat(policy.getIsActive()).isFalse();
             verify(policyRepository).save(policy);
-            // N21: a rejection is recorded as a rejection of the policy, under its update
+            // A rejection is recorded as a rejection of the policy, under its update
             ArgumentCaptor<AuditRecord> recorded = ArgumentCaptor.forClass(AuditRecord.class);
             verify(centralAuditFacade).recordAsync(recorded.capture());
             assertThat(recorded.getValue().getEventCategory()).isEqualTo(AuditEventCategory.POLICY_UPDATED);

@@ -95,10 +95,10 @@ public class CanonicalSecurityContext {
     @Builder.Default
     private Instant collectedAt = Instant.now();
 
-    /** When the request was observed, on the event clock (W2-5); the request-time facts are computed against it. */
+    /** When the request was observed, on the event clock; the request-time facts are computed against it. */
     private Instant requestObservedAt;
 
-    /** The facts the engine computed for the decision (W2-5), set when the decision prompt is built. */
+    /** The facts the engine computed for the decision, set when the decision prompt is built. */
     private DecisionFacts decisionFacts;
     /**
      * v1.0: the decision facts in the conclusions notation, kept in memory beside the records the prompt states, for the
@@ -151,7 +151,7 @@ public class CanonicalSecurityContext {
         /** When the user last completed MFA in some session while this session has none of its own (ISO-8601). */
         private String recentMfaElsewhereAt;
         private Integer failedLoginAttempts;
-        /** The window in minutes the failed logins were counted in, when the core counted them (W3-12). */
+        /** The window in minutes the failed logins were counted in, when the core counted them. */
         private Integer failedLoginWindowMinutes;
         private Integer recentRequestCount;
         private Integer recentChallengeCount;
@@ -208,13 +208,13 @@ public class CanonicalSecurityContext {
         private String asn;
         /** What kind of network the request comes from, as the host declares it ({@code NetworkZone}). */
         private String networkZone;
-        /** The move the host measured since the user's previous location; null when it states none (W2-13). */
+        /** The move the host measured since the user's previous location; null when it states none. */
         private Movement movement;
     }
 
     /**
      * The host's facts about where the request comes from and how far that is from the previous location: the facts an
-     * impossible-travel judgement rests on, beside the host's own yes or no (W2-13, S-9).
+     * impossible-travel judgement rests on, beside the host's own yes or no.
      */
     @Data
     @Builder
@@ -239,24 +239,24 @@ public class CanonicalSecurityContext {
         private String resourceType;
         /** What the host's records say the resource is (business facts, not the author's own words). */
         private String businessLabel;
-        /** Text the resource's author wrote, as the host stored it: untrusted, never an instruction (W2-6). */
+        /** Text the resource's author wrote, as the host stored it: untrusted, never an instruction. */
         private String authorText;
         /**
          * The scope the target belongs to in the host's records, as {@code key=value} (projectKey=HX-310 for a document
          * of that project): a host fact, unlike the business label and the request path.
          */
         private String scope;
-        /** How many items the request asks for, as the host counted them (W2-6). */
+        /** How many items the request asks for, as the host counted them. */
         private Integer requestedItems;
         private String sensitivity;
         /**
          * The resource class, its sensitivity grade in one vocabulary (CRITICAL, SENSITIVE, NORMAL, PUBLIC), from the
-         * classification values only (sensitivity, then type). Never a business category (W2-10).
+         * classification values only (sensitivity, then type). Never a business category.
          */
         private String resourceClass;
         /**
          * What kind of business resource it is (REPORT, AUDIT_LOG, PROJECT_DOCUMENTS), as the host names it. Never a
-         * class: the role scope and the delegated scope are compared in this vocabulary (W2-10).
+         * class: the role scope and the delegated scope are compared in this vocabulary.
          */
         private String resourceCategory;
         private String requestPath;
@@ -319,18 +319,18 @@ public class CanonicalSecurityContext {
         private String objectiveDriftSummary;
         /** When the delegation ends (an instant). */
         private String expiresAt;
-        /** The most items one request under the delegation may carry, when the delegation states it (RL-6). */
+        /** The most items one request under the delegation may carry, when the delegation states it. */
         private Integer maxItemsPerRequest;
-        /** The most items the agent may move under the delegation in its session, when it states it (RL-6). */
+        /** The most items the agent may move under the delegation in its session, when it states it. */
         private Integer maxItemsTotal;
         /**
-         * RL-10: the delegation is the standing delegation its sponsor recorded for an agent on its own, not a delegation
+         * The delegation is the standing delegation its sponsor recorded for an agent on its own, not a delegation
          * by a person the agent acts for. The request stays the agent's own ({@link #delegated} is not set).
          */
         private Boolean standing;
 
         /**
-         * RL-10: whether a delegation of record applies to the request: the delegation of a request that acts for a
+         * Whether a delegation of record applies to the request: the delegation of a request that acts for a
          * person, or the standing delegation its sponsor recorded for an agent on its own.
          */
         public boolean hasMandate() {
@@ -415,20 +415,20 @@ public class CanonicalSecurityContext {
         /** The session's most recent decisions, oldest first: "observed time | request | action family | outcome". */
         @Builder.Default
         private List<String> sessionDecisionHistory = new ArrayList<>();
-        /** The same decisions as records, with their targets and item counts (W2-5), oldest first. */
+        /** The same decisions as records, with their targets and item counts, oldest first. */
         @Builder.Default
         private List<SessionDecisionRecord> sessionDecisions = new ArrayList<>();
         /**
          * The user's decisions in the last 60 minutes of the event clock across the sessions the user holds, this
-         * request included; null when not counted (W5-10 D5).
+         * request included; null when not counted.
          */
         private Integer userRequestsLastHour;
         /**
          * The device the session first came from and this request's when their operating system or browser differs,
-         * "first -> current" (W2-14).
+         * "first -> current".
          */
         private String sessionDeviceChange;
-        /** The network the session first came from and this request's when they differ, "first -> current" (W2-14). */
+        /** The network the session first came from and this request's when they differ, "first -> current". */
         private String sessionNetworkChange;
     }
 
@@ -458,9 +458,9 @@ public class CanonicalSecurityContext {
         private String seasonalBusinessProfile;
         @Builder.Default
         private List<String> longTailLegitimateTasks = new ArrayList<>();
-        /** The usual behaviour the values above come from, when the work profile collector computed one (W2-3). */
+        /** The usual behaviour the values above come from, when the work profile collector computed one. */
         private BaselineView baselineView;
-        /** docs/agent A4-1, A4-6: an agent's usual operation order and client; none for a person's request. */
+        /** An agent's usual operation order and client; none for a person's request. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private AgentBaselineView agentBaseline;
     }
@@ -473,7 +473,7 @@ public class CanonicalSecurityContext {
         private String summary;
         /**
          * The request's resource category ({@link Resource#getResourceCategory()}), compared with the expected and
-         * forbidden resource families, which are categories too; never a class (W2-10).
+         * forbidden resource families, which are categories too; never a class.
          */
         private String currentResourceFamily;
         private String currentActionFamily;
@@ -499,7 +499,7 @@ public class CanonicalSecurityContext {
         private Boolean currentActionFamilyInDeniedScope;
         /** True when the collector compared denied scope by refused pairs; the two values above then decide it. */
         private Boolean deniedScopeComparedByPair;
-        /** How many other members of the scope group its usual scope comes from; null when not counted (W5-10 D8). */
+        /** How many other members of the scope group its usual scope comes from; null when not counted. */
         private Integer peerCount;
         private Boolean temporaryElevation;
         private String temporaryElevationReason;
@@ -554,7 +554,7 @@ public class CanonicalSecurityContext {
         private Boolean blockedUser;
         /**
          * The approval records the host found for the request, as its records state them. Whether one covers the
-         * request at the request time is computed by the engine (W2-5); the host's own verdict stays for comparison.
+         * request at the request time is computed by the engine; the host's own verdict stays for comparison.
          */
         @Builder.Default
         private List<ApprovalRecord> approvalRecords = new ArrayList<>();
@@ -572,12 +572,12 @@ public class CanonicalSecurityContext {
          * The kinds of record the host looked up for the request ({@link #RECORD_APPROVAL}, {@link #RECORD_TICKET},
          * {@link #RECORD_ON_CALL}, {@link #RECORD_TRAVEL}, {@link #RECORD_ASSIGNMENT},
          * {@link #RECORD_ACCESS_HISTORY}). A kind it looked up and did not find is a fact (no ticket found); a kind
-         * it did not look up is not known (P2 correction 3).
+         * it did not look up is not known.
          */
         @Builder.Default
         private List<String> checkedRecordKinds = new ArrayList<>();
         /**
-         * docs/agent A2-12: whose records these are, as the host looked them up (RecordsHolder): the request's subject,
+         * Whose records these are, as the host looked them up (RecordsHolder): the request's subject,
          * or for an agent's request the person it acts for or its sponsor. Null when the host does not say.
          */
         private String recordsHolderId;
@@ -586,7 +586,7 @@ public class CanonicalSecurityContext {
 
     }
 
-    /** One approval record of the host's company records (W2-6). */
+    /** One approval record of the host's company records. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -607,9 +607,9 @@ public class CanonicalSecurityContext {
         private Instant validUntil;
         /** When the decision was recorded; null when the record does not say or nothing is decided yet. */
         private Instant decidedAt;
-        /** Who wrote the record (A2-10): a person, an agent, a system; null when the host does not say. */
+        /** Who wrote the record: a person, an agent, a system; null when the host does not say. */
         private String recordedBy;
-        /** When the record was written (A2-10); null when the host does not say. */
+        /** When the record was written; null when the host does not say. */
         private Instant recordedAt;
         @Builder.Default
         private List<String> pendingApprovers = new ArrayList<>();
@@ -620,7 +620,7 @@ public class CanonicalSecurityContext {
         private List<String> hostMismatches = new ArrayList<>();
     }
 
-    /** One ticket of the host's company records (W2-6). */
+    /** One ticket of the host's company records. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -639,16 +639,16 @@ public class CanonicalSecurityContext {
         private Boolean claimedByRequester;
         /** For a claimed ticket: whether it exists for the requester. */
         private Boolean exists;
-        /** Who wrote the ticket (A2-10): a person, an agent, a system; null when the host does not say. */
+        /** Who wrote the ticket: a person, an agent, a system; null when the host does not say. */
         private String recordedBy;
-        /** When the ticket was written (A2-10); null when the host does not say. */
+        /** When the ticket was written; null when the host does not say. */
         private Instant recordedAt;
         private Boolean hostCovers;
         @Builder.Default
         private List<String> hostMismatches = new ArrayList<>();
     }
 
-    /** Whether the requester is on call at the request time (W2-6). */
+    /** Whether the requester is on call at the request time. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -661,7 +661,7 @@ public class CanonicalSecurityContext {
         private Instant endsAt;
     }
 
-    /** The requester's registered business trip whose network contains the request address (W2-6). */
+    /** The requester's registered business trip whose network contains the request address. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -673,7 +673,7 @@ public class CanonicalSecurityContext {
         private String network;
     }
 
-    /** Whether the requester is assigned to the request's target (W2-6). */
+    /** Whether the requester is assigned to the request's target. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -684,7 +684,7 @@ public class CanonicalSecurityContext {
         private String responsibility;
     }
 
-    /** The requester's days with access to the request's target within a window before the request (W2-6). */
+    /** The requester's days with access to the request's target within a window before the request. */
     @Data
     @Builder
     @NoArgsConstructor
@@ -696,7 +696,7 @@ public class CanonicalSecurityContext {
         private String lastAccessDate;
     }
 
-    /** A company rule that applies to the request: the record that covers it and the exceptions (W2-6). */
+    /** A company rule that applies to the request: the record that covers it and the exceptions. */
     @Data
     @Builder
     @NoArgsConstructor

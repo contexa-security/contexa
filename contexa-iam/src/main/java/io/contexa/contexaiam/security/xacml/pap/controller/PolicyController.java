@@ -100,7 +100,7 @@ public class PolicyController {
     }
 
     /**
-     * D01: a policy that is not there (deleted by another administrator, an old link) goes back to the list and says so,
+     * A policy that is not there (deleted by another administrator, an old link) goes back to the list and says so,
      * looked up without an exception, which would mark this read-only transaction for rollback and end the request with
      * a server error. A refused edit comes back here with what was typed.
      */
@@ -124,7 +124,7 @@ public class PolicyController {
         return "contexa/admin/policydetails";
     }
 
-    /** D01: a refused or failed edit goes back to the policy's screen with the cause and what was typed. */
+    /** A refused or failed edit goes back to the policy's screen with the cause and what was typed. */
     @PostMapping("/{id}/edit")
     @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
     public String updatePolicy(@PathVariable Long id, @ModelAttribute PolicyDto policyDto, RedirectAttributes ra) {
@@ -141,7 +141,7 @@ public class PolicyController {
     }
 
     /**
-     * D01: a form whose values cannot be bound (a number that is no number, an effect that does not exist) was answered
+     * A form whose values cannot be bound (a number that is no number, an effect that does not exist) was answered
      * with a server error; it goes back to the screen it came from with the cause.
      */
     @ExceptionHandler(BindException.class)
@@ -216,7 +216,7 @@ public class PolicyController {
             ruleDto.setConditions(conditionDtos);
 
             return ruleDto;
-        // N-2: a list the screen can add its empty rule to; a policy without rules failed here with a server error.
+        // A list the screen can add its empty rule to; a policy without rules failed here with a server error.
         }).collect(Collectors.toList()));
 
         return dto;

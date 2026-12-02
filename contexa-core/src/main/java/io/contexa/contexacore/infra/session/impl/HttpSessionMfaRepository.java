@@ -31,9 +31,9 @@ import java.time.Duration;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * MFA sessions kept in the user's HTTP session. Z-16 (F5): as in RedisMfaRepository, an MFA session lasts its timeout
+ * MFA sessions kept in the user's HTTP session. As in RedisMfaRepository, an MFA session lasts its timeout
  * from its creation or its last MFA event ({@link #refreshSession}), whatever other requests come, and storing it
- * leaves the idle limit of the HTTP session alone. The sessions in force are an {@link ExpiringKeySpace} (Z-16, N-1).
+ * leaves the idle limit of the HTTP session alone. The sessions in force are an {@link ExpiringKeySpace}.
  */
 @Slf4j
 @ConditionalOnProperty(name = "contexa.auth.mfa.session-storage-type", havingValue = "http-session", matchIfMissing = true)

@@ -217,7 +217,7 @@ class ConsoleErrorTextTest {
     void theResourceWorkbenchApi() {
         ResourceRegistryService registry = mock(ResourceRegistryService.class);
         ManagedResourceRepository resources = mock(ManagedResourceRepository.class);
-        // Restoring takes an excluded resource back (D58): the fault comes from the registry after that check.
+        // Restoring takes an excluded resource back: the fault comes from the registry after that check.
         when(resources.findById(1L)).thenReturn(Optional.of(ManagedResource
                 .builder().id(1L).status(ManagedResource.Status.EXCLUDED).build()));
         ResourceAdminController controller = new ResourceAdminController(

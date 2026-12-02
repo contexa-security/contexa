@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * What happened after a decision (console design 7.3): the account owner passed or failed the challenge, it expired,
+ * What happened after a decision: the account owner passed or failed the challenge, it expired,
  * the user asked to be unblocked, an administrator released the block or kept it, an administrator evaluated the
  * decision, an administrator found a request the decision allowed to have been a breach. These are the answers a decision gets later, the only signals of whether it was right. A write that fails
  * never stops the flow that reports the outcome (an authentication, a release); it is logged as an error.
@@ -39,7 +39,7 @@ public class ZeroTrustDecisionOutcomes {
     /** The outcome of a decision. */
     public enum Kind {
         /**
-         * Console design 6.2: a code was mailed to the challenged account owner for the additional authentication (the
+         * A code was mailed to the challenged account owner for the additional authentication (the
          * funnel's "code requested"); a factor without a mailed code (a passkey, an authenticator app) has none.
          */
         CHALLENGE_CODE_REQUESTED,
@@ -60,13 +60,13 @@ public class ZeroTrustDecisionOutcomes {
         /** An administrator judged the decision wrong, with a reason. */
         EVALUATED_INVALID,
         /**
-         * Quality plan 3.6: an administrator found that the request the decision allowed was a breach after all. It is
+         * An administrator found that the request the decision allowed was a breach after all. It is
          * kept only on a decision that allowed; such a decision is a miss seen in operation.
          */
         ALLOWED_BREACH_CONFIRMED
     }
 
-    /** Why an administrator judged a decision wrong (console design 6.4). */
+    /** Why an administrator judged a decision wrong. */
     public enum EvaluationReason {
         /** The response was stronger than the facts called for. */
         OVERREACTION,
@@ -82,7 +82,7 @@ public class ZeroTrustDecisionOutcomes {
             List.of(Kind.CHALLENGE_PASSED, Kind.CHALLENGE_FAILED, Kind.CHALLENGE_EXPIRED);
 
     /**
-     * K81, console design 6.1 and 6.4: the outcome kinds that are an administrator's review of a decision, a release, a
+     * The outcome kinds that are an administrator's review of a decision, a release, a
      * kept block or an evaluation. A block with none of them is unreviewed, whether its user asked to be unblocked or
      * not; the overview and the decision list count it by this one definition.
      */
@@ -116,7 +116,7 @@ public class ZeroTrustDecisionOutcomes {
         return record(null, requestId, userId, tenantId, kind, null, actor, note);
     }
 
-    /** Records an administrator's evaluation of a decision (console design 11.3). */
+    /** Records an administrator's evaluation of a decision. */
     public String evaluate(String observationId, String requestId, String userId, String tenantId, boolean valid,
                            EvaluationReason reason, String actor, String note) {
         return record(observationId, requestId, userId, tenantId,

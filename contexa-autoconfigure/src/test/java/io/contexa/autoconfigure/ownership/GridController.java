@@ -34,7 +34,7 @@ class GridController {
     static final String OPEN_STAFF = "/h/open/staff/report";
     static final String SESSION_ATTRIBUTES = "/h/session-attributes";
     /**
-     * The sign-in page of a host whose chain is narrowed to its own paths (mode FULL, R-14): Spring's default page would
+     * The sign-in page of a host whose chain is narrowed to its own paths (mode FULL): Spring's default page would
      * stand at /login, outside its chain.
      */
     static final String HOST_LOGIN = "/h/login";

@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.components.prompt.quality;
 import java.util.List;
 
 /**
- * What the response check found of the facts an answer cited (quality plan 3.3, 3.6), as the cause classification
+ * What the response check found of the facts an answer cited, as the cause classification
  * reads it: how many facts the reason codes cite, how many of them are on a line the prompt drew, how many of those the
  * check named as not saying what the code says, and each finding where they are kept.
  *

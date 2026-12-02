@@ -56,7 +56,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One application of the operating-mode grid (docs/agent/운영모드-정상화-구현계획.md, M0): a real application on a real port
+ * One application of the operating-mode grid: a real application on a real port
  * over a throwaway PostgreSQL database of Contexa's and an in-memory database of the host's own, or the reason its start was
  * refused. A refused start is a result, not an error of the test: it is what the grid reports for that combination.
  * <p>
@@ -180,7 +180,7 @@ final class GridRun implements AutoCloseable {
      * Contexa's own sign-in of its administrator, as Contexa's MFA script drives it: the password, then the code it mails,
      * read from the token table as the administrator reads it from the mail. Every address is the one Contexa says it serves
      * ({@link AuthUrlProvider}), so the probe follows Contexa's sign-in wherever a change puts it: the flow of Contexa's
-     * administrators where they sign in apart from the application's users (R-13), Contexa's sign-in otherwise.
+     * administrators where they sign in apart from the application's users, Contexa's sign-in otherwise.
      */
     String contexaSignIn(Browser browser) throws Exception {
         MfaFlowUrlRegistry flows = context().getBean(MfaFlowUrlRegistry.class);
@@ -232,7 +232,7 @@ final class GridRun implements AutoCloseable {
     /**
      * The chain of a host that keeps its sign-in. With mode FULL it is narrowed to the host's own paths and signs in at
      * {@link GridController#HOST_LOGIN}: Spring Security runs no chain after one that takes every request, and Contexa's main
-     * chain takes every request the chains before it leave (R-14, F-2 of docs/agent/운영모드-정상화-구현계획.md).
+     * chain takes every request the chains before it leave.
      */
     static SecurityFilterChain hostChain(HttpSecurity http, boolean narrowed) throws Exception {
         if (narrowed) {

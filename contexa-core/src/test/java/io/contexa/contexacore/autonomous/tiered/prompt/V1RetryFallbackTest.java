@@ -41,7 +41,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.4 D1): an answer that still breaks a boundary after the one retry is replaced by the boundary's action in
+ * v1.0: an answer that still breaks a boundary after the one retry is replaced by the boundary's action in
  * a fallback variant, as v19 and v20 replaced it, and kept with the breach recorded for review in a record variant.
  */
 class V1RetryFallbackTest {
@@ -51,7 +51,7 @@ class V1RetryFallbackTest {
             + "\"reason\":\"The request looks harmful.\",\"riskScore\":0.9,\"confidence\":0.8,\"mitre\":null}";
 
     /**
-     * Plan 6-2 (D6): v1.0 whose version includes the decision rules replaces the answer as the measured fallback variant
+     * v1.0 whose version includes the decision rules replaces the answer as the measured fallback variant
      * did (the v20 response check): the failure goes on to the parser, which takes the fallback action named here. The
      * strategy names the fallback on the request.
      */
@@ -75,7 +75,7 @@ class V1RetryFallbackTest {
     }
 
     /**
-     * Plan 6-2: the product version, without the decision rules, keeps the answer and records the breach for a person's
+     * The product version, without the decision rules, keeps the answer and records the breach for a person's
      * review, as the measured record variant did.
      */
     @Test
@@ -88,7 +88,7 @@ class V1RetryFallbackTest {
 
         assertThat(response).as("the model's answer stays").isEqualTo(UNSUPPORTED_BLOCK);
         assertThat(client.calls).isEqualTo(2);
-        // Plan 2.3 A18, A19: the answer is read by the output contract v4, whose reason limit the processor applies.
+        // The answer is read by the output contract v4, whose reason limit the processor applies.
         assertThat(context.getMetadata(SecurityDecisionV21OutputInspector.OUTPUT_CONTRACT, String.class))
                 .isEqualTo(SecurityDecisionV21OutputInspector.OUTPUT_CONTRACT_V4);
         assertThat(context.getMetadata(SecurityDecisionV1OutputInspector.V1_RULE_BREACH, String.class))
@@ -98,7 +98,7 @@ class V1RetryFallbackTest {
     }
 
     /**
-     * Plan 2.3 A8, A9 and 2.2 ⑤: a v1.0 second analysis draws the SECOND PASS block over the first prompt, as v21 does,
+     * A v1.0 second analysis draws the SECOND PASS block over the first prompt, as v21 does,
      * and its ESCALATE, which hands the request to no one, is asked again for a response.
      */
     @Test

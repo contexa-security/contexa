@@ -45,9 +45,9 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * The pages of the verification-only step-up of mode SANDBOX (ownership design S-2). They are reached through the
+ * The pages of the verification-only step-up of mode SANDBOX. They are reached through the
  * application's own Spring Security chain, so the user is the one the application signed in (or, for an application that
- * signs its users in without Spring Security, the one the bridge resolved for Contexa alone, R-10), and the application's
+ * signs its users in without Spring Security, the one the bridge resolved for Contexa alone), and the application's
  * CSRF protection applies to the posts. Nothing here writes the application's authentication, session or cookies.
  * <p>
  * Under {@link SandboxStepUp#CONSOLE_STEP_UP_PATH} the same pages answer a console session, behind the console's chain
@@ -190,7 +190,7 @@ public class SandboxStepUpController {
     }
 
     /**
-     * The user Contexa decides for (R-10): the one the application signed in, else the one the bridge resolved for
+     * The user Contexa decides for: the one the application signed in, else the one the bridge resolved for
      * Contexa alone; null for nobody and for an anonymous visitor.
      */
     private static Authentication currentUser(HttpServletRequest request) {

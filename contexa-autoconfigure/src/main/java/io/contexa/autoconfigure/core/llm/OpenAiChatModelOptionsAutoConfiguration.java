@@ -26,7 +26,7 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 
 /**
- * The OpenAI model capabilities the options factory reads. R-9: the default options of the chat models are set on
+ * The OpenAI model capabilities the options factory reads. The default options of the chat models are set on
  * Contexa's own instances ({@link ContexaChatModelCopies}), not on the application's beans.
  */
 @AutoConfiguration(beforeName = "org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration")

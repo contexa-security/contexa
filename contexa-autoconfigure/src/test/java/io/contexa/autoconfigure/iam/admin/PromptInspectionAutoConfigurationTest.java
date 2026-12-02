@@ -32,6 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * The OSS prompt inspection wiring: the inspector with the core checks (and the bundle trace when the release registry
@@ -40,7 +41,7 @@ import static org.mockito.Mockito.mock;
  */
 class PromptInspectionAutoConfigurationTest {
 
-    /** The evidence audit (plan 2.1 of the prompt quality redesign). */
+    /** The evidence audit. */
     private static final List<String> CHECKS = List.of("SEAL_INTEGRITY", "BUNDLE_TRACE", "SOURCE_TRUTH");
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -52,6 +53,7 @@ class PromptInspectionAutoConfigurationTest {
                     () -> mock(PlatformTransactionManager.class));
 
     @Test
+    @DisplayName("The inspector, the result store, the round and the reinspection are wired")
     void theInspectorTheStoreTheRoundAndTheReinspectionAreWired() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -66,20 +68,21 @@ class PromptInspectionAutoConfigurationTest {
             assertThat(context).hasSingleBean(PromptInspectionConsole.class);
             assertThat(context).hasSingleBean(PromptInspectionApiController.class);
             assertThat(context).hasSingleBean(PromptInspectionPageController.class);
-            // Quality plan 3.7, 3.8: the sealed evidence, which the sealed prompt screens' addresses open.
+            // The sealed evidence, which the sealed prompt screens' addresses open.
             assertThat(context).hasSingleBean(SealedEvidenceDetails.class);
             assertThat(context).hasSingleBean(SealedEvidenceController.class);
             assertThat(context.getBean(PromptInspector.class).checks()).extracting(PromptInspectionCheck::code)
                     .containsExactlyElementsOf(CHECKS);
             assertThat(bundleTrace(context.getBean(PromptInspector.class)).readsRegistry()).isFalse();
-            // docs/agent OC-4: the source truth check reads Contexa's own records without a host verifier.
+            // The source truth check reads Contexa's own records without a host verifier.
             assertThat(context.getBean(PromptFactSourceVerifier.class))
                     .isInstanceOf(CompanyRecordsFactSourceVerifier.class);
         });
     }
 
-    /** docs/agent OC-4: an application's own verifier of its sources replaces Contexa's. */
+    /** An application's own verifier of its sources replaces Contexa's. */
     @Test
+    @DisplayName("An application's own source verifier replaces Contexa's")
     void anApplicationsOwnSourceVerifierReplacesContexas() {
         PromptFactSourceVerifier own = subject -> List.of();
         runner.withBean(PromptFactSourceVerifier.class, () -> own).run(context -> {
@@ -89,6 +92,7 @@ class PromptInspectionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("With the prompt version management the bundle trace reads its release registry")
     void withThePromptVersionManagementTheBundleTraceReadsItsReleaseRegistry() {
         runner.withBean(PromptGovernanceRegistryService.class, () -> mock(PromptGovernanceRegistryService.class))
                 .run(context -> {
@@ -104,6 +108,7 @@ class PromptInspectionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("With the enterprise edition enabled nothing is wired")
     void withEnterpriseEnabledNothingIsWired() {
         runner.withPropertyValues("contexa.enterprise.enabled=true")
                 .run(context -> {
@@ -114,6 +119,7 @@ class PromptInspectionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Switched off, nothing is wired")
     void switchedOffNothingIsWired() {
         runner.withPropertyValues("contexa.prompt-inspection.enabled=false")
                 .run(context -> {
@@ -124,6 +130,7 @@ class PromptInspectionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The settings are the design defaults and can be changed")
     void theSettingsAreTheDesignDefaultsAndCanBeChanged() {
         runner.run(context -> {
             PromptInspectionProperties properties = context.getBean(PromptInspectionProperties.class);
@@ -132,7 +139,7 @@ class PromptInspectionAutoConfigurationTest {
             assertThat(properties.getInitialDelay())
                     .isEqualTo(Duration.parse(PromptInspectionScheduler.DEFAULT_INITIAL_DELAY));
             assertThat(properties.getBatchSize()).isEqualTo(50);
-            // R1b-6: a period's re-inspection is the round's work, so there is no page size of a re-inspection job.
+            // A period's re-inspection is the round's work, so there is no page size of a re-inspection job.
             assertThat(Arrays.stream(PromptInspectionProperties.class.getMethods()).map(Method::getName))
                     .doesNotContain("getReinspectionPageSize");
             assertThat(properties.getSamplePercent()).isEqualTo(100);
@@ -154,6 +161,7 @@ class PromptInspectionAutoConfigurationTest {
      * of its own and its result store removes no package, whatever the earlier clean period is set to.
      */
     @Test
+    @DisplayName("The inspection removes no sealed package")
     void theInspectionRemovesNoSealedPackage() {
         runner.withPropertyValues("contexa.pqa.oss.sealed-evidence.retention.clean-period=0s")
                 .run(context -> {
@@ -167,6 +175,7 @@ class PromptInspectionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the Contexa database there is no store and no round")
     void withoutTheContexaDatabaseThereIsNoStoreAndNoRound() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(PromptInspectionAutoConfiguration.class))

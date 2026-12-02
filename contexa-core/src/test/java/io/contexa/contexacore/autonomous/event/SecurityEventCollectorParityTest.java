@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 class SecurityEventCollectorParityTest {
 
     @Test
-    @DisplayName("standalone와 distributed 경로는 같은 ZeroTrust 입력에 대해 같은 SecurityEvent shape를 만들어야 한다")
+    @DisplayName("The standalone and distributed paths must produce the same SecurityEvent shape for the same ZeroTrust input")
     void shouldProduceEquivalentSecurityEventsAcrossStandaloneAndDistributedPaths() throws Exception {
         ZeroTrustSpringEvent sourceEvent = ZeroTrustSpringEvent.builder("test")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
@@ -73,6 +73,7 @@ class SecurityEventCollectorParityTest {
     }
 
     @Test
+    @DisplayName("Listener action filters should use final autonomous action")
     void listenerActionFiltersShouldUseFinalAutonomousAction() {
         SecurityEvent event = SecurityEvent.builder().eventId("event-final-action").build();
         AtomicReference<SecurityEvent> sink = new AtomicReference<>();

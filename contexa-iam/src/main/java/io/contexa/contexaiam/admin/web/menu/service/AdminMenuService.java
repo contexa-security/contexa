@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 public class AdminMenuService {
 
     /**
-     * Console plan 5-1: the Zero Trust console's screens under the Zero Trust group, then the user bridge status, as
+     * The Zero Trust console's screens under the Zero Trust group, then the user bridge status, as
      * [name, url, data page].
      */
     static final List<String[]> ZERO_TRUST_MENUS = List.of(
@@ -209,7 +209,7 @@ public class AdminMenuService {
             String[] menu = ZERO_TRUST_MENUS.get(i);
             ensureMenu(menu[0], menu[1], "", aiMonitorId, i + 1, "CORE", menu[2]);
         }
-        // Console plan 5-1: the AI monitor's pages now open the console's screens (AiMonitorController).
+        // The AI monitor's pages now open the console's screens (AiMonitorController).
         List.of("ai-monitor-overview", "ai-monitor-llm", "ai-monitor-failures", "ai-monitor-readiness",
                 "ai-monitor-operations").forEach(this::disableMenu);
     }

@@ -90,7 +90,7 @@ class AdminMenuServiceTest {
     }
 
     /**
-     * Console plan 5-1: a new installation gets the console's six screens and the user bridge status, and none of the AI
+     * A new installation gets the console's six screens and the user bridge status, and none of the AI
      * monitor's pages.
      */
     @Test

@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Bridge v2 B5-1 (DB-1): the address of a user is unique among Contexa's own accounts only, whatever its case, so that
+ * The address of a user is unique among Contexa's own accounts only, whatever its case, so that
  * copies of applications' users may share one (two people of a legacy system with one team address no longer fail to be
  * copied) and a copy whose application shows none has none. A database of an older version has a unique constraint on the
  * address of every user and a NOT NULL column; this step moves it to the rule, in one transaction: the column takes NULL,

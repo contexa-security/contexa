@@ -43,7 +43,7 @@ import java.util.concurrent.Executors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-S5: the vector service's stores and searches, run through a store that has the application's observation
+ * The vector service's stores and searches, run through a store that has the application's observation
  * registry (as Spring AI's pgvector auto-configuration builds it), are observed as {@code db.vector.client.operation}
  * in the same Micrometer registry as the service's {@code contexa.vector.store.*} counters.
  */

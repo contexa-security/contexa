@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W4-8 (VR-5, redesign 3.2): REASON_MATCH checks each reason code of the sealed decision against the fact it cites, by
+ * REASON_MATCH checks each reason code of the sealed decision against the fact it cites, by
  * the response checker's function (the codes of the output contract the v1.0 answer uses); a golden render sealed with
  * the decision the model might have given.
  */

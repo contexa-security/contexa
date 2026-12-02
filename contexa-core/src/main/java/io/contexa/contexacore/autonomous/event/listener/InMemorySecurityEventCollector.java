@@ -40,7 +40,7 @@ public class InMemorySecurityEventCollector implements SecurityEventCollector {
 
     private final List<SecurityEventListener> listeners = new CopyOnWriteArrayList<>();
     /**
-     * The recent events by id, with when they happened: only their number is read. PR-91: the events themselves are not
+     * The recent events by id, with when they happened: only their number is read. The events themselves are not
      * kept, since an analysed event holds its whole context.
      */
     private final Map<String, Instant> eventCache = new ConcurrentHashMap<>();

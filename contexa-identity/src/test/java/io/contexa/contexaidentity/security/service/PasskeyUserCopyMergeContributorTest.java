@@ -34,8 +34,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** docs/agent/bridge-v2-B5-2-B5-3-설계안.md 3, decision Q4: a person's passkeys when two of its copies become one. */
-@DisplayName("bridge v2 사본 합치기: 패스키는 사용자 몰래 지우지 않고 남는 사본의 이름으로 옮긴다")
+/** A person's passkeys when two of its copies become one. */
+@DisplayName("Merging copies: passkeys are never deleted behind the user's back and move to the name of the kept copy")
 class PasskeyUserCopyMergeContributorTest {
 
     private static final Bytes KEPT_ID = Bytes.random();
@@ -47,7 +47,7 @@ class PasskeyUserCopyMergeContributorTest {
             new PasskeyUserCopyMergeContributor(() -> entities, () -> credentials);
 
     @Test
-    @DisplayName("두 사본이 모두 패스키를 가지면 합치기를 거부한다")
+    @DisplayName("Both copies holding passkeys refuse the merge")
     void bothCopiesHoldingPasskeysRefuseTheMerge() {
         entity("brg_kept", KEPT_ID, true);
         entity("brg_merged", MERGED_ID, true);
@@ -56,7 +56,7 @@ class PasskeyUserCopyMergeContributorTest {
     }
 
     @Test
-    @DisplayName("한쪽만 패스키를 가지면 거부하지 않는다")
+    @DisplayName("One copy holding passkeys lets the merge go on")
     void oneCopyHoldingPasskeysLetsTheMergeGoOn() {
         entity("brg_kept", KEPT_ID, false);
         entity("brg_merged", MERGED_ID, true);
@@ -65,7 +65,7 @@ class PasskeyUserCopyMergeContributorTest {
     }
 
     @Test
-    @DisplayName("합친 사본의 패스키 엔티티는 같은 식별값으로 남는 사본의 이름을 받고, 남는 사본의 빈 엔티티는 지워진다")
+    @DisplayName("The merged copy's passkey entity takes the kept copy's name under the same handle, and the kept copy's empty entity is deleted")
     void theMergedCopysPasskeysTakeTheKeptCopysNameUnderTheSameHandle() {
         entity("brg_kept", KEPT_ID, false);
         entity("brg_merged", MERGED_ID, true);
@@ -81,7 +81,7 @@ class PasskeyUserCopyMergeContributorTest {
     }
 
     @Test
-    @DisplayName("합친 사본에 패스키 없는 빈 엔티티만 있으면 그것을 지우고 남는 사본은 그대로 둔다")
+    @DisplayName("An empty entity without passkeys of the merged copy is deleted and the kept copy stays as it is")
     void anEmptyEntityOfTheMergedCopyGoes() {
         entity("brg_kept", KEPT_ID, true);
         entity("brg_merged", MERGED_ID, false);

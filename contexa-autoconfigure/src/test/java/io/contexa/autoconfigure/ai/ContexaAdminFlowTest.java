@@ -36,10 +36,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * R-13 of docs/agent/운영모드-정상화-구현계획.md: the flow of Contexa's administrators is part of every configuration of
+ * The flow of Contexa's administrators is part of every configuration of
  * flows wherever they sign in apart from the application's users, the application's own included, and is declared once.
  */
-@DisplayName("Contexa 관리 흐름은 앱이 둔 흐름 설정에도 하나만 들어간다(R-13)")
+@DisplayName("Contexa's administrator flow joins a flow configuration the application declares, exactly once")
 class ContexaAdminFlowTest {
 
     private final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
@@ -50,7 +50,7 @@ class ContexaAdminFlowTest {
     }
 
     @Test
-    @DisplayName("FULL + HOST_OWNED: 앱 흐름 설정 뒤에 관리 흐름을 더하고 앱의 흐름과 전역 설정은 그대로 둔다")
+    @DisplayName("FULL + HOST_OWNED: the administrator flow is added after the application's flows, whose flows and global settings stay as they are")
     void theAdministratorsFlowJoinsTheApplicationsOwnConfiguration() throws Exception {
         start("FULL", "HOST_OWNED");
         PlatformConfig application = applicationConfiguration();
@@ -66,7 +66,7 @@ class ContexaAdminFlowTest {
     }
 
     @Test
-    @DisplayName("FULL + CONTEXA_OWNED: 관리자와 앱 사용자가 하나이므로 앱 흐름 설정에 아무것도 더하지 않는다")
+    @DisplayName("FULL + CONTEXA_OWNED: administrators and application users are one, so nothing is added to the application's flow configuration")
     void nothingJoinsWhereTheAdministratorsAndTheUsersAreOne() throws Exception {
         start("FULL", "CONTEXA_OWNED");
         PlatformConfig application = applicationConfiguration();
@@ -75,7 +75,7 @@ class ContexaAdminFlowTest {
     }
 
     @Test
-    @DisplayName("이미 관리 흐름을 가진 설정은 그대로 두어 관리 흐름이 둘이 되지 않는다")
+    @DisplayName("A configuration that already has the administrator flow is left as it is, so the flow is never there twice")
     void aConfigurationWithTheFlowKeepsItOnce() throws Exception {
         start("SANDBOX", "HOST_OWNED");
         IdentityDslRegistry<HttpSecurity> registry = new IdentityDslRegistry<>(context);
@@ -86,7 +86,7 @@ class ContexaAdminFlowTest {
     }
 
     @Test
-    @DisplayName("기본 흐름 설정은 지금처럼 관리 흐름을 하나 가지고, 후처리가 다시 더하지 않는다")
+    @DisplayName("The default flow configuration has the administrator flow once, as before, and the post-processor does not add it again")
     void theDefaultConfigurationHasTheFlowOnce() throws Exception {
         start("FULL", "HOST_OWNED");
         PlatformConfig defaults = new AiSecurityConfiguration(context.getEnvironment())
@@ -100,7 +100,7 @@ class ContexaAdminFlowTest {
 
     /** Spring orders a post-processor by the type its factory method declares, before the post-processor is made. */
     @Test
-    @DisplayName("후처리기는 먼저 등록되는 후처리기 묶음(PriorityOrdered)으로 선언되어 늦게 등록되어 놓치는 흐름 설정이 없다")
+    @DisplayName("The post-processor is declared among the first registered ones (PriorityOrdered), so no flow configuration is missed by a late registration")
     void thePostProcessorIsDeclaredWithTheFirstOnes() throws Exception {
         Class<?> declared = AiSecurityConfiguration.class.getMethod("contexaAdminFlowPostProcessor").getReturnType();
 

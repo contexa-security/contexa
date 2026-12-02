@@ -15,14 +15,16 @@
  */
 package io.contexa.contexacommon.security.subject;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A1-3 (AG-1d): one decision of who a request acts as, used by the bridge, the publisher and the canonical context. */
+/** One decision of who a request acts as, used by the bridge, the publisher and the canonical context. */
 class SubjectClassifierTest {
 
     @Test
+    @DisplayName("A console session is the console's, whatever else is stated")
     void q17_aConsoleSessionIsTheConsolesWhateverElseIsStated() {
         SubjectClassifier.Result result = SubjectClassifier.classify(SubjectClassifier.Facts.builder()
                 .consoleSession(true).actorType("HUMAN").build());
@@ -32,6 +34,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A person without agent facts is a human user")
     void aPersonWithoutAgentFactsIsAHumanUser() {
         SubjectClassifier.Result result = SubjectClassifier.classify(facts().build());
 
@@ -42,6 +45,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("An agent acting for a person is a delegated agent")
     void anAgentActingForAPersonIsADelegatedAgent() {
         SubjectClassifier.Result result = SubjectClassifier.classify(facts().delegated(true).agentId("agent-7").build());
 
@@ -52,6 +56,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("An agent acting on its own is an autonomous agent")
     void anAgentActingOnItsOwnIsAnAutonomousAgent() {
         SubjectClassifier.Result result = SubjectClassifier.classify(facts().delegated(false).agentId("agent-sp-1").build());
 
@@ -62,6 +67,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("An agent whose delegation is not stated is treated as acting on its own")
     void anAgentWhoseDelegationIsNotStatedIsTreatedAsActingOnItsOwn() {
         SubjectClassifier.Result result = SubjectClassifier.classify(facts().agentId("agent-sp-1").build());
 
@@ -69,6 +75,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A stated delegation without an agent ID is still a delegated agent")
     void aStatedDelegationWithoutAnAgentIdIsStillADelegatedAgent() {
         // A provider may state the delegation before it knows the agent; the request is not the person's own.
         SubjectClassifier.Result result = SubjectClassifier.classify(facts().delegated(true).build());
@@ -77,6 +84,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A stated delegation outranks a mode written before it")
     void aStatedDelegationOutranksAModeWrittenBeforeIt() {
         // The publisher writes DIRECT_USER before providers run; a delegation stated afterwards decides.
         SubjectClassifier.Result result = SubjectClassifier.classify(facts()
@@ -88,6 +96,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A declared mode decides when no delegation flag is stated")
     void aDeclaredModeDecidesWhenNoDelegationFlagIsStated() {
         assertThat(SubjectClassifier.classify(facts().declaredExecutionMode("DELEGATED_AGENT").build()).kind())
                 .isEqualTo(SubjectKind.DELEGATED_AGENT);
@@ -98,6 +107,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("Agent facts outrank a declared person")
     void agentFactsOutrankADeclaredPerson() {
         // An agent's activity is never recorded as the person's, whatever a host declared.
         SubjectClassifier.Result result = SubjectClassifier.classify(facts()
@@ -107,6 +117,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("Agent facts outrank a service principal type")
     void agentFactsOutrankAServicePrincipalType() {
         SubjectClassifier.Result result = SubjectClassifier.classify(facts()
                 .principalType("OAUTH2_CLIENT").delegated(false).agentId("agent-sp-1").build());
@@ -115,6 +126,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A service or workload principal without agent facts is a service client")
     void aServiceOrWorkloadPrincipalWithoutAgentFactsIsAServiceClient() {
         assertThat(SubjectClassifier.classify(facts().principalType("SERVICE_CLIENT").build()).kind())
                 .isEqualTo(SubjectKind.SERVICE_CLIENT);
@@ -127,6 +139,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("An imputed service client lineage is no delegation")
     void anImputedServiceClientLineageIsNoDelegation() {
         // The runtime marks a service client's lineage as imputed; its client id in the agent field names no agent.
         SubjectClassifier.Result result = SubjectClassifier.classify(facts()
@@ -139,6 +152,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("An actor type naming an agent is an agent")
     void anActorTypeNamingAnAgentIsAnAgent() {
         assertThat(SubjectClassifier.classify(facts().actorType("DELEGATED_AGENT").build()).kind())
                 .isEqualTo(SubjectKind.DELEGATED_AGENT);
@@ -147,6 +161,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A declared lineage is kept when it agrees with the kind")
     void aDeclaredLineageIsKeptWhenItAgreesWithTheKind() {
         assertThat(SubjectClassifier.classify(facts().delegated(true).declaredLineageState("VERIFIED").build())
                 .lineageState()).isEqualTo("VERIFIED");
@@ -155,6 +170,7 @@ class SubjectClassifierTest {
     }
 
     @Test
+    @DisplayName("A kind is found again from the recorded subject type and mode")
     void aKindIsFoundAgainFromTheRecordedSubjectTypeAndMode() {
         assertThat(SubjectKind.from("HUMAN_USER", "DIRECT_USER")).isEqualTo(SubjectKind.HUMAN_USER);
         assertThat(SubjectKind.from("AGENT_RUNTIME", "DELEGATED_AGENT")).isEqualTo(SubjectKind.DELEGATED_AGENT);

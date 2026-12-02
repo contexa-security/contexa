@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-/** Q-7: the calls that went on without a decision stay on record, whichever store was away. */
+/** The calls that went on without a decision stay on record, whichever store was away. */
 @ExtendWith(OutputCaptureExtension.class)
 class ContexaStoresTest {
 

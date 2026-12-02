@@ -53,19 +53,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * R-14 of docs/agent/운영모드-정상화-구현계획.md on a real application and a real PostgreSQL, a database of its own for each
+ * On a real application and a real PostgreSQL, a database of its own for each
  * test. With mode FULL Contexa's main chain takes every request the chains before it leave, and Spring Security runs no
- * chain after one that takes every request (F-2): an application chain that takes every request is refused at start, and
+ * chain after one that takes every request: an application chain that takes every request is refused at start, and
  * Spring Boot's failure analysis tells the refusal in Contexa's words, with the application's chain by name and what to
  * change. An application chain narrowed with {@code securityMatcher}, or none, starts in mode FULL; in mode SANDBOX the
  * application's chain stays its main one and starts.
  * <p>
  * The refusal comes from Spring Security while it builds its filter, after Contexa's database was reached: what the refused
- * start leaves in that database is measured and written out, not asserted (a limitation the plan records under M2-4).
+ * start leaves in that database is measured and written out, not asserted (a known limitation).
  */
 @ExtendWith(OutputCaptureExtension.class)
 @Timeout(300)
-@DisplayName("모드별 앱 보안 체인: FULL의 모든 요청 앱 체인은 Contexa 안내로 거부, 좁힌 체인·체인 없음·SANDBOX는 기동")
+@DisplayName("Application security chain by mode: an application chain that takes every request is refused in FULL with a Contexa notice; a narrowed chain, no chain and SANDBOX start")
 class ApplicationChainByModeIntegrationTest {
 
     /** The tables of Contexa's schema, as a start that is not refused installs them. */
@@ -103,7 +103,7 @@ class ApplicationChainByModeIntegrationTest {
     }
 
     @Test
-    @DisplayName("FULL + 모든 요청을 받는 앱 체인: 기동이 거부되고, 실패 분석은 앱 체인 이름을 넣은 Contexa 안내(좁히거나 SANDBOX)다")
+    @DisplayName("FULL + an application chain that takes every request: the start is refused, and the failure analysis is a Contexa notice that names the application chain (narrow it, or use SANDBOX)")
     void anApplicationChainForEveryRequestIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         Throwable failure = catchThrowable(() -> run(FullWithAChainForEveryRequest.class).close());
 
@@ -118,7 +118,7 @@ class ApplicationChainByModeIntegrationTest {
     }
 
     @Test
-    @DisplayName("FULL + 앱 체인 없음: 기동하고 Contexa 표가 설치된다")
+    @DisplayName("FULL + no application chain: it starts and Contexa's tables are installed")
     void withoutAChainOfItsOwnTheApplicationStarts() throws Exception {
         try (ConfigurableApplicationContext context = run(FullWithoutAChain.class)) {
             assertThat(context.isActive()).isTrue();
@@ -127,7 +127,7 @@ class ApplicationChainByModeIntegrationTest {
     }
 
     @Test
-    @DisplayName("FULL + securityMatcher로 좁힌 앱 체인: 기동하고, 그 경로는 앱 체인이 Contexa 주 체인보다 먼저 답한다")
+    @DisplayName("FULL + an application chain narrowed with securityMatcher: it starts, and on its paths the application chain answers before Contexa's main chain")
     void aChainNarrowedToItsPathsStarts() throws Exception {
         try (ConfigurableApplicationContext context = run(FullWithANarrowedChain.class)) {
             HttpResponse<String> answer = get(context, "/h/ping");
@@ -138,7 +138,7 @@ class ApplicationChainByModeIntegrationTest {
     }
 
     @Test
-    @DisplayName("SANDBOX + 모든 요청을 받는 앱 체인: 기동하고 앱 체인이 답한다")
+    @DisplayName("SANDBOX + an application chain that takes every request: it starts and the application chain answers")
     void inModeSandboxTheApplicationsChainStarts() throws Exception {
         try (ConfigurableApplicationContext context = run(SandboxWithAChainForEveryRequest.class,
                 "contexa.datasource.isolation.contexa-owned-application=true")) {

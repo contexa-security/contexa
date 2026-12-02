@@ -40,7 +40,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent OC-2: a request is judged with the company records of the person who answers for it. */
+/** A request is judged with the company records of the person who answers for it. */
 class CompanyRecordsContextProviderTest {
 
     private static final Instant AT = Instant.parse("2026-09-30T05:30:00Z");
@@ -72,6 +72,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("An assigned export within the limit needs no approval and states every looked up record")
     void anAssignedExportWithinTheLimitNeedsNoApprovalAndStatesEveryLookedUpRecord() {
         person(new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", "Alice")), null,
                 List.of(new Assignment(ALICE, "HX-310", "DESIGN", LocalDate.parse("2026-01-01"), null)), null, null,
@@ -111,6 +112,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("The closest approval is stated with its mismatches and what was delivered under it")
     void theClosestApprovalIsStatedWithItsMismatchesAndWhatWasDeliveredUnderIt() {
         Instant from = AT.minus(Duration.ofDays(1));
         person(new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, List.of(
@@ -150,6 +152,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("A ticket covers only the actions its purpose covers and a claimed ticket is checked")
     void aTicketCoversOnlyTheActionsItsPurposeCoversAndAClaimedTicketIsChecked() {
         person(new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, null, List.of(
                 new Ticket("TCK-1", ALICE, "CHANGE", "pm-11", "HX-310", "DESIGN_CHANGE", List.of("READ"), "OPEN",
@@ -195,6 +198,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("A ticket while on call exempts an export and a trip explains the network")
     void aTicketWhileOnCallExemptsAnExportAndATripExplainsTheNetwork() {
         person(new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, null, List.of(
                 new Ticket("TCK-9", ALICE, "INCIDENT", "pm-11", "HX-310", "INCIDENT_RECOVERY",
@@ -217,7 +221,7 @@ class CompanyRecordsContextProviderTest {
                 .isEqualTo(CompanyRecordsContextProvider.EXTERNAL_ZONE);
     }
 
-    /** F-8 (D-45): a trip to a company site is read on that site's company network, and the zone stays the company's. */
+    /** A trip to a company site is read on that site's company network, and the zone stays the company's. */
     @Test
     @DisplayName("Trips are read on a company network too: a trip holding that network is kept as a fact and the zone stays the company's")
     void aTripToACompanySiteIsReadOnTheCompanyNetwork() {
@@ -235,6 +239,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("The account manager of the named customer reads it without a ticket")
     void theAccountManagerOfTheNamedCustomerReadsItWithoutATicket() {
         person(new CompanyRecordSet(List.of(new Person(ALICE, "sal-03", null)), null,
                 List.of(new Assignment(ALICE, "C-0042", CompanyRecordSet.ACCOUNT_MANAGER, null, null)), null, null,
@@ -255,6 +260,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("An agents request is judged with the records of the person it acts for")
     void anAgentsRequestIsJudgedWithTheRecordsOfThePersonItActsFor() {
         person(new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null,
                 List.of(new Assignment(ALICE, "HX-310", "DESIGN", null, null)), null, null, null, null, null, null,
@@ -272,6 +278,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("Nothing is stated without a rule a known person or a scope and a kind not integrated is not looked up")
     void nothingIsStatedWithoutARuleAKnownPersonOrAScopeAndAKindNotIntegratedIsNotLookedUp() {
         assertThat(enrich(export("stranger", "HX-310", 10, OFFICE_IP)).getFrictionProfile()).isNull();
         person(new CompanyRecordSet(List.of(new Person(ALICE, null, null)), null, null, null, null, null, null, null,
@@ -297,6 +304,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("The tenants own rules come first and the persons records of both")
     void theTenantsOwnRulesComeFirstAndThePersonsRecordsOfBoth() {
         store.put("tenant-a", new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, null, null,
                 null, null, null, null, List.of(new Policy("TENANT_EXPORT", null, "APPROVAL", null,
@@ -317,6 +325,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("The store keeps the companys order replaces by key and forgets a deleted person")
     void theStoreKeepsTheCompanysOrderReplacesByKeyAndForgetsADeletedPerson() {
         InMemoryCompanyRecordStore records = new InMemoryCompanyRecordStore();
         records.put(null, new CompanyRecordSet(List.of(new Person(ALICE, "eng-k", null)), null, null, null,
@@ -337,6 +346,7 @@ class CompanyRecordsContextProviderTest {
     }
 
     @Test
+    @DisplayName("Problems name what cannot be kept")
     void problemsNameWhatCannotBeKept() {
         CompanyRecordSet set = new CompanyRecordSet(null, List.of("PERSON"), null, null,
                 List.of(new Ticket(null, ALICE, null, null, null, null, null, null, AT, AT.minusSeconds(1), null,

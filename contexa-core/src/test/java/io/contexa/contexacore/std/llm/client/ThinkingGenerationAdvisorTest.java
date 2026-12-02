@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Claude Haiku 5.5 answers with its thinking first (Spring AI makes it the first generation, with its signature), and
@@ -46,6 +47,7 @@ class ThinkingGenerationAdvisorTest {
     }
 
     @Test
+    @DisplayName("The entity is converted from the answer of a generation that also holds the thinking")
     void theEntityIsConvertedFromTheAnswerNotFromTheThinking() {
         ChatModel model = model(response(thinking("The user exports at night; check the approval."),
                 answer("{\"action\":\"ALLOW\"}", "end_turn")));
@@ -57,6 +59,7 @@ class ThinkingGenerationAdvisorTest {
     }
 
     @Test
+    @DisplayName("Thinking alone leaves one empty answer that keeps the thinking's finish reason")
     void thinkingAloneLeavesAnEmptyAnswerWithItsFinishReason() {
         ChatModel model = model(response(thinking("The user exports at night; check")));
 
@@ -69,6 +72,7 @@ class ThinkingGenerationAdvisorTest {
     }
 
     @Test
+    @DisplayName("Streamed content carries no thinking: text, signature and redacted chunks stay out")
     void streamedContentCarriesNoThinking() {
         ChatModel model = streamingModel(Flux.just(response(thinking("Checking the approval first.")),
                 response(answer("{\"action\":", null)), response(answer("\"ALLOW\"}", "end_turn"))));
@@ -80,6 +84,7 @@ class ThinkingGenerationAdvisorTest {
     }
 
     @Test
+    @DisplayName("The orchestrator converts an entity from the answer of a generation that also holds the thinking")
     void theOrchestratorConvertsAnEntityFromTheAnswer() {
         ChatModel model = model(response(thinking("Approval present."), answer("{\"action\":\"ALLOW\"}", "end_turn")));
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(selecting(model), null,

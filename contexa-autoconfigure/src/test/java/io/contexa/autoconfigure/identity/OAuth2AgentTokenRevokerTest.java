@@ -21,6 +21,7 @@ import io.contexa.contexaidentity.security.agent.OAuth2AgentTokenRevoker;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.DeviceAwareOAuth2AuthorizationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,7 +42,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent A5-3: a stopped agent's tokens are revoked on Contexa's authorization server, those it holds for the
+ * A stopped agent's tokens are revoked on Contexa's authorization server, those it holds for the
  * person and its own, with a refresh token or none (token exchange and client credentials issue none). The person's
  * tokens through another client stay, and a revoked or expired authorization is not counted again.
  */
@@ -78,6 +79,7 @@ class OAuth2AgentTokenRevokerTest {
     }
 
     @Test
+    @DisplayName("The tokens the agent's client holds for the person are revoked, and the person's own stay")
     void theTokensTheAgentsClientHoldsForThePersonAreRevokedAndThePersonsOwnStay() {
         Instant now = Instant.now();
         store.save(authorization("exchange", agentClient, "alice", AuthorizationGrantType.TOKEN_EXCHANGE, now, false));
@@ -100,6 +102,7 @@ class OAuth2AgentTokenRevokerTest {
     }
 
     @Test
+    @DisplayName("An agent's own client credentials tokens are revoked")
     void anAgentsOwnClientCredentialsTokensAreRevoked() {
         store.save(authorization("own-token", agentClient, "report-client", AuthorizationGrantType.CLIENT_CREDENTIALS,
                 Instant.now(), false));

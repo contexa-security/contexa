@@ -139,7 +139,7 @@ public class AuthorizationManagerMethodInterceptor
             return proceed(mi);
         }
         Authentication authentication = getAuthentication(currentRequest());
-        // Ownership design S-7: report once an application that signs users in after Contexa's request filters.
+        // Report once an application that signs users in after Contexa's request filters.
         SandboxIdentityNotice.reportAtProtectedMethod(currentRequest(), authentication);
         boolean granted = false;
         boolean publishEvent = true;
@@ -148,10 +148,10 @@ public class AuthorizationManagerMethodInterceptor
         String executionFailure = null;
         String checkFailure = null;
         Protectable protectable = resolveProtectable(mi);
-        // Q-17: where a console session lifts a restriction no decision stands in its way.
+        // Where a console session lifts a restriction no decision stands in its way.
         boolean llmAnalysisAllowed = isLlmAnalysisAllowed() && !ConsoleSession.onReleasePath(currentRequest());
         boolean rapidReentryAllowed = true;
-        // Console design 7.5: how this call is settled here without an analysis of its own, counted once at the end.
+        // How this call is settled here without an analysis of its own, counted once at the end.
         String settledHere = null;
         if (llmAnalysisAllowed && coverageCounter != null) {
             coverageCounter.protectedCall();
@@ -189,7 +189,7 @@ public class AuthorizationManagerMethodInterceptor
                     throw unfinished;
                 }
                 // A store that did not answer says nothing about the user: the method policies stay unknown, and the call
-                // goes on as the operating mode specifies (Q-7) unless its resource is sensitive.
+                // goes on as the operating mode specifies unless its resource is sensitive.
                 checkFailure = unfinished.getClass().getSimpleName();
             }
             checkDelegatorAuthority(mi, authentication);
@@ -214,14 +214,14 @@ public class AuthorizationManagerMethodInterceptor
                         throw toZeroTrustAccessDeniedException(restriction, buildResourceId(mi, protectable));
                     }
                 } else if (gate.passed()) {
-                    // RL-12: one of the few reads of a resource the host declared non-sensitive that pass while the
+                    // One of the few reads of a resource the host declared non-sensitive that pass while the
                     // first is decided. The first publishes its event, which is the analysis that decides; the others
                     // are recorded by the gate and publish nothing, so one question is asked once.
                     publishEvent = gate.publishesEvent();
                     // A call whose event is published is decided by its analysis; one that only passes, by the gate.
                     settledHere = publishEvent ? null : gate.coverage();
                 } else if (gate.decideInPlace()) {
-                    // A1-5: an agent request with no decision on record is not let through; it is decided here as a
+                    // An agent request with no decision on record is not let through; it is decided here as a
                     // synchronous method's request is. One already being analysed for the same session waits.
                     if (rapidReentryAllowed) {
                         decideInPlace = true;
@@ -306,7 +306,7 @@ public class AuthorizationManagerMethodInterceptor
                 // The method ran and threw: authorization let it run, so this is a business failure, not a denial.
                 executionFailure = e.getClass().getSimpleName();
             } else {
-                // No check said no: a failure of the check is no refusal, and it is not recorded as one (PR-55).
+                // No check said no: a failure of the check is no refusal, and it is not recorded as one.
                 granted = false;
                 denialReason = e.getMessage();
                 checkFailure = e.getClass().getSimpleName();
@@ -398,7 +398,7 @@ public class AuthorizationManagerMethodInterceptor
     }
 
     /**
-     * Q-10: a scheduled or asynchronous call on a thread that holds neither a user nor a request is no one's request, so
+     * A scheduled or asynchronous call on a thread that holds neither a user nor a request is no one's request, so
      * there is nothing to decide. A request with no user, and an anonymous visitor's context, which names a known nobody,
      * go to {@link #getAuthentication()}; a user carried into the thread is decided as in a request.
      */
@@ -425,7 +425,7 @@ public class AuthorizationManagerMethodInterceptor
      * DISABLED) leaves the call as the application made it: it goes on as a signed-in user's call does there, and the
      * method policies decide on what the context holds, a visitor or nobody.
      * <p>
-     * R-10: the user is the one Contexa decides for ({@link ContexaIdentity}): the application's signed-in user, else the
+     * The user is the one Contexa decides for ({@link ContexaIdentity}): the application's signed-in user, else the
      * user the bridge resolved for Contexa alone, resolved here when the application made it known after Contexa's
      * request filters. The application's security context is read, never written.
      */
@@ -587,7 +587,7 @@ public class AuthorizationManagerMethodInterceptor
     }
 
     /**
-     * R-10: resolves, at the decision, the user of a request the application made known after Contexa's request filters
+     * Resolves, at the decision, the user of a request the application made known after Contexa's request filters
      * (the bridge's resolution of the request); none set leaves the request as those filters left it.
      */
     public void setIdentityResolution(Consumer<HttpServletRequest> identityResolution) {
@@ -624,13 +624,13 @@ public class AuthorizationManagerMethodInterceptor
         this.protectableLlmSuppressionWriter = protectableLlmSuppressionWriter;
     }
 
-    /** A1-8: checks a delegated agent's call against the authority of the person it acts for. */
+    /** Checks a delegated agent's call against the authority of the person it acts for. */
     public void setDelegatorAuthority(DelegatorAuthority delegatorAuthority) {
         this.delegatorAuthority = delegatorAuthority;
     }
 
     /**
-     * A1-8: a delegated agent's call the method policies grant is evaluated again as the person the agent acts for and
+     * A delegated agent's call the method policies grant is evaluated again as the person the agent acts for and
      * refused, before any Contexa decision, when that person could not make it (in SHADOW mode it is only recorded).
      */
     private void checkDelegatorAuthority(MethodInvocation mi, Authentication authentication) {
@@ -674,12 +674,12 @@ public class AuthorizationManagerMethodInterceptor
         this.authorizationDenialRecorder = authorizationDenialRecorder;
     }
 
-    /** The stores a decision needs, and the record of the calls that went on without one (Q-7). */
+    /** The stores a decision needs, and the record of the calls that went on without one. */
     public void setContexaStores(ContexaStores contexaStores) {
         this.contexaStores = contexaStores;
     }
 
-    /** Console design 7.5: counts the protected calls and those settled here without an analysis; null counts none. */
+    /** Counts the protected calls and those settled here without an analysis; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }

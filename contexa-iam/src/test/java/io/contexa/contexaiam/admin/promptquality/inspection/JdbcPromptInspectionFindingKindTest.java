@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * W3-20 (storage design A): the findings are stored as kinds - a kind is the inspector version, check, outcome, block,
+ * The findings are stored as kinds - a kind is the inspector version, check, outcome, block,
  * entry and reason - shared by the packages that show them, with the lines of each kind on the result row; the
  * findings table is no longer written; a package keeps the results of its latest and previous inspector versions.
  */

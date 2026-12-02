@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The signs that an allowed decision may be a miss (quality plan 3.6), defined once over the columns of the decision
+ * The signs that an allowed decision may be a miss, defined once over the columns of the decision
  * record ({@link DecisionConsoleColumns}), so that the sealing of allowed decisions and the review sample choose by
  * the same rule: the sealing reads them from the columns it computes for the decision, the review sample from the same
  * columns as the decision row keeps them ({@link #sqlCondition}, {@link #sqlCount}).

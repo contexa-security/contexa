@@ -85,7 +85,7 @@ public class UserManagementServiceImpl implements UserManagementService {
     private final LastAdministratorGuard lastAdministratorGuard;
     private AgentSponsorship agentSponsorship;
 
-    /** IAM-D57: an account that sponsors agents in service is not deleted; null where agents are not registered. */
+    /** An account that sponsors agents in service is not deleted; null where agents are not registered. */
     public void setAgentSponsorship(AgentSponsorship agentSponsorship) {
         this.agentSponsorship = agentSponsorship;
     }
@@ -255,7 +255,7 @@ public class UserManagementServiceImpl implements UserManagementService {
             }
             users.setPassword(passwordEncoder.encode(userDto.getPassword()));
             users.setPasswordChangedAt(LocalDateTime.now());
-            // K76: a password the administrator set is a new one, as the person's own change makes it
+            // A password the administrator set is a new one, as the person's own change makes it
             users.setCredentialsExpired(false);
         }
 
@@ -286,7 +286,7 @@ public class UserManagementServiceImpl implements UserManagementService {
 
         userRepository.save(users);
 
-        // The listeners run after the commit, so a change that rolls back reaches no session (Q-14).
+        // The listeners run after the commit, so a change that rolls back reaches no session.
         if (passwordChanged) {
             eventPublisher.publishEvent(new UserPasswordChangedEvent(users.getUsername()));
         }
@@ -410,7 +410,7 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     private UserListDto toUserListDto(Users user) {
         UserListDto dto = modelMapper.map(user, UserListDto.class);
-        // PR-27: a copy of an application's user is named by a hash; the application's name for the user is what reads.
+        // A copy of an application's user is named by a hash; the application's name for the user is what reads.
         if (user.isBridgeManaged() && StringUtils.hasText(user.getExternalSubjectId())) {
             dto.setUsername(user.getExternalSubjectId());
         }
@@ -465,7 +465,7 @@ public class UserManagementServiceImpl implements UserManagementService {
     /**
      * The key the engine keeps the deleted account's state under, which {@link UserAccountDeletedEvent} names. A copy of
      * an application's user is named by a hash of its bridge key, while the engine keeps the person's state under the
-     * application's user id, the copy's external subject id (docs/agent/bridge-v2-B5-2-B5-3-설계안.md R-4). Any other
+     * application's user id, the copy's external subject id. Any other
      * account is the key itself.
      */
     private static String engineStateKey(Users user) {

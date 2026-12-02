@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What the IAM prompt templates draw alike from a version (plan 3.11): the system prompt of a JSON answer (the
+ * What the IAM prompt templates draw alike from a version: the system prompt of a JSON answer (the
  * judgment parts, then the output and format parts inside the output tags, then the host's metadata) and the list of
  * items a policy may use, its labels from the version.
  */

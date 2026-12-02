@@ -49,7 +49,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * The measurements the quality gate reads (plan 3.4), from the store of the measurements: the latest case set
+ * The measurements the quality gate reads, from the store of the measurements: the latest case set
  * published in the scope, and for the candidate and the version in use the measurements finished on it.
  *
  * <ul>
@@ -58,7 +58,7 @@ import java.util.function.Supplier;
  * (the same case set version, model setting and runs) when there are such.</li>
  * <li>The width inside which two versions count as the same is the difference of the newest two measurements of one
  * version taken the same way whose answers are their own, of the version in use first, else of the candidate: one
- * taken anew (quality P32), or one that found no kept answer to use again. A measurement that used answers kept from
+ * taken anew, or one that found no kept answer to use again. A measurement that used answers kept from
  * another shows no noise and is not read for it. Without such a pair the width is not known.</li>
  * <li>A Contexa version measured before the release, as the product ships it, is measured here when its content, the
  * case set version and the settings are the same as here.</li>
@@ -267,7 +267,7 @@ public class MeasuredQualityGateSource implements QualityGateSource {
     }
 
     /**
-     * Quality plan 3.4 and the approved confirmation: what it names beside the verdict, from the reads the verdict
+     * What it names beside the verdict, from the reads the verdict
      * rests on: the version of the case set the measurements are taken on, the models of the measurements compared
      * (else of the server now), the models of a stale measurement and of the server now, the measurement of the
      * version in use that waits or runs (else of the candidate), and the names of the cases asked for. The verdict
@@ -334,7 +334,7 @@ public class MeasuredQualityGateSource implements QualityGateSource {
     }
 
     /**
-     * The name of a case as the screens give it (quality plan 3.2): what the request asked, its method and path, and
+     * The name of a case as the screens give it: what the request asked, its method and path, and
      * the key; the key alone when the input names no request.
      */
     public static String caseName(QualityCase item) {
@@ -374,7 +374,7 @@ public class MeasuredQualityGateSource implements QualityGateSource {
     }
 
     /**
-     * The noise (quality P32): the difference of the newest two fresh measurements of one version taken as the compared
+     * The noise: the difference of the newest two fresh measurements of one version taken as the compared
      * ones were, whose answers are their own; of the version in use first, else of the candidate. Two such measurements
      * share no answer. Unknown without such a pair.
      */
@@ -394,7 +394,7 @@ public class MeasuredQualityGateSource implements QualityGateSource {
 
     /**
      * Whether every answer of the measurement is its own: it was taken anew, or it used no answer kept from another
-     * measurement again. The scheduled comparison reads its noise by the same rule (plan 3.6).
+     * measurement again. The scheduled comparison reads its noise by the same rule.
      */
     static boolean ownAnswers(JdbcTemplate jdbc, PromptQualityMeasurements.Measure measure) {
         if (measure.anew()) {

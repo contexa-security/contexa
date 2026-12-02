@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The quality report (quality plan 3.7): the measurements of the versions, the case set versions they ran on, the
+ * The quality report: the measurements of the versions, the case set versions they ran on, the
  * operation metrics, the overturned decisions and the changes and approvals of a scope over a period, in one bundle.
  * It is what the bundle's machine-readable file holds, field by field; the readable files are drawn from it.
  *
@@ -65,12 +65,12 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
                          @Nullable ModelSetting modelSetting, boolean measurable, boolean operationsReadable) {
     }
 
-    /** The quality gate as the installation applies it (plan 3.4). */
+    /** The quality gate as the installation applies it. */
     public record Gate(String mode, double modelLessLimit, double significance, int minimumStopRoots,
                        int minimumAllowRoots) {
     }
 
-    /** The server settings that change an answer (plan 3.3) and their hash, the fingerprint of the measurements. */
+    /** The server settings that change an answer and their hash, the fingerprint of the measurements. */
     public record ModelSetting(String settingsHash, Map<String, String> settings) {
     }
 
@@ -119,7 +119,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
     }
 
     /**
-     * Whether the cases are enough to tell two versions apart (plan 3.2): the distinct roots of the cases that must be
+     * Whether the cases are enough to tell two versions apart: the distinct roots of the cases that must be
      * stopped and of those that must be allowed, against the numbers the gate needs. Below them a comparison is
      * undecidable, whatever its rates say.
      */
@@ -127,7 +127,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
                               boolean enough) {
     }
 
-    /** One condition of the gate (plan 3.4): its result, the numbers it rests on and the cases it names. */
+    /** One condition of the gate: its result, the numbers it rests on and the cases it names. */
     public record Finding(String condition, String status, Map<String, Number> figures, List<String> caseKeys) {
     }
 
@@ -147,7 +147,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
     }
 
     /**
-     * The paired comparison of one rate (plan 3.3): better, the same, worse or undecidable, with the numbers behind it.
+     * The paired comparison of one rate: better, the same, worse or undecidable, with the numbers behind it.
      * A value that could not be taken is null.
      */
     public record MetricComparison(String metric, String verdict, @Nullable Double inUseValue,
@@ -181,7 +181,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
     }
 
     /**
-     * The cases kept in the scope now, counted by where they came from (plan 3.2, 3.6).
+     * The cases kept in the scope now, counted by where they came from.
      *
      * @param kept           the cases kept in the scope
      * @param operation      those promoted from a decision of the operation
@@ -236,7 +236,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
     }
 
     /**
-     * The operation metrics of one version over the period (plan 3.6): the share of decisions that stopped the
+     * The operation metrics of one version over the period: the share of decisions that stopped the
      * request, of challenges passed, of blocks released, of reviewed decisions found valid, of decisions asked again
      * and of decisions set without the model, each with its 95% interval over the decisions.
      */
@@ -244,13 +244,13 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
                                    @Nullable String lastHour, long decisions, Map<String, PromptQualityStatus.Rate> rates) {
     }
 
-    /** A measurement of the version in use taken again and compared with the one before it (plan 3.6). */
+    /** A measurement of the version in use taken again and compared with the one before it. */
     public record Remeasure(long measureId, @Nullable Long comparedMeasureId, String verdict,
                             @Nullable String startReason, String comparedAt, Map<String, Object> detail) {
     }
 
     /**
-     * The causes of wrong answers (plan 3.5), counted by cause.
+     * The causes of wrong answers, counted by cause.
      *
      * @param missing       why there are none: {@code NO_CAUSES} (this application does not classify),
      *                      {@code NO_MEASUREMENT}; null when there are
@@ -303,7 +303,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
     // ----- 5. the changes and approvals -----
 
     /**
-     * What was done to the versions, the cases and the sets in the period (plan 3.4, 3.9): the audit log, the
+     * What was done to the versions, the cases and the sets in the period: the audit log, the
      * transitions of the release workflow with their gate state, and the rollbacks executed.
      *
      * @param auditByAction how many audit records of each action
@@ -333,7 +333,7 @@ public record QualityReport(String format, Header header, Accuracy accuracy, Cas
     // ----- 6. the masking -----
 
     /**
-     * How the report was masked (plan 3.2).
+     * How the report was masked.
      *
      * @param rules          the rules applied
      * @param subjects       the distinct people named by a pseudonym

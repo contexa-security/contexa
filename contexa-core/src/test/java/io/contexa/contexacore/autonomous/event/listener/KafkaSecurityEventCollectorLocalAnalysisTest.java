@@ -31,8 +31,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
-/** Q-26 (PR-79): an event Kafka did not take reaches the listeners of this node as a consumed event does. */
+/** An event Kafka did not take reaches the listeners of this node as a consumed event does. */
 class KafkaSecurityEventCollectorLocalAnalysisTest {
 
     @SuppressWarnings("unchecked")
@@ -47,6 +48,7 @@ class KafkaSecurityEventCollectorLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("It reaches the listeners with the facts a consumed event has")
     void itReachesTheListenersWithTheFactsAConsumedEventHas() {
         collector.registerListener(new SecurityEventListener() {
             @Override
@@ -75,6 +77,7 @@ class KafkaSecurityEventCollectorLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("A listener that fails is told to the caller")
     void aListenerThatFailsIsToldToTheCaller() {
         collector.registerListener(new SecurityEventListener() {
             @Override

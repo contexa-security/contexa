@@ -21,10 +21,12 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.mock.env.MockEnvironment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 class OpenAiChatModelOptionsAutoConfigurationTest {
 
     @Test
+    @DisplayName("gpt-5-nano uses the completion token limit and the default sampling options without user configuration")
     void gpt5NanoUsesCompletionTokenAndDefaultSamplingOptionsWithoutUserConfiguration() {
         MockEnvironment environment = new MockEnvironment()
                 .withProperty("spring.ai.openai.chat.options.model", "gpt-5-nano");

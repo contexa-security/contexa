@@ -44,7 +44,7 @@ import java.time.Duration;
  * deployments keep working without any functional difference because the lock always succeeds; when multiple JVMs are
  * added the same scheduler no longer fires in parallel.
  * <p>
- * The locks are Contexa's alone (R-9 of docs/agent/운영모드-정상화-구현계획.md). Contexa does not turn ShedLock on for the
+ * The locks are Contexa's alone. Contexa does not turn ShedLock on for the
  * application ({@code @EnableSchedulerLock}): a processor applies the annotation to Contexa's classes only
  * ({@link ContexaSchedulerLockAnnotationBeanPostProcessor}). Contexa's lock provider is always made, an application that
  * has a lock provider of its own included, and it is held ({@link HeldBean}) under its name, so that the application's

@@ -10,6 +10,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import io.contexa.contexacore.verification.inspection.UnknownDeclaredCheck;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -25,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The unknown check of the prompt inspector: the facts the engine could not establish are named in the UNKNOWN block
  * with their kind, a fact named unknown is not drawn with a value, and an entry without a value is drawn as its missing
- * notation says (N-INS-2).
+ * notation says.
  */
 class PromptInspectionUnknownTest {
 
@@ -33,6 +34,7 @@ class PromptInspectionUnknownTest {
             new PromptInspector(List.of(new UnknownDeclaredCheck()), InspectionGolden.JSON);
 
     @Test
+    @DisplayName("Every golden render names its unknown facts as the dictionary rules")
     void everyGoldenRenderNamesItsUnknownFactsAsTheDictionaryRules() {
         int matched = 0;
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
@@ -44,6 +46,7 @@ class PromptInspectionUnknownTest {
     }
 
     @Test
+    @DisplayName("A sealed unknown fact missing from the unknown line is pointed at")
     void aSealedUnknownFactMissingFromTheUnknownLineIsPointedAt() {
         InspectionGolden.Render render = withSealedUnknown(false);
         String name = sealedUnknown(render, false);
@@ -61,6 +64,7 @@ class PromptInspectionUnknownTest {
     }
 
     @Test
+    @DisplayName("An unavailable fact named as not integrated is pointed at with its kind and reason")
     void anUnavailableFactNamedAsNotIntegratedIsPointedAtWithItsKindAndReason() {
         InspectionGolden.Render render = withSealedUnknown(true);
         String name = sealedUnknown(render, true);
@@ -79,10 +83,11 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * R1b-3: the UNKNOWN line writes only the kinds of {@link io.contexa.contexacore.autonomous.context.prompt.PromptUnknownKind}
-     * (dictionary 1.4: a fact that does not apply is not written), so a line naming another kind is pointed at.
+     * The UNKNOWN line writes only the kinds of {@link io.contexa.contexacore.autonomous.context.prompt.PromptUnknownKind}
+     * (a fact that does not apply is not written), so a line naming another kind is pointed at.
      */
     @Test
+    @DisplayName("A kind the render does not write is pointed at")
     void aKindTheRenderDoesNotWriteIsPointedAt() {
         InspectionGolden.Render render = withSealedUnknown(false);
         String unknown = lineStarting(render.userPrompt(), "Unknown: ");
@@ -94,20 +99,21 @@ class PromptInspectionUnknownTest {
         assertThat(finding.outcome()).isEqualTo(PromptInspectionOutcome.MISMATCH);
         assertThat(finding.block()).isEqualTo("UNKNOWN");
         assertThat(finding.reason()).contains("kind");
-        // N-INS-2: a fact that does not apply is not written (dictionary 1.4); the delegation's line is left out by its
+        // A fact that does not apply is not written; the delegation's line is left out by its
         // notation, so its name on the UNKNOWN line is pointed at as well.
         assertThat(check.findings()).hasSize(2).anySatisfy(found -> {
             assertThat(found.outcome()).isEqualTo(PromptInspectionOutcome.MISMATCH);
             assertThat(found.block()).isEqualTo("DECISION FACTS");
             assertThat(found.entry()).isEqualTo("Delegation");
-            // N-INS-3: the name is read under the word in its kind's place, not under the kind before it.
+            // The name is read under the word in its kind's place, not under the kind before it.
             assertThat(found.actual()).isEqualTo("not-applicable");
             assertThat(found.reason()).contains("leaves the line out");
         });
     }
 
-    /** R1b-3: the line states a sealed reason the way the render writes it, without the spaces around it. */
+    /** The line states a sealed reason the way the render writes it, without the spaces around it. */
     @Test
+    @DisplayName("A sealed reason is compared as the render writes it")
     void aSealedReasonIsComparedAsTheRenderWritesIt() {
         InspectionGolden.Render render = withSealedUnknown(true);
         String name = sealedUnknown(render, true);
@@ -126,10 +132,11 @@ class PromptInspectionUnknownTest {
     }
 
     @Test
+    @DisplayName("A fact named unknown but drawn with a value is pointed at on the drawn line")
     void aFactNamedUnknownButDrawnWithAValueIsPointedAtOnTheDrawnLine() {
         InspectionGolden.Render render = withSealedUnknown(false);
         String name = sealedUnknown(render, false);
-        // The header names the time zone when a fact of the block is on the event clock (W3-13); v1.0 titles the
+        // The header names the time zone when a fact of the block is on the event clock; v1.0 titles the
         // block RECORDS AND COMPARISONS.
         String header = lineStarting(render.userPrompt(), "=== " + PromptBlock.DECISION_FACTS.v21Title());
         String broken = render.userPrompt().replace(header + "\n", header + "\n" + name + ": made up\n");
@@ -142,6 +149,7 @@ class PromptInspectionUnknownTest {
     }
 
     @Test
+    @DisplayName("An entry the dictionary always draws with neither a line nor an unknown name is pointed at")
     void anEntryTheDictionaryAlwaysDrawsWithNeitherALineNorAnUnknownNameIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Time: "));
         String time = lineStarting(render.userPrompt(), "Time: ");
@@ -154,6 +162,7 @@ class PromptInspectionUnknownTest {
     }
 
     @Test
+    @DisplayName("Without sealed decision facts only the sealed unknowns cannot be told")
     void withoutSealedDecisionFactsOnlyTheSealedUnknownsCannotBeTold() {
         InspectionGolden.Render render = withSealedUnknown(false);
 
@@ -165,10 +174,11 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * N-INS-2: an entry with a missing text draws a line, its value or that text; an UNKNOWN name in its place, or no
+     * An entry with a missing text draws a line, its value or that text; an UNKNOWN name in its place, or no
      * line at all, is not its notation.
      */
     @Test
+    @DisplayName("An entry with a missing text named unknown in place of its line is pointed at")
     void anEntryWithAMissingTextNamedUnknownInPlaceOfItsLineIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text,
                 "ChallengeVerified: ") && InspectionGolden.hasLine(text, "Unknown: "));
@@ -193,8 +203,9 @@ class PromptInspectionUnknownTest {
         assertThat(left.reason()).contains("has no line");
     }
 
-    /** N-INS-2: an entry whose line the dictionary leaves out without a value is not named on the UNKNOWN line. */
+    /** An entry whose line the dictionary leaves out without a value is not named on the UNKNOWN line. */
     @Test
+    @DisplayName("An entry whose line is left out named on the unknown line is pointed at")
     void anEntryWhoseLineIsLeftOutNamedOnTheUnknownLineIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> !InspectionGolden.hasLine(text,
                 "RecentMfaElsewhere: ") && InspectionGolden.hasLine(text, "Unknown: "));
@@ -213,11 +224,12 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * N-INS-2 (dictionary 1.4): the render's caller names the past records unknown now when the sealed search did not
+     * The render's caller names the past records unknown now when the sealed search did not
      * retrieve them; past records a search found none of draw no line, PastRecordsState says why, and an UNKNOWN name
      * of them is pointed at.
      */
     @Test
+    @DisplayName("Past records are named unknown only when the sealed search did not retrieve them")
     void pastRecordsAreNamedUnknownOnlyWhenTheSealedSearchDidNotRetrieveThem() {
         InspectionGolden.Render timedOut = InspectionGolden.renderWithTimedOutSearch(InspectionGolden.renders().get(0));
         assertThat(lineStarting(timedOut.userPrompt(), "Unknown: ")).contains("PastRecord (not retrieved, TIMEOUT)");
@@ -247,10 +259,11 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * N-INS-4: the past records the render names unknown now for a search the sealed state says did not finish are
+     * The past records the render names unknown now for a search the sealed state says did not finish are
      * named with the kind and the reason it writes from that state; another reason is pointed at.
      */
     @Test
+    @DisplayName("The past records reason on the unknown line is the sealed search state")
     void thePastRecordsReasonOnTheUnknownLineIsTheSealedSearchState() {
         InspectionGolden.Render timedOut = InspectionGolden.renderWithTimedOutSearch(InspectionGolden.renders().get(0));
         String unknown = lineStarting(timedOut.userPrompt(), "Unknown: ");
@@ -267,8 +280,9 @@ class PromptInspectionUnknownTest {
         assertThat(finding.sourceRef()).isEqualTo("executionMetadata.promptRagState");
     }
 
-    /** N-INS-2: an entry left out with its block when it has no value is not named on the UNKNOWN line either. */
+    /** An entry left out with its block when it has no value is not named on the UNKNOWN line either. */
     @Test
+    @DisplayName("An entry left out with its block named on the unknown line is pointed at")
     void anEntryLeftOutWithItsBlockNamedOnTheUnknownLineIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> !InspectionGolden.hasLine(text,
                 "FirstPassVerdict: ") && InspectionGolden.hasLine(text, "Unknown: "));
@@ -288,12 +302,13 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * N-INS-2 (R1b): the render names the entries with a missing text unknown when the context has no source for them
-     * (P3 review 169): the challenge without a session, the session's requests without its decision history and the
-     * target the request does not name; it draws no line of them then. (The repeat goes without the decision facts,
-     * which the prompt sections compute whenever there is a context, W2-5: only a render without any context names it.)
+     * The render names the entries with a missing text unknown when the context has no source for them: the challenge
+     * without a session, the session's requests without its decision history and the target the request does not
+     * name; it draws no line of them then. (The repeat goes without the decision facts, which the prompt sections
+     * compute whenever there is a context: only a render without any context names it.)
      */
     @Test
+    @DisplayName("The render names the entries without a source unknown in place of their missing text")
     void theRenderNamesTheEntriesWithoutASourceUnknownInPlaceOfTheirMissingText() {
         withoutSource().forEach((name, change) -> {
             InspectionGolden.Render lacking = InspectionGolden.renderWith(baseWithLines(name), change);
@@ -303,26 +318,30 @@ class PromptInspectionUnknownTest {
     }
 
     @Test
+    @DisplayName("The challenge is named unknown only when the sealed context has no session")
     void theChallengeIsNamedUnknownOnlyWhenTheSealedContextHasNoSession() {
         namedUnknownOnlyForWantOfItsSource("ChallengeVerified");
     }
 
     @Test
+    @DisplayName("The sessions requests are named unknown only when the sealed context has no decision history")
     void theSessionsRequestsAreNamedUnknownOnlyWhenTheSealedContextHasNoDecisionHistory() {
         namedUnknownOnlyForWantOfItsSource("RequestsInSession");
     }
 
     @Test
+    @DisplayName("The target is named unknown only when the sealed resource names none")
     void theTargetIsNamedUnknownOnlyWhenTheSealedResourceNamesNone() {
         namedUnknownOnlyForWantOfItsSource("Target");
     }
 
     /**
-     * N-INS-2 (R1b): the repeat named unknown in place of its line is allowed when the sealed context has no decision
-     * facts and pointed at when it has them. The prompt sections compute the facts whenever there is a context (W2-5),
+     * The repeat named unknown in place of its line is allowed when the sealed context has no decision
+     * facts and pointed at when it has them. The prompt sections compute the facts whenever there is a context,
      * so the sealed context here is the render's own with its facts taken out.
      */
     @Test
+    @DisplayName("The repeat is named unknown only when the sealed context has no decision facts")
     void theRepeatIsNamedUnknownOnlyWhenTheSealedContextHasNoDecisionFacts() {
         InspectionGolden.Render base = baseWithLines("RepeatInSession");
         String line = lineStarting(base.userPrompt(), "RepeatInSession: ");
@@ -347,10 +366,11 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * N-INS-2: without a sealed context that reads, whether the render named an entry with a missing text unknown for
+     * Without a sealed context that reads, whether the render named an entry with a missing text unknown for
      * want of a source cannot be told; it is said so, not pointed at.
      */
     @Test
+    @DisplayName("An entry named unknown for want of a source cannot be told without a sealed context")
     void anEntryNamedUnknownForWantOfASourceCannotBeToldWithoutASealedContext() {
         InspectionGolden.Render base = baseWithLines("ChallengeVerified");
         String line = lineStarting(base.userPrompt(), "ChallengeVerified: ");
@@ -369,7 +389,7 @@ class PromptInspectionUnknownTest {
     }
 
     /**
-     * N-INS-2 (R1b): the shared rule names the entry without a source on the context the render used, and the unknown
+     * The shared rule names the entry without a source on the context the render used, and the unknown
      * check allows the UNKNOWN name then; with the source sealed, the same name in place of the line is pointed at.
      */
     private static void namedUnknownOnlyForWantOfItsSource(String name) {
@@ -453,7 +473,7 @@ class PromptInspectionUnknownTest {
 
     /** The UNKNOWN line without one name (with its ID and reason, when given), keeping the separators right. */
     private static String withoutName(String line, String name) {
-        // N-UID-1: a name stands after the ID the line gives it; the ID goes with the name.
+        // A name stands after the ID the line gives it; the ID goes with the name.
         Matcher withId = Pattern.compile("\\[U[0-9]+] " + Pattern.quote(name)).matcher(line);
         String named = withId.find() ? withId.group() : name;
         String result = line.replace(", " + named + ",", ",")

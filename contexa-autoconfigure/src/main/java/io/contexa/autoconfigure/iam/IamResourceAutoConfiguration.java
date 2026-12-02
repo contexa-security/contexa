@@ -82,7 +82,7 @@ public class IamResourceAutoConfiguration {
     }
 
     /**
-     * K119: the condition templates' administration API at /contexa/admin/api/conditions (their classification, their
+     * The condition templates' administration API at /contexa/admin/api/conditions (their classification, their
      * compatibility with a resource and their generation by the condition template prompt), for administrators. It is
      * registered beside the services it calls, as every console controller is: the starter runs no component scan.
      */
@@ -98,7 +98,7 @@ public class IamResourceAutoConfiguration {
         ConditionClassificationController controller = new ConditionClassificationController(
                 conditionTemplateRepository, managedResourceRepository, contexaConditionCompatibilityService,
                 contexaAutoConditionTemplateService);
-        // K130: a classification and a generation of the condition templates are audited
+        // A classification and a generation of the condition templates are audited
         centralAuditFacade.ifAvailable(controller::setCentralAuditFacade);
         return controller;
     }

@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.bundle;
 
 /**
- * The shadow release of a scope as a shadow run reads it (plan 3.4, 3.9): the release it draws apart from the
+ * The shadow release of a scope as a shadow run reads it: the release it draws apart from the
  * decision, and the sample share and daily limit its registry row sets ({@code shadow_sample_percent},
  * {@code shadow_daily_limit}). A value the row leaves empty is null, and the configured value runs in its place.
  *

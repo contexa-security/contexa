@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The quality gate as the release gate applies it (plan 3.4, 5 step 5): the measurements from the source, the verdict
+ * The quality gate as the release gate applies it: the measurements from the source, the verdict
  * of {@link QualityGateEvaluator} with the thresholds of the installation, and the mode it is applied in.
  *
  * <ul>
@@ -44,7 +44,7 @@ public final class QualityGatePolicy {
     /**
      * @param source   where the measurements are read; none when null
      * @param mode     warning or blocking; the warning mode when null
-     * @param settings the thresholds; the defaults of the plan when null
+     * @param settings the thresholds; the defaults when null
      */
     public QualityGatePolicy(QualityGateSource source, QualityGateMode mode, QualityGateSettings settings) {
         this.source = source != null ? source : QualityGateSource.none();
@@ -52,7 +52,7 @@ public final class QualityGatePolicy {
         this.settings = settings != null ? settings : QualityGateSettings.defaults();
     }
 
-    /** No store of measurements, the warning mode and the defaults of the plan. */
+    /** No store of measurements, the warning mode and the defaults. */
     public static QualityGatePolicy none() {
         return new QualityGatePolicy(null, null, null);
     }
@@ -104,8 +104,8 @@ public final class QualityGatePolicy {
     }
 
     /**
-     * The state of the measurement of one version alone, as for a version that decides outside the gate (plan 3.4:
-     * the setting, or the newest Contexa version): there is none to compare it with.
+     * The state of the measurement of one version alone, as for a version that decides outside the gate (the
+     * setting, or the newest Contexa version): there is none to compare it with.
      */
     public QualityMeasurementState measurement(String scope, String prompt, String version) {
         return reading(scope, prompt, version).state();

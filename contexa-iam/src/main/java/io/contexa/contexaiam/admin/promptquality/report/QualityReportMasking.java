@@ -35,7 +35,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The masking of one quality report (quality plan 3.2: a case of the operation holds a real user, addresses and the
+ * The masking of one quality report (a case of the operation holds a real user, addresses and the
  * user's baseline, and is masked when it is exported).
  *
  * <ul>

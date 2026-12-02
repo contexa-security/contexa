@@ -29,7 +29,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * What Contexa's resource server checks in an access token besides its signature (A1-7, AG-11b): its lifetime, its
+ * What Contexa's resource server checks in an access token besides its signature: its lifetime, its
  * issuer when issuer validation is on, and its audience when audiences are configured. A token failing any check is
  * refused with 401 before any Contexa decision. Spring's validators do the checking.
  */

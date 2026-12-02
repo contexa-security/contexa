@@ -112,7 +112,7 @@ import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /**
- * PR-80: what a distributed deployment keeps of an MFA flow, written by one node and read by another. The flow of every
+ * What a distributed deployment keeps of an MFA flow, written by one node and read by another. The flow of every
  * kind of sign-in has to come back, whatever the application's objects in the sign-in are made of.
  */
 public class MfaKryoFactorContextRoundTripTest {
@@ -156,6 +156,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("The flow of every kind of sign-in comes back")
     @MethodSource("everyKindOfSignIn")
     void theFlowOfEveryKindOfSignInComesBack(Authentication signIn) throws Exception {
         FactorContext written = aChallengeInProgress(signIn);
@@ -167,6 +168,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Every step writes the flow again and nothing is lost")
     @MethodSource("everyKindOfSignIn")
     void everyStepWritesTheFlowAgainAndNothingIsLost(Authentication signIn) throws Exception {
         FactorContext written = aChallengeInProgress(signIn);
@@ -178,6 +180,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("The login of an MFA flow stays the methods it was made of")
     void theLoginOfAnMfaFlowStaysTheMethodsItWasMadeOf() throws Exception {
         Authentication primary = withLoginFacts(RestAuthenticationToken.authenticated(contexaUser(), ROLES), "PASSWORD");
         FactorContext login = new FactorContext("login-flow", primary, MfaState.NONE, "mfa");
@@ -204,6 +207,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An authentication class the reading node cannot load leaves the flow intact")
     void anAuthenticationClassTheReadingNodeCannotLoadLeavesTheFlowIntact() throws Exception {
         Authentication signIn = instanceOfALostClass(AppAuthentication.class, "LostAppAuthentication");
         FactorContext written = aChallengeInProgress(signIn);
@@ -215,6 +219,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("No credential and no object of the application is stored")
     @MethodSource("everyKindOfSignIn")
     void noCredentialAndNoObjectOfTheApplicationIsStored(Authentication signIn) throws Exception {
         String stored = new String(write(aChallengeInProgress(signIn)), StandardCharsets.ISO_8859_1);
@@ -226,6 +231,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An authority without a text does not make the flow unreadable")
     void anAuthorityWithoutATextDoesNotMakeTheFlowUnreadable() throws Exception {
         List<GrantedAuthority> authorities = new ArrayList<>(ROLES);
         authorities.add(() -> null);
@@ -237,6 +243,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("Flows written and read at the same time stay apart")
     void flowsWrittenAndReadAtTheSameTimeStayApart() throws Exception {
         ExecutorService requests = Executors.newFixedThreadPool(8);
         try {
@@ -308,6 +315,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("An attribute holding a JDK collection comes back")
     @MethodSource("everyCollectionAnAttributeCanHold")
     void anAttributeHoldingAJdkCollectionComesBack(Object value) throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
@@ -320,6 +328,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An attribute of a class the reading node cannot load is left out and the flow stays")
     void anAttributeOfAClassTheReadingNodeCannotLoadIsLeftOutAndTheFlowStays() throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
         written.setAttribute("appRisk", instanceOfALostClass(AppRisk.class, "LostAppRisk"));
@@ -343,18 +352,35 @@ public class MfaKryoFactorContextRoundTripTest {
                 value("Duration", Duration.ofMinutes(5)),
                 value("BigDecimal", new BigDecimal("0.85")),
                 value("Locale", Locale.KOREA),
-                value("an enum", AuthType.MFA_OTT),
-                value("a record", new BridgePrincipal(USERNAME, "ext-7", "Alice", "HUMAN_USER", null, null, null, null,
-                        7L, "bridge-key", true, false)));
+                value("an enum", AuthType.MFA_OTT));
     }
 
     @ParameterizedTest
+    @DisplayName("An attribute holding a plain value comes back")
     @MethodSource("plainValues")
     void anAttributeHoldingAPlainValueComesBack(Serializable value) throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
         written.setAttribute("value", value);
 
         assertThat(roundTrip(written).getAttribute("value")).isEqualTo(value);
+    }
+
+    /**
+     * An attribute holds only the values of the allowlist. A record is a class of its own, outside it, so it is left
+     * out where the flow is written, and the flow stays. Until 0.3.0 it was stored by its class name and came back.
+     */
+    @Test
+    @DisplayName("An attribute holding a record is left out of the stored flow and the flow stays")
+    void anAttributeHoldingARecordIsLeftOutAndTheFlowStays() throws Exception {
+        FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
+        written.setAttribute("value", new BridgePrincipal(USERNAME, "ext-7", "Alice", "HUMAN_USER", null, null, null, null,
+                7L, "bridge-key", true, false));
+
+        FactorContext restored = roundTrip(written);
+
+        assertThat(restored.getAttribute("value")).isNull();
+        written.removeAttribute("value");
+        assertSameFlow(restored, written);
     }
 
     static Stream<Named<Serializable>> valuesThatAreNotOurs() {
@@ -371,6 +397,7 @@ public class MfaKryoFactorContextRoundTripTest {
 
     /** Whether such a value comes back is its own affair; it never takes the flow with it. */
     @ParameterizedTest
+    @DisplayName("An attribute that cannot be rebuilt never takes the flow with it")
     @MethodSource("valuesThatAreNotOurs")
     void anAttributeThatCannotBeRebuiltNeverTakesTheFlowWithIt(Serializable value) throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
@@ -384,6 +411,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An attribute that cannot be written is left out and the flow stays")
     void anAttributeThatCannotBeWrittenIsLeftOutAndTheFlowStays() throws Exception {
         ArrayList<Object> holdsItself = new ArrayList<>();
         holdsItself.add(holdsItself);

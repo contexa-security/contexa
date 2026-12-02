@@ -25,7 +25,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.function.BooleanSupplier;
 
 /**
- * Whether the sign-in of the current request is that of an account of Contexa's (docs/agent/운영모드-정상화-구현계획.md): a
+ * Whether the sign-in of the current request is that of an account of Contexa's: a
  * request of Contexa's console, whose administrators are Contexa's accounts, or any request where Contexa's main chain signs
  * the application's users in with Contexa's own store (mode FULL with CONTEXA_OWNED). Everywhere else the application's
  * users are its own: kept apart (SANDBOX), the application signs them in itself, and in mode FULL with HOST_OWNED Contexa's

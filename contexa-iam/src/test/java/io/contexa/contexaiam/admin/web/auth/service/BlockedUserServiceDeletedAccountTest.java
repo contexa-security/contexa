@@ -25,6 +25,7 @@ import io.contexa.contexaiam.domain.entity.BlockedUserStatus;
 import io.contexa.contexaiam.repository.BlockedUserJpaRepository;
 import io.contexa.contexaiam.testsupport.I18nTestSupport;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -111,6 +112,7 @@ class BlockedUserServiceDeletedAccountTest {
     }
 
     @Test
+    @DisplayName("The blocks of a deleted account are closed and those of the others stay")
     void theBlocksOfADeletedAccountAreClosedAndThoseOfTheOthersStay() {
         BlockedUser earlier = row("alice", BlockedUserStatus.RESOLVED, 0);
         BlockedUser blocked = row("alice", BlockedUserStatus.BLOCKED, 1);
@@ -138,6 +140,7 @@ class BlockedUserServiceDeletedAccountTest {
 
     /** A person named as an internal key is blocked under the key of their own. */
     @Test
+    @DisplayName("A block recorded under the person's own key is closed too")
     void aBlockRecordedUnderThePersonsOwnKeyIsClosedToo() {
         String name = "console::admin";
         String own = ZeroTrustUserKey.person(name);
@@ -151,6 +154,7 @@ class BlockedUserServiceDeletedAccountTest {
     }
 
     @Test
+    @DisplayName("An account without a block in force changes nothing")
     void anAccountWithoutABlockInForceChangesNothing() {
         BlockedUser earlier = row("alice", BlockedUserStatus.RESOLVED, 0);
 
@@ -163,6 +167,7 @@ class BlockedUserServiceDeletedAccountTest {
     }
 
     @Test
+    @DisplayName("The purge of an account closes its block record")
     void thePurgeOfAnAccountClosesItsBlockRecord() {
         BlockedUserService blockedUsers = mock(BlockedUserService.class);
         BlockRecordUserStatePurgeContributor contributor = new BlockRecordUserStatePurgeContributor(() -> blockedUsers);
@@ -174,6 +179,7 @@ class BlockedUserServiceDeletedAccountTest {
     }
 
     @Test
+    @DisplayName("Without a block record the purge has nothing to close")
     void withoutABlockRecordThePurgeHasNothingToClose() {
         new BlockRecordUserStatePurgeContributor(() -> null).purge("alice");
     }

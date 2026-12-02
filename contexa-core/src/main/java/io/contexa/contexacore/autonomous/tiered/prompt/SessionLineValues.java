@@ -25,7 +25,8 @@ import java.util.List;
 /**
  * The SESSION values a v20 prompt draws from sources the sealed canonical context keeps, and the session's request
  * paths: the same functions the render uses, for the prompt inspector to compare the drawn lines with the sealed
- * sources (R1b-2). The recent denials and the login method's head wait for their renderer defects (P3 extra 13 and 34).
+ * sources. The recent denials and the login method's head are left out of the comparison until the defects of their
+ * renderers are fixed.
  */
 public final class SessionLineValues {
 

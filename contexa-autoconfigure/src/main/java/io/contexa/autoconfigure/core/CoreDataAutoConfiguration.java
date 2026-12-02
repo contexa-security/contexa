@@ -101,7 +101,7 @@ public class CoreDataAutoConfiguration implements EnvironmentAware {
     public CoreDataAutoConfiguration() {
     }
 
-    /** The stores Contexa's requests read, and the record of the calls that went on without a decision (Q-7). */
+    /** The stores Contexa's requests read, and the record of the calls that went on without a decision. */
     @Bean(name = "contexaStores")
     @ConditionalOnMissingBean
     public ContexaStores contexaStores() {

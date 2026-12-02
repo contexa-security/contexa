@@ -1,4 +1,4 @@
-# The product prompt of the streaming policy generation of Contexa release 2026.11.17 (v1.0, plan 3.11).
+# The product prompt of the streaming policy generation of Contexa release 2026.11.17 (v1.0).
 # Every sentence of the prompt is here; the code holds the values it fills in and the order of the data.
 # A part marked locked: true is a rule of Contexa an organization's version cannot change or delete.
 prompt: PolicyGenerationStreaming

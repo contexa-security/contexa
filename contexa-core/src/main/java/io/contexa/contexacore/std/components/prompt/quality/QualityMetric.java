@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The rates of a measurement (plan 3.3). Each is a share of answers over all runs, so its value is the average of the
+ * The rates of a measurement. Each is a share of answers over all runs, so its value is the average of the
  * runs; the decision time and the answer tokens are not rates and are given as a spread.
  */
 public enum QualityMetric {

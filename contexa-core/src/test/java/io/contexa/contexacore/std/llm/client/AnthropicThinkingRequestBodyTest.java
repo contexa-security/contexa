@@ -53,6 +53,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * The request body an Anthropic model call sends for a layer's thinking settings, read as Spring AI 1.1.8's own
@@ -68,11 +69,12 @@ class AnthropicThinkingRequestBodyTest {
             + "\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}";
 
     /**
-     * T1: with the default settings the body is byte for byte what it was before the settings existed (the golden
+     * With the default settings the body is byte for byte what it was before the settings existed (the golden
      * bodies were captured on the core before this change): Claude Haiku 5.5 at Layer 1, Claude Sonnet 5.5 at Layer 2,
      * and Claude Haiku 4.5, which takes the platform's temperature.
      */
     @Test
+    @DisplayName("The default settings send the body Spring AI 1.1.8 sent")
     void theDefaultSettingsSendTheBodyOfBefore() {
         assertThat(firstBody("claude-haiku-5-5", 4096, defaultSettings())).isEqualTo(
                 "{\"model\":\"claude-haiku-5-5\",\"messages\":[{\"content\":[{\"type\":\"text\",\"text\":\"decide\"}],"
@@ -87,10 +89,11 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * Design 4.7 examples 1, 2 and 4 through Spring AI 1.1.8: Claude Haiku 5.5 at Layer 1 with the default settings
+     * Three examples through Spring AI 1.1.8: Claude Haiku 5.5 at Layer 1 with the default settings
      * and with thinking off, and Claude Sonnet 5.5 at Layer 2 with thinking off, which Spring AI 1.1 cannot send.
      */
     @Test
+    @DisplayName("The design examples send the bodies Spring AI 1.1.8 sent")
     void theDesignExamplesSendTheseBodies() {
         String messages = "\"messages\":[{\"content\":[{\"type\":\"text\",\"text\":\"decide\"}],\"role\":\"user\"}],"
                 + "\"system\":\"system rules\",";
@@ -115,8 +118,9 @@ class AnthropicThinkingRequestBodyTest {
                 .isEqualTo(List.of("NOT_EXPRESSIBLE_SPRING_AI_1_1"));
     }
 
-    /** T1 records: the default settings send no thinking field, and the call records that and the output limit. */
+    /** The default settings send no thinking field, and the call records that and the output limit. */
     @Test
+    @DisplayName("The default settings record the model's default thinking and the output limit")
     void theDefaultSettingsRecordTheModelDefaultThinking() {
         AnthropicServer server = new AnthropicServer("claude-haiku-5-5");
         server.answer();
@@ -133,12 +137,13 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * T2, T4 (call time), T8: what each thinking setting sends to each row of the Claude API's table through Spring AI
+     * What each thinking setting sends to each row of the Claude API's table through Spring AI
      * 1.1.8: the thinking field, the output limit (answer limit 4,096, budget 2,048, allowance 512) and the platform's
      * temperature 0.0; adaptive thinking and between_tools cannot be sent and are recorded as left out.
      */
     @ParameterizedTest(name = "{0} {1}")
     @MethodSource("settingsPerModel")
+    @DisplayName("Each thinking setting sends what the model takes")
     void eachSettingSendsWhatTheModelTakes(String model, String mode, String thinking, int maxTokens,
                                            boolean temperature, String adjustment) throws Exception {
         AnthropicServer server = new AnthropicServer(model);
@@ -202,10 +207,11 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * T8: thinking on an older model takes the temperature out of the request and of the model's defaults (Spring AI's
+     * Thinking on an older model takes the temperature out of the request and of the model's defaults (Spring AI's
      * 0.8, which a request cannot null in Spring AI 1.1), and the call records the platform's temperature as not applied.
      */
     @Test
+    @DisplayName("Thinking on an older model sends no temperature")
     void thinkingOnAnOlderModelSendsNoTemperature() throws Exception {
         AnthropicServer server = new AnthropicServer("claude-sonnet-4-6");
         server.answer();
@@ -229,10 +235,11 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * Design 4.3, PROVIDER_DEFAULT row: a thinking budget in the Spring AI default options is sent as the model's
+     * A thinking budget in the Spring AI default options is sent as the model's
      * defaults have it, the output limit adds that budget to the answer limit, and the older model loses its temperature.
      */
     @Test
+    @DisplayName("A Spring AI default thinking budget is added to the answer limit")
     void aSpringAiDefaultThinkingBudgetIsAddedToTheAnswerLimit() throws Exception {
         AnthropicServer server = new AnthropicServer(AnthropicChatOptions.builder().model("claude-sonnet-4-6")
                 .maxTokens(500).temperature(0.8d).thinking(AnthropicApi.ThinkingType.ENABLED, 2048).build());
@@ -250,11 +257,12 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * D-2 and D-3 for a model first seen at call time: thinking off with an effort the model takes only at high or
+     * For a model first seen at call time: thinking off with an effort the model takes only at high or
      * below leaves both out; an effort level the model lacks is left out; any effort is recorded as not sendable
      * through Spring AI 1.1 and never reaches the body.
      */
     @Test
+    @DisplayName("An effort is never sent and a conflict leaves both fields out")
     void anEffortIsNeverSentAndAConflictLeavesBothFieldsOut() throws Exception {
         AnthropicServer conflict = new AnthropicServer("claude-haiku-5-5");
         conflict.answer();
@@ -290,12 +298,13 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * T5: a 400 that names the thinking field the call sent (each of the Claude API's refusals Spring AI 1.1 can
+     * A 400 that names the thinking field the call sent (each of the Claude API's refusals Spring AI 1.1 can
      * provoke) is sent once more without it, with the allowance on the answer limit as the model's default is then
      * unknown; the model's later calls leave the field out from the start.
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("thinkingRefusals")
+    @DisplayName("A refused thinking field is sent once more without it")
     void aRefusedThinkingFieldIsSentOnceMoreWithoutIt(String model, String mode, String refusal) throws Exception {
         AnthropicServer server = new AnthropicServer(model);
         server.refuse(HttpStatus.BAD_REQUEST, refusal);
@@ -334,7 +343,7 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * T5 (QF-51 extension): a 400 for the sampling a model newer than the sampling list refuses is sent once more
+     * A 400 for the sampling a model newer than the sampling list refuses is sent once more
      * without any sampling value, Spring AI's default 0.8 included; the model's later calls carry none.
      */
     @Test
@@ -360,10 +369,11 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * T5: a 400 that names no field the call sent, and a rate limit that names the thinking field, are not sent again
+     * A 400 that names no field the call sent, and a rate limit that names the thinking field, are not sent again
      * by the safety net: one request, and the failure is today's.
      */
     @Test
+    @DisplayName("A refusal of something else is not sent again")
     void aRefusalOfSomethingElseIsNotSentAgain() {
         AnthropicServer other = new AnthropicServer("claude-nova-other");
         other.refuse(HttpStatus.BAD_REQUEST, "messages: text content blocks must be non-empty");
@@ -383,8 +393,9 @@ class AnthropicThinkingRequestBodyTest {
         limited.server.verify();
     }
 
-    /** T5: a resend refused again fails as today, and nothing is kept: the model's next call sends the field again. */
+    /** A resend refused again fails as today, and nothing is kept: the model's next call sends the field again. */
     @Test
+    @DisplayName("A resend refused again keeps nothing")
     void aResendRefusedAgainKeepsNothing() throws Exception {
         AnthropicServer server = new AnthropicServer("claude-nova-twice");
         String refusal = "\\\"thinking.type.disabled\\\" is not supported for this model.";
@@ -403,11 +414,12 @@ class AnthropicThinkingRequestBodyTest {
     }
 
     /**
-     * T5: the resend stays within the call's time limit: it gets what the refused request left of it, not a new limit.
+     * The resend stays within the call's time limit: it gets what the refused request left of it, not a new limit.
      * The provider takes 600 ms to refuse and 700 ms to answer under a 1,000 ms limit, so the resend times out where a
      * new limit would have let it answer.
      */
     @Test
+    @DisplayName("The resend gets what is left of the call's time limit")
     void theResendGetsWhatIsLeftOfTheCallsTimeLimit() {
         AnthropicServer server = new AnthropicServer("claude-nova-slow");
         server.expectAfter(600, withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
@@ -461,7 +473,7 @@ class AnthropicThinkingRequestBodyTest {
 
     /**
      * Spring AI 1.1.8's Anthropic model over a mock HTTP server that keeps every request body. The orchestrator calls
-     * Contexa's own instance of it, as the runtime catalog gives Contexa (R-9): an application's model keeps its
+     * instance of it, as the runtime catalog gives Contexa: an application's model keeps its defaults
      * defaults (ApplicationChatModelDefaultsTest).
      */
     private static final class AnthropicServer {

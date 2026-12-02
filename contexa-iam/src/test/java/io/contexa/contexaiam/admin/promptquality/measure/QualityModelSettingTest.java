@@ -25,8 +25,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.3, K196: the model setting names the model each layer asks, its own else the primary chat model's,
- * and never the absence of a layer's own as a model; the time zone of the server is no setting (P24), since a case is
+ * The model setting names the model each layer asks, its own else the primary chat model's,
+ * and never the absence of a layer's own as a model; the time zone of the server is no setting, since a case is
  * drawn in the time zone it fixes.
  */
 class QualityModelSettingTest {

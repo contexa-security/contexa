@@ -86,7 +86,7 @@ public final class BundleTraceCheck implements PromptInspectionCheck {
                     descriptor.get("templateKey"), version);
         }
         catch (DataAccessException exception) {
-            // R1b-5: the registry cannot be read now; the package is inspected again in a later round.
+            // The registry cannot be read now; the package is inspected again in a later round.
             throw new PromptInspectionUnavailableException("the prompt release registry cannot be read now", exception);
         }
         if (found.isEmpty()) {

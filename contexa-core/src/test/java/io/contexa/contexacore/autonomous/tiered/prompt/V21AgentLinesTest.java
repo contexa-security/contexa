@@ -46,9 +46,10 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Bundle v21.9 (docs/agent A2-4 to A2-11): a delegated agent's request is drawn by the v21 dictionary with the agent
+ * Bundle v21.9: a delegated agent's request is drawn by the v21 dictionary with the agent
  * named apart from the account, the token, the delegation by its fields, the agent's session so far and who wrote the
  * records; its objective text and call arguments are untrusted texts; a delegation the records completed is not named
  * missing. The inspector compares every such line with the sealed context. The v20 render stays as it was.
@@ -62,6 +63,7 @@ class V21AgentLinesTest {
     private static final String DELEGATION_MISSING = "Bridge missing context: DELEGATION.";
 
     @Test
+    @DisplayName("A render draws the agent lines")
     void aRenderDrawsTheAgentLines() {
         InspectionGolden.Render agent = render(V21AgentLinesTest::delegatedAgent);
         String user = agent.used().getActor().getUserId();
@@ -94,6 +96,7 @@ class V21AgentLinesTest {
     }
 
     @Test
+    @DisplayName("An agent on its own is named by its registration with its client")
     void anAgentOnItsOwnIsNamedByItsRegistrationWithItsClient() {
         InspectionGolden.Render alone = render(context -> {
             context.getAttributes().put("executionSubjectKind", SubjectKind.AUTONOMOUS_AGENT.name());
@@ -112,14 +115,14 @@ class V21AgentLinesTest {
 
         assertThat(InspectionGolden.lineStarting(alone.userPrompt(), "Subject: ")).contains("Subject: report-agent"
                 + " (AGENT_RUNTIME, ").endsWith(", client " + user + ", sponsor bob, registration ACTIVE)");
-        // A2-12: its company records are its sponsor's, and a line before the policy line says so.
+        // Its company records are its sponsor's, and a line before the policy line says so.
         List<String> lines = Arrays.asList(alone.userPrompt().split("\n"));
         int holder = lines.indexOf(InspectionGolden.lineStarting(alone.userPrompt(), "RecordsHolder: "));
         assertThat(lines.get(holder)).endsWith("RecordsHolder: bob (the agent's sponsor)");
         assertThat(lines.get(holder + 1)).contains("Policy: ");
         assertThat(INSPECTOR.inspect(alone.sealed()).findings()).extracting(PromptInspectionFinding::entry)
                 .doesNotContain("RecordsHolder");
-        // An agent on its own has no delegation: the coverage states no delegated objective missing (A2-6).
+        // An agent on its own has no delegation: the coverage states no delegated objective missing.
         assertThat(InspectionGolden.lineStarting(alone.userPrompt(), "Coverage: ")).doesNotContain("Delegated objective")
                 .contains("missing Session MFA state is unavailable.");
         assertThat(INSPECTOR.inspect(alone.sealed()).findings())
@@ -127,10 +130,11 @@ class V21AgentLinesTest {
     }
 
     /**
-     * v21.12 (docs/agent A4-3, A4-1, A4-6): an agent's baseline lines name whose they are, its usual order of operations
+     * v21.12: an agent's baseline lines name whose they are, its usual order of operations
      * and its clients; the inspector compares each with the sealed context, and a person's render has none of them.
      */
     @Test
+    @DisplayName("An agents baseline lines are drawn and compared and a persons render has none")
     void anAgentsBaselineLinesAreDrawnAndComparedAndAPersonsRenderHasNone() {
         AgentBaselineView view = AgentBaselineView.calculate(List.of(
                 new AgentBaselineView.Facts("report-agent-client", "1a2b3c4d5e6f7a8b", null, "READ"),
@@ -164,11 +168,12 @@ class V21AgentLinesTest {
     }
 
     /**
-     * docs/agent A4-4: the product version states no automation client boundary, so an agent's request is judged by the
+     * The product version states no automation client boundary, so an agent's request is judged by the
      * same system text as a person's (a version with the decision rules leaves that boundary out for an agent's request,
-     * SecurityDecisionV1BundleTest; the v19 and v20 texts that left it out went with their bundles, plan 6-2).
+     * SecurityDecisionV1BundleTest; the v19 and v20 texts that left it out went with their bundles).
      */
     @Test
+    @DisplayName("An agents request is judged without the automation client boundary")
     void anAgentsRequestIsJudgedWithoutTheAutomationClientBoundary() {
         assertThat(render(V21AgentLinesTest::delegatedAgent).systemPrompt())
                 .isEqualTo(render(context -> { }).systemPrompt())
@@ -176,6 +181,7 @@ class V21AgentLinesTest {
     }
 
     @Test
+    @DisplayName("The inspector compares every agent line with the sealed context")
     void theInspectorComparesEveryAgentLineWithTheSealedContext() {
         InspectionGolden.Render agent = render(V21AgentLinesTest::delegatedAgent);
 

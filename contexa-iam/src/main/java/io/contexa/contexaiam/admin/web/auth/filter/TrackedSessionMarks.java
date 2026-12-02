@@ -23,8 +23,7 @@ import java.time.Duration;
 
 /**
  * When Contexa last checked and tracked each session, kept on Contexa's side and by the sessions' references, so that the
- * application's session carries nothing of Contexa's: the tracking reads its id only (R-8 of
- * docs/agent/운영모드-정상화-구현계획.md).
+ * application's session carries nothing of Contexa's: the tracking reads its id only.
  * <p>
  * The marks only spare the database: a session is read for a forced end at most every {@link #EXPIRY_CHECK_INTERVAL}
  * and its activity written at most every {@link #TRACKING_INTERVAL}. Each node keeps its own. Where nodes share their

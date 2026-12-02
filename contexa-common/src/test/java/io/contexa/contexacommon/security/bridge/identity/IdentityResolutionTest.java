@@ -46,14 +46,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The one function that makes the identity of a request (the legacy integration standard v2, sections 4, 5 and 10). */
-@DisplayName("레거시 연동 표준 v2: 요청 신원 해석")
+/** The one function that makes the identity of a request, as the legacy integration standard defines it. */
+@DisplayName("Legacy integration standard: resolving the identity of a request")
 class IdentityResolutionTest {
 
-    private static final ContexaSubject KIM = ContexaSubject.of("kim01", "kim01@seum.example").build();
+    private static final ContexaSubject KIM = ContexaSubject.of("kim01", "kim01@corp.example").build();
 
     @Test
-    @DisplayName("갈래 N: 리졸버가 이름 지은 사용자가 그 요청의 신원이 된다")
+    @DisplayName("Branch N: the user the resolver names becomes the identity of the request")
     void theResolversUserIsTheIdentity() {
         IdentityResolution resolution = resolution(request -> Optional.of(KIM), null, null);
 
@@ -66,7 +66,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 N: 레거시 필터가 요청 속성에 넣은 사용자가 신원이 된다")
+    @DisplayName("Branch N: the user a legacy filter put into a request attribute becomes the identity")
     void theRequestAttributesUserIsTheIdentity() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, KIM);
@@ -78,7 +78,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("아무도 이름 짓지 않으면 신원 없음이고 문제는 없다")
+    @DisplayName("When nobody names a user there is no identity and no problem is reported")
     void nobodyNamedIsAbsent() {
         ContexaIdentity identity = resolution(request -> Optional.empty(), null, null)
                 .resolve(new MockHttpServletRequest(), null);
@@ -88,7 +88,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("리졸버가 예외를 던지면 잡아서 FAILED로 알리고, 다음 출처가 있으면 그것을 쓴다")
+    @DisplayName("A resolver exception is caught and reported as FAILED, and the next source is used if there is one")
     void aFailingResolverIsCaught() {
         IdentityResolution resolution = resolution(request -> {
             throw new IllegalStateException("legacy session store is down");
@@ -108,9 +108,9 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("리졸버가 아이디 규칙을 어긴 사용자를 주면 신원 없이 INVALID로 알린다")
+    @DisplayName("When the resolver returns a user that breaks the ID rules, no identity is made and INVALID is reported")
     void aResolverUserBreakingTheRuleIsInvalid() {
-        ContexaIdentity identity = resolution(request -> Optional.of(ContexaSubject.of(" ", "x@seum.example").build()),
+        ContexaIdentity identity = resolution(request -> Optional.of(ContexaSubject.of(" ", "x@corp.example").build()),
                 null, null).resolve(new MockHttpServletRequest(), null);
 
         assertThat(identity.getOutcome()).isEqualTo(ContexaIdentity.Outcome.INVALID);
@@ -119,7 +119,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("메일 없는 사용자도 신원은 성립하고 메일 결손이 표시된다")
+    @DisplayName("A user without an email still forms an identity and the missing email is flagged")
     void aUserWithoutMailIsResolvedWithTheMailMissing() {
         ContexaIdentity identity = resolution(request -> Optional.of(ContexaSubject.of("kim01", null).build()), null, null)
                 .resolve(new MockHttpServletRequest(), null);
@@ -130,7 +130,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("리졸버에 준 요청 보기는 세션을 만들지 않는다")
+    @DisplayName("The request view given to a resolver does not create a session")
     void theResolverCreatesNoSession() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         IdentityResolution resolution = resolution(view -> view.sessionAttribute("loginVO")
@@ -143,14 +143,14 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("리졸버는 세션 속성·헤더·컨테이너 사용자를 읽을 수 있다")
+    @DisplayName("A resolver can read session attributes, headers and the container user")
     void theResolverReadsTheSignInState() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.getSession(true).setAttribute("loginVO", "kim01");
         request.addHeader("X-Login-Seq", "seq-7");
         request.setRemoteUser("container-kim");
         IdentityResolution resolution = resolution(view -> view.sessionAttribute("loginVO", String.class)
-                .map(id -> ContexaSubject.of(id, id + "@seum.example")
+                .map(id -> ContexaSubject.of(id, id + "@corp.example")
                         .sessionKey(view.header("X-Login-Seq").orElse(null))
                         .displayName(view.remoteUser().orElse(null))
                         .build()), null, null);
@@ -163,7 +163,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("제외 경로에서는 리졸버를 부르지 않는다")
+    @DisplayName("The resolver is not called on an excluded path")
     void theResolverIsNotCalledOnExcludedPaths() {
         AtomicInteger calls = new AtomicInteger();
         BridgeProperties properties = new BridgeProperties();
@@ -183,7 +183,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("기준보다 오래 걸린 리졸버는 알리되, 그 결과는 그대로 쓴다")
+    @DisplayName("A resolver slower than the threshold is reported, but its result is still used")
     void aSlowResolverIsReported() {
         BridgeProperties properties = new BridgeProperties();
         properties.getResolver().setSlowThreshold(Duration.ZERO);
@@ -202,10 +202,10 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("두 출처가 다른 사용자를 이름 지으면 순서상 먼저인 것을 쓰고 알린다")
+    @DisplayName("When two sources name different users, the earlier one in order is used and the conflict is reported")
     void twoSourcesNamingTwoUsersAreReported() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("lee02", "lee02@seum.example").build());
+        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("lee02", "lee02@corp.example").build());
 
         ContexaIdentity identity = resolution(view -> Optional.of(KIM), null, null).resolve(request, null);
 
@@ -215,7 +215,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("요청 속성에 ContexaSubject가 아닌 값이 있으면 읽지 않고 알린다")
+    @DisplayName("A request attribute that holds something other than a ContexaSubject is not read and is reported")
     void somethingElseUnderTheAttributeIsNotRead() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, "kim01");
@@ -227,24 +227,24 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 S: 폼 로그인 사용자의 아이디는 getName(), 메일은 메일 공급자에서 읽는다")
+    @DisplayName("Branch S: the ID of a form-login user is getName() and the email is read from the email provider")
     void aFormLoginUsersMailComesFromTheProvider() {
         Authentication form = UsernamePasswordAuthenticationToken.authenticated(
                 User.withUsername("kim01").password("x").authorities("ROLE_USER").build(), null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
-        BridgeUserEmailProvider provider = userId -> userId + "@seum.example";
+        BridgeUserEmailProvider provider = userId -> userId + "@corp.example";
 
         ContexaIdentity identity = resolution(null, null, provider).resolve(new MockHttpServletRequest(), form);
 
         assertThat(identity.getSource()).isEqualTo(ContexaIdentity.Source.SPRING_SECURITY);
         assertThat(identity.getUserId()).isEqualTo("kim01");
-        assertThat(identity.getSubject().getEmail()).isEqualTo("kim01@seum.example");
+        assertThat(identity.getSubject().getEmail()).isEqualTo("kim01@corp.example");
         assertThat(identity.getSubject().getAuthorities()).containsExactly("ROLE_USER");
         assertThat(identity.getAuthentication()).isSameAs(form);
     }
 
     @Test
-    @DisplayName("갈래 S: 메일 공급자가 실패하면 메일 결손으로 두고 신원은 유지한다")
+    @DisplayName("Branch S: when the email provider fails the email is left missing and the identity is kept")
     void aFailingProviderLeavesTheMailMissing() {
         Authentication form = UsernamePasswordAuthenticationToken.authenticated("kim01", null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -261,12 +261,12 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 S: JWT의 email·sid·amr·auth_time·acr 클레임을 표준대로 읽는다")
+    @DisplayName("Branch S: the email, sid, amr, auth_time and acr claims of a JWT are read as the standards define")
     void aJwtUsersStandardClaimsAreRead() {
         Instant signedInAt = Instant.parse("2026-11-26T01:00:00Z");
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256")
                 .subject("kim01")
-                .claim("email", "kim01@seum.example")
+                .claim("email", "kim01@corp.example")
                 .claim("sid", "login-42")
                 .claim("amr", List.of("pwd", "otp"))
                 .claim("auth_time", signedInAt.getEpochSecond())
@@ -279,7 +279,7 @@ class IdentityResolutionTest {
         ContexaSubject subject = identity.getSubject();
         assertThat(identity.getSource()).isEqualTo(ContexaIdentity.Source.SPRING_SECURITY);
         assertThat(subject.getUserId()).isEqualTo("kim01");
-        assertThat(subject.getEmail()).isEqualTo("kim01@seum.example");
+        assertThat(subject.getEmail()).isEqualTo("kim01@corp.example");
         assertThat(subject.getSessionKey()).isEqualTo("login-42");
         assertThat(subject.getAuthentication().getMfa()).isTrue();
         assertThat(subject.getAuthentication().getAuthenticatedAt()).isEqualTo(signedInAt);
@@ -287,27 +287,27 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 S: OIDC 로그인 사용자의 메일은 읽되, id token의 sid는 세션 키로 쓰지 않는다(서블릿 세션 유지)")
+    @DisplayName("Branch S: the email of an OIDC sign-in user is read, but the sid of the ID token is not used as the session key (the servlet session is kept)")
     void anOidcLoginKeepsItsServletSession() {
         OidcIdToken idToken = OidcIdToken.withTokenValue("id-token")
                 .subject("kim01")
                 .claim("sid", "idp-session-7")
-                .claim("email", "kim01@seum.example")
+                .claim("email", "kim01@corp.example")
                 .issuedAt(Instant.parse("2026-11-26T01:00:00Z"))
                 .expiresAt(Instant.parse("2026-11-26T02:00:00Z"))
                 .build();
         DefaultOidcUser user = new DefaultOidcUser(AuthorityUtils.createAuthorityList("OIDC_USER"), idToken);
-        OAuth2AuthenticationToken login = new OAuth2AuthenticationToken(user, user.getAuthorities(), "seum-idp");
+        OAuth2AuthenticationToken login = new OAuth2AuthenticationToken(user, user.getAuthorities(), "corp-idp");
 
         ContexaIdentity identity = IdentityResolution.standard().resolve(new MockHttpServletRequest(), login);
 
         assertThat(identity.getUserId()).isEqualTo("kim01");
-        assertThat(identity.getSubject().getEmail()).isEqualTo("kim01@seum.example");
+        assertThat(identity.getSubject().getEmail()).isEqualTo("kim01@corp.example");
         assertThat(identity.getSubject().getSessionKey()).isNull();
     }
 
     @Test
-    @DisplayName("갈래 S: 앱이 details에 둔 ContexaAuthentication을 로그인 사실로 읽는다")
+    @DisplayName("Branch S: a ContexaAuthentication the application placed in details is read as the sign-in fact")
     void theSignInFactsTheApplicationStatedAreRead() {
         UsernamePasswordAuthenticationToken form = UsernamePasswordAuthenticationToken.authenticated("kim01", null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -320,7 +320,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 S: 접두사 있는 공식 맥락 속성만 로그인 사실로 읽고, 접두사 없는 앱 속성은 읽지 않는다")
+    @DisplayName("Branch S: only the official context attributes with the prefix are read as the sign-in fact; unprefixed application attributes are not read")
     void onlyTheOfficialContextAttributesAreRead() {
         Authentication form = UsernamePasswordAuthenticationToken.authenticated("kim01", null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -341,7 +341,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 S: 앱 고유 principal 객체는 필드를 추측하지 않고 INVALID로 알린다")
+    @DisplayName("Branch S: an application-specific principal object is not guessed field by field and is reported INVALID")
     void anApplicationsOwnPrincipalIsNotGuessed() {
         Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyUser("kim01"), null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -353,23 +353,23 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 S: 매퍼가 있으면 앱 고유 principal을 매퍼가 이름 짓는다")
+    @DisplayName("Branch S: when a mapper exists, the mapper names the application-specific principal")
     void theMapperNamesAnApplicationsOwnPrincipal() {
         Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyUser("kim01"), null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
         ContexaSubjectMapper mapper = authentication -> authentication.getPrincipal() instanceof LegacyUser user
-                ? Optional.of(ContexaSubject.of(user.empNo(), user.empNo() + "@seum.example").build())
+                ? Optional.of(ContexaSubject.of(user.empNo(), user.empNo() + "@corp.example").build())
                 : Optional.empty();
 
         ContexaIdentity identity = resolution(null, mapper, null).resolve(new MockHttpServletRequest(), own);
 
         assertThat(identity.getSource()).isEqualTo(ContexaIdentity.Source.SPRING_SECURITY);
         assertThat(identity.getUserId()).isEqualTo("kim01");
-        assertThat(identity.getSubject().getEmail()).isEqualTo("kim01@seum.example");
+        assertThat(identity.getSubject().getEmail()).isEqualTo("kim01@corp.example");
     }
 
     @Test
-    @DisplayName("갈래 S가 INVALID여도 리졸버가 이름 지으면 그 사용자를 쓴다(혼합 레거시)")
+    @DisplayName("Even when branch S is INVALID, the user the resolver names is used (mixed legacy)")
     void aResolverStandsInWhenSpringSecurityCannotName() {
         Authentication own = UsernamePasswordAuthenticationToken.authenticated(new LegacyUser("kim01"), null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -382,7 +382,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("Contexa 자체 계정은 CONTEXA_ACCOUNT 출처로 그 계정 이름을 쓴다")
+    @DisplayName("A Contexa account's own name is used with the CONTEXA_ACCOUNT source")
     void oneOfContexasAccountsIsNamedByTheAccount() {
         Authentication admin = UsernamePasswordAuthenticationToken.authenticated("admin", null,
                 AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
@@ -396,7 +396,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("다시 해석할 때는 리졸버를 부르지 않는다(요청당 한 번)")
+    @DisplayName("The resolver is not called again on a re-resolution (once per request)")
     void theResolverIsCalledOnceARequest() {
         AtomicInteger calls = new AtomicInteger();
         IdentityResolution resolution = resolution(view -> {
@@ -406,7 +406,7 @@ class IdentityResolutionTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
 
         resolution.resolve(request, null);
-        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("lee02", "lee02@seum.example").build());
+        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("lee02", "lee02@corp.example").build());
         ContexaIdentity late = resolution.resolveAgainWithoutTheResolver(request, null);
 
         assertThat(calls).hasValue(1);
@@ -414,9 +414,9 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("갈래 N: 메일 없이 이름 지은 사용자도 메일 공급자가 아는 메일을 받는다(두 갈래 같은 규칙)")
+    @DisplayName("Branch N: a user named without an email also gets the email the email provider knows (the same rule for both branches)")
     void aResolverUserWithoutMailGetsTheProvidersMail() {
-        BridgeUserEmailProvider provider = userId -> userId + "@seum.example";
+        BridgeUserEmailProvider provider = userId -> userId + "@corp.example";
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("lee02", null).build());
 
@@ -424,13 +424,13 @@ class IdentityResolutionTest {
                 .resolve(new MockHttpServletRequest(), null);
         ContexaIdentity attributed = resolution(null, null, provider).resolve(request, null);
 
-        assertThat(resolved.getSubject().getEmail()).isEqualTo("kim01@seum.example");
+        assertThat(resolved.getSubject().getEmail()).isEqualTo("kim01@corp.example");
         assertThat(resolved.getProblems()).isEmpty();
-        assertThat(attributed.getSubject().getEmail()).isEqualTo("lee02@seum.example");
+        assertThat(attributed.getSubject().getEmail()).isEqualTo("lee02@corp.example");
     }
 
     @Test
-    @DisplayName("메일 출처에 공급자가 없으면 갈래 N 사용자에게도 공급자를 부르지 않는다")
+    @DisplayName("When the email source has no provider, no provider is called for a branch N user either")
     void theProviderIsNotAskedWhenTheMailSourcesLeaveItOut() {
         AtomicInteger asked = new AtomicInteger();
         BridgeProperties properties = new BridgeProperties();
@@ -438,7 +438,7 @@ class IdentityResolutionTest {
         IdentityResolution resolution = new IdentityResolution(IdentityResolution.Settings.of(properties),
                 view -> Optional.of(ContexaSubject.of("kim01", null).build()), null, userId -> {
                     asked.incrementAndGet();
-                    return userId + "@seum.example";
+                    return userId + "@corp.example";
                 }, IdentityResolution.Accounts.NONE, new IdentityDiagnostics());
 
         ContexaIdentity identity = resolution.resolve(new MockHttpServletRequest(), null);
@@ -448,7 +448,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("알 수 없는 출처 이름이나 빈 출처 목록은 기동을 멈추고 설정할 것을 알린다")
+    @DisplayName("An unknown source name or an empty source list stops the start-up and reports what to configure")
     void unknownSourcesStopTheStart() {
         BridgeProperties unknown = new BridgeProperties();
         unknown.setIdentitySources(List.of("spring-security", "session"));
@@ -466,7 +466,7 @@ class IdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("기본 출처 순서는 spring-security, resolver, request-attribute다")
+    @DisplayName("The default source order is spring-security, resolver, request-attribute")
     void theDefaultOrder() {
         assertThat(IdentityResolution.Settings.defaults().order()).containsExactly(ContexaIdentity.Source.SPRING_SECURITY,
                 ContexaIdentity.Source.RESOLVER, ContexaIdentity.Source.REQUEST_ATTRIBUTE);

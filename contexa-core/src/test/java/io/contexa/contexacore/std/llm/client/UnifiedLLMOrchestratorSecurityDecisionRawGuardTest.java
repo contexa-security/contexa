@@ -21,6 +21,7 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
 import io.contexa.contexacore.std.llm.handler.StreamingHandler;
 import io.contexa.contexacore.std.llm.strategy.ModelSelectionStrategy;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -39,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UnifiedLLMOrchestratorSecurityDecisionRawGuardTest {
 
     @Test
+    @DisplayName("Execute entity should retry once when required action is missing")
     void executeEntityShouldRetryOnceWhenRequiredActionIsMissing() {
         AtomicInteger calls = new AtomicInteger();
         UnifiedLLMOrchestrator orchestrator = orchestratorReturning(calls,
@@ -65,6 +67,7 @@ class UnifiedLLMOrchestratorSecurityDecisionRawGuardTest {
     }
 
     @Test
+    @DisplayName("Execute entity should use raw guarded parser for security decision lite")
     void executeEntityShouldUseRawGuardedParserForSecurityDecisionLite() {
         UnifiedLLMOrchestrator orchestrator = orchestratorReturning("""
                 {
@@ -96,6 +99,7 @@ class UnifiedLLMOrchestratorSecurityDecisionRawGuardTest {
     }
 
     @Test
+    @DisplayName("Execute entity should fail closed with provider timeout category")
     void executeEntityShouldFailClosedWithProviderTimeoutCategory() {
         UnifiedLLMOrchestrator orchestrator = orchestratorFailing(new RuntimeException(new TimeoutException("provider timeout")));
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
@@ -114,6 +118,7 @@ class UnifiedLLMOrchestratorSecurityDecisionRawGuardTest {
                 .containsEntry("securityDecisionFallbackReason", "LLM_EXECUTION_FAILED");
     }
     @Test
+    @DisplayName("Execute entity should fail closed when security decision raw execution fails")
     void executeEntityShouldFailClosedWhenSecurityDecisionRawExecutionFails() {
         UnifiedLLMOrchestrator orchestrator = orchestratorFailing(new IllegalStateException("connection refused"));
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
@@ -135,10 +140,11 @@ class UnifiedLLMOrchestratorSecurityDecisionRawGuardTest {
 
     /**
      * Why a call gave no decision is named: the provider stopped at the output limit (the thinking used it up), refused,
-     * sent an empty answer, was overloaded, limited the rate (Q-38: 429, after the retries) or refused the request
+     * sent an empty answer, was overloaded, limited the rate (429, after the retries) or refused the request
      * itself; only what is none of these is the model being unavailable.
      */
     @Test
+    @DisplayName("Execute entity should name why the provider gave no decision")
     void executeEntityShouldNameWhyTheProviderGaveNoDecision() {
         String empty = "LLM response is null or empty - RequestId: security-raw-empty";
         assertThat(failureCategory("max_tokens", new IllegalStateException(empty))).isEqualTo("OUTPUT_TRUNCATED");
@@ -155,8 +161,9 @@ class UnifiedLLMOrchestratorSecurityDecisionRawGuardTest {
         assertThat(failureCategory(null, new IllegalStateException("connection refused"))).isEqualTo("MODEL_UNAVAILABLE");
     }
 
-    /** D-8: a call the model ended at its context window is named so, not an empty answer or a cut one. */
+    /** A call the model ended at its context window is named so, not an empty answer or a cut one. */
     @Test
+    @DisplayName("Execute entity should name a call ended at the context window")
     void executeEntityShouldNameACallEndedAtTheContextWindow() {
         String empty = "LLM response is null or empty - RequestId: security-raw-window";
         assertThat(failureCategory("model_context_window_exceeded", new IllegalStateException(empty)))

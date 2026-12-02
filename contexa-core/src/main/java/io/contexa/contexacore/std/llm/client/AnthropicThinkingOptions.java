@@ -116,7 +116,7 @@ final class AnthropicThinkingOptions {
      * The options with the thinking the layer asks for as far as the model takes it and Spring AI can send it, the
      * provider's refusals for the model left out, and the output limit raised by the thinking budget or allowance; the
      * options are a copy the caller made for this call. The sampling an older model refuses with thinking on leaves the
-     * defaults only of a model Contexa made for its own calls; an application's chat model keeps them (R-9).
+     * defaults only of a model Contexa made for its own calls; an application's chat model keeps them.
      */
     static ChatOptions apply(ChatOptions options, ExecutionContext context, ChatModel selectedModel, String modelName) {
         if (options == null || context == null) {
@@ -141,7 +141,7 @@ final class AnthropicThinkingOptions {
         if (effort != null && wanted != null && (DISABLED.equals(wanted.type()) || BETWEEN_TOOLS.equals(wanted.type()))
                 && capability != null && capability.getOffMaxEffort() != null
                 && effort.ordinal() > capability.getOffMaxEffort().ordinal()) {
-            // D-2: thinking off and an effort the model does not take with it; both are left out (the model default).
+            // Thinking off and an effort the model does not take with it; both are left out (the model default).
             adjustments.add(OFF_WITH_EFFORT_NOT_ACCEPTED);
             wanted = null;
             effort = null;
@@ -162,7 +162,7 @@ final class AnthropicThinkingOptions {
             wanted = null;
         }
         if (effort != null) {
-            // Spring AI 1.1 options carry no output_config.effort; the start refuses an effort setting (D-1).
+            // Spring AI 1.1 options carry no output_config.effort; the start refuses an effort setting.
             addOnce(adjustments, NOT_EXPRESSIBLE_SPRING_AI_1_1);
         }
 
@@ -323,7 +323,7 @@ final class AnthropicThinkingOptions {
     /**
      * Starts the one resend without the refused groups: they count as refused for the model while it is in flight and
      * leave the default options in place of a model Contexa made for its own calls (so the request carries none of
-     * them), and the call notes them. An application's chat model keeps its defaults (R-9).
+     * them), and the call notes them. An application's chat model keeps its defaults.
      */
     static Resend beginResend(ExecutionContext context, ChatModel selectedModel, Set<String> groups) {
         String model = context != null ? text(context.getMetadata().get(REQUEST_MODEL)) : null;
@@ -397,7 +397,7 @@ final class AnthropicThinkingOptions {
     /**
      * Takes the fields the provider refused for the defaults' model out of the default options in place, returning
      * what it took out; other models' defaults stay as they are. The caller hands it only the defaults of a model
-     * Contexa made for its own calls, or a copy (R-9).
+     * Contexa made for its own calls, or a copy.
      */
     static Map<String, Object> removeRefusedInPlace(ChatOptions defaults) {
         String model = readString(defaults, "getModel");

@@ -39,12 +39,12 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Learns, once the user is verified, the request a restriction stopped (W5-2). When the engine enforces CHALLENGE,
+ * Learns, once the user is verified, the request a restriction stopped. When the engine enforces CHALLENGE,
  * ESCALATE or BLOCK on an analysed request, the request's facts are kept. When the user then passes the step-up the
  * decision asked for, or an administrator releases the block with ALLOW, those facts are learned: the baseline and the
  * past records learn the request's own path, resource, action, size and time, and the work profile adds the request as
  * an observation at a reduced weight. A request without kept facts is not learned here. The step-up also verifies the
- * requests a web filter stopped under the challenge; the first one sent again is learned the same way (N-LRN-3).
+ * requests a web filter stopped under the challenge; the first one sent again is learned the same way.
  */
 @Slf4j
 public class VerificationLearningService {
@@ -76,12 +76,12 @@ public class VerificationLearningService {
         this.securityZeroTrustProperties = securityZeroTrustProperties;
     }
 
-    /** Promotes the held requests whose values a step-up on a request with them vouches for (W5-1). */
+    /** Promotes the held requests whose values a step-up on a request with them vouches for. */
     public void setLearningPromotionService(LearningPromotionService learningPromotionService) {
         this.learningPromotionService = learningPromotionService;
     }
 
-    /** Where the outcome of a verification is written on the record of the decision it lifted (W5-4). */
+    /** Where the outcome of a verification is written on the record of the decision it lifted. */
     public void setPastRecordQuery(PastRecordQuery pastRecordQuery) {
         this.pastRecordQuery = pastRecordQuery;
     }
@@ -127,7 +127,7 @@ public class VerificationLearningService {
     }
 
     /**
-     * Writes how the decision that stopped the request ended on its record (W5-4): verified by the step-up or released
+     * Writes how the decision that stopped the request ended on its record: verified by the step-up or released
      * by an administrator. The record is the one of the request's own event, whatever kind it was stored as. The
      * outcome is first kept by the event, so a record stored after this still takes it when it is stored.
      */
@@ -174,7 +174,7 @@ public class VerificationLearningService {
     /**
      * Learns the user's request the step-up answered, from its kept facts: the baseline and the past records, and the
      * work profile at the reduced weight. False when no facts are kept for it. The step-up also verifies the requests
-     * the filter stopped under the challenge, for the first one sent again (N-LRN-3).
+     * the filter stopped under the challenge, for the first one sent again.
      */
     public boolean learnStepUp(String userId, String requestId) {
         Optional<SecurityEvent> held = take(userId, requestId, Verification.STEP_UP);
@@ -183,7 +183,7 @@ public class VerificationLearningService {
             return false;
         }
         SecurityEvent event = held.get();
-        // BR-C6: the record of a request learned after the user passed the step-up says so.
+        // The record of a request learned after the user passed the step-up says so.
         event.addMetadata(VectorDocumentMetadata.LEARNED_BY, LearnedBy.VERIFIED.name());
         if (securityLearningService != null) {
             securityLearningService.learnAndStore(userId.trim(), stepUpDecision(), event);
@@ -194,7 +194,7 @@ public class VerificationLearningService {
     }
 
     /**
-     * The step-up the challenge asked for verifies the requests the filter stopped under it (N-LRN-3). A synchronous
+     * The step-up the challenge asked for verifies the requests the filter stopped under it. A synchronous
      * challenged request did not run: it is learned from its kept facts here and is itself the request the user sends
      * again, so a copy of it the filter stopped meanwhile is left out and not learned twice.
      */
@@ -223,7 +223,7 @@ public class VerificationLearningService {
                 .build();
     }
 
-    /** The step-up vouches for the identity values of the request it answered (W5-1). */
+    /** The step-up vouches for the identity values of the request it answered. */
     private void promoteVouched(String userId, SecurityEvent event) {
         if (learningPromotionService == null || event.getMetadata() == null
                 || !(event.getMetadata().get(HeldRequestRecords.IDENTITY_VALUES) instanceof Collection<?> values)
@@ -231,7 +231,7 @@ public class VerificationLearningService {
             return;
         }
         try {
-            // QF-29: the held requests of the user within the tenant of the request the step-up answered.
+            // The held requests of the user within the tenant of the request the step-up answered.
             learningPromotionService.promoteVerified(LearningSubject.tenantOf(event), userId,
                     values.stream().map(String::valueOf).toList());
         } catch (RuntimeException e) {
@@ -240,7 +240,7 @@ public class VerificationLearningService {
     }
 
     /**
-     * Keeps a request a web filter stopped under the user's CHALLENGE, by its method and URI (N-LRN-3). It is not the
+     * Keeps a request a web filter stopped under the user's CHALLENGE, by its method and URI. It is not the
      * challenged request: the decision was taken on another request, and this one reached no protected method, so it
      * has no facts to keep. The step-up the challenge asks for verifies it, and the first one sent again is learned
      * ({@link #learnResent}).
@@ -260,7 +260,7 @@ public class VerificationLearningService {
 
     /**
      * Learns a request the decision in force allowed without analysis when it is the first one sent again, after the
-     * user passed the step-up, of the requests the filter stopped under the challenge (N-LRN-3). Sent again, it reached
+     * user passed the step-up, of the requests the filter stopped under the challenge. Sent again, it reached
      * the protected method with its own facts, so it is learned as the challenged request is: the baseline and the
      * past records from its facts, and the work profile at the reduced weight. Any other request is not learned here.
      * False when the request was not learned.
@@ -289,7 +289,7 @@ public class VerificationLearningService {
     }
 
     /**
-     * D-43: learns a request the memory of SHADOW holds a CHALLENGE for, as {@link #learnStepUp} learns a request once
+     * Learns a request the memory of SHADOW holds a CHALLENGE for, as {@link #learnStepUp} learns a request once
      * its user passed the step-up: the baseline, and the work profile at the reduced weight. No past record is stored
      * and no outcome is written on the decision's record, since no one was verified. False without a user.
      */
@@ -340,7 +340,7 @@ public class VerificationLearningService {
     }
 
     /**
-     * The method and URI a request is known by when it is sent again (N-LRN-3): the request the filter stopped and the
+     * The method and URI a request is known by when it is sent again: the request the filter stopped and the
      * one sent again carry the same; null without them or without a user.
      */
     static String requestSignature(SecurityEvent event) {

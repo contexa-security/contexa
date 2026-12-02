@@ -25,7 +25,7 @@ import java.util.TimeZone;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** W1-7: the same request reads the same in a JVM running in Seoul time and in one running in UTC. */
+/** The same request reads the same in a JVM running in Seoul time and in one running in UTC. */
 class EventClockTimeZoneTest {
 
     private static final Instant OBSERVED = Instant.parse("2026-09-30T03:17:00Z");
@@ -71,7 +71,7 @@ class EventClockTimeZoneTest {
 
         SecurityEvent first = read("session-7", OBSERVED);
         collector.collect(first);
-        // The session's request is recorded once its decision is final (W2-7).
+        // The session's request is recorded once its decision is final.
         collector.recorder().commit(first, "ALLOW", true);
         SessionNarrativeSnapshot snapshot = collector.collect(read("session-7", OBSERVED.plusSeconds(240))).orElseThrow();
 

@@ -67,7 +67,7 @@ public final class ProviderAwareChatOptionsFactory {
             "CONTEXA_LLM_MODEL_CAPABILITIES_ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS";
     /**
      * The Claude models that refuse any sampling value but the default with a 400 error, whether thinking is on or off
-     * (the Claude API thinking and migration documentation, read on 2026-10-30; D-7, QF-51): Claude Opus 4.7 and later,
+     * (the Claude API thinking and migration documentation, read on 2026-10-30): Claude Opus 4.7 and later,
      * Claude Sonnet 5 and 5.5, Claude Haiku 5.5, Claude Fable 5 and 5.1, Claude Mythos 5, 5.1 and Preview.
      */
     public static final String ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS =
@@ -97,23 +97,23 @@ public final class ProviderAwareChatOptionsFactory {
     /** Set when the Anthropic API version refuses every sampling value on every model (2026-10-21 and later). */
     private static final AtomicBoolean ANTHROPIC_SAMPLING_NEVER_SENT = new AtomicBoolean();
     /**
-     * K13: the context every Ollama call asks for unless its prompt needs more, so one model runner serves all calls:
+     * The context every Ollama call asks for unless its prompt needs more, so one model runner serves all calls:
      * Ollama reloads the model when a call asks for another context length (about 3 s on the measured GPU).
      */
     static final int DEFAULT_OLLAMA_CONTEXT_LENGTH = 16_384;
-    /** K13: the largest context an Ollama call asks for, unless configured otherwise. */
+    /** The largest context an Ollama call asks for, unless configured otherwise. */
     static final int DEFAULT_OLLAMA_MAX_CONTEXT_LENGTH = 32_768;
-    /** K13: the smallest context an Ollama call asks for (the server's own default). */
+    /** The smallest context an Ollama call asks for (the server's own default). */
     static final int OLLAMA_MIN_CONTEXT_LENGTH = 4_096;
-    /** K13: the room an Ollama call keeps for its answer when it sets no answer limit. */
+    /** The room an Ollama call keeps for its answer when it sets no answer limit. */
     static final int OLLAMA_DEFAULT_ANSWER_ROOM = 2_048;
-    /** K13: the room kept for the chat template's own tokens around the messages. */
+    /** The room kept for the chat template's own tokens around the messages. */
     static final int OLLAMA_TEMPLATE_ROOM = 256;
     private static final AtomicInteger CONFIGURED_OLLAMA_MAX_CONTEXT_LENGTH =
             new AtomicInteger(DEFAULT_OLLAMA_MAX_CONTEXT_LENGTH);
     private static final AtomicInteger CONFIGURED_OLLAMA_CONTEXT_LENGTH =
             new AtomicInteger(DEFAULT_OLLAMA_CONTEXT_LENGTH);
-    /** R-9: the application's chat models whose default options were checked at Contexa's first call on them. */
+    /** The application's chat models whose default options were checked at Contexa's first call on them. */
     private static final Map<ChatModel, Boolean> REPORTED_APPLICATION_MODELS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
@@ -136,14 +136,14 @@ public final class ProviderAwareChatOptionsFactory {
         setIfText(CONFIGURED_OLLAMA_DISABLE_THINKING_PATTERNS, disableThinkingPatterns);
     }
 
-    /** K13: the largest context an Ollama call asks for (from the application configuration); none keeps the default. */
+    /** The largest context an Ollama call asks for (from the application configuration); none keeps the default. */
     public static void configureOllamaMaxContextLength(Integer maxContextLength) {
         CONFIGURED_OLLAMA_MAX_CONTEXT_LENGTH.set(maxContextLength != null && maxContextLength >= OLLAMA_MIN_CONTEXT_LENGTH
                 ? maxContextLength : DEFAULT_OLLAMA_MAX_CONTEXT_LENGTH);
     }
 
     /**
-     * Plan 3.5 (check 4): the largest context an Ollama call asks for, which a prompt version and the longest input
+     * The largest context an Ollama call asks for, which a prompt version and the longest input
      * must fit in.
      */
     public static int ollamaMaxContextLength() {
@@ -151,7 +151,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * K13: the context every Ollama call asks for unless its prompt needs more (from the application configuration);
+     * The context every Ollama call asks for unless its prompt needs more (from the application configuration);
      * none keeps the default. A num_ctx set on the Ollama options stands before it.
      */
     public static void configureOllamaContextLength(Integer contextLength) {
@@ -287,7 +287,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * R-9: sets in the default options of a chat model Contexa made for its own calls ({@link ContexaChatModelInstances})
+     * The default options of a chat model instance Contexa makes for its own calls ({@link ContexaChatModelInstances})
      * what the model it runs takes. Spring AI merges a model's defaults into every request it sends, and a request cannot
      * take a default out, so this is set in the defaults: no sampling value for a model that takes none but the default,
      * the completion token field of an OpenAI reasoning model, no field the provider refused for the model. A chat model
@@ -309,7 +309,7 @@ public final class ProviderAwareChatOptionsFactory {
     /**
      * Sets in the default options what the model they name takes, and returns the fields it took out. A Claude model:
      * no sampling value when it refuses any but the default (Spring AI's own default temperature, 0.8, included), and
-     * none the provider refused for it (design 4.5-C). An OpenAI model, as its configured capabilities say: the model
+     * none the provider refused for it. An OpenAI model, as its configured capabilities say: the model
      * named, the completion token field in place of max_tokens, no sampling value.
      */
     private static Set<String> normalizeDefaults(ChatOptions options) {
@@ -458,7 +458,7 @@ public final class ProviderAwareChatOptionsFactory {
         return options;
     }
 
-    /** W4-6: the reasoning effort the options carry to the provider, recorded on the call. */
+    /** The reasoning effort the options carry to the provider, recorded on the call. */
     private static void recordProviderReasoningEffort(ExecutionContext context, ChatOptions options) {
         String reasoningEffort = readString(options, "getReasoningEffort");
         if (context != null && reasoningEffort != null) {
@@ -467,7 +467,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * W4-6: the determinism settings the call asked for (a security decision's platform values) that the options do not
+     * The determinism settings the call asked for (a security decision's platform values) that the options do not
      * carry because the provider or the model does not take them, recorded on the call.
      */
     private static void recordDeterminismNotApplied(ExecutionContext context, ChatOptions options) {
@@ -524,7 +524,7 @@ public final class ProviderAwareChatOptionsFactory {
 
     /**
      * An OpenAI model outside the completion token rule takes the provider options only for what the generic options
-     * cannot carry: the prompt cache key (W3-8) or the output schema (W4-2).
+     * cannot carry: the prompt cache key or the output schema.
      */
     private static boolean needsOpenAiOptions(ExecutionContext context) {
         return metadataText(context, PROMPT_CACHE_KEY) != null
@@ -533,7 +533,7 @@ public final class ProviderAwareChatOptionsFactory {
 
     /**
      * Puts the context's output schema on a copy of options that support structured output and records that it went
-     * out (W4-2); options that cannot carry a schema stay as they are, and the system text then states the schema.
+     * options that cannot carry a schema stay as they are, and the system text then states the schema.
      */
     private static ChatOptions withOutputSchema(ChatOptions options, ExecutionContext context) {
         String schema = context != null ? metadataText(context, ExecutionContext.OUTPUT_SCHEMA) : null;
@@ -674,7 +674,7 @@ public final class ProviderAwareChatOptionsFactory {
 
     /**
      * OpenAI options for a model outside the completion token rule: what the generic options carry plus the prompt
-     * cache key (W3-8); the output schema is added after (W4-2). The reasoning model options are left out, since older
+     * cache key; the output schema is added after. The reasoning model options are left out, since older
      * models refuse them.
      */
     private static ChatOptions buildOpenAiPromptCacheOptions(ExecutionContext context, ChatModel selectedModel) {
@@ -705,7 +705,7 @@ public final class ProviderAwareChatOptionsFactory {
         return (ChatOptions) copy;
     }
 
-    /** Sends the request's provider prompt cache key (W3-8) and records that it was sent. */
+    /** Sends the request's provider prompt cache key and records that it was sent. */
     private static void applyPromptCacheKey(Object options, ExecutionContext context) {
         String promptCacheKey = metadataText(context, PROMPT_CACHE_KEY);
         if (promptCacheKey == null || !isOpenAiOptions(options)) {
@@ -735,7 +735,7 @@ public final class ProviderAwareChatOptionsFactory {
             invokeBuilder(builder, "topP", Double.class, context.getTopP());
         }
         if (context.getSeed() != null) {
-            // W4-6: the OpenAI reasoning models take a seed though only the default sampling (checked on gpt-6-luna).
+            // The OpenAI reasoning models take a seed though only the default sampling (checked on gpt-6-luna).
             invokeBuilder(builder, "seed", Integer.class, context.getSeed());
         }
         if (context.getMaxTokens() != null) {
@@ -1072,7 +1072,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * K13: an Ollama server reads a prompt within its context length (num_ctx), 4,096 tokens unless a call asks for more,
+     * An Ollama server reads a prompt within its context length (num_ctx), 4,096 tokens unless a call asks for more,
      * and cuts the front of a longer prompt in silence, the system text first. A call therefore asks for one context,
      * the num_ctx of the Ollama options or else the configured context (16,384 tokens by default), so one model runner
      * serves every call (Ollama reloads the model for another length), and doubles it only for a prompt and answer that
@@ -1106,7 +1106,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * K13: the input tokens of a prompt, estimated from above without the model's tokenizer: one token per three UTF-8
+     * The input tokens of a prompt, estimated from above without the model's tokenizer: one token per three UTF-8
      * bytes (English text runs near four bytes a token; a Korean syllable takes three bytes and about one token).
      */
     static int estimatedPromptTokens(Prompt prompt) {

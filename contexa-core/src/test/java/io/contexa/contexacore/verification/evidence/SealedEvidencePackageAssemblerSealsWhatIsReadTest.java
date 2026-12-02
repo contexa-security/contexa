@@ -24,9 +24,10 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * R4-C2: the sealed package keeps what a decision recorded and what the prompt inspector reads (the inspection sources
+ * The sealed package keeps what a decision recorded and what the prompt inspector reads (the inspection sources
  * test), and nothing the twelve-metric verification alone used: no evidence contract, no fault scenario rewriting, no
  * retrieval state recomputed at sealing, no runtime governance rule keys, no canonical context hash, no verification
  * model key and no metadata provider ledgers.
@@ -41,8 +42,9 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     private final SealedEvidencePackageAssembler assembler = new SealedEvidencePackageAssembler(
             JSON, new CanonicalSecurityContextSerializer(JSON), new SealedEvidencePackageIntegrity(), traceStore);
 
-    /** R4-S4 (D-C): a package expires after the retention the host sets, by default 90 days. */
+    /** A package expires after the retention the host sets, by default 90 days. */
     @Test
+    @DisplayName("A package expires after the retention the host sets")
     void aPackageExpiresAfterTheRetentionTheHostSets() {
         SealedEvidencePackageAssembler thirtyDays = new SealedEvidencePackageAssembler(JSON,
                 new CanonicalSecurityContextSerializer(JSON), new SealedEvidencePackageIntegrity(), traceStore,
@@ -57,8 +59,9 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
         assertThat(defaulted.getExpiresAt()).isBetween(before.plus(Duration.ofDays(90)), after.plus(Duration.ofDays(90)));
     }
 
-    /** Q-11 (PR-59): the request facts name the session by its reference, the same for the same session. */
+    /** The request facts name the session by its reference, the same for the same session. */
     @Test
+    @DisplayName("The request facts name the session by its reference")
     void theRequestFactsNameTheSessionByItsReference() throws Exception {
         SealedEvidencePackage sealed = seal("req-q11", "user prompt", Map.of(), List.of(), Map.of());
 
@@ -67,8 +70,9 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
         assertThat(facts.get("contextBindingHash")).as("the binding is kept").isNotNull();
     }
 
-    /** W4-3: the decision record keeps the reason codes the model gave with the fact IDs they cite. */
+    /** The decision record keeps the reason codes the model gave with the fact IDs they cite. */
     @Test
+    @DisplayName("The decision record keeps the reason codes")
     void theDecisionRecordKeepsTheReasonCodes() throws Exception {
         SealedEvidencePackage sealed = seal(assembler, "req-w43", "user prompt", Map.of(), List.of(), Map.of(),
                 List.of(new SecurityDecisionOutputContract.Citation("DEVIATION_TIME", "F1")));
@@ -77,8 +81,9 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
         assertThat(decision).containsEntry("reasonCodes", List.of(Map.of("code", "DEVIATION_TIME", "fact", "F1")));
     }
 
-    /** W6-6 (P6-CHANGE-4): the decision section keeps every model call stage the event recorded, in order. */
+    /** The decision section keeps every model call stage the event recorded, in order. */
     @Test
+    @DisplayName("The decision section keeps every model call stage")
     void theDecisionSectionKeepsEveryModelCallStage() throws Exception {
         List<Map<String, Object>> stages = List.of(Map.of("layer", "Layer1", "userPromptHash", "sha256:first"),
                 Map.of("layer", "Layer2", "userPromptHash", "sha256:first"));
@@ -92,10 +97,11 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     }
 
     /**
-     * N-OUT-1 (G1-2, G2-8): the decision section keeps the model output: the first verdict, the re-call, the raw answers
+     * The decision section keeps the model output: the first verdict, the re-call, the raw answers
      * and the effective settings the call ran with.
      */
     @Test
+    @DisplayName("The decision section keeps the model output")
     void theDecisionSectionKeepsTheModelOutput() throws Exception {
         Map<String, Object> eventMetadata = new HashMap<>();
         eventMetadata.put("securityDecisionInitialProposedAction", "CHALLENGE");
@@ -125,8 +131,9 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
                 .containsEntry("providerFinishReason", "stop");
     }
 
-    /** T10 (design 4.6): the seal's model output keeps what the call sent for Anthropic thinking. */
+    /** The seal's model output keeps what the call sent for Anthropic thinking. */
     @Test
+    @DisplayName("The decision section keeps the thinking the call sent")
     void theDecisionSectionKeepsTheThinkingTheCallSent() throws Exception {
         Map<String, Object> eventMetadata = new HashMap<>();
         eventMetadata.put("providerThinkingRequested", "BUDGET");
@@ -146,10 +153,11 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     }
 
     /**
-     * N-OUT-3: the model output keeps every output retry of the decision in its order across the layers, next to the
+     * The model output keeps every output retry of the decision in its order across the layers, next to the
      * single retry fields that hold the last layer's; the model call stages stay as the event recorded them.
      */
     @Test
+    @DisplayName("The model output keeps every output retry in its order")
     void theModelOutputKeepsEveryOutputRetryInItsOrder() throws Exception {
         List<Map<String, Object>> retries = List.of(
                 Map.of("layer", "Layer1", "reason", "OUTPUT_TRUNCATED", "succeeded", false,
@@ -179,6 +187,7 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     }
 
     @Test
+    @DisplayName("No evidence contract is evaluated or sealed")
     void noEvidenceContractIsEvaluatedOrSealed() {
         SealedEvidencePackage sealed = seal("req-c2-1", "user prompt", Map.of(), List.of(), Map.of());
 
@@ -189,6 +198,7 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     }
 
     @Test
+    @DisplayName("The retrieval state is sealed as the decision recorded it")
     void theRetrievalStateIsSealedAsTheDecisionRecordedIt() throws Exception {
         Map<String, Object> eventMetadata = new HashMap<>();
         eventMetadata.put("ragSearchExecuted", true);
@@ -205,6 +215,7 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     }
 
     @Test
+    @DisplayName("A fault scenario marker no longer rewrites the sealed package")
     void aFaultScenarioMarkerNoLongerRewritesTheSealedPackage() throws Exception {
         Map<String, Object> promptMetadata = new HashMap<>();
         promptMetadata.put("pqaPromptFaultApplied", true);
@@ -222,6 +233,7 @@ class SealedEvidencePackageAssemblerSealsWhatIsReadTest {
     }
 
     @Test
+    @DisplayName("The execution metadata keeps no key only the twelve metric verification read")
     void theExecutionMetadataKeepsNoKeyOnlyTheTwelveMetricVerificationRead() throws Exception {
         Map<String, Object> promptMetadata = new HashMap<>();
         promptMetadata.put("promptVersion", "v20");

@@ -62,7 +62,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * The causes of the wrong answers (quality plan 3.5): the wrong answers of a measurement and the decisions an
+ * The causes of the wrong answers: the wrong answers of a measurement and the decisions an
  * administrator rated inadequate are put down to a cause by the deterministic rules of {@link QualityCauseClassifier}
  * and kept in {@code ctxa_prompt_version_case_cause}, one row per answer and one per decision; an administrator may put
  * one down to another cause.
@@ -150,7 +150,7 @@ public class PromptQualityCauses {
     /**
      * How many wrong answers are put down to a cause, and for how many of them the cause's rule could not be computed.
      *
-     * @param notComputed the listed answers whose rule of this cause could not be computed (plan 3.5: the screen
+     * @param notComputed the listed answers whose rule of this cause could not be computed (the screen
      *                    states the conditions a cause is computed under)
      */
     public record Count(QualityCause cause, @Nullable QualityCauseFix fix, int count, int notComputed) {
@@ -184,7 +184,7 @@ public class PromptQualityCauses {
     private final Clock clock;
 
     /**
-     * @param timeLimitMillis the time limit of a first-layer model call of the decisions (plan 3.5: the limit of the
+     * @param timeLimitMillis the time limit of a first-layer model call of the decisions (the limit of the
      *                        decisions, not the replay's); 0 or less when it is not known
      */
     public PromptQualityCauses(Supplier<JdbcTemplate> jdbc, PromptQualityCases cases, ObjectMapper json,
@@ -204,7 +204,7 @@ public class PromptQualityCauses {
     }
 
     /**
-     * The time limit a first-layer model call of the decisions has, which tells a timeout apart (plan 3.5: the screen
+     * The time limit a first-layer model call of the decisions has, which tells a timeout apart (the screen
      * states the conditions a cause is computed under); 0 or less when it is not known.
      */
     public long timeLimitMillis() {

@@ -37,7 +37,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-/** Ownership design S-8 (D-4): the application's interactive sign-in goes to the engine as Contexa's own does. */
+/** The application's interactive sign-in goes to the engine as Contexa's own does. */
 class SandboxSignInListenerTest {
 
     @AfterEach

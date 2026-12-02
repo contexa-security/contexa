@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * What an access token says about how its request was authorised (A2-11, AG-12f), read from the token itself: the kind
+ * What an access token says about how its request was authorised, read from the token itself: the kind
  * of credential, the grant its form shows (RFC 8693 {@code act}: a token exchange; a client's own token: client
  * credentials; otherwise only a grant the token states), the client it was issued to, when it was issued and until
  * when it holds, the actors before the one sending it, and whether it is bound to a key (RFC 9449 DPoP {@code cnf.jkt},

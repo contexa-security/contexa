@@ -77,7 +77,7 @@ class SecurityDecisionResponseProcessorTest {
     }
 
     /**
-     * W4-2: a response with reason codes keeps them and its reason within the output contract's 300 characters, which
+     * A response with reason codes keeps them and its reason within the output contract's 300 characters, which
      * the provider schema cannot carry; a response without reason codes is held to the general 280 characters.
      */
     @Test

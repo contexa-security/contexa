@@ -32,7 +32,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Redis-backed lock service. Z-16 (F4): it answers as InMemoryDistributedLockService does. A lock lasts the timeout it
+ * Redis-backed lock service. It answers as InMemoryDistributedLockService does. A lock lasts the timeout it
  * is taken with, to the millisecond, and thirty seconds without one; distinct resource keys are distinct locks; a lock
  * past its timeout is lost to its owner; a failing operation is wrapped alike; blank arguments are refused alike.
  */
@@ -113,8 +113,7 @@ public class RedisDistributedLockService implements DistributedLockService {
 
     /**
      * The Redis key part of a resource key. A key that sanitizing changes or that is too long ends with a hash of the
-     * resource key, so distinct resource keys never share a lock (Z-16, F4: {@code a@b.com} and {@code a#b.com} once
-     * did).
+     * resource key, so distinct resource keys never share a lock ({@code a@b.com} and {@code a#b.com} once did).
      */
     private String sanitizeKey(String key) {
         if (key == null || key.isBlank()) {

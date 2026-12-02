@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * W4-2: a security decision names no model, so the contextual and expert strategies judge native structured output by
+ * A security decision names no model, so the contextual and expert strategies judge native structured output by
  * the chat model the model selection picks; their beans hand them the model selection, taken when needed.
  */
 class StrategyModelSelectionWiringTest {

@@ -214,7 +214,7 @@ class SecurityDecisionEnforcementHandlerShadowMemoryTest {
     }
 
     @Test
-    @DisplayName("D-43: with the setting a CHALLENGE of SHADOW is learned as ENFORCE learns it after the step-up")
+    @DisplayName("With the setting a CHALLENGE of SHADOW is learned as ENFORCE learns it after the step-up")
     void aShadowChallengeIsLearnedWithTheSetting() {
         SecurityEvent event = event("request-shadow-challenge");
 
@@ -229,7 +229,7 @@ class SecurityDecisionEnforcementHandlerShadowMemoryTest {
     }
 
     @Test
-    @DisplayName("D-43: without the setting a CHALLENGE of SHADOW is not learned, as before")
+    @DisplayName("Without the setting a CHALLENGE of SHADOW is not learned, as before")
     void aShadowChallengeIsNotLearnedWithoutTheSetting() {
         learningHandler(SecurityZeroTrustProperties.EnforcementMode.SHADOW, false)
                 .handle(contextWith(event("request-shadow-default"), ZeroTrustAction.CHALLENGE));
@@ -239,7 +239,7 @@ class SecurityDecisionEnforcementHandlerShadowMemoryTest {
     }
 
     @Test
-    @DisplayName("D-43: a BLOCK of SHADOW, or a CHALLENGE kept out by a stricter one, is never learned")
+    @DisplayName("A BLOCK of SHADOW, or a CHALLENGE kept out by a stricter one, is never learned")
     void aShadowBlockOrAKeptOutChallengeIsNotLearned() {
         SecurityDecisionEnforcementHandler learningOn = learningHandler(SecurityZeroTrustProperties.EnforcementMode.SHADOW, true);
         learningOn.handle(contextWith(event("request-shadow-block"), ZeroTrustAction.BLOCK));
@@ -251,7 +251,7 @@ class SecurityDecisionEnforcementHandlerShadowMemoryTest {
     }
 
     @Test
-    @DisplayName("D-43: under ENFORCE a CHALLENGE is held for the step-up and not learned at once, whatever the setting")
+    @DisplayName("Under ENFORCE a CHALLENGE is held for the step-up and not learned at once, whatever the setting")
     void underEnforceAChallengeIsHeldNotLearned() {
         when(enforcedStore.writeFinalAction(anyString(), any(ZeroTrustAction.class), anyMap()))
                 .thenReturn(ZeroTrustActionRepository.FinalActionWrite.APPLIED);

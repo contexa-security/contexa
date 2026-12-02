@@ -36,7 +36,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The delegations kept in the {@code ctxa_agent_delegation_record} table (docs/agent OC-1). The rules are the shared ones of
+ * The delegations kept in the {@code ctxa_agent_delegation_record} table. The rules are the shared ones of
  * {@link AgentDelegations}; a revocation is one conditional update, so two revocations keep the first.
  */
 public class JdbcDelegationRegistry implements DelegationRegistry {
@@ -139,7 +139,7 @@ public class JdbcDelegationRegistry implements DelegationRegistry {
         return jdbc.query(sql.toString(), JdbcDelegationRegistry::delegation, arguments.toArray());
     }
 
-    /** N10: the delegations that hold at the moment, counted by the rule {@link #current} reads them with. */
+    /** The delegations that hold at the moment, counted by the rule {@link #current} reads them with. */
     @Override
     public long countValidAt(Instant at) {
         Timestamp when = timestamp(at != null ? at : clock.instant());

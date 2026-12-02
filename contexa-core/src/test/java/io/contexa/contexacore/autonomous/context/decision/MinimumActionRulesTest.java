@@ -23,7 +23,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** W4-4: the minimum-action rules P1-P3 read the structured decision facts (dictionary 6, plan 7). */
+/** The minimum-action rules P1-P3 read the structured decision facts. */
 class MinimumActionRulesTest {
 
     private static final MinimumActionRules.Settings DEFAULTS = MinimumActionRules.Settings.DEFAULTS;
@@ -96,10 +96,11 @@ class MinimumActionRulesTest {
     }
 
     /**
-     * Q-87 (N-P3-1): a policy the records do not satisfy asks for a review: a verification of the user does not supply
+     * A policy the records do not satisfy asks for a review: a verification of the user does not supply
      * the missing record, so a challenge is weaker than P3, while P1 keeps the challenge.
      */
     @Test
+    @DisplayName("An unsatisfied policy asks for a review and a challenge is weaker")
     void anUnsatisfiedPolicyAsksForAReviewAndAChallengeIsWeaker() {
         PolicySatisfaction no = new PolicySatisfaction(false, null, List.of(), "no approval", List.of());
         List<MinimumActionRules.Hit> p3 = MinimumActionRules.evaluate(facts(no), "NORMAL", "READ", DEFAULTS);
@@ -115,11 +116,12 @@ class MinimumActionRulesTest {
     }
 
     /**
-     * Q-87 (N-P3-1, N-CONF-1): the host may name CHALLENGE or ESCALATE as the P3 floor. A floor of BLOCK could never
+     * The host may name CHALLENGE or ESCALATE as the P3 floor. A floor of BLOCK could never
      * be met, as a BLOCK needs decisive block evidence the policy facts are not; it, and any other value, is refused
      * when the settings are made, instead of silently becoming a review.
      */
     @Test
+    @DisplayName("The host names a P3 floor the policy facts can meet and any other value is refused")
     void theHostNamesAP3FloorThePolicyFactsCanMeetAndAnyOtherValueIsRefused() {
         PolicySatisfaction no = new PolicySatisfaction(false, null, List.of(), "no approval", List.of());
 

@@ -24,8 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A real authorization denial is kept as a session record line and a denied scope observation, without analysis
- * (W1-6).
+ * A real authorization denial is kept as a session record line and a denied scope observation, without analysis.
  */
 class AuthorizationDenialRecorderTest {
 
@@ -87,7 +86,7 @@ class AuthorizationDenialRecorderTest {
         new AuthorizationDenialRecorder(publisher, dataStore, mock(RoleScopeCollector.class))
                 .record(invocation, authentication, "role cannot read customers");
 
-        // A refused authorization is one of the session's decisions, so the next request can count it (W1-11).
+        // A refused authorization is one of the session's decisions, so the next request can count it.
         ArgumentCaptor<String> line = ArgumentCaptor.forClass(String.class);
         verify(dataStore).addSessionDecision(eq("session-9"), line.capture());
         SessionDecisionRecord record = SessionDecisionRecord.decode(line.getValue());

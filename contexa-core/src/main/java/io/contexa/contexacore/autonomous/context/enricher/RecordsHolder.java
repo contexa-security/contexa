@@ -23,9 +23,9 @@ import org.springframework.lang.Nullable;
 import java.util.Map;
 
 /**
- * Whose company records a request is judged with (docs/agent A2-12), for a host's record providers
+ * Whose company records a request is judged with, for a host's record providers
  * ({@link FrictionContextProvider}). A person's request is judged with that person's records. An agent's request is
- * judged with the records of the person who answers for it (A1-6): the person it acts for, or else its sponsor, since
+ * judged with the records of the person who answers for it: the person it acts for, or else its sponsor, since
  * an agent has no assignment, duty or tickets of its own. A provider looks the records up for {@link #id()} and states
  * the holder with {@link #stateOn(CanonicalSecurityContext)}, so that the prompt says whose records they are.
  *
@@ -41,7 +41,7 @@ public record RecordsHolder(String id, String relation) {
     /** The registered sponsor of an agent that acts on its own. */
     public static final String SPONSOR = "SPONSOR";
 
-    /** The publisher's payload keys this reads (ZeroTrustEventPublisher A1-6). */
+    /** The publisher's payload keys this reads (ZeroTrustEventPublisher). */
     private static final String SUBJECT_KIND = "executionSubjectKind";
     private static final String ACCOUNTABLE = "agentAccountableId";
     private static final String DELEGATOR_ID = "delegatorId";

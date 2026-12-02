@@ -32,6 +32,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * The seal integrity check: a package as the assembler seals it matches its hashes, the prompt the model got is the
@@ -48,8 +49,9 @@ class SealIntegrityCheckTest {
     private final SealedEvidencePackageAssembler assembler = new SealedEvidencePackageAssembler(
             JSON, new CanonicalSecurityContextSerializer(JSON), integrity, traceStore);
 
-    /** R1b-3: the prompt hash is the render metadata's own: the same hash form, taken of the same combined prompt. */
+    /** The prompt hash is the render metadata's own: the same hash form, taken of the same combined prompt. */
     @Test
+    @DisplayName("The prompt hash is the render metadatas own")
     void thePromptHashIsTheRenderMetadatasOwn() {
         assertThat(PromptGovernanceSupport.combinedPrompt("system", "user")).isEqualTo("system\n---\nuser");
         assertThat(SealIntegrityCheck.sha256("system\n---\nuser"))
@@ -59,15 +61,17 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A package as the assembler seals it keeps its integrity")
     void aPackageAsTheAssemblerSealsItKeepsItsIntegrity() {
         PromptInspectionCheckResult check = check(seal("user prompt", "user prompt", Map.of()));
 
         assertThat(check.findings()).isEmpty();
-        // Package hash, prompts, five hashes, parity and the request the facts name (R1b-9: one trace).
+        // Package hash, prompts, five hashes, parity and the request the facts name (one trace).
         assertThat(check.matched()).isEqualTo(9);
     }
 
     @Test
+    @DisplayName("A user prompt changed after sealing is pointed at by the package and prompt hashes")
     void aUserPromptChangedAfterSealingIsPointedAtByThePackageAndPromptHashes() {
         SealedEvidencePackage sealed = seal("user prompt", "user prompt", Map.of());
         sealed.setUserPromptText("user prompt with a line added later");
@@ -79,6 +83,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A package without a package hash cannot be verified and says so")
     void aPackageWithoutAPackageHashCannotBeVerifiedAndSaysSo() {
         SealedEvidencePackage sealed = seal("user prompt", "user prompt", Map.of());
         sealed.setPackageHash(null);
@@ -88,8 +93,9 @@ class SealIntegrityCheckTest {
         assertThat(finding.sourceRef()).isEqualTo("sealedPackage.packageHash");
     }
 
-    /** Q-21 (PR-75): where the installation signs, a package without its signature fails the inspection. */
+    /** Where the installation signs, a package without its signature fails the inspection. */
     @Test
+    @DisplayName("A package without its signature fails the inspection")
     void aPackageWithoutItsSignatureFailsTheInspection() {
         SealedEvidencePackageIntegrity signing = new SealedEvidencePackageIntegrity(HmacEvidenceSigner.of(
                 Map.of("k1", Base64.getEncoder().encodeToString("k1-0123456789abcdef0123456789abcd".getBytes())), null));
@@ -107,8 +113,9 @@ class SealIntegrityCheckTest {
         });
     }
 
-    /** Q-21 (PR-76): the package after one that was removed names where the chain breaks. */
+    /** The package after one that was removed names where the chain breaks. */
     @Test
+    @DisplayName("A package whose predecessor is gone names the break in the chain")
     void aPackageWhosePredecessorIsGoneNamesTheBreakInTheChain() {
         SealedEvidencePackageIntegrity signing = new SealedEvidencePackageIntegrity(HmacEvidenceSigner.of(
                 Map.of("k1", Base64.getEncoder().encodeToString("k1-0123456789abcdef0123456789abcd".getBytes())), null));
@@ -144,6 +151,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A prompt the model got other than the rendered one without a recorded reason is pointed at")
     void aPromptTheModelGotOtherThanTheRenderedOneWithoutARecordedReasonIsPointedAt() {
         PromptInspectionFinding finding = single(check(seal("rendered prompt", "changed prompt", Map.of())));
 
@@ -152,6 +160,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A recorded compression explains a difference between the rendered and the sent prompt")
     void aRecordedCompressionExplainsADifferenceBetweenTheRenderedAndTheSentPrompt() {
         PromptInspectionCheckResult check = check(seal("rendered prompt", "compressed prompt",
                 Map.of("promptCompressionApplied", true)));
@@ -160,6 +169,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A package without its request ID cannot be traced and is pointed at")
     void aPackageWithoutItsRequestIdCannotBeTracedAndIsPointedAt() {
         SealedEvidencePackage sealed = seal("user prompt", "user prompt", Map.of());
         sealed.setCorrelationId(null);
@@ -171,8 +181,9 @@ class SealIntegrityCheckTest {
                 .contains("requestId").doesNotContain("correlationId");
     }
 
-    /** R1b-9: the trace compares: the request facts name the request the package is sealed for. */
+    /** The trace compares: the request facts name the request the package is sealed for. */
     @Test
+    @DisplayName("The request facts of another request are pointed at")
     void theRequestFactsOfAnotherRequestArePointedAt() {
         SealedEvidencePackage sealed = seal("user prompt", "user prompt", Map.of());
         assertThat(check(sealed).findings()).isEmpty();
@@ -187,8 +198,9 @@ class SealIntegrityCheckTest {
                 });
     }
 
-    /** R1b-9: no code writes a whitespace-only layout ledger, so it is no reason for a different prompt. */
+    /** No code writes a whitespace-only layout ledger, so it is no reason for a different prompt. */
     @Test
+    @DisplayName("A layout ledger is no reason for a different prompt")
     void aLayoutLedgerIsNoReasonForADifferentPrompt() {
         SealedEvidencePackage sealed = seal("rendered user prompt", "user prompt", Map.of("promptCompressionLedger",
                 List.of(Map.of("scopeKey", "USER_PROMPT_LAYOUT", "action", "TRIMMED",
@@ -197,8 +209,9 @@ class SealIntegrityCheckTest {
         assertThat(check(sealed).findings()).extracting(PromptInspectionFinding::entry).containsExactly("rawUserPrompt");
     }
 
-    /** R1b-5: a sealed source that does not read is named once and is never compared as if it were empty. */
+    /** A sealed source that does not read is named once and is never compared as if it were empty. */
     @Test
+    @DisplayName("A sealed source that does not read is named")
     void aSealedSourceThatDoesNotReadIsNamed() {
         SealedEvidencePackage sealed = seal("user prompt", "user prompt", Map.of());
         sealed.setAuthStateJson("{not json");
@@ -212,10 +225,11 @@ class SealIntegrityCheckTest {
     }
 
     /**
-     * W6-6 (P6-CHANGE-4): the sealed prompt is the one the decision rests on, the prompt the last model call sent; a
+     * The sealed prompt is the one the decision rests on, the prompt the last model call sent; a
      * second pass that called the model again is the last call.
      */
     @Test
+    @DisplayName("The sealed prompt is the one the last model call sent")
     void theSealedPromptIsTheOneTheLastModelCallSent() throws Exception {
         SealedEvidencePackage sealed = withStages(seal("user prompt", "user prompt", Map.of()), List.of(
                 Map.of("layer", "Layer1", "userPromptHash", SealIntegrityCheck.sha256("first pass prompt")),
@@ -228,6 +242,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A sealed prompt other than the last model calls is pointed at")
     void aSealedPromptOtherThanTheLastModelCallsIsPointedAt() throws Exception {
         SealedEvidencePackage sealed = withStages(seal("user prompt", "user prompt", Map.of()), List.of(
                 Map.of("layer", "Layer1", "userPromptHash", SealIntegrityCheck.sha256("user prompt")),
@@ -243,6 +258,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("A last model call without its prompt hash cannot be compared and says so")
     void aLastModelCallWithoutItsPromptHashCannotBeComparedAndSaysSo() throws Exception {
         SealedEvidencePackage sealed = withStages(seal("user prompt", "user prompt", Map.of()),
                 List.of(Map.of("layer", "Layer1")));
@@ -263,17 +279,18 @@ class SealIntegrityCheckTest {
         return sealed;
     }
 
-    /** N-OUT-3: the rule the retries of the P8 N-OUT-2 host decision (N2A) broke in both layers. */
+    /** The rule the retries of a recorded host decision broke in both layers. */
     private static final String BROKEN_RULE =
             "REASON_CODE_MISMATCH: POLICY_UNKNOWN P1 (the code does not cite PAST_RECORDS.PastRecordCounts)";
 
     /**
-     * N-OUT-3: the decision's output retries agree with its model call stages, a stage that retried owning one, and
-     * the last model call's retry is the one the single retry fields name (P8 N-OUT-2 host, N2A: the first layer's
+     * The decision's output retries agree with its model call stages, a stage that retried owning one, and
+     * the last model call's retry is the one the single retry fields name (a recorded host decision: the first layer's
      * truncated retry, then the second layer's corrective one). A package sealed before the retries were kept is not
      * compared.
      */
     @Test
+    @DisplayName("Retries that agree with the stages and the single fields are matched")
     void retriesThatAgreeWithTheStagesAndTheSingleFieldsAreMatched() throws Exception {
         SealedEvidencePackage before = withDecision(seal("user prompt", "user prompt", Map.of()), n2aStages(),
                 singleFields("REASON_CODE_MISMATCH", false));
@@ -288,8 +305,9 @@ class SealIntegrityCheckTest {
         assertThat(check.matched()).isEqualTo(13);
     }
 
-    /** N-OUT-3: a retry other than the one its model call stage recorded is pointed at. */
+    /** A retry other than the one its model call stage recorded is pointed at. */
     @Test
+    @DisplayName("A retry other than its stages is pointed at")
     void aRetryOtherThanItsStagesIsPointedAt() throws Exception {
         List<Map<String, Object>> retries = List.of(retry("Layer1", "OUTPUT_TRUNCATED", true, null),
                 retry("Layer2", "REASON_CODE_MISMATCH", false, BROKEN_RULE));
@@ -305,8 +323,9 @@ class SealIntegrityCheckTest {
         assertThat(finding.actual()).isEqualTo("Layer1: OUTPUT_TRUNCATED, succeeded true");
     }
 
-    /** N-OUT-3: a retry no model call stage recorded is pointed at; a stage that did not retry owns none. */
+    /** A retry no model call stage recorded is pointed at; a stage that did not retry owns none. */
     @Test
+    @DisplayName("A retry no model call stage recorded is pointed at")
     void aRetryNoModelCallStageRecordedIsPointedAt() throws Exception {
         List<Map<String, Object>> stages = List.of(stage("Layer1", "first pass prompt", null, null, null),
                 stage("Layer2", "user prompt", "REASON_CODE_MISMATCH", false, BROKEN_RULE));
@@ -324,10 +343,11 @@ class SealIntegrityCheckTest {
     }
 
     /**
-     * N-OUT-3: a model call stage's retry the retries leave out is pointed at, and so are the single retry fields that
+     * A model call stage's retry the retries leave out is pointed at, and so are the single retry fields that
      * name the retry of the last model call the retries leave out.
      */
     @Test
+    @DisplayName("A stages retry the retries leave out is pointed at")
     void aStagesRetryTheRetriesLeaveOutIsPointedAt() throws Exception {
         SealedEvidencePackage sealed = withDecision(seal("user prompt", "user prompt", Map.of()), n2aStages(),
                 withRetries(singleFields("REASON_CODE_MISMATCH", false),
@@ -344,8 +364,9 @@ class SealIntegrityCheckTest {
         assertThat(findings.get(1).expected()).isEqualTo("REASON_CODE_MISMATCH, succeeded false");
     }
 
-    /** N-OUT-3: single retry fields that name a retry other than the last model call's are pointed at. */
+    /** Single retry fields that name a retry other than the last model call's are pointed at. */
     @Test
+    @DisplayName("Single retry fields other than the last model calls retry are pointed at")
     void singleRetryFieldsOtherThanTheLastModelCallsRetryArePointedAt() throws Exception {
         SealedEvidencePackage sealed = withDecision(seal("user prompt", "user prompt", Map.of()), n2aStages(),
                 withRetries(singleFields("OUTPUT_TRUNCATED", false), n2aRetries()));
@@ -360,10 +381,11 @@ class SealIntegrityCheckTest {
     }
 
     /**
-     * N-OUT-3: single retry fields that name no retry are not compared: a later layer that did not call the model
+     * Single retry fields that name no retry are not compared: a later layer that did not call the model
      * cleared them, and the retries keep the first layer's.
      */
     @Test
+    @DisplayName("Single retry fields a later layer cleared are not compared")
     void singleRetryFieldsALaterLayerClearedAreNotCompared() throws Exception {
         SealedEvidencePackage sealed = withDecision(seal("user prompt", "user prompt", Map.of()),
                 List.of(stage("Layer1", "user prompt", "OUTPUT_TRUNCATED", false, BROKEN_RULE)),
@@ -375,8 +397,9 @@ class SealIntegrityCheckTest {
         assertThat(check.matched()).isEqualTo(11);
     }
 
-    /** N-OUT-3: the retries of a decision that recorded no model call stages cannot be compared and say so. */
+    /** The retries of a decision that recorded no model call stages cannot be compared and say so. */
     @Test
+    @DisplayName("Retries without model call stages cannot be compared and say so")
     void retriesWithoutModelCallStagesCannotBeComparedAndSaySo() throws Exception {
         SealedEvidencePackage sealed = withDecision(seal("user prompt", "user prompt", Map.of()), null,
                 withRetries(singleFields("REASON_CODE_MISMATCH", false), n2aRetries()));
@@ -458,6 +481,7 @@ class SealIntegrityCheckTest {
 
     /** The finding says which field to look at. */
     @Test
+    @DisplayName("A key never held is pointed at by its field")
     void aKeyNeverHeldIsPointedAtByItsField() {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", Base64.getEncoder()
                 .encodeToString("k1-0123456789abcdef0123456789abcd".getBytes())), null);
@@ -501,6 +525,7 @@ class SealIntegrityCheckTest {
     }
 
     @Test
+    @DisplayName("The check runs on every layout")
     void theCheckRunsOnEveryLayout() {
         assertThat(new SealIntegrityCheck(new SealedEvidencePackageIntegrity()).dictionaryPromptOnly()).isFalse();
     }

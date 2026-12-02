@@ -114,7 +114,7 @@ public class RedisContexaCacheService extends AbstractContexaCacheService {
         }
     }
 
-    /** D-2 (PR-84): a cache Redis does not take is a cache without the entry, as a local cache never fails its caller. */
+    /** A cache Redis does not take is a cache without the entry, as a local cache never fails its caller. */
     private void writeThrough(String key, String redisKey, String json, int ttlSeconds) {
         try {
             redisTemplate.opsForValue().set(redisKey, json, ttlSeconds, TimeUnit.SECONDS);

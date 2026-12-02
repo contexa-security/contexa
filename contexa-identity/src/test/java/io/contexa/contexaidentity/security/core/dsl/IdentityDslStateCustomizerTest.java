@@ -37,7 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-10: the customizer given to {@code .oauth2(customizer)} or {@code .session(customizer)} reaches the flow, so the
+ * The customizer given to {@code .oauth2(customizer)} or {@code .session(customizer)} reaches the flow, so the
  * state adapter applies it; it was dropped before.
  */
 class IdentityDslStateCustomizerTest {

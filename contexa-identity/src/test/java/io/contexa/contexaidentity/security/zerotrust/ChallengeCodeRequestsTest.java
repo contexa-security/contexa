@@ -27,7 +27,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Console design 6.2: a code mailed to a challenged user is the challenge's "code requested". */
+/** A code mailed to a challenged user is the challenge's "code requested". */
 class ChallengeCodeRequestsTest {
 
     private final ZeroTrustActionRepository actions = mock(ZeroTrustActionRepository.class);

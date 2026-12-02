@@ -27,7 +27,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 
 /**
- * The sign-in attempt policy, in every way of running Contexa (M4 of docs/agent/운영모드-정상화-구현계획.md). Its listener hears
+ * The sign-in attempt policy, in every way of running Contexa. Its listener hears
  * every sign-in event of the application as well, and tells Contexa's sign-ins apart ({@link ContexaAccountRequests}): a
  * sign-in of an account of Contexa's goes to the account policy, and a failed sign-in of the application's own users is kept
  * for the decisions and counted against its address without touching any account of Contexa's.

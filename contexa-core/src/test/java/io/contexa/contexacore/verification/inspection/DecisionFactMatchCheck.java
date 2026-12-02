@@ -35,7 +35,7 @@ import java.util.Set;
 /**
  * Whether the decision fact lines of the resolver's facts say what the sealed decision facts say: for every sealed
  * fact with a value that the dictionary draws, the DECISION FACTS block has its line, its value letter for letter and
- * the fact id sealed with it (W3-13). A fact the render took out to fit its budget is recorded as such and counts as
+ * the fact id sealed with it. A fact the render took out to fit its budget is recorded as such and counts as
  * matching. The sealed facts in turn are what the resolver computes from the sealed context, but for the two that
  * read the learning evidence the package does not seal. Lines the block draws from other sources than the resolver are
  * the fact accuracy check's.

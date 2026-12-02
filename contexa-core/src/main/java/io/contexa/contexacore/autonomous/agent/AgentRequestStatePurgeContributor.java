@@ -19,7 +19,7 @@ import io.contexa.contexacore.autonomous.service.UserStatePurgeContributor;
 import org.springframework.lang.Nullable;
 
 /**
- * Removes what Contexa keeps about agents' requests for a person whose account is deleted (docs/agent A5-2~A5-4): the
+ * Removes what Contexa keeps about agents' requests for a person whose account is deleted: the
  * narrowed scopes of the agents that acted for the person, the confirmations of their requests and the ones the
  * person was to decide, and the notices to the person.
  */

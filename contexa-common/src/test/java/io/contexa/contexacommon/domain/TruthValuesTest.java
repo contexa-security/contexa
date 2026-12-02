@@ -6,7 +6,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-8: one reading of true and false for attributes, headers and metadata. */
+/** One reading of true and false for attributes, headers and metadata. */
 class TruthValuesTest {
 
     @ParameterizedTest

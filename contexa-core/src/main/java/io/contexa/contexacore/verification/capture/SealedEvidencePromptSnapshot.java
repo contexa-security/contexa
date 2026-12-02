@@ -20,8 +20,6 @@ import java.util.Map;
  * - Raw and LLM-view prompts (before and after compression)
  * - Prompt metadata and execution metadata
  * - The person's and the organization's baselines the decision read, fixed when it read them; null when it read none
- *
- * Modeled after TDD source: OfficialVerificationPromptTraceSnapshot
  */
 public record SealedEvidencePromptSnapshot(
         String requestId,

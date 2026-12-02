@@ -19,7 +19,7 @@ import io.contexa.contexaiam.admin.web.dashboard.DashboardDtos.DashboardView;
 
 import java.util.Locale;
 
-/** The admin dashboard's numbers (plan step 9, N1): every card's, for the period. */
+/** The admin dashboard's numbers: every card's, for the period. */
 public interface DashboardService {
 
     /**

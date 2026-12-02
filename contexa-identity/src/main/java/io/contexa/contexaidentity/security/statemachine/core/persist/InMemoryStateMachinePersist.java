@@ -29,10 +29,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * In-memory MFA state machine contexts. Z-16 (F6): as ExpiringRedisRepositoryStateMachinePersist, a context lapses the
+ * In-memory MFA state machine contexts. As ExpiringRedisRepositoryStateMachinePersist, a context lapses the
  * persistence TTL ({@code contexa.identity.statemachine.persistence.ttl-minutes}) after its last write, so an abandoned
- * flow does not stay; a read does not keep it, and the sweep releases it. The contexts are an {@link ExpiringKeySpace}
- * (N-1).
+ * flow does not stay; a read does not keep it, and the sweep releases it. The contexts are an {@link ExpiringKeySpace}.
  */
 @Slf4j
 @Component

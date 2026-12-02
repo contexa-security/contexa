@@ -34,13 +34,13 @@ import java.util.Map;
 public interface ZeroTrustActionRepository {
 
     /**
-     * Q-5: the field of a final decision that marks a CHALLENGE no model decided: the analysis failed, so nothing is
+     * The field of a final decision that marks a CHALLENGE no model decided: the analysis failed, so nothing is
      * known of the user. It lasts {@link #TECHNICAL_CHALLENGE_TTL} instead of a CHALLENGE's own TTL and gives way to
      * what the model decides next. A CHALLENGE the model decided is never replaced by one that carries this field.
      */
     String TECHNICAL_CHALLENGE = "technicalChallenge";
 
-    /** Q-5: how long a CHALLENGE no model decided stays in force. */
+    /** How long a CHALLENGE no model decided stays in force. */
     Duration TECHNICAL_CHALLENGE_TTL = Duration.ofSeconds(60);
 
     /** Whether a final decision the model reached: only such a decision lifts a CHALLENGE no model decided. */
@@ -52,15 +52,15 @@ public interface ZeroTrustActionRepository {
     ZeroTrustAction getCurrentAction(String userId, String contextBindingHash);
 
     /**
-     * docs/agent A5-1: the action in effect for a subject, read under its own key ({@link ZeroTrustSubject#storageKey}).
+     * The action in effect for a subject, read under its own key ({@link ZeroTrustSubject#storageKey}).
      * An agent acting for a person also reads the person's BLOCK: a blocked person's delegation stops with the account
-     * (as the delegator's authority does, A1-8); the person's other decisions never answer the agent's request.
+     * (as the delegator's authority does); the person's other decisions never answer the agent's request.
      */
     default ZeroTrustAction currentActionOf(ZeroTrustSubject subject, String contextBindingHash) {
         return subject.currentAction(this, contextBindingHash);
     }
 
-    /** docs/agent A5-1: {@link #currentActionOf(ZeroTrustSubject, String)} without a context binding. */
+    /** {@link #currentActionOf(ZeroTrustSubject, String)} without a context binding. */
     default ZeroTrustAction currentActionOf(ZeroTrustSubject subject) {
         return subject.currentAction(this);
     }
@@ -87,7 +87,7 @@ public interface ZeroTrustActionRepository {
     }
 
     /**
-     * Q-5: whether the action in force is a CHALLENGE no model decided. A repository that keeps no such mark answers
+     * Whether the action in force is a CHALLENGE no model decided. A repository that keeps no such mark answers
      * false: its CHALLENGE stands as a decided one.
      */
     default boolean isTechnicalChallenge(String userId) {
@@ -126,7 +126,7 @@ public interface ZeroTrustActionRepository {
         return true;
     }
 
-    /** How the write of a final decision ended (W5-3). */
+    /** How the write of a final decision ended. */
     enum FinalActionWrite {
         /** The decision is the action in effect. */
         APPLIED,
@@ -139,7 +139,7 @@ public interface ZeroTrustActionRepository {
     /**
      * Stores the final decision of an analysis as {@link #saveFinalAction} does and tells whether it took effect: a
      * less strict decision kept out by a stricter action in effect is KEPT_STRICTER, so that it is not learned as an
-     * allowed request (W5-3).
+     * allowed request.
      */
     default FinalActionWrite writeFinalAction(
             String userId,
@@ -182,7 +182,7 @@ public interface ZeroTrustActionRepository {
     void saveActionWithPrevious(String userId, ZeroTrustAction newAction, String contextBindingHash);
 
     /**
-     * Q-12: called for a session that answered the CHALLENGE, before its ALLOW replaces the decision. A CHALLENGE is
+     * Called for a session that answered the CHALLENGE, before its ALLOW replaces the decision. A CHALLENGE is
      * decided for the user, and the answer of one session proves nothing about another: what the stolen password
      * opened stays stopped when the owner passes the code. So every context but the given one keeps reading CHALLENGE
      * until the CHALLENGE would have lapsed, an answer of another session adds that session, and an administrator's
@@ -192,7 +192,7 @@ public interface ZeroTrustActionRepository {
     default void holdChallengeForOtherSessions(String userId, String contextBindingHash) {
     }
 
-    /** Q-12: when the CHALLENGE still held for other sessions was decided, or null with none held. */
+    /** When the CHALLENGE still held for other sessions was decided, or null with none held. */
     @Nullable
     default Instant challengeHeldSince(String userId) {
         return null;
@@ -226,7 +226,7 @@ public interface ZeroTrustActionRepository {
     void removeAllUserData(String userId);
 
     /**
-     * docs/agent A5-1: removes the decisions of every agent that acted for the user (their keys
+     * Removes the decisions of every agent that acted for the user (their keys
      * {@code <user>::agent::<id>}), as the user's account is deleted. A repository that keeps no agent keys has nothing
      * to remove.
      */

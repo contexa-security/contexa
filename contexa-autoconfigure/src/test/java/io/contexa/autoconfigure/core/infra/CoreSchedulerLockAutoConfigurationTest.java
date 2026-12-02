@@ -48,8 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The scheduled work of Contexa takes its locks in Contexa's own lock store, by the name of Contexa's lock provider, and
- * the application's {@code @SchedulerLock} methods are left as the application left them (R-9 of
- * docs/agent/운영모드-정상화-구현계획.md): dormant when it never turned ShedLock on, locked by its own provider only when
+ * the application's {@code @SchedulerLock} methods are left as the application left them: dormant when it never
+ * turned ShedLock on, locked by its own provider only when
  * it did. The application's lookups of a lock provider never find Contexa's.
  */
 class CoreSchedulerLockAutoConfigurationTest {
@@ -65,7 +65,7 @@ class CoreSchedulerLockAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("앱에 LockProvider가 있어도 Contexa 잠금 제공자는 Contexa 이름으로 만들어지고, 앱의 타입 조회에는 앱 것만 보인다")
+    @DisplayName("Contexa's lock provider is made under Contexa's name beside the application's LockProvider, and the application's lookups by type see only its own")
     void contexasLockProviderIsMadeBesideTheApplicationsAndHiddenFromItsLookups() {
         runner(LegacySchedulerLockApplication.Dormant.class, ContexaDatabase.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -82,7 +82,7 @@ class CoreSchedulerLockAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("LockProvider가 없는 앱의 타입 조회는 Contexa 잠금 제공자를 찾지 않는다")
+    @DisplayName("An application without a LockProvider finds none of Contexa's by type")
     void anApplicationWithoutALockProviderFindsNoneOfContexas() {
         runner(LegacySchedulerLockApplication.DormantWithoutProvider.class, ContexaDatabase.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -93,7 +93,7 @@ class CoreSchedulerLockAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("ShedLock을 켜지 않은 앱의 @SchedulerLock 메서드는 Contexa 때문에 잠기지 않는다")
+    @DisplayName("The @SchedulerLock methods of an application that never turned ShedLock on are not locked because of Contexa")
     void theApplicationsDormantSchedulerLockStaysDormant() {
         runner(LegacySchedulerLockApplication.Dormant.class, ContexaDatabase.class, RecordedContexaLocks.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -109,7 +109,7 @@ class CoreSchedulerLockAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("앱에 LockProvider가 있어도 Contexa의 @SchedulerLock 메서드는 Contexa 잠금 제공자로 잠근다")
+    @DisplayName("Contexa's @SchedulerLock methods lock with Contexa's lock provider even beside the application's LockProvider")
     void contexasLockedMethodTakesContexasLockBesideTheApplicationsProvider() {
         runner(LegacySchedulerLockApplication.Dormant.class, ContexaDatabase.class, RecordedContexaLocks.class,
                 ContexaJobsDefinition.class).run(context -> {
@@ -134,7 +134,7 @@ class CoreSchedulerLockAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("앱이 ShedLock을 켜면 앱 메서드는 앱 제공자로만, Contexa 메서드는 Contexa 제공자로 한 번만 잠근다")
+    @DisplayName("With ShedLock turned on by the application, its methods lock with its provider only and Contexa's methods once with Contexa's")
     void anApplicationThatTurnedShedLockOnLocksItsOwnMethodsAndNeverContexasInItsStore() {
         runner(LegacySchedulerLockApplication.Enabled.class, ContexaDatabase.class, RecordedContexaLocks.class,
                 ContexaJobsDefinition.class).run(context -> {
@@ -165,7 +165,7 @@ class CoreSchedulerLockAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("Contexa의 예약 작업은 실행될 때 Contexa 잠금을 거친다")
+    @DisplayName("Contexa's scheduled work goes through Contexa's lock when it runs")
     void contexasScheduledLockedMethodRunsUnderContexasLock() {
         runner(LegacySchedulerLockApplication.Dormant.class, ContexaDatabase.class, RecordedContexaLocks.class,
                 ContexaScheduledJobsDefinition.class).run(context -> {

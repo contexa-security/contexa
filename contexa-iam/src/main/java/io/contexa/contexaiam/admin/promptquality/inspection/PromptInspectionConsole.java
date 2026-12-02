@@ -160,7 +160,7 @@ public class PromptInspectionConsole {
     }
 
     /**
-     * The findings of the first list not in the second, compared by kind (W3-20: a stored result keeps its findings as
+     * The findings of the first list not in the second, compared by kind (a stored result keeps its findings as
      * kinds with their lines, not the lines' numbers and values), each match taking one finding out.
      */
     private static List<PromptInspectionFinding> without(List<PromptInspectionFinding> findings,

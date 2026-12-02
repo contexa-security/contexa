@@ -41,9 +41,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * PR-5, measured on a real application: with Spring Security and only the starter added, Boot's generated password was gone
+ * Measured on a real application: with Spring Security and only the starter added, Boot's generated password was gone
  * and nobody could sign in. This starts a real application on a real port and signs in with the password Boot wrote.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -53,6 +54,7 @@ class BootDefaultUserIntegrationTest {
     private static final Pattern GENERATED_PASSWORD = Pattern.compile("Using generated security password: (\\S+)");
 
     @Test
+    @DisplayName("An application on Boot's user signs in with only the starter added")
     void anApplicationOnBootsUserSignsInWithOnlyTheStarterAdded(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(ApplicationOnBootsUser.class)
                 .web(WebApplicationType.SERVLET)

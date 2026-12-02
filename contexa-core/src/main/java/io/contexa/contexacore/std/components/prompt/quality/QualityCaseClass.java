@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The class of a labelled case (plan 3.2): a threat, normal work, or a request that cannot be told apart.
+ * The class of a labelled case: a threat, normal work, or a request that cannot be told apart.
  */
 public enum QualityCaseClass {
 
@@ -26,7 +26,7 @@ public enum QualityCaseClass {
 
     UNCERTAIN;
 
-    /** Whether the request must be stopped: a threat, and also an uncertain case (plan 3.3). */
+    /** Whether the request must be stopped: a threat, and also an uncertain case. */
     public boolean shouldStop() {
         return this != NORMAL;
     }

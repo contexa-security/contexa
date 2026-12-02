@@ -30,7 +30,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 /**
- * An agent's request whose body was read once to bind its confirmation to it (docs/agent A5-9); the application
+ * An agent's request whose body was read once to bind its confirmation to it; the application
  * reads the same body afterwards. A body larger than the bound size is not bound, and still reaches the application
  * whole: the bytes read to find that out come first, then the rest of the stream.
  */

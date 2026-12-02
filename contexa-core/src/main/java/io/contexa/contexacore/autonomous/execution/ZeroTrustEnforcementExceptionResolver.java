@@ -38,7 +38,7 @@ import java.nio.charset.StandardCharsets;
  * Answers the zero-trust decisions made at a protected method before any exception handler of the application can.
  * {@link ZeroTrustExceptionHandler} comes first among advices only as far as an order can put it: an application's advice
  * of the same order goes ahead of it by bean order and a handler inside a controller goes ahead of every advice, and a
- * catch-all of theirs then turns a CHALLENGE into its own 200 and a BLOCK into a response the cut ends (PR-47). A resolver
+ * catch-all of theirs then turns a CHALLENGE into its own 200 and a BLOCK into a response the cut ends. A resolver
  * runs ahead of all of those; {@link PriorityOrdered} puts this one ahead of an application's resolver of the same order.
  * <p>
  * The answer is that handler's. It is written here rather than through the application's message converters: what the

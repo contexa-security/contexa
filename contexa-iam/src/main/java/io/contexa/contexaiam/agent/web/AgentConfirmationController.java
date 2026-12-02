@@ -56,7 +56,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The pages a person confirms an agent's request on (docs/agent A5-2, AC-1~AC-3): the person's confirmations and
+ * The pages a person confirms an agent's request on: the person's confirmations and
  * notices, the confirmation of one request (what was delegated, what the agent asks, what differs and why Contexa
  * asks, with approve, refuse and report) and, once decided, its result with the authorization it was recorded as.
  * Only the person the confirmation is for decides it, in their own session: an agent's request is refused here even
@@ -100,12 +100,12 @@ public class AgentConfirmationController {
         this.notices = notices;
     }
 
-    /** docs/agent A5-3: the stops of agents, which their accountable person may release too. */
+    /** The stops of agents, which their accountable person may release too. */
     public void setStops(@Nullable AgentContainmentAdminService stops) {
         this.stops = stops;
     }
 
-    /** AC-1: the person's confirmations and the notices about their agents. */
+    /** The person's confirmations and the notices about their agents. */
     @GetMapping
     public String list(Authentication authentication, HttpServletRequest request, Model model) {
         String person = person(authentication, request);
@@ -117,7 +117,7 @@ public class AgentConfirmationController {
     }
 
     /**
-     * The accountable person releases their stopped agent (docs/agent A5-3, AM-4: a release needs the accountable
+     * The accountable person releases their stopped agent (a release needs the accountable
      * person or an administrator), with a reason that the release record keeps.
      */
     @PostMapping("/stops/release")
@@ -171,7 +171,7 @@ public class AgentConfirmationController {
         return stopped;
     }
 
-    /** AC-2 while the request waits, AC-3 once decided. */
+    /** One confirmation: the request while it waits, its result once decided. */
     @GetMapping("/{id}")
     public String confirmation(@PathVariable("id") String id, Authentication authentication,
                                HttpServletRequest request, Model model) {

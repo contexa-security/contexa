@@ -42,13 +42,13 @@ import static org.mockito.Mockito.mock;
 class SecurityOwnershipBoundaryContractTest {
 
     /**
-     * R-13 and R-17 of docs/agent/운영모드-정상화-구현계획.md: Contexa's administrators sign in with MFA in every way of running
+     * Contexa's administrators sign in with MFA in every way of running
      * Contexa, so its user store, its password provider and its sign-in handlers exist in all four. They are offered by type
      * only where Contexa's main chain signs the application's users in (FULL) and the application has none of its own;
      * elsewhere they are held. The placeholder chain belongs to the main chain (FULL).
      */
     @Test
-    @DisplayName("Contexa 로그인 장치는 네 조합 모두에 있고 타입 빈은 FULL에서만 내놓는다(R-13, R-17)")
+    @DisplayName("Contexa's sign-in machinery exists in all four combinations and is offered by type only in FULL")
     void contexasSignInExistsInEveryWayOfRunningAndIsOfferedByTypeOnlyInFull() {
         assertThat(CoreSecurityUserStoreConfiguration.class.getAnnotation(ConditionalOnOwnership.class)).isNull();
         assertOfferedInFullOnly(CoreSecurityUserStoreConfiguration.class, "unifiedUserDetailsService", "heldUnifiedUserDetailsService");
@@ -62,13 +62,13 @@ class SecurityOwnershipBoundaryContractTest {
     }
 
     /**
-     * M4 of docs/agent/운영모드-정상화-구현계획.md: the sign-in attempt policy and the session tracking are there in every way of
+     * The sign-in attempt policy and the session tracking are there in every way of
      * running Contexa. The mode decides the rest: the static resources stay outside the chain where Contexa is the main
      * security configuration (FULL), a setting of the whole application's security, and the step-up of the application's
-     * users is there where the application signs them in itself (SANDBOX, R-16).
+     * users is there where the application signs them in itself (SANDBOX).
      */
     @Test
-    @DisplayName("로그인 시도 정책과 세션 추적은 네 조합 모두에 있고, 정적 자원 제외는 FULL에, step-up은 SANDBOX에 있다(M4)")
+    @DisplayName("The sign-in attempt policy and session tracking exist in all four combinations, the static resource exclusion in FULL and the step-up in SANDBOX")
     void signInAttemptsAndSessionTrackingAreThereInEveryWayOfRunningAndTheModeDecidesTheRest() {
         assertThat(IamSignInAttemptConfiguration.class.getAnnotation(ConditionalOnOwnership.class)).isNull();
         assertThat(IamSignInAttemptConfiguration.class.getAnnotation(ConditionalOnMode.class)).isNull();
@@ -87,12 +87,12 @@ class SecurityOwnershipBoundaryContractTest {
 
     /**
      * Contexa's OAuth2 plane is there where Contexa is the main security configuration (mode FULL), whatever the ownership
-     * (R-11 of docs/agent/운영모드-정상화-구현계획.md). Its components of the types Spring Boot and Spring Security pick by type for
-     * the application are offered by type only where the application has none (R-17); elsewhere they are held under the
+     * Its components of the types Spring Boot and Spring Security pick by type for
+     * the application are offered by type only where the application has none; elsewhere they are held under the
      * same names.
      */
     @Test
-    @DisplayName("OAuth2 평면은 FULL에만 있고 앱이 타입으로 찾는 구성요소는 앱에 없을 때만 타입 빈이다(R-11, R-17)")
+    @DisplayName("The OAuth2 plane exists only in FULL, and a component the application looks up by type is offered by type only when the application has none")
     void theOAuth2PlaneIsThereInFullAndOffersItsSharedTypesOnlyWhereTheApplicationHasNone() {
         assertThat(IdentityOAuth2AutoConfiguration.class.getAnnotation(ConditionalOnOwnership.class)).isNull();
         assertThat(IdentityOAuth2AutoConfiguration.class.getAnnotation(ConditionalOnMode.class).value())
@@ -114,7 +114,7 @@ class SecurityOwnershipBoundaryContractTest {
      * them through its own listener, which counts them against the address and touches no account of Contexa's.
      */
     @Test
-    @DisplayName("앱 로그인 실패를 판정으로 보내는 리스너는 로그인 정책을 부르지 않는다")
+    @DisplayName("The listener that sends the application's sign-in failures to the decisions does not call the login policy")
     void theStepUpsListenerOfFailedSignInsDoesNotCallTheLoginPolicy() {
         Method bean = findMethod(SandboxStepUpAutoConfiguration.class, "sandboxSignInFailureListener");
 
@@ -125,6 +125,7 @@ class SecurityOwnershipBoundaryContractTest {
     }
 
     @Test
+    @DisplayName("HOST_OWNED does not enable application-wide method security")
     void hostOwnedModeDoesNotEnableApplicationWideMethodSecurity() {
         assertThat(IamSecurityAutoConfiguration.class.getAnnotation(EnableMethodSecurity.class)).isNull();
 
@@ -141,16 +142,16 @@ class SecurityOwnershipBoundaryContractTest {
                 .as("Contexa's @PreAuthorize is served by an advisor narrowed to Contexa's classes")
                 .isNotNull();
         assertThat(ownedConfiguration.getAnnotation(ConditionalOnOwnership.class))
-                .as("M4 of docs/agent/운영모드-정상화-구현계획.md: Contexa's classes are guarded in every way of running Contexa")
+                .as("Contexa's classes are guarded in every way of running Contexa")
                 .isNull();
     }
 
     /**
-     * M4 of docs/agent/운영모드-정상화-구현계획.md (R-12): the address control is no switch of the ownership or the mode. It
+     * The address control is no switch of the ownership or the mode. It
      * covers the paths its setting names, every path unless the operator narrows them, in every way of running Contexa.
      */
     @Test
-    @DisplayName("주소 통제는 운영 방식이 아니라 설정이 정한 경로(기본 모든 경로)에 걸린다")
+    @DisplayName("The address control covers the paths its setting names (every path by default), not the paths of an operating mode")
     void theAddressControlCoversThePathsItsSettingNamesInEveryWayOfRunning() {
         Method bean = findMethod(IamAdminIpAutoConfiguration.class, "ipAccessFilter");
 
@@ -162,6 +163,7 @@ class SecurityOwnershipBoundaryContractTest {
     }
 
     @Test
+    @DisplayName("The dependency alone does not activate the IAM WebSocket configuration, and SANDBOX can disable it")
     void dependencyOnlyDoesNotActivateIamWebSocketAndSandboxCanDisableIt() {
         ConditionalOnBean activation = IamWebSocketAutoConfiguration.class
                 .getAnnotation(ConditionalOnBean.class);

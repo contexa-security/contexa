@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** A Redis save that fails is reported to the learning that asked for it, not swallowed (QF-12). */
+/** A Redis save that fails is reported to the learning that asked for it, not swallowed. */
 class RedisBaselineDataStoreSaveFailureTest {
 
     @Test

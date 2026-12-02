@@ -40,8 +40,7 @@ import java.util.function.BooleanSupplier;
  *
  * <p>The events of the application's own sign-ins arrive here as well. Only a sign-in of an account of Contexa's goes to
  * the account policy; a failed sign-in of the application's own users is kept for the decisions and counted against its
- * address, and touches no account of Contexa's of the same name (the fourth solution of
- * docs/agent/운영모드-정상화-구현계획.md).</p>
+ * address, and touches no account of Contexa's of the same name.</p>
  */
 @Slf4j
 public class LoginAttemptEventListener {

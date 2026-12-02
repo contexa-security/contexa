@@ -56,7 +56,7 @@ class CoreDataAutoConfigurationTest {
             "hibernate.jdbc.use_scrollable_resultset"
     };
 
-    /** Contexa's query factory as the start declares it: by its name, and no autowire candidate (F-02). */
+    /** Contexa's query factory as the start declares it: by its name, and no autowire candidate. */
     private static final String CONTEXA_QUERY_FACTORY = "contexaJpaQueryFactory";
 
     private static PostgresTestDatabase applicationDatabase;

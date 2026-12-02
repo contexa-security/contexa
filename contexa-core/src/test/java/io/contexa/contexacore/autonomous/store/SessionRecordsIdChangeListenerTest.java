@@ -23,7 +23,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-/** W1-11: when the container replaces a session's id, the session's records move to the new id. */
+/** When the container replaces a session's id, the session's records move to the new id. */
 class SessionRecordsIdChangeListenerTest {
 
     @Test

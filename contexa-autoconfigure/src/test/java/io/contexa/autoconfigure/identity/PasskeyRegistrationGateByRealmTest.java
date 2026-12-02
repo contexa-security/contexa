@@ -39,18 +39,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-13 and R-13 of docs/agent/운영모드-정상화-구현계획.md: the passkey registration of a session that has not completed MFA
+ * The passkey registration of a session that has not completed MFA
  * waits for a verification wherever its realm has an MFA flow to verify in. The console's realm has the flow of Contexa's
  * administrators; the application's realm has the application's own MFA flows, and the administrators' flow that joins
  * them is not one of those.
  */
-@DisplayName("패스키 등록 관문은 요청의 영역에 MFA 흐름이 있는지로 정한다(Q-13, R-13)")
+@DisplayName("The passkey registration gate is decided by whether the request's realm has an MFA flow")
 class PasskeyRegistrationGateByRealmTest {
 
     private static final Authentication BEFORE_MFA = UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of());
 
     @Test
-    @DisplayName("SANDBOX 기본 설정(관리 흐름뿐): MFA를 마치지 않은 관리자 세션의 패스키 등록은 열리지 않는다")
+    @DisplayName("SANDBOX default configuration (the administrator flow only): an administrator session that has not completed MFA cannot register a passkey")
     void theAdministratorsRegistrationWaitsForTheVerification() {
         PasskeyRegistrationGate gate = gate(flow(ContexaSignInRealm.adminFlowTypeName()));
 
@@ -58,7 +58,7 @@ class PasskeyRegistrationGateByRealmTest {
     }
 
     @Test
-    @DisplayName("앱 흐름에 MFA 흐름이 없으면 앱 요청의 관문은 관리 흐름이 붙기 전과 같다(확인할 흐름 없음)")
+    @DisplayName("Without an MFA flow among the application's flows, the gate of the application's requests is as before the administrator flow joined (no flow to verify in)")
     void theApplicationsRealmIsAsBeforeTheAdministratorsFlowJoined() {
         PasskeyRegistrationGate gate = gate(flow("form_flow"), flow(ContexaSignInRealm.adminFlowTypeName()));
 

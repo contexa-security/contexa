@@ -45,12 +45,12 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Redis-backed Zero Trust service. QF-57: the user's tracked session ids are kept in two keys of their own, the ids with
+ * Redis-backed Zero Trust service. The user's tracked session ids are kept in two keys of their own, the ids with
  * a deadline ({@link ZeroTrustRedisKeys#userSessionDeadlines}, scored by it and expiring with the last one) and those
  * without ({@link ZeroTrustRedisKeys#userUntimedSessions}, scored by their last registration, at most the per-user
  * limit). The user's session list ({@link ZeroTrustRedisKeys#userSessions}) is also the context store's list of the
  * user's sessions, whose recent requests the analysis counts; tracking does not write it, and a forced logout still
- * invalidates every id it holds. Z-16 (D-8, 2-d): neither a logout nor a forced logout removes that list or a session's
+ * invalidates every id it holds. Neither a logout nor a forced logout removes that list or a session's
  * records in the context store; they lapse with their TTLs, as in the in-memory service.
  * <p>
  * A forced logout Redis does not take while it is away waits in {@link DeferredForcedLogouts} and is applied
@@ -83,7 +83,7 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
     /**
      * Registers an id without a deadline as the user's most recent one (KEYS[1] the ids without a deadline, KEYS[2]
      * the deadlines; ARGV[1] the id, ARGV[2] now in epoch milliseconds, ARGV[3] the per-user limit, 0 or less: none):
-     * drops the user's ids past their deadlines, keeps a deadline the id has (Z-16, 2-f: a deadline never shortens),
+     * drops the user's ids past their deadlines, keeps a deadline the id has (a deadline never shortens),
      * and returns the least recently registered ids past the limit, which it no longer tracks without a deadline.
      */
     @SuppressWarnings("rawtypes")
@@ -227,7 +227,7 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
     }
 
     /**
-     * Stops tracking the session that logs out. Z-16 (D-8, 2-d): the context store's records of the session and its
+     * Stops tracking the session that logs out. The context store's records of the session and its
      * list of the user's sessions stay until their TTLs, as in the in-memory service; only the session reads its own
      * records, and the user's recent requests stay counted.
      */
@@ -243,7 +243,7 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
 
     /**
      * Invalidates every id of the user's session list and every tracked id not past its deadline, then stops tracking
-     * them. The session list stays until its TTL (Z-16, D-8). What Redis does not take while it is away is applied once
+     * them. The session list stays until its TTL. What Redis does not take while it is away is applied once
      * it is back.
      */
     @Override

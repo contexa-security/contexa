@@ -26,6 +26,7 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.mockito.ArgumentCaptor;
@@ -55,7 +56,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-23 (PR-81): what one user may hold of the analysis, what comes first when the engine is behind, and how the engine
+ * What one user may hold of the analysis, what comes first when the engine is behind, and how the engine
  * tells that it is behind.
  */
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -122,6 +123,7 @@ class SecurityPlaneAgentFairShareTest {
     // ----- what one user may hold -----
 
     @Test
+    @DisplayName("One user holds no more than the share however many sessions it opens")
     void oneUserHoldsNoMoreThanTheShareHoweverManySessionsItOpens() {
         sessions("flooder", SecurityPlaneAgent.USER_SHARE + 20);
 
@@ -130,6 +132,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("Another user is not held back by that share")
     void anotherUserIsNotHeldBackByThatShare() {
         sessions("flooder", SecurityPlaneAgent.USER_SHARE + 20);
 
@@ -139,6 +142,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("A request past the share is kept in its session and not analysed")
     void aRequestPastTheShareIsKeptInItsSessionAndNotAnalysed() {
         SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
         agent.setQueuedEventRecheck(recheck);
@@ -148,11 +152,12 @@ class SecurityPlaneAgentFairShareTest {
         sessions("flooder", SecurityPlaneAgent.USER_SHARE + 2);
 
         Awaitility.await().untilAsserted(() -> verify(recheck, times(2)).leftOut(any()));
-        // Console design 7.5: each protected call past the share is a skip of its own.
+        // Each protected call past the share is a skip of its own.
         assertThat(coverage.pendingSkipped(ZeroTrustCoverageCounter.PAST_THE_USERS_SHARE)).isEqualTo(2);
     }
 
     @Test
+    @DisplayName("A sign in is analysed past the share")
     void aSignInIsAnalysedPastTheShare() {
         sessions("flooder", SecurityPlaneAgent.USER_SHARE);
 
@@ -162,6 +167,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("An agents event is not left out")
     void anAgentsEventIsNotLeftOut() {
         List<SecurityEvent> events = new ArrayList<>();
         for (int session = 0; session < SecurityPlaneAgent.USER_SHARE + 2; session++) {
@@ -176,6 +182,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("The share comes back when an analysis ends")
     void theShareComesBackWhenAnAnalysisEnds() {
         sessions("flooder", SecurityPlaneAgent.USER_SHARE);
         Awaitility.await().untilAsserted(() -> assertThat(analysed).hasSize(SecurityPlaneAgent.USER_SHARE));
@@ -189,6 +196,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("A synchronous request past the share is told there is no room")
     void aSynchronousRequestPastTheShareIsToldThereIsNoRoom() throws Exception {
         for (int call = 0; call < SecurityPlaneAgent.USER_SHARE; call++) {
             agent.processSecurityEventOffThread(request("flooder", "session-" + call));
@@ -204,12 +212,13 @@ class SecurityPlaneAgentFairShareTest {
     // ----- a session already in line -----
 
     /**
-     * What waits behind a decision costs that decision and no turn of its own (PR-82): a request of a session that has an
+     * What waits behind a decision costs that decision and no turn of its own: a request of a session that has an
      * analysis in line or running is kept in its session at once, without a place in the line, so that the line holds
      * a place for each session and the first decision of the next session is not turned away by the requests behind
      * the first one.
      */
     @Test
+    @DisplayName("A request of a session that is already in line takes no place in the line")
     void aRequestOfASessionThatIsAlreadyInLineTakesNoPlaceInTheLine() {
         SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
         agent.setQueuedEventRecheck(recheck);
@@ -226,6 +235,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("A request of another session of the user still takes its place")
     void aRequestOfAnotherSessionOfTheUserStillTakesItsPlace() {
         batches.processBatch(List.of(request("alice", "session-1"), request("alice", "session-2"),
                 request("alice", "session-3")));
@@ -235,6 +245,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("The session takes a place again when its analysis is over")
     void theSessionTakesAPlaceAgainWhenItsAnalysisIsOver() {
         batches.processBatch(List.of(request("alice", "session-1")));
         Awaitility.await().untilAsserted(() -> assertThat(analysed).hasSize(1));
@@ -247,6 +258,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("A sign in and an agents event of a session in line are analysed as before")
     void aSignInAndAnAgentsEventOfASessionInLineAreAnalysedAsBefore() {
         batches.processBatch(List.of(request("alice", "session-1")));
         Awaitility.await().untilAsserted(() -> assertThat(analysed).hasSize(1));
@@ -268,6 +280,7 @@ class SecurityPlaneAgentFairShareTest {
      * the same context: the request of a session that changed its place or its browser is no repeat of it and is analysed.
      */
     @Test
+    @DisplayName("A request of a session in line from another context is analysed")
     void aRequestOfASessionInLineFromAnotherContextIsAnalysed() {
         SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
         agent.setQueuedEventRecheck(recheck);
@@ -281,6 +294,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("The context takes its place again when its analysis is over")
     void theContextTakesItsPlaceAgainWhenItsAnalysisIsOver() {
         batches.processBatch(List.of(inContext(request("alice", "session-1"), "home")));
         Awaitility.await().untilAsserted(() -> assertThat(analysed).hasSize(1));
@@ -297,6 +311,7 @@ class SecurityPlaneAgentFairShareTest {
      * because the session still holds the place its first try had, which it does for a moment after that try gave it up.
      */
     @Test
+    @DisplayName("An event deferred to be tried again is not left out by the session that still holds its place")
     void anEventDeferredToBeTriedAgainIsNotLeftOutByTheSessionThatStillHoldsItsPlace() {
         SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
         agent.setQueuedEventRecheck(recheck);
@@ -310,6 +325,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("An event asked about again is not left out by the session in line")
     void anEventAskedAboutAgainIsNotLeftOutByTheSessionInLine() {
         SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
         agent.setQueuedEventRecheck(recheck);
@@ -327,6 +343,7 @@ class SecurityPlaneAgentFairShareTest {
 
     /** A protected call the stored decisions answer at its turn is a reuse; a sign-in answered so is no protected call. */
     @Test
+    @DisplayName("A protected call answered at its turn is counted as a reuse")
     void aProtectedCallAnsweredAtItsTurnIsCountedAsAReuse() {
         SecurityPlaneAgent.QueuedEventRecheck recheck = mock(SecurityPlaneAgent.QueuedEventRecheck.class);
         when(recheck.answeredWithoutAnalysis(any())).thenReturn(true);
@@ -344,6 +361,7 @@ class SecurityPlaneAgentFairShareTest {
 
     /** An analysis that failed for good, with no decision row written, is a skip of the call it was for. */
     @Test
+    @DisplayName("An analysis that failed for good is counted as a skip")
     void anAnalysisThatFailedForGoodIsCountedAsASkip() {
         properties.getAgent().setMaxDeferredRetries(0);
         when(processor.process(any(SecurityEvent.class))).thenThrow(new IllegalStateException("the model is down"));
@@ -358,6 +376,7 @@ class SecurityPlaneAgentFairShareTest {
 
     /** A sign-in is no protected call: past the share or behind its session it counts nothing for the coverage. */
     @Test
+    @DisplayName("An event of no protected call counts nothing for the coverage")
     void anEventOfNoProtectedCallCountsNothingForTheCoverage() {
         ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);
         agent.setCoverageCounter(coverage);
@@ -375,6 +394,7 @@ class SecurityPlaneAgentFairShareTest {
     // ----- what comes first -----
 
     @Test
+    @DisplayName("A session without a decision is first in line until the model decides one")
     void aSessionWithoutADecisionIsFirstInLineUntilTheModelDecidesOne() {
         release.countDown();
         SecurityEvent first = request("alice", "session-1");
@@ -390,6 +410,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("A failed analysis leaves the session first in line")
     void aFailedAnalysisLeavesTheSessionFirstInLine() {
         release.countDown();
         modelDecides.set(false);
@@ -406,6 +427,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("Another session of the user has its own first decision")
     void anotherSessionOfTheUserHasItsOwnFirstDecision() {
         release.countDown();
         batches.processBatch(List.of(request("alice", "session-1")));
@@ -422,6 +444,7 @@ class SecurityPlaneAgentFairShareTest {
     // ----- how the engine tells it is behind -----
 
     @Test
+    @DisplayName("It is behind once the analyses reach the configured threshold")
     void itIsBehindOnceTheAnalysesReachTheConfiguredThreshold() {
         properties.getLlmExecutor().setBackpressureQueueThreshold(3);
         assertThat(agent.isBehind()).isFalse();
@@ -434,6 +457,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("It is not behind when backpressure is off")
     void itIsNotBehindWhenBackpressureIsOff() {
         properties.getLlmExecutor().setBackpressureQueueThreshold(1);
         properties.getLlmExecutor().setBackpressureEnabled(false);
@@ -444,6 +468,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("A synchronous analysis counts too")
     void aSynchronousAnalysisCountsToo() {
         properties.getLlmExecutor().setBackpressureQueueThreshold(1);
 
@@ -453,6 +478,7 @@ class SecurityPlaneAgentFairShareTest {
     }
 
     @Test
+    @DisplayName("No room in the analysis leaves nothing counted")
     void noRoomInTheAnalysisLeavesNothingCounted() {
         SecurityPlaneAgent full = new SecurityPlaneAgent(monitor, new InMemorySecurityContextDataStore(),
                 mock(CentralAuditFacade.class), processor, properties, task -> {

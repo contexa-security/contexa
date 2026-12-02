@@ -29,9 +29,10 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Q-22 (PR-78): the layer model verifier is there when the application starts. Its condition on the primary chat model
+ * The layer model verifier is there when the application starts. Its condition on the primary chat model
  * was read before that bean's own declaration further down the class, so it was never registered: measured with
  * {@code /actuator/beans}, no such bean.
  */
@@ -48,6 +49,7 @@ class TieredLayerModelVerifierWiringTest {
                     .build());
 
     @Test
+    @DisplayName("The layer model verifier is registered and the start goes on whatever the layers are set to")
     void theVerifierIsRegisteredAndTheStartGoesOnWhateverTheLayersAreSetTo() {
         runner.withPropertyValues("contexa.security.tiered.llm.layer1.model=claude-haiku-5-5",
                         "contexa.security.tiered.llm.layer2.model=gpt-6.1-sol")

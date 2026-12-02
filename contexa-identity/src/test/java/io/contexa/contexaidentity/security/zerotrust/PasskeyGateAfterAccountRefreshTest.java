@@ -37,7 +37,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Q-14, Q-13: reading the account again replaces the token of a mail code; the MFA the session completed stays. */
+/** Reading the account again replaces the token of a mail code; the MFA the session completed stays. */
 class PasskeyGateAfterAccountRefreshTest {
 
     private final InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();

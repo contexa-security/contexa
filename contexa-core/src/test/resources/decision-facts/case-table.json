@@ -1,7 +1,6 @@
 {
- "source": "rereview/protocol_steps.json (protocol-29409667, protocol-824e2b34) approval lineage; scenarios/*.json offsets and items; business database migrations V6, V7 policy structure",
- "expectedFrom": "docs/showcase/프롬프트-전면재검토.md section 6",
- "generator": "E:/projects/.contexa-verify/showcase/prompt-audit/p0/repro/pb3_case_table.py",
+ "source": "the approval lineage of the recorded protocol steps (protocol-29409667, protocol-824e2b34), the scenario offsets and items, and the policy structure of the business database",
+ "expectedFrom": "the reviewed expected outcome of each recorded step",
  "rows": [
   {
    "case": "A1",

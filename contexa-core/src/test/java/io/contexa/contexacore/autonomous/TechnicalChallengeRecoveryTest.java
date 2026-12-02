@@ -33,6 +33,7 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -53,7 +54,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-5 (PR-50), the whole way: the real queue, agent, enforcement and store, with only the model replaced. A model that
+ * The whole way: the real queue, agent, enforcement and store, with only the model replaced. A model that
  * failed and came back frees the user with no step of theirs; what it decides then stands, whatever it is.
  */
 @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -139,6 +140,7 @@ class TechnicalChallengeRecoveryTest {
     }
 
     @Test
+    @DisplayName("A model that is back frees the user")
     void aModelThatIsBackFreesTheUser() {
         aRequest();
         theFailedAnalysisLeftItsChallenge();
@@ -151,6 +153,7 @@ class TechnicalChallengeRecoveryTest {
     }
 
     @Test
+    @DisplayName("A model that is back and decides to challenge is not shortened")
     void aModelThatIsBackAndDecidesToChallengeIsNotShortened() {
         aRequest();
         theFailedAnalysisLeftItsChallenge();
@@ -162,6 +165,7 @@ class TechnicalChallengeRecoveryTest {
     }
 
     @Test
+    @DisplayName("A model that is back and blocks stops the user")
     void aModelThatIsBackAndBlocksStopsTheUser() {
         aRequest();
         theFailedAnalysisLeftItsChallenge();
@@ -173,6 +177,7 @@ class TechnicalChallengeRecoveryTest {
     }
 
     @Test
+    @DisplayName("A model that stays down is asked a few times and no more")
     void aModelThatStaysDownIsAskedAFewTimesAndNoMore() throws Exception {
         aRequest();
 
@@ -186,6 +191,7 @@ class TechnicalChallengeRecoveryTest {
     }
 
     @Test
+    @DisplayName("A decision of the model ends the questions")
     void aDecisionOfTheModelEndsTheQuestions() throws Exception {
         model.set("ALLOW");
         aRequest();

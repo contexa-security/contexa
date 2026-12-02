@@ -21,7 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * The median and the 95th value of a quantity over the answers of a measurement (plan 3.3): the decision time and the
+ * The median and the 95th value of a quantity over the answers of a measurement: the decision time and the
  * answer tokens.
  *
  * @param count           how many answers carry the quantity

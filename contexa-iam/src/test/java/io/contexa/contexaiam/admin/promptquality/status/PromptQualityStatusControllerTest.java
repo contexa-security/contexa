@@ -53,9 +53,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.6, 3.8: the state of quality opens for an administrator only, with the menu bar of the group, the
+ * The state of quality opens for an administrator only, with the menu bar of the group, the
  * words of its script and where its buttons lead; its data is the state of quality of the scope, the operation read
  * for the scope's tenant (every tenant's for the platform's scope).
  */
@@ -82,6 +83,7 @@ class PromptQualityStatusControllerTest {
     }
 
     @Test
+    @DisplayName("The screen opens for an administrator with the bar, the words and the ways out")
     void theScreenOpensForAnAdministratorWithTheBarTheWordsAndTheWaysOut() throws Exception {
         for (String address : List.of(PromptQualityScreens.STATUS, PromptQualityScreens.STATUS + "/")) {
             MvcResult result = mvc.perform(get(address).principal(admin).locale(Locale.KOREAN))
@@ -111,6 +113,7 @@ class PromptQualityStatusControllerTest {
     }
 
     @Test
+    @DisplayName("The data is the state of the scope with the operation of its tenant")
     void theDataIsTheStateOfTheScopeWithTheOperationOfItsTenant() throws Exception {
         when(status.status(any(), any(), any())).thenReturn(new PromptQualityStatus.Status("tenant-a", "prompt",
                 "v1.0", "DATABASE", QualityMeasurementState.BASELINE_PENDING, true, null, null, null, null,
@@ -136,6 +139,7 @@ class PromptQualityStatusControllerTest {
     }
 
     @Test
+    @DisplayName("The screen and its data are an administrator's alone")
     void theScreenAndItsDataAreAnAdministratorsAlone() throws Exception {
         for (String address : List.of(PromptQualityScreens.STATUS, PromptQualityStatusController.API)) {
             mvc.perform(get(address).principal(user)).andExpect(status().isForbidden());

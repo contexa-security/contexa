@@ -251,7 +251,7 @@ class DefaultContextHandlerTest {
         }
 
         @Test
-        @DisplayName("should read the subject's record as Contexa's own work (PR-196)")
+        @DisplayName("should read the subject's record as Contexa's own work")
         void shouldReadSubjectAsContexasOwnWork() {
             // given
             UserDto userDto = UserDto.builder().id(21L).username("scopeuser").build();

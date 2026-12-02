@@ -264,7 +264,7 @@ abstract class AbstractBlockMfaStateStoreContractTest {
         assertThat(store.isVerified("hank")).isTrue();
     }
 
-    // Z-16 (1-d): the verification goes with the user's other BLOCK MFA state, as the Redis keys do.
+    // The verification goes with the user's other BLOCK MFA state, as the Redis keys do.
 
     @Test
     @DisplayName("a logout of a user nothing restricts clears its BLOCK MFA verification")

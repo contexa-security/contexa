@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.core.llm;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -25,7 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * T3, T4 (design 4.5-A, D-1): the application start refuses the Anthropic thinking settings a known layer model
+ * The application start refuses the Anthropic thinking settings a known layer model
  * contradicts and the ones Spring AI 1.1 cannot send, naming the setting and the Claude API rule (or the Spring AI
  * version that would be needed); it warns about the ones the call adjusts. The layer model is the one
  * {@code contexa.security.tiered.llm.layerN.model} names.
@@ -37,12 +38,14 @@ class AnthropicThinkingStartupCheckTest {
             .withConfiguration(AutoConfigurations.of(AnthropicChatModelOptionsAutoConfiguration.class));
 
     @Test
+    @DisplayName("The default settings start")
     void theDefaultSettingsStart() {
         runner.withPropertyValues("contexa.security.tiered.llm.layer1.model=claude-opus-5-5")
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
+    @DisplayName("Thinking off with an effort above high on Claude Haiku 5.5 is refused")
     void thinkingOffWithAnEffortAboveHighOnClaudeHaiku55IsRefused() {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer1.model=claude-haiku-5-5",
@@ -55,6 +58,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("Thinking off on a model that always thinks is refused")
     void thinkingOffOnAModelThatAlwaysThinksIsRefused() {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer2.model=claude-opus-5-5",
@@ -65,6 +69,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("A thinking budget on a model that refuses it is refused")
     void aThinkingBudgetOnAModelThatRefusesItIsRefused() {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer1.model=claude-haiku-5-5",
@@ -76,6 +81,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("Adaptive thinking is refused with Spring AI 1.1 and on a model that refuses it")
     void adaptiveThinkingIsRefusedWithSpringAi11AndOnAModelThatRefusesIt() {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer1.model=claude-haiku-4-5",
@@ -87,6 +93,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("An effort setting is refused with Spring AI 1.1 whatever the model")
     void anEffortIsRefusedWithSpringAi11WhateverTheModel() {
         runner.withPropertyValues("contexa.security.tiered.layer2.anthropic-effort=LOW")
                 .run(context -> assertThat(context).hasFailed().getFailure()
@@ -95,6 +102,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("A budget setting without a valid budget is refused")
     void aBudgetSettingWithoutAValidBudgetIsRefused() {
         runner.withPropertyValues(
                         "contexa.security.tiered.layer1.anthropic-thinking=BUDGET",
@@ -106,6 +114,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("A budget without a positive answer limit is refused")
     void aBudgetWithoutAPositiveAnswerLimitIsRefused() {
         runner.withPropertyValues(
                         "contexa.security.tiered.layer2.anthropic-thinking=BUDGET",
@@ -117,6 +126,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("Thinking off on Claude Sonnet 5.5 starts with a warning")
     void thinkingOffOnClaudeSonnet55StartsWithAWarning(CapturedOutput output) {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer2.model=claude-sonnet-5-5",
@@ -128,6 +138,7 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
+    @DisplayName("A model the table does not name starts with what the layer asks")
     void aModelTheTableDoesNotNameStartsWithWhatTheLayerAsks() {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer1.model=claude-nova-1",

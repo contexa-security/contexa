@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.web.agent.controller.RegisterBody;
 import io.contexa.contexaiam.admin.web.agent.dto.AgentView;
 import io.contexa.contexaiam.admin.web.agent.service.AgentProvisioning;
 import io.contexa.contexaiam.admin.web.agent.service.OAuth2AgentProvisioning;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -38,7 +39,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent OC-3: the admin API registers, rotates, transfers, deregisters and removes agents. */
+/** The admin API registers, rotates, transfers, deregisters and removes agents. */
 class AgentRegistrationApiControllerTest {
 
     private final InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
@@ -50,6 +51,7 @@ class AgentRegistrationApiControllerTest {
     private final Authentication admin = new UsernamePasswordAuthenticationToken("admin-1", null, List.of());
 
     @Test
+    @DisplayName("An agent is registered, acted on and listed")
     void anAgentIsRegisteredActedOnAndListed() {
         var registered = api.register(new RegisterBody(null, "agent/7", "Report agent", null, "carol", null,
                 List.of("sc.engineer"), true, true, 15L, false, null), admin);
@@ -71,6 +73,7 @@ class AgentRegistrationApiControllerTest {
     }
 
     @Test
+    @DisplayName("Mistakes answer with their status")
     void mistakesAnswerWithTheirStatus() {
         assertThat(api.register(null, admin).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(api.register(new RegisterBody(null, "agent-1", null, null, null, null, null, null, null, null,
@@ -84,6 +87,7 @@ class AgentRegistrationApiControllerTest {
     }
 
     @Test
+    @DisplayName("Only administrators reach the API")
     void onlyAdministratorsReachTheApi() {
         assertThat(AgentRegistrationApiController.class.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("hasAuthority('ROLE_ADMIN')");

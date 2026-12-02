@@ -25,12 +25,13 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /** What the orchestrator records from a provider response. */
 class UnifiedLLMOrchestratorResponseMetadataTest {
 
     /**
-     * P3-EXTRA-8: a provider that reports no cached token count leaves the cache hit unknown, so the orchestrator records
+     * A provider that reports no cached token count leaves the cache hit unknown, so the orchestrator records
      * no hit value instead of a miss.
      */
     @Test
@@ -87,6 +88,7 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
      * tokens are all three (as OpenAI counts them), the cache reads are the cached tokens and the writes are kept.
      */
     @Test
+    @DisplayName("An Anthropic usage counts every input token and its cache reads")
     void anAnthropicUsageCountsEveryInputTokenAndItsCacheReads() {
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(noModelSelection(), noStreaming(),
                 new TieredLLMProperties(), new AdvisorRegistry(), new SecurityPlaneProperties());
@@ -111,6 +113,7 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
      * reasoning tokens OpenAI reports inside its output tokens.
      */
     @Test
+    @DisplayName("The finish reason of the answer and the reasoning tokens are recorded")
     void theFinishReasonOfTheAnswerAndTheReasoningTokensAreRecorded() {
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(noModelSelection(), noStreaming(),
                 new TieredLLMProperties(), new AdvisorRegistry(), new SecurityPlaneProperties());

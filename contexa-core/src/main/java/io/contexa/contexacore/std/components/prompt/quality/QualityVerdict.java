@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * What the comparison of two versions says of one rate (plan 3.3).
+ * What the comparison of two versions says of one rate.
  */
 public enum QualityVerdict {
 

@@ -59,11 +59,11 @@ import static org.mockito.Mockito.mock;
 /**
  * Contexa's OAuth2 plane on the real auto-configuration: it is there where Contexa is the main security configuration (mode
  * FULL), whatever the ownership, and not in mode SANDBOX, where the application keeps its own sign-in and its own tokens
- * (R-11 of docs/agent/운영모드-정상화-구현계획.md). In mode FULL its components of the types Spring Boot and Spring Security pick
- * by type for the application are beans of their type only where the application has none (R-17); elsewhere they are held
+ * In mode FULL its components of the types Spring Boot and Spring Security pick
+ * by type for the application are beans of their type only where the application has none; elsewhere they are held
  * under the same names, and Contexa's code takes them by those names.
  */
-@DisplayName("OAuth2 평면: FULL에만 있고, 앱이 타입으로 찾는 구성요소는 R-17을 따른다")
+@DisplayName("OAuth2 plane: only in FULL, and the components the application finds by type are offered by type only where the application has none of the type")
 class OAuth2PlaneByModeTest {
 
     /** The components of the plane of the types Spring picks by type for the application, by Contexa's names. */
@@ -88,7 +88,7 @@ class OAuth2PlaneByModeTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"HOST_OWNED", "CONTEXA_OWNED"})
-    @DisplayName("FULL에서는 소유권과 상관없이 Contexa의 인가 서버 구성요소와 토큰 서비스가 만들어지고 이름으로 쓸 수 있다")
+    @DisplayName("In FULL, whatever the ownership, Contexa's authorization server components and token service are made and can be used by name")
     void inFullThePlaneIsThereWhateverTheOwnership(String ownership) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=FULL",
                 ContexaOperatingProfile.PROP_OWNERSHIP + "=" + ownership).run(context -> {
@@ -104,7 +104,7 @@ class OAuth2PlaneByModeTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"HOST_OWNED", "CONTEXA_OWNED"})
-    @DisplayName("SANDBOX에서는 소유권과 상관없이 Contexa의 OAuth2 평면이 없다")
+    @DisplayName("In SANDBOX, whatever the ownership, there is no OAuth2 plane of Contexa's")
     void inSandboxThereIsNoPlane(String ownership) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=SANDBOX",
                 ContexaOperatingProfile.PROP_OWNERSHIP + "=" + ownership).run(context -> {
@@ -118,7 +118,7 @@ class OAuth2PlaneByModeTest {
     }
 
     @Test
-    @DisplayName("FULL에서 앱에 같은 타입이 없으면 Contexa의 구성요소가 그 타입의 빈이다")
+    @DisplayName("In FULL, when the application has none of the type, Contexa's component is the bean of that type")
     void inFullWithoutTheApplicationsOwnContexasAreOfferedByType() {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=FULL").run(context -> {
             for (Map.Entry<String, Class<?>> component : SHARED.entrySet()) {
@@ -129,7 +129,7 @@ class OAuth2PlaneByModeTest {
     }
 
     @Test
-    @DisplayName("FULL에서도 앱에 같은 타입이 있으면 Contexa의 것은 보유 객체이고 앱의 것이 그 타입의 유일한 빈이다")
+    @DisplayName("In FULL, when the application has its own of the same type, Contexa's is a held object and the application's is the only bean of that type")
     void inFullBesideTheApplicationsOwnContexasAreHeld() {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=FULL").withUserConfiguration(ApplicationsOwn.class)
                 .run(context -> {
@@ -146,7 +146,7 @@ class OAuth2PlaneByModeTest {
 
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {"SANDBOX", "FULL"})
-    @DisplayName("앱 설정의 리소스 서버 해독기를 Spring Boot가 그대로 만들고, Contexa 해독기는 앱이 타입으로 찾을 때 보이지 않는다")
+    @DisplayName("Spring Boot builds the resource server decoder of the application's settings as it is, and Contexa's decoder is not seen when the application looks by type")
     void springBootMakesTheDecoderOfTheApplicationsProperties(String mode) {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IdentityOAuth2AutoConfiguration.class,

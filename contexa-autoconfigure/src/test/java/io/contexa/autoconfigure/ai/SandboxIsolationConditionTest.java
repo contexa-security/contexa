@@ -34,11 +34,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * R-15 of docs/agent/운영모드-정상화-구현계획.md: an application with users of its own and no chain keeps Spring Boot's
+ * An application with users of its own and no chain keeps Spring Boot's
  * default chain. Spring Boot's user named by the application's settings is such a user; the name Contexa gives Boot's user
  * so that Boot keeps it is not the application's.
  */
-@DisplayName("SANDBOX 격리 체인은 앱이 설정으로 정한 Boot 계정을 앱 사용자로 본다(R-15)")
+@DisplayName("The SANDBOX isolation chain counts the Boot user the application's settings name as an application user")
 class SandboxIsolationConditionTest {
 
     private final SandboxIsolationAutoConfiguration.NoApplicationSecurityCondition condition =
@@ -62,7 +62,7 @@ class SandboxIsolationConditionTest {
     }
 
     @Test
-    @DisplayName("앱이 설정으로 Boot 계정 이름을 정하면 격리 체인을 두지 않는다")
+    @DisplayName("An application whose settings name Boot's user gets no isolation chain")
     void anApplicationThatNamesBootsUserKeepsBootsChain() {
         StandardEnvironment environment = environment(
                 new MapPropertySource("application", Map.of("spring.security.user.name", "ops")));
@@ -71,7 +71,7 @@ class SandboxIsolationConditionTest {
     }
 
     @Test
-    @DisplayName("환경 변수로 Boot 계정 비밀번호를 정해도 앱 사용자로 본다")
+    @DisplayName("A Boot user password set by an environment variable counts as an application user too")
     void aPasswordFromTheEnvironmentIsTheApplicationsToo() {
         StandardEnvironment environment = environment();
         environment.getPropertySources().addLast(new SystemEnvironmentPropertySource("environment",
@@ -81,7 +81,7 @@ class SandboxIsolationConditionTest {
     }
 
     @Test
-    @DisplayName("Contexa가 Boot 계정에 붙이는 이름만 있으면 앱 사용자가 아니어서 격리 체인을 둔다")
+    @DisplayName("Only the name Contexa gives Boot's user is no application user, so the isolation chain is put in place")
     void theNameContexaGivesBootsUserIsNotTheApplications() {
         StandardEnvironment environment = environment(new MapPropertySource(BootDefaultUserPropertySource.SOURCE_NAME,
                 Map.of("spring.security.user.name", "user")));
@@ -91,7 +91,7 @@ class SandboxIsolationConditionTest {
     }
 
     @Test
-    @DisplayName("체인도 사용자도 설정도 없으면 격리 체인을 둔다")
+    @DisplayName("Without a chain, users or settings of its own, the application gets the isolation chain")
     void anApplicationWithoutSecurityOfItsOwnIsKeptApart() {
         assertThat(outcome(environment()).isMatch()).isTrue();
     }

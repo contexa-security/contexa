@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.agent;
 
 /**
- * Delivers a notice to the person accountable for an agent (docs/agent A5-2, A5-3). The default sends mail through the
+ * Delivers a notice to the person accountable for an agent. The default sends mail through the
  * application's mail sender when it has one and the person's account names an address; declare a bean of this type to
  * deliver another way (chat, push, a ticket). The notice is kept for the console whatever the channel does.
  */

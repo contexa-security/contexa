@@ -28,8 +28,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /**
- * The period a screen reads (console design 6.0): the last 24 hours, 7, 30 or 90 days, or the days an operator chose.
- * The hourly tables are read from the hour the period starts in, and so is the decision list (K87), so a number of a
+ * The period a screen reads: the last 24 hours, 7, 30 or 90 days, or the days an operator chose.
+ * The hourly tables are read from the hour the period starts in, and so is the decision list, so a number of a
  * screen opens the decisions it counted. A link of a screen whose period is no whole days (the adoption trial since
  * SHADOW started) names its first moment exactly, as an ISO instant in place of the first day.
  */

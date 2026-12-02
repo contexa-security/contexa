@@ -34,7 +34,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The admin API of company records (docs/agent OC-2): the company's integrations and administrators put the records
+ * The admin API of company records: the company's integrations and administrators put the records
  * of its systems (people, assignments, approvals, tickets, on-call shifts, trips, work days, usage, rules, networks),
  * delete them by key and list them. Every change is audited.
  */

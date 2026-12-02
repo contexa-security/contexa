@@ -36,10 +36,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: the user of a request, as the engine's events record it, is the one
+ * The user of a request, as the engine's events record it, is the one
  * Contexa decides for: the application's signed-in user, else the user the bridge resolved for Contexa alone.
  */
-@DisplayName("요청의 사용자는 Contexa 판정 신원이다(R-10)")
+@DisplayName("The user of a request is the identity Contexa decides for")
 class RequestIdentityContexaIdentityTest {
 
     @AfterEach
@@ -48,7 +48,7 @@ class RequestIdentityContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("Spring 인증이 없으면 bridge가 해석한 신원이 요청의 사용자다")
+    @DisplayName("Without Spring authentication, the identity the bridge resolved is the user of the request")
     void theBridgedUserIsTheUserOfTheRequest() {
         TestingAuthenticationToken bridged = new TestingAuthenticationToken("u-100", null, "ROLE_USER");
         bridged.setAuthenticated(true);
@@ -59,7 +59,7 @@ class RequestIdentityContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("앱이 로그인시킨 사용자가 있으면 그 사용자가 요청의 사용자다")
+    @DisplayName("When the application has a signed-in user, that user is the user of the request")
     void theApplicationsUserComesFirst() {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()));
@@ -72,20 +72,20 @@ class RequestIdentityContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("bridge가 해석한 신원이 성립했으면 그 사용자 ID가 요청의 사용자다(앱 매퍼가 정한 ID)")
+    @DisplayName("When the identity the bridge resolved holds, its user id is the user of the request (the id the application's mapper decided)")
     void theResolvedIdentitysUserIsTheUserOfTheRequest() {
         Authentication alice = UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of());
         SecurityContextHolder.getContext().setAuthentication(alice);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.resolved(
-                ContexaSubject.of("emp-7", "emp7@seum.example").build(), ContexaIdentity.Source.SPRING_SECURITY,
+                ContexaSubject.of("emp-7", "emp7@corp.example").build(), ContexaIdentity.Source.SPRING_SECURITY,
                 Set.of(), alice));
 
         assertThat(RequestIdentity.userId(request)).isEqualTo("emp-7");
     }
 
     @Test
-    @DisplayName("성립하지 않은 신원은 앱이 로그인시킨 사용자를 가리지 않는다")
+    @DisplayName("An identity that did not resolve does not hide the user the application signed in")
     void anUnresolvedIdentityLeavesTheApplicationsUser() {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()));
@@ -97,7 +97,7 @@ class RequestIdentityContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("앱 고유 principal 객체는 필드를 추측하지 않으므로 요청의 사용자가 없다")
+    @DisplayName("The application's own principal object is not guessed at for fields, so the request has no user")
     void anApplicationsOwnPrincipalNamesNoUser() {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(new LegacyLoginUser("kim01"), null, List.of()));
@@ -106,7 +106,7 @@ class RequestIdentityContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("익명 방문자는 요청의 사용자가 아니다")
+    @DisplayName("An anonymous visitor is not a user of the request")
     void anAnonymousVisitorIsNoUserOfTheRequest() {
         SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));

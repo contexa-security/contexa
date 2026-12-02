@@ -30,14 +30,14 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * The gate of one model server (O-1). Every call to the server, a chat or an embedding, passes it:
+ * The gate of one model server. Every call to the server, a chat or an embedding, passes it:
  * <ul>
  *   <li>no more calls run at once than the server takes ({@code maxConcurrent}, 0 for no limit);</li>
  *   <li>calls go in in the order they came, embeddings before waiting chats, and a call that is in is never cut;</li>
  *   <li>a chat that is the first decision of a session ({@link ModelCallTimer#firstInLine()}) goes before the chats of
- *       sessions that have one, so filling the line with those keeps no one away from a first decision (Q-23);</li>
+ *       sessions that have one, so filling the line with those keeps no one away from a first decision;</li>
  *   <li>a call of work that waits behind the decisions ({@link ModelCallTimer#behindDecisions()}: a trial of a prompt
- *       version) goes in only when no other call waits, so it shares the slots without delaying a decision (plan 3.10);</li>
+ *       version) goes in only when no other call waits, so it shares the slots without delaying a decision;</li>
  *   <li>on a server that loads one model at a time ({@code oneModelAtATime}), a call for another model goes in when the
  *       calls of the loaded model are done, and the calls behind it wait, so that the switch is not starved;</li>
  *   <li>after a call met a rate limit or an overload ({@link Permit#overloaded()}) the server is closed for a while,

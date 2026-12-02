@@ -20,6 +20,7 @@ import io.contexa.contexaiam.admin.promptquality.measure.PromptQualityMeasuremen
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseViews.Saved;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.EstimateView;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -57,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.2, 3.3: the JSON of the labelled cases and of measure and compare is an administrator's; every change
+ * The JSON of the labelled cases and of measure and compare is an administrator's; every change
  * is a POST the console's CSRF protection covers; a request without what it needs is a bad request; a change the
  * services refuse answers 422 with the code the screens name (NOT_SEALED, SELF_CONFIRMATION, CALL_LIMIT, ...).
  */
@@ -97,6 +98,7 @@ class PromptQualityScreenApiControllerTest {
     }
 
     @Test
+    @DisplayName("The JSON is an administrator's alone")
     void theJsonIsAnAdministratorsAlone() throws Exception {
         for (String read : List.of(CASES, CASES + "/A1", CASES + "/A1/input", MEASURE, MEASURE + "/band",
                 MEASURE + "/estimate?version=2", MEASURE + "/run", MEASURE + "/3", MEASURE + "/compare",
@@ -118,6 +120,7 @@ class PromptQualityScreenApiControllerTest {
 
     /** Every change needs the console's CSRF token. */
     @Test
+    @DisplayName("A change without the CSRF token is refused")
     void aChangeWithoutTheCsrfTokenIsRefused() throws Exception {
         for (String change : List.of(CASES, CASES + "/promote", CASES + "/A1/answer", CASES + "/A1/confirm",
                 CASES + "/A1/delete", CASES + "/publish", MEASURE, MEASURE + "/3/cancel")) {
@@ -130,6 +133,7 @@ class PromptQualityScreenApiControllerTest {
     }
 
     @Test
+    @DisplayName("A request without what it needs is a bad request")
     void aRequestWithoutWhatItNeedsIsABadRequest() throws Exception {
         mvc.perform(withToken(post(CASES)).principal(admin).contentType("application/json")
                 .content("{\"sourceKey\":\"A1\"}")).andExpect(status().isBadRequest());
@@ -147,6 +151,7 @@ class PromptQualityScreenApiControllerTest {
 
     /** A refusal answers 422 with the code the screens put in the reader's words. */
     @Test
+    @DisplayName("A refusal answers its code")
     void aRefusalAnswersItsCode() throws Exception {
         when(cases.promote(any(), eq("p-missing"), any(), eq("admin"))).thenThrow(new PromptQualityCaseScreen
                 .RefusedException(PromptQualityCaseScreen.NOT_SEALED, "not sealed"));
@@ -176,6 +181,7 @@ class PromptQualityScreenApiControllerTest {
     }
 
     @Test
+    @DisplayName("The changes and reads reach the screens with the administrator and the scope")
     void theChangesAndReadsReachTheScreensWithTheAdministratorAndTheScope() throws Exception {
         when(cases.confirm("tenant-a", "operation-3", "admin")).thenReturn(new Saved("operation-3", "CONFIRMED"));
         mvc.perform(withToken(post(CASES + "/operation-3/confirm")).param("scope", "tenant-a").principal(admin))
@@ -184,7 +190,7 @@ class PromptQualityScreenApiControllerTest {
         mvc.perform(withToken(post(MEASURE)).principal(admin).contentType("application/json")
                 .content("{\"version\":2,\"caseSet\":5,\"repeats\":3}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(41));
-        // Quality P32: a measurement asked to be taken anew reaches the screen so.
+        // A measurement asked to be taken anew reaches the screen so.
         when(measure.start(null, 2, null, 3, true, "admin")).thenReturn(42L);
         mvc.perform(withToken(post(MEASURE)).principal(admin).contentType("application/json")
                 .content("{\"version\":2,\"repeats\":3,\"anew\":true}")).andExpect(status().isOk())

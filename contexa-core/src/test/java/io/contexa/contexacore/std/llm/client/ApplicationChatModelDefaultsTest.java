@@ -45,13 +45,13 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * R-9: a chat model the orchestrator is handed as the application has it (one Contexa could not make an instance of
+ * A chat model the orchestrator is handed as the application has it (one Contexa could not make an instance of
  * its own of: a subclass, a wrapper, a copy that failed) keeps the default options the application gave it, whatever
  * Contexa's calls on it ask for: the default sampling of a model that takes no other, thinking on an older model, and
  * the resend after a provider refusal. The application's own call through the same model sends the body it sent before
  * Contexa called it. The real Spring AI 1.1.8 Anthropic model over a mock HTTP server; no provider is called.
  */
-@DisplayName("Contexa 호출은 앱이 가진 그대로의 채팅 모델 기본 옵션을 바꾸지 않는다")
+@DisplayName("A Contexa call leaves the default options of the application's chat model as the application has them")
 class ApplicationChatModelDefaultsTest {
 
     private static final String MESSAGES_URL = "https://api.anthropic.com/v1/messages";
@@ -60,7 +60,7 @@ class ApplicationChatModelDefaultsTest {
             + "\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}";
 
     @Test
-    @DisplayName("기본 샘플링만 받는 모델로 Contexa가 호출해도 앱 모델의 기본 옵션과 앱 호출 본문은 그대로다")
+    @DisplayName("When Contexa calls a model that accepts only the default sampling, the application model's default options and the application's request body stay unchanged")
     void aModelThatTakesOnlyTheDefaultSamplingKeepsTheApplicationsOptions() {
         ApplicationsModel application = new ApplicationsModel("claude-haiku-5-5");
         application.answer(3);
@@ -75,7 +75,7 @@ class ApplicationChatModelDefaultsTest {
     }
 
     @Test
-    @DisplayName("이전 모델의 생각 설정으로 Contexa가 호출해도 앱 모델의 온도는 그대로다")
+    @DisplayName("When Contexa calls with the thinking settings of an earlier model, the application model's temperature stays unchanged")
     void thinkingOnAnOlderModelKeepsTheApplicationsTemperature() {
         ApplicationsModel application = new ApplicationsModel("claude-sonnet-4-6");
         application.answer(3);
@@ -90,7 +90,7 @@ class ApplicationChatModelDefaultsTest {
     }
 
     @Test
-    @DisplayName("제공자가 샘플링을 거절해 Contexa가 다시 보내도 앱 모델의 기본 옵션은 그대로다")
+    @DisplayName("When the provider rejects the sampling and Contexa sends the call again, the application model's default options stay unchanged")
     void theResendAfterARefusalKeepsTheApplicationsOptions() {
         ApplicationsModel application = new ApplicationsModel("claude-nova-application-defaults");
         application.answer(1);

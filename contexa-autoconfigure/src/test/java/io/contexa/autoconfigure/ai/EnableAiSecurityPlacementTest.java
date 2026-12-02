@@ -8,6 +8,7 @@ import io.contexa.contexacommon.operating.ContexaOperatingProfileException;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -40,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * PR-39: where {@code @EnableAISecurity} stands may not decide whether an application starts. The real configuration
+ * Where {@code @EnableAISecurity} stands may not decide whether an application starts. The real configuration
  * classes are parsed the way a context parses them; only the beans are not created, so what Contexa's beans need does not
  * matter here. Moving the annotation is the only thing the grid changes, as in the measurement that proved the cause.
  */
@@ -66,6 +67,7 @@ class EnableAiSecurityPlacementTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("placements")
+    @DisplayName("The application's PlatformConfig is the only one wherever @EnableAISecurity stands")
     void theApplicationsPlatformConfigIsTheOnlyOneWhereverTheSwitchStands(String placement, Class<?>[] application) {
         DefaultListableBeanFactory beans = parse(new StandardEnvironment(), application);
 
@@ -73,6 +75,7 @@ class EnableAiSecurityPlacementTest {
     }
 
     @Test
+    @DisplayName("An application without a PlatformConfig gets Contexa's default one")
     void anApplicationWithoutAPlatformConfigGetsContexasDefaultOne() {
         DefaultListableBeanFactory beans = parse(new StandardEnvironment(), Switch.class);
 
@@ -82,6 +85,7 @@ class EnableAiSecurityPlacementTest {
     /** The application's own beans keep the order they have without Contexa, wherever the switch stands. */
     @ParameterizedTest(name = "{0}")
     @MethodSource("orders")
+    @DisplayName("The application's beans keep the order they have without Contexa")
     void theApplicationsBeansKeepTheirOrder(String placement, Class<?>[] application) {
         List<String> withoutContexa = applicationBeans(parse(new StandardEnvironment(), First.class, Second.class, Third.class));
 
@@ -97,6 +101,7 @@ class EnableAiSecurityPlacementTest {
 
     /** A bean of the application stops Contexa's of that type wherever the two stand, as the conditions promise. */
     @Test
+    @DisplayName("A bean of the application declared beside @EnableAISecurity takes the place of Contexa's")
     void aBeanOfTheApplicationDeclaredWithTheSwitchTakesThePlaceOfContexas() {
         DefaultListableBeanFactory beans = parse(new StandardEnvironment(), SwitchWithOwnBridgeBean.class);
 
@@ -105,6 +110,7 @@ class EnableAiSecurityPlacementTest {
 
     /** What auto-configurations evaluate reads what the selector publishes: Contexa's filter of them, its properties. */
     @Test
+    @DisplayName("Auto-configurations see Contexa active and its PlatformConfig")
     void autoConfigurationsSeeContexaActiveAndItsPlatformConfig() {
         DefaultListableBeanFactory beans = parse(new StandardEnvironment(), SwitchBeforeAutoConfiguration.class);
 
@@ -116,6 +122,7 @@ class EnableAiSecurityPlacementTest {
 
     /** The auto-configuration selector is declared first by @SpringBootApplication: the order must not depend on that. */
     @Test
+    @DisplayName("An auto-configuration declared ahead of @EnableAISecurity still comes after it")
     void anAutoConfigurationDeclaredAheadOfTheSwitchStillComesAfterIt() {
         parse(new StandardEnvironment(), AutoConfigurationBeforeSwitch.class);
 
@@ -123,10 +130,11 @@ class EnableAiSecurityPlacementTest {
     }
 
     /**
-     * The real selector of Spring Boot and Contexa's real filter of auto-configurations, on the shape PR-39 measured: an
+     * The real selector of Spring Boot and Contexa's real filter of auto-configurations, on the shape that was measured: an
      * order that put this selector behind them would leave every auto-configuration of Contexa out without a word.
      */
     @Test
+    @DisplayName("Contexa's real auto-configurations come in behind the application's PlatformConfig")
     void theRealAutoConfigurationsOfContexaComeInBehindTheApplicationsPlatformConfig() {
         DefaultListableBeanFactory beans = parse(new StandardEnvironment(), RealApplication.class);
 
@@ -136,6 +144,7 @@ class EnableAiSecurityPlacementTest {
     }
 
     @Test
+    @DisplayName("Contexa's real auto-configurations stay out of an application that does not switch Contexa on")
     void theRealAutoConfigurationsOfContexaStayOutOfAnApplicationThatDoesNotSwitchItOn() {
         DefaultListableBeanFactory beans = parse(new StandardEnvironment(), RealApplicationWithoutSwitch.class);
 
@@ -143,6 +152,7 @@ class EnableAiSecurityPlacementTest {
     }
 
     @Test
+    @DisplayName("An application that cannot run Contexa is still told why")
     void anApplicationThatCannotRunContexaIsStillToldWhy() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("application",
@@ -155,6 +165,7 @@ class EnableAiSecurityPlacementTest {
     }
 
     @Test
+    @DisplayName("The mode of the annotation still reaches the environment")
     void theModeOfTheAnnotationStillReachesTheEnvironment() {
         StandardEnvironment environment = new StandardEnvironment();
 

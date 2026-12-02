@@ -54,7 +54,7 @@ public final class ContexaOwnBeans {
     }
 
     /**
-     * Contexa's own bean of that name, held or a bean of the type (R-17 of docs/agent/운영모드-정상화-구현계획.md), for the code of
+     * Contexa's own bean of that name, held or a bean of the type, for the code of
      * Contexa's that takes it by its name; there is no fallback, as the bean is always there.
      */
     public static <T> T own(BeanFactory beanFactory, String name, Class<T> type) {
@@ -64,7 +64,7 @@ public final class ContexaOwnBeans {
     }
 
     /**
-     * Contexa's own bean of that name, held or a bean of the type (R-17 of docs/agent/운영모드-정상화-구현계획.md), or {@code null} where
+     * Contexa's own bean of that name, held or a bean of the type, or {@code null} where
      * Contexa has none, for the code of Contexa's that works without it: Contexa's OAuth2 plane, for one, is not there in an
      * application without the authorization server library.
      */

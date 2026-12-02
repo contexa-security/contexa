@@ -67,7 +67,7 @@ public final class ChatModelVariants {
     }
 
     /**
-     * R-9: an instance of a configured chat model of its own, for the calls of whoever made it: the same provider, client,
+     * An instance of a configured chat model of its own, for the calls of whoever made it: the same provider, client,
      * retry, observation and model, and default options of its own, so what is set in them is not set for the model it was
      * made from. None for a chat model that can be neither copied nor rebuilt.
      */

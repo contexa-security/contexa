@@ -73,7 +73,7 @@ public class RedisStepUpOptionsStore implements StepUpOptionsStore {
         this.redis = redis;
     }
 
-    /** D-19: an option Redis does not take is an option the answer will not find, and the step-up starts again. */
+    /** An option Redis does not take is an option the answer will not find, and the step-up starts again. */
     @Override
     public void put(String key, Serializable value) {
         String encoded = encode(value);

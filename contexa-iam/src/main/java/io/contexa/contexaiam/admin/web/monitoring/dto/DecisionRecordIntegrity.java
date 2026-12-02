@@ -21,7 +21,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * docs/agent A5-6: whether each decision record on a page is as it was sealed (VERIFIED, MISMATCH or UNVERIFIABLE),
+ * Whether each decision record on a page is as it was sealed (VERIFIED, MISMATCH or UNVERIFIABLE),
  * as the security monitor reads it by record ID. Records that are no decisions have none.
  */
 public final class DecisionRecordIntegrity {

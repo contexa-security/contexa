@@ -1,5 +1,6 @@
 package io.contexa.contexacore.autonomous.context.support;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SecuritySemanticNormalizerNetworkTest {
 
     @Test
+    @DisplayName("Both forms of the same band are the same network")
     void bothFormsOfTheSameBandAreTheSameNetwork() {
         assertThat(SecuritySemanticNormalizer.sameNetwork("10.40.21.0/24", "10.40.21")).isTrue();
         assertThat(SecuritySemanticNormalizer.sameNetwork("10.40.21", "10.40.21.0/24")).isTrue();
@@ -20,6 +22,7 @@ class SecuritySemanticNormalizerNetworkTest {
     }
 
     @Test
+    @DisplayName("Other networks and other forms stay different")
     void otherNetworksAndOtherFormsStayDifferent() {
         assertThat(SecuritySemanticNormalizer.sameNetwork("10.40.21.0/24", "10.40.22")).isFalse();
         assertThat(SecuritySemanticNormalizer.sameNetwork("10.40.21.0/16", "10.40.21")).isFalse();
@@ -30,8 +33,9 @@ class SecuritySemanticNormalizerNetworkTest {
     }
 
     @Test
+    @DisplayName("Every network reads in one form")
     void everyNetworkReadsInOneForm() {
-        // W2-4, B-10: the address, a learned prefix and the band are one form; a host band keeps its own length.
+        // The address, a learned prefix and the band are one form; a host band keeps its own length.
         assertThat(SecuritySemanticNormalizer.normalizeNetwork("10.40.12.10", null)).isEqualTo("10.40.12.0/24");
         assertThat(SecuritySemanticNormalizer.normalizeNetwork(null, "10.40.12")).isEqualTo("10.40.12.0/24");
         assertThat(SecuritySemanticNormalizer.normalizeNetwork("10.40.12.10", "10.40.0.0/16")).isEqualTo("10.40.0.0/16");

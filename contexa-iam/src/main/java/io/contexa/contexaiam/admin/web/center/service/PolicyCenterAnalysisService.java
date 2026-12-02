@@ -50,7 +50,7 @@ public class PolicyCenterAnalysisService {
         return PolicyFullValidationResponse.from(policyValidationService.validateAll());
     }
 
-    /** D26: a candidate that lacks what creating it needs is answered as not creatable, with what it lacks. */
+    /** A candidate that lacks what creating it needs is answered as not creatable, with what it lacks. */
     public PolicyValidationResponse validatePolicy(PolicyCenterPolicyRequest request) {
         PolicyDto policyDto = request.toPolicyDto();
         List<String> missing = policyValidationService.missingForCreation(policyDto);

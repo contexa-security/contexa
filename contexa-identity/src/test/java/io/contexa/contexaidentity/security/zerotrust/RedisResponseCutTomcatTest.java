@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * RT-6 in distributed mode, on a Redis of its own (Testcontainers, never the developer's Redis): the Redis decision
+ * In distributed mode, on a Redis of its own (Testcontainers, never the developer's Redis): the Redis decision
  * store and the Redisson broadcaster of the server, and a second instance (a Redisson client of its own) that decides
  * the BLOCK. A BLOCK decided on the other instance cuts the server's stream, and so does one whose signal the server
  * missed, from the decision in force.

@@ -36,7 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Keeps the two seed policies that guard the console (D46). Policy 1 opens the sign-in page
+ * Keeps the two seed policies that guard the console. Policy 1 opens the sign-in page
  * {@code /contexa/admin/login}; policy 2 keeps the rest of {@code /contexa/admin/**} to administrators. Neither is deleted
  * or disabled: without policy 1 nobody can sign in, and without policy 2 the admin area falls to the decision for a URL
  * no policy covers, which lets anyone in. An edit of either is refused when it would widen what the policy lets through:

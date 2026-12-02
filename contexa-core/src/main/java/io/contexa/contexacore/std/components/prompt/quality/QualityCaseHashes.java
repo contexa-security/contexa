@@ -26,7 +26,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * The content hashes of labelled cases and of a set of them (plan 3.2). The hash reads the structured values, not
+ * The content hashes of labelled cases and of a set of them. The hash reads the structured values, not
  * their text: object fields in the order of their names, whole numbers by their digits and fractional numbers by the
  * bits of their double value, so the same content has the same hash whatever wrote the text and on whichever Java.
  */

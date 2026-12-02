@@ -92,7 +92,7 @@ class PolicyCenterCommandServiceTest {
                 .thenAnswer(inv -> inv.getArgument(0));
     }
 
-    /** CF-02: policies created in a batch reach every node, as a policy changed in the policy service does. */
+    /** Policies created in a batch reach every node, as a policy changed in the policy service does. */
     @Test
     @DisplayName("batch-created policies are reloaded here and broadcast to the other nodes")
     void batchCreatedPoliciesAreBroadcastToTheOtherNodes() {
@@ -364,7 +364,7 @@ class PolicyCenterCommandServiceTest {
         }
 
         @Test
-        @DisplayName("D40: a permission still linked, granted or named by a policy is kept, and no grant goes with it")
+        @DisplayName("A permission still linked, granted or named by a policy is kept, and no grant goes with it")
         void permissionsInUseAreKept() {
             ManagedResource resource = ManagedResource.builder().id(9L).build();
             Permission linked = Permission.builder().id(1L).name("URL_LINKED").autoCreated(true)
@@ -395,7 +395,7 @@ class PolicyCenterCommandServiceTest {
     class Migration {
 
         @Test
-        @DisplayName("D41: an unknown authority is kept, the policy gets a version first, and role policies are left")
+        @DisplayName("An unknown authority is kept, the policy gets a version first, and role policies are left")
         void unknownAuthorityIsKeptAndTheChangeIsVersioned() {
             Policy manual = policyWith("MANUAL",
                     "hasAuthority('URL_KNOWN') or hasAuthority('METHOD_NOT_A_PERMISSION')");

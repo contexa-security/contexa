@@ -101,15 +101,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The prompt version screens (plan 3.10, 6-5, 6-6): the console that composes what they show, the trials that decide
+ * The prompt version screens: the console that composes what they show, the trials that decide
  * sealed decisions again with two versions, the length limit of the checks before saving, and the controller of the
  * screens and their API. They stand on the versions of the database: without the version service there are no screens.
  * The length limit of the checks is the version service's (PromptVersionAutoConfiguration). The trials stand on the
  * replay of sealed decisions (SealedDecisionReplayAutoConfiguration), which the prompt inspection's switch does not
- * turn off. The labelled cases of the prompt quality measurement and their published sets (quality plan 3.2) stand on the
- * same schema as the versions, and the measurements (quality plan 3.3) on the cases and the replay: they wait in the
+ * turn off. The labelled cases of the prompt quality measurement and their published sets stand on the
+ * same schema as the versions, and the measurements on the cases and the replay: they wait in the
  * line of the trials, and one server at a time runs them and the trials under the lock of the scheduled work of
- * Contexa. The menu bar of the screens of the prompt quality assurance group and its new screens (quality plan 3.8)
+ * Contexa. The menu bar of the screens of the prompt quality assurance group and its new screens
  * stand on the version service too.
  */
 @AutoConfiguration(after = {PromptVersionAutoConfiguration.class, PromptGovernanceAutoConfiguration.class,
@@ -125,7 +125,7 @@ public class PromptVersionConsoleAutoConfiguration {
             + UUID.randomUUID().toString().substring(0, 8);
 
     /**
-     * Quality plan 3.3: the line of this server the trials and the measurements wait in, one after the other on one
+     * The line of this server the trials and the measurements wait in, one after the other on one
      * thread.
      */
     @Bean(name = "contexaPromptQualityRunLine", destroyMethod = "close")
@@ -136,10 +136,10 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Plan 6-5, quality plan 3.3: the trials, one at a time in the line of the measurements and, among the servers of
+     * The trials, one at a time in the line of the measurements and, among the servers of
      * one database, under the lock the measurements take, with the heartbeat of the measurements. A trial a server
      * left is resumed by the server that takes the lock next; one of a release before, which keeps no list of its
-     * sealed decisions, is marked failed. Quality plan 3.10: the second pass is asked with the second layer's own
+     * sealed decisions, is marked failed. The second pass is asked with the second layer's own
      * model after an ESCALATE, and the closing rules of the server's settings give the final action.
      */
     @Bean(name = "contexaPromptVersionTrials", destroyMethod = "close")
@@ -166,7 +166,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.2: the labelled cases and their published sets, by the scope of the versions; the default set is
+     * The labelled cases and their published sets, by the scope of the versions; the default set is
      * read from the product when first needed. A change of several rows runs in one transaction of Contexa's own.
      */
     @Bean(name = "contexaPromptQualityCases")
@@ -185,7 +185,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.3: the measurements of a version on a published case set. Each case is replayed from its input
+     * The measurements of a version on a published case set. Each case is replayed from its input
      * built in memory, with its baselines and context format, and the second pass is asked with the second layer's
      * own model after an ESCALATE. The servers of one database share the lock store of the scheduled work of Contexa
      * (ShedLock), so one of them runs measurements at a time; without it this server runs them alone.
@@ -219,9 +219,9 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.3, 3.4: a lock of that name in the lock store of the scheduled work of Contexa (ShedLock), which
-     * the servers of one database share, taken by the name of Contexa's lock provider and never the application's (R-9
-     * of docs/agent/운영모드-정상화-구현계획.md); without Contexa's provider the lock of this server alone.
+     * A lock of that name in the lock store of the scheduled work of Contexa (ShedLock), which
+     * the servers of one database share, taken by the name of Contexa's lock provider and never the application's;
+     * without Contexa's provider the lock of this server alone.
      */
     private static QualityMeasureLock contexaLock(BeanFactory beanFactory, String name) {
         LockProvider lockProvider = ContexaOwnBeans.ownIfPresent(beanFactory, CoreSchedulerLockAutoConfiguration.LOCK_PROVIDER,
@@ -232,7 +232,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 2.1, 3.9: the evaluation ledger of the prompt governance points at the measurement of a version once
+     * The evaluation ledger of the prompt governance points at the measurement of a version once
      * it is done, on the server that ran it, beside the classification of its causes.
      */
     @Bean(name = "contexaQualityEvaluationLedger")
@@ -249,7 +249,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.5: the causes of the wrong answers of the measurements and of the decisions an administrator rated
+     * The causes of the wrong answers of the measurements and of the decisions an administrator rated
      * inadequate, by deterministic rules; a measurement is classified once it is done. A model call over the first
      * layer's model call limit of the decisions counts as over the time limit.
      */
@@ -269,7 +269,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * K196: the model of the primary chat model, which a layer with no model of its own asks, as its default options
+     * The model of the primary chat model, which a layer with no model of its own asks, as its default options
      * name it; null when there is no primary chat model or it names none.
      */
     private static String defaultModel(ObjectProvider<ChatModel> primaryChatModel) {
@@ -280,7 +280,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.4: the measurements Contexa shipped of its own versions on the default case set; none when the
+     * The measurements Contexa shipped of its own versions on the default case set; none when the
      * product ships none.
      */
     @Bean(name = "contexaQualityShippedMeasurements")
@@ -290,7 +290,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.4: what the quality gate of the release gate reads, from the store of the measurements. Without the
+     * What the quality gate of the release gate reads, from the store of the measurements. Without the
      * measurement runner (no replay of decisions in this application) every version cannot be measured.
      */
     @Bean(name = "contexaQualityGateSource")
@@ -306,7 +306,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality P46: the cases and the metrics by resource class, beside the decisions of the operation of each class;
+     * The cases and the metrics by resource class, beside the decisions of the operation of each class;
      * the comparison of two versions class by class reads the measurements the quality gate reads.
      */
     @Bean(name = "contexaPromptQualityResourceClasses")
@@ -320,7 +320,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.4: the measurements Contexa starts by itself, of the version that decides outside the release gate
+     * The measurements Contexa starts by itself, of the version that decides outside the release gate
      * and of the version in use with no measurement; the servers of one database decide them under the lock store of
      * the scheduled work of Contexa, so one of them starts each.
      */
@@ -341,7 +341,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.6: the version in use measured again on schedule and when the model setting changed, compared
+     * The version in use measured again on schedule and when the model setting changed, compared
      * with its measurement before once done; one server runs each under the lock store of the scheduled work.
      */
     @Bean(name = "contexaQualityScheduledMeasurement")
@@ -358,7 +358,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.6: the data of the state of quality: the latest measurement of the version in use, its operation
+     * The data of the state of quality: the latest measurement of the version in use, its operation
      * metrics beside those of the version it replaced, and what there is to check, among it the decisions this server
      * did not seal since it started (the capture's full queue and the sampling's daily limit).
      */
@@ -382,7 +382,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.6: the decisions this server did not seal since it started, as the capture and its sampling count
+     * The decisions this server did not seal since it started, as the capture and its sampling count
      * them in memory; null where nothing here seals decisions.
      */
     private static PromptQualityStatus.SealMisses sealMisses(SealedEvidenceCaptureHandler handler,
@@ -397,7 +397,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.7: the quality report of a scope over a period, in one bundle: the measurements, the case set
+     * The quality report of a scope over a period, in one bundle: the measurements, the case set
      * versions, the operation metrics, the overturned decisions and the changes and approvals, masked as it is read.
      * The comparisons with the versions before the version in use are those of the quality gate, with its thresholds.
      */
@@ -422,7 +422,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.4: once the application is ready, the versions that decide outside the gate and the versions in
+     * Once the application is ready, the versions that decide outside the gate and the versions in
      * use with no measurement are measured, on the measurer's own thread.
      */
     @Bean(name = "contexaQualityAutoMeasurementStart")
@@ -432,7 +432,7 @@ public class PromptVersionConsoleAutoConfiguration {
         return ready -> contexaQualityAutoMeasurement.measureDecidingVersionsLater();
     }
 
-    /** Quality plan 3.2: the deletion of a person reaches the labelled cases whose decision is the person's. */
+    /** The deletion of a person reaches the labelled cases whose decision is the person's. */
     @Bean(name = "contexaQualityCaseUserDeletionListener")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityCases.class)
@@ -441,7 +441,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.6: the decisions of the operation made cases, from the decision detail with their evaluation and
+     * The decisions of the operation made cases, from the decision detail with their evaluation and
      * from a trial whose two versions decided them differently, always from their seal; the evaluation and the case
      * are kept in one transaction of Contexa's own.
      */
@@ -492,9 +492,9 @@ public class PromptVersionConsoleAutoConfiguration {
                     return limit != null ? limit.get() : null;
                 },
                 audit.getIfAvailable(PromptVersionAudit::none), Clock.systemUTC());
-        // Plan 3.11: the prompts other than the security decision show their finished prompt with an example input.
+        // The prompts other than the security decision show their finished prompt with an example input.
         console.setVersionedPrompts(versionedPrompts.getIfAvailable());
-        // Quality plan 3.4: "save and measure" measures on the case set the measurements of the scope run on.
+        // "Save and measure" measures on the case set the measurements of the scope run on.
         console.setMeasureStarter(() -> {
             PromptQualityMeasurements runner = measurements.getIfAvailable();
             QualityAutoMeasurement sets = autoMeasurement.getIfAvailable();
@@ -507,12 +507,12 @@ public class PromptVersionConsoleAutoConfiguration {
                 }
             };
         });
-        // Quality plan 3.4: the confirmation names the case set, the models and a measurement that runs beside the
+        // The confirmation names the case set, the models and a measurement that runs beside the
         // verdict of the quality gate, as the store of measurements the gate reads has them.
         console.setQualityDetails(() -> gateSources.getIfUnique() instanceof MeasuredQualityGateSource source
                 ? source::details : null);
-        // Plan 3.10 (2): the finished prompt draws the latest sealed decision again with the version, as a replay does.
-        // K71: beside it, the state of the sealed package, as a replay tells it.
+        // The finished prompt draws the latest sealed decision again with the version, as a replay does.
+        // Beside it, the state of the sealed package, as a replay tells it.
         console.setSealedDrawing(() -> {
             SealedDecisionReplays drawing = replays.getIfAvailable();
             return drawing == null ? null : new PromptVersionConsole.SealedDrawing() {
@@ -540,7 +540,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.8: the counts beside the menus of the bar on top of the screens of the prompt quality assurance
+     * The counts beside the menus of the bar on top of the screens of the prompt quality assurance
      * group, read from the services of the screens when a page draws the bar; each service may be absent.
      */
     @Bean(name = "contexaPromptQualityNavCounts")
@@ -555,7 +555,7 @@ public class PromptVersionConsoleAutoConfiguration {
                 versions::getIfAvailable, sealed::getIfUnique, Clock.systemUTC());
     }
 
-    /** Quality plan 3.8: the menu bar for every page of the group, so a screen only calls the bar fragment. */
+    /** The menu bar for every page of the group, so a screen only calls the bar fragment. */
     @Bean(name = "contexaPromptQualityNavAdvice")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityNavCounts.class)
@@ -563,14 +563,14 @@ public class PromptVersionConsoleAutoConfiguration {
         return new PromptQualityNavAdvice(contexaPromptQualityNavCounts);
     }
 
-    /** Quality plan 3.2, 3.3: the screens of the labelled cases and of measure and compare. */
+    /** The screens of the labelled cases and of measure and compare. */
     @Bean(name = "contexaPromptQualityPageController")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptVersionService.class)
     public PromptQualityPageController promptQualityPageController(MessageSource messageSource,
                                                                    @Qualifier("contexaObjectMapper") ObjectMapper objectMapper,
                                                                    ObjectProvider<PromptQualityCauseScreen> causes) {
-        // Quality plan 3.5: the tab of the causes counts the wrong answers of the measurement of the page.
+        // The tab of the causes counts the wrong answers of the measurement of the page.
         return new PromptQualityPageController(messageSource, objectMapper, (view, scope, measureId) -> {
             PromptQualityCauseScreen screen = "causes".equals(view) ? causes.getIfAvailable() : null;
             return screen != null ? screen.count(scope, measureId) : null;
@@ -578,7 +578,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.2, P46: what the screen of the labelled cases shows, from the cases, the measurements, the resource
+     * What the screen of the labelled cases shows, from the cases, the measurements, the resource
      * classes and the version in use; the targets of roots and the level of the comparisons are the gate's settings.
      */
     @Bean(name = "contexaPromptQualityCaseScreen")
@@ -595,7 +595,7 @@ public class PromptVersionConsoleAutoConfiguration {
                 properties.getGate().settings(), Clock.systemUTC());
     }
 
-    /** Quality plan 3.2: the JSON of the screen of the labelled cases. */
+    /** The JSON of the screen of the labelled cases. */
     @Bean(name = "contexaPromptQualityCaseApiController")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityCaseScreen.class)
@@ -605,7 +605,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.3, P46: what the screen of measure and compare shows, from the measurements, the cases, the
+     * What the screen of measure and compare shows, from the measurements, the cases, the
      * resource classes, what the quality gate reads, the versions and the trials on the latest sealed decisions.
      */
     @Bean(name = "contexaPromptQualityMeasureScreen")
@@ -624,7 +624,7 @@ public class PromptVersionConsoleAutoConfiguration {
                 trials::getIfAvailable, objectMapper, Clock.systemUTC());
     }
 
-    /** Quality plan 3.3: the JSON of the screen of measure and compare. */
+    /** The JSON of the screen of measure and compare. */
     @Bean(name = "contexaPromptQualityMeasureApiController")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityMeasureScreen.class)
@@ -634,7 +634,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.5: the view of the wrong cases and their causes under measure and compare, from the measurements,
+     * The view of the wrong cases and their causes under measure and compare, from the measurements,
      * the causes of the wrong answers and the cases they ran on.
      */
     @Bean(name = "contexaPromptQualityCauseScreen")
@@ -649,7 +649,7 @@ public class PromptVersionConsoleAutoConfiguration {
                 contexaPromptQualityCases, () -> jdbcTemplate, objectMapper, Clock.systemUTC());
     }
 
-    /** Quality plan 3.5: the JSON of the view of the causes and the change of a cause. */
+    /** The JSON of the view of the causes and the change of a cause. */
     @Bean(name = "contexaPromptQualityCauseApiController")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityCauseScreen.class)
@@ -659,7 +659,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.6: a sealed decision the two versions of a trial decided differently made a case in the result of
+     * A sealed decision the two versions of a trial decided differently made a case in the result of
      * the trial; refused as unavailable when the cases are not here.
      */
     @Bean(name = "contexaQualityCasePromotionController")
@@ -671,7 +671,7 @@ public class PromptVersionConsoleAutoConfiguration {
     }
 
     /**
-     * Quality plan 3.6: a decision evaluated and made a case in one step in the decision detail of the Zero Trust
+     * A decision evaluated and made a case in one step in the decision detail of the Zero Trust
      * console; refused as unavailable when the cases are not here.
      */
     @Bean(name = "contexaQualityCaseDecisionController")
@@ -682,7 +682,7 @@ public class PromptVersionConsoleAutoConfiguration {
         return new QualityCaseDecisionController(promotions::getIfAvailable);
     }
 
-    /** Quality plan 3.6, 3.8: the screen of the state of quality and the data it draws. */
+    /** The screen of the state of quality and the data it draws. */
     @Bean(name = "contexaPromptQualityStatusController")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityStatus.class)
@@ -692,7 +692,7 @@ public class PromptVersionConsoleAutoConfiguration {
         return new PromptQualityStatusController(contexaPromptQualityStatus, messageSource, objectMapper);
     }
 
-    /** Quality plan 3.7, 5 step 8: the quality report downloaded from the head of the state of quality. */
+    /** The quality report downloaded from the head of the state of quality. */
     @Bean(name = "contexaPromptQualityReportController")
     @ConditionalOnMissingBean
     @ConditionalOnBean(PromptQualityReports.class)

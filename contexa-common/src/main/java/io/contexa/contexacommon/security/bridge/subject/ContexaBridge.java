@@ -19,7 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.lang.Nullable;
 
 /**
- * What a legacy application may tell Contexa about its sign-ins (section 6 of docs/agent/bridge-v2-연동표준-초안.md). Every
+ * What a legacy application may tell Contexa about its sign-ins. Every
  * call is optional: Contexa works without them, and they add the moment of a sign-in, a failed one and a sign-out, which
  * only the application knows when it signs its users in without Spring Security. An application that signs in with Spring
  * Security has nothing to call: Contexa listens to Spring Security's own events.

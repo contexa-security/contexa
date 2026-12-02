@@ -43,7 +43,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * PR-84: Contexa's requests stop waiting a minute on Redis, and that is Contexa's own business: the application's
+ * Contexa's requests stop waiting a minute on Redis, and that is Contexa's own business: the application's
  * connection factory and its templates stay exactly as the application configured them.
  */
 class ContexaRedisRequestPathTest {

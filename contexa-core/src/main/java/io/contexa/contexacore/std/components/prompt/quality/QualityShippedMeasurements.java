@@ -29,7 +29,7 @@ import java.util.Optional;
 
 /**
  * The measurements Contexa took of its own versions on the default case set before a release, shipped with the
- * product (plan 3.4). An installation uses one only for the version with the same content, on the same case set
+ * product. An installation uses one only for the version with the same content, on the same case set
  * version, under the same server settings that change an answer; any other installation measures the version itself.
  * Without the resource there is none.
  *

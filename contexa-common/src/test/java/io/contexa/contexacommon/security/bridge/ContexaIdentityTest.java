@@ -32,11 +32,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: the user Contexa decides a request for. The application's signed-in user
+ * The user Contexa decides a request for. The application's signed-in user
  * comes first; without one, the user the bridge resolved for Contexa alone; never the application's security context
  * written by Contexa.
  */
-@DisplayName("Contexa 판정 신원(R-10)")
+@DisplayName("The identity Contexa decides for")
 class ContexaIdentityTest {
 
     @AfterEach
@@ -45,7 +45,7 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("앱이 로그인시킨 사용자가 있으면 그 사용자로 판정한다")
+    @DisplayName("When the application has a signed-in user, that user is decided for")
     void theApplicationsUserComesFirst() {
         Authentication application = UsernamePasswordAuthenticationToken.authenticated("alice", null,
                 AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -57,7 +57,7 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("앱 사용자가 익명이면 bridge가 Contexa만을 위해 해석한 신원으로 판정한다")
+    @DisplayName("When the application's user is anonymous, the identity the bridge resolved for Contexa alone is decided for")
     void theBridgedUserStandsInForAnAnonymousRequest() {
         SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
@@ -72,7 +72,7 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("해석한 신원이 없으면 앱의 보안 문맥을 그대로 돌려준다")
+    @DisplayName("Without a resolved identity, the application's security context is returned as it is")
     void withoutAnyUserTheContextIsGivenBackAsItIs() {
         AnonymousAuthenticationToken anonymous = new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
@@ -85,7 +85,7 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("주체 ID는 하나의 규칙이다: 인증의 이름(getName)을 다듬은 값")
+    @DisplayName("The subject id follows one rule: the authentication's name (getName), normalised")
     void theSubjectIdIsTheNameOfTheAuthentication() {
         assertThat(ContexaIdentity.subjectId(signedIn(" alice "))).isEqualTo("alice");
         assertThat(ContexaIdentity.subjectId(signedIn(" "))).isNull();
@@ -93,12 +93,12 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("요청의 사용자 ID는 Contexa가 해석한 신원이 먼저다(매퍼·리졸버가 이름 지은 사용자)")
+    @DisplayName("The user id of a request is the identity Contexa resolved first (the user a mapper or resolver named)")
     void theUserIdOfARequestIsTheResolvedIdentitys() {
         SecurityContextHolder.getContext().setAuthentication(signedIn("alice"));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.resolved(
-                ContexaSubject.of("E1001", "e1001@seum.example").sessionKey("login-9").build(),
+                ContexaSubject.of("E1001", "e1001@corp.example").sessionKey("login-9").build(),
                 ContexaIdentity.Source.SPRING_SECURITY, List.of(), null));
 
         assertThat(ContexaIdentity.userId(request)).isEqualTo("E1001");
@@ -106,7 +106,7 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("해석한 신원이 없거나 성립하지 않았으면 요청 인증의 주체 ID를 쓴다")
+    @DisplayName("Without a resolved identity, or when it did not resolve, the subject id of the request's authentication is used")
     void withoutAResolvedIdentityTheAuthenticationNamesTheUser() {
         SecurityContextHolder.getContext().setAuthentication(signedIn("alice"));
         MockHttpServletRequest unseen = new MockHttpServletRequest();
@@ -120,11 +120,11 @@ class ContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("넘겨받은 주체로 정할 때도 해석한 신원이 먼저이고, 없으면 인증의 주체·컨테이너 사용자의 표준 이름을 쓰며 익명은 사용자가 아니다")
+    @DisplayName("When deciding for a handed-over principal, the resolved identity still comes first; without it the authentication's principal and the container user's canonical name are used, and an anonymous user is no user")
     void theUserIdWithAPrincipalStandingIn() {
         MockHttpServletRequest resolved = new MockHttpServletRequest();
         resolved.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, ContexaIdentity.resolved(
-                ContexaSubject.of("E1001", "e1001@seum.example").build(), ContexaIdentity.Source.RESOLVER, List.of(), null));
+                ContexaSubject.of("E1001", "e1001@corp.example").build(), ContexaIdentity.Source.RESOLVER, List.of(), null));
         MockHttpServletRequest unseen = new MockHttpServletRequest();
         AnonymousAuthenticationToken anonymous = new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));

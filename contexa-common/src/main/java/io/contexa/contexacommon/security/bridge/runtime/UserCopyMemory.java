@@ -139,7 +139,7 @@ final class UserCopyMemory {
 
     /**
      * Lets go of what is kept for the subjects the test names, in every organization: a deleted user's copy must not be
-     * given to the requests that come before the memory would have expired (bridge v2 B5-2, ContexaUsers.delete).
+     * given to the requests that come before the memory would have expired (ContexaUsers.delete).
      */
     void forget(Predicate<String> subject) {
         if (kept != null) {
@@ -185,7 +185,7 @@ final class UserCopyMemory {
     /**
      * The subject and every value its copy keeps ({@link BridgeUserCopyFacts}), the same values the synchronisation decides
      * by: the request's address, a refreshed token and the authorization of the request are not among them, so they find
-     * what is kept (bridge v2, B5-1, DB-4).
+     * what is kept.
      */
     record Facts(Subject subject, List<Object> values) {
 

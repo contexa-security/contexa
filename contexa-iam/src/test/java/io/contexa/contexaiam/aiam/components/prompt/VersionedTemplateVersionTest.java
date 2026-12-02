@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-7: a version an organization made of each IAM prompt is what a call of that prompt draws once the resolver
+ * A version an organization made of each IAM prompt is what a call of that prompt draws once the resolver
  * chooses it: its changed part, its added part and the precedence sentence are in the prompt, its deleted part is
  * not, and the call's descriptor names the version. A request draws one version throughout, and a version cannot
  * change a part Contexa fixed.
@@ -153,7 +153,7 @@ class VersionedTemplateVersionTest {
         assertThat(template.getPromptGovernanceDescriptor().promptVersion()).isEqualTo("v2.0");
     }
 
-    /** Plan 3.4: a label moved while a request is drawn does not mix two versions in its prompt. */
+    /** A label moved while a request is drawn does not mix two versions in its prompt. */
     @Test
     void aRequestDrawsOneVersionThroughout() {
         ResourceNamingTemplate template = new ResourceNamingTemplate();
@@ -180,7 +180,7 @@ class VersionedTemplateVersionTest {
         assertThat(nextRequest).doesNotContain("The resources belong to the finance department.");
     }
 
-    /** Plan 3.5: the parts Contexa fixed (the output contract, the schema) cannot be changed by a version. */
+    /** The parts Contexa fixed (the output contract, the schema) cannot be changed by a version. */
     @Test
     void aVersionCannotChangeAFixedPart() {
         for (VersionedPrompt prompt : List.<VersionedPrompt>of(new ResourceNamingTemplate(), new PolicyGenerationTemplate(),

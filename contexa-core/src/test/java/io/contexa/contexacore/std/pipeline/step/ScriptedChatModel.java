@@ -37,7 +37,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * QF-50: a chat model behind the orchestrator a decision runs on in production. It answers each call with the next
+ * A chat model behind the orchestrator a decision runs on in production. It answers each call with the next
  * scripted response and keeps the output limit and the message count each call carried; a call past the script fails.
  * A thinking-only response has the shape Spring AI's Anthropic model gives when the output limit stops the model in its
  * thinking: one thinking generation (its signature) that ends at the limit, and no answer.

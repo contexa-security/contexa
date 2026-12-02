@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the prompt version screens read and send (plan 3.10). Codes travel as they are (a state, a mark, a problem
+ * What the prompt version screens read and send. Codes travel as they are (a state, a mark, a problem
  * code); the screens name them in the reader's language. A value that is not known is null, never zero.
  */
 public final class PromptVersionConsoleDtos {
@@ -31,7 +31,7 @@ public final class PromptVersionConsoleDtos {
     private PromptVersionConsoleDtos() {
     }
 
-    // ----- the list (screen 1) -----
+    // ----- the list -----
 
     /** A prompt the screens can choose, and whether it is the security decision ("used for decisions"). */
     public record PromptChoice(String key, boolean decision) {
@@ -56,7 +56,7 @@ public final class PromptVersionConsoleDtos {
 
     /** A product version newer than the one the version in use stands on. */
     /**
-     * A product version newer than the one the version in use stands on (plan 3.3): {@code carry} when the version in
+     * A product version newer than the one the version in use stands on: {@code carry} when the version in
      * use is the organization's, whose changes are carried onto it; otherwise the version in use is an older Contexa
      * one, which keeps running until the newer one is used.
      */
@@ -74,7 +74,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * @param outsideGate plan 3.4: the version decisions run without passing the release gate (the setting, or the
+     * @param outsideGate the version decisions run without passing the release gate (the setting, or the
      *                    newest Contexa version) and the state of its measurement; null when the label decides
      */
     public record ListView(String scope, List<String> scopes, String prompt, List<PromptChoice> prompts,
@@ -89,7 +89,7 @@ public final class PromptVersionConsoleDtos {
         }
     }
 
-    // ----- a version (screen 2) -----
+    // ----- a version -----
 
     public record ItemView(String key, String text, String use) {
     }
@@ -108,15 +108,15 @@ public final class PromptVersionConsoleDtos {
 
     /**
      * The finished prompt of a version: the security decision's system text, output format and the user prompt of the
-     * latest sealed decision drawn with this version; another prompt's drawn with its fixed example input (plan 3.11,
-     * {@code example}).
+     * latest sealed decision drawn with this version; another prompt's drawn with its fixed example input
+     * ({@code example}).
      *
      * @param drawnAgain the user prompt is the latest sealed decision drawn again with this version from its sealed
-     *                   inputs, the model not asked (plan 3.10 (2)); false when it is the prompt the decision was drawn
+     *                   inputs, the model not asked; false when it is the prompt the decision was drawn
      *                   with
      * @param notDrawn   why the decision was not drawn again with this version and is shown as it was drawn:
      *                   UNAVAILABLE (no decision pipeline in this application) or FAILED; null otherwise
-     * @param integrity  K71: the state of the sealed package the user prompt comes from, as a replay of it tells it:
+     * @param integrity  the state of the sealed package the user prompt comes from, as a replay of it tells it:
      *                   VERIFIED, MISMATCH or UNVERIFIABLE; null without a sealed decision or when it cannot be told
      */
     public record Preview(String system, String format, String user, String requestId, Instant capturedAt,
@@ -125,7 +125,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * The size of a version (plan 3.10 (2), K69): its system prompt and the blocks it adds to the user prompt as the
+     * The size of a version: its system prompt and the blocks it adds to the user prompt as the
      * prompt draws them, in estimated tokens, against its base's; null for the base's of a product version.
      *
      * @param estimatedDeltaMs how much longer (or shorter) a decision is estimated to take than with the base, from the
@@ -142,7 +142,7 @@ public final class PromptVersionConsoleDtos {
                               Size size, VersionDecisions decisions, boolean canBase) {
     }
 
-    // ----- a new version (screen 3) -----
+    // ----- a new version -----
 
     /**
      * One part a new version can keep, change, delete or add after.
@@ -152,7 +152,7 @@ public final class PromptVersionConsoleDtos {
      */
     /**
      * A part of the base on the new version screen; {@code included} for a prepared part the base put in, which the
-     * next version may take out again (plan 3.5).
+     * next version may take out again.
      */
     public record DraftPart(String list, String key, String title, String group, boolean locked, boolean prepared,
                             String when, String text, String productText, List<ItemView> items, boolean editable,
@@ -177,9 +177,9 @@ public final class PromptVersionConsoleDtos {
 
     /** What the screen sends to check or to save a new version. */
     /**
-     * @param useNow     plan 3.4: for the security decision, the same as measureNow (the version is measured, not used
+     * @param useNow     for the security decision, the same as measureNow (the version is measured, not used
      *                   for decisions); for another prompt, the version is used at once
-     * @param measureNow plan 3.4: the version of the security decision is measured at once ("save and measure")
+     * @param measureNow the version of the security decision is measured at once ("save and measure")
      */
     public record DraftForm(String prompt, Integer base, String title, String description, List<FormPart> system,
                             List<FormPart> user, Boolean useNow, String reason, Boolean measureNow) {
@@ -194,7 +194,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * One of the four checks before saving (plan 3.5).
+     * One of the four checks before saving.
      *
      * @param key LOCKED, PLACES, CONTENT or LENGTH
      */
@@ -205,7 +205,7 @@ public final class PromptVersionConsoleDtos {
      * What the checks found.
      *
      * @param baseAddedUserTokens the tokens of the blocks the base added to the user prompt, as the prompt draws them
-     * @param addedUserTokens     the same of the new version (K64)
+     * @param addedUserTokens     the same of the new version
      * @param estimatedDeltaMs    how much longer (or shorter) a decision is estimated to take with the system prompt and
      *                            the added blocks together; null without recent decisions to estimate from
      */
@@ -238,8 +238,8 @@ public final class PromptVersionConsoleDtos {
     /**
      * @param used           the receipt of using the version at once (a prompt other than the security decision); null
      *                       when it was not asked or the version was measured instead
-     * @param measureId      plan 3.4: the measurement of the version started at once; null when none started
-     * @param measureRefusal plan 3.4: why the measurement asked for could not start (the version is saved); null else
+     * @param measureId      the measurement of the version started at once; null when none started
+     * @param measureRefusal why the measurement asked for could not start (the version is saved); null else
      */
     public record Created(int number, String name, String contentHash, boolean made, Receipt used, Long measureId,
                           String measureRefusal) {
@@ -252,7 +252,7 @@ public final class PromptVersionConsoleDtos {
     // ----- labels -----
 
     /**
-     * What a label move did: applied or not, with the gate's blockers when not; plan 3.4: the verdict of the quality
+     * What a label move did: applied or not, with the gate's blockers when not; the verdict of the quality
      * gate as computed and as applied (null when it does not apply), and whether an operator's reason overrode it.
      */
     public record Receipt(boolean applied, String version, String previous, String gateState, List<String> blockers,
@@ -267,12 +267,12 @@ public final class PromptVersionConsoleDtos {
      * What the confirmation of "use for decisions" shows: the version in use now, the gate's answer, the trials.
      *
      * @param blockers          what blocks using the version, the conditions of the product policy left out
-     * @param productPolicyGaps plan 2.1: the conditions a version inherits from the policy of its product (model
+     * @param productPolicyGaps the conditions a version inherits from the policy of its product (model
      *                          compatibility, budget, token counting, cache and compaction) that block it; a version of
      *                          a shipped prompt always has them, so the screens of the customers do not show them
-     * @param quality           plan 3.4: the quality gate of the security decision; null for the other prompts and
+     * @param quality           the quality gate of the security decision; null for the other prompts and
      *                          without a gate
-     * @param outsideGate       plan 3.4: the version in use, when it decides without passing the gate; else null
+     * @param outsideGate       the version in use, when it decides without passing the gate; else null
      */
     public record UseCheck(String version, String current, boolean ready, List<String> blockers,
                            PromptVersionTrials.Trial latestTrial, List<String> productPolicyGaps, QualityCheck quality,
@@ -280,7 +280,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * Plan 3.4: what the quality gate found of the version.
+     * What the quality gate found of the version.
      *
      * @param mode               WARN or BLOCK
      * @param measurement        MEASURED, MISSING, STALE, UNMEASURABLE or BASELINE_PENDING; null for a rollback
@@ -291,7 +291,7 @@ public final class PromptVersionConsoleDtos {
      * @param rollback           whether the version goes back to one the scope used for decisions, which takes no
      *                           quality condition
      * @param overridable        whether a reason would override the gate: it blocks on quality and on nothing else
-     * @param rows               the conditions in the order of the plan; empty for a rollback
+     * @param rows               the conditions in the order they are shown; empty for a rollback
      * @param changes            the cases the two versions answer differently; null for a rollback
      * @param details            what the confirmation names beside the verdict, read where the gate reads its
      *                           measurements; null for a rollback or when they cannot be read
@@ -336,7 +336,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * Plan 3.4 and the approved confirmation: what it names beside the verdict of the quality gate, as the store of
+     * What it names beside the verdict of the quality gate, as the store of
      * measurements has it for the two versions the gate compares.
      *
      * @param caseSetVersion the version of the published case set the measurements are taken on, the default set's
@@ -366,7 +366,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * Plan 3.4: a version that decides without passing the release gate.
+     * A version that decides without passing the release gate.
      *
      * @param version     the version
      * @param source      CONFIGURATION (the setting) or BUILD_DEFAULT (the newest Contexa version)
@@ -378,7 +378,7 @@ public final class PromptVersionConsoleDtos {
     public record OutsideGate(String version, String source, String measurement, String detail) {
     }
 
-    // ----- the trials (screen 4) -----
+    // ----- the trials -----
 
     public record TrialStart(String scope, String prompt, boolean offered, List<VersionRow> versions, String current,
                              List<Integer> counts, List<PromptVersionTrials.Trial> recent) {
@@ -398,7 +398,7 @@ public final class PromptVersionConsoleDtos {
     }
 
     /**
-     * Plan 3.9: the sealed decisions of the period of one version at one stage (the applied decision or a shadow run)
+     * The sealed decisions of the period of one version at one stage (the applied decision or a shadow run)
      * with one action, and how their latest inspection came out.
      */
     public record StageOutcome(String version, String stage, String action, long packages, long failed, long passed,
@@ -410,7 +410,7 @@ public final class PromptVersionConsoleDtos {
                                 List<ActionChange> changes, List<ShadowCase> cases, List<StageOutcome> outcomes) {
     }
 
-    // ----- advanced (screen 5) -----
+    // ----- advanced -----
 
     public record ScanRow(String node, String folder, Instant scannedAt, int documents, int registered,
                           List<String> errors) {

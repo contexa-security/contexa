@@ -60,7 +60,7 @@ public class IamAdminBlacklistAutoConfiguration {
                 eventPublisher, contexaCentralAuditFacade, contexaBlockingDecisionRegistry, messageSource);
         service.setVerificationLearningService(verificationLearningService.getIfAvailable());
         service.setBlockMfaStateStore(blockMfaStateStore.getIfAvailable());
-        // Console design 7.3: an unblock request is recorded as the block decision's outcome.
+        // An unblock request is recorded as the block decision's outcome.
         service.setDecisionOutcomes(decisionOutcomes.getIfAvailable());
         securityZeroTrustProperties.ifAvailable(properties -> service.setEnforcing(properties::isEnforcementEnabled));
         return service;

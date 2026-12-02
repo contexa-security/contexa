@@ -29,7 +29,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-18: the counted past record facts of the exact lookup are one line of the v20 PAST RECORDS block; without them
+ * The counted past record facts of the exact lookup are one line of the v20 PAST RECORDS block; without them
  * their name goes to the UNKNOWN block as not retrieved this time.
  */
 class PastRecordCountsPromptTest {

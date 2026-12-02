@@ -35,7 +35,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Verifies pushed Security Event Tokens (docs/agent A5-8; RFC 8417, RFC 8935, OpenID SSF 1.0) with the keys of the
+ * Verifies pushed Security Event Tokens (RFC 8417, RFC 8935, OpenID SSF 1.0) with the keys of the
  * configured transmitters: the token's issuer must be one of them, its signature theirs, its type
  * {@code secevent+jwt}, its audience this receiver, and it must carry events and an identifier.
  */

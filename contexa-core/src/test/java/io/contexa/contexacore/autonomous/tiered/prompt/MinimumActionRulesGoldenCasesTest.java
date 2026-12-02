@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W4-4 (plan 5.4, the rule test over the case facts): the minimum action rules on the facts the real server decided each
+ * The rule test over the case facts: the minimum action rules on the facts the real server decided each
  * golden case on (the sealed canonical context of the P3 gate measurement), against a table computed apart from the
  * code from dictionary 6. R1 has no golden input (no model call). No golden export has an unexplained device or
  * network, so P2 is met by none; the unit test covers it.
@@ -64,7 +64,7 @@ class MinimumActionRulesGoldenCasesTest {
             Map.entry("S10", List.of("P1:DEVICE+TIME")),
             Map.entry("S11", List.of()),
             Map.entry("S12", List.of("P3")),
-            // N-K5-2: the last step of an engine template relearn under v20.23, a NORMAL READ whose one unexplained
+            // The last step of an engine template relearn under v20.23, a NORMAL READ whose one unexplained
             // difference is the target, its policy met.
             Map.entry("TPL-ADM-C-50", List.of()));
 

@@ -226,7 +226,7 @@ public class ThreatSignalMatcherService {
                 && StringUtils.hasText(behaviorAnalysis.getPreviousUserAgentOS())
                 && StringUtils.hasText(behaviorAnalysis.getCurrentUserAgentOS())
                 && !behaviorAnalysis.getPreviousUserAgentOS().equalsIgnoreCase(behaviorAnalysis.getCurrentUserAgentOS());
-        // A change of device or network within the session, as the session narrative found it (W2-14).
+        // A change of device or network within the session, as the session narrative found it.
         boolean sessionAnomaly = behaviorAnalysis != null
                 && (StringUtils.hasText(behaviorAnalysis.getSessionDeviceChange())
                 || StringUtils.hasText(behaviorAnalysis.getSessionNetworkChange()));

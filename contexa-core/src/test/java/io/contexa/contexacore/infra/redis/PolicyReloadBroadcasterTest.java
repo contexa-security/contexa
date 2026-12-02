@@ -55,14 +55,14 @@ class PolicyReloadBroadcasterTest {
         });
     }
 
-    // ── 1. 브로드캐스트 ─────────────────────────────────────────
+    // ── 1. Broadcast ────────────────────────────────────────────
 
     @Nested
-    @DisplayName("리로드 신호 브로드캐스트")
+    @DisplayName("Reload signal broadcast")
     class BroadcastTests {
 
         @Test
-        @DisplayName("broadcastReload 호출 시 인스턴스 ID가 포함된 메시지를 발행함")
+        @DisplayName("broadcastReload publishes a message that carries the instance ID")
         void broadcastPublishesMessage() {
             Runnable callback = mock(Runnable.class);
             PolicyReloadBroadcaster broadcaster = new PolicyReloadBroadcaster(redissonClient, callback);
@@ -75,7 +75,7 @@ class PolicyReloadBroadcasterTest {
         }
 
         @Test
-        @DisplayName("Redis 발행 실패 시에도 예외가 전파되지 않음")
+        @DisplayName("A failed Redis publish does not propagate an exception")
         void broadcastHandlesPublishFailure() {
             Runnable callback = mock(Runnable.class);
             PolicyReloadBroadcaster broadcaster = new PolicyReloadBroadcaster(redissonClient, callback);
@@ -87,14 +87,14 @@ class PolicyReloadBroadcasterTest {
         }
     }
 
-    // ── 2. 리스너 동작 ──────────────────────────────────────────
+    // ── 2. Listener behaviour ───────────────────────────────────
 
     @Nested
-    @DisplayName("리스너 동작 검증")
+    @DisplayName("Listener behaviour")
     class ListenerTests {
 
         @Test
-        @DisplayName("원격 인스턴스 메시지 수신 시 콜백을 실행함")
+        @DisplayName("A message from a remote instance runs the callback")
         void listenerExecutesCallback() {
             AtomicInteger callCount = new AtomicInteger(0);
             new PolicyReloadBroadcaster(redissonClient, callCount::incrementAndGet);
@@ -106,7 +106,7 @@ class PolicyReloadBroadcasterTest {
         }
 
         @Test
-        @DisplayName("자기 자신이 발행한 메시지는 무시함")
+        @DisplayName("A message the instance published itself is ignored")
         void listenerIgnoresSelfMessages() {
             AtomicInteger callCount = new AtomicInteger(0);
             PolicyReloadBroadcaster broadcaster = new PolicyReloadBroadcaster(
@@ -124,7 +124,7 @@ class PolicyReloadBroadcasterTest {
         }
 
         @Test
-        @DisplayName("null 메시지는 무시함")
+        @DisplayName("A null message is ignored")
         void listenerIgnoresNullMessages() {
             AtomicInteger callCount = new AtomicInteger(0);
             new PolicyReloadBroadcaster(redissonClient, callCount::incrementAndGet);
@@ -135,7 +135,7 @@ class PolicyReloadBroadcasterTest {
         }
 
         @Test
-        @DisplayName("관련 없는 메시지는 무시함")
+        @DisplayName("An unrelated message is ignored")
         void listenerIgnoresUnrelatedMessages() {
             AtomicInteger callCount = new AtomicInteger(0);
             new PolicyReloadBroadcaster(redissonClient, callCount::incrementAndGet);
@@ -146,7 +146,7 @@ class PolicyReloadBroadcasterTest {
         }
 
         @Test
-        @DisplayName("콜백 예외 발생 시에도 리스너가 정상 동작함")
+        @DisplayName("The listener keeps working when the callback throws")
         void listenerHandlesCallbackException() {
             Runnable failingCallback = () -> { throw new RuntimeException("Callback failed"); };
             new PolicyReloadBroadcaster(redissonClient, failingCallback);
@@ -158,7 +158,7 @@ class PolicyReloadBroadcasterTest {
         }
 
         @Test
-        @DisplayName("여러 원격 메시지를 수신하면 각각 콜백이 실행됨")
+        @DisplayName("Several remote messages each run the callback")
         void multipleRemoteMessagesTriggerCallback() {
             AtomicInteger callCount = new AtomicInteger(0);
             new PolicyReloadBroadcaster(redissonClient, callCount::incrementAndGet);
@@ -170,7 +170,7 @@ class PolicyReloadBroadcasterTest {
             assertThat(callCount.get()).isEqualTo(3);
         }
 
-        /** IAM-D80: the console's caches of an instance follow the signal another instance sends. */
+        /** The console's caches of an instance follow the signal another instance sends. */
         @Test
         @DisplayName("a remote signal runs every listener after the reload, a failing one does not stop the others")
         void remoteSignalRunsTheListeners() {
@@ -201,14 +201,14 @@ class PolicyReloadBroadcasterTest {
         }
     }
 
-    // ── 3. 등록 ─────────────────────────────────────────────────
+    // ── 3. Registration ─────────────────────────────────────────
 
     @Nested
-    @DisplayName("토픽 등록 검증")
+    @DisplayName("Topic registration")
     class RegistrationTests {
 
         @Test
-        @DisplayName("생성자에서 올바른 토픽에 리스너를 등록함")
+        @DisplayName("The constructor registers the listener on the right topic")
         void constructorRegistersListener() {
             new PolicyReloadBroadcaster(redissonClient, () -> {});
 

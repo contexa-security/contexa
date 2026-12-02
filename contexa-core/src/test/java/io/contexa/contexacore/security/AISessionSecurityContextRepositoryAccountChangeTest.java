@@ -61,7 +61,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-14 (PR-35, PR-43): what an administrator changes reaches the sessions that are open. */
+/** What an administrator changes reaches the sessions that are open. */
 class AISessionSecurityContextRepositoryAccountChangeTest {
 
     private final SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
@@ -133,7 +133,7 @@ class AISessionSecurityContextRepositoryAccountChangeTest {
         verify(accounts, times(1)).loadUserByUsername(user);
     }
 
-    /** A sign-in that ends with the mail code: what the session really holds after MFA, as measured (Q-14). */
+    /** A sign-in that ends with the mail code: what the session really holds after MFA, as measured. */
     private MockHttpServletRequest signedInWithACode(Object details, String... authorities) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         UnifiedCustomUserDetails account = account(user, true, false, authorities);

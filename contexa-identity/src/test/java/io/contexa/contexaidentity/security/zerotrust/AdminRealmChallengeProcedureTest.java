@@ -52,12 +52,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-13 of docs/agent/운영모드-정상화-구현계획.md: the flow of Contexa's administrators joins an application's own flows,
+ * The flow of Contexa's administrators joins an application's own flows,
  * and it is a procedure for the console's requests only. A user of the application under a CHALLENGE gets the answer they
  * got before that flow joined: without an MFA flow of the application's, the refusal without a procedure; an administrator
  * on the console still steps up in the flow of the administrators.
  */
-@DisplayName("CHALLENGE의 추가 인증 절차는 요청의 영역(앱 사용자 / Contexa 콘솔)으로 정한다(R-13)")
+@DisplayName("The step-up procedure of a CHALLENGE is chosen by the request's realm (application user or Contexa console)")
 class AdminRealmChallengeProcedureTest {
 
     private final ChallengeMfaInitializer initializer = mock(ChallengeMfaInitializer.class);
@@ -93,7 +93,7 @@ class AdminRealmChallengeProcedureTest {
     }
 
     @Test
-    @DisplayName("앱 흐름에 MFA 흐름이 없으면 앱 사용자의 CHALLENGE는 관리 흐름으로 가지 않고 절차 없는 거절 화면으로 간다")
+    @DisplayName("Without an MFA flow of the application's, an application user's CHALLENGE goes to the refusal without a procedure, not to the administrators' flow")
     void theApplicationsUserIsNotSteppedUpInTheAdministratorsFlow() throws Exception {
         configure(flow("form_flow"), adminFlow());
         MockHttpServletRequest request = page("/h/reports");
@@ -107,7 +107,7 @@ class AdminRealmChallengeProcedureTest {
     }
 
     @Test
-    @DisplayName("요청 안에서 내린 CHALLENGE도 앱 사용자에게는 관리 흐름의 절차를 시작하지 않는다")
+    @DisplayName("A CHALLENGE decided in the request starts no procedure of the administrators' flow for an application user either")
     void aChallengeDecidedInTheRequestStartsNoProcedureForTheApplicationsUser() {
         configure(flow("form_flow"), adminFlow());
 
@@ -116,7 +116,7 @@ class AdminRealmChallengeProcedureTest {
     }
 
     @Test
-    @DisplayName("관리자의 콘솔 요청은 지금처럼 관리 흐름으로 추가 인증한다")
+    @DisplayName("An administrator's console request steps up in the administrators' flow, as before")
     void theAdministratorOnTheConsoleStepsUpInTheAdministratorsFlow() throws Exception {
         configure(flow("form_flow"), adminFlow());
         MockHttpServletRequest request = page("/contexa/admin/users");
@@ -128,7 +128,7 @@ class AdminRealmChallengeProcedureTest {
     }
 
     @Test
-    @DisplayName("앱에 MFA 흐름이 있으면 앱 사용자는 지금처럼 그 흐름으로 추가 인증한다")
+    @DisplayName("With an MFA flow of the application's, the application user steps up in that flow, as before")
     void theApplicationsUserStepsUpInTheApplicationsFlow() throws Exception {
         configure(flow("mfa"), adminFlow());
 

@@ -50,8 +50,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What an installation should know at start about how it runs Contexa (findings F-1, F-2, F-8 of the ownership harness, and
- * R-14 of docs/agent/운영모드-정상화-구현계획.md):
+ * What an installation should know at start about how it runs Contexa:
  * <ul>
  *   <li>FULL: Contexa's main chain takes every request the chains before it leave, so an application chain that takes every
  *   request as well cannot run beside it, and the start is refused with what to change;</li>
@@ -101,7 +100,7 @@ public class OwnershipStartupDiagnostics implements SmartInitializingSingleton {
                 + "with an engine of their own; Spring Boot configures Thymeleaf only for an application that uses it itself)");
         impact.put("io.micrometer.prometheusmetrics.PrometheusMeterRegistry", "Prometheus (Boot's simple meter registry is not created)");
         impact.put("jakarta.validation.Validator", "Bean Validation (@Valid and @Validated take effect)");
-        // PR-173: an application written for WebFlux that declares no WebFlux bean (its controllers only) cannot be told from a
+        // An application written for WebFlux that declares no WebFlux bean (its controllers only) cannot be told from a
         // Spring MVC one while it runs, so this line, which every application gets, says what Spring Boot does with it
         impact.put("org.springframework.web.servlet.DispatcherServlet",
                 "Spring MVC (Spring Boot runs the application on the servlet stack, one written for WebFlux too unless it sets "
@@ -184,7 +183,7 @@ public class OwnershipStartupDiagnostics implements SmartInitializingSingleton {
     }
 
     /**
-     * PR-173: Boot runs an application written for WebFlux on the servlet stack Contexa brings, and says nothing. Its WebFlux
+     * Boot runs an application written for WebFlux on the servlet stack Contexa brings, and says nothing. Its WebFlux
      * filters and its WebFlux security chain are then beans nothing calls, so the start names them. Read from what the beans
      * are declared as: it creates none of them.
      */
@@ -243,7 +242,7 @@ public class OwnershipStartupDiagnostics implements SmartInitializingSingleton {
     /**
      * With mode FULL Contexa's main chain takes every request the chains before it leave, and Spring Security runs no chain
      * after one that takes every request: an application chain that takes every request and Contexa's main chain cannot
-     * both run (R-14 of docs/agent/운영모드-정상화-구현계획.md). So such an application does not start, and is told what to change.
+     * both run. So such an application does not start, and is told what to change.
      * A chain of the application's narrowed to its own paths runs ahead of Contexa's main chain and stays. Contexa's own
      * chains and its placeholder are not the application's, and neither is what {@code web.ignoring()} leaves.
      */

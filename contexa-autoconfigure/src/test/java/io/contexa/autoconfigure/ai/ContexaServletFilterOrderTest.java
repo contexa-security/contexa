@@ -42,11 +42,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: the filters of Contexa's that act on what the Spring Security filter chain
+ * The filters of Contexa's that act on what the Spring Security filter chain
  * established are the members of Contexa's one filter slot, right after that chain, in a fixed order. The servlet
  * container never maps one of them on its own, so no filter of the application's runs between two of them.
  */
-@DisplayName("보안 체인 뒤 Contexa 필터는 모두 한 슬롯의 구성원이다(R-10)")
+@DisplayName("After the security chain, the filters of Contexa are all members of one slot")
 class ContexaServletFilterOrderTest {
 
     private static final int CHAIN = SecurityProperties.DEFAULT_FILTER_ORDER;
@@ -54,7 +54,7 @@ class ContexaServletFilterOrderTest {
     private final Filter filter = mock(Filter.class);
 
     @Test
-    @DisplayName("구성원은 컨테이너에 따로 매핑되지 않고, 보안 체인 순서 + 자리 값으로 슬롯 안 순서를 정한다")
+    @DisplayName("A member is never mapped on its own in the container; its order in the slot is the security chain order plus its position value")
     void aMemberIsNeverMappedOnItsOwnAndTakesItsPlaceInTheSlot() {
         ContexaSlotFilterRegistration<Filter> member = ContexaServletFilterOrder.member(filter, "contexaProbe", CHAIN,
                 ContexaServletFilterOrder.ACCESS_CONTROL);
@@ -67,7 +67,7 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("Spring Boot의 등록 끄기(setEnabled(false))는 그 필터를 슬롯에서 뺀다")
+    @DisplayName("Spring Boot's registration switch (setEnabled(false)) takes the filter out of the slot")
     void switchingAMemberOffTakesItOutOfTheSlot() {
         ContexaSlotFilterRegistration<Filter> member = ContexaServletFilterOrder.member(filter, "contexaProbe", CHAIN,
                 ContexaServletFilterOrder.CHALLENGE);
@@ -79,7 +79,7 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("앱이 보안 체인 순서를 옮겨도 슬롯과 구성원은 그 바로 뒤에 선다")
+    @DisplayName("When the application moves the security chain order, the slot and its members follow right behind it")
     void followsAMovedSecurityChain() {
         ContexaSlotFilterRegistration<Filter> member = ContexaServletFilterOrder.member(filter, "contexaProbe", 10,
                 ContexaServletFilterOrder.ACCESS_CONTROL);
@@ -88,7 +88,7 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("슬롯 안 순서: bridge, CHALLENGE, BLOCK·ESCALATE, 사용자 경로 가드, URL 정책, 세션 추적")
+    @DisplayName("The order inside the slot: bridge, CHALLENGE, BLOCK and ESCALATE, user path guard, URL policies, session tracking")
     void theOrderInsideTheSlotIsFixed() {
         assertThat(new int[]{ContexaServletFilterOrder.BRIDGE, ContexaServletFilterOrder.CHALLENGE,
                 ContexaServletFilterOrder.ACCESS_CONTROL, ContexaServletFilterOrder.USER_PATH_GUARD,
@@ -97,7 +97,7 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("bridge는 모드를 따지지 않고 슬롯의 첫 구성원이다")
+    @DisplayName("The bridge is the first member of the slot, whatever the mode")
     void theBridgeIsTheFirstMemberInEveryMode() {
         ContexaSlotFilterRegistration<BridgeResolutionFilter> bridge = new AiBridgeConfiguration()
                 .bridgeResolutionFilterRegistration(mock(BridgeResolutionFilter.class), noSecurityProperties());
@@ -111,7 +111,7 @@ class ContexaServletFilterOrderTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({"SANDBOX, true", "FULL, false"})
-    @DisplayName("Zero Trust 집행 필터는 SANDBOX에서 슬롯에서 돌고, FULL에서는 Contexa 체인 안에서만 돈다")
+    @DisplayName("The Zero Trust enforcement filters run in the slot under SANDBOX, and only inside Contexa's chain under FULL")
     void theZeroTrustFiltersRunInTheSlotUnderSandboxOnly(String mode, boolean inSlot) {
         ObjectProvider<BridgeProperties> bridgeProperties = bridgeProperties(mode);
         IdentitySecurityCoreAutoConfiguration configuration = new IdentitySecurityCoreAutoConfiguration();
@@ -132,7 +132,7 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("사용자 경로 가드는 자기 경로만 받는 슬롯 구성원이다")
+    @DisplayName("The user path guard is a slot member that accepts only its own paths")
     void theUserPathGuardIsAMemberOnItsOwnPaths() {
         ContexaSlotFilterRegistration<SandboxUserPathGuard> guard = new SandboxStepUpAutoConfiguration()
                 .sandboxUserPathGuardRegistration(noSecurityProperties());
@@ -145,7 +145,7 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("세션 추적은 슬롯의 마지막 구성원이다")
+    @DisplayName("The session tracking is the last member of the slot")
     void theSessionTrackingIsTheLastMember() {
         ContexaSlotFilterRegistration<SessionTrackingFilter> tracking = new IamAdminSessionTrackingConfiguration()
                 .sessionTrackingFilter(mock(SessionManagementService.class), mock(ActiveSessionRepository.class),

@@ -31,7 +31,7 @@ class BridgeInstantsTest {
     private static final Instant AT = Instant.parse("2026-03-20T09:53:20Z");
 
     @Test
-    @DisplayName("시각, 날짜, epoch 초와 밀리초(숫자와 숫자 글), ISO-8601 글을 같은 시각으로 읽는다")
+    @DisplayName("An instant, a date, epoch seconds and milliseconds (as numbers and as digits) and ISO-8601 text read as the same instant")
     void everyFormOfTheSameTimeReadsAsTheSameInstant() {
         assertThat(BridgeInstants.parse(AT)).isEqualTo(AT);
         assertThat(BridgeInstants.parse(Date.from(AT))).isEqualTo(AT);
@@ -45,7 +45,7 @@ class BridgeInstantsTest {
     }
 
     @Test
-    @DisplayName("시각을 말하지 않는 값은 시각이 없다")
+    @DisplayName("A value that states no time has none")
     void aValueThatStatesNoTimeHasNone() {
         assertThat(BridgeInstants.parse(null)).isNull();
         assertThat(BridgeInstants.parse(" ")).isNull();
@@ -56,7 +56,7 @@ class BridgeInstantsTest {
     }
 
     @Test
-    @DisplayName("레거시 날짜 숫자 글은 밀리초로 읽혀 미래가 되고 미래 판정에 걸린다")
+    @DisplayName("Legacy date digits read as milliseconds lie in the future and are caught by the future check")
     void legacyDateDigitsReadAsMillisecondsLieInTheFuture() {
         Instant read = BridgeInstants.parse("20261125103000");
 
@@ -65,7 +65,7 @@ class BridgeInstantsTest {
     }
 
     @Test
-    @DisplayName("이미 일어난 시각은 시계 차이 60초까지 미래여도 받는다")
+    @DisplayName("A past time is accepted even when clock skew puts it up to 60 seconds ahead")
     void aTimeWithinTheClockSkewIsNoFuture() {
         Instant now = Instant.parse("2026-11-25T10:00:00Z");
 
@@ -76,7 +76,7 @@ class BridgeInstantsTest {
     }
 
     @Test
-    @DisplayName("미래 인증 시각은 도장에서 빠지고 무시한 값이 따로 남는다")
+    @DisplayName("A future authentication time is left out of the stamp and the ignored value is kept apart")
     void aFutureAuthenticationTimeLeavesTheStampAndIsKeptApart() {
         Instant future = Instant.now().plusSeconds(3_600);
         Map<String, Object> attributes = new LinkedHashMap<>(Map.of("authenticationTime", future, "department", "sales"));
@@ -89,7 +89,7 @@ class BridgeInstantsTest {
     }
 
     @Test
-    @DisplayName("지난 인증 시각은 그대로 쓰고 속성을 바꾸지 않는다")
+    @DisplayName("A past authentication time is used as it is and the attributes are not changed")
     void aPastAuthenticationTimeIsUsedAsItIs() {
         Map<String, Object> attributes = new LinkedHashMap<>(Map.of("authenticationTime", AT));
 

@@ -33,10 +33,10 @@ public final class SecurityPromptContractVerifier {
     }
 
     /**
-     * W4-8 (S-28, plan 9, plan 2.3 A11): the audit of a render. The prompt inspector holds a render to its dictionary;
+     * The audit of a render. The prompt inspector holds a render to its dictionary;
      * the render is audited for its system text, and its snapshots are the structured sources it was drawn from: the
      * current request of the learning evidence and the learning state. The decision facts compare, so it has no label
-     * matrix and no compacted lines (plan 6-2: the label checks of the v19 section prompt went with it).
+     * matrix and no compacted lines (the label checks of the v19 section prompt went with it).
      */
     public static SecurityPromptContractAudit audit(String systemPrompt, SecurityPromptBuildContext buildContext) {
         LearningContextEvidence learningEvidence = buildContext != null ? buildContext.getLearningContextEvidence() : null;

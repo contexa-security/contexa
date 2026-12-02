@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * CQ-1 (argument origin): the one place that reads the origins a host gave a protected call from the request's context
+ * The one place that reads the origins a host gave a protected call from the request's context
  * and writes the fact line of them. The decision fact, the v21 prompt line, the quoted sentences of the UNTRUSTED TEXT
  * block, the response check and the prompt inspector all read here, so they cannot disagree about which values are
  * stated or how.

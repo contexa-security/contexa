@@ -39,7 +39,7 @@ import java.util.Set;
 /**
  * Streaming template for policy generation: the analysis in natural language first, then the policy as JSON between
  * the streaming markers. It shares the JSON schema of {@link PolicyGenerationTemplate}. Every sentence of the prompt is
- * the version's (plan 3.11): the version the resolver chooses for the prompt, else the product document
+ * the version's: the version the resolver chooses for the prompt, else the product document
  * {@code prompt-versions/PolicyGenerationStreaming}. The code fills in the requirements, the items, the data, the
  * reference and the markers.
  */
@@ -152,7 +152,7 @@ public class PolicyGenerationStreamingTemplate extends AbstractStreamingPromptTe
         return versions.choose(PROMPT, DOCUMENTS.product(), null);
     }
 
-    // ----- the prompt's versions (plan 3.11) -----
+    // ----- the prompt's versions -----
 
     @Override
     public String prompt() {

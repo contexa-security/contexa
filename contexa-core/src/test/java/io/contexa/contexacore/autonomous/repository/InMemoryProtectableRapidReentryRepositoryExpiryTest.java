@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.repository;
 
 import io.contexa.contexacore.autonomous.store.InMemoryStateSweeper;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
@@ -36,12 +37,13 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (N-1): the windows expire as the Redis keys do, an ended one reading as absent at once; the shared sweep
+ * The windows expire as the Redis keys do, an ended one reading as absent at once; the shared sweep
  * ({@link InMemoryStateSweeper}, every minute) releases the memory of the ended ones, without any further request.
  */
 class InMemoryProtectableRapidReentryRepositoryExpiryTest {
 
     @Test
+    @DisplayName("Expired unique requests are reclaimed by the sweep without any further request")
     void expiredUniqueRequestsAreReclaimedByTheSweepWithoutAnyFurtherRequest() {
         MutableClock clock = new MutableClock();
         InMemoryProtectableRapidReentryRepository repository = new InMemoryProtectableRapidReentryRepository(clock);
@@ -63,6 +65,7 @@ class InMemoryProtectableRapidReentryRepositoryExpiryTest {
     }
 
     @Test
+    @DisplayName("Repeated unique request batches do not accumulate expired entries")
     void repeatedUniqueRequestBatchesDoNotAccumulateExpiredEntries() {
         MutableClock clock = new MutableClock();
         try (InMemoryProtectableRapidReentryRepository repository = controlledRepository(clock)) {
@@ -79,6 +82,7 @@ class InMemoryProtectableRapidReentryRepositoryExpiryTest {
     }
 
     @Test
+    @DisplayName("Only one concurrent acquire succeeds within the window")
     void onlyOneConcurrentAcquireSucceedsWithinTheWindow() throws Exception {
         ExecutorService requests = Executors.newFixedThreadPool(8);
         CountDownLatch start = new CountDownLatch(1);
@@ -106,6 +110,7 @@ class InMemoryProtectableRapidReentryRepositoryExpiryTest {
     }
 
     @Test
+    @DisplayName("Cleanup preserves live windows and allows reacquisition after expiry")
     void cleanupPreservesLiveWindowsAndAllowsReacquisitionAfterExpiry() {
         MutableClock clock = new MutableClock();
         try (InMemoryProtectableRapidReentryRepository repository = controlledRepository(clock)) {
@@ -121,6 +126,7 @@ class InMemoryProtectableRapidReentryRepositoryExpiryTest {
     }
 
     @Test
+    @DisplayName("An ended window is taken again before the sweep releases it")
     void anEndedWindowIsTakenAgainBeforeTheSweepReleasesIt() {
         MutableClock clock = new MutableClock();
         try (InMemoryProtectableRapidReentryRepository repository = controlledRepository(clock)) {
@@ -134,6 +140,7 @@ class InMemoryProtectableRapidReentryRepositoryExpiryTest {
     }
 
     @Test
+    @DisplayName("A sweep racing a reacquisition never deletes the new window")
     void aSweepRacingAReacquisitionNeverDeletesTheNewWindow() throws Exception {
         MutableClock clock = new MutableClock();
         ExecutorService racers = Executors.newFixedThreadPool(2);
@@ -164,6 +171,7 @@ class InMemoryProtectableRapidReentryRepositoryExpiryTest {
     }
 
     @Test
+    @DisplayName("Closing the Spring context releases retained entries and no cleanup thread is left")
     void closingTheSpringContextReleasesRetainedEntriesAndNoCleanupThreadIsLeft() {
         InMemoryProtectableRapidReentryRepository repository;
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {

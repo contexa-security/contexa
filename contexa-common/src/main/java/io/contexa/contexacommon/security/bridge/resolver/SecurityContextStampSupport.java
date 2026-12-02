@@ -34,8 +34,8 @@ final class SecurityContextStampSupport {
 
     /**
      * The application's subject of an authentication, by the one rule Zero Trust keys its decisions by
-     * ({@link ContexaIdentity#subjectId}, R-10): a key of the principal or its details named some other user ID, and the
-     * stamp and the copy of the user were then another subject than the decisions (analysis L-05). An authentication
+     * ({@link ContexaIdentity#subjectId}): a key of the principal or its details named some other user ID, and the
+     * stamp and the copy of the user were then another subject than the decisions. An authentication
      * Contexa made from a bridge stamp is read back as the application's subject it was made from: its name is the
      * account of the copy where Contexa signs the users in, and a stamp of that name made a copy of the copy.
      */

@@ -171,7 +171,7 @@ final public class AINativeProcessor<T extends DomainContext> implements AICoreO
         return getNodeId() + ":" + UUID.randomUUID();
     }
 
-    /** PR-91: an operation that fails ends its audit: an audit left open stays in memory for the life of the JVM. */
+    /** An operation that fails ends its audit: an audit left open stays in memory for the life of the JVM. */
     private void failAudit(String auditId, AIRequest<T> request, Throwable error) {
         auditLogger.failAudit(auditId, request,
                 error instanceof Exception exception ? exception : new AIOperationException(error.getMessage()));

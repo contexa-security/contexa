@@ -134,7 +134,7 @@ public class DefaultContextHandler implements ContextHandler {
 
     /**
      * The policies decide on the authentication when the subject's record cannot be read: a store that does not answer
-     * must not cost a policy that can still be evaluated, a DENY among them (Q-7). The record is read as Contexa's own
+     * must not cost a policy that can still be evaluated, a DENY among them. The record is read as Contexa's own
      * work: every request comes through here, and a database that does not answer costs it about a second.
      */
     private Users getSubjectEntity(Authentication authentication, HttpServletRequest request) {

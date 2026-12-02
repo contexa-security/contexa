@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * PR-19: the page that asks for the code looked the registered address up with whatever JdbcTemplate the application
+ * The page that asks for the code looked the registered address up with whatever JdbcTemplate the application
  * had, so it ran {@code SELECT email FROM ctxa_users} on the application's database and came back empty.
  */
 class MfaPageGeneratingConfigurerTest {

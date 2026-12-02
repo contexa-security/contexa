@@ -62,13 +62,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * bridge v2 (B4): the step-up of mode SANDBOX answers the user Contexa names the request for
+ * The step-up of mode SANDBOX answers the user Contexa names the request for
  * ({@link ContexaIdentity#userId}), so a user an application's {@code ContexaSubjectMapper} named under a principal
  * object of the application's own is the one whose decision and copy are read; and the application's re-authentication
  * is read from the sign-in that user's identity states ({@code ContexaSubject.getAuthentication()}) before the bridge's
  * authentication stamp.
  */
-@DisplayName("추가 인증은 매퍼가 이름 지은 사용자와 그 신원이 밝힌 로그인 사실을 먼저 쓴다(bridge v2)")
+@DisplayName("The step-up reads first the user the mapper named and the sign-in fact that identity states")
 class SandboxStepUpContexaSubjectTest {
 
     private static final String REAUTHENTICATION_URL = "/login?prompt=login";
@@ -98,7 +98,7 @@ class SandboxStepUpContexaSubjectTest {
         when(email.isMailSenderConfigured()).thenReturn(true);
         when(copy.getId()).thenReturn(42L);
         when(copy.getUsername()).thenReturn("brg_kim01");
-        when(copy.getEmail()).thenReturn("kim01@seum.example");
+        when(copy.getEmail()).thenReturn("kim01@corp.example");
         when(users.findByExternalSubjectIdAndBridgeManagedTrue("kim01")).thenReturn(List.of(copy));
         SecurityContextHolder.getContext().setAuthentication(application);
     }
@@ -109,7 +109,7 @@ class SandboxStepUpContexaSubjectTest {
     }
 
     @Test
-    @DisplayName("매퍼가 이름 지은 사용자의 추가 인증은 그 ID로 판정을 읽고 사본을 찾는다")
+    @DisplayName("The step-up for a user the mapper named reads the decision and finds the copy by that ID")
     void theMappedUsersDecisionAndCopyAreRead() {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
         mapped(null);
@@ -124,7 +124,7 @@ class SandboxStepUpContexaSubjectTest {
     }
 
     @Test
-    @DisplayName("신원이 밝힌 MFA 로그인은 도장보다 먼저 읽혀, 도장이 한 요소 로그인이라 해도 CHALLENGE를 푼다")
+    @DisplayName("An MFA sign-in the identity states is read before the stamp, so it resolves the CHALLENGE even when the stamp says a single-factor sign-in")
     void theIdentitysMfaSignInReleasesTheChallengeBeforeTheStamp() {
         Instant challengedAt = Instant.now().minusSeconds(120);
         Instant signedInAt = Instant.now().minusSeconds(60);
@@ -139,7 +139,7 @@ class SandboxStepUpContexaSubjectTest {
     }
 
     @Test
-    @DisplayName("신원이 밝힌 로그인이 MFA가 아니면 도장이 MFA라 해도 CHALLENGE를 풀지 않는다")
+    @DisplayName("When the sign-in the identity states is not MFA, the CHALLENGE is not resolved even if the stamp says MFA")
     void theIdentitysOneFactorSignInReleasesNothingWhateverTheStampSays() {
         Instant challengedAt = Instant.now().minusSeconds(120);
         Instant signedInAt = Instant.now().minusSeconds(60);
@@ -154,7 +154,7 @@ class SandboxStepUpContexaSubjectTest {
     }
 
     @Test
-    @DisplayName("신원이 로그인 사실을 밝히지 않으면 지금처럼 도장의 MFA와 시각을 읽는다")
+    @DisplayName("When the identity states no sign-in fact, the MFA flag and the time of the stamp are read as before")
     void withoutASignInOfTheIdentityTheStampIsRead() {
         Instant challengedAt = Instant.now().minusSeconds(120);
         Instant stampedAt = Instant.now().minusSeconds(30);
@@ -169,7 +169,7 @@ class SandboxStepUpContexaSubjectTest {
     }
 
     @Test
-    @DisplayName("패스키 등록 전 사용자 확인도 신원이 밝힌 MFA 로그인을 도장보다 먼저 읽는다")
+    @DisplayName("The user check before the passkey registration also reads the MFA sign-in the identity states before the stamp")
     void theIdentitysSignInConfirmsTheUserForAPasskeyBeforeTheStamp() {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.ALLOW);
         Instant signedInAt = Instant.now().minusSeconds(30);
@@ -184,7 +184,7 @@ class SandboxStepUpContexaSubjectTest {
     }
 
     @Test
-    @DisplayName("패스키 소유자 이름은 매퍼가 이름 지은 ID이고 앱 고유 principal 객체의 글이 아니다")
+    @DisplayName("The passkey owner name is the ID the mapper named, not the text of the application-specific principal object")
     void thePasskeyOwnerIsNamedByTheMappedUser() {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.ALLOW);
         mapped(ContexaAuthentication.of("PASSWORD+OTP").mfa(true).authenticatedAt(Instant.now().minusSeconds(30)));
@@ -200,7 +200,7 @@ class SandboxStepUpContexaSubjectTest {
     /** The identity the bridge filter makes for the request, with the application's mapper. */
     private void mapped(@Nullable ContexaAuthentication signIn) {
         ContexaSubjectMapper mapper = authentication -> authentication.getPrincipal() instanceof LegacyMember legacy
-                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@seum.example")
+                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@corp.example")
                         .authentication(signIn)
                         .build())
                 : Optional.empty();

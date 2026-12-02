@@ -18,7 +18,7 @@ package io.contexa.contexacore.autonomous.context.decision;
 import java.util.List;
 
 /**
- * One fact the engine computed for a request (W2-5): what the company records, the usual behaviour and the session
+ * One fact the engine computed for a request: what the company records, the usual behaviour and the session
  * say about it, with the reason codes a decision may cite and the records that ground it.
  *
  * @param id        the fact's ID in the prompt ({@code F1}, {@code F2}, ...), the one a reason code cites

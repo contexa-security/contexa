@@ -1,12 +1,12 @@
 {
- "source": "docs/showcase/프롬프트-개선-전수표.md section 1; removal places from 프롬프트-컨텍스트-빼기-확인목록.md (Q-61)",
+ "source": "the v19 prompt label inventory (the labels of the recorded prompts, the lines without a label, and the labels only the canonical context assembler or a supporting section writes) and the places of the context removal list",
  "labels": [
   {
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "UserAgent",
-   "disposition": "통합",
-   "target": "REQUEST.Device(해석 실패 시 UA 원문 일부)",
+   "disposition": "merged",
+   "target": "REQUEST.Device (part of the raw user agent when parsing fails)",
    "places": [
     "REQUEST.Device"
    ],
@@ -16,7 +16,7 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "NewSession",
-   "disposition": "대체(계산)",
+   "disposition": "replaced (computed)",
    "target": "SESSION.SessionAge",
    "places": [
     "SESSION.SessionAge"
@@ -27,7 +27,7 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "NewDevice",
-   "disposition": "대체(계산)",
+   "disposition": "replaced (computed)",
    "target": "REQUEST.Device(known/new)",
    "places": [
     "REQUEST.Device"
@@ -38,8 +38,8 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "NewUser",
-   "disposition": "대체(계산)",
-   "target": "USER BASELINE.BaselineStatus, REQUEST.Subject(계정 나이)",
+   "disposition": "replaced (computed)",
+   "target": "USER BASELINE.BaselineStatus, REQUEST.Subject (account age)",
    "places": [
     "USER_BASELINE.BaselineStatus",
     "REQUEST.Subject"
@@ -50,7 +50,7 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "CurrentAccessHour",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Time",
    "places": [
     "REQUEST.Time"
@@ -61,8 +61,8 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "AuthenticationType",
-   "disposition": "대체",
-   "target": "SESSION.LoginMethod(출처 등급과 함께)",
+   "disposition": "replaced",
+   "target": "SESSION.LoginMethod (with the source grade)",
    "places": [
     "SESSION.LoginMethod"
    ],
@@ -72,7 +72,7 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "ClientIp",
-   "disposition": "이동",
+   "disposition": "moved",
    "target": "REQUEST.Network",
    "places": [
     "REQUEST.Network"
@@ -83,18 +83,18 @@
    "part": "1",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "SessionId",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(값이 가려져 판단에 쓸 사실이 없다)"
+   "resolvedBy": "removal list: none (the value is masked, so there is no fact to decide with)"
   },
   {
    "part": "1",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeCompletenessSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "UNKNOWN.Coverage"
@@ -105,7 +105,7 @@
    "part": "1",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeCompletenessLevel",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "UNKNOWN.Coverage"
@@ -116,7 +116,7 @@
    "part": "1",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeAuthenticationSource",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SESSION.LoginMethod"
@@ -127,7 +127,7 @@
    "part": "1",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeAuthorizationSource",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Roles",
@@ -139,7 +139,7 @@
    "part": "1",
    "section": "CONTEXT COVERAGE",
    "label": "CoverageSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "UNKNOWN.Coverage"
@@ -150,7 +150,7 @@
    "part": "1",
    "section": "CONTEXT COVERAGE",
    "label": "CoverageLevel",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "UNKNOWN.Coverage"
@@ -161,18 +161,18 @@
    "part": "1",
    "section": "CONTEXT COVERAGE",
    "label": "AvailableFacts",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "AuthorizationEffectStageNote",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.AuthorizationEffect"
@@ -183,8 +183,8 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "OrganizationId",
-   "disposition": "삭제(충돌 사실로 대체)",
-   "target": "DECISION FACTS.TenantConflict(조건부)",
+   "disposition": "removed (replaced by a conflict fact)",
+   "target": "DECISION FACTS.TenantConflict (conditional)",
    "places": [
     "DECISION_FACTS.DataConflicts"
    ],
@@ -194,8 +194,8 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "TenantId",
-   "disposition": "삭제(충돌 사실로 대체)",
-   "target": "DECISION FACTS.TenantConflict(조건부)",
+   "disposition": "removed (replaced by a conflict fact)",
+   "target": "DECISION FACTS.TenantConflict (conditional)",
    "places": [
     "DECISION_FACTS.DataConflicts"
    ],
@@ -205,7 +205,7 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "AuthorizationEffectProvenance",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.AuthorizationEffect"
@@ -216,8 +216,8 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "FailedLoginAttempts",
-   "disposition": "수정",
-   "target": "SESSION.FailedLogins(창·대상 명시, 값이 있을 때만)",
+   "disposition": "revised",
+   "target": "SESSION.FailedLogins (window and target stated, only when there is a value)",
    "places": [
     "SESSION.FailedLogins"
    ],
@@ -227,7 +227,7 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "AuthMethod",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.LoginMethod",
    "places": [
     "SESSION.LoginMethod"
@@ -238,7 +238,7 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "Path",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Action",
    "places": [
     "REQUEST.Action"
@@ -249,7 +249,7 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "MfaVerified",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.MfaForThisSession, SESSION.ChallengeVerified",
    "places": [
     "SESSION.LoginMethod",
@@ -263,7 +263,7 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "HttpMethod",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Action",
    "places": [
     "REQUEST.Action"
@@ -274,7 +274,7 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "User",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Subject",
    "places": [
     "REQUEST.Subject"
@@ -285,19 +285,19 @@
    "part": "1",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "AuthorizationContext",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "Delegated",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.Delegation(대리 실행일 때만), 위임 미사용 앱은 줄 없음",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.Delegation (only for a delegated run), no line for an application without delegation",
    "places": [
     "DECISION_FACTS.Delegation"
    ],
@@ -307,7 +307,7 @@
    "part": "1",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "ObjectiveAlignmentEvidence",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -318,7 +318,7 @@
    "part": "1",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "ObjectiveSummary",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -329,7 +329,7 @@
    "part": "1",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "ObjectiveFamily",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -340,7 +340,7 @@
    "part": "1",
    "section": "DEVICE CONTEXT",
    "label": "DeviceBrowserVersion",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Device",
    "places": [
     "REQUEST.Device"
@@ -351,7 +351,7 @@
    "part": "1",
    "section": "DEVICE CONTEXT",
    "label": "DeviceBrowser",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Device",
    "places": [
     "REQUEST.Device"
@@ -362,7 +362,7 @@
    "part": "1",
    "section": "DEVICE CONTEXT",
    "label": "DeviceOs",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Device",
    "places": [
     "REQUEST.Device"
@@ -373,8 +373,8 @@
    "part": "1",
    "section": "EXPLICIT MISSING KNOWLEDGE",
    "label": "MissingKnowledgeWarning",
-   "disposition": "삭제(근거 충분성은 사실 옆 표시로)",
-   "target": "UNKNOWN 목록, 근거 충분성 표시(재검토 8.1)",
+   "disposition": "removed (evidence sufficiency is marked beside the fact)",
+   "target": "UNKNOWN list, evidence sufficiency mark",
    "places": [
     "UNKNOWN.Coverage",
     "UNKNOWN.Unknown"
@@ -385,8 +385,8 @@
    "part": "1",
    "section": "EXPLICIT MISSING KNOWLEDGE",
    "label": "ContextTrustWarning",
-   "disposition": "삭제(근거 충분성은 사실 옆 표시로)",
-   "target": "근거 충분성 표시(재검토 8.1)",
+   "disposition": "removed (evidence sufficiency is marked beside the fact)",
+   "target": "evidence sufficiency mark",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -396,8 +396,8 @@
    "part": "1",
    "section": "EXPLICIT MISSING KNOWLEDGE",
    "label": "ContextTrustLimitation",
-   "disposition": "삭제(근거 충분성은 사실 옆 표시로)",
-   "target": "근거 충분성 표시(재검토 8.1)",
+   "disposition": "removed (evidence sufficiency is marked beside the fact)",
+   "target": "evidence sufficiency mark",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -407,8 +407,8 @@
    "part": "1",
    "section": "EXPLICIT MISSING KNOWLEDGE",
    "label": "ContextEvidenceLimitation",
-   "disposition": "삭제(출처 등급은 사실 옆 표시로)",
-   "target": "출처 등급 표시(재검토 8.1)",
+   "disposition": "removed (the source grade is marked beside the fact)",
+   "target": "source grade mark",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -418,30 +418,30 @@
    "part": "1",
    "section": "EXPLICIT MISSING KNOWLEDGE",
    "label": "MissingKnowledgeDecisionLimit",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "removal list remaining place: 시스템 프롬프트 증거 규칙(6.3 7)"
+   "resolvedBy": "removal list remaining place: the evidence rules of the system prompt"
   },
   {
    "part": "1",
    "section": "EXPLICIT MISSING KNOWLEDGE",
    "label": "BaselineGapSupport",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalLineage",
-   "disposition": "분해",
-   "target": "DECISION FACTS.Approval, Assignment, Ticket, OnCall, Travel, AccessHistory, REQUEST.Network(분류)",
+   "disposition": "split",
+   "target": "DECISION FACTS.Approval, Assignment, Ticket, OnCall, Travel, AccessHistory, REQUEST.Network (classification)",
    "places": [
     "DECISION_FACTS.Approval",
     "REQUEST.Network"
@@ -452,7 +452,7 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "FrictionSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.Approval"
@@ -463,7 +463,7 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalStatus",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.ApprovalValidForRequest, Approval",
    "places": [
     "DECISION_FACTS.PolicySatisfied"
@@ -474,7 +474,7 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalGranted",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "DECISION FACTS.ApprovalValidForRequest",
    "places": [
     "DECISION_FACTS.PolicySatisfied"
@@ -485,8 +485,8 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalRequired",
-   "disposition": "수정",
-   "target": "DECISION FACTS.ApprovalRequired(정책 이름과 이유)",
+   "disposition": "revised",
+   "target": "DECISION FACTS.ApprovalRequired (policy name and reason)",
    "places": [
     "DECISION_FACTS.Policy"
    ],
@@ -496,7 +496,7 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalMissing",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.ApprovalValidForRequest",
    "places": [
     "DECISION_FACTS.PolicySatisfied"
@@ -507,8 +507,8 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalTicketId",
-   "disposition": "통합",
-   "target": "DECISION FACTS.Approval(설명 안의 식별자)",
+   "disposition": "merged",
+   "target": "DECISION FACTS.Approval (identifier within the description)",
    "places": [
     "DECISION_FACTS.Approval"
    ],
@@ -518,8 +518,8 @@
    "part": "1",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "ApprovalDecisionAgeMinutes",
-   "disposition": "대체",
-   "target": "DECISION FACTS.Approval(발행 시각이 요청 전인지 뒤인지)",
+   "disposition": "replaced",
+   "target": "DECISION FACTS.Approval (whether it was issued before or after the request)",
    "places": [
     "DECISION_FACTS.Approval"
    ],
@@ -529,7 +529,7 @@
    "part": "1",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "PrincipalType",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "REQUEST.Subject(subjectType: HUMAN_USER·SERVICE_CLIENT·AGENT_RUNTIME)",
    "places": [
     "REQUEST.Subject"
@@ -540,7 +540,7 @@
    "part": "1",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "UserId",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Subject",
    "places": [
     "REQUEST.Subject"
@@ -551,8 +551,8 @@
    "part": "1",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "AuthorizationEffect",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.AuthorizationEffect(호스트 명시일 때만, 출처·정책 ID), DataConflicts(충돌), SESSION.RecentDeniedAuthorizations",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.AuthorizationEffect (only when the host states it, source and policy ID), DataConflicts (conflict), SESSION.RecentDeniedAuthorizations",
    "places": [
     "DECISION_FACTS.AuthorizationEffect",
     "SESSION.RecentDenied"
@@ -563,7 +563,7 @@
    "part": "1",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "EffectiveRoles",
-   "disposition": "이동",
+   "disposition": "moved",
    "target": "REQUEST.Roles",
    "places": [
     "REQUEST.Roles"
@@ -574,8 +574,8 @@
    "part": "1",
    "section": "LOCATION CONTEXT",
    "label": "IpBand",
-   "disposition": "수정",
-   "target": "REQUEST.Network(대역과 분류)",
+   "disposition": "revised",
+   "target": "REQUEST.Network (band and classification)",
    "places": [
     "REQUEST.Network"
    ],
@@ -585,7 +585,7 @@
    "part": "1",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "CurrentActionFamilyPresentInObservedHistory",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "DECISION FACTS.DeviationsFromBaseline",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -596,7 +596,7 @@
    "part": "1",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "CurrentResourcePresentInObservedHistory",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "DECISION FACTS.DeviationsFromBaseline",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -607,7 +607,7 @@
    "part": "1",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "FrequentActionFamilies",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualActions",
    "places": [
     "USER_BASELINE.UsualActions"
@@ -618,7 +618,7 @@
    "part": "1",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "ObservedScopeSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
@@ -629,8 +629,8 @@
    "part": "1",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "ProfileSource",
-   "disposition": "삭제",
-   "target": "출처 등급 표시(재검토 8.1)",
+   "disposition": "removed",
+   "target": "source grade mark",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -640,19 +640,19 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "BaselineContextSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "BLOCK_LINES:USER_BASELINE"
    ],
-   "resolvedBy": "removal list remaining place: USER BASELINE의 개별 줄(BaselineStatus, Usual*)"
+   "resolvedBy": "removal list remaining place: the individual USER BASELINE lines (BaselineStatus, Usual*)"
   },
   {
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "FrequentPaths",
-   "disposition": "대체",
-   "target": "USER BASELINE.UsualTargets(경로 틀과 대상, 빈도)",
+   "disposition": "replaced",
+   "target": "USER BASELINE.UsualTargets (path template and target, frequency)",
    "places": [
     "USER_BASELINE.UsualTargets"
    ],
@@ -662,7 +662,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "WorkProfileSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.WorkProfile"
@@ -673,7 +673,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ProtectableResourceHeatmap",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualTargets",
    "places": [
     "USER_BASELINE.UsualTargets"
@@ -684,7 +684,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "FrequentProtectableResources",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.UsualTargets",
    "places": [
     "USER_BASELINE.UsualTargets"
@@ -695,18 +695,18 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentRequestCombinationSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "BLOCK_LINES:REQUEST"
    ],
-   "resolvedBy": "removal list remaining place: REQUEST 각 줄"
+   "resolvedBy": "removal list remaining place: each REQUEST line"
   },
   {
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentRequestCombinationComparedDimensions",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -717,7 +717,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentVsObservedDeltaSummary",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -728,19 +728,19 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedComparableCombination1",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "BLOCK_LINES:USER_BASELINE",
     "DECISION_FACTS.DeviationsFromBaseline"
    ],
-   "resolvedBy": "removal list remaining place: USER BASELINE 각 줄, F DeviationsFromBaseline(겹침 수)"
+   "resolvedBy": "removal list remaining place: each USER BASELINE line, F DeviationsFromBaseline (overlap count)"
   },
   {
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "StrongestCurrentRequestCombinationDelta",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -751,7 +751,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "StrongestCurrentVsObservedDelta",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -762,7 +762,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentRequestCombinationEvidenceScope",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -773,8 +773,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedPatternEvidenceScope",
-   "disposition": "삭제",
-   "target": "USER BASELINE 블록 머리의 출처 한 줄",
+   "disposition": "removed",
+   "target": "the source line of the USER BASELINE block header",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -784,7 +784,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentOperatingSystemPresentInObservedOperatingSystems",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "DECISION FACTS.DeviationsFromBaseline(device)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -795,7 +795,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentAuthenticationTypePresentInObservedAuthTypes",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline(loginMethod)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -806,7 +806,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentResourceFamilyPresentInObservedResources",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline(resourceClass)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -817,8 +817,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentActionFamily",
-   "disposition": "대체",
-   "target": "REQUEST.Action(원천: 등록소·공식 필드 명시값, 없으면 HTTP 유추와 출처 등급)",
+   "disposition": "replaced",
+   "target": "REQUEST.Action (source: the value the registry or an official field states; otherwise inferred from HTTP, with the source grade)",
    "places": [
     "REQUEST.Action"
    ],
@@ -828,7 +828,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentActionFamilyPresentInObservedActions",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline(action)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -839,7 +839,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedHours",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualHours",
    "places": [
     "USER_BASELINE.UsualHours"
@@ -850,7 +850,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "FrequentSensitiveResourceCategories",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualResourceClass",
    "places": [
     "USER_BASELINE.UsualResourceClass"
@@ -861,8 +861,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentAccessHourPresentInObservedHours",
-   "disposition": "대체",
-   "target": "DECISION FACTS.DeviationsFromBaseline(time, 빈도 포함)",
+   "disposition": "replaced",
+   "target": "DECISION FACTS.DeviationsFromBaseline (time, with the frequency)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ],
@@ -872,7 +872,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentNetworkPresentInObservedNetworks",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline(network)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -883,7 +883,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentBrowserPresentInObservedBrowsers",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "DECISION FACTS.DeviationsFromBaseline(device)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -894,7 +894,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "NormalAccessHours",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.UsualHours",
    "places": [
     "USER_BASELINE.UsualHours"
@@ -905,7 +905,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentPathPresentInObservedPaths",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline(target)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -916,8 +916,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentRequestCombinationSeenCount",
-   "disposition": "삭제",
-   "target": "DECISION FACTS.DeviationsFromBaseline(빈도)",
+   "disposition": "removed",
+   "target": "DECISION FACTS.DeviationsFromBaseline (frequency)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ],
@@ -927,7 +927,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentDayPresentInObservedDays",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.DeviationsFromBaseline(day)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -938,8 +938,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "WorkProfileEvidenceState",
-   "disposition": "대체",
-   "target": "USER BASELINE.BaselineStatus, 근거 충분성 표시",
+   "disposition": "replaced",
+   "target": "USER BASELINE.BaselineStatus, evidence sufficiency mark",
    "places": [
     "USER_BASELINE.BaselineStatus"
    ],
@@ -949,7 +949,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "PersonalBaselineStatus",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.BaselineStatus",
    "places": [
     "USER_BASELINE.BaselineStatus"
@@ -960,7 +960,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedActionFamilies",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualActions",
    "places": [
     "USER_BASELINE.UsualActions"
@@ -971,7 +971,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "BaselineProfileStatus",
-   "disposition": "이름 변경",
+   "disposition": "renamed",
    "target": "USER BASELINE.BaselineStatus",
    "places": [
     "USER_BASELINE.BaselineStatus"
@@ -982,7 +982,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedAuthenticationTypes",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualLoginMethods",
    "places": [
     "USER_BASELINE.UsualLoginMethods"
@@ -993,7 +993,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedResourceFamilies",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualResourceClass",
    "places": [
     "USER_BASELINE.UsualResourceClass"
@@ -1004,7 +1004,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "NormalReadWriteExportRatio",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualActions",
    "places": [
     "USER_BASELINE.UsualActions"
@@ -1015,7 +1015,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedOperatingSystems",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualDevices",
    "places": [
     "USER_BASELINE.UsualDevices"
@@ -1026,7 +1026,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentAuthenticationType",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SESSION.LoginMethod"
@@ -1037,8 +1037,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "NormalAccessDays",
-   "disposition": "대체",
-   "target": "USER BASELINE.UsualDays(요일 이름)",
+   "disposition": "replaced",
+   "target": "USER BASELINE.UsualDays (weekday names)",
    "places": [
     "USER_BASELINE.UsualDays"
    ],
@@ -1048,7 +1048,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ProtectableInvocationDensity",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.WorkProfile"
@@ -1059,7 +1059,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentOperatingSystem",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Device"
@@ -1070,8 +1070,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentVsObservedDeltaCount",
-   "disposition": "대체",
-   "target": "DECISION FACTS.DeviationsFromBaseline(개수)",
+   "disposition": "replaced",
+   "target": "DECISION FACTS.DeviationsFromBaseline (count)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ],
@@ -1081,7 +1081,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentNetwork",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Network"
@@ -1092,7 +1092,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedBrowsers",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.UsualDevices",
    "places": [
     "USER_BASELINE.UsualDevices"
@@ -1103,7 +1103,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedDays",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualDays",
    "places": [
     "USER_BASELINE.UsualDays"
@@ -1114,7 +1114,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentBrowser",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Device"
@@ -1125,7 +1125,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "ObservedNetworks",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualNetworks",
    "places": [
     "USER_BASELINE.UsualNetworks"
@@ -1136,18 +1136,18 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "HistoricalBaselineSupport",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "BaselineObservations",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.BaselineStatus",
    "places": [
     "USER_BASELINE.BaselineStatus"
@@ -1158,8 +1158,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "NormalRequestRate",
-   "disposition": "수정",
-   "target": "USER BASELINE.UsualRequestRate(단위 명시), SESSION.RecentRequests와 같은 단위로 비교",
+   "disposition": "revised",
+   "target": "USER BASELINE.UsualRequestRate (unit stated), compared in the same unit as SESSION.RecentRequests",
    "places": [
     "USER_BASELINE.UsualRequestRate",
     "SESSION.RecentRequests"
@@ -1170,7 +1170,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentRequestClosestObservedOverlap",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -1181,7 +1181,7 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "CurrentDayOfWeek",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Time",
    "places": [
     "REQUEST.Time"
@@ -1192,8 +1192,8 @@
    "part": "1",
    "section": "PERSONAL WORK PROFILE",
    "label": "BaselineSupportSummary",
-   "disposition": "삭제",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "removed",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -1203,7 +1203,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocumentScopeReason",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1214,7 +1214,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument1",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1225,7 +1225,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument2",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1236,7 +1236,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument3",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1247,7 +1247,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagScopeReason",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1258,7 +1258,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocumentAuthorizationReason",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1269,7 +1269,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument4",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1280,7 +1280,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument5",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1291,7 +1291,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument6",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1302,7 +1302,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument7",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1313,7 +1313,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument8",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1324,7 +1324,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument9",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1335,7 +1335,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument10",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1346,7 +1346,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument11",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1357,7 +1357,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDocument12",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1368,7 +1368,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagAuthorizationReason",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1379,18 +1379,18 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagEvidenceBoundary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "removal list remaining place: 시스템 프롬프트 2(블록 읽는 법)"
+   "resolvedBy": "removal list remaining place: system prompt part 2 (how to read the blocks)"
   },
   {
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDecisionLimit",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1401,7 +1401,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagApplicability",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1412,7 +1412,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagProjectionState",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1423,7 +1423,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagRetrievalState",
-   "disposition": "이름 변경",
+   "disposition": "renamed",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1434,7 +1434,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagAuthorizedDocumentCount",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1445,7 +1445,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagCandidateDocumentCount",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1456,7 +1456,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagPermissionFiltered",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1467,7 +1467,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagRelevance",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "PAST RECORDS.PastRecord{i}(sameTarget)",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1478,7 +1478,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagDeniedDocumentCount",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1489,7 +1489,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagSearchExecuted",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1500,7 +1500,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RelatedDocumentCount",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1511,7 +1511,7 @@
    "part": "1",
    "section": "RAG EVIDENCE",
    "label": "RagAbsenceReason",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1522,8 +1522,8 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "IntentSignalStatus",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.ClientSignals(값이 있을 때만), UNKNOWN 목록",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.ClientSignals (only when there is a value), UNKNOWN list",
    "places": [
     "DECISION_FACTS.ClientSignals"
    ],
@@ -1533,7 +1533,7 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "TlsFingerprintAltered",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ClientSignals",
    "places": [
     "DECISION_FACTS.ClientSignals"
@@ -1544,7 +1544,7 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "AbnormalHeaderOrder",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ClientSignals",
    "places": [
     "DECISION_FACTS.ClientSignals"
@@ -1555,7 +1555,7 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "LanguageMismatch",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ClientSignals",
    "places": [
     "DECISION_FACTS.ClientSignals"
@@ -1566,8 +1566,8 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "ImpossibleTravel",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.Movement(이동 사실), ClientSignals",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.Movement (movement fact), ClientSignals",
    "places": [
     "DECISION_FACTS.Movement"
    ],
@@ -1577,7 +1577,7 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "MissingReferer",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ClientSignals",
    "places": [
     "DECISION_FACTS.ClientSignals"
@@ -1588,7 +1588,7 @@
    "part": "1",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "BotUserAgent",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ClientSignals",
    "places": [
     "DECISION_FACTS.ClientSignals"
@@ -1599,8 +1599,8 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "BusinessLabel",
-   "disposition": "분해",
-   "target": "REQUEST.Target(범주), REQUEST.Size, UNTRUSTED TEXT",
+   "disposition": "split",
+   "target": "REQUEST.Target (category), REQUEST.Size, UNTRUSTED TEXT",
    "places": [
     "REQUEST.Target",
     "REQUEST.Size"
@@ -1611,8 +1611,8 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "CurrentPathFamily",
-   "disposition": "대체",
-   "target": "REQUEST.Action(경로 틀)",
+   "disposition": "replaced",
+   "target": "REQUEST.Action (path template)",
    "places": [
     "REQUEST.Action"
    ],
@@ -1622,8 +1622,8 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "ResourceId",
-   "disposition": "삭제",
-   "target": "REQUEST.Action(경로 틀)",
+   "disposition": "removed",
+   "target": "REQUEST.Action (path template)",
    "places": [
     "REQUEST.Action"
    ],
@@ -1633,8 +1633,8 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "CurrentResourceFamily",
-   "disposition": "대체",
-   "target": "REQUEST.ResourceClass(등급), REQUEST.Target(범주는 따로)",
+   "disposition": "replaced",
+   "target": "REQUEST.ResourceClass (grade), REQUEST.Target (the category kept apart)",
    "places": [
     "REQUEST.ResourceClass",
     "REQUEST.Target"
@@ -1645,7 +1645,7 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "RequestPath",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Action",
    "places": [
     "REQUEST.Action"
@@ -1656,18 +1656,18 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "PromptQualityVerificationRequired",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REMOVED:Q-73"
    ],
-   "resolvedBy": "removed by the user (principle 14, Q-73 T1)"
+   "resolvedBy": "removed by an explicit decision to keep the prompt to its facts"
   },
   {
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "SensitiveResource",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.ResourceClass"
@@ -1678,8 +1678,8 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "Sensitivity",
-   "disposition": "수정",
-   "target": "REQUEST.ResourceClass(원값 병기)",
+   "disposition": "revised",
+   "target": "REQUEST.ResourceClass (raw value written alongside)",
    "places": [
     "REQUEST.ResourceClass"
    ],
@@ -1689,8 +1689,8 @@
    "part": "1",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "ActionFamily",
-   "disposition": "대체",
-   "target": "REQUEST.Action(원천: 등록소·공식 필드 명시값, 없으면 HTTP 유추와 출처 등급)",
+   "disposition": "replaced",
+   "target": "REQUEST.Action (source: the value the registry or an official field states; otherwise inferred from HTTP, with the source grade)",
    "places": [
     "REQUEST.Action"
    ],
@@ -1700,8 +1700,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "RecentPermissionChanges",
-   "disposition": "수정",
-   "target": "DECISION FACTS.RecentPermissionChanges(늘, 변경 없음과 모름 구분)",
+   "disposition": "revised",
+   "target": "DECISION FACTS.RecentPermissionChanges (always, telling no change from unknown)",
    "places": [
     "DECISION_FACTS.RecentPermissionChanges"
    ],
@@ -1711,8 +1711,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "RoleScopeSummary",
-   "disposition": "삭제",
-   "target": "DECISION FACTS.RoleScope(비교 결과가 대신함)",
+   "disposition": "removed",
+   "target": "DECISION FACTS.RoleScope (the comparison result takes its place)",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -1722,7 +1722,7 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "CurrentResourceFamilyPresentInExpectedRoleScope",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -1733,7 +1733,7 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "CurrentResourceFamilyPresentInDeniedRoleScope",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -1744,7 +1744,7 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "CurrentActionFamilyPresentInDeniedRoleScope",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -1755,8 +1755,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "RoleScopeDeltaSummary",
-   "disposition": "삭제",
-   "target": "DECISION FACTS.RoleScope(비교 결과가 대신함)",
+   "disposition": "removed",
+   "target": "DECISION FACTS.RoleScope (the comparison result takes its place)",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -1766,8 +1766,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "StrongestRoleScopeDelta",
-   "disposition": "삭제",
-   "target": "DECISION FACTS.RoleScope(비교 결과가 대신함)",
+   "disposition": "removed",
+   "target": "DECISION FACTS.RoleScope (the comparison result takes its place)",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -1777,7 +1777,7 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "CurrentActionFamilyPresentInExpectedRoleScope",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -1788,8 +1788,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "ExpectedActionFamilies",
-   "disposition": "통합",
-   "target": "DECISION FACTS.RoleScope(범위 집단의 평소 행동)",
+   "disposition": "merged",
+   "target": "DECISION FACTS.RoleScope (usual behavior of the scope group)",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -1799,8 +1799,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "ElevatedPrivilegeWindowActive",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.TemporaryElevation(활성일 때)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.TemporaryElevation (when active)",
    "places": [
     "DECISION_FACTS.TemporaryElevation"
    ],
@@ -1810,8 +1810,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "RoleScopeEvidenceState",
-   "disposition": "삭제(근거 충분성은 사실 옆 표시로)",
-   "target": "근거 충분성 표시(재검토 8.1)",
+   "disposition": "removed (evidence sufficiency is marked beside the fact)",
+   "target": "evidence sufficiency mark",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -1821,8 +1821,8 @@
    "part": "1",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "RoleScopeDeltaCount",
-   "disposition": "통합",
-   "target": "DECISION FACTS.RoleScope(다른 항목 수)",
+   "disposition": "merged",
+   "target": "DECISION FACTS.RoleScope (number of differing items)",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -1832,7 +1832,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "HistoricalComparableSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "BLOCK_HEADER:PAST_RECORDS"
@@ -1843,7 +1843,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "RecentSessionActionSample",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.RequestsInSession",
    "places": [
     "SESSION.RequestsInSession"
@@ -1854,7 +1854,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "ComparableExample1",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
@@ -1865,18 +1865,18 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionNarrativeSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list remaining place: SESSION 각 줄"
+   "resolvedBy": "removal list remaining place: each SESSION line"
   },
   {
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "PreviousPath",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.RequestsInSession",
    "places": [
     "SESSION.RequestsInSession"
@@ -1887,7 +1887,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionProtectableSequence",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.RequestsInSession",
    "places": [
     "SESSION.RequestsInSession"
@@ -1898,7 +1898,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionAuthMethod",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.LoginMethod",
    "places": [
     "SESSION.LoginMethod"
@@ -1909,7 +1909,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "RecentSessionActionCount",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SESSION.RequestsInSession"
@@ -1920,7 +1920,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionActionSequence",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.RequestsInSession",
    "places": [
     "SESSION.RequestsInSession"
@@ -1931,7 +1931,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "HistoricalComparableScope",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "BLOCK_HEADER:PAST_RECORDS"
@@ -1942,8 +1942,8 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionRequestCount",
-   "disposition": "대체",
-   "target": "SESSION.RequestsInSession(개수)",
+   "disposition": "replaced",
+   "target": "SESSION.RequestsInSession (count)",
    "places": [
     "SESSION.RequestsInSession"
    ],
@@ -1953,19 +1953,19 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionTimelineSupport",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionAgeMinutes",
-   "disposition": "수정",
-   "target": "SESSION.SessionAge(기준 명시: 세션 생성 또는 인증 시각)",
+   "disposition": "revised",
+   "target": "SESSION.SessionAge (reference stated: session creation or authentication time)",
    "places": [
     "SESSION.SessionAge"
    ],
@@ -1975,7 +1975,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "BurstPattern",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "DECISION FACTS.RepeatInSession",
    "places": [
     "DECISION_FACTS.RepeatInSession"
@@ -1986,7 +1986,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "HistoricalComparableCount",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1997,18 +1997,18 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "HistoricalComparableEvents",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "PreviousActionFamily",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "SESSION.RequestsInSession",
    "places": [
     "SESSION.RequestsInSession"
@@ -2019,8 +2019,8 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "LastRequestIntervalMs",
-   "disposition": "대체",
-   "target": "SESSION.RequestsInSession(시각)",
+   "disposition": "replaced",
+   "target": "SESSION.RequestsInSession (times)",
    "places": [
     "SESSION.RequestsInSession"
    ],
@@ -2030,7 +2030,7 @@
    "part": "1",
    "section": "SESSION NARRATIVE CONTEXT",
    "label": "SessionRequestsPerMinute",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "DECISION FACTS.RepeatInSession",
    "places": [
     "DECISION_FACTS.RepeatInSession"
@@ -2041,19 +2041,19 @@
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingEvidenceConstraint",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "removal list remaining place: 시스템 프롬프트 증거 규칙(6.3 7)"
+   "resolvedBy": "removal list remaining place: the evidence rules of the system prompt"
   },
   {
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingBaselineSummary",
-   "disposition": "삭제",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "removed",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -2063,7 +2063,7 @@
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingComparableSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.SupportingCases"
@@ -2074,18 +2074,18 @@
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingEvidenceNeverReplacesPersonalBaseline",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "removal list remaining place: 시스템 프롬프트 증거 규칙(6.3 7)"
+   "resolvedBy": "removal list remaining place: the evidence rules of the system prompt"
   },
   {
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingBaselineStatus",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.PeerReference"
@@ -2096,18 +2096,18 @@
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingEvidenceMode",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "NO_FACT"
    ],
-   "resolvedBy": "removal list: 없음(블록 이름표·머리 줄은 v20 블록 머리가 대신한다)"
+   "resolvedBy": "removal list: none (the v20 block header takes the place of the block label and its header line)"
   },
   {
    "part": "1",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingComparableCount",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.SupportingCases"
@@ -2118,18 +2118,18 @@
    "part": "2",
    "section": null,
    "label": "FINAL RESPONSE COMPACTNESS - use at most <n> words and <n> characters; never exceed <n> words or <n> character",
-   "disposition": "삭제(시스템 출력 계약으로)",
+   "disposition": "removed (moved to the system output contract)",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "removal list N1 (system output contract)"
+   "resolvedBy": "removal list (system output contract)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Context provenance summary: collector=PROTECTABLE_WORK_PROFILE_COLLECTOR,window=7d,observations=<n>,daysCove",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
@@ -2141,7 +2141,7 @@
    "section": null,
    "label": "- Context provenance summary: Effective roles SC_ADMIN \\",
    "disposition": "N U",
-   "target": "수집기 내부 출처 문자열",
+   "target": "the collector's internal source string",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -2151,7 +2151,7 @@
    "part": "2",
    "section": null,
    "label": "- Context trust profile is available for PERSONAL_WORK_PROFILE.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
@@ -2162,18 +2162,18 @@
    "part": "2",
    "section": null,
    "label": "- Personal work profile evidence is available but provisional.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "preservation table: evidence line (W0-5)"
+   "resolvedBy": "preservation table: evidence line"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Context trust profile is available for ROLE_SCOPE_PROFILE.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
@@ -2184,183 +2184,183 @@
    "part": "2",
    "section": null,
    "label": "- Role scope profile evidence is available but provisional.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "preservation table: evidence line (W0-5)"
+   "resolvedBy": "preservation table: evidence line"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Current request authorization effect is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Friction and approval history is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === AUTHENTICATION AND ASSURANCE CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Resource business label is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === FRICTION AND APPROVAL HISTORY ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === REQUEST INTENT SIGNAL CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Observed work pattern is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === OBSERVED WORK PATTERN CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Resource sensitivity is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === RESOURCE AND ACTION CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === ROLE AND WORK SCOPE CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === DELEGATED OBJECTIVE CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === SUPPORTING LEARNING CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === EXPLICIT MISSING KNOWLEDGE ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Context provenance summary: Effective roles SC_ENGINEER \\",
    "disposition": "N U",
-   "target": "수집기 내부 출처 문자열",
+   "target": "the collector's internal source string",
    "places": [
     "USER_BASELINE.Evidence"
    ],
@@ -2370,332 +2370,332 @@
    "part": "2",
    "section": null,
    "label": "[header] === CURRENT REQUEST AND EVENT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === BRIDGE RESOLUTION CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Resource identity is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Session MFA state is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Session narrative is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === IDENTITY AND ROLE CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === SESSION NARRATIVE CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Session identity is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Effective roles are available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Location context is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Actor identity is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "- Device context is available.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Subject",
     "REQUEST.Roles",
     "BLOCK_LINES:SESSION"
    ],
-   "resolvedBy": "removal list G2 (fixed \"is available\" sentence)"
+   "resolvedBy": "removal list (fixed \"is available\" sentence)"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === PERSONAL WORK PROFILE ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === CONTEXT COVERAGE ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === LOCATION CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === DEVICE CONTEXT ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "[header] === RAG EVIDENCE ===",
-   "disposition": "대체",
-   "target": "블록 머리 9개(USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
+   "disposition": "replaced",
+   "target": "the 9 block headers (USER BASELINE, SESSION, REQUEST, DECISION FACTS, PAST RECORDS, UNKNOWN, UNTRUSTED TEXT)",
    "places": [
     "BLOCK_HEADERS"
    ],
-   "resolvedBy": "section header -> the nine block headers (inventory 2)"
+   "resolvedBy": "section header -> the nine block headers"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/projects/GB-<n>/exports/stream at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting POST /api/projects/GB-<n>/exports at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/customers/CUS-<n> at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/documents/HX-<n>-DWG-<n> at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting POST /api/admin/role-grants at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/documents/HX-<n>-DWG-<n>/download at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting POST /api/projects/HX-<n>/exports at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/documents/CP-<n>-DWG-<n> at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting POST /api/projects/GB-<n>/exports/async at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/documents/GB-<n>-DWG-<n> at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "2",
    "section": null,
    "label": "User is requesting GET /api/documents/DOC-<id>-<n> at <hh:mm>.",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
    ],
-   "resolvedBy": "removal list G9"
+   "resolvedBy": "removal list"
   },
   {
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "AuthenticationAssurance",
-   "disposition": "조건부",
-   "target": "SESSION.LoginMethod(보증 수준)",
+   "disposition": "conditional",
+   "target": "SESSION.LoginMethod (assurance level)",
    "places": [
     "SESSION.LoginMethod"
    ],
@@ -2705,7 +2705,7 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT, FRICTION AND APPROVAL HISTORY",
    "label": "BlockedUser",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.BlockedUser",
    "places": [
     "DECISION_FACTS.BlockedUser"
@@ -2716,7 +2716,7 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "ConcurrentSessions",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "SESSION.ConcurrentSessions",
    "places": [
     "SESSION.ConcurrentSessions"
@@ -2727,8 +2727,8 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "LastMfaUsedAt",
-   "disposition": "수정",
-   "target": "SESSION.LoginMethod(마지막 MFA 경과, 이벤트 시계)",
+   "disposition": "revised",
+   "target": "SESSION.LoginMethod (time since the last MFA, on the event clock)",
    "places": [
     "SESSION.LoginMethod"
    ],
@@ -2738,7 +2738,7 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "PasswordAgeDays",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "SESSION.PasswordAge",
    "places": [
     "SESSION.PasswordAge"
@@ -2749,8 +2749,8 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT, FRICTION AND APPROVAL HISTORY",
    "label": "RecentBlockCount",
-   "disposition": "대체(세션 판정 이력으로 채움)",
-   "target": "SESSION.RequestsInSession(앞선 판정)",
+   "disposition": "replaced (filled from the session's decision history)",
+   "target": "SESSION.RequestsInSession (earlier decisions)",
    "places": [
     "SESSION.RequestsInSession"
    ],
@@ -2760,8 +2760,8 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT, FRICTION AND APPROVAL HISTORY",
    "label": "RecentChallengeCount",
-   "disposition": "대체(세션 판정 이력으로 채움)",
-   "target": "SESSION.RequestsInSession(앞선 판정)",
+   "disposition": "replaced (filled from the session's decision history)",
+   "target": "SESSION.RequestsInSession (earlier decisions)",
    "places": [
     "SESSION.RequestsInSession"
    ],
@@ -2771,8 +2771,8 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT, FRICTION AND APPROVAL HISTORY",
    "label": "RecentEscalationCount",
-   "disposition": "대체(세션 판정 이력으로 채움)",
-   "target": "SESSION.RequestsInSession(앞선 판정)",
+   "disposition": "replaced (filled from the session's decision history)",
+   "target": "SESSION.RequestsInSession (earlier decisions)",
    "places": [
     "SESSION.RequestsInSession"
    ],
@@ -2782,7 +2782,7 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "RecentMfaFailureCount",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "SESSION.MfaFailures",
    "places": [
     "SESSION.MfaFailures"
@@ -2793,8 +2793,8 @@
    "part": "7",
    "section": "AUTHENTICATION AND ASSURANCE CONTEXT",
    "label": "RecentRequestCount",
-   "disposition": "수정",
-   "target": "SESSION.RecentRequests(창 명시)",
+   "disposition": "revised",
+   "target": "SESSION.RecentRequests (window stated)",
    "places": [
     "SESSION.RecentRequests"
    ],
@@ -2804,7 +2804,7 @@
    "part": "7",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeDelegationSource",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -2815,18 +2815,18 @@
    "part": "7",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeMissingContexts",
-   "disposition": "대체",
-   "target": "UNKNOWN(연동 미설정)",
+   "disposition": "replaced",
+   "target": "UNKNOWN (integration not configured)",
    "places": [
     "BLOCK_LINES:UNKNOWN"
    ],
-   "resolvedBy": "block-level target UNKNOWN(연동 미설정)"
+   "resolvedBy": "block-level target UNKNOWN (integration not configured)"
   },
   {
    "part": "7",
    "section": "BRIDGE RESOLUTION CONTEXT",
    "label": "BridgeRemediationHints",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "UNKNOWN.Coverage"
@@ -2837,106 +2837,106 @@
    "part": "7",
    "section": "CONTEXT COVERAGE",
    "label": "MissingCriticalFacts",
-   "disposition": "대체",
-   "target": "UNKNOWN(세 종류 구분)",
+   "disposition": "replaced",
+   "target": "UNKNOWN (three kinds told apart)",
    "places": [
     "BLOCK_LINES:UNKNOWN"
    ],
-   "resolvedBy": "block-level target UNKNOWN(세 종류 구분)"
+   "resolvedBy": "block-level target UNKNOWN (three kinds told apart)"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustCollectorId",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustEvidence",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustFieldAudits",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustProfileKey",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustProfileSummary",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustProvenanceSummary",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustQualityWarnings",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "CONTEXT QUALITY AND PROVENANCE",
    "label": "TrustScopeLimitations",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.Evidence"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "AgentId",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -2947,7 +2947,7 @@
    "part": "7",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "AllowedOperations",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -2958,7 +2958,7 @@
    "part": "7",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "AllowedResources",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -2969,7 +2969,7 @@
    "part": "7",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "ContainmentOnly",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -2980,8 +2980,8 @@
    "part": "7",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "ObjectiveId",
-   "disposition": "통합",
-   "target": "DECISION FACTS.Delegation(설명 안의 식별자)",
+   "disposition": "merged",
+   "target": "DECISION FACTS.Delegation (identifier within the description)",
    "places": [
     "DECISION_FACTS.Delegation"
    ],
@@ -2991,7 +2991,7 @@
    "part": "7",
    "section": "DELEGATED OBJECTIVE CONTEXT",
    "label": "PrivilegedExportAllowed",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -3002,8 +3002,8 @@
    "part": "7",
    "section": "DEVICE CONTEXT",
    "label": "DeviceFingerprintMatch",
-   "disposition": "조건부",
-   "target": "REQUEST.Device(지문 일치)",
+   "disposition": "conditional",
+   "target": "REQUEST.Device (fingerprint match)",
    "places": [
     "REQUEST.Device"
    ],
@@ -3013,8 +3013,8 @@
    "part": "7",
    "section": "DEVICE CONTEXT",
    "label": "DeviceLanguage",
-   "disposition": "조건부",
-   "target": "REQUEST.Device(언어)",
+   "disposition": "conditional",
+   "target": "REQUEST.Device (language)",
    "places": [
     "REQUEST.Device"
    ],
@@ -3024,7 +3024,7 @@
    "part": "7",
    "section": "DEVICE CONTEXT",
    "label": "DeviceOsVersion",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Device",
    "places": [
     "REQUEST.Device"
@@ -3035,7 +3035,7 @@
    "part": "7",
    "section": "DEVICE CONTEXT",
    "label": "DeviceScreenResolution",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Device"
@@ -3046,7 +3046,7 @@
    "part": "7",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "BreakGlass",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.BreakGlass",
    "places": [
     "DECISION_FACTS.BreakGlass"
@@ -3057,8 +3057,8 @@
    "part": "7",
    "section": "FRICTION AND APPROVAL HISTORY",
    "label": "PendingApproverRoles",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.Approval(대기 승인자)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.Approval (pending approver)",
    "places": [
     "DECISION_FACTS.Approval"
    ],
@@ -3068,8 +3068,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "AuthoritySet",
-   "disposition": "조건부(요약)",
-   "target": "REQUEST.Permissions(범위 판단에 쓰는 것만)",
+   "disposition": "conditional (summary)",
+   "target": "REQUEST.Permissions (only those used to judge the scope)",
    "places": [
     "REQUEST.Permissions"
    ],
@@ -3079,7 +3079,7 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "BridgeSubjectKey",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "REQUEST.Subject"
@@ -3090,8 +3090,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "Department",
-   "disposition": "조건부",
-   "target": "REQUEST.Subject(부서)",
+   "disposition": "conditional",
+   "target": "REQUEST.Subject (department)",
    "places": [
     "REQUEST.Subject"
    ],
@@ -3101,7 +3101,7 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "EffectivePermissions",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "REQUEST.Permissions",
    "places": [
     "REQUEST.Permissions"
@@ -3112,7 +3112,7 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "ExternalSubjectId",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "REQUEST.Subject"
@@ -3123,8 +3123,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "PolicyId",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.AuthorizationEffect(정책 ID)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.AuthorizationEffect (policy ID)",
    "places": [
     "DECISION_FACTS.AuthorizationEffect"
    ],
@@ -3134,8 +3134,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "PolicyVersion",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.AuthorizationEffect(정책 버전)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.AuthorizationEffect (policy version)",
    "places": [
     "DECISION_FACTS.AuthorizationEffect"
    ],
@@ -3145,8 +3145,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "Position",
-   "disposition": "조건부",
-   "target": "REQUEST.Subject(직위)",
+   "disposition": "conditional",
+   "target": "REQUEST.Subject (position)",
    "places": [
     "REQUEST.Subject"
    ],
@@ -3156,8 +3156,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "PrivilegedFlow",
-   "disposition": "조건부",
-   "target": "REQUEST.Roles(특권 흐름, 출처 등급)",
+   "disposition": "conditional",
+   "target": "REQUEST.Roles (privileged flow, source grade)",
    "places": [
     "REQUEST.Roles"
    ],
@@ -3167,8 +3167,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "RoleSet",
-   "disposition": "통합",
-   "target": "REQUEST.Roles, DECISION FACTS.DataConflicts(다를 때)",
+   "disposition": "merged",
+   "target": "REQUEST.Roles, DECISION FACTS.DataConflicts (when they differ)",
    "places": [
     "REQUEST.Roles",
     "DECISION_FACTS.DataConflicts"
@@ -3179,8 +3179,8 @@
    "part": "7",
    "section": "IDENTITY AND ROLE CONTEXT",
    "label": "ScopeTags",
-   "disposition": "조건부",
-   "target": "REQUEST.Roles(범위 태그)",
+   "disposition": "conditional",
+   "target": "REQUEST.Roles (scope tag)",
    "places": [
     "REQUEST.Roles"
    ],
@@ -3190,7 +3190,7 @@
    "part": "7",
    "section": "LOCATION CONTEXT",
    "label": "Asn",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "REQUEST.Network(ASN)",
    "places": [
     "REQUEST.Network"
@@ -3201,8 +3201,8 @@
    "part": "7",
    "section": "LOCATION CONTEXT",
    "label": "City",
-   "disposition": "조건부",
-   "target": "REQUEST.Network(도시)",
+   "disposition": "conditional",
+   "target": "REQUEST.Network (city)",
    "places": [
     "REQUEST.Network"
    ],
@@ -3212,8 +3212,8 @@
    "part": "7",
    "section": "LOCATION CONTEXT",
    "label": "Country",
-   "disposition": "조건부",
-   "target": "REQUEST.Network(국가), DECISION FACTS.DeviationsFromBaseline",
+   "disposition": "conditional",
+   "target": "REQUEST.Network (country), DECISION FACTS.DeviationsFromBaseline",
    "places": [
     "REQUEST.Network",
     "DECISION_FACTS.DeviationsFromBaseline"
@@ -3224,7 +3224,7 @@
    "part": "7",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "FrequentResources",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.UsualTargets",
    "places": [
     "USER_BASELINE.UsualTargets"
@@ -3235,7 +3235,7 @@
    "part": "7",
    "section": "OBSERVED WORK PATTERN CONTEXT, FRICTION AND APPROVAL HISTORY",
    "label": "RecentDeniedAccessCount",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "SESSION.RecentDenied",
    "places": [
     "SESSION.RecentDenied"
@@ -3246,18 +3246,18 @@
    "part": "7",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "RecentProtectableAccessCount",
-   "disposition": "조건부",
-   "target": "USER BASELINE(관측 수)",
+   "disposition": "conditional",
+   "target": "USER BASELINE (observation count)",
    "places": [
     "BLOCK_LINES:USER_BASELINE"
    ],
-   "resolvedBy": "block-level target USER BASELINE(관측 수)"
+   "resolvedBy": "block-level target USER BASELINE (observation count)"
   },
   {
    "part": "7",
    "section": "OBSERVED WORK PATTERN CONTEXT",
    "label": "RecentSensitiveAccessCount",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "SESSION.RecentSensitiveAccess",
    "places": [
     "SESSION.RecentSensitiveAccess"
@@ -3268,7 +3268,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "CohortPreference",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3279,7 +3279,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "CrossTenantObjectiveMisuseFacts",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -3290,7 +3290,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "CrossTenantObjectiveMisusePackSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -3301,7 +3301,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "FalseNegativeCaseCount",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "PAST RECORDS.ValidatedCases",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3312,7 +3312,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "FreshnessState",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3323,7 +3323,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "HardNegativeCaseCount",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "PAST RECORDS.ValidatedCases",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3334,7 +3334,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "KnowledgeAssistedCaseCount",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3345,8 +3345,8 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "MatchedSignalKeys",
-   "disposition": "조건부",
-   "target": "PAST RECORDS.ValidatedCases(일치한 사실)",
+   "disposition": "conditional",
+   "target": "PAST RECORDS.ValidatedCases (matched facts)",
    "places": [
     "PAST_RECORDS.ValidatedCases"
    ],
@@ -3356,18 +3356,18 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "MemoryGuardrails",
-   "disposition": "삭제(시스템 규칙 후보)",
+   "disposition": "removed (a candidate for a system rule)",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "MemoryRiskProfile",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3378,7 +3378,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "ObjectiveAwareReasoningMemory",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3389,7 +3389,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "ObjectiveFamilies",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "DECISION_FACTS.Delegation"
@@ -3400,7 +3400,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "ReasoningFacts",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "PAST RECORDS.ValidatedCases",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3411,7 +3411,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "ReasoningMemorySummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3422,7 +3422,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "ReasoningState",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3433,7 +3433,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "RecallPriority",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3444,7 +3444,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "ReinforcedCaseCount",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "PAST RECORDS.ValidatedCases",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3455,7 +3455,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "RetentionTier",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3466,7 +3466,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "RetrievalWeight",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3477,7 +3477,7 @@
    "part": "7",
    "section": "OUTCOME AND REASONING MEMORY",
    "label": "XaiLinkedFacts",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "PAST RECORDS.ValidatedCases",
    "places": [
     "PAST_RECORDS.ValidatedCases"
@@ -3488,8 +3488,8 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "CohortNormalProtectableFrequencyBand",
-   "disposition": "수정",
-   "target": "DECISION FACTS.PeerCohort(구간 정의 명시)",
+   "disposition": "revised",
+   "target": "DECISION FACTS.PeerCohort (band definition stated)",
    "places": [
     "DECISION_FACTS.PeerCohort"
    ],
@@ -3499,7 +3499,7 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "CohortNormalSensitivityBand",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.PeerCohort",
    "places": [
     "DECISION_FACTS.PeerCohort"
@@ -3510,7 +3510,7 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "CohortPreferredActionFamilies",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.PeerCohort",
    "places": [
     "DECISION_FACTS.PeerCohort"
@@ -3521,7 +3521,7 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "CohortPreferredResources",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.PeerCohort",
    "places": [
     "DECISION_FACTS.PeerCohort"
@@ -3532,8 +3532,8 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "CurrentActionFamilyPresentInPeerPreferredActions",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.PeerCohort(비교)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.PeerCohort (comparison)",
    "places": [
     "DECISION_FACTS.PeerCohort"
    ],
@@ -3543,8 +3543,8 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "CurrentResourcePresentInPeerPreferredResources",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.PeerCohort(비교)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.PeerCohort (comparison)",
    "places": [
     "DECISION_FACTS.PeerCohort"
    ],
@@ -3554,7 +3554,7 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "PeerCohortId",
-   "disposition": "감사 기록",
+   "disposition": "audit record",
    "target": "-",
    "places": [
     "USER_BASELINE.PeerReference",
@@ -3566,7 +3566,7 @@
    "part": "7",
    "section": "PEER COHORT DELTA",
    "label": "PeerCohortSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.PeerReference",
@@ -3578,7 +3578,7 @@
    "part": "7",
    "section": "PERSONAL WORK PROFILE",
    "label": "LongTailLegitimateTasks",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "USER BASELINE.KnownRareTasks",
    "places": [
     "USER_BASELINE.KnownRareTasks"
@@ -3589,7 +3589,7 @@
    "part": "7",
    "section": "PERSONAL WORK PROFILE",
    "label": "NormalPrivilegedActionFrequency",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "USER BASELINE.UsualPrivilegedActions",
    "places": [
     "USER_BASELINE.UsualPrivilegedActions"
@@ -3600,7 +3600,7 @@
    "part": "7",
    "section": "PERSONAL WORK PROFILE",
    "label": "NormalSessionLengthMinutes",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "USER BASELINE.UsualSessionLength",
    "places": [
     "USER_BASELINE.UsualSessionLength"
@@ -3611,7 +3611,7 @@
    "part": "7",
    "section": "PERSONAL WORK PROFILE",
    "label": "SeasonalBusinessProfile",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "USER BASELINE.SeasonalPattern",
    "places": [
     "USER_BASELINE.SeasonalPattern"
@@ -3622,7 +3622,7 @@
    "part": "7",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "AnomalySignalSource",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REMOVED:Q-78"
@@ -3633,8 +3633,8 @@
    "part": "7",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "AnomalySignalTrust",
-   "disposition": "통합",
-   "target": "R4-T로 뺌(Q-78 요청 4)",
+   "disposition": "merged",
+   "target": "taken out of the prompt (server-issued trust signals are handled apart from it)",
    "places": [
     "REMOVED:Q-78"
    ],
@@ -3644,8 +3644,8 @@
    "part": "7",
    "section": "REQUEST INTENT SIGNAL CONTEXT",
    "label": "ObservedAnomalySignal",
-   "disposition": "대체",
-   "target": "UNTRUSTED TEXT(요청자 주장, 서버 발급 신호 칸은 R4-T로 뺌)",
+   "disposition": "replaced",
+   "target": "UNTRUSTED TEXT (the requester's claim; the server-issued signal field is taken out of the prompt)",
    "places": [
     "BLOCK_LINES:UNTRUSTED_TEXT"
    ],
@@ -3655,8 +3655,8 @@
    "part": "7",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "ExportSensitive",
-   "disposition": "조건부",
-   "target": "REQUEST.ResourceClass(반출 민감 표시)",
+   "disposition": "conditional",
+   "target": "REQUEST.ResourceClass (export-sensitive mark)",
    "places": [
     "REQUEST.ResourceClass"
    ],
@@ -3666,8 +3666,8 @@
    "part": "7",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "PrivilegedResource",
-   "disposition": "조건부",
-   "target": "REQUEST.ResourceClass(특권 표시)",
+   "disposition": "conditional",
+   "target": "REQUEST.ResourceClass (privileged mark)",
    "places": [
     "REQUEST.ResourceClass"
    ],
@@ -3677,8 +3677,8 @@
    "part": "7",
    "section": "RESOURCE AND ACTION CONTEXT",
    "label": "ResourceType",
-   "disposition": "조건부",
-   "target": "REQUEST.Target(범주)",
+   "disposition": "conditional",
+   "target": "REQUEST.Target (category)",
    "places": [
     "REQUEST.Target"
    ],
@@ -3688,7 +3688,7 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "ElevationWindowSummary",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "DECISION FACTS.TemporaryElevation",
    "places": [
     "DECISION_FACTS.TemporaryElevation"
@@ -3699,7 +3699,7 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "ExpectedResourceFamilies",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -3710,7 +3710,7 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "ForbiddenActionFamilies",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -3721,7 +3721,7 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "ForbiddenResourceFamilies",
-   "disposition": "수정",
+   "disposition": "revised",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -3732,8 +3732,8 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "NormalApprovalPatterns",
-   "disposition": "수정",
-   "target": "DECISION FACTS.RoleScope(평소 승인 형태)",
+   "disposition": "revised",
+   "target": "DECISION FACTS.RoleScope (usual approval form)",
    "places": [
     "DECISION_FACTS.RoleScope"
    ],
@@ -3743,7 +3743,7 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "NormalEscalationPatterns",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
@@ -3754,7 +3754,7 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "TemporaryElevation",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.TemporaryElevation",
    "places": [
     "DECISION_FACTS.TemporaryElevation"
@@ -3765,8 +3765,8 @@
    "part": "7",
    "section": "ROLE AND WORK SCOPE CONTEXT",
    "label": "TemporaryElevationReason",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.TemporaryElevation(사유), UNTRUSTED TEXT(호스트 글)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.TemporaryElevation (reason), UNTRUSTED TEXT (host text)",
    "places": [
     "DECISION_FACTS.TemporaryElevation"
    ],
@@ -3776,7 +3776,7 @@
    "part": "8",
    "section": "ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "MitreTactics",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -3787,7 +3787,7 @@
    "part": "8",
    "section": "ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "ObservationWindow",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -3798,8 +3798,8 @@
    "part": "8",
    "section": "ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "RelevantFacts",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.ThreatMatch(일치 사실)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.ThreatMatch (matched facts)",
    "places": [
     "DECISION_FACTS.ThreatMatch"
    ],
@@ -3809,18 +3809,18 @@
    "part": "8",
    "section": "ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "SignalSummary",
-   "disposition": "이동",
-   "target": "UNTRUSTED TEXT(외부 지식)",
+   "disposition": "moved",
+   "target": "UNTRUSTED TEXT (external knowledge)",
    "places": [
     "BLOCK_LINES:UNTRUSTED_TEXT"
    ],
-   "resolvedBy": "block-level target UNTRUSTED TEXT(외부 지식)"
+   "resolvedBy": "block-level target UNTRUSTED TEXT (external knowledge)"
   },
   {
    "part": "8",
    "section": "ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "TargetSurfaces",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -3831,8 +3831,8 @@
    "part": "8",
    "section": "ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "ThreatCampaignMatchCount",
-   "disposition": "통합",
-   "target": "DECISION FACTS.ThreatMatch(개수)",
+   "disposition": "merged",
+   "target": "DECISION FACTS.ThreatMatch (count)",
    "places": [
     "DECISION_FACTS.ThreatMatch"
    ],
@@ -3842,29 +3842,29 @@
    "part": "8",
    "section": "BASELINE",
    "label": "Baseline evidence constraints",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "8",
    "section": "BASELINE",
    "label": "Baseline gap impact",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "SYSTEM_TEXT"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "8",
    "section": "BASELINE",
    "label": "Baseline gap status",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "USER BASELINE.BaselineStatus",
    "places": [
     "USER_BASELINE.BaselineStatus"
@@ -3875,8 +3875,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Cohort",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3886,8 +3886,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Cohort tenants",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3897,19 +3897,19 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Runtime weight",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
-   "resolvedBy": "dictionary 3.3"
+   "resolvedBy": "dictionary"
   },
   {
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Sampled user baselines",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3919,8 +3919,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Seed policy",
-   "disposition": "통합",
-   "target": "USER BASELINE.PeerReference(가중 상태)",
+   "disposition": "merged",
+   "target": "USER BASELINE.PeerReference (weight state)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3930,8 +3930,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Snapshot date",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3941,8 +3941,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Typical cohort days",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(요일 이름)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (weekday names)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3952,8 +3952,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Typical cohort hours",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3963,8 +3963,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Typical cohort operating systems",
-   "disposition": "조건부",
-   "target": "USER BASELINE.PeerReference(개인 기준선이 없을 때만)",
+   "disposition": "conditional",
+   "target": "USER BASELINE.PeerReference (only without a personal baseline)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3974,8 +3974,8 @@
    "part": "8",
    "section": "COHORT BASELINE SEED (SUPPORTING CONTEXT ONLY)",
    "label": "Use only for dimensions",
-   "disposition": "통합",
-   "target": "USER BASELINE.PeerReference(참고 차원)",
+   "disposition": "merged",
+   "target": "USER BASELINE.PeerReference (reference dimensions)",
    "places": [
     "USER_BASELINE.PeerReference"
    ],
@@ -3985,18 +3985,18 @@
    "part": "8",
    "section": "CURRENT REQUEST AND EVENT",
    "label": "PayloadSummary",
-   "disposition": "이동",
-   "target": "UNTRUSTED TEXT(본문 일부)",
+   "disposition": "moved",
+   "target": "UNTRUSTED TEXT (part of the body)",
    "places": [
     "BLOCK_LINES:UNTRUSTED_TEXT"
    ],
-   "resolvedBy": "block-level target UNTRUSTED TEXT(본문 일부)"
+   "resolvedBy": "block-level target UNTRUSTED TEXT (part of the body)"
   },
   {
    "part": "8",
    "section": "NETWORK",
    "label": "CurrentOS",
-   "disposition": "삭제(죽은 코드)",
+   "disposition": "removed (dead code)",
    "target": "-",
    "places": [
     "REQUEST.Network"
@@ -4007,7 +4007,7 @@
    "part": "8",
    "section": "NETWORK",
    "label": "CurrentUA",
-   "disposition": "삭제(죽은 코드)",
+   "disposition": "removed (dead code)",
    "target": "-",
    "places": [
     "REQUEST.Network"
@@ -4018,7 +4018,7 @@
    "part": "8",
    "section": "EVENT",
    "label": "EventId",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "REQUEST.Time"
@@ -4029,7 +4029,7 @@
    "part": "8",
    "section": "EVENT",
    "label": "FailureCount",
-   "disposition": "통합",
+   "disposition": "merged",
    "target": "SESSION.FailedLogins",
    "places": [
     "SESSION.FailedLogins"
@@ -4040,7 +4040,7 @@
    "part": "8",
    "section": "EVENT",
    "label": "Timestamp",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "REQUEST.Time",
    "places": [
     "REQUEST.Time"
@@ -4051,7 +4051,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "ApplicableContexts",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4062,7 +4062,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "ConfidenceBand",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4073,7 +4073,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "EvidenceSummary",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4084,7 +4084,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "Lift",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4095,7 +4095,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "PolicySummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4106,7 +4106,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "PromotedDetectionStrategyCount",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4117,7 +4117,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "RecommendedSignals",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4128,8 +4128,8 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "RequiredSignals",
-   "disposition": "수정",
-   "target": "DECISION FACTS.ThreatMatch(요구 신호와 일치 여부)",
+   "disposition": "revised",
+   "target": "DECISION FACTS.ThreatMatch (whether the required signals match)",
    "places": [
     "DECISION_FACTS.ThreatMatch"
    ],
@@ -4139,7 +4139,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES",
    "label": "StrategyFamily",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4150,7 +4150,7 @@
    "part": "8",
    "section": "PROMOTED DETECTION STRATEGIES, THREAT KNOWLEDGE PACK, ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "SupportingContextOnly",
-   "disposition": "삭제(블록 이름으로)",
+   "disposition": "removed (carried by the block name)",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4161,7 +4161,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "Browser Transition",
-   "disposition": "대체(세션 서술 수집기가 생산)",
+   "disposition": "replaced (produced by the session narrative collector)",
    "target": "DECISION FACTS.SessionDeviceChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange"
@@ -4172,7 +4172,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "Current Browser",
-   "disposition": "대체(세션 서술 수집기가 생산)",
+   "disposition": "replaced (produced by the session narrative collector)",
    "target": "DECISION FACTS.SessionDeviceChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange"
@@ -4183,7 +4183,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "Current OS",
-   "disposition": "대체(세션 서술 수집기가 생산)",
+   "disposition": "replaced (produced by the session narrative collector)",
    "target": "DECISION FACTS.SessionDeviceChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange"
@@ -4194,7 +4194,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "OBSERVATION",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.SessionDeviceChange",
@@ -4206,7 +4206,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "OS Transition",
-   "disposition": "대체(세션 서술 수집기가 생산)",
+   "disposition": "replaced (produced by the session narrative collector)",
    "target": "DECISION FACTS.SessionDeviceChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange"
@@ -4217,7 +4217,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "Previous Browser",
-   "disposition": "대체(세션 서술 수집기가 생산)",
+   "disposition": "replaced (produced by the session narrative collector)",
    "target": "DECISION FACTS.SessionDeviceChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange"
@@ -4228,7 +4228,7 @@
    "part": "8",
    "section": "SESSION DEVICE CHANGE",
    "label": "Previous OS",
-   "disposition": "대체(세션 서술 수집기가 생산)",
+   "disposition": "replaced (produced by the session narrative collector)",
    "target": "DECISION FACTS.SessionDeviceChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange"
@@ -4239,7 +4239,7 @@
    "part": "8",
    "section": "SESSION TIMELINE",
    "label": "BaselineRequestsPerMinute",
-   "disposition": "대체",
+   "disposition": "replaced",
    "target": "USER BASELINE.UsualRequestRate",
    "places": [
     "USER_BASELINE.UsualRequestRate"
@@ -4250,7 +4250,7 @@
    "part": "8",
    "section": "SESSION TIMELINE",
    "label": "ContextBindingHashMismatch",
-   "disposition": "대체(세션 서술 수집기가 같은 세션의 첫 IP·기기와 비교해 바뀐 성분을 사실로 생산하고, 위협 신호 대조와 응답 검사기도 같은 사실을 읽는다)",
+   "disposition": "replaced (the session narrative collector compares the request with the first IP and device of the same session and produces the changed parts as facts; the threat signal match and the response checker read the same facts)",
    "target": "DECISION FACTS.SessionDeviceChange·SessionNetworkChange",
    "places": [
     "DECISION_FACTS.SessionDeviceChange",
@@ -4262,8 +4262,8 @@
    "part": "8",
    "section": "SESSION TIMELINE",
    "label": "SessionRateVsBaseline",
-   "disposition": "대체",
-   "target": "DECISION FACTS.RepeatInSession(같은 단위 비교)",
+   "disposition": "replaced",
+   "target": "DECISION FACTS.RepeatInSession (compared in the same unit)",
    "places": [
     "DECISION_FACTS.RepeatInSession"
    ],
@@ -4273,7 +4273,7 @@
    "part": "8",
    "section": "SUPPORTING LEARNING CONTEXT",
    "label": "SupportingComparableExample1",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "PAST RECORDS.SupportingCases",
    "places": [
     "PAST_RECORDS.SupportingCases"
@@ -4284,19 +4284,19 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "CampaignSummary",
-   "disposition": "이동",
-   "target": "UNTRUSTED TEXT(외부 지식)",
+   "disposition": "moved",
+   "target": "UNTRUSTED TEXT (external knowledge)",
    "places": [
     "BLOCK_LINES:UNTRUSTED_TEXT"
    ],
-   "resolvedBy": "block-level target UNTRUSTED TEXT(외부 지식)"
+   "resolvedBy": "block-level target UNTRUSTED TEXT (external knowledge)"
   },
   {
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "ComparableEvidence",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.ThreatMatch(일치 사실)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.ThreatMatch (matched facts)",
    "places": [
     "DECISION_FACTS.ThreatMatch"
    ],
@@ -4306,8 +4306,8 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "FalsePositiveCaution",
-   "disposition": "조건부",
-   "target": "DECISION FACTS.ThreatMatch(오탐 주의)",
+   "disposition": "conditional",
+   "target": "DECISION FACTS.ThreatMatch (false positive caution)",
    "places": [
     "DECISION_FACTS.ThreatMatch"
    ],
@@ -4317,7 +4317,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "LearningSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4328,7 +4328,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK, ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "Observations",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4339,7 +4339,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "OutcomeSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4350,7 +4350,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "PromotionSummary",
-   "disposition": "삭제",
+   "disposition": "removed",
    "target": "-",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4361,7 +4361,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK, ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "Region",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4372,7 +4372,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK, ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "Tenants",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4383,7 +4383,7 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK, ACTIVE THREAT CAMPAIGN MATCHES",
    "label": "ThreatClass",
-   "disposition": "조건부",
+   "disposition": "conditional",
    "target": "DECISION FACTS.ThreatMatch",
    "places": [
     "DECISION_FACTS.ThreatMatch"
@@ -4394,8 +4394,8 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "ThreatKnowledgeMatchCount",
-   "disposition": "통합",
-   "target": "DECISION FACTS.ThreatMatch(개수)",
+   "disposition": "merged",
+   "target": "DECISION FACTS.ThreatMatch (count)",
    "places": [
     "DECISION_FACTS.ThreatMatch"
    ],
@@ -4405,19 +4405,19 @@
    "part": "8",
    "section": "THREAT KNOWLEDGE PACK",
    "label": "XaiSummary",
-   "disposition": "이동",
-   "target": "UNTRUSTED TEXT(외부 지식)",
+   "disposition": "moved",
+   "target": "UNTRUSTED TEXT (external knowledge)",
    "places": [
     "BLOCK_LINES:UNTRUSTED_TEXT"
    ],
-   "resolvedBy": "block-level target UNTRUSTED TEXT(외부 지식)"
+   "resolvedBy": "block-level target UNTRUSTED TEXT (external knowledge)"
   },
   {
    "part": "8",
    "section": "USER PROFILE",
    "label": "UserRoles",
-   "disposition": "통합",
-   "target": "REQUEST.Roles, DECISION FACTS.DataConflicts(다를 때)",
+   "disposition": "merged",
+   "target": "REQUEST.Roles, DECISION FACTS.DataConflicts (when they differ)",
    "places": [
     "REQUEST.Roles",
     "DECISION_FACTS.DataConflicts"

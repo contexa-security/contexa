@@ -20,9 +20,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Q-10: a protected method that ran with no user leaves a row a reader can find, and a job that runs every second does not
+ * A protected method that ran with no user leaves a row a reader can find, and a job that runs every second does not
  * write a row every second into a table it does not own.
  */
 class ProtectableLlmSuppressionWriterWithoutUserTest {
@@ -46,6 +47,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("The row says which method ran and that it had no user")
     void theRowSaysWhichMethodRanAndThatItHadNoUser() {
         writer.recordRanWithoutUser(invocation, "ENFORCE");
 
@@ -57,6 +59,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("Calls close together share one row")
     void callsCloseTogetherShareOneRow() {
         writer.recordRanWithoutUser(invocation, "ENFORCE");
         writer.recordRanWithoutUser(invocation, "ENFORCE");
@@ -66,6 +69,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("The next row counts the calls since the last one")
     void theNextRowCountsTheCallsSinceTheLastOne() {
         writer.recordRanWithoutUser(invocation, "ENFORCE");
         writer.recordRanWithoutUser(invocation, "ENFORCE");
@@ -80,6 +84,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("Without a database nothing is written and nothing fails")
     void withoutADatabaseNothingIsWrittenAndNothingFails() {
         ProtectableLlmSuppressionWriter noDatabase =
                 new ProtectableLlmSuppressionWriter(() -> null, new ObjectMapper(), null, now::get);

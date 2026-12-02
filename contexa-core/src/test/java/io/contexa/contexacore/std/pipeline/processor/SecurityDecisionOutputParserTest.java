@@ -18,6 +18,7 @@ package io.contexa.contexacore.std.pipeline.processor;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -31,8 +32,9 @@ class SecurityDecisionOutputParserTest {
 
     private final SecurityDecisionOutputParser parser = new SecurityDecisionOutputParser();
 
-    /** W4-2: the output contract v3 response: action, reason codes with fact IDs, reason, nullable audit fields. */
+    /** The output contract v3 response: action, reason codes with fact IDs, reason, nullable audit fields. */
     @Test
+    @DisplayName("Parse should read the output contract v3 response")
     void parseShouldReadTheOutputContractV3Response() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-v3");
 
@@ -55,8 +57,9 @@ class SecurityDecisionOutputParserTest {
         assertThat(context.getMetadata("securityDecisionParseFailureCategory", String.class)).isEqualTo("NONE");
     }
 
-    /** W4-2: a v19 response has no reason codes. */
+    /** A v19 response has no reason codes. */
     @Test
+    @DisplayName("Parse should leave the reason codes of a v19 response empty")
     void parseShouldLeaveTheReasonCodesOfAV19ResponseEmpty() {
         SecurityDecisionResponseLite result = parser.parse(
                 "{\"action\":\"ALLOW\",\"reasoning\":\"Known session context supports the read request.\"}",
@@ -67,6 +70,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should use valid JSON values")
     void parseShouldUseValidJsonValues() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-valid");
 
@@ -91,6 +95,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should preserve blank optional scores and metadata")
     void parseShouldPreserveBlankOptionalScoresAndMetadata() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-score-string");
 
@@ -113,6 +118,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should recover core fields from truncated JSON")
     void parseShouldRecoverCoreFieldsFromTruncatedJson() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-truncated");
 
@@ -133,6 +139,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should fail closed when action is missing")
     void parseShouldFailClosedWhenActionIsMissing() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-missing-action");
 
@@ -156,6 +163,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should distinguish invalid action from missing action")
     void parseShouldDistinguishInvalidActionFromMissingAction() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-invalid-action");
 
@@ -176,6 +184,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should normalize one decorated canonical action")
     void parseShouldNormalizeOneDecoratedCanonicalAction() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-decorated-action");
 
@@ -195,6 +204,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should fail closed for ambiguous decorated actions")
     void parseShouldFailClosedForAmbiguousDecoratedActions() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-ambiguous-action");
 
@@ -212,6 +222,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Parse should fail closed for negated decorated actions")
     @ValueSource(strings = {"NOT ALLOW", "DO_NOT_ALLOW", "don't allow", "DON\u2019T ALLOW", "Never allow", "NO ALLOW", "do not block"})
     void parseShouldFailClosedForNegatedDecoratedActions(String negatedAction) {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-negated-action");
@@ -229,6 +240,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Parse should keep normalizing plain decorated actions")
     @CsvSource(delimiter = '|', value = {"ALLOW.|ALLOW", "Action: BLOCK|BLOCK", "**ESCALATE**|ESCALATE"})
     void parseShouldKeepNormalizingPlainDecoratedActions(String decoratedAction, String expectedAction) {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-plain-decorated-action");
@@ -243,6 +255,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should fail closed for empty response")
     void parseShouldFailClosedForEmptyResponse() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-empty");
 
@@ -261,6 +274,7 @@ class SecurityDecisionOutputParserTest {
     }
 
     @Test
+    @DisplayName("Parse should preserve model unavailable failure for empty raw result")
     void parseShouldPreserveModelUnavailableFailureForEmptyRawResult() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-model-unavailable");
         context.addMetadata("securityDecisionParseFailureCategory", "MODEL_UNAVAILABLE");
@@ -272,6 +286,7 @@ class SecurityDecisionOutputParserTest {
         assertThat(context.getMetadata("securityDecisionFallbackAction", String.class)).isEqualTo("CHALLENGE");
     }
     @Test
+    @DisplayName("Parse should preserve detailed official evidence refs")
     void parseShouldPreserveDetailedOfficialEvidenceRefs() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-detailed-refs");
 
@@ -296,8 +311,9 @@ class SecurityDecisionOutputParserTest {
         assertThat(context.getMetadata("securityDecisionEvidenceRefsPresent", Boolean.class)).isTrue();
     }
 
-    /** N-OUT-1 (G1-1): the empty answer of a contract violation left after the retry takes the fallback the step chose. */
+    /** The empty answer of a contract violation left after the retry takes the fallback the step chose. */
     @Test
+    @DisplayName("An empty answer after a contract violation takes the fallback the step chose")
     void anEmptyAnswerAfterAContractViolationTakesTheFallbackTheStepChose() {
         PipelineExecutionContext violation = new PipelineExecutionContext("parse-contract-fallback");
         violation.addMetadata(SecurityDecisionRawOutputContractInspector.CONTRACT_FALLBACK_ACTION, "ESCALATE");
@@ -311,8 +327,9 @@ class SecurityDecisionOutputParserTest {
         assertThat(challenged.getAction()).isEqualTo("CHALLENGE");
     }
 
-    /** N-OUT-1 (G1-2): the answer the decision was read from is kept as it came. */
+    /** The answer the decision was read from is kept as it came. */
     @Test
+    @DisplayName("The answer the decision was read from is kept")
     void theAnswerTheDecisionWasReadFromIsKept() {
         PipelineExecutionContext context = new PipelineExecutionContext("parse-raw-output");
         String raw = "{\"action\":\"ALLOW\",\"reason\":\"Approved transfer within the usual scope.\"}";

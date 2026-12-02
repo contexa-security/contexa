@@ -42,10 +42,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.4 and 6-3: the version a decision runs is fixed on its event when the decision starts (its name, what chose it,
+ * The version a decision runs is fixed on its event when the decision starts (its name, what chose it,
  * its content hash), and every later prompt of the decision runs it, the Layer2 prompt, the second pass, the correction
  * and a judgement again, while the label moves; the next decision runs where the label points. A name the store cannot
- * find runs the product version and is reported once (plan 3.8, 7).
+ * find runs the product version and is reported once.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class SecurityDecisionVersionPinTest {

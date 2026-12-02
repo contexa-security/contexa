@@ -26,7 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * docs/agent F-5 (RW-1): what the confirmation an agent's request used says (A5-2): who approved it and when, when and
+ * What the confirmation an agent's request used says: who approved it and when, when and
  * why it was asked, the authorization it was recorded as and when the request used it. The gate that lets the
  * confirmed request on keeps them on the request; the event publisher carries them into the request's decision context,
  * so the analysis of the request reads the person's confirmation as a fact. The times are the engine's own clock.

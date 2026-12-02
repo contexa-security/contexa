@@ -33,8 +33,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The decoder of a chain in the resource server mode, where Contexa's decoder is held (R-17 of
- * docs/agent/운영모드-정상화-구현계획.md): Spring Boot's authorization server configuration then makes a decoder of a key it
+ * The decoder of a chain in the resource server mode, where Contexa's decoder is held:
+ * Spring Boot's authorization server configuration then makes a decoder of a key it
  * generates at the start, which verifies the tokens of no issuer and is not the application's decoder.
  */
 class ResourceServerDecoderChoiceTest {
@@ -43,7 +43,7 @@ class ResourceServerDecoderChoiceTest {
             "org.springframework.boot.autoconfigure.security.oauth2.server.servlet.OAuth2AuthorizationServerJwtAutoConfiguration$JwtDecoderConfiguration";
 
     @Test
-    @DisplayName("리소스 서버 모드에서 Spring Boot가 생성 키로 만든 해독기는 앱의 해독기로 보지 않고 Contexa 해독기를 쓴다")
+    @DisplayName("In resource server mode, a decoder Spring Boot built from a generated key is not taken as the application's decoder, and Contexa's decoder is used")
     void springBootsDecoderOfAGeneratedKeyIsNotTakenForTheApplications() throws Exception {
         JwtDecoder contexas = mock(JwtDecoder.class);
         try (GenericApplicationContext context = context(contexas, true, mock(JwtDecoder.class))) {
@@ -56,7 +56,7 @@ class ResourceServerDecoderChoiceTest {
     }
 
     @Test
-    @DisplayName("리소스 서버 모드에서 앱이 둔 해독기 하나는 그대로 앱의 해독기로 쓴다")
+    @DisplayName("In resource server mode, the single decoder the application has set is used as the application's decoder")
     void theApplicationsOnlyDecoderStillServes() throws Exception {
         JwtDecoder applications = mock(JwtDecoder.class);
         try (GenericApplicationContext context = context(mock(JwtDecoder.class), false, applications)) {

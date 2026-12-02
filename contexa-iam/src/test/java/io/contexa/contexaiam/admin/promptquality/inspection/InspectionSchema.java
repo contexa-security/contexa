@@ -42,7 +42,7 @@ final class InspectionSchema {
     }
 
     /**
-     * R4-S3: the sealed package table with its JSONB shadows, the safe JSON function, the shadows' backfill, indexes
+     * The sealed package table with its JSONB shadows, the safe JSON function, the shadows' backfill, indexes
      * and sync trigger, in schema order.
      */
     static List<String> sealedShadowStatements() {
@@ -60,7 +60,7 @@ final class InspectionSchema {
         return wanted;
     }
 
-    /** Q-21: the sealed package table as {@link #sealedShadowStatements()} gives it, with the columns that link it. */
+    /** The sealed package table as {@link #sealedShadowStatements()} gives it, with the columns that link it. */
     static List<String> sealedLinkedStatements() {
         List<String> wanted = new ArrayList<>(sealedShadowStatements());
         for (String statement : split(read())) {

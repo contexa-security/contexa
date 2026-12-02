@@ -87,15 +87,15 @@ public class AccessCenterService {
     private final UserRolePermissionRepository userRolePermissionRepository;
     private final GroupRolePermissionRepository groupRolePermissionRepository;
     private final LastAdministratorGuard lastAdministratorGuard;
-    /** K75: a role assignment of the access center is audited; without the facade nothing is recorded. */
+    /** A role assignment of the access center is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** The actions of the access center's role assignments (K75). */
+    /** The actions of the access center's role assignments. */
     static final String USER_GROUPS_ASSIGNED = "USER_GROUPS_ASSIGNED";
     static final String USER_ROLES_ASSIGNED = "USER_ROLES_ASSIGNED";
     static final String GROUP_ROLES_ASSIGNED = "GROUP_ROLES_ASSIGNED";
 
-    /** K75: records the role assignments of the access center. */
+    /** Records the role assignments of the access center. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }

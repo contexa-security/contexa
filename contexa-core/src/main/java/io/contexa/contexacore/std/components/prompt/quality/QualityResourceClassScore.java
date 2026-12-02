@@ -20,7 +20,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The metrics of a measurement over the cases of one resource class (quality P46). A class no case has is shown all
+ * The metrics of a measurement over the cases of one resource class. A class no case has is shown all
  * the same, without a score: an average over every class would hide a version that is worse on a sensitive resource
  * alone, and a class with nothing to measure says so rather than taking another class's numbers.
  *

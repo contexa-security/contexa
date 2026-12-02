@@ -44,11 +44,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
- * Hands security events to Kafka from a thread of its own (PR-79). A producer waits up to its limit for a topic it
+ * Hands security events to Kafka from a thread of its own. A producer waits up to its limit for a topic it
  * cannot find or a broker it cannot reach, and a publication is made on the thread of the request it is for, so that
  * wait and a send's failure stay here: the request goes on at once. Events leave one by one in the order they came.
  * <p>
- * Q-26: an event Kafka did not take, or that waited past a send's own limit, is counted, reported and analysed on this
+ * An event Kafka did not take, or that waited past a send's own limit, is counted, reported and analysed on this
  * node, as standalone analyses it, so a topic that cannot be used costs no decision. Every event leaves with an id of
  * its own: one that reached the broker although its send failed, or that comes back from the dead letters, is the same
  * event to the agent's processing claim and to the decision on record, on any node, and is not analysed twice. Only
@@ -93,17 +93,17 @@ public class KafkaSecurityEventPublisher implements SecurityEventPublisher, Disp
         this.clock = clock;
     }
 
-    /** Q-26: where an event Kafka did not take is analysed. */
+    /** Where an event Kafka did not take is analysed. */
     public void setLocalAnalysis(Consumer<ZeroTrustSpringEvent> localAnalysis) {
         this.localAnalysis = localAnalysis;
     }
 
-    /** Console design 7.5: counts the protected calls whose event never left the node; null counts none. */
+    /** Counts the protected calls whose event never left the node; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }
 
-    /** The event with an id of its own, which it keeps however it reaches the analysis (Q-26). */
+    /** The event with an id of its own, which it keeps however it reaches the analysis. */
     static ZeroTrustSpringEvent withEventId(ZeroTrustSpringEvent event) {
         Object eventId = event.getPayload().get(EVENT_ID);
         if (eventId != null && !eventId.toString().isBlank()) {
@@ -194,7 +194,7 @@ public class KafkaSecurityEventPublisher implements SecurityEventPublisher, Disp
         }
     }
 
-    /** Q-26: the event goes to this node's analysis; a failure there stops neither the dead letter nor the next event. */
+    /** The event goes to this node's analysis; a failure there stops neither the dead letter nor the next event. */
     private void analyseHere(ZeroTrustSpringEvent event) {
         Consumer<ZeroTrustSpringEvent> analysis = localAnalysis;
         if (analysis == null) {

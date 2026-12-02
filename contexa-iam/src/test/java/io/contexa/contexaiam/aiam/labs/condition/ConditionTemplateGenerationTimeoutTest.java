@@ -44,7 +44,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * K123: a condition template generation whose model call runs past its limit answers with the pipeline's fallback of
+ * A condition template generation whose model call runs past its limit answers with the pipeline's fallback of
  * its answer (no template, the error set) instead of failing to make one; the generation keeps its own fallback
  * templates and ends without an exception.
  */
@@ -54,7 +54,7 @@ class ConditionTemplateGenerationTimeoutTest {
             new PipelineOrchestrator(List.of(new TimedOut())));
 
     @Test
-    @DisplayName("K123: the lab answers a timed out call with the pipeline's fallback, not its own failure")
+    @DisplayName("The lab answers a timed out call with the pipeline's fallback, not its own failure")
     void theLabAnswersATimedOutCallWithThePipelinesFallback() {
         ConditionTemplateGenerationResponse answer = lab.processAsync(
                 new ConditionTemplateGenerationRequest(ConditionTemplateContext.forUniversalTemplate())).block();
@@ -67,7 +67,7 @@ class ConditionTemplateGenerationTimeoutTest {
     }
 
     @Test
-    @DisplayName("K123: a generation whose every model call timed out keeps its fallback templates, no exception")
+    @DisplayName("A generation whose every model call timed out keeps its fallback templates, no exception")
     void aGenerationOfTimedOutCallsKeepsItsFallbackTemplates() {
         ConditionTemplateRepository templates = mock(ConditionTemplateRepository.class);
         ManagedResourceRepository resources = mock(ManagedResourceRepository.class);

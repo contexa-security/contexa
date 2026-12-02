@@ -76,7 +76,7 @@ public class SecurityPlaneProperties {
         private int analysisStripes = 64;
         /**
          * How long past the analysis budget of a request (every attempt of {@code eventTimeoutMs}) the late writes of a
-         * deleted account are still told apart from those of a later account of the same name (Q-15).
+         * deleted account are still told apart from those of a later account of the same name.
          */
         private long deletedAccountFenceMarginMs = 60000L;
     }
@@ -203,7 +203,7 @@ public class SecurityPlaneProperties {
         private String timeZone;
 
         /**
-         * BR-C14: how many work profile and role scope observations each scope keeps, the oldest leaving first; the
+         * How many work profile and role scope observations each scope keeps, the oldest leaving first; the
          * usual behaviour is read from up to this many, so a larger number reads more on each decision.
          */
         private int observationCapacity = SecurityContextDataStore.DEFAULT_OBSERVATION_CAPACITY;

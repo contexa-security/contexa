@@ -39,7 +39,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-7: Contexa's ALLOW never widens what a token grants; an agent's token keeps exactly its authorities, and the other
+ * Contexa's ALLOW never widens what a token grants; an agent's token keeps exactly its authorities, and the other
  * actions only take authorities away or mark the request.
  */
 class ZeroTrustAllowKeepsTokenAuthoritiesTest {

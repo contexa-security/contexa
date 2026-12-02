@@ -33,7 +33,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.6: in the decision detail of the Zero Trust console (a decision of the review queue included), an
+ * In the decision detail of the Zero Trust console (a decision of the review queue included), an
  * administrator evaluates a decision and makes it a labelled case with the right answer in one step, both or neither.
  * A decision is made a case only from its seal: one that is not sealed is refused as such, its evaluation then kept
  * through the evaluation alone. A case of a decision the second analysis decided is marked and counted apart. The call

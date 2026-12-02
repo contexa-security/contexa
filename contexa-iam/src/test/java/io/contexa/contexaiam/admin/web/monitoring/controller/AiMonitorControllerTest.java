@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Console plan 5-2: the AI monitor's addresses after its code was replaced by the Zero Trust console. */
+/** The AI monitor's addresses after its code was replaced by the Zero Trust console. */
 class AiMonitorControllerTest {
 
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AiMonitorController()).build();
@@ -39,7 +39,7 @@ class AiMonitorControllerTest {
 
     /**
      * The AI monitor's JSON and CSV are gone with it (the console serves its numbers and CSVs), and so is the reset that
-     * deleted every decision row (console design 11.4: the retention cleans them).
+     * deleted every decision row (the retention cleans them).
      */
     @Test
     void theAiMonitorsApisHaveNoMapping() throws Exception {

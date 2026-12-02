@@ -19,7 +19,7 @@ import java.util.Comparator;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Q-23 (PR-81): a piece of analysis work and its place in line. When the engine is behind, a session the model has not
+ * A piece of analysis work and its place in line. When the engine is behind, a session the model has not
  * decided yet goes before the sessions it has decided: filling the line with requests of others keeps no one away from
  * a first decision. Each kind keeps the order it came in, so no first decision is passed by a later one.
  */

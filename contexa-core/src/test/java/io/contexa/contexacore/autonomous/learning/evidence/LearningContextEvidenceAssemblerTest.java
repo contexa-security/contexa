@@ -97,7 +97,7 @@ class LearningContextEvidenceAssemblerTest {
     }
 
     @Test
-    @DisplayName("a device is new when its browser or operating system is outside the observed ones (W1-10)")
+    @DisplayName("a device is new when its browser or operating system is outside the observed ones")
     void deviceOutsideObservedComparesWithTheObservedDevices() {
         assertThat(deviceEvidence("Chrome", "120", "Windows", List.of("Chrome/120"), List.of("Windows"))
                 .deviceOutsideObserved()).isFalse();
@@ -108,8 +108,9 @@ class LearningContextEvidenceAssemblerTest {
     }
 
     @Test
+    @DisplayName("The device is one dimension compared by its learned pairs")
     void theDeviceIsOneDimensionComparedByItsLearnedPairs() {
-        // W2-4: a new browser on a new system is one delta, not two.
+        // A new browser on a new system is one delta, not two.
         LearningContextEvidence bothNew = deviceEvidence("Safari", "18", "MAC", List.of("Chrome/120"), List.of("WINDOWS"));
         assertThat(bothNew.currentVsObservedDeltas())
                 .extracting(CurrentVsObservedDeltaSnapshot::key)
@@ -129,7 +130,7 @@ class LearningContextEvidenceAssemblerTest {
     }
 
     @Test
-    @DisplayName("the current path family is the one the context resolved, so another document is no new path (W2-2)")
+    @DisplayName("the current path family is the one the context resolved, so another document is no new path")
     void theCurrentPathFamilyIsTheOneTheContextResolved() {
         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis behaviorAnalysis =
                 new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis();
@@ -154,7 +155,7 @@ class LearningContextEvidenceAssemblerTest {
     }
 
     @Test
-    @DisplayName("the current class is the resource's class, never the role scope's category (W2-10)")
+    @DisplayName("the current class is the resource's class, never the role scope's category")
     void theCurrentClassIsNeverTheRoleScopesCategory() {
         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis behaviorAnalysis =
                 new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis();
@@ -187,7 +188,7 @@ class LearningContextEvidenceAssemblerTest {
     }
 
     @Test
-    @DisplayName("the observed hours are the usual-behaviour view's window and every observed list is sorted (W2-3)")
+    @DisplayName("the observed hours are the usual-behaviour view's window and every observed list is sorted")
     void theObservedHoursComeFromTheBaselineViewAndEveryListIsSorted() {
         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis behaviorAnalysis =
                 new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis();
@@ -213,16 +214,16 @@ class LearningContextEvidenceAssemblerTest {
 
         LearningContextEvidence evidence = assembler.assemble("alice", event, context, behaviorAnalysis, List.of());
 
-        // H-9: the baseline remembers 03:00 forever; the view's window says when the subject works now.
+        // The baseline remembers 03:00 forever; the view's window says when the subject works now.
         assertThat(evidence.observedPatterns().accessHours()).containsExactly("10", "14");
-        // E-1: the same facts read in the same order on every run.
-        // W2-4: learned prefixes read as their /24 bands.
+        // The same facts read in the same order on every run.
+        // Learned prefixes read as their /24 bands.
         assertThat(evidence.observedPatterns().networks()).containsExactly("10.20.1.0/24", "10.40.12.0/24");
         assertThat(evidence.observedPatterns().browsers()).containsExactly("Chrome/140", "Firefox/130");
         assertThat(evidence.baselineView().state()).isEqualTo(BaselineView.State.ESTABLISHED);
         assertThat(evidence.baselineView().learnedUpdates()).isEqualTo(25L);
-        // W5-9: the view's networks are its observations' own, not the long-term baseline's; these observations were
-        // stored before W5-9 and hold none.
+        // The view's networks are its observations' own, not the long-term baseline's; these observations were
+        // stored before observations kept their networks and hold none.
         assertThat(evidence.baselineView().usualNetworks()).isEmpty();
     }
 
@@ -333,7 +334,7 @@ class LearningContextEvidenceAssemblerTest {
     }
 
     @Test
-    @DisplayName("past records of equal similarity keep one order: the document ID breaks the tie (W3-3)")
+    @DisplayName("past records of equal similarity keep one order: the document ID breaks the tie")
     void pastRecordsOfEqualSimilarityAreOrderedByTheirDocumentId() {
         SecurityEvent event = SecurityEvent.builder().userId("alice").sourceIp("10.10.0.20").build();
         List<Document> documents = List.of(record("event-3"), record("event-1"), record("event-2"));

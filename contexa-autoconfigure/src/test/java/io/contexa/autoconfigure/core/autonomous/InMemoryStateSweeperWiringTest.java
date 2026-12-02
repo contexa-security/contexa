@@ -18,6 +18,7 @@ package io.contexa.autoconfigure.core.autonomous;
 import io.contexa.contexacore.autonomous.store.ExpiringStateStore;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.autonomous.store.InMemoryStateSweeper;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -33,13 +34,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the sweeper of the in-memory stores is declared whatever the infrastructure mode, runs every minute, and
- * reaches the standalone decision and context stores, which are the default ones, through their bean types. Z-16 (B-1,
- * B-2): the baselines, the asynchronous authentications, the locks and the rapid re-entry windows join it the same way.
+ * The sweeper of the in-memory stores is declared whatever the infrastructure mode, runs every minute, and
+ * reaches the standalone decision and context stores, which are the default ones, through their bean types.
+ * The baselines, the asynchronous authentications, the locks and the rapid re-entry windows join it the same way.
  */
 class InMemoryStateSweeperWiringTest {
 
     @Test
+    @DisplayName("The sweeper runs every minute over the standalone stores")
     void theSweeperRunsEveryMinuteOverTheStandaloneStores() {
         assertThat(beanMethod("inMemoryStateSweeper").getAnnotation(ConditionalOnProperty.class)).isNull();
         assertThat(InMemoryStateSweeper.DEFAULT_INTERVAL).isEqualTo(Duration.ofMinutes(1));
@@ -70,6 +72,7 @@ class InMemoryStateSweeperWiringTest {
     }
 
     @Test
+    @DisplayName("The sweeper also reaches the standalone baseline, asynchronous authentication, lock and re-entry stores")
     void theSweeperAlsoReachesTheStandaloneBaselineAsyncLockAndReentryStores() {
         DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
         beanFactory.registerBeanDefinition("configuration", new RootBeanDefinition(CoreAutonomousAutoConfiguration.class));

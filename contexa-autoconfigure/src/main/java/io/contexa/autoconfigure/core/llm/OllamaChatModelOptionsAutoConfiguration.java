@@ -35,9 +35,9 @@ import org.springframework.core.env.Environment;
 public class OllamaChatModelOptionsAutoConfiguration {
 
     static final String DISABLE_THINKING_PATTERNS = "contexa.llm.model-capabilities.ollama.disable-thinking-patterns";
-    /** K13: the largest context (num_ctx) an Ollama call asks for; without it 32,768 tokens. */
+    /** The largest context (num_ctx) an Ollama call asks for; without it 32,768 tokens. */
     static final String MAX_CONTEXT_LENGTH = "contexa.llm.model-capabilities.ollama.max-context-length";
-    /** K13: the context every Ollama call asks for unless its prompt needs more; without it 16,384 tokens. */
+    /** The context every Ollama call asks for unless its prompt needs more; without it 16,384 tokens. */
     static final String CONTEXT_LENGTH = "contexa.llm.model-capabilities.ollama.context-length";
 
     @Bean(name = "contexaOllamaModelCapabilitiesEnvironmentBridge")

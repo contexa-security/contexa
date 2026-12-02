@@ -26,7 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The company records in memory (docs/agent OC-2): lost on restart, for a deployment without Contexa's database. */
+/** The company records in memory: lost on restart, for a deployment without Contexa's database. */
 public class InMemoryCompanyRecordStore implements CompanyRecordStore {
 
     private final Map<String, StoredCompanyRecord> records = new LinkedHashMap<>();

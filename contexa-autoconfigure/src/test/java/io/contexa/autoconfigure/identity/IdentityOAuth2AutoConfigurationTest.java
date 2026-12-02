@@ -263,7 +263,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("An access token names the client it was issued to (RFC 9068), so a client's own token is told from a person's (A1-2)")
+    @DisplayName("An access token names the client it was issued to (RFC 9068), so a client's own token is told from a person's")
     void accessTokenNamesTheClientItWasIssuedTo() throws Exception {
         IdentityOAuth2AutoConfiguration configuration = configuration(new AuthContextProperties());
         JwtGenerator generator = new JwtGenerator(new NimbusJwtEncoder(configuration.jwkSource()));
@@ -367,7 +367,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-3: a suspended agent's client gets no token, for itself or for a person; another client does")
+    @DisplayName("A suspended agent's client gets no token, for itself or for a person; another client does")
     @SuppressWarnings("unchecked")
     void aSuspendedAgentsClientGetsNoToken() {
         AgentClientDirectory directory = new AgentClientDirectory() {
@@ -683,7 +683,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("docs/agent F-2: an agent gets no exchanged token for a person who revoked the delegation; an expired or absent one goes on")
+    @DisplayName("An agent gets no exchanged token for a person who revoked the delegation; an expired or absent one goes on")
     @SuppressWarnings("unchecked")
     void anExchangeForARevokedDelegationIsRefused() {
         AgentClientDirectory directory = (tenantId, clientId) -> "report-client".equals(clientId)
@@ -696,7 +696,7 @@ class IdentityOAuth2AutoConfigurationTest {
         OAuth2TokenCustomizer<JwtEncodingContext> customizer =
                 configuration(new AuthContextProperties()).tokenCustomizer(delegations, agents, none());
 
-        // No delegation recorded: the exchange goes on (OC-1).
+        // No delegation recorded: the exchange goes on.
         customizer.customize(exchangeContext("alice"));
 
         AgentDelegation revoked = registry.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
@@ -710,7 +710,7 @@ class IdentityOAuth2AutoConfigurationTest {
         // Another person's exchange is not touched.
         customizer.customize(exchangeContext("bob"));
 
-        // An expired delegation goes on; the agent's request then waits for the person (A5-2).
+        // An expired delegation goes on; the agent's request then waits for the person.
         InMemoryDelegationRegistry earlier = new InMemoryDelegationRegistry(Duration.ofDays(30),
                 Clock.fixed(Instant.now().minus(Duration.ofDays(2)), ZoneOffset.UTC));
         earlier.record(new AgentDelegationRequest(null, "carol", "report-agent", null, "REPORTING", "Weekly report",
@@ -723,7 +723,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("docs/agent G-9: in the report-only mode an exchange under a revoked delegation is logged and issued")
+    @DisplayName("In the report-only mode an exchange under a revoked delegation is logged and issued")
     @SuppressWarnings("unchecked")
     void inTheReportOnlyModeAnExchangeUnderARevokedDelegationGoesOn() {
         AgentClientDirectory directory = (tenantId, clientId) -> Optional.of("report-agent");
@@ -928,19 +928,19 @@ class IdentityOAuth2AutoConfigurationTest {
         return new IdentityOAuth2AutoConfiguration(mock(TransactionTemplate.class), properties);
     }
 
-    /** docs/agent OC-1: no delegation registry and no agent directory, so no delegation claim. */
+    /** No delegation registry and no agent directory, so no delegation claim. */
     @SuppressWarnings("unchecked")
     private static <T> ObjectProvider<T> none() {
         return mock(ObjectProvider.class);
     }
 
     /**
-     * P-8 with R-17 of docs/agent/운영모드-정상화-구현계획.md: an application's decoders, one or several, neither check what Contexa
+     * An application's decoders, one or several, neither check what Contexa
      * issues nor stop the start. Contexa's decoder is a decoder bean only in mode FULL beside no decoder of the application;
      * elsewhere it is held under its name, and Contexa's validator takes it by that name.
      */
     @Test
-    @DisplayName("Contexa 토큰은 이름으로 받은 Contexa 해독기로 확인하고, 해독기 타입 빈은 FULL에서 앱에 해독기가 없을 때만 낸다")
+    @DisplayName("A Contexa token is checked with Contexa's own decoder taken by name, and a decoder-typed bean is offered only in FULL when the application has no decoder")
     void whatContexaIssuesIsCheckedWithItsOwnDecoder() throws Exception {
         Method held = Arrays.stream(IdentityOAuth2AutoConfiguration.class.getDeclaredMethods())
                 .filter(method -> method.getName().equals("heldJwtDecoder")).findFirst().orElseThrow();

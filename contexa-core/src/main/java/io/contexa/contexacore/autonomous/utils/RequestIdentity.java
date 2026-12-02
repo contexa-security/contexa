@@ -33,9 +33,9 @@ import java.util.Objects;
  * ({@link ContexaIdentity#userId}: the identity the bridge resolved for the request, else the application's signed-in
  * user, else the user the bridge resolved for Contexa alone). The session is, in this order:
  * <ol>
- *   <li>an agent's or a client's own token request: the agent's session ({@link AgentSessionKey}, A1-11);</li>
+ *   <li>an agent's or a client's own token request: the agent's session ({@link AgentSessionKey});</li>
  *   <li>a person's token request: the login its token carries (claim sid, kept by a refreshed token);</li>
- *   <li>the sign-in the request's identity names (bridge v2, {@link ContexaIdentity#sessionKey}): for an application
+ *   <li>the sign-in the request's identity names ({@link ContexaIdentity#sessionKey}): for an application
  *       without sessions, the login its own token stands for;</li>
  *   <li>the HTTP session;</li>
  *   <li>the session id the request asked for.</li>

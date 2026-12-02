@@ -53,18 +53,18 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("세션 ID가 없으면 세션 서사는 수집되지 않아야 한다")
+    @DisplayName("Without a session ID no session narrative should be collected")
     void collect_withoutSessionId_returnsEmpty() {
         SecurityEvent event = SecurityEvent.builder()
                 .timestamp(LocalDateTime.of(2026, 3, 25, 9, 0).atZone(ZoneId.systemDefault()).toInstant())
                 .build();
 
-        // 세션이 없는 요청은 회차 비교의 기준점이 될 수 없으므로 서사를 만들면 안 된다.
+        // A request without a session cannot be the reference point for comparing rounds, so no narrative may be built.
         assertThat(collect(event)).isEmpty();
     }
 
     @Test
-    @DisplayName("같은 세션의 반복 요청에서는 이전 경로와 간격과 행동 순서가 정확히 연결되어야 한다")
+    @DisplayName("Repeated requests of one session should link the previous path, the interval and the action order exactly")
     void collect_repeatedSessionRequests_buildsNarrativeSnapshot() {
         collect(event(
                 "session-1",
@@ -83,7 +83,7 @@ class DefaultSessionNarrativeCollectorTest {
                         "EXPORT"))
                 .orElseThrow();
 
-        // 이전 경로/행동/간격은 후속 회차에서 "직전 행위가 무엇이었는가"를 판단하는 핵심 근거다.
+        // The previous path, action and interval are the key evidence a later round uses to judge "what came just before".
         assertThat(snapshot.getPreviousPath()).isEqualTo("/api/customer/list");
         assertThat(snapshot.getPreviousActionFamily()).isEqualTo("READ");
         assertThat(snapshot.getLastRequestIntervalMs()).isEqualTo(800L);
@@ -95,7 +95,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("짧은 시간에 보호 요청이 연속되면 burst 패턴으로 식별되어야 한다")
+    @DisplayName("Protected requests in quick succession should be identified as a burst pattern")
     void collect_threeRapidProtectableRequests_flagsBurstPattern() {
         collect(event(
                 "session-rapid",
@@ -121,13 +121,13 @@ class DefaultSessionNarrativeCollectorTest {
                         "EXPORT"))
                 .orElseThrow();
 
-        // burst 패턴은 계정탈취나 자동화 남용의 초기 신호가 될 수 있으므로 누락되면 안 된다.
+        // A burst pattern can be an early sign of account takeover or automated abuse, so it must not be missed.
         assertThat(snapshot.getSessionProtectableSequence()).hasSize(3);
         assertThat(snapshot.getBurstPattern()).isTrue();
     }
 
     @Test
-    @DisplayName("증거 조회와 같은 보조 경로는 프롬프트 세션 히스토리를 오염시키면 안 된다")
+    @DisplayName("Support paths such as evidence lookups should not pollute the prompt's session history")
     void collect_supportRoute_returnsEmpty() {
         SecurityEvent event = event(
                 "session-support",
@@ -137,12 +137,12 @@ class DefaultSessionNarrativeCollectorTest {
                 false,
                 "READ");
 
-        // support/evidence 경로가 세션 서사에 들어가면 userPrompt의 previousPath와 action sequence가 왜곡된다.
+        // A support/evidence path in the session narrative would distort the user prompt's previousPath and action sequence.
         assertThat(collect(event)).isEmpty();
     }
 
     @Test
-    @DisplayName("비보호 요청은 전체 행동 순서에는 남아도 protectable sequence에는 들어가면 안 된다")
+    @DisplayName("A request that is not protected stays in the action sequence but should not enter the protectable sequence")
     void collect_nonProtectableRequest_excludesProtectableSequence() {
         SessionNarrativeSnapshot snapshot = collect(event(
                         "session-plain",
@@ -153,7 +153,8 @@ class DefaultSessionNarrativeCollectorTest {
                         "READ"))
                 .orElseThrow();
 
-        // protectable sequence는 LLM이 민감 리소스 흐름만 비교할 때 쓰이므로 건강검진용 요청과 분리되어야 한다.
+        // The LLM compares only the flow of sensitive resources through the protectable sequence, so health-check
+        // requests must stay out of it.
         assertThat(snapshot.getSessionActionSequence()).containsExactly("READ");
         assertThat(snapshot.getSessionProtectableSequence()).isEmpty();
         assertThat(snapshot.getBurstPattern()).isFalse();
@@ -174,12 +175,12 @@ class DefaultSessionNarrativeCollectorTest {
 
         SessionNarrativeSnapshot snapshot = collect(grant).orElseThrow();
 
-        // P3 gate: the method's declaration travels under its own key and still marks the request protectable.
+        // The method's declaration travels under its own key and still marks the request protectable.
         assertThat(snapshot.getSessionProtectableSequence()).containsExactly("/api/admin/role-grants");
     }
 
     @Test
-    @DisplayName("회차 사이에 status나 evidence 요청이 끼어들어도 실제 보호 리소스 흐름은 유지되어야 한다")
+    @DisplayName("The real protected resource flow should hold when status or evidence requests come between rounds")
     void collect_noiseBetweenRounds_shouldNotRewritePreviousPathOrActionSequence() {
         collect(event(
                 "session-round",
@@ -207,8 +208,8 @@ class DefaultSessionNarrativeCollectorTest {
                         "READ"))
                 .orElseThrow();
 
-        // 브라우저 테스트 중간의 status/evidence 호출이 previousPath를 덮어쓰면
-        // 후속 회차 프롬프트가 "직전 보호 요청" 대신 UI 보조 요청을 비교 대상으로 삼게 된다.
+        // If status/evidence calls in the middle of a browser test overwrote previousPath, the next round's prompt
+        // would compare against a UI support request instead of "the previous protected request".
         assertThat(snapshot.getPreviousPath()).isEqualTo("/admin/api/security-test/sensitive/resource-001");
         assertThat(snapshot.getPreviousActionFamily()).isEqualTo("READ");
         assertThat(snapshot.getSessionProtectableSequence())
@@ -251,7 +252,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("the session's earlier decisions are counted and listed oldest first (W1-11)")
+    @DisplayName("the session's earlier decisions are counted and listed oldest first")
     void collect_countsTheSessionsEarlierDecisions() {
         Instant at = Instant.parse("2026-09-30T03:17:00Z");
         dataStore.addSessionDecision("session-decisions", new SessionDecisionRecord(at, "POST",
@@ -276,7 +277,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("the user's requests of the last hour are counted across the sessions the user holds (W5-10 D5)")
+    @DisplayName("the user's requests of the last hour are counted across the sessions the user holds")
     void collect_countsTheUsersRequestsOfTheLastHourAcrossTheirSessions() {
         Instant at = LocalDateTime.of(2026, 9, 30, 12, 20).atZone(ZoneId.systemDefault()).toInstant();
         dataStore.trackUserSession("alice", "session-a");
@@ -299,7 +300,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("the session's decisions are passed as records with their targets and item counts (W2-5)")
+    @DisplayName("the session's decisions are passed as records with their targets and item counts")
     void collect_passesTheSessionsDecisionsAsRecords() {
         Instant at = Instant.parse("2026-09-30T14:20:00Z");
         SessionDecisionRecord export = new SessionDecisionRecord(at, "POST", "/api/projects/GB-500/exports", null,
@@ -314,7 +315,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("every earlier decision is counted; the listed history is the most recent ten (W1-11)")
+    @DisplayName("every earlier decision is counted; the listed history is the most recent ten")
     void collect_countsEveryDecisionAndListsTheMostRecent() {
         Instant at = Instant.parse("2026-09-30T03:00:00Z");
         for (int minute = 0; minute < 12; minute++) {
@@ -335,7 +336,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("an event description is not an action: a request with no action source is UNKNOWN (W2-1)")
+    @DisplayName("an event description is not an action: a request with no action source is UNKNOWN")
     void collect_withoutAnActionSource_recordsUnknownNotTheDescription() {
         SecurityEvent event = SecurityEvent.builder()
                 .sessionId("session-description")
@@ -351,7 +352,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("families stored in the earlier vocabulary read as the family they name (W2-1)")
+    @DisplayName("families stored in the earlier vocabulary read as the family they name")
     void collect_readsStoredFamiliesInTheOneVocabulary() {
         dataStore.addSessionNarrativeActionFamily("session-old", "CREATE");
 
@@ -369,7 +370,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("a change of device and of network is stated against the client the session first came from (W2-14)")
+    @DisplayName("a change of device and of network is stated against the client the session first came from")
     void collect_statesTheChangesAgainstTheSessionsFirstClient() {
         SessionNarrativeSnapshot first = collect(clientEvent("session-client", 0, WINDOWS_CHROME, "10.40.12.7",
                 "CORPORATE")).orElseThrow();
@@ -388,7 +389,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("the first client is recorded once a decision is known; a browser update is no change of device (W2-14)")
+    @DisplayName("the first client is recorded once a decision is known; a browser update is no change of device")
     void collect_recordsTheFirstClientOnCommitAndSetsTheBrowserVersionAside() {
         SecurityEvent first = clientEvent("session-commit", 0, WINDOWS_CHROME, "10.40.12.7", null);
         collector.collect(first);
@@ -404,7 +405,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("a client that names no browser is a change from a browser; a request without one is not compared (W2-14)")
+    @DisplayName("a client that names no browser is a change from a browser; a request without one is not compared")
     void collect_aScriptClientIsAChangeAndAMissingUserAgentIsNotCompared() {
         collect(clientEvent("session-script", 0, WINDOWS_CHROME, "10.40.12.7", null));
 
@@ -419,7 +420,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("docs/agent A4-6: an agent session compares the agent's client; a person's line stays as it was")
+    @DisplayName("an agent session compares the agent's client; a person's line stays as it was")
     void collect_anAgentSessionStatesAChangeOfTheAgentsClientAndKeepsAPersonsLine() {
         SecurityEvent first = agentClientEvent("agent:sid:taken", 0, "report-agent/1.0", "10.60.1.43");
         collect(first);
@@ -448,7 +449,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("docs/agent A4-6: a line stored before an agent's client was kept is read as before")
+    @DisplayName("a line stored before an agent's client was kept is read as before")
     void collect_aLineStoredWithoutTheAgentsClientIsComparedAsBefore() {
         dataStore.setSessionFirstClientIfAbsent("agent:sid:older", "UA|||10.60.1.0/24|CORPORATE");
 
@@ -460,7 +461,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("the first client follows the session to the id it gets at a step-up (W2-14)")
+    @DisplayName("the first client follows the session to the id it gets at a step-up")
     void collect_comparesWithTheFirstClientAfterTheSessionIdChanges() {
         collect(clientEvent("session-before-step-up", 0, WINDOWS_CHROME, "10.40.12.7", null));
         dataStore.moveSessionRecords("session-before-step-up", "session-after-step-up");
@@ -472,7 +473,7 @@ class DefaultSessionNarrativeCollectorTest {
     }
 
     @Test
-    @DisplayName("requests of one session decided out of the order they were made are read in the order made (N-SES-1, G4-2)")
+    @DisplayName("requests of one session decided out of the order they were made are read in the order made")
     void requestsDecidedOutOfOrderAreReadInTheOrderTheyWereMade() {
         SecurityEvent first = event("session-order", LocalDateTime.of(2026, 3, 25, 9, 0, 0),
                 "/api/projects/A/documents", "GET", true, "READ");
@@ -544,7 +545,7 @@ class DefaultSessionNarrativeCollectorTest {
         return event;
     }
 
-    /** One request seen through to an enforced ALLOW, the way the pipeline records it (W2-7). */
+    /** One request seen through to an enforced ALLOW, the way the pipeline records it. */
     private Optional<SessionNarrativeSnapshot> collect(SecurityEvent event) {
         Optional<SessionNarrativeSnapshot> snapshot = collector.collect(event);
         collector.recorder().commit(event, "ALLOW", true);

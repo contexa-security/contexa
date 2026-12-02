@@ -35,7 +35,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** PR-69: the console signs its administrators in on a chain of its own, through a provider that is not Contexa's. */
+/** The console signs its administrators in on a chain of its own, through a provider that is not Contexa's. */
 class ConsoleAddressGateTest {
 
     private final LoginPolicyHandler handler = mock(LoginPolicyHandler.class);

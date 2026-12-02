@@ -29,11 +29,13 @@ import java.time.Instant;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
-/** docs/agent A5-8 (RFC 8935): a verified token is acknowledged with 202 and acted on; another gets 400 and its error. */
+/** RFC 8935: a verified token is acknowledged with 202 and acted on; another gets 400 and its error. */
 class RiskSignalReceiverControllerTest {
 
     @Test
+    @DisplayName("A verified token is acknowledged and acted on and another is refused")
     void aVerifiedTokenIsAcknowledgedAndActedOnAndAnotherIsRefused() {
         InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();
         actions.saveAction("alice", ZeroTrustAction.ALLOW, Map.of());

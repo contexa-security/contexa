@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The metadata the composer writes to: a guarded map of an attempt is kept, any other map that is not ordered is copied. */
 class PromptEvidenceComposerMetadataTest {
 
-    /** QF-55: the metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */
+    /** The metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */
     @Test
     void aGuardedMetadataIsKeptAndNotReplacedByAMapWithoutALock() {
         Map<String, Object> guarded = Collections.synchronizedMap(new LinkedHashMap<>());

@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Writes a version as a document (plan 3.6): an organization's changes, which can be read back and imported, or a
+ * Writes a version as a document: an organization's changes, which can be read back and imported, or a
  * rendered copy of a whole version, for reading only ({@code kind: rendered}). A text of several lines is written as a
  * literal block when the block gives it back exactly, else as a quoted text; what the reader reads back is what was
  * written.

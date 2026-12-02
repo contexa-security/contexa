@@ -43,7 +43,7 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality P46: the resource class of a case is the one the decision row of the same input gets. Each input is read
+ * The resource class of a case is the one the decision row of the same input gets. Each input is read
  * two ways: as the decision writer reads it (the canonical context restored as the replay restores it, the request's
  * facts as its metadata, the console columns of the decision row) and as the cases read it; the two classes are the
  * same for every case of the default set and for the inputs that take the other branches of the rule.

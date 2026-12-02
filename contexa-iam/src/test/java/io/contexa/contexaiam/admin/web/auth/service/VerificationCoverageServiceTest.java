@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-1: an operator sees who could not answer a CHALLENGE before a user meets it. */
+/** An operator sees who could not answer a CHALLENGE before a user meets it. */
 class VerificationCoverageServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);

@@ -56,7 +56,7 @@ public class IamAdminMetadataAutoConfiguration {
             ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         ResourceAdminService service = new ResourceAdminService(contexaResourceRegistryService,
                 managedResourceRepository, messageSource);
-        // K130: a change of the resources' management is audited
+        // A change of the resources' management is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }

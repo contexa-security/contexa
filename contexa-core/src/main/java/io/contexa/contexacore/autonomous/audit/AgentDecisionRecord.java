@@ -38,12 +38,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The decision record of a request as AG-8 (IETF AIMS audit fields) names it (docs/agent A5-5): who the request acted
+ * The decision record of a request, with the fields of the IETF AIMS audit record: who the request acted
  * as and for, the operation it asked for, the risk facts the decision cited, what was enforced and why, and the hash of
- * the request's context (AG-11l). Every decision gets the record; the agent and delegation fields are empty for a
+ * the request's context. Every decision gets the record; the agent and delegation fields are empty for a
  * person's request.
  *
- * @param subjectKind        the subject kind the publisher recorded (A1-3)
+ * @param subjectKind        the subject kind the publisher recorded
  * @param agentId            the agent of an agent's request
  * @param delegatorId        the person a delegated agent acted for
  * @param delegationId       the delegation the request ran under, when known
@@ -58,18 +58,18 @@ public record AgentDecisionRecord(@Nullable String subjectKind, @Nullable String
                                   @Nullable String riskState, @Nullable String enforcementAction,
                                   @Nullable String enforcementCause, String requestContextHash) {
 
-    /** The event metadata the enforcement writes what it did to the decision under (A5-5). */
+    /** The event metadata the enforcement writes what it did to the decision under. */
     public static final String ENFORCEMENT_OUTCOME = "enforcementOutcome";
     /** The enforcement applied the decision. */
     public static final String APPLIED = "APPLIED";
-    /** A stricter action in force stayed, so the decision was not written (W5-3). */
+    /** A stricter action in force stayed, so the decision was not written. */
     public static final String KEPT_STRICTER = "KEPT_STRICTER";
     /** The decision was observed inside a shadow boundary without runtime effect. */
     public static final String OBSERVED_ONLY = "OBSERVED_ONLY";
     /** The decision's processing ownership lapsed and the result was discarded. */
     public static final String DISCARDED = "DISCARDED";
 
-    /** The event metadata the steps that stopped an agent are written under (A5-3). */
+    /** The event metadata the steps that stopped an agent are written under. */
     public static final String CONTAINMENT = "agentContainment";
 
     /** The version of the request context the hashes are computed over. */
@@ -97,7 +97,7 @@ public record AgentDecisionRecord(@Nullable String subjectKind, @Nullable String
     }
 
     /**
-     * The SHA-256 (hex) of the request's context (AG-11l): its time, tenant, user, agent and delegation, the operation,
+     * The SHA-256 (hex) of the request's context: its time, tenant, user, agent and delegation, the operation,
      * the method, path and target, the requested size and the call's argument summary, in that order. A time-free
      * {@link #requestContentHash} lets a request sent again after a confirmation be matched to the one confirmed.
      */
@@ -167,7 +167,7 @@ public record AgentDecisionRecord(@Nullable String subjectKind, @Nullable String
             return null;
         }
         String enforced = APPLIED.equals(outcome) && decided != null ? decided : outcome;
-        // docs/agent A5-3: what stopped the agent after its BLOCK.
+        // What stopped the agent after its BLOCK.
         String containment = text(metadata.get(CONTAINMENT));
         return containment != null ? enforced + "; " + containment : enforced;
     }

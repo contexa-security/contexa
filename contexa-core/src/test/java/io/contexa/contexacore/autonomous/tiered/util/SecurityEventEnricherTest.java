@@ -76,7 +76,7 @@ class SecurityEventEnricherTest {
     @Test
     @DisplayName("extractOSFromUserAgent should return no system for a UA that names none")
     void shouldReturnNoSystemForUnrecognizedUA() {
-        // W2-4: a client that does not say its system is not known to run on a desktop; "Desktop" is no system.
+        // A client that does not say its system is not known to run on a desktop; "Desktop" is no system.
         String ua = "CustomAgent/1.0";
         assertThat(SecurityEventEnricher.extractOSFromUserAgent(ua)).isNull();
         assertThat(SecurityEventEnricher.extractOSFromUserAgent("CustomAgent/1.0 (Mobile)")).isNull();

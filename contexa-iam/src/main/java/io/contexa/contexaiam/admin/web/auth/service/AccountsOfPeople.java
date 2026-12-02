@@ -18,7 +18,7 @@ package io.contexa.contexaiam.admin.web.auth.service;
 import io.contexa.contexaiam.admin.web.agent.service.OAuth2AgentProvisioning;
 
 /**
- * The accounts of people the console counts and lists (plan step 9, N3 and N4; K92): the enabled accounts of Contexa's
+ * The accounts of people the console counts and lists: the enabled accounts of Contexa's
  * own that are no agent's, a bridge copy of an application's user and an agent's account left out, and what makes one
  * locked now or dormant. The dashboard counts by these conditions and the list of users filters by them, so a number of
  * the dashboard opens the very users it counts. Each condition reads the users table as {@code u}.

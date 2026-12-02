@@ -80,7 +80,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
     }
 
     /**
-     * Which requests this flow's chain takes (A1-10). {@link OAuth2RequestScope#TOKEN_REQUESTS} lets a session flow
+     * Which requests this flow's chain takes. {@link OAuth2RequestScope#TOKEN_REQUESTS} lets a session flow
      * ordered after this one serve every other request; the default takes every request the flow covers.
      */
     public OAuth2StateConfigurer requestScope(OAuth2RequestScope requestScope) {
@@ -282,7 +282,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
 
             if (!tokenExchangeEnabled(appContext)) {
                 // Off: Spring's token exchange grant is taken out, so every client's request is refused as an
-                // unsupported grant type (A1-12).
+                // unsupported grant type.
                 configurer.tokenEndpoint(endpoint -> endpoint
                         .accessTokenRequestConverters(converters ->
                                 converters.removeIf(OAuth2TokenExchangeAuthenticationConverter.class::isInstance))
@@ -323,7 +323,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
 
     /**
      * The generator the authenticated-user grant issues with: the application's own, or else the one the authorization
-     * server builds for this chain (Spring's default claims and Contexa's token customizer, CF-06), resolved on first
+     * server builds for this chain (Spring's default claims and Contexa's token customizer), resolved on first
      * use because the authorization server builds it after this configurer.
      */
     private static OAuth2TokenGenerator<?> chainTokenGenerator(HttpSecurity http, OAuth2TokenGenerator<?> applicationGenerator) {

@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.auth.dto;
 
 import io.contexa.contexaiam.admin.web.auth.dto.SystemSettingsDtos.RoleOption;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -25,10 +26,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-/** K28: the default role drop-down names the roles by their descriptions, not by their codes. */
+/** The default role drop-down names the roles by their descriptions, not by their codes. */
 class SystemSettingsRoleOptionsTest {
 
     @Test
+    @DisplayName("A role is shown by its description alone")
     void aRoleIsShownByItsDescriptionAlone() {
         assertThat(RoleOption.of("ROLE_USER", "일반 사용자 역할"))
                 .isEqualTo(new RoleOption("ROLE_USER", "일반 사용자 역할"));
@@ -37,6 +39,7 @@ class SystemSettingsRoleOptionsTest {
     }
 
     @Test
+    @DisplayName("Only roles that share a description name their role")
     void onlyRolesThatShareADescriptionNameTheirRole() {
         Map<String, String> roles = new LinkedHashMap<>();
         roles.put("ROLE_ADMIN", "시스템 전체 관리자 역할");
@@ -54,6 +57,7 @@ class SystemSettingsRoleOptionsTest {
     }
 
     @Test
+    @DisplayName("The seeded roles show no code")
     void theSeededRolesShowNoCode() {
         Map<String, String> roles = new LinkedHashMap<>();
         roles.put("ROLE_ADMIN", "시스템 전체 관리자 역할");

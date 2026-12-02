@@ -28,7 +28,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The application's own sign-in (mode SANDBOX, with either ownership; ownership design S-8, D-4). Contexa does not take part in it; it only
+ * The application's own sign-in (mode SANDBOX, with either ownership). Contexa does not take part in it; it only
  * listens to the event Spring Security publishes when a person signs in interactively (form login, OAuth2 login) and
  * sends the sign-in on, with what a protected call of the same request would carry: the bridge meets the person at the
  * sign-in, and the agent registry sees an agent that signs in. The model is not asked about a sign-in: the person has

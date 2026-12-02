@@ -41,12 +41,12 @@ import java.util.TreeSet;
 import java.util.function.BiFunction;
 
 /**
- * The past records of the v20 PAST RECORDS block (W3-3, dictionary 7): one line of twelve fields per record,
+ * The past records of the v20 PAST RECORDS block: one line of twelve fields per record,
  * {@code date day time / action / path template / target / items / class / network / device / login / decision /
  * same target / authorized as}. A v21 line also says, before the authorization, how the record was learned and which
- * arguments of its call came from a tool's output (BR-C6). A value the record does not hold is said to be not recorded. Records of the same facts
+ * arguments of its call came from a tool's output. A value the record does not hold is said to be not recorded. Records of the same facts
  * (every field but the time) are one line with their count and the latest time. A similarity is not a field: it
- * decides nothing (W3-18); a tie in the line order goes to the stored ID of the line's latest record. The audit
+ * decides nothing; a tie in the line order goes to the stored ID of the line's latest record. The audit
  * metadata and the document text stay in the sealed record, which keeps every document field.
  */
 final class PastRecordLines {
@@ -54,12 +54,12 @@ final class PastRecordLines {
     /** The time field of a line whose records hold no time. */
     static final String TIME_NOT_RECORDED = "time not recorded";
     /**
-     * docs/agent A3-5: the target field of a v21 line. The target is the path variables a requester wrote, so its value
+     * The target field of a v21 line. The target is the path variables a requester wrote, so its value
      * is an untrusted text; the line keeps the core's same-target comparison.
      */
     public static final String TARGET_APART = "target in UNTRUSTED TEXT";
     /**
-     * docs/agent A3-5: the target field of a v21 second pass line: that block has no untrusted text, so the requester's
+     * The target field of a v21 second pass line: that block has no untrusted text, so the requester's
      * value is not shown; the line keeps the same-target comparison.
      */
     public static final String TARGET_WITHHELD = "target not shown";
@@ -74,7 +74,7 @@ final class PastRecordLines {
 
     /**
      * The lines of the records; with the request's time on the event clock, each line's latest time also says how long
-     * before the request it was (W3-13).
+     * before the request it was.
      */
     static List<PromptListItem> items(List<Document> documents, PastRecordRelevance.Subject request,
                                       LocalDateTime requestTime) {
@@ -83,7 +83,7 @@ final class PastRecordLines {
 
     /**
      * The lines of the records; a v21 line writes the given marker ({@link #TARGET_APART}, {@link #TARGET_WITHHELD}) in
-     * place of the target and carries the target as the item's name (A3-5); a null marker writes the target.
+     * place of the target and carries the target as the item's name; a null marker writes the target.
      */
     static List<PromptListItem> items(List<Document> documents, PastRecordRelevance.Subject request,
                                       LocalDateTime requestTime, String targetMarker) {
@@ -117,7 +117,7 @@ final class PastRecordLines {
                 PastRecordRelevance.Subject record = PastRecordRelevance.Subject.ofRecord(metadata, document.getText());
                 String sameTarget = sameTargetOf.apply(document, record);
                 List<String> facts = facts(metadata, record, sameTarget, targetMarker);
-                // A v21 line of another target is another line, though its fields read the same (A3-5).
+                // A v21 line of another target is another line, though its fields read the same.
                 String key = String.join(PastRecordLineValues.SEPARATOR, facts)
                         + (targetsApart ? "\u0000" + record.target() : "");
                 groups.computeIfAbsent(key, ignored -> new Group(facts, sameTarget, targetsApart ? record.target() : null))
@@ -151,7 +151,7 @@ final class PastRecordLines {
         facts.add(login != null ? login + " login" : "login not recorded");
         facts.add(decision(firstText(text(metadata.get("autonomousAction")), text(metadata.get("action")))));
         facts.add(PastRecordLineValues.SAME_TARGET + sameTarget);
-        // BR-C6: a v21 line (the one that writes its target apart) also says how the record was learned and which
+        // A v21 line (the one that writes its target apart) also says how the record was learned and which
         // arguments of the call came from a tool's output; the v19 and v20 lines are the twelve fields.
         if (targetMarker != null) {
             facts.add(learned(metadata));
@@ -166,7 +166,7 @@ final class PastRecordLines {
 
     /**
      * {@code learned: by the model alone}: how the record came to be learned, in the fixed words of the source the record
-     * names (BR-C6, QF-14). A record that names none, or one this engine does not know, is {@code source not recorded}:
+     * names. A record that names none, or one this engine does not know, is {@code source not recorded}:
      * the line never holds a stored text and a source is never guessed.
      */
     private static String learned(Map<String, Object> metadata) {
@@ -182,7 +182,7 @@ final class PastRecordLines {
 
     /**
      * {@code args from tool output: iban, recipient}: the arguments of the call the record was stored for whose values
-     * first appeared in a tool's output (BR-C6, QF-13), by name, sorted, at most three; null when the record has none. The
+     * first appeared in a tool's output, by name, sorted, at most three; null when the record has none. The
      * record keeps the classification of the arguments only; a name is drawn as a plain token or quoted.
      */
     private static String argumentsFromToolOutput(Map<String, Object> metadata) {
@@ -296,7 +296,7 @@ final class PastRecordLines {
             String text = String.join(PastRecordLineValues.SEPARATOR, fields);
             long rank = latest != null ? latest.toEpochSecond(ZoneOffset.UTC) * 1000L : 0L;
             boolean same = PastRecordRelevance.YES.equals(sameTarget);
-            // A3-5: a v21 line carries its target apart, as the item's name.
+            // A v21 line carries its target apart, as the item's name.
             return target != null ? new PromptListItem(text, target, rank, same, id)
                     : PromptListItem.pastRecord(text, same, rank, id);
         }

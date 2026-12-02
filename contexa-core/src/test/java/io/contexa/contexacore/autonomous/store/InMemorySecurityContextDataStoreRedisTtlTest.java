@@ -23,7 +23,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the in-memory store forgets a per-session or per-user record when RedisSecurityContextDataStore lets the same
+ * The in-memory store forgets a per-session or per-user record when RedisSecurityContextDataStore lets the same
  * key expire (session activity 10 min, session decisions 24 h, user activity 10 min, learning 30 days, each counted
  * from the key's last write or the read that refreshes it), and every such map keeps at most 10,000 keys.
  */

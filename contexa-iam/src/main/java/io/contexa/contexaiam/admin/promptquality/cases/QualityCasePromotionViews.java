@@ -20,7 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 
 /**
- * Quality plan 3.6: what the screens that make a decision of the operation a case (the sealed evidence, the trials, the
+ * What the screens that make a decision of the operation a case (the sealed evidence, the trials, the
  * decision detail) answer: the case it became, or why it could not become one, with the status of the refusal.
  */
 public final class QualityCasePromotionViews {

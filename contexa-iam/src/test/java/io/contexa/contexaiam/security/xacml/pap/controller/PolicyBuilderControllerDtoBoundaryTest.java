@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * D03: the policy builder screen is part of the policy center and has no template of its own. Its old addresses answered
+ * The policy builder screen is part of the policy center and has no template of its own. Its old addresses answered
  * with a missing template (500), and the builder for a resource with a 400 page when its parameters were missing; they
  * send the administrator to the policy center now and read nothing.
  */

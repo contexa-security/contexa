@@ -42,7 +42,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * docs/agent B4: Contexa's decision about a request another enforcement point received (OpenID AuthZEN Authorization
+ * Contexa's decision about a request another enforcement point received (OpenID AuthZEN Authorization
  * API 1.0). The evaluation becomes an authorization event built from its own facts alone, never from the enforcement
  * point's call, and is decided as a synchronous {@code @Protectable} is: a restriction in force answers it, else it is
  * analysed in place. Each evaluation is an event of its own (its own event and request IDs), so the evaluations of one
@@ -87,7 +87,7 @@ public class AccessEvaluationService {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** Console design 7.5: an evaluation that asks for a decision is a protected call; null counts none. */
+    /** An evaluation that asks for a decision is a protected call; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }
@@ -216,7 +216,7 @@ public class AccessEvaluationService {
         put(payload, "userAgent", userAgent);
         put(payload, "contextBindingHash", SessionFingerprintUtil.generateContextBindingHash(sessionId, clientIp,
                 userAgent));
-        // QF-18: the caller states when the person passed the step-up, as the login claim challengeVerifiedAt does for
+        // The caller states when the person passed the step-up, as the login claim challengeVerifiedAt does for
         // an in-process request, so that the decision reads the verification instead of "ChallengeVerified: none".
         String challengeVerifiedAt = AccessEvaluationRequest.text(context, "challenge_verified_at");
         if (challengeVerifiedAt != null) {

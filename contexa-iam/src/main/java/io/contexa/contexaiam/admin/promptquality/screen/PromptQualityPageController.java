@@ -44,7 +44,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * The screens of the labelled cases (quality plan 3.2) and of measure and compare (quality plan 3.3, 3.8): the frame of
+ * The screens of the labelled cases and of measure and compare: the frame of
  * each view, its title, the question it answers, the menu bar of the group, the addresses its script reads and the
  * words it shows. The views of a screen are drawn by its script from the screen's JSON. Every screen is an
  * administrator's, as the prompt version screens are.
@@ -56,7 +56,7 @@ public class PromptQualityPageController {
     private static final Logger log = LoggerFactory.getLogger(PromptQualityPageController.class);
 
     /**
-     * Quality plan 3.5: the count beside the tab of a view that the menu bar does not count (the wrong answers of the
+     * The count beside the tab of a view that the menu bar does not count (the wrong answers of the
      * view of the causes), for the scope and the measurement of the page; null for none.
      */
     @FunctionalInterface
@@ -77,7 +77,7 @@ public class PromptQualityPageController {
     /**
      * The words the scripts of the screens read: their own, the version screens' (the trials, the confirmation and
      * the notices they share), the decision actions, the units, the filter box's and the reason codes an answer cites.
-     * K197: the words the decision detail of the console reads the codes of a decision input by (a login, an action,
+     * The words the decision detail of the console reads the codes of a decision input by (a login, an action,
      * an operating system, a network zone, a record state) and the names of the facts, for the input of a case.
      */
     static final String[] MESSAGE_PREFIXES = {"pqa.", "pv.", "zt.console.ui.action.", "zt.console.ui.unit.",
@@ -161,7 +161,7 @@ public class PromptQualityPageController {
         return page("measure", chosen(view, "compare"), model, locale, authentication);
     }
 
-    /** The result of a measurement on the latest sealed decisions: a trial of the prompt versions (plan 3.10). */
+    /** The result of a measurement on the latest sealed decisions: a trial of the prompt versions. */
     @GetMapping(PromptQualityScreens.MEASURE + "/trials/{id:\\d+}")
     public String trialPage(@PathVariable long id, Model model, Locale locale, Authentication authentication) {
         model.addAttribute("trialId", id);

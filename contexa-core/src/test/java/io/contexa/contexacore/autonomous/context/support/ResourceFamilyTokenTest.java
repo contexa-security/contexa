@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The resource class is read from whole classification words, with one vocabulary for the class and the sensitivity
- * scales; a word that only contains a level name inside it is not a classification (I-2).
+ * scales; a word that only contains a level name inside it is not a classification.
  */
 class ResourceFamilyTokenTest {
 

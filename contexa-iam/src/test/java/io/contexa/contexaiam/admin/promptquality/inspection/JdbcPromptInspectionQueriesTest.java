@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * The inspection read model on PostgreSQL: the sealed packages of a period with their latest result (or none) and the
@@ -71,6 +72,7 @@ class JdbcPromptInspectionQueriesTest {
     }
 
     @Test
+    @DisplayName("The packages of the period are listed newest first with their latest result")
     void thePackagesOfThePeriodAreListedNewestFirstWithTheirLatestResult() {
         JdbcPromptInspectionQueries.PackagePage page = queries.packages(filter(null, null, null, null), 0, 20);
 
@@ -95,6 +97,7 @@ class JdbcPromptInspectionQueriesTest {
 
     /** A copy changed with the database's own rights tells nothing: the list reads what is sealed. */
     @Test
+    @DisplayName("The list reads the sealed facts and not their copy")
     void theListReadsTheSealedFactsAndNotTheirCopy() {
         String forged = "{\"httpMethod\":\"DELETE\",\"requestPath\":\"/forged\",\"resourceId\":\"forgedResource\"}";
         jdbc.update("update ctxa_sealed_evidence_package set request_facts_jsonb = ?::jsonb where package_id = 'p1'", forged);
@@ -108,6 +111,7 @@ class JdbcPromptInspectionQueriesTest {
 
     /** A copy emptied, or a sealed text that is no JSON, leaves the row in the list and takes nothing else away. */
     @Test
+    @DisplayName("A copy emptied or facts that do not read leave the row")
     void aCopyEmptiedOrFactsThatDoNotReadLeaveTheRow() {
         jdbc.update("update ctxa_sealed_evidence_package set request_facts_jsonb = null where package_id = 'p1'");
         jdbc.update("update ctxa_sealed_evidence_package set request_facts_json = 'not json' where package_id = 'p2'");
@@ -120,6 +124,7 @@ class JdbcPromptInspectionQueriesTest {
     }
 
     @Test
+    @DisplayName("The list is filtered by result, check and entry, and paged")
     void theListIsFilteredByResultCheckAndEntryAndPaged() {
         assertThat(ids(queries.packages(filter("FAIL", null, null, null), 0, 20))).containsExactly("p1");
         assertThat(ids(queries.packages(filter(JdbcPromptInspectionQueries.NOT_INSPECTED, null, null, null), 0, 20)))
@@ -135,8 +140,9 @@ class JdbcPromptInspectionQueriesTest {
     }
 
     @Test
+    @DisplayName("The list filters by the kinds of a result and the finding rows of results stored before kinds")
     void theListFiltersByTheKindsOfAResultAndTheFindingRowsOfResultsStoredBeforeKinds() {
-        // W3-20: a result lists its kinds; a result stored before W3-20 is filtered by its finding rows.
+        // A result lists its kinds; a result stored before results listed their kinds is filtered by its finding rows.
         store.save(result("p2", "prompt-inspector/1", PromptInspectionVerdict.FAIL, List.of(
                 mismatch("FACT_ACCURACY", "REQUEST", "Time"), mismatch("FACT_ACCURACY", "REQUEST", "Time"))),
                 PromptInspectionTrigger.AUTO, T0.plusSeconds(3700));

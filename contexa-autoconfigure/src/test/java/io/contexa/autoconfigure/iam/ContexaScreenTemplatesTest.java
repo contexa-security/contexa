@@ -51,11 +51,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * R-9 (F-04): Contexa's screens are written by a template engine of Contexa's that reads only Contexa's views
+ * Contexa's screens are written by a template engine of Contexa's that reads only Contexa's views
  * ({@code contexa/...}). An application's own Thymeleaf is configured as Spring Boot configures it without Contexa: no
  * dialect, template resolver or view of Contexa's in it. An application written for JSP keeps its views.
  */
-@DisplayName("Contexa 화면은 Contexa 전용 템플릿 엔진이 쓰고 앱의 Thymeleaf에는 손대지 않는다")
+@DisplayName("Contexa screens use a dedicated Contexa template engine and the application's Thymeleaf is left untouched")
 class ContexaScreenTemplatesTest {
 
     private static final String PROBE = "contexa/m5-screen-probe";
@@ -66,7 +66,7 @@ class ContexaScreenTemplatesTest {
                     WebMvcAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class));
 
     @Test
-    @DisplayName("앱의 Thymeleaf 엔진에는 Contexa의 dialect도 템플릿 리졸버도 들어가지 않는다")
+    @DisplayName("Neither Contexa's dialect nor its template resolver is added to the application's Thymeleaf engine")
     void theApplicationsEngineHasNothingOfContexas() {
         applicationWithThymeleaf.run(context -> {
             assertThat(context).hasNotFailed();
@@ -79,7 +79,7 @@ class ContexaScreenTemplatesTest {
     }
 
     @Test
-    @DisplayName("Contexa 화면 엔진은 contexa 뷰만 받고 콘솔 문구·Spring Security dialect를 갖는다")
+    @DisplayName("The Contexa screen engine accepts only contexa views and has the console messages and the Spring Security dialect")
     void contexasEngineTakesContexasViewsOnly() {
         applicationWithThymeleaf.run(context -> {
             ThymeleafViewResolver screens = context.getBean("contexaScreensViewResolver", ThymeleafViewResolver.class);
@@ -101,7 +101,7 @@ class ContexaScreenTemplatesTest {
      * gets its own.
      */
     @Test
-    @DisplayName("앱이 Thymeleaf를 써도 contexa 뷰는 Contexa 엔진이, 앱 뷰는 앱 엔진이 쓰고 앱의 해석기 주입은 앱 것이다")
+    @DisplayName("Even when the application uses Thymeleaf, contexa views go to the Contexa engine and application views to the application's engine, and the application's view resolver injection gets its own")
     void eachViewGoesToItsOwnEngine() {
         applicationWithThymeleaf.withUserConfiguration(ViewResolverUser.class).run(context -> {
             ThymeleafViewResolver screens = context.getBean("contexaScreensViewResolver", ThymeleafViewResolver.class);
@@ -124,7 +124,7 @@ class ContexaScreenTemplatesTest {
 
     /** No Spring Boot Thymeleaf (the application uses JSP): its views are its JSPs, and Contexa's screens are written. */
     @Test
-    @DisplayName("JSP 앱에서도 Contexa 화면은 Contexa 엔진으로 쓰이고 앱의 화면은 JSP로 간다")
+    @DisplayName("In a JSP application too, Contexa screens are rendered by the Contexa engine and the application's screens go to JSP")
     void aJspApplicationKeepsItsViewsAndGetsContexasScreens() {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IamScreenTemplatesAutoConfiguration.class,

@@ -46,7 +46,7 @@ public record DelegatedExecutionContext(
 
     public static final String EXECUTION_MODE_DIRECT_USER = "DIRECT_USER";
     public static final String EXECUTION_MODE_DELEGATED_AGENT = "DELEGATED_AGENT";
-    /** An agent acting on its own, for no person (A1-3, {@code SubjectKind.AUTONOMOUS_AGENT}). */
+    /** An agent acting on its own, for no person ({@code SubjectKind.AUTONOMOUS_AGENT}). */
     public static final String EXECUTION_MODE_AUTONOMOUS_AGENT = "AUTONOMOUS_AGENT";
     public static final String LINEAGE_STATE_DIRECT = "DIRECT";
     public static final String LINEAGE_STATE_DECLARED = "DECLARED";

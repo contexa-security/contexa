@@ -30,7 +30,7 @@ import java.util.Properties;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K112: the review queue counted on the dashboard and on the console holds every decision waiting for review, whatever
+ * The review queue counted on the dashboard and on the console holds every decision waiting for review, whatever
  * its reason (ZeroTrustDecisionRecords.reviewPending). Every text that says what the queue holds names its three
  * reasons, in the words its rows show them by, in both languages.
  */
@@ -42,7 +42,7 @@ class ZeroTrustReviewQueueWordsTest {
             "zt.console.glossary.review.help");
 
     @Test
-    @DisplayName("K112: the words of the review queue name its three reasons, in both languages")
+    @DisplayName("The words of the review queue name its three reasons, in both languages")
     void theWordsOfTheReviewQueueNameItsThreeReasons() throws IOException {
         for (String path : List.of("contexa/i18n/messages.properties", "contexa/i18n/messages_ko.properties")) {
             Properties bundle = bundle(path);
@@ -59,7 +59,7 @@ class ZeroTrustReviewQueueWordsTest {
     }
 
     @Test
-    @DisplayName("K112: the dashboard's rule no longer says the queue holds the daily sample alone")
+    @DisplayName("The dashboard's rule no longer says the queue holds the daily sample alone")
     void theDashboardsRuleIsNotTheSampleAlone() throws IOException {
         assertThat(bundle("contexa/i18n/messages_ko.properties").getProperty("dashboard.ui.todo.reviewQueue.rule"))
                 .doesNotContain("하루 표본으로 뽑혀");

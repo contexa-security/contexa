@@ -42,7 +42,7 @@ class PromptInspectionConsoleTest {
     private final SealedEvidencePackageRepository packages = mock(SealedEvidencePackageRepository.class);
     private final PromptInspectionResultStore store = mock(PromptInspectionResultStore.class);
     /**
-     * The core checks read no line of the prompt since the inspection is the evidence audit (plan 2.1 of the prompt
+     * The core checks read no line of the prompt since the inspection is the evidence audit,
      * quality redesign), so a check of the test matches the lines that read as lines and points at the others.
      */
     private static final String LINES = "LINES";
@@ -100,7 +100,7 @@ class PromptInspectionConsoleTest {
 
     @Test
     void aStoredResultOfKindsIsTheInspectionAgainWhenItHasTheSameKindsOnAsManyLines() {
-        // W3-20: the store keeps a result's findings as kinds with their lines, not the lines' numbers and values.
+        // The store keeps a result's findings as kinds with their lines, not the lines' numbers and values.
         SealedEvidencePackage sealed = sealed();
         when(packages.findByPackageId("p1")).thenReturn(Optional.of(sealed));
         PromptInspectionResult current = inspector.inspect(sealed);

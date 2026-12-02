@@ -40,7 +40,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-1 (Q1) and 6-2: the prompts of the product version v1.0 are the ones the code drew before their sentences moved
+ * The prompts of the product version v1.0 are the ones the code drew before their sentences moved
  * to the product prompt document, and before the earlier bundles went. Every golden case is rendered for the first pass
  * of both profiles and for the second pass, and an agent's request, a timed-out past record search and a provider with
  * structured output are rendered as well; the sha-256 of each system and user prompt must be the one recorded from the

@@ -9,8 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * R4-S6: a stable share of the requests is sealed, and every decision of the window after a start or a change of the
- * prompt version (K43: the version name and content hash, every version sharing one bundle).
+ * A stable share of the requests is sealed, and every decision of the window after a start or a change of the
+ * prompt version (the version name and content hash, every version sharing one bundle).
  */
 class VersionChangeCaptureSamplingTest {
 
@@ -43,7 +43,7 @@ class VersionChangeCaptureSamplingTest {
         assertThat(sampling.shouldSeal(sealed(outside, "v20.12"))).isFalse();
     }
 
-    /** K43: every version of v1.0 names the same bundle, so the window follows the version the decision ran. */
+    /** Every version of v1.0 names the same bundle, so the window follows the version the decision ran. */
     @Test
     void aVersionChangeUnderTheSameBundleOpensTheWindowAgain() {
         VersionChangeCaptureSampling sampling = new VersionChangeCaptureSampling(1, 3, objectMapper);
@@ -60,7 +60,7 @@ class VersionChangeCaptureSamplingTest {
         assertThat(sampling.shouldSeal(sealed(outside, "2026.11.16-v1.0"))).isTrue();
     }
 
-    /** K43: a rollback is a change of the version decisions run, so it opens the window again. */
+    /** A rollback is a change of the version decisions run, so it opens the window again. */
     @Test
     void aRollbackOpensTheWindowAgain() {
         VersionChangeCaptureSampling sampling = new VersionChangeCaptureSampling(1, 2, objectMapper);
@@ -75,7 +75,7 @@ class VersionChangeCaptureSamplingTest {
     }
 
     /**
-     * K43: a canary's share runs another version beside the version in use, the two taking turns: the canary's version
+     * A canary's share runs another version beside the version in use, the two taking turns: the canary's version
      * has a window of its own and the turns do not open the window of the version in use again.
      */
     @Test

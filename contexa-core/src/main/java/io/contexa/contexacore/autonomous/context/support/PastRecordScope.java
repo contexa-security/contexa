@@ -19,10 +19,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Which past records a request is compared with (W3-18): the user's own allowed records stored for the retrieval
- * purpose, of the request's action family, outside the request's session (under any id it had, W2-8) and not held
+ * Which past records a request is compared with: the user's own allowed records stored for the retrieval
+ * purpose, of the request's action family, outside the request's session (under any id it had) and not held
  * back. The action family, not the protected method, is the scope, so another entry point of the same work is counted.
- * docs/agent A3-1, A3-2: the records of the request's tenant as the document authorization reads a tenant (a record of
+ * The records of the request's tenant as the document authorization reads a tenant (a record of
  * no tenant or organization is bound to none), and of the request's subject: an agent's records for an agent's request,
  * no agent's records for a person's.
  *

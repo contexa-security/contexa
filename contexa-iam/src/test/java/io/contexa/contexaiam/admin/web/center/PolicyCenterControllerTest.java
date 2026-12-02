@@ -611,7 +611,7 @@ class PolicyCenterControllerTest {
         }
 
         @Test
-        @DisplayName("D75: a store that cannot be read is answered with 500, not with zero counts")
+        @DisplayName("A store that cannot be read is answered with 500, not with zero counts")
         void error() throws Exception {
             when(roleService.getRoles()).thenThrow(new RuntimeException("DB error"));
 
@@ -649,7 +649,7 @@ class PolicyCenterControllerTest {
         }
 
         @Test
-        @DisplayName("D75: a store that cannot be read is answered with 500, not with an empty list")
+        @DisplayName("A store that cannot be read is answered with 500, not with an empty list")
         void error() throws Exception {
             when(policyService.getAllPolicies()).thenThrow(new RuntimeException("DB error"));
 

@@ -18,6 +18,7 @@ package io.contexa.contexaiam.admin.promptquality.version;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNav;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNavAdvice;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -40,7 +41,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.8 and the approved mockup (second round): the four prompt version screens (the list, a version, a new
+ * The four prompt version screens (the list, a version, a new
  * version, the advanced screen) stand under the menu bar of the prompt quality assurance group with the versions lit
  * instead of the tabs they had; the trials are no tab any more; the list opens the advanced screen from a button in
  * its title row, and the advanced screen has the way back to the list above its title; in Korean and in English.
@@ -56,6 +57,7 @@ class PromptVersionScreensTemplateTest {
     private final SpringTemplateEngine engine = engine();
 
     @Test
+    @DisplayName("Every version screen stands under the menu bar with the versions lit and no tabs of its own")
     void everyVersionScreenStandsUnderTheMenuBarWithTheVersionsLitAndNoTabsOfItsOwn() {
         for (Locale locale : List.of(Locale.KOREAN, Locale.ENGLISH)) {
             for (String screen : SCREENS) {
@@ -74,6 +76,7 @@ class PromptVersionScreensTemplateTest {
     }
 
     @Test
+    @DisplayName("The list opens the advanced screen from its title row in Korean and English")
     void theListOpensTheAdvancedScreenFromItsTitleRowInKoreanAndEnglish() {
         String korean = advancedButton(render("list", Locale.KOREAN));
         String english = advancedButton(render("list", Locale.ENGLISH));
@@ -90,6 +93,7 @@ class PromptVersionScreensTemplateTest {
     }
 
     @Test
+    @DisplayName("The advanced screen has the way back to the list above its title")
     void theAdvancedScreenHasTheWayBackToTheListAboveItsTitle() {
         String korean = crumbs(render("advanced", Locale.KOREAN));
         String english = crumbs(render("advanced", Locale.ENGLISH));

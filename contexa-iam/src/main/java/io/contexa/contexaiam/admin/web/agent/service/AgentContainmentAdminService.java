@@ -40,7 +40,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The console's agent stops (docs/agent A5-3, AM-4): the agents suspended, the agents stopped while they acted for a
+ * The console's agent stops: the agents suspended, the agents stopped while they acted for a
  * person, why (the decision a stop names), the release of either, the kill switch and the history. Every action is
  * done by the core containment and leaves an audit record.
  */
@@ -66,7 +66,7 @@ public class AgentContainmentAdminService {
 
     private AgentScopeService scopes;
 
-    /** docs/agent A5-4: the narrowed scopes, shown with the stops. */
+    /** The narrowed scopes, shown with the stops. */
     public void setScopes(@Nullable AgentScopeService scopes) {
         this.scopes = scopes;
     }
@@ -86,7 +86,7 @@ public class AgentContainmentAdminService {
         return blockedUsers != null && blockedUsers.underOwnBlock(adminId);
     }
 
-    /** docs/agent A5-4: the agents whose scope a decision narrowed and that are still narrowed. */
+    /** The agents whose scope a decision narrowed and that are still narrowed. */
     public List<AgentScopeRestriction> narrowedAgents() {
         return scopes != null ? scopes.inForce() : List.of();
     }

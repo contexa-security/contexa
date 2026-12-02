@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The kind of a labelled case (plan 3.2): who is behind the request.
+ * The kind of a labelled case: who is behind the request.
  */
 public enum QualityCaseKind {
 

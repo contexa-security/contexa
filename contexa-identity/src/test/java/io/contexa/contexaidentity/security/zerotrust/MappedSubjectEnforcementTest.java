@@ -57,12 +57,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * bridge v2 (B4): an application that signs its users in with Spring Security under a principal object of its own names
+ * An application that signs its users in with Spring Security under a principal object of its own names
  * the user with a {@code ContexaSubjectMapper}. Contexa's enforcement filters key the request's decisions by the user the
  * mapper named ({@link ContexaIdentity#userId}), never by the text of the application's object, which Contexa does not
  * read.
  */
-@DisplayName("집행 필터는 매퍼가 이름 지은 사용자로 판정 키를 쓴다(bridge v2)")
+@DisplayName("The enforcement filters key decisions by the user the mapper named")
 class MappedSubjectEnforcementTest {
 
     private final ZeroTrustActionRepository actions = mock(ZeroTrustActionRepository.class);
@@ -85,7 +85,7 @@ class MappedSubjectEnforcementTest {
     }
 
     @Test
-    @DisplayName("매퍼가 이름 지은 사용자의 BLOCK은 앱 고유 principal 객체로 로그인한 사용자의 요청을 막는다")
+    @DisplayName("A BLOCK of the user the mapper named stops the request of a user who signed in with the application's own principal object")
     void aStoredBlockOfTheMappedUserStopsTheRequest() throws Exception {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.BLOCK);
         MockHttpServletRequest request = mapped(apiRequest());
@@ -102,7 +102,7 @@ class MappedSubjectEnforcementTest {
     }
 
     @Test
-    @DisplayName("기한이 지난 ESCALATE를 BLOCK으로 올리면 차단 기록의 사용자와 이름은 매퍼가 이름 지은 ID다")
+    @DisplayName("When an expired ESCALATE is raised to BLOCK, the user and name of the block record are the id the mapper named")
     void anEscalatePromotedToBlockRecordsTheMappedUser() throws Exception {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.ESCALATE);
         MockHttpServletRequest request = mapped(apiRequest());
@@ -116,7 +116,7 @@ class MappedSubjectEnforcementTest {
     }
 
     @Test
-    @DisplayName("매퍼가 이름 지은 사용자의 CHALLENGE는 그 ID로 읽혀 앱 고유 principal 객체로 로그인한 사용자의 요청을 멈춘다")
+    @DisplayName("A CHALLENGE of the user the mapper named is read under that id and stops the request of a user who signed in with the application's own principal object")
     void aStoredChallengeOfTheMappedUserStopsTheRequest() throws Exception {
         when(actions.getCurrentAction(eq("kim01"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
         ZeroTrustChallengeFilter filter = new ZeroTrustChallengeFilter(mock(ChallengeMfaInitializer.class),
@@ -153,7 +153,7 @@ class MappedSubjectEnforcementTest {
     /** The identity the bridge filter makes for the request, with the application's mapper. */
     private MockHttpServletRequest mapped(MockHttpServletRequest request) {
         ContexaSubjectMapper mapper = authentication -> authentication.getPrincipal() instanceof LegacyMember legacy
-                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@seum.example").build())
+                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@corp.example").build())
                 : Optional.empty();
         ContexaIdentity identity = new IdentityResolution(IdentityResolution.Settings.defaults(), null, mapper, null,
                 IdentityResolution.Accounts.NONE, new IdentityDiagnostics()).resolve(request, application);

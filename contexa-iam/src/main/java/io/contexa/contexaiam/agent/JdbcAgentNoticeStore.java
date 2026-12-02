@@ -29,7 +29,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-/** The notices kept in the {@code ctxa_agent_notice} table (docs/agent A5-3, A5-2). */
+/** The notices kept in the {@code ctxa_agent_notice} table. */
 public class JdbcAgentNoticeStore implements AgentNoticeStore {
 
     private static final String COLUMNS = "notice_id, kind, tenant_key, recipient_id, agent_id, delegation_id, "

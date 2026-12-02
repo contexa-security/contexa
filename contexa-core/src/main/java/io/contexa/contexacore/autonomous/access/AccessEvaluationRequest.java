@@ -21,7 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * docs/agent B4: one access evaluation an enforcement point asks for, in the shape of the OpenID AuthZEN
+ * One access evaluation an enforcement point asks for, in the shape of the OpenID AuthZEN
  * Authorization API 1.0 (subject, action, resource, context). The enforcement point states the facts of the request it
  * received; Contexa decides on them.
  *

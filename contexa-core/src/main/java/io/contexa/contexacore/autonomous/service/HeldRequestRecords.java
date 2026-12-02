@@ -31,15 +31,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The facts of a request kept to be learned later: after a verification (W5-2) or after its first-seen values are
- * promoted (W5-1). The canonical context is not kept; the item count and network zone the decision used are kept as
+ * The facts of a request kept to be learned later: after a verification or after its first-seen values are
+ * promoted. The canonical context is not kept; the item count and network zone the decision used are kept as
  * plain values in its place, and so is any other plain metadata value. A held request's learning mark is not kept.
  */
 final class HeldRequestRecords {
 
-    /** The identity values of the request's decision (W5-1), which a verification on the request vouches for. */
+    /** The identity values of the request's decision, which a verification on the request vouches for. */
     static final String IDENTITY_VALUES = "identityValues";
-    /** The event id the held request had, kept on the decoded request whatever id it is given (W5-4). */
+    /** The event id the held request had, kept on the decoded request whatever id it is given. */
     static final String HELD_EVENT_ID = "heldEventId";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<Map<String, Object>> RECORD = new TypeReference<>() {
@@ -66,14 +66,14 @@ final class HeldRequestRecords {
                 }
             });
         }
-        // BR-C6 (QF-13): the origins of the call's arguments are not plain values; what a learned record keeps of them is
+        // The origins of the call's arguments are not plain values; what a learned record keeps of them is
         // their classification, which is kept here as a map of names, without any value or sentence.
         Map<String, String> argSources = event.getMetadata() != null
                 ? ArgumentOrigins.classificationOf(event.getMetadata().get(ArgumentOrigins.KEY)) : Map.of();
         if (!argSources.isEmpty()) {
             metadata.put(VectorDocumentMetadata.ARG_SOURCES, argSources);
         }
-        // The canonical context is not kept, so the item count and network zone the decision used (W3-3) are kept as
+        // The canonical context is not kept, so the item count and network zone the decision used are kept as
         // the plain values the later learning reads in its place.
         if (event.getMetadata() != null
                 && event.getMetadata().get(LearningPromotionPolicy.DECIDED_CONTEXT) instanceof CanonicalSecurityContext decided) {

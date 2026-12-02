@@ -18,6 +18,7 @@ package io.contexa.autoconfigure.core.autonomous;
 import io.contexa.contexacore.autonomous.agent.AgentDecisionFlights;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -26,7 +27,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** RL-12: the settings of contexa.security.zerotrust.agent.flight reach the flights. */
+/** The settings of contexa.security.zerotrust.agent.flight reach the flights. */
 class AgentDecisionFlightsWiringTest {
 
     private static AgentDecisionFlights flightsOf(SecurityZeroTrustProperties properties) {
@@ -34,6 +35,7 @@ class AgentDecisionFlightsWiringTest {
     }
 
     @Test
+    @DisplayName("By default the flights are off and hold the planned limits")
     void byDefaultTheFlightsAreOffAndHoldThePlannedLimits() {
         AgentDecisionFlights flights = flightsOf(new SecurityZeroTrustProperties());
 
@@ -47,6 +49,7 @@ class AgentDecisionFlightsWiringTest {
     }
 
     @Test
+    @DisplayName("The application sets every limit of the flights")
     void theApplicationSetsEveryLimit() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         SecurityZeroTrustProperties.Flight flight = properties.getAgent().getFlight();

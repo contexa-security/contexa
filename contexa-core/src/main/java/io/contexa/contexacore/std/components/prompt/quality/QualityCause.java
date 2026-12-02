@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The cause a wrong answer of a measurement, or a decision an administrator rated inadequate, is put down to (quality
- * plan 3.5). The rules decide the first seven, in this order of precedence: an answer that falls under several is put
+ * The cause a wrong answer of a measurement, or a decision an administrator rated inadequate, is put down to.
+ * The rules decide the first seven, in this order of precedence: an answer that falls under several is put
  * down to the first of them.
  * <ol>
  *     <li>{@link #FORMAT_AND_MODEL} first: no answer of the model set the action (none came, or the engine replaced an

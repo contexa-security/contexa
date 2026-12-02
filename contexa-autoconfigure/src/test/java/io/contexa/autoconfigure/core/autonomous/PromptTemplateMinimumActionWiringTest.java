@@ -22,6 +22,7 @@ import io.contexa.contexacore.properties.TieredStrategyProperties;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -31,12 +32,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
- * W4-4: the prompt template states the minimum action rules the host configured (contexa.security.zerotrust.
+ * The prompt template states the minimum action rules the host configured (contexa.security.zerotrust.
  * minimum-action.*), the same settings the strategies check.
  */
 class PromptTemplateMinimumActionWiringTest {
 
     @Test
+    @DisplayName("The prompt template states the minimum action rules the host configured")
     void theTemplateStatesTheMinimumActionRulesTheHostConfigured() throws Exception {
         SecurityZeroTrustProperties zeroTrust = new SecurityZeroTrustProperties();
         zeroTrust.getMinimumAction().getIdentity().setEnabled(false);
@@ -50,10 +52,11 @@ class PromptTemplateMinimumActionWiringTest {
     }
 
     /**
-     * N-CONF-1: a P3 floor the policy facts cannot meet (BLOCK) stops the start-up with the setting's name, instead of
-     * turning every decision P3 hits into the technical fallback.
+     * A floor of the policy satisfaction rule (P3) the policy facts cannot meet (BLOCK) stops the start-up with the
+     * setting's name, instead of turning every decision that rule hits into the technical fallback.
      */
     @Test
+    @DisplayName("A policy satisfaction floor the policy facts cannot meet stops the start-up")
     void aP3FloorThePolicyFactsCannotMeetStopsTheStartUp() {
         SecurityZeroTrustProperties zeroTrust = new SecurityZeroTrustProperties();
         zeroTrust.getMinimumAction().getPolicySatisfaction().setAction("BLOCK");

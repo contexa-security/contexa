@@ -28,7 +28,7 @@ import java.lang.annotation.Target;
  * settings (its OAuth2 client registrations, its resource server's decoder, its authorization server) only when no bean of
  * the type exists, and Contexa's auto-configurations come before Spring Boot's: a bean of Contexa's offered by type would
  * make Spring Boot leave out what the application set. Such a bean is offered only where the application set nothing of
- * the kind (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+ * the kind.
  */
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

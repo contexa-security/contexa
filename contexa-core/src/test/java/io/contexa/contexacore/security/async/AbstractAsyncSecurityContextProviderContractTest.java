@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.security.async;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -26,7 +27,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (4.3, F7): a refresh keeps every record of the user's session another day in either mode, and leaves the
+ * A refresh keeps every record of the user's session another day in either mode, and leaves the
  * session's own record as it was written, as the Redis provider extends its keys without rewriting them.
  */
 abstract class AbstractAsyncSecurityContextProviderContractTest {
@@ -40,6 +41,7 @@ abstract class AbstractAsyncSecurityContextProviderContractTest {
     protected abstract void elapse(Duration elapsed);
 
     @Test
+    @DisplayName("A refresh keeps every record of the session another day")
     void aRefreshKeepsEveryRecordOfTheSessionAnotherDay() {
         provider().saveAuthenticationForAsync(authentication(), session);
         elapse(Duration.ofHours(20));
@@ -53,6 +55,7 @@ abstract class AbstractAsyncSecurityContextProviderContractTest {
     }
 
     @Test
+    @DisplayName("A refresh leaves the sessions record as it was written")
     void aRefreshLeavesTheSessionsRecordAsItWasWritten() throws InterruptedException {
         provider().saveAuthenticationForAsync(authentication(), session);
         Instant written = provider().getAuthenticationBySessionId(session).orElseThrow().getExpiresAt();

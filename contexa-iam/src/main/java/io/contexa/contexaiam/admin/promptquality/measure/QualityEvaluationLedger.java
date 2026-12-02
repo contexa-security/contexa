@@ -33,7 +33,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 2.1, 3.9: the evaluation ledger of the prompt governance points at the measurement summary. Once a
+ * The evaluation ledger of the prompt governance points at the measurement summary. Once a
  * measurement of a version is done, the ledger row of that version ({@code ctxa_prompt_governance_eval_ledger}, one per
  * scope, prompt and version) is written over to name it: the reference {@code ctxa_prompt_version_measure:<id>}, the
  * measurement as the run, and the content hash of the version as the bundle measured.

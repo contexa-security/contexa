@@ -48,7 +48,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * QF-25 (b), R12: the decision document of an enforced request is stored by the learning executor. When that executor
+ * The decision document of an enforced request is stored by the learning executor. When that executor
  * is saturated, the enforcement's commit, which runs under the request's lock, must not store the document itself
  * (embedding and store, up to the store timeout): the document waits for the store retry instead and is not lost.
  */

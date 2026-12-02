@@ -39,7 +39,7 @@ public interface ZeroTrustChallengeFlowStarter {
     Optional<String> start(HttpServletRequest request, HttpServletResponse response);
 
     /**
-     * docs/agent A5-2: answers an agent's request a CHALLENGE decided in the request stopped, as the request filters
+     * Answers an agent's request a CHALLENGE decided in the request stopped, as the request filters
      * answer one in force: the agent's accountable person is asked to confirm that very request and the agent is
      * told how to wait for it. An agent cannot step up, so {@link #start} starts no flow for it.
      *

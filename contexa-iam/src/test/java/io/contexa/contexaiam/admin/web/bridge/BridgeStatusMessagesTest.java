@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DisplayName("사용자 연동 상태 화면 문구")
+@DisplayName("User integration status screen texts")
 class BridgeStatusMessagesTest {
 
     private static final String MENU_KEY = "menu.zerotrust.bridge";
@@ -68,7 +68,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("화면 문구 키는 한국어와 영어 번들에 똑같이 있고 비어 있지 않다")
+    @DisplayName("The screen text keys are the same in the Korean and English bundles and none is empty")
     void bothLanguagesHoldTheSameWordsAndNoneIsBlank() {
         Set<String> englishKeys = screenKeys(english);
 
@@ -82,7 +82,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("모든 결과, 경로, 문제, 영향의 문구가 두 언어에 있고 쓰이지 않는 키는 없다")
+    @DisplayName("Every outcome, path, problem and impact text is in both languages and no key goes unused")
     void everyWordTheScreenCanNameIsThereAndNoneIsLeftOver() {
         Set<String> used = new TreeSet<>(modelKeys());
         used.addAll(templateKeys());
@@ -99,7 +99,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("템플릿이 부르는 모든 키는 두 번들에 있다")
+    @DisplayName("Every key the template uses is in both bundles")
     void everyKeyTheTemplateNamesIsInBothBundles() {
         Set<String> keys = templateKeys();
 
@@ -112,7 +112,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("템플릿이 부르는 모델 메서드는 모두 화면 값에 있다")
+    @DisplayName("Every model method the template calls is among the screen values")
     void everyMethodTheTemplateCallsIsOnTheModel() {
         assertThat(template).contains("th:with=\"b=${bridge}\"");
         List<String> unknown = new ArrayList<>();
@@ -137,7 +137,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("값을 넣는 문구는 그 값으로 서식이 끝나고 값이 없는 문구에는 자리 표시가 없다")
+    @DisplayName("A text that takes values is fully formatted with them, and a text without values has no placeholder")
     void theWordsWithValuesAreFormattedAndTheOthersHaveNoPlaceholder() {
         List<String> broken = new ArrayList<>();
         for (SubjectProblem kind : SubjectProblem.values()) {
@@ -173,7 +173,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("합치지 못한 사용자 수는 영어에서 한 명이면 단수, 여럿이면 복수로 보인다")
+    @DisplayName("In English the count of unmerged users reads singular for one and plural for more")
     void theCountOfUsersWithSplitCopiesIsSingularForOne() {
         String value = english.getProperty("admin.bridge.status.split.total");
 
@@ -182,7 +182,7 @@ class BridgeStatusMessagesTest {
     }
 
     @Test
-    @DisplayName("화면 문구에 작은따옴표와 내부 설계 용어가 없다")
+    @DisplayName("The screen texts hold no single quotes and no internal design terms")
     void theWordsHoldNoApostropheAndNoInternalTerm() {
         List<String> found = new ArrayList<>();
         for (Properties bundle : List.of(english, korean)) {

@@ -32,6 +32,7 @@ import io.contexa.contexacore.autonomous.service.UserEngineStatePurgeResult;
 import io.contexa.contexacore.autonomous.service.UserEngineStatePurger;
 import io.contexa.contexaiam.admin.web.auth.service.UserManagementService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -59,7 +60,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent OC-3: an agent is registered with its OAuth2 client (and its account) through Contexa, its secret is
+ * An agent is registered with its OAuth2 client (and its account) through Contexa, its secret is
  * rotated, its sponsor transferred, and it is deregistered or removed; every change is audited.
  */
 class OAuth2AgentProvisioningTest {
@@ -77,7 +78,7 @@ class OAuth2AgentProvisioningTest {
     private final OAuth2AgentProvisioning provisioning = new OAuth2AgentProvisioning(registry, clients, encoder, jdbc,
             users, userRepository, groups, audit, Duration.ofMinutes(30));
 
-    /** The sponsors the tests name are enabled accounts; a sponsor is the person told and asked (IAM-D70). */
+    /** The sponsors the tests name are enabled accounts; a sponsor is the person told and asked. */
     @BeforeEach
     void sponsorsAreAccounts() {
         when(userRepository.findByUsername("carol")).thenReturn(Optional.of(Users.builder().username("carol").build()));
@@ -86,8 +87,9 @@ class OAuth2AgentProvisioningTest {
                 .thenReturn(Optional.of(Users.builder().username("erin").enabled(false).build()));
     }
 
-    /** IAM-D57/D70: an agent nobody is accountable for is not registered, nor handed to such a sponsor. */
+    /** An agent nobody is accountable for is not registered, nor handed to such a sponsor. */
     @Test
+    @DisplayName("A sponsor that is no enabled account is refused")
     void aSponsorThatIsNoEnabledAccountIsRefused() {
         assertThatThrownBy(() -> provisioning.register(registration("agent-1", "nobody", null), "admin-1"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("nobody");
@@ -102,8 +104,9 @@ class OAuth2AgentProvisioningTest {
         assertThat(registry.find(null, "agent-2").orElseThrow().sponsorId()).isEqualTo("carol");
     }
 
-    /** IAM-D67: a value longer than its column is refused with its field, and nothing is written. */
+    /** A value longer than its column is refused with its field, and nothing is written. */
     @Test
+    @DisplayName("A value longer than its column is refused")
     void aValueLongerThanItsColumnIsRefused() {
         String longId = "a".repeat(256);
         assertThatThrownBy(() -> provisioning.register(registration(longId, "carol", "short-client"), "admin-1"))
@@ -125,8 +128,9 @@ class OAuth2AgentProvisioningTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at most 255");
     }
 
-    /** IAM-D70: a token lifetime of no time, of less, or of more than a day is refused, not stored. */
+    /** A token lifetime of no time, of less, or of more than a day is refused, not stored. */
     @Test
+    @DisplayName("A token lifetime outside one minute to a day is refused")
     void aTokenLifetimeOutsideOneMinuteToADayIsRefused() {
         for (Long minutes : List.of(0L, -1L, 1441L, 2147483648L, Long.MAX_VALUE, Long.MIN_VALUE)) {
             assertThatThrownBy(() -> provisioning.register(new AgentProvisioning.Registration(null, "agent-1", null,
@@ -144,6 +148,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("An agent is registered with its client and its account and the secrets are given once")
     void anAgentIsRegisteredWithItsClientAndItsAccountAndTheSecretsAreGivenOnce() {
         Group engineers = new Group();
         engineers.setId(7L);
@@ -179,6 +184,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("An incomplete or duplicate registration is refused")
     void anIncompleteOrDuplicateRegistrationIsRefused() {
         register("agent-1");
 
@@ -194,6 +200,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("A client is not named after an account")
     void aClientIsNotNamedAfterAnAccount() {
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(new Users()));
 
@@ -205,6 +212,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("An observed agent is registered as it is")
     void anObservedAgentIsRegisteredAsItIs() {
         registry.observe(new AgentSighting(null, "seen-agent", "AUTONOMOUS_AGENT", null, Instant.now()));
 
@@ -215,6 +223,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("The secret is rotated and the sponsor transferred")
     void theSecretIsRotatedAndTheSponsorTransferred() {
         AgentProvisioning.Credentials first = register("agent-1");
 
@@ -230,6 +239,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("A deregistered agent loses its tokens, its secret and its account but keeps its history")
     void aDeregisteredAgentLosesItsTokensItsSecretAndItsAccountButKeepsItsHistory() {
         AgentProvisioning.Credentials credentials = register("agent-1");
         Users account = new Users();
@@ -253,6 +263,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("A removed agent leaves nothing behind")
     void aRemovedAgentLeavesNothingBehind() {
         register("agent-1");
         Users account = new Users();
@@ -270,7 +281,7 @@ class OAuth2AgentProvisioningTest {
 
         verify(jdbc).update("delete from ctxa_oauth2_registered_client where client_id = ?", "agent-1-client");
         verify(users).deleteUser(11L);
-        // CF-23: the engine state the agent kept under its client ID goes with it.
+        // The engine state the agent kept under its client ID goes with it.
         verify(purger).purge("agent-1-client");
         assertThat(registry.find(null, "agent-1")).isEmpty();
         ArgumentCaptor<AuditRecord> recorded = ArgumentCaptor.forClass(AuditRecord.class);
@@ -280,6 +291,7 @@ class OAuth2AgentProvisioningTest {
     }
 
     @Test
+    @DisplayName("Without the authorization server every change is refused")
     void withoutTheAuthorizationServerEveryChangeIsRefused() {
         AgentProvisioning unavailable = AgentProvisioning.unavailable();
 

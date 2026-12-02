@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * K145: a model call takes Reactor Netty with or without the application's builder and whatever the application's request
+ * A model call takes Reactor Netty with or without the application's builder and whatever the application's request
  * factory builder is (a blocking one here, as Apache HttpClient and Jetty are): a call given up at
  * its time limit, as UnifiedLLMOrchestrator gives it up (future.get, then cancel(true)), closes its connection at once and
  * the slow server writes none of its answer. The application's settings (a read timeout) still apply.
@@ -146,7 +146,7 @@ class ModelCallClientCutTest {
             call.cancel(true);
             long gaveUp = System.currentTimeMillis() - start;
             Seen result = seen.get(20, TimeUnit.SECONDS);
-            System.out.println("K145 cut: gave up at " + gaveUp + " ms, server saw the close at " + result.closedAt()
+            System.out.println("cut: gave up at " + gaveUp + " ms, server saw the close at " + result.closedAt()
                     + " ms, wrote " + result.written() + " bytes");
             assertThat(result.closedAt()).as("the server sees the connection close after the cut, before its answer")
                     .isBetween(LIMIT_MS - 100, gaveUp + 1_000);

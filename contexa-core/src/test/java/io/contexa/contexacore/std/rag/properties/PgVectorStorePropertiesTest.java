@@ -32,7 +32,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-S8: the pgvector settings Contexa never reads are marked as having no effect in the configuration metadata, while
+ * The pgvector settings Contexa never reads are marked as having no effect in the configuration metadata, while
  * every key still binds as it did (no behaviour change).
  */
 class PgVectorStorePropertiesTest {

@@ -34,7 +34,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the bound on users of the standalone decision store, the byte budget of the standalone context store's held
+ * The bound on users of the standalone decision store, the byte budget of the standalone context store's held
  * learning records and the bound on escalation protection windows come from their settings; without a setting the
  * decision store and the context store derive theirs from the maximum heap.
  */

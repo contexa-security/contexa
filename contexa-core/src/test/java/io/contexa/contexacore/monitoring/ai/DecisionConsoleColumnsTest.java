@@ -31,7 +31,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Console design 7.1: the columns a decision row gets, as the console reads them. */
+/** The columns a decision row gets, as the console reads them. */
 class DecisionConsoleColumnsTest {
 
     private static Map<String, Object> meta(Object... pairs) {
@@ -42,7 +42,7 @@ class DecisionConsoleColumnsTest {
         return meta;
     }
 
-    /** Console design 5: a decision counts once; the rows of a retry, a re-judgement, a timeout and a rejection do not. */
+    /** A decision counts once; the rows of a retry, a re-judgement, a timeout and a rejection do not. */
     @Test
     void theAttemptKindSaysWhetherTheRowIsADecisionOfItsOwn() {
         assertThat(DecisionConsoleColumns.attemptKind(meta(), ZeroTrustAction.ALLOW)).isEqualTo("FIRST");
@@ -58,7 +58,7 @@ class DecisionConsoleColumnsTest {
                 .as("a result that came after its time is no decision").isEqualTo("TIMEOUT");
     }
 
-    /** Console design 6.3: no model before the engine, the engine before the model. */
+    /** No model before the engine, the engine before the model. */
     @Test
     void theSourceOfTheActionIsTheFirstThatSetIt() {
         ProcessingResult technical = ProcessingResult.builder().technicalFallbackApplied(true)
@@ -157,7 +157,7 @@ class DecisionConsoleColumnsTest {
         assertThat(reasons).extracting(DecisionConsoleColumns.Reason::group).doesNotContainNull();
     }
 
-    /** K25: only the model's own sentence is kept as its words; the sentence the engine wrote or added is the engine's. */
+    /** Only the model's own sentence is kept as its words; the sentence the engine wrote or added is the engine's. */
     @Test
     void theModelsSentenceIsKeptApartFromTheEngines() {
         String added = "Layer2 returned ESCALATE, so final autonomous action was terminalized to CHALLENGE by tiered "
@@ -192,7 +192,7 @@ class DecisionConsoleColumnsTest {
                 .doesNotContainKey("reason");
     }
 
-    /** K27: the usual values of each dimension, as the baseline view the prompt read holds them. */
+    /** The usual values of each dimension, as the baseline view the prompt read holds them. */
     @Test
     void theUsualValuesComeFromTheBaselineViewInTheNotationOfTheRequestsValue() {
         Map<String, Integer> actions = new LinkedHashMap<>();
@@ -221,7 +221,7 @@ class DecisionConsoleColumnsTest {
         assertThat(DecisionConsoleColumns.usualValues(null, DeviationDimension.TIME)).isEmpty();
     }
 
-    /** K17 (D11): the rules the model's answers still broke reach the summary, and the row asks for a review. */
+    /** The rules the model's answers still broke reach the summary, and the row asks for a review. */
     @Test
     void theRulesTheAnswersStillBrokeReachTheSummaryAndAskForAReview() {
         Map<String, Object> meta = meta(PromptRuntimeTelemetrySupport.RULE_BREACHES, List.of(

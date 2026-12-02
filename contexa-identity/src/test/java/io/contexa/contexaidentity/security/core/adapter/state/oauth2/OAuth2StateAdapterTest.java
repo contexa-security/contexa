@@ -266,7 +266,7 @@ class OAuth2StateAdapterTest {
 
     /**
      * Contexa's own beans of the authorization server, under their names: wherever the application could take them they are
-     * held (R-17 of docs/agent/운영모드-정상화-구현계획.md), so the adapter asks for each by its name and never by its type.
+     * held, so the adapter asks for each by its name and never by its type.
      */
     private void contexasAuthorizationServerBeans() {
         contexaBean(OAuth2StateAdapter.CONTEXA_JWT_DECODER, jwtDecoder);

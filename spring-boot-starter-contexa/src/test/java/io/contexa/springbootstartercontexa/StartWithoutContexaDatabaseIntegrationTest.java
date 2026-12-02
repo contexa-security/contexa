@@ -36,6 +36,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * An application that keeps its own sign-in starts without Contexa when Contexa's database is down, and says so in one line.
@@ -52,6 +53,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
 
     /** The operator's own settings name the mode: that is how the application was measured when it did not start. */
     @Test
+    @DisplayName("A mode set by the operator does not bring Contexa back when its database is down")
     void aModeSetByTheOperatorDoesNotBringContexaBackWhenItsDatabaseIsDown(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostApplication.class,
                 "contexa.ai.security.mode=SANDBOX", DOWN_DATABASE, DATABASE_USER, DATABASE_PASSWORD)) {
@@ -62,6 +64,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("The mode of the annotation starts without Contexa as well")
     void theModeOfTheAnnotationStartsWithoutContexaAsWell(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostApplication.class, DOWN_DATABASE, DATABASE_USER, DATABASE_PASSWORD)) {
             assertTheApplicationRunsWithoutContexa(context);
@@ -70,11 +73,12 @@ class StartWithoutContexaDatabaseIntegrationTest {
     }
 
     /**
-     * PR-16, on a real PostgreSQL: the database answers, and its account may not create the extension Contexa's start needs.
+     * On a real PostgreSQL: the database answers, and its account may not create the extension Contexa's start needs.
      * Given a database without the extension, an ordinary account and its password in these variables.
      */
     @Test
     @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_RESTRICTED_DB_URL", matches = ".+")
+    @DisplayName("An account that may not create the extensions leaves the application running without Contexa")
     void anAccountThatMayNotCreateTheExtensionsLeavesTheApplicationRunningWithoutContexa(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostApplication.class,
                 "contexa.datasource.url=" + System.getenv("CONTEXA_TEST_RESTRICTED_DB_URL"),
@@ -90,6 +94,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
 
     /** The application says it has no database of its own: with Contexa off nothing needs the one that is down. */
     @Test
+    @DisplayName("An application without a database of its own starts without Contexa too")
     void anApplicationWithoutADatabaseOfItsOwnStartsWithoutContexaToo(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostApplication.class, "contexa.ai.security.mode=SANDBOX",
                 "contexa.datasource.isolation.contexa-owned-application=true", DOWN_DATABASE, DATABASE_USER, DATABASE_PASSWORD)) {
@@ -100,6 +105,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
 
     /** The same reading of the mode: Contexa was switched off, and everything of it came back. */
     @Test
+    @DisplayName("Contexa switched off stays off with a mode in the settings")
     void contexaSwitchedOffStaysOffWithAModeInTheSettings(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostApplication.class,
                 "contexa.enabled=false", "contexa.ai.security.mode=SANDBOX", DOWN_DATABASE, DATABASE_USER, DATABASE_PASSWORD)) {
@@ -110,6 +116,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
 
     /** @EnableAISecurity is the decision to apply security: a mode left in the settings is not. */
     @Test
+    @DisplayName("A mode in the settings without the annotation leaves the application alone")
     void aModeInTheSettingsWithoutTheAnnotationLeavesTheApplicationAlone(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostWithoutAnnotation.class,
                 "contexa.ai.security.mode=SANDBOX", DOWN_DATABASE, DATABASE_USER, DATABASE_PASSWORD)) {
@@ -120,6 +127,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
 
     /** What the capability guidance used to name: the application did not start, on a bean of Contexa's. */
     @Test
+    @DisplayName("The engine switched off leaves an application that keeps its sign-in running without Contexa")
     void theEngineSwitchedOffLeavesAnApplicationThatKeepsItsSignInRunningWithoutContexa(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = start(HostApplication.class, "contexa.autonomous.enabled=false")) {
             assertTheApplicationRunsWithoutContexa(context);
@@ -130,6 +138,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
     }
 
     @Test
+    @DisplayName("The engine switched off stops an application whose sign-in Contexa owns with the reason")
     void theEngineSwitchedOffStopsAnApplicationWhoseSignInContexaOwnsWithTheReason() {
         assertThatThrownBy(() -> start(ContexaOwnedApplication.class, "contexa.autonomous.enabled=false").close())
                 .hasStackTraceContaining("nobody could sign in");
@@ -137,6 +146,7 @@ class StartWithoutContexaDatabaseIntegrationTest {
 
     /** Where Contexa owns the sign-in nobody could sign in without it. */
     @Test
+    @DisplayName("an application whose sign-in Contexa owns does not start without Contexa's database")
     void anApplicationWhoseSignInContexaOwnsDoesNotStart() {
         assertThatThrownBy(() -> start(ContexaOwnedApplication.class, DOWN_DATABASE, DATABASE_USER, DATABASE_PASSWORD).close())
                 .hasStackTraceContaining("Connection to 127.0.0.1:1 refused");

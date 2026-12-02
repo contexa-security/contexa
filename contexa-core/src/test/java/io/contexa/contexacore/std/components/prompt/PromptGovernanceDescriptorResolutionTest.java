@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PromptGovernanceDescriptorResolutionTest {
 
     /**
-     * W4-7 (inventory 6, bundle 10): the open source static descriptor is the normal path and is recorded as STATIC;
+     * The open source static descriptor is the normal path and is recorded as STATIC;
      * FALLBACK is kept for a registry lookup that failed.
      */
     @Test

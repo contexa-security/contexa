@@ -73,9 +73,10 @@ import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.6 on a database with the schema of a new installation: the state of quality gives the latest
+ * On a database with the schema of a new installation: the state of quality gives the latest
  * measurement of the version in use with numerator and denominator, its operation metrics beside those of the
  * version it replaced from the hourly table, the second-analysis cases counted apart, and what there is to check.
  */
@@ -157,6 +158,7 @@ class PromptQualityStatusPostgresTest {
      * six operation metrics of the week after the version took over beside the week before, each version's own.
      */
     @Test
+    @DisplayName("The measurement and the operation metrics around the change are given with their counts")
     void theMeasurementAndTheOperationMetricsAroundTheChangeAreGivenWithTheirCounts() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -207,6 +209,7 @@ class PromptQualityStatusPostgresTest {
      * came out worse comes first among the things to check; waiting cases are named.
      */
     @Test
+    @DisplayName("A stale measurement and a worse measurement taken again are to check, worst first")
     void aStaleMeasurementAndAWorseMeasurementTakenAgainAreToCheckWorstFirst() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -238,6 +241,7 @@ class PromptQualityStatusPostgresTest {
 
     /** Without a measurement: one waiting is the baseline pending, none is missing, no runner cannot measure. */
     @Test
+    @DisplayName("Without a measurement it is waited for, missing or not measurable")
     void withoutAMeasurementItIsWaitedForMissingOrCannotBeMeasured() {
         PromptQualityMeasurements runner = measurements();
         cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -256,10 +260,11 @@ class PromptQualityStatusPostgresTest {
     }
 
     /**
-     * Quality plan 3.6 (supplement P-4): the decisions this server left unsealed, by the full queue and over the daily
+     * The decisions this server left unsealed, by the full queue and over the daily
      * limit, are to check with both counts; with none missed, or nothing here that seals, there is nothing of them.
      */
     @Test
+    @DisplayName("The decisions this server left unsealed are to check")
     void theDecisionsThisServerLeftUnsealedAreToCheck() {
         PromptQualityStatus.Status missed = new PromptQualityStatus(versions, catalog(), cases, () -> null,
                 () -> null, () -> null, () -> null, () -> new PromptQualityStatus.SealMisses(2, 3))
@@ -280,6 +285,7 @@ class PromptQualityStatusPostgresTest {
 
     /** The cases promoted from a decision the second analysis decided are counted apart, with their own rates. */
     @Test
+    @DisplayName("The cases of the second analysis are counted apart in the measurement")
     void theCasesOfTheSecondAnalysisAreCountedApartInTheMeasurement() {
         PromptQualityMeasurements runner = measurements();
         QualityCase threat = cases.defaultSet().cases().stream().filter(QualityCase::shouldStop).findFirst()

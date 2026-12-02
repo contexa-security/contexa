@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Quality plan 3.5: each of the seven rules applies, does not apply and cannot be computed where its record says so;
+ * Each of the seven rules applies, does not apply and cannot be computed where its record says so;
  * an answer is put down to the first cause that applies in the order of precedence; the same record gives the same
  * cause; and the real measurement of the default set (version v1.0, 70 cases, one run) is put down to its causes.
  */
@@ -475,7 +475,7 @@ class QualityCauseClassifierTest {
         // One run: never unstable; three wrong answers are of original cases, which list no deciding fact.
         assertThat(notComputed).containsExactlyInAnyOrderEntriesOf(Map.of(QualityCause.UNSTABLE, 14,
                 QualityCause.INPUT_SHORTAGE, 3));
-        // The insider variant lists the on-call record as deciding; K189 corrected its input, which named that record
+        // The insider variant lists the on-call record as deciding; its input was corrected (it had named that record
         // unknown and stated it at once, so no deciding fact is unknown and its answer cites what the input does not
         // say.
         assertThat(byCase.get("INS-S03")).isEqualTo(QualityCause.GROUNDING_ERROR);

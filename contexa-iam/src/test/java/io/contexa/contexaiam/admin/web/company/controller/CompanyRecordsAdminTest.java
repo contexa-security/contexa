@@ -64,8 +64,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import org.junit.jupiter.api.DisplayName;
 
-/** docs/agent OC-2: the company's integrations put, list and delete company records; the console shows them. */
+/** The company's integrations put, list and delete company records; the console shows them. */
 class CompanyRecordsAdminTest {
 
     private static final Instant NOW = Instant.parse("2026-10-23T06:00:00Z");
@@ -81,6 +82,7 @@ class CompanyRecordsAdminTest {
     private final Authentication integration = new UsernamePasswordAuthenticationToken("hr-sync", null, List.of());
 
     @Test
+    @DisplayName("An integration puts, lists and deletes records and every change is audited")
     void anIntegrationPutsListsAndDeletesRecordsAndEveryChangeIsAudited() {
         ResponseEntity<?> put = api.put(null, records(), integration);
 
@@ -117,6 +119,7 @@ class CompanyRecordsAdminTest {
     }
 
     @Test
+    @DisplayName("Records that cannot be kept are refused with every problem")
     void recordsThatCannotBeKeptAreRefusedWithEveryProblem() {
         CompanyRecordSet invalid = new CompanyRecordSet(null, null, List.of(new Assignment("alice", null, null, null,
                 null)), null, null, null, null, null, null, null, List.of(new NetworkZone("office", "CORPORATE")));
@@ -136,6 +139,7 @@ class CompanyRecordsAdminTest {
     }
 
     @Test
+    @DisplayName("Only administrators reach the API and the console")
     void onlyAdministratorsReachTheApiAndTheConsole() {
         assertThat(CompanyRecordsApiController.class.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("hasAuthority('ROLE_ADMIN')");
@@ -146,6 +150,7 @@ class CompanyRecordsAdminTest {
     }
 
     @Test
+    @DisplayName("The console shows each record with its values and who put it")
     void theConsoleShowsEachRecordWithItsValuesAndWhoPutIt() {
         service.put("hr-sync", null, records());
         CompanyRecordsAdminController console = new CompanyRecordsAdminController(service);
@@ -195,7 +200,7 @@ class CompanyRecordsAdminTest {
         ClassLoaderTemplateResolver templates = resolver("templates/", 2);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
-        // K95: the JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
+        // The JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
         // (UTF-8), or a later test of the JVM gets this one's ISO-8859-1 text.
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);

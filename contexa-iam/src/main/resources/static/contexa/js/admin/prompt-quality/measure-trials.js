@@ -1,11 +1,11 @@
 /*
- * Measure and compare, a measurement on the latest sealed decisions (quality plan 3.8): the trial of the prompt versions
- * (plan 3.10, screen 4) moved here. The latest sealed decisions decided again with two versions, nothing applied; with no
+ * Measure and compare, a measurement on the latest sealed decisions: the trial of the prompt versions
+ * moved here. The latest sealed decisions decided again with two versions, nothing applied; with no
  * right answer it shows the share that kept its action, the format errors, the decision time and the answer length,
  * the actions of each version and the decisions that changed. Its start is the measurement start's other input, its
  * runs stand in the list of the measurements, its result is a view of the screen (under "two versions"), and the results
  * of a version running alongside the decisions stand under the list. It reads and starts trials through the JSON of the
- * prompt versions (PV), as before. Quality plan 3.10: each version's actions are counted as first answered and, when the
+ * prompt versions (PV), as before. Each version's actions are counted as first answered and, when the
  * trial kept them, as they end under the server's closing rules after the second pass of an ESCALATE.
  */
 (function (global) {
@@ -172,7 +172,7 @@
             lines.push(t('pv.trial.fewer', ZT.count(trial.requested), ZT.count(trial.actual)));
         }
         if (trial.status === 'QUEUED') {
-            // Quality plan 3.3: one server at a time runs the measurements and the trials.
+            // One server at a time runs the measurements and the trials.
             lines.push(t('pv.trial.queuedLine'));
         }
         if (trial.failure) {
@@ -205,13 +205,13 @@
     }
 
     /**
-     * The actions of each version as first answered and, quality plan 3.10, as they end under the server's closing
+     * The actions of each version as first answered and as they end under the server's closing
      * rules; a trial of a release before keeps no final action, and shows the first answers alone.
      */
     function distributionCard(result) {
         const finals = (result.reference.finalAnswered || 0) + (result.candidate.finalAnswered || 0) > 0;
         const head = el('tr', {}, el('th', {scope: 'col', text: t('pv.trial.version')}),
-            // K121: an action's word of a hyphen (Step-up) is kept whole in its head by a hyphen that does not break
+            // An action's word of a hyphen (Step-up) is kept whole in its head by a hyphen that does not break
             ...PV.ACTIONS.map(action => el('th', {scope: 'col', class: 'zt-num',
                 text: PV.actionName(action).replace(/-/g, '‑')})),
             el('th', {scope: 'col', class: 'zt-num', text: t('pv.trial.noAnswer')}));
@@ -247,7 +247,7 @@
     }
 
     /**
-     * Quality plan 3.6: the sealed decisions the two versions decided differently, which can be made cases, by their
+     * The sealed decisions the two versions decided differently, which can be made cases, by their
      * decision and by their request; null when they cannot be read (the changes are shown without the button).
      */
     async function divergentOf(id) {
@@ -293,7 +293,7 @@
             const asked = await PV.confirm({title: t('pqa.answer.trialTitle'),
                 rows: [[t('pv.trial.column.target'), target], [t('pqa.answer.trialActions'),
                     PV.actionName(pair.referenceAction) + ' → ' + PV.actionName(pair.candidateAction)]],
-                // Quality plan 3.2: the person's data the case keeps is said before it is kept, as on every way in.
+                // The person's data the case keeps is said before it is kept, as on every way in.
                 content: [global.PQA_CASE_ANSWER.privacyNotice(), answer.node, PQA.muted(t('pqa.answer.trialNote'))],
                 confirmLabel: t('pqa.answer.promote'),
                 icon: 'fa-upload'});
@@ -369,12 +369,12 @@
     const OUTCOME_COLUMNS = ['version', 'stage', 'action', 'packages', 'failed', 'passed', 'notInspected'];
     const COUNT_COLUMNS = ['packages', 'failed', 'passed', 'notInspected'];
     /**
-     * K115: a phone keeps the version and the counts to act on (failed, not inspected) inside the card: the stage and
+     * A phone keeps the version and the counts to act on (failed, not inspected) inside the card: the stage and
      * the action read under the version, the sealed and the passed counts stay in the wider layouts.
      */
     const WIDE_COLUMNS = ['stage', 'action', 'packages', 'passed'];
 
-    /** A count in a narrow column: shortened in place on a phone (1.3), the whole count in its tooltip. */
+    /** A count in a narrow column: shortened in place on a phone, the whole count in its tooltip. */
     function countCell(value, column) {
         return el('td', {class: 'zt-num' + (WIDE_COLUMNS.includes(column) ? ' zt-wide' : ''), title: ZT.count(value)},
             el('div', {class: 'zt-long', text: ZT.count(value)}), el('div', {class: 'zt-short', text: ZT.shortCount(value)}));
@@ -401,7 +401,7 @@
     }
 
     /**
-     * Plan 3.9: the shadow runs of a period paired with the decisions of their requests, the sealed decisions of the
+     * The shadow runs of a period paired with the decisions of their requests, the sealed decisions of the
      * period per version, stage and action with their latest inspection, and each pair with its sealed packages: what
      * the release comparison showed.
      */
@@ -468,7 +468,7 @@
         }
         if ((shadow.cases || []).length) {
             const body = el('tbody');
-            // K115: a phone reads each side as a line under the request, and each seal by its side's short word
+            // A phone reads each side as a line under the request, and each seal by its side's short word
             const side = (version, action) => (version || '—') + ' · ' + (action ? PV.actionName(action) : '—');
             const seal = (id, key) => id ? el('a', {class: 'zt-link', href: EVIDENCE + encodeURIComponent(id), title: t(key)},
                 el('span', {class: 'zt-long', text: t(key)}), el('span', {class: 'zt-short', text: t(key + '.short')})) : null;

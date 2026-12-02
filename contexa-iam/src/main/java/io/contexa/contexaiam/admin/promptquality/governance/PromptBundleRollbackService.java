@@ -22,16 +22,16 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * W6-10 (P6-CHANGE-7, version management design 9.3-6): the rollback of a prompt bundle, run by one operator. The
+ * The rollback of a prompt bundle, run by one operator. The
  * active bundle of a scope is switched at once to a rollback target its manifest declares, when the target is in this
  * build, its manifest reads the vocabulary the stored data is in, and the target's policy set is there (a host without
  * policy sets records that the condition does not apply). The source becomes DEPRECATED, the target ACTIVE, the
  * runtime caches are told and the execution is recorded with its conditions. An emergency stop runs the same way and
  * waits for a second operator's approval. A refused rollback is recorded with its reasons and changes nothing.
  *
- * <p>Plan 3.9: a rollback to a version of the database ({@code v2.0}) goes to a version of the scope that exists, is
+ * <p>A rollback to a version of the database ({@code v2.0}) goes to a version of the scope that exists, is
  * not hidden and has its registry row; a target that is missing, hidden or not registered is refused as
- * {@link #TARGET_MISSING_OR_HIDDEN}. Plan 3.4: it goes back only to a version the scope used for decisions before
+ * {@link #TARGET_MISSING_OR_HIDDEN}. It goes back only to a version the scope used for decisions before
  * ({@code PromptVersionCatalog.usedForDecisions}); any other target is refused as
  * {@link #TARGET_NOT_USED_FOR_DECISIONS}, so a version nobody measured or used does not reach the decisions this way.
  * Its vocabulary is its reason codes: a security decision version whose reason codes are not the engine's is refused as
@@ -50,16 +50,16 @@ public class PromptBundleRollbackService {
     public static final String INCOMPLETE = "INCOMPLETE";
     public static final String NOT_APPLICABLE = "NOT_APPLICABLE";
     /**
-     * Plan 3.9: the target version is missing, hidden or not registered in the scope (what TARGET_NOT_IN_BUILD,
+     * The target version is missing, hidden or not registered in the scope (what TARGET_NOT_IN_BUILD,
      * TARGET_NOT_DECLARED and TARGET_NOT_REGISTERED said apart); also the readiness of a rollback ledger row whose
      * target cannot run.
      */
     public static final String TARGET_MISSING_OR_HIDDEN = "TARGET_MISSING_OR_HIDDEN";
-    /** Plan 3.4: the target version exists but the scope never used it for decisions. */
+    /** The target version exists but the scope never used it for decisions. */
     public static final String TARGET_NOT_USED_FOR_DECISIONS = "TARGET_NOT_USED_FOR_DECISIONS";
-    /** W7-14: how many executions of a bundle the version screen lists. */
+    /** How many executions of a bundle the version screen lists. */
     private static final int EXECUTION_LIMIT = 20;
-    /** N-GOV-5: the stored values of an active release, of every vocabulary (decision 1). */
+    /** The stored values of an active release, of every vocabulary. */
     private static final String ACTIVE_STATES = PromptBundleState.sqlList(PromptBundleState.ACTIVE);
 
     private final JdbcTemplate jdbc;
@@ -89,7 +89,7 @@ public class PromptBundleRollbackService {
     }
 
     /**
-     * The conditions the rollback was checked against; plan 3.4: whether the scope used the target for decisions
+     * The conditions the rollback was checked against, and whether the scope used the target for decisions
      * before (a bundle's declared target is, by its declaration).
      */
     public record Conditions(boolean sourceExecuting, boolean targetInBuild, boolean targetDeclared,
@@ -151,7 +151,7 @@ public class PromptBundleRollbackService {
         String key = request.promptKey().trim();
         String to = request.toVersion().trim();
         boolean sourceExecuting = executing(registryStatus(scope, key, request.fromVersion()));
-        // W6-10: the policy set the target runs with, of a host that keeps policy sets; a version is named as v2.0.
+        // The policy set the target runs with, of a host that keeps policy sets; a version is named as v2.0.
         String policySet = policySets == null ? NOT_APPLICABLE
                 : policySets.policySetExists(scope, key, to) ? "PRESENT" : "MISSING";
         boolean targetRegistered = registryStatus(scope, key, to) != null;
@@ -181,10 +181,10 @@ public class PromptBundleRollbackService {
             record(executionKey, request, actor, REFUSED, conditions, refusals, List.of(), now);
             return new Result(executionKey, REFUSED, conditions, List.copyOf(refusals));
         }
-        // N-RBK-1: new writes store the canonical state names (PromptBundleState), as the release gate does.
+        // New writes store the canonical state names (PromptBundleState), as the release gate does.
         setStatus(scope, key, request.fromVersion(), replacedState(request.fromVersion()).name(), now);
         setStatus(scope, key, to, PromptBundleState.ACTIVE.name(), now);
-        // N-GOV-5: the target is the one active release of its scope, prompt key and template; the other active
+        // The target is the one active release of its scope, prompt key and template; the other active
         // releases it replaces are deprecated with the source (a version is no longer used: AVAILABLE) and named in
         // the execution's conditions.
         List<String> superseded = otherActiveVersions(scope, key, request.fromVersion(), to);
@@ -197,8 +197,8 @@ public class PromptBundleRollbackService {
     }
 
     /**
-     * Plan 3.9: the conditions of a target version. It runs when the version table of the scope has it and it is not
-     * hidden; plan 3.4: it is a target when the scope used it for decisions before (it is "used for decisions" again);
+     * The conditions of a target version. It runs when the version table of the scope has it and it is not
+     * hidden; it is a target when the scope used it for decisions before (it is "used for decisions" again);
      * its vocabulary is its reason codes, which a security decision version must share with the engine (a prompt
      * without reason codes has no vocabulary to differ in). A target that does not run is refused as missing or hidden
      * alone.
@@ -213,7 +213,7 @@ public class PromptBundleRollbackService {
     }
 
     /**
-     * The conditions of a target bundle (the prompts that still have manifests, plan 6-7): it runs in this build (K1: a
+     * The conditions of a target bundle (the prompts that still have manifests): it runs in this build (a
      * manifest kept only as a record is not), the source's manifest declares it, and its manifest reads the vocabulary
      * the stored data is in.
      */
@@ -272,13 +272,13 @@ public class PromptBundleRollbackService {
         return new Result(executionKey, APPROVED, null, List.of());
     }
 
-    /** W7-14: a recorded rollback execution as the version screen lists it. */
+    /** A recorded rollback execution as the version screen lists it. */
     public record Execution(String executionKey, String fromVersion, String toVersion, String actor, String reason,
                             boolean emergency, String status, LocalDateTime executedAt, String approvedBy,
                             LocalDateTime approvedAt) {
     }
 
-    /** W7-14: the latest rollback executions from or to a bundle of a scope, newest first. */
+    /** The latest rollback executions from or to a bundle of a scope, newest first. */
     public List<Execution> executions(String registryScope, String promptKey, String bundleVersion) {
         return jdbc.query("select execution_key, from_version, to_version, actor, reason, emergency, status, "
                         + "executed_at, approved_by, approved_at from ctxa_prompt_governance_rollback_execution "
@@ -296,8 +296,8 @@ public class PromptBundleRollbackService {
     }
 
     /**
-     * PV-3: the rollback ledger said READY for every declared target, whether or not the target could run. A target is
-     * ready only when it runs (plan 3.9: a version of its scope that exists and is not hidden, or a bundle in this
+     * Earlier, the rollback ledger said READY for every declared target, whether or not the target could run. A target is
+     * ready only when it runs (a version of its scope that exists and is not hidden, or a bundle in this
      * build); the rows that said otherwise are corrected. Returns how many changed.
      */
     public int correctRollbackReadiness() {
@@ -326,7 +326,7 @@ public class PromptBundleRollbackService {
         return statuses.isEmpty() ? null : statuses.get(0);
     }
 
-    /** N-GOV-5: the other active releases of the target's scope, prompt key and template, by version. */
+    /** The other active releases of the target's scope, prompt key and template, by version. */
     private List<String> otherActiveVersions(String scope, String key, String fromVersion, String toVersion) {
         return jdbc.queryForList("select prompt_version from ctxa_prompt_governance_registry where registry_scope = ? "
                         + "and prompt_key = ? and prompt_version not in (?, ?) and upper(release_status) in ("

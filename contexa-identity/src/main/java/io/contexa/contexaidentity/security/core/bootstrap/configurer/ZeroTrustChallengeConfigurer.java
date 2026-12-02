@@ -43,8 +43,8 @@ public class ZeroTrustChallengeConfigurer implements SecurityConfigurer {
     }
 
     /**
-     * Tells the filter, for each realm, whether a challenged user can step up in an MFA flow (R-13 of
-     * docs/agent/운영모드-정상화-구현계획.md). The application's users step up in a flow of the application's; the flow of
+     * Tells the filter, for each realm, whether a challenged user can step up in an MFA flow.
+     * The application's users step up in a flow of the application's; the flow of
      * Contexa's administrators ({@link ContexaSignInRealm#ADMIN_FLOW_NAME}) joins the application's flows too, and it is
      * the console's procedure only.
      */

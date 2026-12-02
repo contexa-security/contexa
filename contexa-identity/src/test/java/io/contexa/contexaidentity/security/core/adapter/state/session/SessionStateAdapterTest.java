@@ -184,7 +184,7 @@ class SessionStateAdapterTest {
     }
 
     @Test
-    @DisplayName("apply uses the customizer the flow's .session(customizer) gave (A1-10)")
+    @DisplayName("apply uses the customizer the flow's .session(customizer) gave")
     void applyUsesTheFlowsSessionCustomizer() throws Exception {
         Customizer<SessionStateConfigurer> customizer = session -> { };
         AuthenticationFlowConfig flowConfig = AuthenticationFlowConfig.builder("form_flow")

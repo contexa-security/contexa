@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.context.decision;
 
 /**
- * Why a company record does not cover a request, or why the company's policy is not satisfied (W2-5). The order is
+ * Why a company record does not cover a request, or why the company's policy is not satisfied. The order is
  * the order in which a record's failures are stated, the first one being the reason the policy names.
  */
 public enum PolicyReason {

@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The record of what was done to a version in the console's audit log (plan 3.7, {@code ctxa_audit_log}), which the
+ * The record of what was done to a version in the console's audit log ({@code ctxa_audit_log}), which the
  * history table of the version screens reads: the action is the {@link PromptVersionAudit} name, the resource is
  * {@code {prompt}@{version}}, the reason is the detail (the reason given or the document's name), and the details hold
  * the scope, the prompt, the version and the detail. The record is written apart from the action; one that cannot be

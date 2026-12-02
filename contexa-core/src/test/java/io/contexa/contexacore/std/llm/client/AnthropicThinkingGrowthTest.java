@@ -37,9 +37,10 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * T11 (design 4.5-E, BR-V3b): a Claude model that thinks more the longer its input is, and whose thinking counts against
+ * A Claude model that thinks more the longer its input is, and whose thinking counts against
  * the output limit. With thinking off nothing is cut; with the model's default thinking and no allowance the cuts grow
  * with the input and each call records them; an allowance keeps the answer's share. The fake model reads the thinking
  * field and the output limit of the options the orchestrator sends.
@@ -50,6 +51,7 @@ class AnthropicThinkingGrowthTest {
     private static final List<Integer> INPUT_CHARS = List.of(2000, 6000, 10000, 14000);
 
     @Test
+    @DisplayName("Thinking off cuts nothing while the default thinking cuts more as the input grows")
     void thinkingOffCutsNothingWhileTheDefaultThinkingCutsMoreAsTheInputGrows() {
         Map<Integer, String> off = run("OFF", 0);
         Map<Integer, String> modelDefault = run("PROVIDER_DEFAULT", 0);
@@ -62,6 +64,7 @@ class AnthropicThinkingGrowthTest {
     }
 
     @Test
+    @DisplayName("Every call records what it sent and how the provider ended")
     void everyCallRecordsWhatItSentAndHowTheProviderEnded() {
         GrowingThinkingModel model = new GrowingThinkingModel();
         ExecutionContext call = call(14000, "PROVIDER_DEFAULT", 0);

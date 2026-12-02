@@ -163,7 +163,7 @@ public class PipelineOrchestrator {
 
     /**
      * The empty answer of the type that the fallback fills: made with the request and a failure status by a type that
-     * takes them (K123: it was asked for without them, so such a type could not be made), else by its no-argument
+     * takes them (without them such a type could not be made), else by its no-argument
      * constructor.
      */
     private static <R extends AIResponse> R createResponseInstance(Class<R> responseType, String requestId)

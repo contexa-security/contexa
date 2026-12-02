@@ -2,6 +2,7 @@ package io.contexa.contexacore.autonomous.store;
 
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -15,8 +16,9 @@ class InMemoryExpiringStoresTest {
     private final AdjustableClock clock = new AdjustableClock();
 
     @Test
+    @DisplayName("Block MFA verification is released after its TTL")
     void blockMfaVerificationIsReleasedAfterItsTtl() {
-        // Z-16 (1-d): the in-memory decision repository keeps the verification beside the user's other BLOCK MFA
+        // The in-memory decision repository keeps the verification beside the user's other BLOCK MFA
         // state, as the Redis keys sit side by side; its clock and its sweep release it.
         InMemoryZeroTrustActionRepository decisions =
                 new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -33,6 +35,7 @@ class InMemoryExpiringStoresTest {
     }
 
     @Test
+    @DisplayName("User records are released only after their ttls")
     void userRecordsAreReleasedOnlyAfterTheirTtls() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore(
                 Duration.ofHours(24), Duration.ofDays(7), Duration.ofDays(7), clock);
@@ -51,6 +54,7 @@ class InMemoryExpiringStoresTest {
     }
 
     @Test
+    @DisplayName("Login failures are released only after the longest queried window")
     void loginFailuresAreReleasedOnlyAfterTheLongestQueriedWindow() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore(
                 Duration.ofHours(24), Duration.ofDays(7), Duration.ofDays(7), clock);
@@ -67,8 +71,9 @@ class InMemoryExpiringStoresTest {
     }
 
     @Test
+    @DisplayName("Stopped requests last as long as the challenge and their verification as long as the allow")
     void stoppedRequestsLastAsLongAsTheChallengeAndTheirVerificationAsLongAsTheAllow() {
-        // N-LRN-3: a stopped request waits for the step-up while the challenge is in force (30 min); once verified it
+        // A stopped request waits for the step-up while the challenge is in force (30 min); once verified it
         // is sent again under the ALLOW the step-up writes, set here to 15 s.
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore(
                 Duration.ofHours(24), Duration.ofDays(7), Duration.ofDays(7), clock);
@@ -93,6 +98,7 @@ class InMemoryExpiringStoresTest {
     }
 
     @Test
+    @DisplayName("A failing store does not stop the sweep")
     void aFailingStoreDoesNotStopTheSweep() {
         AtomicInteger swept = new AtomicInteger();
         ExpiringStateStore failing = () -> {

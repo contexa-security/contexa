@@ -50,7 +50,7 @@ class PromptInspectionSessionFactsTest {
                 "authStateJson.authMethod");
     }
 
-    /** R1b-5: a sealed authentication state that does not read leaves the login method unchecked, not compared. */
+    /** A sealed authentication state that does not read leaves the login method unchecked, not compared. */
     @Test
     void aSealedAuthenticationStateThatDoesNotReadLeavesTheLoginMethodUnchecked() {
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains("=== SESSION"));
@@ -110,7 +110,7 @@ class PromptInspectionSessionFactsTest {
                 "MfaFailures: 2 recent MFA failures (window not stated)",
                 "MfaFailures: 0 recent MFA failures (window not stated)",
                 "canonicalContext.session.recentMfaFailureCount");
-        // W5-10 D5: a request whose seal holds the engine's own count of the last 60 minutes states it before the host's
+        // A request whose seal holds the engine's own count of the last 60 minutes states it before the host's
         // count; this assertion changes the host's count only.
         String engine = engineCountOf(InspectionGolden.render(text -> text.contains("=== SESSION")).userPrompt());
         assertLine(context -> session(context).setRecentRequestCount(17), null,
@@ -142,7 +142,7 @@ class PromptInspectionSessionFactsTest {
     }
 
     /**
-     * R1b-2: requests of the same time are drawn in the render's list order (time, then text); the inspector reads them
+     * Requests of the same time are drawn in the render's list order (time, then text); the inspector reads them
      * by the render's own function, so the order it expects is the render's.
      */
     @Test
@@ -172,7 +172,7 @@ class PromptInspectionSessionFactsTest {
     }
 
     /**
-     * R1b-2: the inspector expects what the render draws. The render of a golden case whose sealed session carries an
+     * The inspector expects what the render draws. The render of a golden case whose sealed session carries an
      * MFA elsewhere and every count (one without its window) is inspected without a finding on those lines.
      */
     @Test

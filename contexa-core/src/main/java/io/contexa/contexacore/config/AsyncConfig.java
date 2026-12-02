@@ -166,7 +166,7 @@ public class AsyncConfig {
         }
     }
 
-    /** Q-23: a bounded line in the order of {@link AnalysisTurn}; the pool grows to its maximum before anyone waits. */
+    /** A bounded line in the order of {@link AnalysisTurn}; the pool grows to its maximum before anyone waits. */
     private static final class ScalingQueue extends PriorityBlockingQueue<Runnable> {
 
         private static final int INITIAL_LINE_SIZE = 64;

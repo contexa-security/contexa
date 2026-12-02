@@ -6,7 +6,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W2-4: the operating system in one vocabulary and the device as one dimension, the browser on the system. */
+/** The operating system in one vocabulary and the device as one dimension, the browser on the system. */
 class SecuritySemanticNormalizerDeviceTest {
 
     @Test

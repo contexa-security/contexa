@@ -44,7 +44,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * docs/agent B4: the OpenID AuthZEN Authorization API 1.0 evaluation endpoints and metadata. An enforcement point (an
+ * The OpenID AuthZEN Authorization API 1.0 evaluation endpoints and metadata. An enforcement point (an
  * API gateway, an MCP server) authenticated with the configured authority asks Contexa's decision about a request it
  * received; {@code decision} is true only for an enforced ALLOW (or while Contexa does not enforce), and {@code context}
  * carries Contexa's decision, risk and reasoning. The search APIs are not offered.

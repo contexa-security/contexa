@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * A delegation as the host's business records keep it (A1-4, AG-1e): who delegated what work to which agent, within
+ * A delegation as the host's business records keep it: who delegated what work to which agent, within
  * which operations and resources, until when. {@code null} means the record does not state the fact; an empty list
  * states no operation or resource.
  *
@@ -35,13 +35,13 @@ import java.util.List;
  * @param privilegedExportAllowed whether the work may export privileged data
  * @param containmentOnly         whether the agent may only read or contain, not change or export anything
  * @param expiresAt               when the delegation ends
- * @param recordedBy              who wrote the record (A2-10): the delegator, an agent, an administrator; null when
+ * @param recordedBy              who wrote the record: the delegator, an agent, an administrator; null when
  *                                the host does not say
  * @param recordedAt              when the record was written; null when the host does not say
  * @param maxItemsPerRequest      the most items one request under this delegation may carry (an export's item
- *                                count), or null when the record states none (RL-6)
+ *                                count), or null when the record states none
  * @param maxItemsTotal           the most items the agent may move under this delegation in its session, or null
- *                                when the record states none (RL-6)
+ *                                when the record states none
  */
 public record DelegationRecord(
         String delegationId,
@@ -66,7 +66,7 @@ public record DelegationRecord(
         allowedResources = allowedResources == null ? List.of() : List.copyOf(allowedResources);
     }
 
-    /** A record that states no quantity limit (the form before RL-6). */
+    /** A record that states no quantity limit (the form of an earlier version). */
     public DelegationRecord(String delegationId, String delegatorId, String agentId, String objectiveId,
                             String objectiveFamily, String objectiveSummary, List<String> allowedOperations,
                             List<String> allowedResources, Boolean approvalRequired, Boolean privilegedExportAllowed,
@@ -76,7 +76,7 @@ public record DelegationRecord(
                 recordedAt, null, null);
     }
 
-    /** A record that does not say who wrote it or when (the form before A2-10). */
+    /** A record that does not say who wrote it or when (the form of an earlier version). */
     public DelegationRecord(String delegationId, String delegatorId, String agentId, String objectiveId,
                             String objectiveFamily, String objectiveSummary, List<String> allowedOperations,
                             List<String> allowedResources, Boolean approvalRequired, Boolean privilegedExportAllowed,

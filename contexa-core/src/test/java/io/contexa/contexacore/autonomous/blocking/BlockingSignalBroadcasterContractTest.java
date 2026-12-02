@@ -30,8 +30,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * What a block signal decides for a response in flight, the same for the in-memory and the Redis broadcaster
- * (docs/showcase/응답차단-수정계획.md RT-1): a BLOCK received after the response started cuts it, one received before
+ * What a block signal decides for a response in flight, the same for the in-memory and the Redis broadcaster: a
+ * BLOCK received after the response started cuts it, one received before
  * does not, the signal stays after a cut so that every response of the user in flight is cut, and a BLOCK in force is
  * read once per interval so that a missed signal still cuts.
  */

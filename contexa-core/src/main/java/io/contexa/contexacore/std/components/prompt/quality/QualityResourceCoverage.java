@@ -29,8 +29,8 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * Which resources and resource classes a case set covers, beside the decisions of the operation of each class
- * (quality P46). The cost of a measurement follows the cases, not the resources protected, so a set covers few
+ * Which resources and resource classes a case set covers, beside the decisions of the operation of each class.
+ * The cost of a measurement follows the cases, not the resources protected, so a set covers few
  * resources and is read by class: per class, the roots that must be stopped and those that must be allowed, and the
  * decisions the operation made in the period. A class the operation decided in that has no case, or too few roots on
  * a side for a paired comparison of the class ever to be significant, is a gap.

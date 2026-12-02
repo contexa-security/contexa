@@ -18,10 +18,10 @@ package io.contexa.contexacore.autonomous.context.decision;
 import java.util.List;
 
 /**
- * Whether the company's policies for the request are satisfied at the request time (W2-5).
+ * Whether the company's policies for the request are satisfied at the request time.
  *
  * @param satisfied   true when every policy is satisfied, false when one is not, null when the host stated no policy,
- *                    a policy the engine cannot read, or a fact a policy needs is not known (P2 correction 3)
+ *                    a policy the engine cannot read, or a fact a policy needs is not known
  * @param reason      why the first unsatisfied policy is not satisfied, null otherwise
  * @param recordIds   the records that satisfy or fail the policies ({@code APR-...}); an exception names no record
  * @param detail      the satisfaction in words: {@code approval APR-... decided 20 min after this request}

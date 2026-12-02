@@ -30,7 +30,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-/** K130: a classification of a condition template is audited with its values before and after; one as it was not. */
+/** A classification of a condition template is audited with its values before and after; one as it was not. */
 class ConditionTemplateAuditTest {
 
     @Test

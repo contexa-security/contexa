@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.service.UserAccountChangeListener;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
@@ -32,7 +33,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (4.2, 2-a to 2-f): the in-memory and the Redis Zero Trust services treat the user's sessions alike. An
+ * The in-memory and the Redis Zero Trust services treat the user's sessions alike. An
  * invalidation lasts the configured TTL and only it ends one; a forced logout reaches every id the service tracks and
  * every id of the context store's session list; neither a logout nor a forced logout removes what the context store
  * keeps (the session list, whose recent requests the analysis counts, and each session's records, which only that
@@ -54,6 +55,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     protected abstract void elapse(Duration elapsed);
 
     @Test
+    @DisplayName("An invalidation lasts the configured cache TTL")
     void anInvalidationLastsTheConfiguredCacheTtl() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         properties.getCache().setTtlHours(1);
@@ -72,6 +74,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     }
 
     @Test
+    @DisplayName("A logout leaves an invalidated session invalidated")
     void aLogoutLeavesAnInvalidatedSessionInvalidated() {
         AbstractZeroTrustSecurityService service = createService(new SecurityZeroTrustProperties());
         String user = id("user");
@@ -84,6 +87,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     }
 
     @Test
+    @DisplayName("Forced logout reaches every ID of the context stores session list")
     void forcedLogoutReachesEveryIdOfTheContextStoresSessionList() {
         AbstractZeroTrustSecurityService service = createService(new SecurityZeroTrustProperties());
         String user = id("user");
@@ -99,6 +103,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     }
 
     @Test
+    @DisplayName("A new password ends every session of the user and only those")
     void aNewPasswordEndsEverySessionOfTheUserAndOnlyThose() {
         AbstractZeroTrustSecurityService service = createService(new SecurityZeroTrustProperties());
         String user = id("user");
@@ -123,6 +128,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     }
 
     @Test
+    @DisplayName("Neither a logout nor a forced logout removes what the context store keeps")
     void neitherALogoutNorAForcedLogoutRemovesWhatTheContextStoreKeeps() {
         AbstractZeroTrustSecurityService service = createService(new SecurityZeroTrustProperties());
         String user = id("user");
@@ -148,6 +154,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     }
 
     @Test
+    @DisplayName("A destroyed container session stays tracked until its deadline")
     void aDestroyedContainerSessionStaysTrackedUntilItsDeadline() {
         AbstractZeroTrustSecurityService service = createService(new SecurityZeroTrustProperties());
         String user = id("user");
@@ -175,6 +182,7 @@ abstract class AbstractZeroTrustSessionServiceContractTest {
     }
 
     @Test
+    @DisplayName("An ID registered again without a deadline keeps the deadline it had")
     void anIdRegisteredAgainWithoutADeadlineKeepsTheDeadlineItHad() throws InterruptedException {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         properties.getSessionTracking().setMaxUntimedSessionsPerUser(1);

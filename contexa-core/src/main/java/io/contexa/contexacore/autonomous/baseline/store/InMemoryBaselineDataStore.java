@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * In-memory baselines. Z-16 (F1): as in the Redis store, a baseline lasts the retention from its last save; past
+ * In-memory baselines. As in the Redis store, a baseline lasts the retention from its last save; past
  * 100,000 baselines of a kind the one saved the longest ago goes first, as Redis {@code volatile-ttl} evicts. The sweep
  * releases the baselines past the retention. Each kind also keeps within a limit of its own in bytes, a share of the
  * heap, the one saved the longest ago going first: personal baselines do not push out an organization's, which every
@@ -103,10 +103,10 @@ public class InMemoryBaselineDataStore implements BaselineDataStore, ExpiringSta
         if (userId != null) {
             String userKey = ZeroTrustUserKey.person(userId);
             userBaselines.remove(userKey);
-            // The user's baselines under every tenant (W5-10 D9); an agent that bears the user's name ends the same way.
+            // The user's baselines under every tenant; an agent that bears the user's name ends the same way.
             String agentOfThatName = LearningSubject.AGENT_KEY + userKey;
             userBaselines.removeIf(key -> key.endsWith(TENANT_SEPARATOR + userKey) && !key.endsWith(agentOfThatName));
-            // docs/agent A3-1: the baselines of the agents acting for the user, in every tenant.
+            // The baselines of the agents acting for the user, in every tenant.
             String agentKeys = userKey + LearningSubject.AGENT_KEY;
             userBaselines.removeIf(key -> key.startsWith(agentKeys)
                     || key.contains(TENANT_SEPARATOR + agentKeys));

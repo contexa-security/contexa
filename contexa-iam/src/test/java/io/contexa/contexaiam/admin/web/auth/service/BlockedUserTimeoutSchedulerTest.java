@@ -112,7 +112,7 @@ class BlockedUserTimeoutSchedulerTest {
         assertThat(record.getRiskScore()).isEqualTo(75.5);
     }
 
-    /** Console design 7.3: nobody asked for a release within the answer time, so the block stays. */
+    /** Nobody asked for a release within the answer time, so the block stays. */
     @Test
     void aBlockNobodyAnsweredIsKept() {
         ZeroTrustDecisionOutcomes outcomes = mock(ZeroTrustDecisionOutcomes.class);

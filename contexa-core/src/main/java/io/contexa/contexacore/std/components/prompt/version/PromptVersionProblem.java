@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.components.prompt.version;
 import java.util.Objects;
 
 /**
- * Why a prompt version document cannot be saved (plan 3.5 and 3.6): what is wrong, where, and the detail a screen
+ * Why a prompt version document cannot be saved: what is wrong, where, and the detail a screen
  * names in its own words. A document with any problem is not saved.
  *
  * @param code   what is wrong
@@ -49,7 +49,7 @@ public record PromptVersionProblem(Code code, String where, String detail) {
         NO_BASE,
         /**
          * The screen makes a version on a base that came from a document (an import or the document folder): the
-         * document is where that version is changed (plan 3.3).
+         * document is where that version is changed.
          */
         BASE_FROM_DOCUMENT,
         /** The document is one version of the same origin already registered. */
@@ -71,7 +71,7 @@ public record PromptVersionProblem(Code code, String where, String detail) {
         /** Two parts have the same key, or an added part has the key of a part of the base. */
         DUPLICATE_KEY,
         /**
-         * K67: a block added to the user prompt is titled as a block of the engine, so its header would read as that
+         * A block added to the user prompt is titled as a block of the engine, so its header would read as that
          * block's; the security decision draws such a title of a version saved earlier in quotes.
          */
         ENGINE_TITLE,

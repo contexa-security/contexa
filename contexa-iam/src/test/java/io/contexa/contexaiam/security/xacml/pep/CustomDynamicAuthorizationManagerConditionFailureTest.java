@@ -64,7 +64,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * D68: a URL policy whose condition cannot be evaluated on a request denied nothing and permitted nothing: the request
+ * A URL policy whose condition cannot be evaluated on a request denied nothing and permitted nothing: the request
  * failed with 500, and with it every request the policy covers. Such a condition denies the request now, a function no
  * context has is refused when the policy is loaded, and the seed template's {@code #isBusinessHours()} evaluates.
  */
@@ -143,7 +143,7 @@ class CustomDynamicAuthorizationManagerConditionFailureTest {
     }
 
     @Test
-    @DisplayName("D29: a decision without an AI assessment is audited with a code, not an English sentence")
+    @DisplayName("A decision without an AI assessment is audited with a code, not an English sentence")
     void theAuditReasonIsACode() {
         CentralAuditFacade audit = mock(CentralAuditFacade.class);
         when(policyRetrievalPoint.findUrlPolicies()).thenReturn(List.of(policy(1L, Policy.Effect.ALLOW, 10, "permitAll")));

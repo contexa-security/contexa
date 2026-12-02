@@ -98,7 +98,7 @@ class IamXacmlPepAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("Should define exactly 6 bean methods (A1-8 added the delegator authority, R-7 the URL policy filter)")
+        @DisplayName("Should define exactly 6 bean methods (the delegator authority and the URL policy filter among them)")
         void shouldHaveSixBeanMethods() {
             long beanCount = Arrays.stream(IamXacmlPepAutoConfiguration.class.getDeclaredMethods())
                     .filter(m -> m.getAnnotation(Bean.class) != null)
@@ -108,13 +108,13 @@ class IamXacmlPepAutoConfigurationTest {
         }
     }
 
-    /** R-7 of docs/agent/운영모드-정상화-구현계획.md: the URL policies on the application's requests. */
+    /** The URL policies on the application's requests. */
     @Nested
-    @DisplayName("고객 경로의 URL 정책 필터(R-7)")
+    @DisplayName("The URL policy filter on the application's paths")
     class UrlPolicyEnforcement {
 
         @Test
-        @DisplayName("운영 방식과 무관하게 모든 경로에서, Contexa 필터 슬롯 안에서 Contexa의 다른 집행 뒤에 돈다(R-10)")
+        @DisplayName("Whatever the way of running, it runs on every path, inside Contexa's filter slot, behind Contexa's other enforcement")
         void runsInEveryWayOfRunningBehindTheChainAndContexasOtherEnforcement() throws Exception {
             Method bean = IamXacmlPepAutoConfiguration.class.getDeclaredMethod("urlPolicyEnforcementFilterRegistration",
                     CustomDynamicAuthorizationManager.class, ObjectMapper.class, ObjectProvider.class, ListableBeanFactory.class);

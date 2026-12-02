@@ -99,14 +99,14 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         policy.getRules().add(rule);
     }
 
-    // ── 1. 우선순위 정렬 ────────────────────────────────────────
+    // ── 4. Reload ───────────────────────────────────────────────
 
     @Nested
-    @DisplayName("우선순위 기반 정렬")
+    @DisplayName("Ordering by priority")
     class PriorityOrdering {
 
         @Test
-        @DisplayName("초기화 시 정책이 priority ASC 순서로 정렬됨")
+        @DisplayName("Policies are sorted in ascending priority order at initialization")
         void policiesSortedByPriorityAsc() {
             Policy lowPriority = buildPolicy(1L, "low", Policy.Effect.ALLOW, 500);
             addUrlTarget(lowPriority, "/api/low", null);
@@ -132,7 +132,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("동일 priority의 정책은 원래 순서를 유지함")
+        @DisplayName("Policies of the same priority keep their original order")
         void samePriorityMaintainsOrder() {
             Policy first = buildPolicy(1L, "first", Policy.Effect.ALLOW, 100);
             addUrlTarget(first, "/api/first", null);
@@ -152,14 +152,14 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
     }
 
-    // ── 2. AI 정책 필터링 ───────────────────────────────────────
+    // ── 2. AI policy filtering ──────────────────────────────────
 
     @Nested
-    @DisplayName("AI 정책 필터링")
+    @DisplayName("AI policy filtering")
     class AiPolicyFiltering {
 
         @Test
-        @DisplayName("미승인 AI 정책은 초기화 시 제외됨")
+        @DisplayName("Unapproved AI policies are excluded at initialization")
         void unapprovedAiPolicySkipped() {
             Policy aiPending = buildPolicy(1L, "ai-pending", Policy.Effect.ALLOW, 100);
             aiPending.setSource(Policy.PolicySource.AI_GENERATED);
@@ -180,7 +180,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("승인된 AI 정책은 초기화에 포함됨")
+        @DisplayName("Approved AI policies are included at initialization")
         void approvedAiPolicyIncluded() {
             Policy aiApproved = buildPolicy(1L, "ai-approved", Policy.Effect.ALLOW, 100);
             aiApproved.setSource(Policy.PolicySource.AI_GENERATED);
@@ -196,7 +196,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("승인되었어도 비활성 AI 정책은 제외됨")
+        @DisplayName("An inactive AI policy is excluded even when approved")
         void inactiveApprovedAiPolicySkipped() {
             Policy aiInactive = buildPolicy(1L, "ai-inactive", Policy.Effect.ALLOW, 100);
             aiInactive.setSource(Policy.PolicySource.AI_GENERATED);
@@ -213,14 +213,14 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
     }
 
-    // ── 3. SpEL Expression 구성 ─────────────────────────────────
+    // ── 3. Building SpEL expressions ────────────────────────────
 
     @Nested
-    @DisplayName("정책에서 SpEL Expression 구성")
+    @DisplayName("Building the SpEL expression from a policy")
     class ExpressionConstruction {
 
         @Test
-        @DisplayName("조건 없는 ALLOW 정책 -> permitAll")
+        @DisplayName("ALLOW policy without conditions -> permitAll")
         void noConditionsAllow() {
             Policy policy = buildPolicy(1L, "empty-allow", Policy.Effect.ALLOW, 100);
             String expr = manager.getExpressionFromPolicy(policy);
@@ -228,7 +228,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("조건 없는 DENY 정책 -> 항상 적용되는 조건 permitAll")
+        @DisplayName("A DENY policy without conditions -> an always-applying condition, permitAll")
         void noConditionsDeny() {
             Policy policy = buildPolicy(1L, "empty-deny", Policy.Effect.DENY, 100);
             String expr = manager.getExpressionFromPolicy(policy);
@@ -236,7 +236,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("DENY 정책은 expression을 부정하지 않고 적용 조건으로 사용함")
+        @DisplayName("A DENY policy uses its expression as the applying condition without negating it")
         void denyPolicyIsNotNegated() {
             Policy policy = buildPolicy(1L, "deny-admin", Policy.Effect.DENY, 100);
             addCondition(policy, "hasAuthority('ROLE_ADMIN')");
@@ -245,7 +245,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("hasPermission만 있는 DENY 정책은 URL에서 항상 적용(permitAll)되어 파싱 가능한 식이 됨")
+        @DisplayName("A DENY policy with only hasPermission always applies on URLs (permitAll) and becomes a parseable expression")
         void denyPolicyWithOnlyPermissionCheckFailsClosed() {
             Policy policy = buildPolicy(1L, "deny-permission", Policy.Effect.DENY, 100);
             addCondition(policy, "hasPermission(#id, 'DOCUMENT', 'DELETE')");
@@ -254,7 +254,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("hasPermission만 있는 ALLOW 정책은 URL에서 denyAll 유지")
+        @DisplayName("An ALLOW policy with only hasPermission stays denyAll on URLs")
         void allowPolicyWithOnlyPermissionCheckFailsClosed() {
             Policy policy = buildPolicy(1L, "allow-permission", Policy.Effect.ALLOW, 100);
             addCondition(policy, "hasPermission(#id, 'DOCUMENT', 'READ')");
@@ -263,7 +263,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("DENY 정책의 hasPermission 제거 후 남은 조건은 그대로 유지됨")
+        @DisplayName("The conditions left after hasPermission is removed from a DENY policy are kept as they are")
         void denyPolicyKeepsRemainingConditionAfterPermissionStrip() {
             Policy policy = buildPolicy(1L, "deny-mixed", Policy.Effect.DENY, 100);
             addCondition(policy, "hasAuthority('ROLE_GUEST') and hasPermission(#id, 'DOCUMENT', 'DELETE')");
@@ -273,7 +273,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("여러 조건은 OR로 결합됨")
+        @DisplayName("Several conditions are combined with OR")
         void multipleConditionsOr() {
             Policy policy = buildPolicy(1L, "multi", Policy.Effect.ALLOW, 100);
             PolicyRule rule = PolicyRule.builder().policy(policy).build();
@@ -289,14 +289,14 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
     }
 
-    // ── 4. 리로드 동작 ──────────────────────────────────────────
+    // ── 4. Reload ───────────────────────────────────────────────
 
     @Nested
-    @DisplayName("리로드 동작 검증")
+    @DisplayName("Reload behavior")
     class ReloadBehavior {
 
         @Test
-        @DisplayName("reload()는 URL 정책 캐시를 초기화하고 다시 로딩함")
+        @DisplayName("reload() clears the URL policy cache and loads it again")
         void reloadClearsCacheAndReinitializes() {
             when(policyRetrievalPoint.findUrlPolicies()).thenReturn(List.of());
 
@@ -307,7 +307,7 @@ class CustomDynamicAuthorizationManagerPriorityTest {
         }
 
         @Test
-        @DisplayName("reload() 후 새로 추가된 정책이 반영됨")
+    @DisplayName("Reload behavior")
         void reloadPicksUpNewPolicies() {
             when(policyRetrievalPoint.findUrlPolicies()).thenReturn(List.of());
             manager.reload();

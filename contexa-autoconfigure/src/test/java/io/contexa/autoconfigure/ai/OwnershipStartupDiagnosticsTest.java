@@ -46,12 +46,13 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-/** Ownership findings F-1, F-2, F-8 (harness 2026-11-03): what Contexa reports at start. */
+/** What Contexa reports at start about how it runs beside the application. */
 class OwnershipStartupDiagnosticsTest {
 
     private final RequestMatcher api = request -> request.getRequestURI().startsWith("/api/");
 
     @Test
+    @DisplayName("The start says Contexa's sign-in does not read the application's user stores")
     void theStartSaysContexasSignInDoesNotReadTheApplicationsStores() {
         assertThat(OwnershipStartupDiagnostics.userStoresNotice(List.of("usersA")))
                 .contains("usersA", "does not read", "Contexa's own user store")
@@ -62,11 +63,11 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     /**
-     * R-14 (F-2): with mode FULL Contexa's main chain takes every request it is left, and Spring Security runs no chain after
+     * With mode FULL Contexa's main chain takes every request it is left, and Spring Security runs no chain after
      * one that takes every request, so an application chain that takes every request as well cannot run beside it.
      */
     @Test
-    @DisplayName("R-14: FULL에서 모든 요청을 받는 앱 체인은 기동을 멈추고, 거부는 그 체인을 이름하고 securityMatcher로 좁히거나 SANDBOX를 쓰라고 알린다")
+    @DisplayName("In FULL an application chain that takes every request stops the start, and the refusal names the chain and says to narrow it with securityMatcher or use SANDBOX")
     void anApplicationChainForEveryRequestIsRefused() {
         SecurityFilterChain contexa = new OrderedSecurityFilterChain(Ordered.LOWEST_PRECEDENCE, AnyRequestMatcher.INSTANCE, List.of());
         SecurityFilterChain application = new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, List.of(mock(Filter.class)));
@@ -78,9 +79,9 @@ class OwnershipStartupDiagnosticsTest {
                 });
     }
 
-    /** R-14: a chain of the application's narrowed to its own paths runs ahead of Contexa's main chain, which takes the rest. */
+    /** A chain of the application's narrowed to its own paths runs ahead of Contexa's main chain, which takes the rest. */
     @Test
-    @DisplayName("R-14: FULL에서 securityMatcher로 좁힌 앱 체인은 거부하지 않는다: Contexa 주 체인 앞에서 자기 경로를 맡는다")
+    @DisplayName("In FULL an application chain narrowed with securityMatcher is not refused: it takes its own paths ahead of Contexa's main chain")
     void aNarrowedApplicationChainIsNotRefused() {
         SecurityFilterChain application = new DefaultSecurityFilterChain(api, List.of(mock(Filter.class)));
         SecurityFilterChain contexa = new OrderedSecurityFilterChain(Ordered.LOWEST_PRECEDENCE, AnyRequestMatcher.INSTANCE, List.of());
@@ -91,9 +92,9 @@ class OwnershipStartupDiagnosticsTest {
                 .as("it is still the application's chain").hasSize(1);
     }
 
-    /** Whether such a chain is refused is decided by the requests it takes (R-14), not by its being the application's. */
+    /** Whether such a chain is refused is decided by the requests it takes, not by its being the application's. */
     @Test
-    @DisplayName("Q-2: 앱이 Contexa 체인 앞에 둔 체인도 앱의 체인으로 센다")
+    @DisplayName("A chain the application puts in front of Contexa's chains counts as the application's")
     void aChainInFrontOfContexasIsTheApplications() {
         SecurityFilterChain application = new DefaultSecurityFilterChain(api, List.of(mock(Filter.class)));
         SecurityFilterChain contexa = new OrderedSecurityFilterChain(100, AnyRequestMatcher.INSTANCE, List.of());
@@ -102,7 +103,7 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("P-9: Contexa's chains and its placeholder are not the application's, so a new application starts")
+    @DisplayName("Contexa's chains and its placeholder are not the application's, so a new application starts")
     void contexasOwnChainsAreNotRefused() {
         SecurityFilterChain placeholder = new DefaultSecurityFilterChain(api, List.of(mock(Filter.class)));
         SecurityFilterChain contexa = new OrderedSecurityFilterChain(100, AnyRequestMatcher.INSTANCE, List.of());
@@ -113,7 +114,7 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("Q-2: what web.ignoring() leaves is no chain of the application: without filters it signs nobody in")
+    @DisplayName("What web.ignoring() leaves is no chain of the application: without filters it signs nobody in")
     void anIgnoredPathIsNotAChain() {
         SecurityFilterChain ignored = new DefaultSecurityFilterChain(api, List.of());
 
@@ -130,7 +131,7 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("F-8: an application user store that takes over Contexa's sign-in is named; Contexa's own is not")
+    @DisplayName("An application user store that takes over Contexa's sign-in is named; Contexa's own is not")
     void applicationUserStoresAreNamed() {
         Map<String, UserDetailsService> stores = Map.of(
                 "customerUsers", new InMemoryUserDetailsManager(),
@@ -140,7 +141,7 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
-    @DisplayName("F-2: a one-time-code factor without a mail sender is reported")
+    @DisplayName("A one-time-code factor without a mail sender is reported")
     void oneTimeCodeWithoutMail() {
         assertThat(OwnershipStartupDiagnostics.oneTimeCodeUndeliverable(true, false)).isTrue();
         assertThat(OwnershipStartupDiagnostics.oneTimeCodeUndeliverable(true, true)).isFalse();
@@ -217,6 +218,7 @@ class OwnershipStartupDiagnosticsTest {
 
     /** Boot runs a WebFlux application on the servlet stack Contexa brings, and its functional routes then answer 404. */
     @Test
+    @DisplayName("An application with WebFlux routes is told at start instead of answering 404")
     void anApplicationWithWebFluxRoutesIsToldInsteadOfAnswering404() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("routes", RouterFunctions.route().GET("/orders", request -> ServerResponse.ok().build()).build());
@@ -227,12 +229,14 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("An application without WebFlux routes starts")
     void anApplicationWithoutWebFluxRoutesStarts() {
         OwnershipStartupDiagnostics.refuseReactiveRoutes(new DefaultListableBeanFactory(), getClass().getClassLoader());
     }
 
-    /** PR-173: on the servlet stack Contexa brings, the WebFlux filters of an application are beans nothing calls. */
+    /** On the servlet stack Contexa brings, the WebFlux filters of an application are beans nothing calls. */
     @Test
+    @DisplayName("The application's WebFlux beans are named as never running on the servlet stack")
     void theWebFluxBeansOfAnApplicationAreNamedAsNeverRunning() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("hostWebFilter", mock(WebFilter.class));
@@ -244,6 +248,7 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("What comes onto the class path with Contexa is named only when it is there")
     void whatComesWithContexaIsNamedOnlyWhenItIsThere() {
         assertThat(OwnershipStartupDiagnostics.classPathImpact(getClass().getClassLoader())).contains("Reactor Netty")
                 .contains("Spring MVC (Spring Boot runs the application on the servlet stack");
@@ -252,6 +257,7 @@ class OwnershipStartupDiagnosticsTest {
     }
 
     @Test
+    @DisplayName("The servlet stack is named where Spring MVC alone is on the class path")
     void theServletStackIsNamedWhereSpringMvcIsThereOnly() {
         String servlet = "org.springframework.web.servlet.DispatcherServlet";
         ClassLoader springMvcOnly = new ClassLoader(null) {

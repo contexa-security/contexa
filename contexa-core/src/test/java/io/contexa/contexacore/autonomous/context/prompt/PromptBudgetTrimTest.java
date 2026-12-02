@@ -22,7 +22,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W3-7: a prompt over its budget takes entries out by dictionary priority, from the back, never a required one. */
+/** A prompt over its budget takes entries out by dictionary priority, from the back, never a required one. */
 class PromptBudgetTrimTest {
 
     private static final List<PromptDictionaryEntry> DICTIONARY = SecurityDecisionPromptDictionary.ENTRIES;

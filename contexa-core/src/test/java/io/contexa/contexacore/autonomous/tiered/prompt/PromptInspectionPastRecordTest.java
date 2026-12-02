@@ -84,7 +84,7 @@ class PromptInspectionPastRecordTest {
         assertThat(finding.reason()).contains("count");
     }
 
-    /** R1b-5: sealed past records that do not read leave the record lines unchecked, not compared with none. */
+    /** Sealed past records that do not read leave the record lines unchecked, not compared with none. */
     @Test
     void sealedPastRecordsThatDoNotReadLeaveTheRecordLinesUnchecked() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "PastRecord1: "));
@@ -97,7 +97,7 @@ class PromptInspectionPastRecordTest {
                 .allMatch(finding -> finding.outcome() == PromptInspectionOutcome.UNVERIFIABLE);
     }
 
-    /** BR-C6: a v1.0 record line has thirteen fields with the learned one, fourteen with the arguments field. */
+    /** A v1.0 record line has thirteen fields with the learned one, fourteen with the arguments field. */
     @Test
     void aRecordLineWithoutItsFieldsIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "PastRecord1: "));

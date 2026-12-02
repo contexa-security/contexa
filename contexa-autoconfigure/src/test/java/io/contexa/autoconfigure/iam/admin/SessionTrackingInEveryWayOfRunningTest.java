@@ -50,11 +50,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * R-8 of docs/agent/운영모드-정상화-구현계획.md: Contexa tracks the sessions of whoever is signed in, in every way of running
+ * Contexa tracks the sessions of whoever is signed in, in every way of running
  * Contexa. The tracking observes a session's id only and keeps what it needs on Contexa's side: the application's session
  * carries nothing of Contexa's.
  */
-@DisplayName("세션 추적은 네 조합 모두에 있고 앱 세션에 쓰지 않는다(R-8)")
+@DisplayName("Session tracking exists in all four combinations and writes nothing into the application's session")
 class SessionTrackingInEveryWayOfRunningTest {
 
     private static final String SESSION_ID = "7A2C4E6F8091B3D5F7092A4C6E8F0B1D";
@@ -69,7 +69,7 @@ class SessionTrackingInEveryWayOfRunningTest {
 
     @ParameterizedTest(name = "{0} + {1}")
     @CsvSource({"SANDBOX, HOST_OWNED", "SANDBOX, CONTEXA_OWNED", "FULL, HOST_OWNED", "FULL, CONTEXA_OWNED"})
-    @DisplayName("어느 조합이든 추적 필터·세션 끝 리스너·정리 스케줄러가 있다")
+    @DisplayName("In every combination the tracking filter, the session end listener and the cleanup scheduler are there")
     void theTrackingIsThereInEveryWayOfRunning(String mode, String ownership) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=" + mode, ContexaOperatingProfile.PROP_OWNERSHIP + "=" + ownership)
                 .run(context -> {
@@ -83,7 +83,7 @@ class SessionTrackingInEveryWayOfRunningTest {
 
     @ParameterizedTest(name = "spring.security.filter.order={0}")
     @CsvSource({"-100", "300"})
-    @DisplayName("추적 필터는 앱이 정한 보안 필터 순서가 무엇이든 그 뒤에 선다")
+    @DisplayName("The tracking filter stands behind the security filter chain, whatever order the application gave it")
     void theTrackingFilterStandsBehindTheSecurityFilterChainWhateverItsOrder(int securityFilterOrder) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=SANDBOX", ContexaOperatingProfile.PROP_OWNERSHIP + "=HOST_OWNED")
                 .withBean(SecurityProperties.class, () -> {
@@ -102,7 +102,7 @@ class SessionTrackingInEveryWayOfRunningTest {
 
     @ParameterizedTest(name = "{0} + {1}")
     @CsvSource({"SANDBOX, HOST_OWNED", "SANDBOX, CONTEXA_OWNED", "FULL, HOST_OWNED", "FULL, CONTEXA_OWNED"})
-    @DisplayName("추적한 세션이 끝나면 끝을 기록하고, 앱 세션에는 Contexa의 값이 남지 않는다")
+    @DisplayName("When a tracked session ends, its end is recorded, and nothing of Contexa's is left in the application's session")
     @SuppressWarnings("unchecked")
     void aTrackedSessionIsEndedAtItsEndAndTheApplicationsSessionCarriesNothingOfContexas(String mode, String ownership) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=" + mode, ContexaOperatingProfile.PROP_OWNERSHIP + "=" + ownership)

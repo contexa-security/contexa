@@ -48,11 +48,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: a {@code @Protectable} call of a user the bridge resolved for Contexa
+ * A {@code @Protectable} call of a user the bridge resolved for Contexa
  * alone is decided for that user, the method policies' expressions included; a user the application makes known after
  * Contexa's request filters is resolved at the decision; the application's security context is not changed.
  */
-@DisplayName("@Protectable은 Contexa 신원으로 판정하고 판정 때 늦은 신원을 해석한다(R-10)")
+@DisplayName("@Protectable decides with the Contexa identity and resolves a late identity at the decision")
 class AuthorizationManagerMethodInterceptorContexaIdentityTest {
 
     private final ProtectableMethodAuthorizationManager authorizationManager = mock(ProtectableMethodAuthorizationManager.class);
@@ -82,7 +82,7 @@ class AuthorizationManagerMethodInterceptorContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("요청 필터가 둔 bridge 신원으로 메서드 정책과 판정을 한다")
+    @DisplayName("The method policies and the decision use the bridge identity the request filter left")
     void theBridgedUserIsDecided() throws Throwable {
         request.setAttribute(BridgeRequestAttributes.IDENTITY, carol);
 
@@ -95,7 +95,7 @@ class AuthorizationManagerMethodInterceptorContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("요청 필터 뒤에 알려진 사용자는 판정 시점에 해석한다")
+    @DisplayName("A user made known after the request filter is resolved at the decision")
     void aLateUserIsResolvedAtTheDecision() throws Throwable {
         interceptor.setIdentityResolution(late -> late.setAttribute(BridgeRequestAttributes.IDENTITY, carol));
 
@@ -106,7 +106,7 @@ class AuthorizationManagerMethodInterceptorContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("해석할 사용자가 없는 요청은 지금처럼 거부한다")
+    @DisplayName("A request without a user to resolve is refused, as before")
     void anUnresolvedRequestIsRefusedAsBefore() {
         interceptor.setIdentityResolution(late -> { });
 

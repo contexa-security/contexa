@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.utils;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -25,12 +26,13 @@ import java.util.HexFormat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Q-11 (PR-59, PR-64): what of a request may be kept. */
+/** What of a request may be kept. */
 class RequestFactRedactionTest {
 
     private static final String LIVE_SESSION = "F7A9C31D0B2E4F6A8C1D3E5F7A9B0C2D";
 
     @Test
+    @DisplayName("A session reference tells the same session and opens nothing")
     void aSessionReferenceTellsTheSameSessionAndOpensNothing() {
         String reference = RequestFactRedaction.sessionReference(LIVE_SESSION);
 
@@ -41,6 +43,7 @@ class RequestFactRedactionTest {
 
     /** A sealed decision replayed names its session by the reference it kept, and the reference must not move. */
     @Test
+    @DisplayName("A reference stays as it is")
     void aReferenceStaysAsItIs() {
         String reference = RequestFactRedaction.sessionReference(LIVE_SESSION);
 
@@ -48,6 +51,7 @@ class RequestFactRedactionTest {
     }
 
     @Test
+    @DisplayName("A session ID that starts like a reference is still a session ID")
     void aSessionIdThatStartsLikeAReferenceIsStillASessionId() {
         // An application names its own sessions: only the exact shape of a reference is one.
         String applicationSession = "sid-7f3a9c2e-live-session-of-the-application";
@@ -59,12 +63,14 @@ class RequestFactRedactionTest {
     }
 
     @Test
+    @DisplayName("No session has no reference")
     void noSessionHasNoReference() {
         assertThat(RequestFactRedaction.sessionReference(null)).isNull();
         assertThat(RequestFactRedaction.sessionReference("  ")).isNull();
     }
 
     @Test
+    @DisplayName("A query keeps its names in order and no value")
     void aQueryKeepsItsNamesInOrderAndNoValue() {
         assertThat(RequestFactRedaction.queryNames("pin=1234&newPwd=s3cret&ssn=900101&token=abc.def"))
                 .isEqualTo("pin&newPwd&ssn&token");
@@ -75,6 +81,7 @@ class RequestFactRedactionTest {
 
     /** A part without a name may be the secret itself: a signed link's token, or a value sent as the whole query. */
     @Test
+    @DisplayName("A part that may be a value is left out")
     void aPartThatMayBeAValueIsLeftOut() {
         assertThat(RequestFactRedaction.queryNames("d41d8cd98f00b204e9800998ecf8427e")).isNull();
         assertThat(RequestFactRedaction.queryNames("=value")).isNull();
@@ -83,6 +90,7 @@ class RequestFactRedactionTest {
     }
 
     @Test
+    @DisplayName("No query has no names")
     void noQueryHasNoNames() {
         assertThat(RequestFactRedaction.queryNames(null)).isNull();
         assertThat(RequestFactRedaction.queryNames(" ")).isNull();
@@ -90,6 +98,7 @@ class RequestFactRedactionTest {
 
     /** Two requests for two records differ in a value only, and no record may keep a value. */
     @Test
+    @DisplayName("A query reference tells one query from another and holds no value")
     void aQueryReferenceTellsOneQueryFromAnotherAndHoldsNoValue() {
         String reference = RequestFactRedaction.queryReference("id=4831&pin=1234");
 
@@ -102,6 +111,7 @@ class RequestFactRedactionTest {
 
     /** A short value could be tried against a plain digest of the query: the reference is keyed by the process. */
     @Test
+    @DisplayName("A query reference is no plain digest of the query")
     void aQueryReferenceIsNoPlainDigestOfTheQuery() throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest("pin=1234".getBytes(StandardCharsets.UTF_8));
 
@@ -114,6 +124,7 @@ class RequestFactRedactionTest {
 
     /** A person confirms what the agent asks, but what opens something is not for them to read, or for the record. */
     @ParameterizedTest
+    @DisplayName("The value of a name that says secret is masked")
     @ValueSource(strings = {
             "token", "TOKEN", "Token", "access_token", "accessToken", "accesstoken", "refresh-token", "id_token", "token_value",
             "api_key", "apiKey", "apikey", "x-api-key", "X-API-KEY", "API-KEY", "secret", "client_secret", "clientSecret",
@@ -131,6 +142,7 @@ class RequestFactRedactionTest {
 
     /** A value can give itself away, whatever the name in front of it. */
     @ParameterizedTest
+    @DisplayName("A value that looks like a secret is masked")
     @ValueSource(strings = {
             SIGNED_TOKEN, "Bearer%20abcdef0123456789", "bearer+abcdef0123456789", "sk-abcdefghij0123456789",
             "AKIAIOSFODNN7EXAMPLE", "ghp_abcdefghijklmnopqrstuvwxyz0123456789", "xoxb-1234567890-abcdefghij",
@@ -145,6 +157,7 @@ class RequestFactRedactionTest {
     }
 
     @Test
+    @DisplayName("Every separator of a query is read and kept")
     void everySeparatorOfAQueryIsReadAndKept() {
         assertThat(RequestFactRedaction.readableTarget("/a?format=zip;token=" + SECRET + "&page=2"))
                 .isEqualTo("/a?format=zip;token=[MASKED]&page=2");
@@ -158,6 +171,7 @@ class RequestFactRedactionTest {
 
     /** The path can carry them too. */
     @Test
+    @DisplayName("The path is read as well")
     void thePathIsReadAsWell() {
         assertThat(RequestFactRedaction.readableTarget("/a;jsessionid=" + SECRET + "?format=zip"))
                 .isEqualTo("/a;jsessionid=[MASKED]?format=zip");
@@ -169,6 +183,7 @@ class RequestFactRedactionTest {
 
     /** What a person is asked to confirm stays readable: the point is that they see it. */
     @ParameterizedTest
+    @DisplayName("What is no secret stays as it is")
     @ValueSource(strings = {
             "/api/exports", "/api/exports?format=zip", "/api/exports?format=zip&project=HX-310&documents=40",
             "/api/search?q=hello%20world&author=bob&spinner=1&pinned=true&keyword=x&tokens=3&sessions=2&secretary=kim",
@@ -178,6 +193,7 @@ class RequestFactRedactionTest {
     }
 
     @Test
+    @DisplayName("No target stays none")
     void noTargetStaysNone() {
         assertThat(RequestFactRedaction.readableTarget(null)).isNull();
         assertThat(RequestFactRedaction.readableTarget("")).isEmpty();

@@ -26,7 +26,7 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 import java.sql.SQLNonTransientConnectionException;
 
 /**
- * Contexa's transactions as a request starts them (PR-200). While the gate is down {@link RequestBoundDataSource} refuses
+ * Contexa's transactions as a request starts them. While the gate is down {@link RequestBoundDataSource} refuses
  * a request thread its connection at once, and a transaction that went as far as asking for one had Hibernate write the
  * refusal to the log as an SQL error: two lines for every transaction of every request of the outage. A request's
  * transaction is refused here instead, before anything is asked of the pool, with the failure it ended in all along.

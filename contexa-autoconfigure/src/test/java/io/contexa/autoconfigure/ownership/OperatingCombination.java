@@ -23,7 +23,7 @@ import org.springframework.lang.Nullable;
 import java.util.List;
 
 /**
- * The four ways of running Contexa the operating-mode plan asks for (docs/agent/운영모드-정상화-구현계획.md, R-1): the mode
+ * The four ways of running Contexa: the mode
  * as the application declares it on {@code @EnableAISecurity}, and the ownership of the sign-in as an operator sets it. The
  * two that follow the mode leave the ownership unset, as an application that never names it does; the two that cross the
  * mode name it.

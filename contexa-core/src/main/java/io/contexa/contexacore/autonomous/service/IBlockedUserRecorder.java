@@ -28,7 +28,7 @@ public interface IBlockedUserRecorder {
                      String sourceIp, String userAgent);
 
     /**
-     * Records a block with the tenant of the blocked request (docs/agent A3-3, R-01), so that what an administrator's
+     * Records a block with the tenant of the blocked request, so that what an administrator's
      * release learns goes to the user's baseline within that tenant. A recorder that keeps no tenant records the block
      * as {@link #recordBlock(String, String, String, String, String, String, String)} does.
      */
@@ -39,7 +39,7 @@ public interface IBlockedUserRecorder {
     }
 
     /**
-     * Records a block with the decision's audit risk score and confidence (G27, console design 7.7): the scores decide
+     * Records a block with the decision's audit risk score and confidence: the scores decide
      * nothing and are kept for the audit and the block list. A recorder that keeps no scores records the block as
      * {@link #recordBlock(String, String, String, String, String, String, String, String)} does.
      */

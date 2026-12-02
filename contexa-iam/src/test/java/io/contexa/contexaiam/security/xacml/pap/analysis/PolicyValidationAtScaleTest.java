@@ -43,7 +43,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D65: the dashboard compared every policy with every other one, rebuilding the signatures and target keys of each pair:
+ * The dashboard compared every policy with every other one, rebuilding the signatures and target keys of each pair:
  * two thousand policies took eleven seconds. The full validation now reads each policy once and compares only the
  * policies that can conflict or be duplicates. Its result is checked against the comparison of every pair, on a
  * generated set that has exact, semantic, subset and role hierarchy duplicates and exact, wildcard, shared-prefix and

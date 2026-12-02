@@ -24,7 +24,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * The delegation record of an agent request read from the delegations Contexa keeps (docs/agent OC-1): the default
+ * The delegation record of an agent request read from the delegations Contexa keeps: the default
  * {@link DelegationRecordLookup}, so every agent request is decided with its delegation without application code. The
  * delegation the request names (a token's {@code delegation_id}) comes first; else the person's current delegation to
  * the agent in the request's tenant, then in the single-tenant deployment. An application that keeps delegations in

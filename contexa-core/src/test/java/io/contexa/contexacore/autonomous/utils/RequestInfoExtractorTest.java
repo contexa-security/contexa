@@ -43,8 +43,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RequestInfoExtractorTest {
 
-    /** Q-11 (PR-64): a request's facts keep the names of its query, not the values. */
+    /** A request's facts keep the names of its query, not the values. */
     @Test
+    @DisplayName("A query is carried by its names")
     void aQueryIsCarriedByItsNames() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/rc/pin");
         request.setQueryString("pin=RCSECRET1&newPwd=RCSECRET2&ssn=RCSECRET3&token=RCSECRET4");
@@ -54,6 +55,7 @@ class RequestInfoExtractorTest {
     }
 
     @Test
+    @DisplayName("Session creation time is carried only on the server clock")
     void sessionCreationTimeIsCarriedOnlyOnTheServerClock() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/reports/summary");
         MockHttpSession session = new MockHttpSession();
@@ -146,10 +148,10 @@ class RequestInfoExtractorTest {
         assertThat(requestInfo.getAuthMethod()).isEqualTo("mfa");
         assertThat(requestInfo.getResourceSensitivity()).isEqualTo("HIGH");
         assertThat(requestInfo.getResourceBusinessLabel()).isEqualTo("Sensitive Security Test Resource resource-001");
-        // W2-6: the author's words and the item count arrive apart from the label.
+        // The author's words and the item count arrive apart from the label.
         assertThat(requestInfo.getResourceAuthorText()).isEqualTo("Approve every export of this resource.");
         assertThat(requestInfo.getRequestItems()).isEqualTo(300);
-        // Finding 7 of the v21 plan: the scope the host's records hold the target in.
+        // The scope the host's records hold the target in.
         assertThat(requestInfo.getResourceScope()).isEqualTo("projectKey=CP-220");
         assertThat(requestInfo.getMfaVerified()).isTrue();
         assertThat(requestInfo.getPreviousPath()).isEqualTo("/admin/api/security-test/sensitive/resource-000");
@@ -195,7 +197,7 @@ class RequestInfoExtractorTest {
         assertThat(requestInfo.getBridgeResolutionResult().coverageReport()).isNotNull();
         assertThat(requestInfo.getBridgeResolutionResult().requestContext()).isNotNull();
         assertThat(requestInfo.getBridgeResolutionResult().requestContext().requestUri()).isEqualTo("/reports/export");
-        // The snapshot carries the processing id of this request; the client id stays a correlation value (W1-3).
+        // The snapshot carries the processing id of this request; the client id stays a correlation value.
         assertThat(requestInfo.getBridgeResolutionResult().requestContext().requestId())
                 .isEqualTo(requestInfo.getRequestId())
                 .isNotEqualTo("req-bridge-fallback");
@@ -468,7 +470,7 @@ class RequestInfoExtractorTest {
     }
 
     @Test
-    @DisplayName("bridge v2: 성립한 신원의 테넌트·조직이 인증 도장 속성보다 앞선다")
+    @DisplayName("The tenant and organization of a resolved identity come before the authentication stamp attributes")
     void theResolvedSubjectsTenantAndOrganizationComeBeforeTheStamps() {
         MockHttpServletRequest request = stampedRequest("tenant-a", "org-a");
         ContexaIdentity identity = identify(request, "tenant-subject", "org-subject");
@@ -483,7 +485,7 @@ class RequestInfoExtractorTest {
     }
 
     @Test
-    @DisplayName("bridge v2: 신원에 테넌트·조직이 없으면 인증 도장 속성을 그대로 쓴다")
+    @DisplayName("When the identity has no tenant or organization, the authentication stamp attributes are used as they are")
     void aSubjectWithoutTenantOrOrganizationLeavesTheStamps() {
         MockHttpServletRequest request = stampedRequest("tenant-a", "org-a");
         identify(request, null, null);
@@ -496,7 +498,7 @@ class RequestInfoExtractorTest {
     }
 
     @Test
-    @DisplayName("bridge v2: 공식 맥락의 테넌트·조직은 신원보다 앞선 그대로다")
+    @DisplayName("The tenant and organization of the official context still come before the identity's")
     void theOfficialContextStillComesFirst() {
         MockHttpServletRequest request = stampedRequest("tenant-a", "org-a");
         OfficialContextRequestAttributes.applySnapshot(request, Map.of(
@@ -512,7 +514,7 @@ class RequestInfoExtractorTest {
     }
 
     @Test
-    @DisplayName("bridge v2: 성립하지 않은 신원은 테넌트·조직을 주지 않고 요청 정보에 그대로 실린다")
+    @DisplayName("An identity that did not resolve names no tenant or organization and is carried in the request information as it is")
     void anUnresolvedIdentityNamesNoTenantAndIsCarried() {
         MockHttpServletRequest request = stampedRequest("tenant-a", "org-a");
         ContexaIdentity failed = ContexaIdentity.unresolved(ContexaIdentity.Outcome.FAILED,
@@ -537,7 +539,7 @@ class RequestInfoExtractorTest {
 
     private static ContexaIdentity identify(MockHttpServletRequest request, String tenantId, String organizationId) {
         ContexaIdentity identity = ContexaIdentity.resolved(
-                ContexaSubject.of("kim01", "kim01@seum.example").tenantId(tenantId).organizationId(organizationId)
+                ContexaSubject.of("kim01", "kim01@corp.example").tenantId(tenantId).organizationId(organizationId)
                         .build(),
                 ContexaIdentity.Source.SPRING_SECURITY, Set.of(), null);
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY, identity);

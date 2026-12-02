@@ -9,6 +9,7 @@ import io.contexa.contexaiam.admin.promptquality.evidence.JdbcSealedEvidencePack
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -24,9 +25,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-21 (PR-75, PR-76): someone who holds the database and the code, but not the signing key, changes a sealed package,
- * as measurement M14 does (cases T1 to T9). Each case seals packages through the store and changes the rows on
- * PostgreSQL, with the schema's own trigger in place; the verdict is the store's integrity read back.
+ * Someone who holds the database and the code, but not the signing key, changes a sealed package. Each case
+ * seals packages through the store and changes the rows on PostgreSQL, with the schema's own trigger in place;
+ * the verdict is the store's integrity read back.
  */
 class SealedPackageTamperingTest {
 
@@ -60,6 +61,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("Packages as they were sealed are verified")
     void packagesAsTheyWereSealedAreVerified() {
         List<String> ids = sealed(4);
 
@@ -67,6 +69,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A changed decision fails")
     void t1AChangedDecisionFails() {
         String id = sealed(3).get(1);
 
@@ -76,6 +79,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A changed prompt fails")
     void t2AChangedPromptFails() {
         String id = sealed(3).get(1);
 
@@ -85,6 +89,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A changed decision with its hash computed again fails")
     void t3AChangedDecisionWithItsHashComputedAgainFails() {
         String id = sealed(3).get(1);
 
@@ -95,6 +100,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A removed signature fails")
     void t4ARemovedSignatureFails() {
         String id = sealed(3).get(1);
 
@@ -105,6 +111,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A schema lowered to 2 fails")
     void t5ASchemaLoweredToTwoFails() {
         String id = sealed(3).get(1);
 
@@ -116,6 +123,7 @@ class SealedPackageTamperingTest {
 
     /** Lowered, and with any text in the two columns so that the package does not read as unsigned. */
     @Test
+    @DisplayName("A schema lowered with any signature fails")
     void aSchemaLoweredWithAnySignatureFails() {
         String id = sealed(3).get(1);
 
@@ -127,6 +135,7 @@ class SealedPackageTamperingTest {
 
     /** A key this installation never held named on a package of its key's time, on the real store. */
     @Test
+    @DisplayName("A signature naming a key never held fails")
     void aSignatureNamingAKeyNeverHeldFails() {
         String id = sealed(3).get(1);
 
@@ -138,6 +147,7 @@ class SealedPackageTamperingTest {
 
     /** Dating it back from the key's time leaves it unread, and the hash computed again breaks the next one's link. */
     @Test
+    @DisplayName("A made-up key dated back breaks the link of the next package")
     void aMadeUpKeyDatedBackBreaksTheLinkOfTheNext() {
         List<String> ids = sealed(3);
         Instant before = Instant.now().minus(Duration.ofDays(3));
@@ -152,6 +162,7 @@ class SealedPackageTamperingTest {
 
     /** What an ephemeral key signed before the installation got its key stays unread, and fails nothing. */
     @Test
+    @DisplayName("Packages of an ephemeral key from before the key stay not verifiable")
     void packagesOfAnEphemeralKeyFromBeforeTheKeyStayNotVerifiable() {
         SealedEvidencePackageIntegrity ephemeral = new SealedEvidencePackageIntegrity(HmacEvidenceSigner.of(Map.of(), null));
         SealedEvidencePackage older = pkg("ephemeral-time", Instant.now().minus(Duration.ofDays(3)).truncatedTo(ChronoUnit.MICROS));
@@ -165,6 +176,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A schema lowered to 1 fails")
     void t6ASchemaLoweredToOneFails() {
         String id = sealed(3).get(1);
 
@@ -175,6 +187,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("Another owner fails")
     void t7AnotherOwnerFails() {
         String id = sealed(3).get(1);
 
@@ -189,6 +202,7 @@ class SealedPackageTamperingTest {
      * has: the lowered package itself reads as an old one, the break shows on the next.
      */
     @Test
+    @DisplayName("A package backdated before the first signature breaks the link of the next")
     void aPackageBackdatedBeforeTheFirstSignatureBreaksTheLinkOfTheNext() {
         List<String> ids = sealed(3);
 
@@ -200,6 +214,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("A first package lowered breaks the link of the next")
     void aFirstPackageLoweredBreaksTheLinkOfTheNext() {
         List<String> ids = sealed(3);
 
@@ -210,6 +225,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("The next package after a removed one fails")
     void t9TheNextAfterARemovedPackageFails() {
         List<String> ids = sealed(4);
 
@@ -221,6 +237,7 @@ class SealedPackageTamperingTest {
 
     /** Known limit: nothing names the last package, so removing it cannot show; a later package links to the one before. */
     @Test
+    @DisplayName("The last package removed does not show")
     void theLastPackageRemovedDoesNotShow() {
         List<String> ids = sealed(3);
 
@@ -231,6 +248,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("The retention removing old clean packages breaks no link")
     void theRetentionRemovingOldCleanPackagesBreaksNoLink() {
         List<String> ids = sealed(4);
         jdbc.update("update " + TABLE + " set captured_at = captured_at - interval '40 days' where package_id = ?",
@@ -245,10 +263,11 @@ class SealedPackageTamperingTest {
     }
 
     /**
-     * T8. The schema's trigger writes the copy back from the sealed column on every update, so measurement M14's update
-     * of the copy changes nothing; a copy changed with the trigger off is not what the counts read.
+     * The schema's trigger writes the copy back from the sealed column on every update, so an update of the copy
+     * changes nothing; a copy changed with the trigger off is not what the counts read.
      */
     @Test
+    @DisplayName("The counts read the sealed decision and not its copy")
     void t8TheCountsReadTheSealedDecisionAndNotItsCopy() {
         InspectionSchema.statements().forEach(jdbc::execute);
         JdbcPromptInspectionQueries queries = new JdbcPromptInspectionQueries(jdbc);
@@ -276,6 +295,7 @@ class SealedPackageTamperingTest {
     }
 
     @Test
+    @DisplayName("Packages captured before the key stay verified and the ones after it do not")
     void packagesCapturedBeforeTheKeyStayVerifiedAndTheOnesAfterItDoNot() {
         Instant past = Instant.now().minus(Duration.ofDays(3)).truncatedTo(ChronoUnit.MICROS);
         SealedEvidencePackageIntegrity withoutKey = new SealedEvidencePackageIntegrity();

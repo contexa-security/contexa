@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-2 (PR-84): a cache that cannot be written is a cache without an entry, as the in-memory one never fails. The write that
+ * A cache that cannot be written is a cache without an entry, as the in-memory one never fails. The write that
  * follows a lookup used to reach the authorization check as an exception, which ended the request in a 500 and was
  * recorded as a refusal.
  */

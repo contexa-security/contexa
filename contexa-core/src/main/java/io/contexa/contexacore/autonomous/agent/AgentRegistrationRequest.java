@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.agent;
 
 /**
- * An agent's registration as its identity provider states it (A1-6), for example from a SCIM provisioning call or an
+ * An agent's registration as its identity provider states it, for example from a SCIM provisioning call or an
  * Entra Agent ID event. A {@code null} value leaves what the registry holds unchanged.
  *
  * @param tenantId    the tenant, or {@code null} in a single-tenant deployment

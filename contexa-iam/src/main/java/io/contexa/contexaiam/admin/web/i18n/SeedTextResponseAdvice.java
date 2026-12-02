@@ -42,7 +42,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
  * The lists the access center and the policy center draw with their scripts show the seed texts in the language of the
- * page too (IAM-D31), as {@link SeedTextDialect} does for the pages the server writes. Only the answers of reads: what
+ * page too, as {@link SeedTextDialect} does for the pages the server writes. Only the answers of reads: what
  * a script reads to send back is not read this way. The answer is written from a copy, so nothing it was made from
  * changes.
  */

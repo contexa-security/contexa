@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * IAM-D62: a model call of Contexa whose server cannot be reached is tried once by the model client's retry; the
+ * A model call of Contexa whose server cannot be reached is tried once by the model client's retry; the
  * application's own calls, and a failure after the server was reached, keep the configured retry.
  */
 class UnreachableModelServerRetryListenerTest {

@@ -27,8 +27,8 @@ import java.util.function.Supplier;
 /**
  * Tells at the start, in one error line per layer, which layer model set in
  * {@code contexa.security.tiered.llm.layer1.model} or {@code layer2.model} cannot be made and which model runs in its
- * place: an application that ran keeps running whatever model is set (Q-22), and without this line only a selection
- * record would tell (docs/showcase/판정층-수정계획.md E-7).
+ * place: an application that ran keeps running whatever model is set, and without this line only a selection
+ * record would tell.
  */
 @Slf4j
 public class TieredLayerModelVerifier implements SmartInitializingSingleton {
@@ -46,7 +46,7 @@ public class TieredLayerModelVerifier implements SmartInitializingSingleton {
 
     /**
      * @param layersAnalyse whether the zero trust mode sends requests to the layers (SHADOW, ENFORCE); OBSERVE and
-     *                      DISABLED run no layer, so a layer model that cannot be made is no error there (mall D1, D2)
+     *                      DISABLED run no layer, so a layer model that cannot be made is no error there
      */
     public TieredLayerModelVerifier(DynamicModelRegistry registry, TieredLLMProperties properties,
                                     Supplier<ChatModel> primaryChatModel, BooleanSupplier layersAnalyse) {

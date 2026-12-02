@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.10 (2): the finished system prompt the version screen shows is the one a decision draws from the version,
+ * The finished system prompt the version screen shows is the one a decision draws from the version,
  * as the golden render draws a person's first pass with the host's defaults.
  */
 class SecurityDecisionSystemPreviewTest {

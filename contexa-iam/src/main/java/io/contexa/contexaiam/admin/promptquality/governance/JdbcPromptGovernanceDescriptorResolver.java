@@ -35,18 +35,18 @@ import java.util.concurrent.ConcurrentMap;
 
 /**
  * The prompt governance registry at runtime: the descriptor of a release (its status, approval and artifact hash for
- * the execution record) and the registry implementation of the bundle selector (W3-16, version management function
+ * the execution record) and the registry implementation of the bundle selector, which runs the release of the
  * 4), which runs the release of the request's scope by its state and canary share.
  *
  * <p>The executing releases (CANARY and ACTIVE) of a scope, prompt key and template key are read once and cached for
- * both, whatever the version (PV-2). A cache invalidation event clears them at the next poll; a read that fails is
- * logged as an error when it starts failing, and the build default runs meanwhile (PV-23).
+ * both, whatever the version. A cache invalidation event clears them at the next poll; a read that fails is
+ * logged as an error when it starts failing, and the build default runs meanwhile.
  */
 public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceDescriptorResolver {
 
     private static final Logger log = LoggerFactory.getLogger(JdbcPromptGovernanceDescriptorResolver.class);
 
-    /** Executing release states of every vocabulary (decision 1). */
+    /** Executing release states of every vocabulary. */
     private static final String EXECUTING_STATES = PromptBundleState.sqlList(PromptBundleState.SHADOW,
             PromptBundleState.CANARY, PromptBundleState.ACTIVE);
 
@@ -102,11 +102,11 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     }
 
     /**
-     * The registry selector (plan 3.4): the label of the request's scope, else the label of the platform. In a scope a
+     * The registry selector: the label of the request's scope, else the label of the platform. In a scope a
      * canary release runs for the requests of its target tenants and resource families whose requester falls inside its
      * share ({@code canary_percent}; no share is the whole scope); the others run the scope's latest active release. A
      * scope whose releases choose nothing for the request (a shadow alone, a canary the request is outside of) leaves
-     * the choice to the platform (K45); without a choice the build default runs. A release is named as a bundle or as a
+     * the choice to the platform; without a choice the build default runs. A release is named as a bundle or as a
      * version of the database ({@code v2.0}) alike.
      */
     public PromptBundleSelector registrySelector() {
@@ -131,7 +131,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     }
 
     /**
-     * W6-9 (P6-CHANGE-6), plan 3.4: the shadow release of the request's scope, else of the platform, the candidate a
+     * The shadow release of the request's scope, else of the platform, the candidate a
      * shadow run draws, with the sample share and daily limit its row sets; none without one.
      */
     private PromptShadowRelease shadow(PromptGovernanceResolutionContext context) {
@@ -187,7 +187,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     }
 
     /**
-     * W6-9 (P6-CHANGE-6): a canary with target tenants or resource families runs only for a request of one of them; a
+     * A canary with target tenants or resource families runs only for a request of one of them; a
      * resource family is the start of the request's resource address or its resource id.
      */
     private static boolean insideTargets(RegistryRelease canary, PromptGovernanceResolutionContext context) {
@@ -206,7 +206,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     }
 
     /**
-     * Plan 3.4: whether the requester falls inside the canary's share. The same requester always falls on the same
+     * Whether the requester falls inside the canary's share. The same requester always falls on the same
      * side: the share is drawn by the hash of the requester's key, which is the same on every server. A request without
      * a requester (a screen asking what the scope runs) is inside only a canary of the whole scope.
      */
@@ -271,7 +271,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     }
 
     /**
-     * Plan 3.4: the sample share and daily limit the rows of shadow releases set, read apart from the releases: a
+     * The sample share and daily limit the rows of shadow releases set, read apart from the releases: a
      * schema without the two columns keeps its releases, and its shadow runs keep the configured share and limit.
      */
     private List<RegistryRelease> withShadowSettings(List<RegistryRelease> rows) {
@@ -468,7 +468,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     private record Releases(List<RegistryRelease> requestScope, List<RegistryRelease> platformScope, boolean unavailable) {
 
         /**
-         * The releases a selection draws from, in order (plan 3.4): the request scope's own, then the platform's; a
+         * The releases a selection draws from, in order: the request scope's own, then the platform's; a
          * scope that chooses nothing for a request leaves the choice to the next.
          */
         private List<List<RegistryRelease>> selectionScopes() {
@@ -484,7 +484,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
 
     /**
      * An invalidation clears the cached releases of its prompt key: of its scope, or of every scope when it is the
-     * platform scope; of its template key, or of every template key when it has none (PV-23).
+     * platform scope; of its template key, or of every template key when it has none.
      */
     private record InvalidationEvent(long id, String registryScope, String promptKey, String templateKey) {
 

@@ -86,7 +86,7 @@ class PromptInspectionDecisionFactTest {
 
     @Test
     void theShowcaseEngineSealedFactsAreWhatItsSealedContextGivesAgain() {
-        // Packages of the current bundle (R1b-7): an earlier bundle's packages are not read against this dictionary.
+        // Packages of the current bundle: an earlier bundle's packages are not read against this dictionary.
         for (SealedEvidencePackage evidencePackage : InspectionGolden.showcaseSealed()) {
             assertThat(mismatches(check(evidencePackage)).stream()
                     .filter(finding -> "canonicalContext".equals(finding.sourceRef())))

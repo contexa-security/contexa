@@ -43,7 +43,7 @@ import java.util.Set;
  * Non-streaming template for resource naming suggestion generation.
  * <p>
  * This template generates prompts for converting technical identifiers into business-friendly names and descriptions.
- * Every sentence of the prompt is the version's (plan 3.11): the version the resolver chooses for the prompt, else the
+ * Every sentence of the prompt is the version's: the version the resolver chooses for the prompt, else the
  * product document {@code prompt-versions/ResourceNaming}. The code fills in the language, the resources and their
  * count.
  * </p>
@@ -72,7 +72,7 @@ public class ResourceNamingTemplate extends AbstractBasePromptTemplate implement
             "N/A",
             "N/A",
             "Initial governed release of the resource-naming prompt template.",
-            // Plan 3.9: the product declares the compatibility with the model providers its versions inherit.
+            // The product declares the compatibility with the model providers its versions inherit.
             List.of("claude-sonnet-4-6", "claude-opus-4-7", PromptGovernanceSupport.PROVIDER_COMPATIBLE_MODEL_PROFILE),
             ResourceNamingTemplate.class.getName());
 
@@ -200,7 +200,7 @@ public class ResourceNamingTemplate extends AbstractBasePromptTemplate implement
         return versions.choose(PROMPT, DOCUMENTS.product(), null);
     }
 
-    // ----- the prompt's versions (plan 3.11) -----
+    // ----- the prompt's versions -----
 
     @Override
     public String prompt() {

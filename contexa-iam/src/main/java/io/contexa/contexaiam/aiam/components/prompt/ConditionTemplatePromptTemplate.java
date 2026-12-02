@@ -37,7 +37,7 @@ import java.util.Set;
 
 /**
  * The template of the condition templates: three universal conditions, or one specific condition per method
- * signature. Every sentence of the prompt is the version's (plan 3.11): the version the resolver chooses for the
+ * signature. Every sentence of the prompt is the version's: the version the resolver chooses for the
  * prompt, else the product document {@code prompt-versions/ConditionTemplate}. The code fills in the method signatures,
  * their count and the reference context.
  */
@@ -137,7 +137,7 @@ public class ConditionTemplatePromptTemplate extends AbstractBasePromptTemplate 
         return versions.choose(PROMPT, DOCUMENTS.product(), null);
     }
 
-    // ----- the prompt's versions (plan 3.11) -----
+    // ----- the prompt's versions -----
 
     @Override
     public String prompt() {

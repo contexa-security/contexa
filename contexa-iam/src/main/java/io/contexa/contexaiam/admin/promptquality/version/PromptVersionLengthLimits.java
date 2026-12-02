@@ -31,11 +31,11 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * The length limit of the checks before saving (plan 3.5, check 4): the finished prompt with the longest recent input
+ * The length limit of the checks before saving: the finished prompt with the longest recent input
  * and the answer must fit the context of the model that decides first. The context is the largest an Ollama call asks
  * for when that model is served by Ollama, else the context window its capabilities declare; the longest input is the
  * longest prompt of the latest decisions less the system prompt they were drawn with, together with the tokens of the
- * blocks an organization added that it holds (K70), each measured with the version the decision recorded it ran.
+ * blocks an organization added that it holds, each measured with the version the decision recorded it ran.
  */
 public class PromptVersionLengthLimits implements Supplier<PromptAssembler.LengthLimit> {
 
@@ -103,7 +103,7 @@ public class PromptVersionLengthLimits implements Supplier<PromptAssembler.Lengt
     /**
      * The longest user prompt of the latest decisions, in tokens: their longest prompt less the system prompt of the
      * version each ran, with the blocks an organization added that the version draws. The longest is the one whose
-     * input without those blocks is the longest: a new version's blocks take their place whatever its base (K70).
+     * input without those blocks is the longest: a new version's blocks take their place whatever its base.
      */
     Longest longest() {
         List<Measured> measured;
@@ -122,7 +122,7 @@ public class PromptVersionLengthLimits implements Supplier<PromptAssembler.Lengt
         for (Measured decisions : measured) {
             AssembledPrompt version = drawnWith(decisions.version());
             int user = (int) Math.max(0L, decisions.promptTokens() - PromptAssembler.systemTokens(version));
-            // A decision drawn before its version's blocks were drawn (K57) holds none: never more than the input.
+            // A decision drawn before its version's blocks were drawn holds none: never more than the input.
             int added = Math.min(user, SecurityDecisionPromptDocument.organizationBlockTokens(version));
             if (user - added > longest.userPromptTokens() - longest.addedTokens()) {
                 longest = new Longest(user, added);

@@ -1,6 +1,6 @@
 /* role-hierarchy.css - static/contexa/css/role-hierarchy.css */
 
-/* CSS 변수 정의 */
+/* CSS variables */
 :root {
     --dark-bg: rgba(15, 23, 42, 0.8);
     --dark-surface: rgba(30, 41, 59, 0.6);
@@ -16,7 +16,7 @@
     --text-muted: #94a3b8;
 }
 
-/* 다크 카드 */
+/* Dark card */
 .dark-card {
     background: var(--dark-bg);
     backdrop-filter: blur(20px);
@@ -24,7 +24,7 @@
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
 }
 
-/* 입력 요소 공통 스타일 */
+/* Shared style of input elements */
 .dark-input,
 .dark-select {
     width: 100%;
@@ -44,7 +44,7 @@
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
 }
 
-/* 체크박스 */
+/* Checkbox */
 .dark-checkbox {
     background: var(--dark-surface);
     border: 2px solid var(--dark-border);
@@ -56,7 +56,7 @@
     border-color: var(--primary-color);
 }
 
-/* 라벨 */
+/* Label */
 .dark-label {
     color: var(--text-secondary);
     font-weight: 500;
@@ -64,7 +64,7 @@
     display: block;
 }
 
-/* 버튼 */
+/* Button */
 .dark-btn-primary {
     background: linear-gradient(135deg, var(--primary-color), var(--primary-hover));
     color: white;
@@ -82,7 +82,7 @@
     box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
 }
 
-/* 텍스트 그라디언트 */
+/* Text gradient */
 .text-gradient {
     background: linear-gradient(135deg, var(--primary-color), var(--accent-color));
     -webkit-background-clip: text;
@@ -90,12 +90,12 @@
     background-clip: text;
 }
 
-/* 텍스트 색상 */
+/* Text colours */
 .text-dark-muted {
     color: var(--text-muted);
 }
 
-/* 역할 팔레트 */
+/* Role palette */
 .role-palette {
     background: var(--dark-surface);
     border-radius: 0.75rem;
@@ -212,7 +212,7 @@
     border-radius: 9999px;
 }
 
-/* 시각화 영역 - 스크롤 가능 */
+/* Visualization area - scrollable */
 .hierarchy-visualization {
     background: rgba(15, 23, 42, 0.6);
     border: 1px solid rgba(30, 41, 59, 0.5);
@@ -223,7 +223,7 @@
     overflow: hidden;
 }
 
-/* Mermaid 컨테이너 - 스크롤 가능 */
+/* Mermaid container - scrollable */
 #mermaid-container {
     width: 100%;
     height: 100%;
@@ -231,7 +231,7 @@
     position: relative;
 }
 
-/* Mermaid 다이어그램 */
+/* Mermaid diagram */
 #mermaid-diagram {
     min-width: 100%;
     min-height: 100%;
@@ -240,13 +240,13 @@
     justify-content: center;
 }
 
-/* Mermaid SVG - 원본 크기 유지 */
+/* Mermaid SVG - keeps its original size */
 #mermaid-diagram svg {
     max-width: none !important;
     height: auto !important;
 }
 
-/* 결과 미리보기 */
+/* Result preview */
 .result-preview {
     background: rgba(15, 23, 42, 0.6);
     border: 1px solid var(--dark-border);
@@ -259,7 +259,7 @@
     overflow-y: auto;
 }
 
-/* 검증 메시지 */
+/* Validation messages */
 .validation-error {
     background: rgba(239, 68, 68, 0.2);
     border: 1px solid rgba(239, 68, 68, 0.5);
@@ -280,7 +280,7 @@
     display: none;
 }
 
-/* 관계 편집기 */
+/* Relationship editor */
 .relation-row {
     background: rgba(30, 41, 59, 0.4);
     border: 1px solid var(--dark-border);
@@ -295,7 +295,7 @@
     box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
 }
 
-/* 모던 셀렉트 박스 */
+/* Modern select box */
 .modern-select-wrapper {
     position: relative;
     width: 100%;
@@ -338,7 +338,7 @@
     font-weight: bold;
 }
 
-/* 비활성화된 옵션 스타일 - 그룹 미지정 역할용 */
+/* Disabled option style - for roles with no group */
 .modern-select option:disabled {
     color: #6b7280 !important;
     background-color: #374151 !important;
@@ -347,7 +347,7 @@
     cursor: not-allowed;
 }
 
-/* 그룹 미지정 옵션그룹 스타일 */
+/* Style of the option group of roles with no group */
 .modern-select optgroup[label="그룹 미지정"] {
     color: #9ca3af !important;
     font-style: italic;
@@ -376,7 +376,7 @@
     color: var(--primary-color);
 }
 
-/* 관계 화살표 */
+/* Relationship arrow */
 .relation-arrow-container {
     position: relative;
     display: flex;
@@ -404,7 +404,7 @@
     z-index: 1;
 }
 
-/* 삭제 버튼 */
+/* Delete button */
 .delete-btn {
     background: rgba(239, 68, 68, 0.1);
     color: #f87171;
@@ -426,7 +426,7 @@
     box-shadow: 0 2px 8px rgba(239, 68, 68, 0.2);
 }
 
-/* 툴팁 */
+/* Tooltip */
 .tooltip {
     position: absolute;
     background: rgba(15, 23, 42, 0.95);
@@ -440,7 +440,7 @@
     display: none;
 }
 
-/* 확인 다이얼로그 */
+/* Confirmation dialog */
 .confirm-dialog {
     position: fixed;
     top: 0;
@@ -465,7 +465,7 @@
     width: 900px;
 }
 
-/* 확인 다이얼로그의 Mermaid 컨테이너 */
+/* Mermaid container of the confirmation dialog */
 .confirm-dialog-content .mermaid-container {
     position: relative;
     overflow: auto;
@@ -483,7 +483,7 @@
     justify-content: center;
 }
 
-/* 스크롤바 스타일 */
+/* Scrollbar style */
 #mermaid-container::-webkit-scrollbar,
 .confirm-dialog-content .mermaid-container::-webkit-scrollbar,
 .role-palette::-webkit-scrollbar,
@@ -519,10 +519,10 @@
 }
 
 /* ============================= */
-/* Mermaid 다이어그램 노드 스타일링 - 중후한 색상 */
+/* Mermaid diagram node styling - deep, subdued colours */
 /* ============================= */
 
-/* 기본 노드 스타일 - 진한 슬레이트 색상 */
+/* Default node style - dark slate */
 .mermaid .node rect,
 .mermaid .node circle,
 .mermaid .node ellipse,
@@ -536,12 +536,12 @@
     ry: 8px;
 }
 
-/* 노드 내부 패딩 */
+/* Node inner padding */
 .mermaid .node div {
     padding: 0.75rem 1rem !important;
 }
 
-/* 노드 텍스트 - 밝은 회색 */
+/* Node text - light grey */
 .mermaid .node .label {
     color: #f1f5f9 !important;
     font-weight: 600 !important;
@@ -557,7 +557,7 @@
     fill: #f1f5f9 !important;
 }
 
-/* 노드 크기 */
+/* Node size */
 .mermaid .node rect {
     min-width: 120px !important;
     max-width: 300px !important;
@@ -565,7 +565,7 @@
     max-height: 80px !important;
 }
 
-/* 호버 효과 - 약간 밝게 */
+/* Hover effect - slightly lighter */
 .mermaid .node:hover rect,
 .mermaid .node:hover circle,
 .mermaid .node:hover ellipse,
@@ -576,7 +576,7 @@
     cursor: pointer;
 }
 
-/* 루트 노드 - 더 진한 색상 */
+/* Root node - darker colour */
 .mermaid .node.root rect,
 .mermaid .node:first-of-type rect {
     fill: #0f172a !important;
@@ -584,7 +584,7 @@
     filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
 }
 
-/* 리프 노드 - 약간 다른 톤 */
+/* Leaf node - a slightly different tone */
 .mermaid .node.leaf rect,
 .mermaid .node:last-of-type rect {
     fill: #1e3a4c !important;
@@ -592,7 +592,7 @@
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
 }
 
-/* 엣지(연결선) 스타일 - 중간 회색 */
+/* Edge (connecting line) style - mid grey */
 .mermaid .flowchart-link,
 .mermaid .edgePath path {
     stroke: #475569 !important;
@@ -601,14 +601,14 @@
     fill: none !important;
 }
 
-/* 화살표 마커 */
+/* Arrow marker */
 .mermaid .marker,
 .mermaid marker path {
     fill: #475569 !important;
     stroke: #475569 !important;
 }
 
-/* 엣지 라벨 - 어두운 배경 */
+/* Edge label - dark background */
 .mermaid .edgeLabel {
     background-color: #0f172a !important;
     color: #cbd5e1 !important;
@@ -630,9 +630,9 @@
     fill: #cbd5e1 !important;
 }
 
-/* 특별한 노드 타입별 색상 - 중후한 톤 */
+/* Colours of special node types - subdued tones */
 
-/* 관리자 역할 - 진한 보라색 톤 */
+/* Administrator role - deep purple */
 .mermaid .node rect[class*="ADMIN"],
 .mermaid .node.admin-node rect {
     fill: #1e1b4b !important;
@@ -640,7 +640,7 @@
     filter: drop-shadow(0 6px 10px rgba(30, 27, 75, 0.6));
 }
 
-/* 사용자 역할 - 진한 청색 톤 */
+/* User role - deep blue */
 .mermaid .node rect[class*="USER"],
 .mermaid .node.user-node rect {
     fill: #1e3a5f !important;
@@ -648,7 +648,7 @@
     filter: drop-shadow(0 4px 8px rgba(30, 58, 95, 0.5));
 }
 
-/* 게스트 역할 - 진한 회색 톤 */
+/* Guest role - deep grey */
 .mermaid .node rect[class*="GUEST"],
 .mermaid .node.guest-node rect {
     fill: #374151 !important;
@@ -656,7 +656,7 @@
     filter: drop-shadow(0 4px 6px rgba(55, 65, 81, 0.4));
 }
 
-/* 그룹/클러스터 스타일 */
+/* Group/cluster style */
 .mermaid .cluster rect {
     fill: #111827 !important;
     stroke: #1f2937 !important;
@@ -671,7 +671,7 @@
     font-weight: bold !important;
 }
 
-/* 다크 모드에서 추가 그림자 효과 */
+/* Extra shadow in dark mode */
 @media (prefers-color-scheme: dark) {
     .mermaid .node rect {
         filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.7));
@@ -683,7 +683,7 @@
 }
 
 /* ============================= */
-/* 애니메이션 */
+/* Animations */
 /* ============================= */
 
 @keyframes fadeIn {
@@ -717,7 +717,7 @@
     animation: nodeGlow 2s ease-in-out infinite;
 }
 
-/* 로딩 애니메이션 */
+/* Loading animation */
 .loading-spinner {
     display: inline-block;
     width: 20px;
@@ -735,7 +735,7 @@
 }
 
 /* ============================= */
-/* 반응형 디자인 */
+/* Responsive design */
 /* ============================= */
 
 @media (max-width: 1280px) {
@@ -754,7 +754,7 @@
     }
 }
 
-/* 모바일 반응형 */
+/* Mobile layout */
 @media (max-width: 768px) {
     .hierarchy-visualization {
         height: 300px;
@@ -774,7 +774,7 @@
     }
 }
 
-/* 큰 화면 */
+/* Large screens */
 @media (min-width: 1920px) {
     .hierarchy-visualization {
         height: 600px;
@@ -782,10 +782,10 @@
 }
 
 /* ============================= */
-/* 유틸리티 클래스 */
+/* Utility classes */
 /* ============================= */
 
-/* 트랜지션 효과 */
+/* Transition effects */
 .transition-all {
     transition: all 0.3s ease;
 }
@@ -940,7 +940,7 @@
     50% { opacity: 0.7; }
 }
 
-/* 호버 효과 */
+/* Hover effect */
 .hover\:scale-105:hover {
     transform: scale(1.05);
 }

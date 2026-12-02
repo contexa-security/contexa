@@ -45,7 +45,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * The in-memory twin of {@link RedisSecurityContextDataStore}. Z-16: each kind of record is an {@link ExpiringKeySpace}
+ * The in-memory twin of {@link RedisSecurityContextDataStore}. Each kind of record is an {@link ExpiringKeySpace}
  * that keeps, extends on a read and forgets its keys as the Redis store does its keys of the same kind; only what needs
  * several nodes differs (the Lua scripts are single compute calls, an orphan claim of another process is not taken
  * over). The bounds on keys are for the memory of the JVM, which Redis leaves to its own memory limit.
@@ -62,7 +62,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private static final int MAX_SESSION_ENTRIES = 10_000;
     /** What a record of a sequence takes beside its characters: the string, its array and its place in the list. */
     private static final int SEQUENCE_RECORD_BYTES = 64;
-    /** QF-42: the default budget of the held learning records is a tenth of the maximum heap, within these bounds. */
+    /** The default budget of the held learning records is a tenth of the maximum heap, within these bounds. */
     private static final int DEFAULT_HELD_LEARNING_HEAP_SHARE_DIVISOR = 10;
     private static final long MIN_DEFAULT_HELD_LEARNING_BYTES = 16L * 1024 * 1024;
     private static final long MAX_DEFAULT_HELD_LEARNING_BYTES = 1024L * 1024 * 1024;
@@ -76,14 +76,14 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private static final Duration MFA_VERIFIED_TTL = Duration.ofHours(1);
     private static final Duration LOGIN_FAILURE_MINIMUM_RETENTION = Duration.ofMinutes(5);
     /**
-     * A request a filter stopped waits for the step-up while the challenge that stopped it is in force (N-LRN-3), as
-     * long as an installation lets a CHALLENGE last (K-1).
+     * A request a filter stopped waits for the step-up while the challenge that stopped it is in force, as
+     * long as an installation lets a CHALLENGE last.
      */
     private volatile Duration stoppedRequestTtl = ZeroTrustAction.CHALLENGE.getDefaultTtl();
-    /** A verified stopped request is sent again under the ALLOW the step-up writes (N-LRN-3). */
+    /** A verified stopped request is sent again under the ALLOW the step-up writes. */
     private volatile Duration verifiedStoppedRequestTtl = ZeroTrustAction.ALLOW.getDefaultTtl();
     /**
-     * QF-42, Z-16: how long RedisSecurityContextDataStore keeps each kind of key after its last write, the same
+     * How long RedisSecurityContextDataStore keeps each kind of key after its last write, the same
      * values (the shared contract test holds both stores to them): a session's actions and decisions, a session's
      * narrative and activity, a session's risk, a user's last request, and what is learned (observations,
      * authorization states, held requests). This class does not read the Redis store's constants: that class needs
@@ -94,9 +94,9 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private static final Duration SESSION_RISK_TTL = Duration.ofHours(1);
     private static final Duration USER_ACTIVITY_TTL = Duration.ofMinutes(10);
     private static final Duration LEARNING_TTL = Duration.ofDays(30);
-    /** Z-16 D-5: the record of a stopped request is stored moments after its decision; a day covers a delayed store. */
+    /** The record of a stopped request is stored moments after its decision; a day covers a delayed store. */
     private static final Duration VERIFICATION_OUTCOME_TTL = Duration.ofDays(1);
-    /** Z-16 D-6: a processing claim is a lease; a claim not released or completed within it can be claimed again. */
+    /** A processing claim is a lease; a claim not released or completed within it can be claimed again. */
     private static final Duration EVENT_PROCESSING_TTL = Duration.ofMinutes(30);
 
     private final Duration eventProcessedTtl;
@@ -183,10 +183,10 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private final ExpiringKeySpace<RecordSequence> sessionNarrativeActionFamilies;
     private final ExpiringKeySpace<RecordSequence> sessionDecisions;
     private final ExpiringKeySpace<RecordSequence> sessionProtectableAccesses;
-    /** Each interval with the time of its request when known (N-SES-1). */
+    /** Each interval with the time of its request when known. */
     private final ExpiringKeySpace<RecordSequence> sessionRequestIntervals;
     private final ExpiringKeySpace<RecordSequence> workProfileObservations;
-    /** docs/agent A3-8: the scopes whose learning an operator quarantined. */
+    /** The scopes whose learning an operator quarantined. */
     private final Set<String> quarantinedLearning = ConcurrentHashMap.newKeySet();
     private final ExpiringKeySpace<RecordSequence> roleScopeObservations;
     private final ExpiringKeySpace<RecordSequence> permissionChangeObservations;
@@ -195,12 +195,12 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private final ExpiringKeySpace<Long> sessionLastRequestTimes;
     private final ExpiringKeySpace<String> sessionPreviousPaths;
     private final ExpiringKeySpace<String> sessionFirstClients;
-    /** The facts of each user's requests a restriction stopped, by request id (W5-2). */
+    /** The facts of each user's requests a restriction stopped, by request id. */
     private final ExpiringKeySpace<Map<String, HeldRecord>> verificationLearning;
     private final ExpiringKeySpace<Map<String, HeldRecord>> promotionLearning;
-    /** The requests a filter stopped under each user's challenge, by method and URI (N-LRN-3). */
+    /** The requests a filter stopped under each user's challenge, by method and URI. */
     private final ExpiringKeySpace<StoppedRequests> stoppedRequests;
-    /** The ids a session had before its id was replaced, newest first (P2 correction 5). */
+    /** The ids a session had before its id was replaced, newest first. */
     private final ExpiringKeySpace<List<String>> sessionPreviousIds;
     private final ExpiringKeySpace<String> authorizationScopeStates;
     private final ExpiringKeySpace<Long> lastRequestTimes;
@@ -212,13 +212,13 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     private volatile long loginFailuresLostUntilMs;
     /** When each user last completed MFA, on the request clock, while the mark lasts. */
     private final ExpiringKeySpace<Long> mfaVerifiedAt;
-    /** Q-16: when the user passed a step-up in a context, by user and context. */
+    /** When the user passed a step-up in a context, by user and context. */
     private final ExpiringKeySpace<Long> challengeVerifiedAt;
     private volatile Duration loginFailureRetention = LOGIN_FAILURE_MINIMUM_RETENTION;
-    /** BR-C14: how many work profile and role scope observations each scope keeps. */
+    /** How many work profile and role scope observations each scope keeps. */
     private volatile int observationCapacity = DEFAULT_OBSERVATION_CAPACITY;
     /**
-     * QF-42: the bytes the records held for verification and promotion learning may take together, counted at two bytes
+     * The bytes the records held for verification and promotion learning may take together, counted at two bytes
      * a character, and what they take now; past the budget the records held the longest ago go first, whoever holds
      * them.
      */
@@ -232,18 +232,18 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     /** Taken by the releases over the budget and by the pass that drops stale entries from the order. */
     private final ReentrantLock heldLearningReleaseLock = new ReentrantLock();
     private final AtomicLong authenticationEventSequence = new AtomicLong();
-    /** Q-14: moves on each time what accounts may do changes. */
+    /** Moves on each time what accounts may do changes. */
     private final AtomicLong authoritiesVersion = new AtomicLong();
     /** Guards the moves of an event between its processing claim and its processed mark. */
     private final Object eventProcessingLock = new Object();
-    /** The owner of each event in processing, for {@link #EVENT_PROCESSING_TTL} (Z-16 D-6). */
+    /** The owner of each event in processing, for {@link #EVENT_PROCESSING_TTL}. */
     private final ExpiringKeySpace<String> processingEventOwners;
     /** The owner of each event processed, or {@code legacy}. */
     private final ExpiringKeySpace<String> processedEvents;
     private final ExpiringKeySpace<Object> soarExecutions;
     private final ExpiringKeySpace<String> verificationOutcomes;
     private final ExpiringKeySpace<Set<String>> userSessions;
-    /** The users whose account was deleted and when, until the deletion's retention passes (Q-15). */
+    /** The users whose account was deleted and when, until the deletion's retention passes. */
     private final ExpiringKeySpace<Instant> accountDeletions;
     /** The spaces keyed by session id; a session evicted for their bound leaves all of them together. */
     private final List<ExpiringKeySpace<?>> sessionScopedSpaces;
@@ -300,11 +300,11 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         }
     }
 
-    /** A user's stopped requests, verified once the user passed the step-up (N-LRN-3). */
+    /** A user's stopped requests, verified once the user passed the step-up. */
     private record StoppedRequests(Set<String> signatures, boolean verified) {
     }
 
-    /** A record held for learning and its place among all the records held (QF-42). */
+    /** A record held for learning and its place among all the records held. */
     private record HeldRecord(String value, long sequence) {
 
         private long bytes() {
@@ -313,7 +313,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     }
 
     /**
-     * QF-42: a held record's place in the release order: the space and key it is held under, its request id, and the
+     * A held record's place in the release order: the space and key it is held under, its request id, and the
      * sequence of the {@link HeldRecord} it was made for. Once that record is no longer held (taken, replaced, removed
      * with its user, expired, or released for a bound) the entry is stale and releases nothing.
      */
@@ -382,7 +382,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     @Override
     public void setSessionFirstClientIfAbsent(String sessionId, String firstClient) {
         if (sessionId != null && firstClient != null) {
-            // Z-16 D-2: as SET NX EX, a client already kept stays with its expiry.
+            // As SET NX EX, a client already kept stays with its expiry.
             sessionFirstClients.putIfAbsent(sessionId, firstClient);
         }
     }
@@ -410,7 +410,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
 
     /**
      * A single value moves when the new id holds none; a value the new id already holds is the more recent one and
-     * keeps its expiry (Z-16 D-4, as SET NX EX).
+     * keeps its expiry (as SET NX EX).
      */
     private static <T> void moveValue(ExpiringKeySpace<T> space, String fromKey, String toKey) {
         T moved = space.remove(fromKey);
@@ -502,7 +502,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         sessionLastRequestTimes.atomically(sessionId, slot -> {
             Long recorded = slot.value();
             if (recorded != null && recorded > timestamp) {
-                // Z-16 D-3: a later request is recorded, so nothing changes, nor how long the records are kept.
+                // A later request is recorded, so nothing changes, nor how long the records are kept.
                 return null;
             }
             slot.set(timestamp);
@@ -878,13 +878,13 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
                 workProfileObservations, permissionChangeObservations, authorizationScopeStates)) {
             perUser.removeIf(usersKeys);
         }
-        // QF-29: the user's held requests are kept within each tenant.
+        // The user's held requests are kept within each tenant.
         promotionLearning.removeIf(tenantsKeys, this::releaseHeldRecords);
-        // docs/agent A3-1: what the agents acting for the user learned, under their learning keys in every tenant.
+        // What the agents acting for the user learned, under their learning keys in every tenant.
         String agentKeys = userKey + LearningSubject.AGENT_KEY;
         Predicate<String> agentsKeys = key -> key.startsWith(agentKeys) || key.contains("::" + agentKeys);
         promotionLearning.removeIf(agentsKeys, this::releaseHeldRecords);
-        // docs/agent F-6 (CF-27): and the authorization state the agents' requests are compared with.
+        // And the authorization state the agents' requests are compared with.
         for (ExpiringKeySpace<?> perAgent : List.of(
                 workProfileObservations, permissionChangeObservations, authorizationScopeStates)) {
             perAgent.removeIf(agentsKeys);
@@ -1000,12 +1000,12 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
      * Sets how long login failures stay countable: the longest window any reader queries, at least five minutes. Older
      * failures are trimmed whenever a new one arrives.
      */
-    /** Q-28: a verified stopped request is sent again under the ALLOW the step-up writes, so it lasts as long. */
+    /** A verified stopped request is sent again under the ALLOW the step-up writes, so it lasts as long. */
     public void setAllowValidity(Duration allowValidity) {
         this.verifiedStoppedRequestTtl = ZeroTrustAction.allowValidity(allowValidity);
     }
 
-    /** K-1: a stopped request waits as long as the CHALLENGE that stopped it lasts. */
+    /** A stopped request waits as long as the CHALLENGE that stopped it lasts. */
     public void setChallengeValidity(Duration challengeValidity) {
         this.stoppedRequestTtl = ZeroTrustActionPrecedence.validity(challengeValidity,
                 ZeroTrustAction.CHALLENGE.getDefaultTtl());
@@ -1022,7 +1022,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     }
 
     /**
-     * BR-C14: how many work profile and role scope observations each scope keeps, at least one;
+     * How many work profile and role scope observations each scope keeps, at least one;
      * {@link #DEFAULT_OBSERVATION_CAPACITY} unless set.
      */
     public void setObservationCapacity(int capacity) {
@@ -1035,7 +1035,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     }
 
     /**
-     * QF-42: the bytes the records held for verification and promotion learning may take together, counted at two
+     * The bytes the records held for verification and promotion learning may take together, counted at two
      * bytes a character; not positive, {@link #defaultHeldLearningBudgetBytes(long) the budget derived from the maximum
      * heap}. Past it the records held the longest ago are released, whoever holds them: their later verification or
      * promotion is not learned, and no decision changes.
@@ -1088,13 +1088,13 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         return roleScopeBudget.bytes();
     }
 
-    /** The bytes the held learning records may take together (QF-42). */
+    /** The bytes the held learning records may take together. */
     public long heldLearningBudgetBytes() {
         return heldLearningBudgetBytes;
     }
 
     /**
-     * QF-42: the default budget of the held learning records for a maximum heap of {@code maxHeapBytes}: a tenth of it,
+     * The default budget of the held learning records for a maximum heap of {@code maxHeapBytes}: a tenth of it,
      * between 16 MiB and 1 GiB. A 512 MiB heap gives 51.2 MiB, 2 GiB 204.8 MiB, 8 GiB 819.2 MiB, 10 GiB or more and a
      * JVM without a heap limit 1 GiB. The records are counted at two bytes a character, so records of Latin-1
      * characters, which the JVM keeps at one byte a character, take half the budget in character data.
@@ -1104,18 +1104,18 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
                 Math.min(MAX_DEFAULT_HELD_LEARNING_BYTES, maxHeapBytes / DEFAULT_HELD_LEARNING_HEAP_SHARE_DIVISOR));
     }
 
-    /** The bytes the held learning records take now, as counted against the budget (QF-42). */
+    /** The bytes the held learning records take now, as counted against the budget. */
     long heldLearningBytes() {
         return heldLearningBytes.get();
     }
 
-    /** The entries of the release order of the held learning records, stale ones included (QF-42). */
+    /** The entries of the release order of the held learning records, stale ones included. */
     long heldLearningOrderEntries() {
         return heldLearningOrderEntries.get();
     }
 
     /**
-     * Releases every record no read can return any more, as the Redis store's keys expire (Z-16: the reads already
+     * Releases every record no read can return any more, as the Redis store's keys expire (the reads already
      * ignore them) and keeps every bounded space within its bound for the writes that left it to the sweep.
      */
     @Override
@@ -1126,7 +1126,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
 
     /**
      * Holds a record under the user and request id in place of the one held under them, keeping all held records
-     * within the budget (QF-42); as the Redis store, a user holds any number of records (Z-16 D-7). A record larger
+     * within the budget; as the Redis store, a user holds any number of records. A record larger
      * than the whole budget is not held, and the one it would replace goes, so it releases no other record.
      */
     private void holdLearningRecord(ExpiringKeySpace<Map<String, HeldRecord>> target, String userId, String requestId,
@@ -1155,7 +1155,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         releaseHeldLearningOverBudget();
     }
 
-    /** The bytes a held record is counted at: two a character, its size as UTF-16 (QF-42). */
+    /** The bytes a held record is counted at: two a character, its size as UTF-16. */
     private static long heldRecordBytes(String record) {
         return 2L * record.length();
     }
@@ -1176,7 +1176,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     }
 
     /**
-     * QF-42: releases the records held the longest ago, whoever holds them, until the held records take no more than
+     * Releases the records held the longest ago, whoever holds them, until the held records take no more than
      * the budget. Each record held has one entry in the order and an entry is taken once, so all the releases together
      * take at most as many entries as records were held: a constant a write on average, no pass over the users. A
      * released record's later verification or promotion is not learned; no decision changes.
@@ -1240,7 +1240,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         return record != null && record.sequence() == entry.sequence();
     }
 
-    /** RPUSH then EXPIRE, keeping the newest {@code maxSize}; a sequence that expired starts anew (Z-16 D-1). */
+    /** RPUSH then EXPIRE, keeping the newest {@code maxSize}; a sequence that expired starts anew. */
     private static void appendToStringSequence(
             ExpiringKeySpace<RecordSequence> target,
             String sequenceKey,
@@ -1303,7 +1303,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     }
 
     /**
-     * QF-42, QF-49: a space keyed by session id keeps at most {@link #MAX_SESSION_ENTRIES} sessions, those whose
+     * A space keyed by session id keeps at most {@link #MAX_SESSION_ENTRIES} sessions, those whose
      * records expire first going first, and a session goes from all of them together.
      */
     private <V> ExpiringKeySpace<V> sessionScopedSpace(Duration ttl) {

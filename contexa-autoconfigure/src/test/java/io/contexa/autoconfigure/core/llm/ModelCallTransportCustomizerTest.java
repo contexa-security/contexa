@@ -53,9 +53,10 @@ import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * K148: the application's OpenAI and Anthropic chat models, as Spring AI builds them from the application's RestClient
+ * The application's OpenAI and Anthropic chat models, as Spring AI builds them from the application's RestClient
  * builder, with a blocking request factory of the application's (simple() here: Apache HttpClient 5 and Jetty do not
  * resolve offline, and read the same blocking way): a model call of Contexa given up at its time limit, as
  * UnifiedLLMOrchestrator gives it up (in ModelCallScope, future.get, then cancel(true)), closes its connection then and the
@@ -73,6 +74,7 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("An OpenAI model of the application is cut at Contexa's limit")
     void anOpenAiModelOfTheApplicationIsCutAtContexasLimit() throws Exception {
         assertCut(base -> OpenAiChatModel.builder()
                 .openAiApi(OpenAiApi.builder().baseUrl(base).apiKey("k").restClientBuilder(applicationBuilder(null)).build())
@@ -80,6 +82,7 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("An Anthropic model of the application is cut at Contexa's limit")
     void anAnthropicModelOfTheApplicationIsCutAtContexasLimit() throws Exception {
         assertCut(base -> AnthropicChatModel.builder()
                 .anthropicApi(AnthropicApi.builder().baseUrl(base).apiKey("k").restClientBuilder(applicationBuilder(null))
@@ -88,6 +91,7 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("A request of the application's own keeps the application's request factory")
     void aRequestOfTheApplicationsOwnKeepsTheApplicationsFactory() throws Exception {
         ClientHttpRequestFactory factory = requestFactoryOf(applicationBuilder(null));
         URI uri = URI.create("http://127.0.0.1:1/x");
@@ -99,6 +103,7 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("An application on Reactor Netty is left as it is")
     void anApplicationOnReactorNettyIsLeftAsItIs() throws Exception {
         RestClient.Builder builder = RestClient.builder();
         customizer(ClientHttpRequestFactoryBuilder.reactor(), null).customize(builder);
@@ -107,6 +112,7 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("The application's read timeout applies to Contexa's calls on its RestClient")
     void theApplicationsReadTimeoutAppliesToContexasCalls() throws Exception {
         RestClient.Builder builder = applicationBuilder(ClientHttpRequestFactorySettings.defaults()
                 .withReadTimeout(Duration.ofMillis(500)));

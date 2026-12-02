@@ -51,7 +51,7 @@ import static org.mockito.Mockito.*;
 class DefaultBridgeUserMirrorSyncServiceTest {
 
     @Test
-    @DisplayName("레거시 사용자의 사본과 프로필을 만들고, 메일이 없으면 비워 두며 속성 전체는 저장하지 않는다")
+    @DisplayName("Creates the legacy user's copy and profile, leaves the email empty when there is none, and does not store the attributes as a whole")
     void shouldProvisionBridgeManagedShadowUserAndProfile() {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);
@@ -135,6 +135,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("The application tells the address of a user who carries none")
     void q1_theApplicationTellsTheAddressOfAUserWhoCarriesNone() {
         UserRepository users = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = syncing(users, mock(BridgeUserProfileRepository.class),
@@ -148,7 +149,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
-    @DisplayName("레거시도 메일 공급자도 메일을 주지 않으면 가짜 메일을 만들지 않고 비워 둔다")
+    @DisplayName("When neither the legacy application nor an email provider gives an email, no made-up email is created and it stays empty")
     void q1_anApplicationWithNoAddressLeavesNone() {
         UserRepository users = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = syncing(users, mock(BridgeUserProfileRepository.class), principal -> null);
@@ -161,6 +162,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("An address an administrator entered stands")
     void q1_anAddressAnAdministratorEnteredStands() {
         UserRepository users = mock(UserRepository.class);
         boolean[] asked = {false};
@@ -180,6 +182,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("A provider that fails stops nothing")
     void q1_aProviderThatFailsStopsNothing() {
         UserRepository users = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = syncing(users, mock(BridgeUserProfileRepository.class), principal -> {
@@ -264,7 +267,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
-    @DisplayName("저장하는 값이 그대로인 동기화는 사본도 프로필도 쓰지 않고 사본 키로 한 번만 찾는다")
+    @DisplayName("A synchronisation whose stored values are unchanged writes neither the copy nor the profile and looks up the copy by its key only once")
     void shouldSkipWriteWhenPayloadIsUnchangedWithinRefreshInterval() {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);
@@ -310,6 +313,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("Should skip write when only request URI and method change within refresh interval")
     void shouldSkipWriteWhenOnlyRequestUriAndMethodChangeWithinRefreshInterval() {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);
@@ -360,6 +364,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("Should not use tenant ID as organization scope")
     void shouldNotUseTenantIdAsOrganizationScope() {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);
@@ -412,8 +417,9 @@ class DefaultBridgeUserMirrorSyncServiceTest {
         verify(userRepository, never()).findByExternalSubjectIdAndAuthenticationSourceAndOrganizationId(anyString(), anyString(), eq("tenant-only"));
     }
 
-    /** PR-27: where Contexa owns the sign-in, its own user got a second row named by a hash, and N users made 2N rows. */
+    /** Where Contexa owns the sign-in, its own user got a second row named by a hash, and N users made 2N rows. */
     @Test
+    @DisplayName("An account of Contexa gets no copy where Contexa owns the sign-in")
     void anAccountOfContexaGetsNoCopyWhereContexaOwnsTheSignIn() {
         UserRepository userRepository = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = serviceOf(userRepository, SecurityOwnershipMode.CONTEXA_OWNED);
@@ -429,6 +435,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("A signed-in user Contexa has no account for keeps its copy where Contexa owns the sign-in")
     void aSignedInUserContexaHasNoAccountForKeepsItsCopyWhereContexaOwnsTheSignIn() {
         UserRepository userRepository = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = serviceOf(userRepository, SecurityOwnershipMode.CONTEXA_OWNED);
@@ -441,6 +448,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
 
     /** The application's user of a Contexa account's name is another person: only the copy is ever matched to it. */
     @Test
+    @DisplayName("An application user keeps its copy where the application owns the sign-in")
     void anApplicationUserKeepsItsCopyWhereTheApplicationOwnsTheSignIn() {
         UserRepository userRepository = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = serviceOf(userRepository, SecurityOwnershipMode.HOST_OWNED);
@@ -473,13 +481,14 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     /**
-     * Exception tests 2026-11-03 (ownership harness): a value from the host longer than its column (a distinguished
+     * Exception tests: a value from the host longer than its column (a distinguished
      * name as the department, a phone number with an extension, a signed avatar URL, a long subject as the name)
      * failed the whole copy of the user on every request, with an error and a stack trace each time, and the user
      * stayed without a copy (no step-up factor, no identity-bound feature). The copy keeps the user; each value is cut
      * to its column.
      */
     @Test
+    @DisplayName("Values longer than their columns are cut, not failed")
     void valuesLongerThanTheirColumnsAreCutNotFailed() {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);
@@ -523,6 +532,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("A cut value does not make every request an update")
     void aCutValueDoesNotMakeEveryRequestAnUpdate() throws Exception {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);
@@ -558,6 +568,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("A subject longer than its column is not mirrored and does not fail")
     void aSubjectLongerThanItsColumnIsNotMirroredAndDoesNotFail() {
         UserRepository userRepository = mock(UserRepository.class);
         DefaultBridgeUserMirrorSyncService service = new DefaultBridgeUserMirrorSyncService(
@@ -645,6 +656,7 @@ class DefaultBridgeUserMirrorSyncServiceTest {
     }
 
     @Test
+    @DisplayName("The copies of many new users carry a password no one knows and cost no hash each")
     void theCopiesOfManyNewUsersCarryAPasswordNoOneKnowsAndCostNoHashEach() {
         UserRepository userRepository = mock(UserRepository.class);
         BridgeUserProfileRepository bridgeUserProfileRepository = mock(BridgeUserProfileRepository.class);

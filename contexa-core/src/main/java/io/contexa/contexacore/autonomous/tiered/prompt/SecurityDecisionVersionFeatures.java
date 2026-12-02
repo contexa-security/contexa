@@ -22,9 +22,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * What a version of the security decision prompt asks the engine to do besides drawing its text (plan 6-2): the
- * effects of the parts it draws. The functions of the measured v1.0 variants are these effects of the prepared parts
- * (decision D6), so a version, not a bundle, turns them on.
+ * What a version of the security decision prompt asks the engine to do besides drawing its text: the
+ * effects of the parts it draws. The functions of the measured v1.0 variants are these effects of the prepared parts,
+ * so a version, not a bundle, turns them on.
  *
  * @param decisionRules          the version draws the prepared decision rules
  * @param conclusionLines        the user prompt states the core's conclusions the decision rules read

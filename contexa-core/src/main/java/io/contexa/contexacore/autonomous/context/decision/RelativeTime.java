@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
 import java.util.regex.Pattern;
 
 /**
- * How far a time of the event clock is from the request, in one form (W3-13, dictionary 1.5): whole minutes under an
+ * How far a time of the event clock is from the request, in one form: whole minutes under an
  * hour, whole hours under two days, whole days beyond, then {@code before this request} or {@code after this request}.
  * A time in the request's own minute is {@code 0 min before this request}.
  */
@@ -67,7 +67,7 @@ public final class RelativeTime {
                 + " to " + of(until, request);
     }
 
-    /** A distance as {@link #of} writes it, with its amount, unit and direction (R1b-3: shared with the inspector). */
+    /** A distance as {@link #of} writes it, with its amount, unit and direction (shared with the inspector). */
     public static final Pattern DISTANCE = Pattern.compile("(\\d+) (min|h|days) (before|after) this request");
 
     private static String describe(Duration beforeRequest) {

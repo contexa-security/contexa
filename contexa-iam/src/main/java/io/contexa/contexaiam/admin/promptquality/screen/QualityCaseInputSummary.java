@@ -26,7 +26,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Quality plan 3.2: the decision input of a labelled case as the screen summarizes it in five views, read from the
+ * The decision input of a labelled case as the screen summarizes it in five views, read from the
  * values the replay of a sealed decision reads (the canonical context, the request facts, the authentication state):
  * the request (what was asked of which resource, when, with what authority), the session (who, from where, signed in
  * how, on which device), how the request differs from the person's usual (the deviations the context compared and

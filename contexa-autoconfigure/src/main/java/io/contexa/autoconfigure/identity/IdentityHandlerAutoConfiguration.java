@@ -49,7 +49,7 @@ public class IdentityHandlerAutoConfiguration {
     /**
      * Spring Security's one-time token login of the application takes a {@link OneTimeTokenGenerationSuccessHandler} by type, a sole
      * one even when it is no autowire candidate, and does not start with two. Contexa's is offered by type only where its main
-     * chain signs the application's users in and the application has none (R-17 of docs/agent/운영모드-정상화-구현계획.md); elsewhere
+     * chain signs the application's users in and the application has none; elsewhere
      * it is held, and Contexa's flows take it by its name.
      */
     @Bean(name = "contexaOneTimeTokenCreationSuccessHandler")

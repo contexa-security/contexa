@@ -80,7 +80,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 
 /**
- * PR-84 on a real Tomcat with a real Redis that stops and freezes, on the wiring the application gets: Spring Boot's
+ * On a real Tomcat with a real Redis that stops and freezes, on the wiring the application gets: Spring Boot's
  * client with its one-minute wait, and Contexa's templates on top of it. A request of the application never waits for
  * that minute, a page no decision protects included; a restriction read before the outage stays in force; a user without
  * one goes on; and everything comes back by itself.

@@ -85,7 +85,7 @@
                 </table>
             </div>
 
-            <!-- K142: the policy list's pagination: the first, the previous, the pages near the current one, the next and
+            <!-- The policy list's pagination: the first, the previous, the pages near the current one, the next and
                  the last, never a link to each of thousands of pages; the list's filters stay on every link -->
             <nav th:if="${page != null and page.totalPages > 1}" id="roles-pages" class="mt-6 flex justify-center"
                  th:with="currentPage=${page.number}, totalPages=${page.totalPages},

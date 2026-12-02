@@ -28,7 +28,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The product documents of a prompt as the build ships them (plan 3.3, 3.11): {@code prompt-versions/{prompt}/{release}
+ * The product documents of a prompt as the build ships them: {@code prompt-versions/{prompt}/{release}
  * .yaml} beside the class that draws the prompt, the latest release last. The product version is the latest release's
  * document as it is; a version a store keeps stands on it.
  */
@@ -86,7 +86,7 @@ public final class ProductPromptDocuments {
     }
 
     /**
-     * The store of the product versions, each named by its release (N3): an earlier release the build ships is found
+     * The store of the product versions, each named by its release: an earlier release the build ships is found
      * by its own name as the latest is, not only through the version tables.
      */
     public PromptVersionStore store() {

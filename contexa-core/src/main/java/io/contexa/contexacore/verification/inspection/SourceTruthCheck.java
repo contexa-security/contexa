@@ -33,17 +33,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * W6-7 (P6-CHANGE-5, plan 2 C1, plan 2.1 of the prompt quality redesign): the facts the sealed decision collected are
+ * The facts the sealed decision collected are
  * the host's own records of them. The host's source verifier reads its sources again for the sealed decision and gives,
  * per fact, the piece of the dictionary line's value that states it; the check compares the piece with what the sealed
  * decision collected, the on-call record, the assignment, the approvals and the delegation of its canonical context,
  * written as the dictionary line states them. A collected value that holds the piece matches, another value or none is
- * a mismatch, unless the sealed decision facts name the fact unknown (its missing notation, N-SRC-1). Whether those
+ * a mismatch, unless the sealed decision facts name the fact unknown (its missing notation). Whether those
  * values reached the prompt as they were collected is the renderer's, which the build checks over the golden inputs.
  * <p>
  * Without a verifier the check records that no host source is integrated; a source that cannot be read now inspects the
- * package again later. A host that does not keep the records of the decision has the facts counted once as not compared
- * (N-SRC-2), and a fact of a line the sealed context keeps no structured value of is counted as not compared.
+ * package again later. A host that does not keep the records of the decision has the facts counted once as not compared,
+ * and a fact of a line the sealed context keeps no structured value of is counted as not compared.
  */
 public final class SourceTruthCheck implements PromptInspectionCheck {
 
@@ -83,7 +83,7 @@ public final class SourceTruthCheck implements PromptInspectionCheck {
         }
         PromptFactSourceVerifier.SourceReading reading = verifier.read(tally.subject());
         if (reading != null && !reading.recordsKept()) {
-            // N-SRC-2: the decision's records are gone at the host, so the facts are counted once as not compared.
+            // The decision's records are gone at the host, so the facts are counted once as not compared.
             tally.unverifiable(tally.unverifiableFinding().sourceRef(reading.notKeptRef()).reason(NOT_KEPT).build());
             return;
         }
@@ -109,7 +109,7 @@ public final class SourceTruthCheck implements PromptInspectionCheck {
             }
             List<String> values = collected.getOrDefault(fact.entry(), List.of());
             if (values.isEmpty()) {
-                // N-SRC-1: a fact the sealed decision facts name unknown has its missing notation.
+                // A fact the sealed decision facts name unknown has its missing notation.
                 if (decisionFacts != null && decisionFacts.unknown().contains(fact.entry())) {
                     tally.matched();
                     continue;

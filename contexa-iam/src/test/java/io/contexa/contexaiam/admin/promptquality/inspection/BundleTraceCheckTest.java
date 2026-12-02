@@ -88,7 +88,7 @@ class BundleTraceCheckTest {
         assertThat(check.findings()).allMatch(finding -> finding.sourceRef().startsWith("executionMetadata.governanceDescriptor"));
     }
 
-    /** R1b-5: a registry that cannot be read now is a passing outage, not a lasting error of the package. */
+    /** A registry that cannot be read now is a passing outage, not a lasting error of the package. */
     @Test
     void aRegistryThatCannotBeReadNowLeavesTheInspectionForALaterRound() {
         PromptReleaseLookup down = (scope, promptKey, templateKey, version) -> {

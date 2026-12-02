@@ -231,7 +231,7 @@ class SystemSettingsRuntimeApplierTest {
     }
 
     /**
-     * G33 (console design 7.6): an operator's change of the mode is an audit event; the same stored mode applied again
+     * An operator's change of the mode is an audit event; the same stored mode applied again
      * by a start, with no person, and a mode that does not change record nothing.
      */
     @Test
@@ -261,7 +261,7 @@ class SystemSettingsRuntimeApplierTest {
         assertThat(recorded.getValue().getPrincipalName()).isEqualTo("admin");
         assertThat(recorded.getValue().getDecision()).isEqualTo("ENFORCE");
         assertThat(recorded.getValue().getDetails()).containsEntry("previousMode", "SHADOW")
-                // console design 6.5: the operator's reason for the change
+                // the operator's reason for the change
                 .containsEntry("reason", "pilot done");
     }
 

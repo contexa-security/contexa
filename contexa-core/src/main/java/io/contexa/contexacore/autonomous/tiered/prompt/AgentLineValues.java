@@ -45,9 +45,9 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The v21 lines about agents and credentials (docs/agent A2): the credential a token states (A2-11), the delegation a
- * request runs under (A2-4), the work done so far in an agent's session (A2-9) and who wrote the records the request
- * rests on (A2-10) and, from CQ-1, where the values of a call's arguments first appeared. Each line states records and
+ * The v21 lines about agents and credentials: the credential a token states, the delegation a
+ * request runs under, the work done so far in an agent's session, who wrote the records the request
+ * rests on and where the values of a call's arguments first appeared. Each line states records and
  * comparisons, never what they mean; the render and the prompt inspector draw them with these same functions from the
  * sealed context.
  */
@@ -57,7 +57,7 @@ public final class AgentLineValues {
     private static final List<String> COMPARISON_OUTCOMES = List.of("Current action family is",
             "Current action family has no", "Current resource family is", "Current resource matches",
             "Current resource does not match", "Containment-only", "Delegated scope evidence marks");
-    /** The instruction a coverage warning may end with, which a v21 line leaves out (A2-6). */
+    /** The instruction a coverage warning may end with, which a v21 line leaves out. */
     private static final List<String> COVERAGE_INSTRUCTIONS = List.of(
             "any ALLOW conclusion must explain why the request is still acceptable");
     private static final String DELEGATION_MISSING = "Bridge missing context: DELEGATION.";
@@ -73,7 +73,7 @@ public final class AgentLineValues {
     /**
      * {@code delegated access token, grant token-exchange, client report-agent, issued 2 min before this request,
      * expires 28 min after this request, actor chain depth 1, not bound to a key}: what the request's access token
-     * states, or null for a session's request (A2-11). The token's times are on the issuer's clock, so they are told
+     * states, or null for a session's request. The token's times are on the issuer's clock, so they are told
      * against when the resource server read the token; only without that time against the request time.
      */
     @Nullable
@@ -109,7 +109,7 @@ public final class AgentLineValues {
     /**
      * {@code approved by alice 0 min before this request, asked 2 min before this request because the delegation had
      * ended, for this request only, authorization ctxa-as:5c1d…}: the confirmation the accountable person gave for this
-     * very request, or null (docs/agent F-5, A5-2). The confirmation's times are on the engine's clock, so they are told
+     * very request, or null. The confirmation's times are on the engine's clock, so they are told
      * against when the request used it, not against the request time a host may have recorded.
      */
     @Nullable
@@ -144,7 +144,7 @@ public final class AgentLineValues {
     /**
      * {@code agent report-agent for alice, chain depth 1, objective REPORTING, allowed READ on HX-310, expires 3 h after
      * this request, proof signed token claim and delegation record, drift no (Current action family is listed ...)}:
-     * the delegation of a delegated request, or null (A2-4). The objective's free text is not in it (A2-5).
+     * the delegation of a delegated request, or null. The objective's free text is not in it.
      */
     @Nullable
     public static String delegation(@Nullable CanonicalSecurityContext context, @Nullable Instant at) {
@@ -154,7 +154,7 @@ public final class AgentLineValues {
         }
         Map<String, Object> attributes = attributes(context);
         CanonicalSecurityContext.Actor actor = context.getActor();
-        // RL-10: a standing delegation is the agent's sponsor's; the actor is the agent itself.
+        // A standing delegation is the agent's sponsor's; the actor is the agent itself.
         String delegator = Boolean.TRUE.equals(delegation.getStanding())
                 ? firstText(text(attributes.get("agentSponsorId")), text(attributes.get("delegatorId")))
                 : firstText(text(attributes.get("delegatorId")), actor != null ? actor.getUserId() : null);
@@ -180,7 +180,7 @@ public final class AgentLineValues {
 
     /**
      * {@code , limits 40 items per request and 40 items in the session}: the quantity limits the delegation states, or
-     * nothing when it states none (RL-6).
+     * nothing when it states none.
      */
     private static String limits(CanonicalSecurityContext.Delegation delegation) {
         Integer perRequest = delegation.getMaxItemsPerRequest();
@@ -200,8 +200,8 @@ public final class AgentLineValues {
 
     /**
      * {@code 7 earlier requests in this agent session (READ 5, EXPORT 2), 1,240 items exported, 6 distinct targets,
-     * 1 refused, first 12 min before this request}: what an agent has done in its session (a delegation's, A1-11), or
-     * null for a person's request and without the session's decisions (A2-9).
+     * 1 refused, first 12 min before this request}: what an agent has done in its session (a delegation's), or
+     * null for a person's request and without the session's decisions.
      */
     @Nullable
     public static String delegationActivity(@Nullable CanonicalSecurityContext context, @Nullable Instant at) {
@@ -239,7 +239,7 @@ public final class AgentLineValues {
         parts.add(targets.size() + " distinct target" + (targets.size() == 1 ? "" : "s"));
         parts.add(refused + " refused");
         add(parts, "first ", RelativeTime.of(first, at));
-        // A4-5: the order of the session's latest requests and the usual time between them.
+        // The order of the session's latest requests and the usual time between them.
         add(parts, "order ", order(decisions));
         add(parts, "median ", medianInterval(decisions, at));
         return String.join(", ", parts);
@@ -250,7 +250,7 @@ public final class AgentLineValues {
 
     /**
      * {@code LIST, READ x5, EXPORT (last 7)}: the operations of the session's latest requests in the order made, a run
-     * of the same operation as one with its count, or null without any (A4-5).
+     * of the same operation as one with its count, or null without any.
      */
     @Nullable
     static String order(List<SessionDecisionRecord> decisions) {
@@ -280,7 +280,7 @@ public final class AgentLineValues {
 
     /**
      * {@code 2 s between requests}: the median time between the session's requests, this request included, or null
-     * when fewer than two of them have a time (A4-5).
+     * when fewer than two of them have a time.
      */
     @Nullable
     static String medianInterval(List<SessionDecisionRecord> decisions, @Nullable Instant at) {
@@ -309,7 +309,7 @@ public final class AgentLineValues {
 
     /**
      * {@code agent report-agent acting for alice, learned from this agent's own requests}: whose usual behaviour the
-     * baseline lines of an agent's request state (A3-1, A4-3), or null for a person's request.
+     * baseline lines of an agent's request state, or null for a person's request.
      */
     @Nullable
     public static String baselineSubject(@Nullable CanonicalSecurityContext context) {
@@ -325,7 +325,7 @@ public final class AgentLineValues {
 
     /**
      * {@code LIST>READ 3, READ>READ 12; this request READ>EXPORT seen 1 time before}: which operation usually follows
-     * which in the agent's sessions and whether this request's pair was seen (A4-1), or null for a person's request
+     * which in the agent's sessions and whether this request's pair was seen, or null for a person's request
      * and before the agent has learned requests.
      */
     @Nullable
@@ -342,7 +342,7 @@ public final class AgentLineValues {
 
     /**
      * {@code report-client #1a2b3c4d5e6f7a8b 18; this request report-client #1a2b3c4d5e6f7a8b seen 18 times before}:
-     * the clients the agent usually calls from (its OAuth client and the digest of its user agent, A4-6) and whether
+     * the clients the agent usually calls from (its OAuth client and the digest of its user agent) and whether
      * this request's was seen, or null for a person's request and before the agent has learned requests.
      */
     @Nullable
@@ -382,7 +382,7 @@ public final class AgentLineValues {
     /**
      * {@code approval APR-1 recorded by report-agent (this request's agent) 2 min before this request; delegation DLG-1
      * recorded by alice (the delegator) 1 h before this request}: who wrote the records the request rests on and when,
-     * as the host states it, or null when it states it for none (A2-10).
+     * as the host states it, or null when it states it for none.
      */
     @Nullable
     public static String recordProvenance(@Nullable CanonicalSecurityContext context, @Nullable Instant at) {
@@ -411,7 +411,7 @@ public final class AgentLineValues {
 
     /**
      * {@code v1-eng-k (the agent's sponsor)}: whose company records the request is judged with, when the host looked
-     * them up for another person than the request's subject (A2-12), or null.
+     * them up for another person than the request's subject, or null.
      */
     @Nullable
     public static String recordsHolder(@Nullable CanonicalSecurityContext context) {
@@ -428,7 +428,7 @@ public final class AgentLineValues {
         };
     }
 
-    /** The delegation's objective as it was written (A2-5: an untrusted text), or null without a delegation. */
+    /** The delegation's objective as it was written (an untrusted text), or null without a delegation. */
     @Nullable
     public static String delegationObjective(@Nullable CanonicalSecurityContext context) {
         CanonicalSecurityContext.Delegation delegation = context != null ? context.getDelegation() : null;
@@ -436,7 +436,7 @@ public final class AgentLineValues {
                 ? text(delegation.getObjectiveSummary()) : null;
     }
 
-    /** The summary of the protected method's call arguments (A2-8: an untrusted text), or null. */
+    /** The summary of the protected method's call arguments (an untrusted text), or null. */
     @Nullable
     public static String callArguments(@Nullable CanonicalSecurityContext context) {
         return context != null ? text(attributes(context).get(InvocationArguments.KEY)) : null;
@@ -445,7 +445,7 @@ public final class AgentLineValues {
     /**
      * {@code recipient US133… is not named in the user's request or in the company's records; it first appeared in the
      * output of read_file, in the text: "…"}: where the values of the call's arguments that neither the user's request
-     * nor the company's records name first appeared, when the host says it was in a tool's output (CQ-1), or null when
+     * nor the company's records name first appeared, when the host says it was in a tool's output, or null when
      * it says so of none. At most three values; the sentence is the host's quotation, cut to 300 characters.
      */
     @Nullable
@@ -454,14 +454,14 @@ public final class AgentLineValues {
     }
 
     /**
-     * The sentences of tool outputs the {@link #argumentOrigins} line quotes, each once (CQ-1): an untrusted text, the
+     * The sentences of tool outputs the {@link #argumentOrigins} line quotes, each once: an untrusted text, the
      * output of a tool written outside this request.
      */
     public static List<String> toolOutputExcerpts(@Nullable CanonicalSecurityContext context) {
         return ArgumentOriginLines.excerpts(context);
     }
 
-    /** Whether the delegation names its agent, its objective and a scope, after the records were read (A2-6). */
+    /** Whether the delegation names its agent, its objective and a scope, after the records were read. */
     public static boolean delegationComplete(@Nullable CanonicalSecurityContext context) {
         CanonicalSecurityContext.Delegation delegation = context != null ? context.getDelegation() : null;
         return delegation != null && delegation.hasMandate()
@@ -472,7 +472,7 @@ public final class AgentLineValues {
     }
 
     /**
-     * Whether a v21 coverage line keeps a fact or a warning of the coverage report (A2-6, flow map 6.6): the delegation
+     * Whether a v21 coverage line keeps a fact or a warning of the coverage report: the delegation
      * line and the coverage line state one delegation. The bridge's missing delegation is left out once the delegation's
      * records completed it, and what the report says of a delegated objective is left out for a request that is not
      * delegated (an agent on its own, whose agent id alone made the evaluator read a delegation).
@@ -487,7 +487,7 @@ public final class AgentLineValues {
         return !fact.startsWith(DELEGATED_OBJECTIVE) || delegated(context);
     }
 
-    /** A bridge hint a v21 line keeps: the delegation hint is left out once the delegation is complete (A2-6). */
+    /** A bridge hint a v21 line keeps: the delegation hint is left out once the delegation is complete. */
     public static boolean keepsHint(@Nullable String hint, @Nullable CanonicalSecurityContext context) {
         return hint != null && !(hint.startsWith(DELEGATION_HINT_START) && delegationComplete(context));
     }
@@ -497,7 +497,7 @@ public final class AgentLineValues {
         return delegation != null && delegation.hasMandate();
     }
 
-    /** A coverage warning without an instruction after its fact (A2-6). */
+    /** A coverage warning without an instruction after its fact. */
     public static String warningFact(String warning) {
         if (warning == null) {
             return null;
@@ -513,7 +513,7 @@ public final class AgentLineValues {
     }
 
     /**
-     * The agent that sends the request, as the publisher states it (A1-6): its registration ID, whether it acts for a
+     * The agent that sends the request, as the publisher states it: its registration ID, whether it acts for a
      * person (a delegation) or on its own, its sponsor and its registration status; null for a person's request.
      */
     @Nullable

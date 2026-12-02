@@ -35,8 +35,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
-/** Q-11 (PR-59): a suppressed model call names the session by its reference, as the decision observations do. */
+/** A suppressed model call names the session by its reference, as the decision observations do. */
 class ProtectableLlmSuppressionWriterSessionTest {
 
     @AfterEach
@@ -45,6 +46,7 @@ class ProtectableLlmSuppressionWriterSessionTest {
     }
 
     @Test
+    @DisplayName("A suppression keeps no live session ID")
     void aSuppressionKeepsNoLiveSessionId() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setSession(new MockHttpSession(null, "LIVE-SESSION-1"));

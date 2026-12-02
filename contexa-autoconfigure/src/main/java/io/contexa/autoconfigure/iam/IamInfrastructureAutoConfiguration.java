@@ -69,7 +69,7 @@ public class IamInfrastructureAutoConfiguration {
 
     /**
      * Contexa's query factory over Contexa's own database, in every way of running Contexa and beside a query factory of the
-     * application's, which it never replaces: it is no autowire candidate, and Contexa's repositories take it by its name (F-02).
+     * application's, which it never replaces: it is no autowire candidate, and Contexa's repositories take it by its name.
      */
     @Bean(name = "contexaJpaQueryFactory", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaJpaQueryFactory")
@@ -105,7 +105,7 @@ public class IamInfrastructureAutoConfiguration {
      * first call): resolving them at its creation made their whole graph (the decision service, the language models,
      * the data sources) miss the post-processors not yet registered, and left @Protectable methods among them
      * unprotected. It is an infrastructure bean, as Spring Security's method advisors are. The bridge's resolution of the
-     * request resolves, at the decision, a user the application made known after Contexa's request filters (R-10).
+     * request resolves, at the decision, a user the application made known after Contexa's request filters.
      */
     @Bean(name = "contexaProtectableAuthorizationAdvisor")
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)

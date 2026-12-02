@@ -31,7 +31,7 @@ import java.util.List;
 
 /**
  * Contexa's one servlet filter registration behind the Spring Security filter chain and behind every filter of the
- * application's (R-10 of docs/agent/운영모드-정상화-구현계획.md), in every way of running Contexa. Its members are the
+ * application's, in every way of running Contexa. Its members are the
  * {@link ContexaSlotFilterRegistration} beans, wherever they are defined.
  */
 @Configuration(proxyBeanMethods = false)

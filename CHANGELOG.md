@@ -6,6 +6,19 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+### Changed
+
+- **The MFA flows of distributed mode are stored with a registered class list.** The Kryo serializer that keeps an MFA
+  flow in Redis now requires every class to be registered (the path of CVE-2026-41862). Contexa's own types and JDK
+  values and collections are registered; an attribute value of another class that an application puts in an MFA flow
+  is left out of what is stored, and the flow goes on without it on the next server. Standalone mode does not store
+  flows this way. Spring Statemachine is 4.0.2, which carries the fix of the same advisory.
+- **The seed texts of the console are stored in English.** The names and descriptions of the default groups, roles,
+  permissions, policies and condition templates, and the names of the sample accounts, are written in English; a console
+  in Korean shows the Korean text of the same seed as before.
+- **The leftovers of the retired official verification are removed** (its menu clean-up statements, its drop script and the
+  tests that read it).
+
 ### Fixed
 
 - **Servers that start together on an empty database install Contexa's schema one at a time.** Each server read the
@@ -29,6 +42,9 @@ The format is based on Keep a Changelog and the project follows semantic version
   MFA sign-in pages load Contexa's scripts from `/js/contexa-*.js`, which the console chain did not take before sign-in,
   so such a chain answered the script with its own sign-in page and the sign-in could not go on. The console chain now
   takes those scripts before sign-in, as it takes `/contexa/css/**`, `/contexa/js/**` and `/contexa/img/**`.
+- **A call limit of a measurement stops at the limit while the answer before it is still running.** The measurement checks the limit
+  again once it holds the slot of the next task, so a task that passed the first check while the previous answer was still running does
+  not send one answer over the limit.
 
 ## [0.2.1] - 2026-11-30
 

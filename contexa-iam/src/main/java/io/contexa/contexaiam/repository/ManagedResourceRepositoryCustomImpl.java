@@ -35,7 +35,7 @@ public class ManagedResourceRepositoryCustomImpl implements ManagedResourceRepos
 
     private final JPAQueryFactory queryFactory;
 
-    /** Contexa's query factory, over Contexa's own database, taken by its name: the application may have one of its own (F-02). */
+    /** Contexa's query factory, over Contexa's own database, taken by its name: the application may have one of its own. */
     public ManagedResourceRepositoryCustomImpl(@Qualifier("contexaJpaQueryFactory") JPAQueryFactory queryFactory) {
         this.queryFactory = queryFactory;
     }

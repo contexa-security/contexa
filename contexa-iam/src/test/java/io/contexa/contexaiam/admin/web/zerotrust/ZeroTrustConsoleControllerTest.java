@@ -93,7 +93,7 @@ class ZeroTrustConsoleControllerTest {
                 .andExpect(model().attribute("activePage", "zero-trust-trust"));
     }
 
-    /** Console plan 5-4·5-5: a request opens its decision, else the records searched for it. */
+    /** A request opens its decision, else the records searched for it. */
     @Test
     void aRequestOpensItsDecisionOrTheSearchForIt() throws Exception {
         when(records.observationOfRequest("request-1")).thenReturn("obs 1");
@@ -124,7 +124,7 @@ class ZeroTrustConsoleControllerTest {
                 .andExpect(jsonPath("$.stopped.stopped.noDataReason").value(ZeroTrustConsoleMetrics.NO_DECISIONS));
     }
 
-    /** Console plan 5-2 ⑥: a screen's numbers as a CSV, each metric with the reason it has none. */
+    /** A screen's numbers as a CSV, each metric with the reason it has none. */
     @Test
     void aScreensNumbersComeAsACsv() throws Exception {
         String csv = mvc.perform(get("/contexa/admin/api/zero-trust/overview.csv").param("period", "day").principal(admin))
@@ -141,7 +141,7 @@ class ZeroTrustConsoleControllerTest {
         mvc.perform(get("/contexa/admin/api/zero-trust/trust.csv").principal(user)).andExpect(status().isForbidden());
     }
 
-    /** Console plan 5-2 ③: the slowest-first order reads the slowest decisions, one page. */
+    /** The slowest-first order reads the slowest decisions, one page. */
     @Test
     void theSlowestOrderReadsTheSlowestDecisions() throws Exception {
         when(records.slowest(any(), isNull(), any())).thenReturn(new DecisionPage(List.of(), null));
@@ -167,7 +167,7 @@ class ZeroTrustConsoleControllerTest {
                 .andExpect(jsonPath("$.nextCursor").value("cursor-2"));
     }
 
-    /** K94: the list, the slowest and the CSV take the exact user of the address beside its search, as they are. */
+    /** The list, the slowest and the CSV take the exact user of the address beside its search, as they are. */
     @Test
     void theListTheSlowestAndTheCsvTakeTheExactUser() throws Exception {
         when(records.list(any(), isNull(), any(), isNull())).thenReturn(new DecisionPage(List.of(), null));

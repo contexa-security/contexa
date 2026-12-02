@@ -66,7 +66,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** PR-69: the address throttle was written and never read at sign-in. */
+/** The address throttle was once written and never read at sign-in. */
 class LoginPolicyServiceAddressThrottleTest {
 
     private static final String ADDRESS = "203.0.113.7";
@@ -115,7 +115,7 @@ class LoginPolicyServiceAddressThrottleTest {
     }
 
     @Test
-    @DisplayName("고객 로그인 실패는 주소 집계에 들어가고 Contexa 계정의 실패 횟수와 잠금은 건드리지 않는다")
+    @DisplayName("An application sign-in failure counts toward the address and leaves the Contexa account's failure count and lock alone")
     void aFailedSignInOfTheApplicationsOwnUserCountsAgainstTheAddressAndTouchesNoAccount() {
         when(addresses.findByIpAddress(ADDRESS)).thenReturn(Optional.of(row(1, null)));
         when(addresses.incrementFailedAttempts(eq(ADDRESS), any(), anyString())).thenReturn(1);
@@ -593,7 +593,7 @@ class LoginPolicyServiceAddressThrottleTest {
     }
 
     @Test
-    @DisplayName("Q-24: without the header the address is the client's own, and the limit holds")
+    @DisplayName("Without the header the address is the client's own, and the limit holds")
     void withoutTheHeaderTheLimitHolds() {
         when(addresses.findByIpAddress(ADDRESS)).thenReturn(Optional.of(row(30, LocalDateTime.now().plusMinutes(10))));
 
@@ -601,7 +601,7 @@ class LoginPolicyServiceAddressThrottleTest {
     }
 
     @Test
-    @DisplayName("Q-24: with proxies named, a peer outside them is a client and the header says nothing: the limit holds")
+    @DisplayName("With proxies named, a peer outside them is a client and the header says nothing: the limit holds")
     void aNamedProxyListKeepsTheLimit() {
         TieredStrategyProperties properties = proxies(true, "192.0.2.1");
         SessionFingerprintUtil.bindClientIpResolution(properties);
@@ -630,7 +630,7 @@ class LoginPolicyServiceAddressThrottleTest {
     }
 
     @Test
-    @DisplayName("Q-24: with the proxy validation turned off the header is believed, and the limit holds on what it names")
+    @DisplayName("With the proxy validation turned off the header is believed, and the limit holds on what it names")
     void validationOffKeepsTheLimit() {
         TieredStrategyProperties properties = proxies(false);
         SessionFingerprintUtil.bindClientIpResolution(properties);

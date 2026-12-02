@@ -40,6 +40,7 @@ import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
@@ -58,7 +59,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * N-MFA-1: with several MFA flows, a step-up's success URL follows the settings of the step-up's own MFA flow. The final
+ * With several MFA flows, a step-up's success URL follows the settings of the step-up's own MFA flow. The final
  * success releases the state machine before the URL is chosen, so the flow comes from the factor context the handler
  * was given; only a success without one falls back to the first MFA flow.
  */
@@ -70,6 +71,7 @@ class MfaStepUpFlowSelectionTest {
     }
 
     @Test
+    @DisplayName("A step-up of the second flow goes to the second flow's success URL")
     void aStepUpOfTheSecondFlowGoesToTheSecondFlowsSuccessUrl() throws IOException {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/admin/mfa/ott/verify");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -83,6 +85,7 @@ class MfaStepUpFlowSelectionTest {
     }
 
     @Test
+    @DisplayName("A success without a factor context still goes to the first MFA flow's success URL")
     void aSuccessWithoutAFactorContextStillGoesToTheFirstMfaFlowsSuccessUrl() throws IOException {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/login");
         MockHttpServletResponse response = new MockHttpServletResponse();

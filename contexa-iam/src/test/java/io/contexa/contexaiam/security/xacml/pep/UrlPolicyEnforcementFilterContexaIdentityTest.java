@@ -41,10 +41,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: the URL policies' expressions on the application's requests read the
+ * The URL policies' expressions on the application's requests read the
  * user the bridge resolved for Contexa alone, and a refusal of that user is the one of a signed-in user (403).
  */
-@DisplayName("고객 경로의 URL 정책은 Contexa 신원으로 평가한다(R-10)")
+@DisplayName("The URL policy on an application's path is evaluated with the Contexa identity")
 class UrlPolicyEnforcementFilterContexaIdentityTest {
 
     private final CustomDynamicAuthorizationManager manager = mock(CustomDynamicAuthorizationManager.class);
@@ -58,7 +58,7 @@ class UrlPolicyEnforcementFilterContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("정책 식은 bridge 신원을 받고, 거부는 로그인한 사용자의 403이다")
+    @DisplayName("The policy expression receives the bridge identity, and a refusal is a 403 for the signed-in user")
     @SuppressWarnings("unchecked")
     void thePoliciesReadTheBridgedUser() throws Exception {
         TestingAuthenticationToken carol = new TestingAuthenticationToken("carol", null, "ROLE_USER");

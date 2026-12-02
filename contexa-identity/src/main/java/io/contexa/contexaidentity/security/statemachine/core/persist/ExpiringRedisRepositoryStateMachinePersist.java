@@ -28,7 +28,7 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Redis MFA state machine contexts that lapse. Z-16 (F6): {@code RedisRepositoryStateMachine} has no TTL, so an
+ * Redis MFA state machine contexts that lapse. {@code RedisRepositoryStateMachine} has no TTL, so an
  * abandoned flow stayed in Redis for good; each write here gives the context's key (the same
  * {@code RedisRepositoryStateMachine:} key) the persistence TTL
  * ({@code contexa.identity.statemachine.persistence.ttl-minutes}), as InMemoryStateMachinePersist lets its context lapse

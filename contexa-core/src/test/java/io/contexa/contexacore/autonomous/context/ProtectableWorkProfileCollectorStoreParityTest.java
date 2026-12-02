@@ -66,7 +66,7 @@ class ProtectableWorkProfileCollectorStoreParityTest {
     }
 
     private ProtectableWorkProfileSnapshot replayScenario(DefaultProtectableWorkProfileCollector collector) {
-        // Each earlier request is seen through to an enforced ALLOW, as the pipeline records it (W2-7).
+        // Each earlier request is seen through to an enforced ALLOW, as the pipeline records it.
         observe(collector, event(
                 LocalDateTime.of(2026, 3, 25, 9, 0),
                 "/dashboard",

@@ -53,7 +53,7 @@ public class PolicySynchronizationService {
     private final PolicyRepository policyRepository;
     private final RoleRepository roleRepository;
     private final PolicyService policyService;
-    /** The resources whose state follows the automatic policies (N-4); without it their state is left as it is. */
+    /** The resources whose state follows the automatic policies; without it their state is left as it is. */
     @Nullable
     private ManagedResourceRepository managedResourceRepository;
 
@@ -63,7 +63,7 @@ public class PolicySynchronizationService {
 
     /**
      * Earlier versions left an automatic policy with no target when its role kept no permission that guards a resource:
-     * active, with a condition that is always false. It says nothing and is deleted once at the start (N-4); the role,
+     * active, with a condition that is always false. It says nothing and is deleted once at the start; the role,
      * its permissions and their resources stay.
      */
     @EventListener(ApplicationReadyEvent.class)
@@ -124,7 +124,7 @@ public class PolicySynchronizationService {
         if (targetDtos.isEmpty()) {
             // A policy needs a target, and the target is the resource a permission guards: with none, there is nothing
             // for an automatic policy to say. One made before is deleted, as when the role is deleted, instead of being
-            // left active with no target and a condition that is always false (D42); the permissions and
+            // left active with no target and a condition that is always false; the permissions and
             // their links to the resources stay.
             existingPolicy.ifPresentOrElse(
                     policy -> {
@@ -154,7 +154,7 @@ public class PolicySynchronizationService {
 
         PolicyDto policyDto = PolicyDto.builder()
                 .name(policyName)
-                // D31: the role name, not its description: a description in another language would mix with the sentence.
+                // The role name, not its description: a description in another language would mix with the sentence.
                 .description(String.format("Auto-synchronized policy for role '%s'", role.getRoleName()))
                 .effect(Policy.Effect.ALLOW)
                 .priority(500) 
@@ -174,7 +174,7 @@ public class PolicySynchronizationService {
 
     /**
      * The resources the automatic policy now targets are connected to a policy, as when the policy center makes one
-     * (N-4): they stayed PERMISSION_CREATED. A resource the policy no longer targets is released by the update itself.
+     * (they used to stay PERMISSION_CREATED). A resource the policy no longer targets is released by the update itself.
      */
     private void connectResources(Role role) {
         if (managedResourceRepository == null) {

@@ -41,7 +41,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-/** Q-17 (PR-67): the application's user and the console's administrator of one name are two people. */
+/** The application's user and the console's administrator of one name are two people. */
 class ConsoleSessionDecisionTest {
 
     private final InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();

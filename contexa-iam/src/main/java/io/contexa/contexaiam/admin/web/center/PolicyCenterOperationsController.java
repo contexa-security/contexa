@@ -54,7 +54,7 @@ public class PolicyCenterOperationsController {
 
     // ==================== Policy Simulation API ====================
 
-    // D75: a read or an analysis that fails reaches the global exception handler, which logs it and answers with its
+    // A read or an analysis that fails reaches the global exception handler, which logs it and answers with its
     // error status, instead of 200 with empty results.
     @PostMapping("/api/simulate")
     @ResponseBody

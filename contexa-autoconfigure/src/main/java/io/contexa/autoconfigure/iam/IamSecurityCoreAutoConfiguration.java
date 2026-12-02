@@ -73,7 +73,7 @@ import java.time.Clock;
 public class IamSecurityCoreAutoConfiguration {
 
     /**
-     * The session repository is held (R-17 of docs/agent/운영모드-정상화-구현계획.md), so that an application asking for a
+     * The session repository is held, so that an application asking for a
      * SecurityContextRepository by type never meets it: Contexa's own chains take it by this name, or they get nothing and
      * no session is checked.
      */
@@ -194,7 +194,7 @@ public class IamSecurityCoreAutoConfiguration {
     }
 
     /**
-     * Z-16 (2-a, 2-c): as the Redis service, invalidations last {@code contexa.security.zerotrust.cache.ttl-hours}
+     * As the Redis service, invalidations last {@code contexa.security.zerotrust.cache.ttl-hours}
      * and a forced logout also reaches the ids of the context store's list of the user's sessions.
      */
     @Bean(name = "contexaInMemoryZeroTrustSecurityService")

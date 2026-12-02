@@ -31,25 +31,29 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Z-16 (4.3, F2): with the default settings a cached entry lasts as long in either mode, the shorter of the two
+ * With the default settings a cached entry lasts as long in either mode, the shorter of the two
  * former defaults, so that a change made outside the application reaches both modes within the same time.
  */
 class ContexaCacheTtlParityTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"users", "roles", "permissions", "groups", "policies", "soar", "anything-else"})
+    @DisplayName("A domain keeps its entries as long in either mode")
     void aDomainKeepsItsEntriesAsLongInEitherMode(String domain) {
         assertThat(redisTtlSeconds(domain)).as(domain).isEqualTo(localTtlSeconds(domain));
     }
 
     @Test
+    @DisplayName("Entries without a domain last as long in either mode")
     void entriesWithoutADomainLastAsLongInEitherMode() {
         assertThat(redisTtlSeconds(null)).isEqualTo(localTtlSeconds(null));
     }
 
     @Test
+    @DisplayName("Policies and the default take the shorter former default")
     void policiesAndTheDefaultTakeTheShorterFormerDefault() {
         assertThat(localTtlSeconds("policies")).isEqualTo(30);
         assertThat(redisTtlSeconds("policies")).isEqualTo(30);

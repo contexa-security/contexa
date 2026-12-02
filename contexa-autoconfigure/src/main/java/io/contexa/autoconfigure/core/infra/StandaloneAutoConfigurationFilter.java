@@ -51,7 +51,7 @@ import java.util.stream.Stream;
  * only Contexa's dependencies bring to an application that does not use them.
  *
  * <p>Contexa-owned ({@code io.contexa.*}) Redis and Kafka auto-configurations are excluded in standalone mode. Third-party
- * Redis and Kafka auto-configurations (Spring Boot, Redisson, Spring Kafka) are never excluded (R-9): Contexa brings none
+ * Redis and Kafka auto-configurations (Spring Boot, Redisson, Spring Kafka) are never excluded: Contexa brings none
  * of their libraries, so they are on the class path because the application put them there, and an application uses them
  * in more ways than its settings or its code can show (a session store, a cache). Contexa's own Redis branches stand on
  * the mode, not on the application's beans.</p>
@@ -61,7 +61,7 @@ import java.util.stream.Stream;
  * Contexa's dependencies bring them to its class path, and without a database they fail its startup.</p>
  *
  * <p>Spring Boot's Thymeleaf auto-configuration is excluded, in every mode and whether Contexa is switched on or not, for
- * an application that does not use Thymeleaf itself (R-9, F-04): Contexa's screens bring Thymeleaf to its class path, and
+ * an application that does not use Thymeleaf itself: Contexa's screens bring Thymeleaf to its class path, and
  * the view resolver Spring Boot then configures takes every view name before JSP. Contexa's screens have a template engine
  * of their own.</p>
  */
@@ -172,8 +172,8 @@ public class StandaloneAutoConfigurationFilter implements AutoConfigurationImpor
 
     /**
      * Contexa's own Redis and Kafka auto-configurations, which the standalone mode does without. The third-party ones are the
-     * application's: Contexa brings none of their libraries (R-9). Spring Boot's Kafka support stays as the application has it
-     * without Contexa (RC grid start-host-redisson: 19 beans of the application gone), and so does its Redis support (F-06: an
+     * application's: Contexa brings none of their libraries. Spring Boot's Kafka support stays as the application has it
+     * without Contexa (excluding it would take the application's own Kafka beans away), and so does its Redis support
      * application that used Redis without a connection key, through a session store or a cache, lost it).
      */
     private boolean isExcludedInStandalone(String autoConfigurationClass) {

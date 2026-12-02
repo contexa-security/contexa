@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * What a store knows of the packages around a sealed package, which the package alone cannot tell (Q-21): since when the
+ * What a store knows of the packages around a sealed package, which the package alone cannot tell: since when the
  * packages are signed, and whether the package it was sealed after is still kept.
  */
 public interface SealedEvidenceChain {

@@ -45,10 +45,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: Contexa's filter slot runs its members as one virtual chain, each on the
+ * Contexa's filter slot runs its members as one virtual chain, each on the
  * requests the servlet container would have given it, under its own name.
  */
-@DisplayName("Contexa 필터 슬롯의 가상 체인(R-10)")
+@DisplayName("The virtual chain of Contexa's filter slot")
 class ContexaFilterSlotTest {
 
     private static final int CHAIN = SecurityProperties.DEFAULT_FILTER_ORDER;
@@ -56,7 +56,7 @@ class ContexaFilterSlotTest {
     private final List<String> ran = new ArrayList<>();
 
     @Test
-    @DisplayName("구성원을 순서 값대로 돌리고, 마지막 구성원 다음에 원래 체인을 잇는다")
+    @DisplayName("Runs its members by their order values, then continues with the original chain after the last member")
     void runsItsMembersByTheirOrderThenTheOriginalChain() throws Exception {
         ContexaFilterSlot slot = slot(member("tracking", ContexaServletFilterOrder.SESSION_TRACKING),
                 member("bridge", ContexaServletFilterOrder.BRIDGE), member("url", ContexaServletFilterOrder.URL_POLICY));
@@ -67,7 +67,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("구성원이 응답을 끝내면 뒤 구성원과 원래 체인은 돌지 않는다")
+    @DisplayName("When a member ends the response, the later members and the original chain do not run")
     void aMemberThatAnswersEndsTheRequest() throws Exception {
         ContexaFilterSlot slot = slot(member("bridge", ContexaServletFilterOrder.BRIDGE),
                 answering("access", ContexaServletFilterOrder.ACCESS_CONTROL),
@@ -81,7 +81,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("끈 구성원은 돌지 않고 초기화도 받지 않는다")
+    @DisplayName("A switched-off member neither runs nor is initialised")
     void aSwitchedOffMemberNeitherRunsNorIsInitialised() throws Exception {
         ContexaSlotFilterRegistration<Recording> off = member("challenge", ContexaServletFilterOrder.CHALLENGE);
         off.setEnabled(false);
@@ -95,7 +95,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("구성원마다 자기 URL 패턴(정확·경로·확장자)의 요청만 받는다")
+    @DisplayName("Each member gets only the requests of its own URL patterns (exact, path and extension)")
     void eachMemberGetsTheRequestsOfItsOwnUrlPatterns() throws Exception {
         ContexaSlotFilterRegistration<Recording> guard = member("guard", ContexaServletFilterOrder.USER_PATH_GUARD);
         guard.setUrlPatterns(List.of("/contexa/step-up", "/contexa/step-up/*", "*.do"));
@@ -113,7 +113,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("구성원마다 자기 디스패치 유형만 받는다: 지정이 없으면 Spring Boot의 기본값")
+    @DisplayName("Each member gets only the dispatches of its own types: Spring Boot's default when none is set")
     void eachMemberGetsTheDispatchesOfItsOwnTypes() throws Exception {
         List<String> plainRan = new ArrayList<>();
         Filter plain = (request, response, chain) -> {
@@ -138,7 +138,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("포함(INCLUDE) 디스패치는 포함하는 대상의 경로로 맞춘다")
+    @DisplayName("An INCLUDE dispatch is matched by the path of the target it includes")
     void anIncludeIsMatchedByThePathItIncludes() throws Exception {
         ContexaSlotFilterRegistration<Recording> guard = member("guard", ContexaServletFilterOrder.USER_PATH_GUARD);
         guard.setUrlPatterns(List.of("/contexa/step-up/*"));
@@ -151,7 +151,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("구성원은 각자 자기 이름과 초기 매개변수로 초기화되어, 한 번만 도는 필터끼리 서로를 건너뛰지 않는다")
+    @DisplayName("Each member is initialised under its own name and initial parameters, so once-per-request filters do not skip one another")
     void eachMemberIsInitialisedUnderItsOwnName() throws Exception {
         ContexaSlotFilterRegistration<Recording> first = member("first", ContexaServletFilterOrder.BRIDGE);
         ContexaSlotFilterRegistration<Recording> second = member("second", ContexaServletFilterOrder.CHALLENGE);
@@ -170,7 +170,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("서블릿 이름으로 매핑한 구성원과 같은 이름의 두 구성원은 거부한다")
+    @DisplayName("A member mapped by servlet name, and two members with the same name, are refused")
     void refusesWhatItCannotRunAsTheContainerWould() {
         ContexaSlotFilterRegistration<Recording> byServlet = member("servlet", ContexaServletFilterOrder.BRIDGE);
         byServlet.addServletNames("dispatcherServlet");
@@ -184,7 +184,7 @@ class ContexaFilterSlotTest {
     }
 
     @Test
-    @DisplayName("슬롯 등록: 다른 모든 필터 매핑 뒤, 모든 경로와 디스패치 유형, 구성원은 빈 저장소에서 읽는다")
+    @DisplayName("Slot registration: after every other filter mapping, on all paths and dispatcher types, with the members read from the bean factory")
     void theSlotIsOneRegistrationAfterEveryOtherFilter() throws Exception {
         DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
         beanFactory.registerSingleton("contexaTracking", member("tracking", ContexaServletFilterOrder.SESSION_TRACKING));

@@ -9,7 +9,7 @@ import java.util.Arrays;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R1b-6: the inspection API has no job endpoints: a period's re-inspection is read by one count of the period, not by a
+ * The inspection API has no job endpoints: a period's re-inspection is read by one count of the period, not by a
  * job id or a job list kept on one instance.
  */
 class PromptInspectionApiShapeTest {

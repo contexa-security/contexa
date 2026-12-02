@@ -111,8 +111,9 @@ class BlockedUserServiceTest {
     @DisplayName("recordBlock")
     class RecordBlock {
 
-        /** G27 (console design 7.7): the block keeps the decision's audit risk score and confidence. */
+        /** The block keeps the decision's audit risk score and confidence. */
         @Test
+        @DisplayName("A block keeps the risk score and confidence of its decision")
         void aBlockKeepsTheRiskScoreAndConfidenceOfItsDecision() {
             when(blockedUserJpaRepository.countByUserId("user1")).thenReturn(0);
             when(blockedUserJpaRepository.findFirstByUserIdAndStatusOrderByBlockedAtDesc("user1", BlockedUserStatus.BLOCKED))
@@ -162,7 +163,7 @@ class BlockedUserServiceTest {
         }
 
         @Test
-        @DisplayName("docs/agent A3-3 (R-01): a block keeps the tenant of the blocked request")
+        @DisplayName("A block keeps the tenant of the blocked request")
         void aBlockKeepsTheTenantOfTheBlockedRequest() {
             when(blockedUserJpaRepository.countByUserId("user1")).thenReturn(0);
             when(blockedUserJpaRepository.findFirstByUserIdAndStatusOrderByBlockedAtDesc("user1", BlockedUserStatus.BLOCKED))
@@ -244,7 +245,7 @@ class BlockedUserServiceTest {
         }
 
         @Test
-        @DisplayName("an administrator's ALLOW learns the blocked request from its own facts (W5-2)")
+        @DisplayName("an administrator's ALLOW learns the blocked request from its own facts")
         void allowReleaseLearnsTheBlockedRequestFromItsOwnFacts() {
             VerificationLearningService verification = mock(VerificationLearningService.class);
             service.setVerificationLearningService(verification);
@@ -264,7 +265,7 @@ class BlockedUserServiceTest {
         }
 
         @Test
-        @DisplayName("docs/agent A3-3 (R-01): without the request's facts the release learns within the block's tenant")
+        @DisplayName("Without the request's facts the release learns within the block's tenant")
         void aReleaseWithoutTheRequestsFactsLearnsWithinTheBlocksTenant() {
             BlockedUser blocked = buildBlockedUser(1L, "user1", BlockedUserStatus.BLOCKED);
             blocked.setTenantId("tenant-a");
@@ -279,7 +280,7 @@ class BlockedUserServiceTest {
         }
 
         @Test
-        @DisplayName("a release to another action learns nothing from the blocked request (W5-2)")
+        @DisplayName("a release to another action learns nothing from the blocked request")
         void otherReleaseLearnsNothing() {
             VerificationLearningService verification = mock(VerificationLearningService.class);
             service.setVerificationLearningService(verification);
@@ -336,8 +337,9 @@ class BlockedUserServiceTest {
             assertThat(blocked.getUnblockReason()).isEqualTo("Please unblock me");
         }
 
-        /** Console design 7.3: the blocked user asking to be unblocked is an outcome of the block. */
+        /** The blocked user asking to be unblocked is an outcome of the block. */
         @Test
+        @DisplayName("An unblock request is an outcome of the block")
         void anUnblockRequestIsAnOutcomeOfTheBlock() {
             ZeroTrustDecisionOutcomes outcomes = mock(ZeroTrustDecisionOutcomes.class);
             service.setDecisionOutcomes(outcomes);
@@ -609,7 +611,7 @@ class BlockedUserServiceTest {
             service.deleteBlockRecord(1L, "admin1");
 
             verify(blockedUserJpaRepository).delete(resolved);
-            // K130: whose record went and by whom
+            // Whose record went and by whom
             ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
             verify(centralAuditFacade).recordAsync(record.capture());
             assertThat(record.getValue().getEventCategory()).isEqualTo(AuditEventCategory.BLOCK_RECORD_DELETED);

@@ -119,7 +119,7 @@ public class PolicyValidationService {
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public FullValidationReport validateAll() {
         List<Policy> allPolicies = policyRepository.findAllWithDetails();
-        // D65: every active policy against the others, as one pass each instead of one pass per policy.
+        // Every active policy against the others, as one pass each instead of one pass per policy.
         List<PolicyConflictDto> allConflicts = conflictAnalyzer.analyzeAll(allPolicies);
         List<DuplicatePolicyDto> allDuplicates = duplicateDetector.detectAll(allPolicies);
 
@@ -134,7 +134,7 @@ public class PolicyValidationService {
     }
 
     /**
-     * D65: the report of {@link #validateAll()} for the dashboard. The full validation compares every policy with every
+     * The report of {@link #validateAll()} for the dashboard. The full validation compares every policy with every
      * other one, and the dashboard asked for it on every load: with two thousand policies a load took eleven seconds.
      * The report is worked out again only when the policies have been reloaded since (every change of the policies
      * reloads them, on this node and on the others) or when it is five minutes old.
@@ -158,7 +158,7 @@ public class PolicyValidationService {
     }
 
     /**
-     * D26: what a policy of the policy form needs to be created, as the policy service requires it: a name, an effect,
+     * What a policy of the policy form needs to be created, as the policy service requires it: a name, an effect,
      * a target, and conditions it accepts. Empty when nothing is missing.
      */
     public List<String> missingForCreation(PolicyDto dto) {
@@ -187,7 +187,7 @@ public class PolicyValidationService {
     }
 
     /**
-     * D26: what a quick policy needs to be created, as the business policy service requires it: a name, an effect, and
+     * What a quick policy needs to be created, as the business policy service requires it: a name, an effect, and
      * a role, a permission or an expression chosen. Empty when nothing is missing.
      */
     public List<String> missingForQuickCreation(String name, Policy.Effect effect, boolean anythingChosen) {
@@ -227,7 +227,7 @@ public class PolicyValidationService {
 
     /**
      * Keeps a conflict unless one kept before is the same pair the other way round (A vs B == B vs A). The pairs kept
-     * are looked up in a set instead of in the whole list for each conflict (D65); what is kept is the same.
+     * are looked up in a set instead of in the whole list for each conflict; what is kept is the same.
      */
     private List<PolicyConflictDto> deduplicateConflicts(List<PolicyConflictDto> conflicts) {
         List<PolicyConflictDto> result = new ArrayList<>();

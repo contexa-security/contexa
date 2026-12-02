@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Console plan 5-2 ⑥: a screen's numbers as a CSV, as the AI monitor exported each of its tabs. Every number of the
+ * A screen's numbers as a CSV, as the AI monitor exported each of its tabs. Every number of the
  * screen is one row: a metric with its definition's parts (numerator, denominator, unit, the reason it has none), a share
  * with its count and ratio, a ranked item with its count and its parts, any other value under its place on the screen.
  */

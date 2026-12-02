@@ -20,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The name of a version (plan 3.3): one whole number per scope and prompt, shown as {@code v1.0}, {@code v2.0} and so
+ * The name of a version: one whole number per scope and prompt, shown as {@code v1.0}, {@code v2.0} and so
  * on. A name is read with or without its {@code .0} and its {@code v}.
  */
 public final class PromptVersionNames {

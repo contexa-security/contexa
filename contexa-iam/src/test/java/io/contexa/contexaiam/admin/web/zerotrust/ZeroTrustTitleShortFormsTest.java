@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K110: a console card title longer than a phone's title line has a short form, its key and ".short", which a phone
+ * A console card title longer than a phone's title line has a short form, its key and ".short", which a phone
  * reads instead (ZT.title). A short form belongs to a title of its own language, is shorter and fills the same values.
  */
 class ZeroTrustTitleShortFormsTest {
@@ -42,7 +42,7 @@ class ZeroTrustTitleShortFormsTest {
     private static final Pattern VALUE = Pattern.compile("\\{\\d+}");
 
     @Test
-    @DisplayName("K110: every short card title is shorter than its title and fills the same values, in each language")
+    @DisplayName("Every short card title is shorter than its title and fills the same values, in each language")
     void everyShortTitleIsAShorterFormOfItsTitle() throws IOException {
         int shortForms = 0;
         List<String> wrong = new ArrayList<>();
@@ -67,7 +67,7 @@ class ZeroTrustTitleShortFormsTest {
     }
 
     @Test
-    @DisplayName("K110: the SHADOW titles of the impact screen a phone cut have their short forms in Korean")
+    @DisplayName("The SHADOW titles of the impact screen a phone cut have their short forms in Korean")
     void theShadowTitlesAPhoneCutHaveShortForms() throws IOException {
         Properties korean = bundle("contexa/i18n/messages_ko.properties");
 

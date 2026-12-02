@@ -36,9 +36,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 /**
- * R-9 (F-04): Contexa's screens are written by a template engine of their own, which reads Contexa's views only
+ * Contexa's screens are written by a template engine of their own, which reads Contexa's views only
  * ({@code contexa/...} under {@code classpath:/templates/}) with the dialects they are written in: Spring's standard
- * dialect, the seed texts of the console (IAM-D31) and Spring Security's, as the starter brings it. Neither the engine,
+ * dialect, the seed texts of the console and Spring Security's, as the starter brings it. Neither the engine,
  * its template resolver nor its dialects are beans, so an application's own Thymeleaf, which Spring Boot builds from the
  * beans of those types, is configured as without Contexa; an application that does not use Thymeleaf gets none of
  * Spring Boot's ({@code StandaloneAutoConfigurationFilter}), and its JSP views stay its own.

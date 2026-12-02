@@ -10,6 +10,7 @@ import io.contexa.contexacore.domain.entity.prompt.PromptGovernanceReleaseApprov
 import io.contexa.contexacore.domain.entity.prompt.PromptGovernanceRollbackRecord;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleCatalog;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -54,6 +55,7 @@ class PromptGovernanceLifecycleLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("Sync platform lifecycle ledgers persists imported declarations without overclaiming empirical eval")
     void syncPlatformLifecycleLedgersPersistsImportedDeclarationsWithoutOverclaimingEmpiricalEval() {
         when(changeRepository.findFirstByRegistryScopeAndPromptKeyAndPromptVersionOrderByUpdatedAtDesc(any(), any(), any()))
                 .thenReturn(Optional.empty());
@@ -68,12 +70,12 @@ class PromptGovernanceLifecycleLedgerServiceTest {
 
         service.syncPlatformLifecycleLedgers();
 
-        // One declaration row per bundle the build runs: v1.0 alone (plan 6-2).
+        // One declaration row per bundle the build runs: v1.0 alone.
         int bundles = PromptGovernanceRegistryService.platformStandardDescriptors().size();
         assertThat(bundles).isEqualTo(1);
         verify(promptGovernanceRegistryService).syncPlatformRegistry();
         verify(changeRepository, times(bundles)).save(any(PromptGovernanceChangeRecord.class));
-        // N-GOV-2: a declaration row needs the scenario families its bundle's manifest declares, or the default ones.
+        // A declaration row needs the scenario families its bundle's manifest declares, or the default ones.
         ArgumentCaptor<PromptGovernanceEvaluationRecord> evaluation =
                 ArgumentCaptor.forClass(PromptGovernanceEvaluationRecord.class);
         verify(evaluationRepository, times(bundles)).save(evaluation.capture());
@@ -83,12 +85,13 @@ class PromptGovernanceLifecycleLedgerServiceTest {
                             .find(row.getPromptKey(), row.getPromptVersion()).orElse(null)).size());
         }
         verify(releaseApprovalRepository, times(bundles)).save(any(PromptGovernanceReleaseApprovalRecord.class));
-        // A bundle that declares no rollback target gets no rollback row (W1-18, PV-3); v1.0 declares none, since the
-        // product starts at v1.0 (plan 6-2).
+        // A bundle that declares no rollback target gets no rollback row; v1.0 declares none, since the
+        // product starts at v1.0.
         verify(rollbackRepository, never()).save(any(PromptGovernanceRollbackRecord.class));
     }
 
     @Test
+    @DisplayName("Sync platform lifecycle ledgers leaves recorded ledger rows as they are")
     void syncPlatformLifecycleLedgersLeavesRecordedLedgerRowsAsTheyAre() {
         PromptGovernanceEvaluationRecord recordedEvaluation = PromptGovernanceEvaluationRecord.builder()
                 .evaluationState("PASSED")
@@ -112,7 +115,7 @@ class PromptGovernanceLifecycleLedgerServiceTest {
         service.syncPlatformLifecycleLedgers();
 
         // An evaluation recorded by the evaluation workflow is not rewritten to MISSING / NOT_READY, and an approval is
-        // not rewritten to the imported declaration (version management PV-4, PV-5).
+        // not rewritten to the imported declaration.
         verify(changeRepository, never()).save(any(PromptGovernanceChangeRecord.class));
         verify(evaluationRepository, never()).save(any(PromptGovernanceEvaluationRecord.class));
         verify(releaseApprovalRepository, never()).save(any(PromptGovernanceReleaseApprovalRecord.class));
@@ -122,6 +125,7 @@ class PromptGovernanceLifecycleLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("Get snapshot exposes empirical eval gap for production prompt")
     void getSnapshotExposesEmpiricalEvalGapForProductionPrompt() {
         when(promptGovernanceRegistryService.getSnapshot(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE, 16))
                 .thenReturn(new PromptGovernanceView.PromptGovernanceRegistrySnapshot(

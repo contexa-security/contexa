@@ -18,7 +18,7 @@ package io.contexa.contexacommon.security.bridge.sync;
 import org.springframework.lang.Nullable;
 
 /**
- * How an application tells Contexa a user's mail address (Q-1), when its signed-in user has no {@code getEmail()}: a
+ * How an application tells Contexa a user's mail address, when its signed-in user has no {@code getEmail()}: a
  * bean of this type. The address is where a verification code goes, so a user the application knows an address of can
  * answer a CHALLENGE. An address the signed-in user carries comes first, and an address an administrator entered in the
  * console stands. It is asked on a request of a user without a real address, so an answer should be cheap.

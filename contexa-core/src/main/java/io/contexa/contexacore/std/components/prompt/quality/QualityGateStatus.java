@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The result of a condition of the quality gate, and of the gate as a whole (plan 3.4).
+ * The result of a condition of the quality gate, and of the gate as a whole.
  */
 public enum QualityGateStatus {
 

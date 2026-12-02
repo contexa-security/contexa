@@ -32,7 +32,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 /**
- * A labelled case and the sealed form the replay of a sealed decision reads (quality plan 3.2). A case is kept apart
+ * A labelled case and the sealed form the replay of a sealed decision reads. A case is kept apart
  * from the sealed decisions: it is made from a sealed package once, and for each replay a package of its input is
  * built in memory, never stored. The two ways read the same sections: the canonical context, the request facts, the
  * authentication state, the baseline snapshot, the retrieval results and the past decisions that did not allow, with
@@ -81,7 +81,7 @@ public final class QualityCaseSealedForm {
     }
 
     /**
-     * Quality plan 3.6: whether the sealed decision was decided by the second analysis, as its seal keeps the analysis
+     * Whether the sealed decision was decided by the second analysis, as its seal keeps the analysis
      * depth ({@link DecisionRiskSignals#secondAnalysis}, the sign the review sample reads from the decision row). Its
      * package holds the second analysis's input, which the first pass of a replay reads. A seal without a readable
      * decision says nothing of it.
@@ -124,7 +124,7 @@ public final class QualityCaseSealedForm {
 
     /**
      * Whose decision the input is: the user of its request facts, else the actor of its canonical context. A case
-     * holds that person's data (plan 3.2), so the deletion of the person reaches it.
+     * holds that person's data, so the deletion of the person reaches it.
      */
     @Nullable
     public static String subject(QualityCaseInput input) {

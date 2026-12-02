@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * A form flow in the token state answers its failures with a Contexa handler, and Spring then leaves its generated
- * login page without an error address: a failed page sign-in was sent to /login?error and got a 404 (D-A2).
+ * login page without an error address: a failed page sign-in was sent to /login?error and got a 404.
  */
 class LoginPageErrorAddressTest {
 

@@ -45,7 +45,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-13 of docs/agent/운영모드-정상화-구현계획.md for an application that declares its own {@link PlatformConfig}, as an
+ * For an application that declares its own {@link PlatformConfig}, as an
  * application does that defines its sign-in with Contexa's DSL: wherever Contexa's administrators sign in apart from the
  * application's users, the flow of the administrators is part of that configuration too, so that they can still reach the
  * console. Before, it was added only to Contexa's default configuration, and such an application had no way for Contexa's
@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Timeout(1200)
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
-@DisplayName("앱이 흐름 설정을 직접 둔 경우의 Contexa 관리자 흐름(R-13, 실제 기동)")
+@DisplayName("Contexa's administrator flow when the application declares its own flow configuration (real start)")
 class ApplicationPlatformConfigAdminFlowPostgresTest {
 
     @BeforeAll
@@ -62,7 +62,7 @@ class ApplicationPlatformConfigAdminFlowPostgresTest {
     }
 
     @Test
-    @DisplayName("FULL + HOST_OWNED: 앱 흐름 설정에도 관리 흐름 체인이 하나 생기고, 관리자가 그 흐름으로 MFA 로그인해 콘솔을 연다")
+    @DisplayName("FULL + HOST_OWNED: the application's flow configuration gains one administrator flow chain, and the administrator signs in with MFA through it and opens the console")
     void theAdministratorsFlowJoinsTheApplicationsConfiguration() throws Exception {
         try (GridRun run = GridRun.start(SandboxWithItsPlatform.class, FullWithItsPlatform.class,
                 OperatingCombination.FULL_HOST_OWNED)) {
@@ -78,7 +78,7 @@ class ApplicationPlatformConfigAdminFlowPostgresTest {
     }
 
     @Test
-    @DisplayName("FULL + CONTEXA_OWNED: 관리 흐름을 더하지 않고, 관리자는 앱 흐름(주 체인)으로 로그인한다")
+    @DisplayName("FULL + CONTEXA_OWNED: no administrator flow is added, and the administrator signs in through the application's flow (the main chain)")
     void nothingJoinsWhereTheAdministratorsAndTheUsersAreOne() throws Exception {
         try (GridRun run = GridRun.start(SandboxWithItsPlatform.class, FullWithItsPlatform.class,
                 OperatingCombination.FULL_CONTEXA_OWNED)) {

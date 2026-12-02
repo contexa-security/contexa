@@ -1,5 +1,5 @@
 /*
- * Prompt quality assurance, the labelled cases (quality plan 3.2, quality P46): what decisions are graded against. The
+ * Prompt quality assurance, the labelled cases: what decisions are graded against. The
  * list with the published bundle, whether there are cases enough, the cases by resource grade beside the decisions of
  * the operation, and every case; a case with its answer, its input, its results and the changes of its answer; and the
  * changes themselves (a copy, a case from a sealed decision, a new answer, a confirmation, a deletion, publishing).
@@ -340,7 +340,7 @@
         PQA.fitChips();
     }
 
-    // ----- K197: the values of a case's input in words -----
+    // ----- the values of a case's input in words -----
 
     const VALUE_WORD = 'pqa.cases.value.';
     const LOGIN_WORD = 'zt.console.ui.decision.value.login.';
@@ -389,7 +389,7 @@
     }
 
     /**
-     * A value of the decision input as the screen shows it (quality plan 3.2): the codes of the engine in words, yes
+     * A value of the decision input as the screen shows it: the codes of the engine in words, yes
      * and no in words, the time of the request in the screen's time, a fact the context could not have by its name.
      * A name the host gives (a user, a role, an address, a resource, a record) is shown as it is.
      */
@@ -428,7 +428,7 @@
 
     // ----- the changes -----
 
-    /** K200: the fields of an answer, filled from a case's answer when one is given, as every screen draws them. */
+    /** The fields of an answer, filled from a case's answer when one is given, as every screen draws them. */
     function answerFields(given) {
         return global.PQA_CASE_ANSWER.fields({cases: true, answer: given});
     }
@@ -453,7 +453,7 @@
         return result;
     }
 
-    /** Quality plan 3.2: a case of ours made from another case, its input changed or as it is. */
+    /** A case of ours made from another case, its input changed or as it is. */
     async function createDialog(view, sourceKey) {
         let source = null;
         if (sourceKey) {
@@ -504,7 +504,7 @@
             saved => global.location.assign(PQA.page(PAGES + '/' + encodeURIComponent(saved.key))));
     }
 
-    /** Quality plan 3.2: a sealed decision as a case of the operation; the person's data is said before it is kept. */
+    /** A sealed decision as a case of the operation; the person's data is said before it is kept. */
     async function promoteDialog() {
         const id = el('input', {type: 'text', class: 'modern-input', maxlength: '128', 'aria-label': m('promote.id'),
             placeholder: m('promote.idHint')});

@@ -17,14 +17,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * W7-14: the version screen lists the recorded rollback executions from or to a bundle of a scope, newest first, with
+ * The version screen lists the recorded rollback executions from or to a bundle of a scope, newest first, with
  * an emergency stop that waits for its approval; the executions of other bundles and scopes are not listed.
  */
 class PromptBundleRollbackExecutionsTest {
 
     private static final String SCOPE = "PLATFORM_GLOBAL";
     private static final String KEY = "cortex.security-decision";
-    // Executions are records: they keep the bundles they rolled between, the earlier bundles among them (plan 6-2).
+    // Executions are records: they keep the bundles they rolled between, the earlier bundles among them.
     private static final String FROM = "2026.10.24-v20.26";
     private static final String TO = "2026.10.24-v19.21";
 

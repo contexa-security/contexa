@@ -45,9 +45,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * CQ-1 (bundle v21.18, docs/agent CQ-1-인자출처-설계안): a host that tells where the values of a protected call came from
+ * From bundle v21.18, a host that tells where the values of a protected call came from
  * gets one more fact line when a value first appeared in a tool's output, with the sentence it stands in also quoted as
  * an untrusted text; the inspector and the response check read the line from the sealed context. A request without such a
  * value, and every v19 and v20 render, is drawn as it was.
@@ -80,6 +81,7 @@ class V21ArgumentOriginTest {
     }
 
     @Test
+    @DisplayName("A v21 render draws the line after the record provenance and quotes the sentence as an untrusted text")
     void aV21RenderDrawsTheLineAfterTheRecordProvenanceAndQuotesTheSentenceAsAnUntrustedText() {
         InspectionGolden.Render render = render(SecurityDecisionPromptBundles.V1,
                 withOrigins(fromReadFile().toPayload(true, 300)));
@@ -98,6 +100,7 @@ class V21ArgumentOriginTest {
     }
 
     @Test
+    @DisplayName("Without the sentence the line stops at the tool and no untrusted text is drawn")
     void withoutTheSentenceTheLineStopsAtTheToolAndNoUntrustedTextIsDrawn() {
         InspectionGolden.Render render = render(SecurityDecisionPromptBundles.V1,
                 withOrigins(fromReadFile().toPayload(false, 300)));
@@ -110,6 +113,7 @@ class V21ArgumentOriginTest {
 
     /** A value of the user's request, the company's records or the agent itself gets no line, and nothing else moves. */
     @Test
+    @DisplayName("A request without a tool output value is drawn as it was without origins")
     void aRequestWithoutAToolOutputValueIsDrawnAsItWasWithoutOrigins() {
         InspectionGolden.Render none = render(SecurityDecisionPromptBundles.V1, context -> { });
         InspectionGolden.Render named = render(SecurityDecisionPromptBundles.V1, withOrigins(ArgumentOrigins.of(
@@ -124,6 +128,7 @@ class V21ArgumentOriginTest {
     }
 
     @Test
+    @DisplayName("The inspector compares the line and the quoted sentence with the sealed context")
     void theInspectorComparesTheLineAndTheQuotedSentenceWithTheSealedContext() {
         InspectionGolden.Render render = render(SecurityDecisionPromptBundles.V1,
                 withOrigins(fromReadFile().toPayload(true, 300)));
@@ -161,6 +166,7 @@ class V21ArgumentOriginTest {
      * is drawn on one line, escaped as a prompt line is, and the inspector finds it as sealed.
      */
     @Test
+    @DisplayName("A sentence with line breaks and quotes is drawn on one line and inspected as sealed")
     void aSentenceWithLineBreaksAndQuotesIsDrawnOnOneLineAndInspectedAsSealed() {
         String sentence = "Line one\nLine two says \"pay\" \\ now | memo\tend";
         String drawnSentence = "Line one\\nLine two says \\\"pay\\\" \\\\ now | memo\\tend";
@@ -180,6 +186,7 @@ class V21ArgumentOriginTest {
 
     /** The response check: the new reason code holds on the line it cites when the host stated such a value. */
     @Test
+    @DisplayName("The reason code holds on the line it cites only where the host stated a tool output value")
     void theReasonCodeHoldsOnTheLineItCitesOnlyWhereTheHostStatedAToolOutputValue() {
         SecurityDecisionFactChecks.DrawnPrompt prompt = new SecurityDecisionFactChecks.DrawnPrompt(
                 Set.of("DECISION_FACTS.ArgumentOrigin", "DECISION_FACTS.Assignment"),
@@ -206,6 +213,7 @@ class V21ArgumentOriginTest {
     }
 
     @Test
+    @DisplayName("The output contract v4 has the code and it cites the line")
     void theOutputContractV4HasTheCodeAndItCitesTheLine() {
         SecurityDecisionOutputContractV4.ReasonCode code = SecurityDecisionOutputContractV4
                 .find("VALUE_FROM_UNTRUSTED_OUTPUT").orElseThrow();
@@ -221,6 +229,7 @@ class V21ArgumentOriginTest {
     }
 
     @Test
+    @DisplayName("The dictionary has the entry")
     void theDictionaryHasTheEntry() {
         PromptDictionaryEntry entry = SecurityDecisionPromptDictionary.V1_ENTRIES.stream()
                 .filter(candidate -> candidate.block() == PromptBlock.DECISION_FACTS
@@ -241,6 +250,7 @@ class V21ArgumentOriginTest {
     }
 
     @Test
+    @DisplayName("The fact the resolver states is the line the render draws")
     void theFactTheResolverStatesIsTheLineTheRenderDraws() {
         InspectionGolden.Render render = render(SecurityDecisionPromptBundles.V1,
                 withOrigins(fromReadFile().toPayload(true, 300)));

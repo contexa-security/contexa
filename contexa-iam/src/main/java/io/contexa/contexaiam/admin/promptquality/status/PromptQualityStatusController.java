@@ -38,7 +38,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Quality plan 3.6, 3.8: the state of quality, the screen that answers how right the prompt in use is and what there is
+ * The state of quality, the screen that answers how right the prompt in use is and what there is
  * to check, and the data it draws ({@link PromptQualityStatus}): the latest measurement of the version in use, its
  * operation metrics beside those of the version it replaced, and what there is to check, each with the way to the
  * screen that settles it. The quality report is exported from its head (PromptQualityReportController). An

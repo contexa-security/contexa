@@ -36,7 +36,7 @@ class InMemoryBlockingSignalBroadcasterContractTest extends BlockingSignalBroadc
     }
 
     @Test
-    @DisplayName("Q-18: a signal for one spelling of a name reaches the responses of every spelling, and its release too")
+    @DisplayName("A signal for one spelling of a name reaches the responses of every spelling, and its release too")
     void aSignalReachesEverySpelling() {
         BlockingSignalBroadcaster signals = new InMemoryBlockingSignalBroadcaster();
         String user = user();

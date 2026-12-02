@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.2, 2.8, 2.9): the v1.0 dictionary is the v21 dictionary with the facts of v19 and v20 the v21 lines did
+ * v1.0: the v1.0 dictionary is the v21 dictionary with the facts of v19 and v20 the v21 lines did
  * not state, each in its place; its values fit their forms; the v1.0 system text is the v21 judgment with the reading
  * and honesty sentences of v19 and v20, and the decision rules only in the variants that have them.
  */
@@ -208,7 +208,7 @@ class SecurityDecisionV1BundleTest {
     }
 
     /**
-     * Plan 2.3 B1 (2.8, D2, D10, K32): the minimum action floors are stated when the host enforces them, by any version
+     * The minimum action floors are stated when the host enforces them, by any version
      * (MinimumActionRulesSystemTextTest, PreparedPartsEquivalenceTest), never with the v3 rule codes the answer does not
      * cite; a version the host only observes states no floor, the decision rules included or not.
      */
@@ -223,7 +223,7 @@ class SecurityDecisionV1BundleTest {
         assertThat(product).doesNotContain("Minimum action rules").doesNotContain("Decision rules");
     }
 
-    /** The text of a part of the product prompt document (plan 6-1: the sentences are the document's). */
+    /** The text of a part of the product prompt document (the sentences are the document's). */
     static String partText(String key) {
         return SecurityDecisionPromptDocument.product().systemPart(key).orElseThrow().text();
     }

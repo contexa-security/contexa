@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AiSecurityImportSelectorTest {
 
     @Test
+    @DisplayName("Should default to SANDBOX mode in context environment")
     void shouldDefaultToSandboxModeInContextEnvironment() {
         StandardEnvironment environment = select(DefaultSandboxApplication.class);
         assertThat(environment.getProperty(AiSecurityImportSelector.PROP_MODE))
@@ -28,9 +29,9 @@ class AiSecurityImportSelectorTest {
         assertThat(System.getProperty(AiSecurityImportSelector.PROP_MODE)).isNull();
     }
 
-    /** bridge v2 B6: the annotation names no object of the application any more, so nothing of one is published. */
+    /** The annotation names no object of the application any more, so nothing of one is published. */
     @Test
-    @DisplayName("bridge v2: 어노테이션은 앱 객체의 위치·속성·타입 힌트를 더 이상 Environment에 싣지 않는다")
+    @DisplayName("The annotation no longer puts the location, attributes or type hints of an application object in the Environment")
     void noHintOfAnApplicationObjectIsPublished() {
         StandardEnvironment environment = select(DefaultSandboxApplication.class);
 
@@ -43,6 +44,7 @@ class AiSecurityImportSelectorTest {
 
     /** Contexa's values were added first, so an operator's environment could not change what the code declared. */
     @Test
+    @DisplayName("What an operator sets outranks what the code declares")
     void whatAnOperatorSetsOutranksWhatTheCodeDeclares() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("operator", Map.of(
@@ -58,6 +60,7 @@ class AiSecurityImportSelectorTest {
 
     /** Contexa's enforcement is servlet filters: on a reactive server nothing would be enforced and nothing would say so. */
     @Test
+    @DisplayName("An application that chose the reactive stack is told instead of left unprotected")
     void anApplicationThatChoseTheReactiveStackIsToldInsteadOfLeftUnprotected() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("application",
@@ -72,6 +75,7 @@ class AiSecurityImportSelectorTest {
 
     /** A bean of the distributed mode subscribes to Redis at start, so that a Redis that was down stopped the application. */
     @Test
+    @DisplayName("An application that keeps its sign-in starts with Contexa off when Redis is down")
     void anApplicationThatKeepsItsSignInStartsWithContexaOffWhenRedisIsDown() {
         AiSecurityImportSelector selector = new AiSecurityImportSelector(environment -> null, environment -> "127.0.0.1:1 refused");
         selector.setEnvironment(new StandardEnvironment());
@@ -81,6 +85,7 @@ class AiSecurityImportSelectorTest {
 
     /** Every part of Contexa reads the engine's decisions: without it the start ended on a bean nobody could explain. */
     @ParameterizedTest
+    @DisplayName("An application that keeps its sign-in starts with Contexa off without the engine")
     @ValueSource(strings = {"false", "FALSE", "no", "off", "0", ""})
     void anApplicationThatKeepsItsSignInStartsWithContexaOffWithoutTheEngine(String value) {
         StandardEnvironment environment = withEngineSetting(value);
@@ -93,6 +98,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @ParameterizedTest
+    @DisplayName("An application whose sign-in Contexa owns is told why it does not start without the engine")
     @ValueSource(classes = {FullModeApplication.class, DefaultSandboxApplication.class})
     void anApplicationWhoseSignInContexaOwnsIsToldWhyItDoesNotStartWithoutTheEngine(Class<?> application) {
         StandardEnvironment environment = withEngineSetting("false");
@@ -112,6 +118,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @ParameterizedTest
+    @DisplayName("The engine switched on starts Contexa as before")
     @ValueSource(strings = {"true", "TRUE", "True"})
     void theEngineSwitchedOnStartsContexaAsBefore(String value) {
         StandardEnvironment environment = withEngineSetting(value);
@@ -129,6 +136,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("An application whose sign-in Contexa owns does not ask Redis and fails as it always did")
     void anApplicationWhoseSignInContexaOwnsDoesNotAskRedisAndFailsAsItAlwaysDid() {
         AiSecurityImportSelector selector = new AiSecurityImportSelector(environment -> null, environment -> "127.0.0.1:1 refused");
         selector.setEnvironment(new StandardEnvironment());
@@ -137,6 +145,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("Should propagate FULL mode when declared")
     void shouldPropagateFullModeWhenDeclared() {
         StandardEnvironment environment = select(FullModeApplication.class);
         assertThat(environment.getProperty(AiSecurityImportSelector.PROP_MODE))
@@ -144,6 +153,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("Should default SANDBOX to HOST_OWNED")
     void shouldDefaultSandboxToHostOwned() {
         StandardEnvironment environment = select(DefaultSandboxApplication.class);
         assertThat(environment.getProperty(AiSecurityImportSelector.PROP_BRIDGE_OWNERSHIP))
@@ -154,6 +164,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("Should default FULL mode to CONTEXA_OWNED")
     void shouldDefaultFullModeToContexaOwned() {
         StandardEnvironment environment = select(FullModeApplication.class);
         assertThat(environment.getProperty(AiSecurityImportSelector.PROP_BRIDGE_OWNERSHIP))
@@ -163,9 +174,9 @@ class AiSecurityImportSelectorTest {
                 .isTrue();
     }
 
-    /** R-1: the mode and the ownership are two settings, and a FULL application may keep its own components. */
+    /** The mode and the ownership are two settings, and a FULL application may keep its own components. */
     @Test
-    @DisplayName("FULL + HOST_OWNED 앱은 기동하고 두 값을 그대로 알린다")
+    @DisplayName("A FULL + HOST_OWNED application starts and reports both values as they are")
     void aFullApplicationThatKeepsItsOwnComponentsStartsWithBothSettings() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitOwnership",
@@ -178,9 +189,9 @@ class AiSecurityImportSelectorTest {
         assertThat(environment.getProperty(AiSecurityImportSelector.PROP_BRIDGE_OWNERSHIP)).isEqualTo(SecurityOwnershipMode.HOST_OWNED.name());
     }
 
-    /** R-1: a SANDBOX application may let Contexa's components serve it, and stays apart from Contexa's settings. */
+    /** A SANDBOX application may let Contexa's components serve it, and stays apart from Contexa's settings. */
     @Test
-    @DisplayName("SANDBOX + CONTEXA_OWNED 앱은 기동하고 두 값을 그대로 알린다")
+    @DisplayName("A SANDBOX + CONTEXA_OWNED application starts and reports both values as they are")
     void aSandboxApplicationThatLetsContexasComponentsServeItStartsWithBothSettings() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitOwnership",
@@ -196,7 +207,7 @@ class AiSecurityImportSelectorTest {
 
     /** Whether the application can run without Contexa follows the mode: a SANDBOX application still keeps its sign-in. */
     @Test
-    @DisplayName("SANDBOX + CONTEXA_OWNED 앱은 Contexa DB가 내려가도 Contexa 없이 기동한다")
+    @DisplayName("A SANDBOX + CONTEXA_OWNED application starts without Contexa when the Contexa database is down")
     void aSandboxApplicationThatLetsContexasComponentsServeItStartsWithContexaOffWhenTheDatabaseIsDown() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitOwnership",
@@ -209,7 +220,7 @@ class AiSecurityImportSelectorTest {
 
     /** Where Contexa is the main security configuration nobody could sign in without it, whatever the ownership. */
     @Test
-    @DisplayName("FULL + HOST_OWNED 앱은 DB를 묻지 않고 FULL처럼 기동을 시도한다")
+    @DisplayName("A FULL + HOST_OWNED application does not ask the database and tries to start as FULL does")
     void aFullApplicationThatKeepsItsOwnComponentsDoesNotAskTheDatabase() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitOwnership",
@@ -225,6 +236,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("A SANDBOX application without a database of its own keeps saying so")
     void aSandboxApplicationWithoutADatabaseOfItsOwnKeepsSayingSo() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitData",
@@ -239,6 +251,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("What is published is the one spelling whatever the application wrote")
     void whatIsPublishedIsTheOneSpellingWhateverTheApplicationWrote() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("relaxedOwnership",
@@ -252,6 +265,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("Should not leak activation across contexts")
     void shouldNotLeakActivationAcrossContexts() {
         StandardEnvironment full = select(FullModeApplication.class);
         StandardEnvironment untouched = new StandardEnvironment();
@@ -260,6 +274,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("An application that keeps its sign-in starts with Contexa off when the database is down")
     void anApplicationThatKeepsItsSignInStartsWithContexaOffWhenTheDatabaseIsDown() {
         StandardEnvironment environment = new StandardEnvironment();
         AiSecurityImportSelector selector = new AiSecurityImportSelector(unused -> "connection refused");
@@ -271,6 +286,7 @@ class AiSecurityImportSelectorTest {
 
     /** Spring Boot's JPA would otherwise start on Contexa's database as the application's own, and it is down. */
     @Test
+    @DisplayName("An application without a database of its own does not take the one that is down")
     void anApplicationWithoutADatabaseOfItsOwnDoesNotTakeTheOneThatIsDown() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitData",
@@ -285,6 +301,7 @@ class AiSecurityImportSelectorTest {
 
     /** With Redis down the database answers: the application keeps the one it said it uses. */
     @Test
+    @DisplayName("An application without a database of its own keeps the one that answers when Redis is down")
     void anApplicationWithoutADatabaseOfItsOwnKeepsTheOneThatAnswersWhenRedisIsDown() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitData",
@@ -299,6 +316,7 @@ class AiSecurityImportSelectorTest {
 
     /** The application's own settings name the mode: nothing of it may read as Contexa being on. */
     @Test
+    @DisplayName("A mode in the settings publishes nothing when the database is down")
     void aModeInTheSettingsPublishesNothingWhenTheDatabaseIsDown() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("operator",
@@ -311,6 +329,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("An application whose sign-in Contexa owns does not ask the database and fails as it always did")
     void anApplicationWhoseSignInContexaOwnsDoesNotAskTheDatabaseAndFailsAsItAlwaysDid() {
         StandardEnvironment environment = new StandardEnvironment();
         AiSecurityImportSelector selector = new AiSecurityImportSelector(unused -> {
@@ -322,6 +341,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("The ownership is read as the bridge reads it however it is written")
     void theOwnershipIsReadAsTheBridgeReadsItHoweverItIsWritten() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("explicitOwnership",
@@ -333,6 +353,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("A database that answers changes nothing")
     void aDatabaseThatAnswersChangesNothing() {
         StandardEnvironment environment = new StandardEnvironment();
         AiSecurityImportSelector selector = new AiSecurityImportSelector(unused -> null);
@@ -343,6 +364,7 @@ class AiSecurityImportSelectorTest {
     }
 
     @Test
+    @DisplayName("Should skip import when Contexa is explicitly disabled")
     void shouldSkipImportWhenContexaIsExplicitlyDisabled() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("contexaDisabled",
@@ -358,10 +380,11 @@ class AiSecurityImportSelectorTest {
     }
 
     /**
-     * PR-175: Contexa's beans cannot be written as code, so a build that runs Spring AOT processing ended on one of them
+     * Contexa's beans cannot be written as code, so a build that runs Spring AOT processing ended on one of them
      * without a word about Contexa. It is refused before anything of Contexa is brought or asked.
      */
     @ParameterizedTest
+    @DisplayName("A build that runs AOT processing is told that Contexa does not support it")
     @ValueSource(classes = {DefaultSandboxApplication.class, FullModeApplication.class})
     void aBuildThatRunsAotProcessingIsToldThatContexaDoesNotSupportIt(Class<?> application) {
         StandardEnvironment environment = new StandardEnvironment();
@@ -383,6 +406,7 @@ class AiSecurityImportSelectorTest {
 
     /** Contexa left out of the code a build generates stays out of the application for good, and nothing would say so. */
     @Test
+    @DisplayName("A build that runs AOT processing is not left with Contexa off where a start would be")
     void aBuildThatRunsAotProcessingIsNotLeftWithContexaOffWhereAStartWouldBe() {
         AiSecurityImportSelector withoutTheEngine = new AiSecurityImportSelector(unreachable -> null, unreachable -> null);
         withoutTheEngine.setEnvironment(withEngineSetting("false"));
@@ -401,6 +425,7 @@ class AiSecurityImportSelectorTest {
 
     /** An application that switched Contexa off is built as any other. */
     @Test
+    @DisplayName("A build with Contexa switched off runs AOT processing as any other")
     void aBuildWithContexaSwitchedOffRunsAotProcessingAsAnyOther() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource("contexaDisabled",

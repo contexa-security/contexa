@@ -42,7 +42,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The agent registry kept in the {@code ctxa_agent_registration} table (A1-6). A request's sighting is one atomic upsert,
+ * The agent registry kept in the {@code ctxa_agent_registration} table. A request's sighting is one atomic upsert,
  * so concurrent requests of an agent never move its last seen time back; the rarer life cycle changes apply the shared
  * rules of {@link AgentRegistrations}. Lookups are cached briefly, since every agent request reads its sponsor.
  */
@@ -192,7 +192,7 @@ public class JdbcAgentRegistry implements AgentRegistry {
                 ROW_MAPPER, AgentRegistrations.tenantKey(tenantId), rows);
     }
 
-    /** N10: one statement that counts by status, instead of reading every agent. */
+    /** One statement that counts by status, instead of reading every agent. */
     @Override
     public Map<AgentStatus, Long> countByStatus(String tenantId) {
         Map<AgentStatus, Long> counts = new EnumMap<>(AgentStatus.class);

@@ -53,10 +53,10 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
     private final RoleHierarchyImpl roleHierarchy;
     private final MessageSource messageSource;
     private final LastAdministratorGuard lastAdministratorGuard;
-    /** K75: a change of a role hierarchy is audited; without the facade nothing is recorded. */
+    /** A change of a role hierarchy is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** The actions of the role hierarchy changes (K75). */
+    /** The actions of the role hierarchy changes. */
     static final String CREATED = "ROLE_HIERARCHY_CREATED";
     static final String UPDATED = "ROLE_HIERARCHY_UPDATED";
     static final String DELETED = "ROLE_HIERARCHY_DELETED";
@@ -70,7 +70,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
     }
 
-    /** K75: records the changes of the role hierarchies. */
+    /** Records the changes of the role hierarchies. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }

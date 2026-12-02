@@ -21,7 +21,7 @@ import io.contexa.contexacore.autonomous.context.DefaultCanonicalSecurityContext
 import java.lang.reflect.Array;
 import java.util.*;
 import org.springframework.util.StringUtils;
-
+
 /**
  * Static utility for normalizing identity tokens (roles, authorities, permissions).
  * Extracted from DefaultCanonicalSecurityContextProvider to satisfy SRP.
@@ -122,7 +122,7 @@ public final class IdentityTokenNormalizer {
             return null;
         }
         // An OAuth2 resource server grants each token scope as a SCOPE_ authority: a permission the token carries,
-        // never a role of the requester (N-ID-1).
+        // never a role of the requester.
         if (candidate.toUpperCase(Locale.ROOT).startsWith("SCOPE_")) {
             return null;
         }

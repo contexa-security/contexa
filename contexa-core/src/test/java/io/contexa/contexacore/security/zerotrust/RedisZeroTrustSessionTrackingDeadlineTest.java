@@ -24,6 +24,7 @@ import io.contexa.contexacore.testsupport.TestStores;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.DataType;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
@@ -56,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * QF-57 on Redis: the same tracking as the in-memory service. An id registered with a deadline is neither kept nor
+ * On Redis: the same tracking as the in-memory service. An id registered with a deadline is neither kept nor
  * reached by a forced logout once it is dead, and a user with only such ids leaves no key behind; ids without a
  * deadline are kept up to the per-user limit; every live id, and every id of the user's session list, stays reachable.
  */
@@ -99,6 +100,7 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
     }
 
     @Test
+    @DisplayName("An ID past its deadline is neither kept nor reached and the users keys expire with the last deadline")
     void anIdPastItsDeadlineIsNeitherKeptNorReachedAndTheUsersKeysExpireWithTheLastDeadline() throws Exception {
         String user = user();
         String dead = sessionId("dead");
@@ -124,6 +126,7 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
     }
 
     @Test
+    @DisplayName("A later registration extends the deadline and an earlier one never shortens it")
     void aLaterRegistrationExtendsTheDeadlineAndAnEarlierOneNeverShortensIt() throws Exception {
         String user = user();
         String kept = sessionId("kept");
@@ -145,6 +148,7 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
     }
 
     @Test
+    @DisplayName("IDs without a deadline are kept up to the limit per user and a released one registers again")
     void idsWithoutADeadlineAreKeptUpToTheLimitPerUserAndAReleasedOneRegistersAgain() throws Exception {
         String user = user();
         String other = user();
@@ -175,6 +179,7 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
     }
 
     @Test
+    @DisplayName("The limit per user is the configured one and zero keeps every ID")
     void theLimitPerUserIsTheConfiguredOneAndZeroKeepsEveryId() throws Exception {
         SecurityZeroTrustProperties limited = new SecurityZeroTrustProperties();
         limited.getSessionTracking().setMaxUntimedSessionsPerUser(2);
@@ -198,6 +203,7 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
     }
 
     @Test
+    @DisplayName("Forced logout reaches every live ID and every ID of the users session list")
     void forcedLogoutReachesEveryLiveIdAndEveryIdOfTheUsersSessionList() {
         String user = user();
         String opaque = sessionId("opaque");
@@ -216,11 +222,12 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
         for (String sessionId : List.of(opaque, token, http, host, listed)) {
             assertThat(service.isSessionInvalidated(sessionId)).as(sessionId).isTrue();
         }
-        // Z-16 (2-d): the tracking keys go; the context store's session list stays, its recent requests still counted.
+        // The tracking keys go; the context store's session list stays, its recent requests still counted.
         assertThat(keysOf(user)).containsExactly(ZeroTrustRedisKeys.userSessions(user));
     }
 
     @Test
+    @DisplayName("Tracking leaves the users session list to the context store")
     void trackingLeavesTheUsersSessionListToTheContextStore() {
         // The user's session list (ZeroTrustRedisKeys.userSessions) is also the context store's list of the user's
         // sessions, whose recent requests the analysis counts; tracking keeps its own keys and does not change it.
@@ -232,6 +239,7 @@ class RedisZeroTrustSessionTrackingDeadlineTest {
     }
 
     @Test
+    @DisplayName("A logout releases only its own session")
     void aLogoutReleasesOnlyItsOwnSession() {
         String user = user();
         String a = sessionId("a");

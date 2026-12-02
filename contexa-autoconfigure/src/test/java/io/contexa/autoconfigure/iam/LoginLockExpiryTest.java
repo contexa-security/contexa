@@ -48,7 +48,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-37: the login policy on the real queries. An attempt made during a lock, even with the right password, must not
+ * The login policy on the real queries. An attempt made during a lock, even with the right password, must not
  * move the lock's end, or anyone could keep an account locked by trying it from time to time.
  */
 @DataJpaTest(properties = {

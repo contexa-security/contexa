@@ -14,7 +14,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Console plan 5-6: the console's settings on the system settings screen. */
+/** The console's settings on the system settings screen. */
 class ZeroTrustConsoleSettingsTest {
 
     private final SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();

@@ -18,9 +18,10 @@ import java.util.Map;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * W6-9 (P6-CHANGE-6): a canary release runs only for its target tenants and resource families inside its share, and a
+ * A canary release runs only for its target tenants and resource families inside its share, and a
  * shadow release is offered as the candidate of the shadow runner but never chosen to decide.
  */
 class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
@@ -50,6 +51,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
     }
 
     @Test
+    @DisplayName("A canary runs only for its target tenants")
     void aCanaryRunsOnlyForItsTargetTenants() {
         registry(ACTIVE, "PRODUCTION", null, null, null);
         registry(CANDIDATE, "CANARY", 100, "tenant-a,tenant-b", null);
@@ -61,6 +63,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
     }
 
     @Test
+    @DisplayName("A canary runs only for its target resource families")
     void aCanaryRunsOnlyForItsTargetResourceFamilies() {
         registry(ACTIVE, "PRODUCTION", null, null, null);
         registry(CANDIDATE, "CANARY", 100, null, "/api/documents/");
@@ -72,6 +75,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
     }
 
     @Test
+    @DisplayName("A shadow release is the shadow candidate and never decides")
     void aShadowReleaseIsTheShadowCandidateAndNeverDecides() {
         registry(ACTIVE, "PRODUCTION", null, null, null);
         registry(CANDIDATE, "EVAL_ONLY", null, null, null);
@@ -83,6 +87,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
     }
 
     @Test
+    @DisplayName("Without a shadow release there is no candidate")
     void withoutAShadowReleaseThereIsNoCandidate() {
         registry(ACTIVE, "PRODUCTION", null, null, null);
 
@@ -90,10 +95,11 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
                 .isEqualTo(PromptBundleSelection.none());
     }
 
-    // ----- plan 3.4, 3.9: the versions of the database -----
+    // ----- the versions of the database -----
 
     /** The canary rules run on versions named v2.0 as on bundles: its tenants, its addresses, its share. */
     @Test
+    @DisplayName("A canary of a version runs for its tenants and addresses inside its share")
     void aCanaryOfAVersionRunsForItsTenantsAndAddressesInsideItsShare() {
         registry("v1.0", "ACTIVE", null, null, null);
         registry("v2.0", "CANARY", 100, "tenant-a", "/api/documents/,DOC-7");
@@ -110,6 +116,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
 
     /** The same user always falls on the same side, on every server: the share is drawn by the hash of its key. */
     @Test
+    @DisplayName("The same user always falls on the same side of the canary")
     void theSameUserAlwaysFallsOnTheSameSideOfTheCanary() {
         registry("v1.0", "ACTIVE", null, null, null);
         registry("v2.0", "CANARY", 25, null, null);
@@ -126,6 +133,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
 
     /** A share takes about that share of the users: 10, 25 and 50 percent of 2,000 users within 3 points. */
     @Test
+    @DisplayName("A canary share takes that share of the users")
     void aCanaryShareTakesThatShareOfTheUsers() {
         registry("v1.0", "ACTIVE", null, null, null);
         for (int percent : List.of(10, 25, 50)) {
@@ -141,6 +149,7 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
 
     /** A request without a requester (a screen asking what the scope runs) is inside only a canary of the whole scope. */
     @Test
+    @DisplayName("A request without a requester is outside a partial canary")
     void aRequestWithoutARequesterIsOutsideAPartialCanary() {
         registry("v1.0", "ACTIVE", null, null, null);
         registry("v2.0", "CANARY", 50, null, null);
@@ -154,10 +163,11 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
     }
 
     /**
-     * K45: a scope whose releases choose nothing for the request (a shadow alone, a canary the request falls outside of)
-     * leaves the choice to the platform's label (plan 3.4: the label of the request's scope, else the platform's).
+     * A scope whose releases choose nothing for the request (a shadow alone, a canary the request falls outside of)
+     * leaves the choice to the platform's label (the label of the request's scope, else the platform's).
      */
     @Test
+    @DisplayName("A scope that chooses nothing leaves the choice to the platform")
     void aScopeThatChoosesNothingLeavesTheChoiceToThePlatform() {
         registry("v1.0", "ACTIVE", null, null, null);
         scoped("TENANT_A", "v2.0", "SHADOW", null, null);
@@ -175,8 +185,9 @@ class JdbcPromptGovernanceDescriptorResolverShadowCanaryTest {
         assertThat(selector.shadow(scoped("TENANT_A"), "user-1").bundleVersion()).isEqualTo("v2.0");
     }
 
-    /** Plan 3.4: the shadow release's row sets its sample share and daily limit; a row without them sets none. */
+    /** The shadow release's row sets its sample share and daily limit; a row without them sets none. */
     @Test
+    @DisplayName("The shadow release carries the share and limit its row sets")
     void theShadowReleaseCarriesTheShareAndLimitItsRowSets() {
         registry("v1.0", "ACTIVE", null, null, null);
         registry("v2.0", "SHADOW", null, null, null);

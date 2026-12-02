@@ -33,8 +33,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The confirmations of agents' requests kept in the Contexa database (table {@code ctxa_agent_confirmation}, docs/agent
- * A5-2). A decision and the use of an approval are each one conditional update, so that two of them never both
+ * The confirmations of agents' requests kept in the Contexa database (table {@code ctxa_agent_confirmation}).
+ * A decision and the use of an approval are each one conditional update, so that two of them never both
  * succeed.
  */
 public class JdbcAgentConfirmationStore implements AgentConfirmationStore {
@@ -177,7 +177,7 @@ public class JdbcAgentConfirmationStore implements AgentConfirmationStore {
                 Math.max(0, limit));
     }
 
-    /** N10: the confirmations waiting for their person, counted by the rule {@link #waiting} asks it with. */
+    /** The confirmations waiting for their person, counted by the rule {@link #waiting} asks it with. */
     @Override
     public long countWaiting(Instant now) {
         Long count = jdbc.queryForObject("select count(*) from ctxa_agent_confirmation where status = ? and expires_at > ?",
@@ -185,7 +185,7 @@ public class JdbcAgentConfirmationStore implements AgentConfirmationStore {
         return count == null ? 0 : count;
     }
 
-    /** N10: the confirmations {@link #overdue} lists, counted. */
+    /** The confirmations {@link #overdue} lists, counted. */
     @Override
     public long countOverdue(Instant now) {
         Long count = jdbc.queryForObject("select count(*) from ctxa_agent_confirmation where status in (?, ?) "

@@ -42,7 +42,7 @@ public class IamAdminIpAutoConfiguration {
     public IpAccessRuleService ipAccessRuleService(IpAccessRuleRepository ipAccessRuleRepository,
                                                    ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         IpAccessRuleService service = new IpAccessRuleService(ipAccessRuleRepository);
-        // K130: a change of the rules is audited
+        // A change of the rules is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }
@@ -59,7 +59,7 @@ public class IamAdminIpAutoConfiguration {
     }
 
     /**
-     * The address control (M4 of docs/agent/운영모드-정상화-구현계획.md): on the paths its setting names, every path by
+     * The address control: on the paths its setting names, every path by
      * default, whatever the mode and the ownership; ahead of the Spring Security filter chain, so that an address its rules
      * shut out reaches no chain. Without rules it lets every request through as it came.
      */

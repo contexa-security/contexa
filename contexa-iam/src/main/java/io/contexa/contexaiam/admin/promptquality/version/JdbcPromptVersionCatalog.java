@@ -35,15 +35,15 @@ import java.util.OptionalInt;
 import java.util.function.Supplier;
 
 /**
- * The versions of the database as the release machinery reads them (plan 3.9): the release gate, the rollback, the
+ * The versions of the database as the release machinery reads them: the release gate, the rollback, the
  * runnability of a release and the replay of a sealed decision read the version table here. The version a scope
  * decides with is the one the decision's selector chooses for a request without a requester, which no canary takes
- * (plan 3.4: the label of the scope, else of the platform, else the setting, else the newest Contexa version).
+ * (the label of the scope, else of the platform, else the setting, else the newest Contexa version).
  */
 public class JdbcPromptVersionCatalog implements PromptVersionCatalog {
 
     private static final Logger log = LoggerFactory.getLogger(JdbcPromptVersionCatalog.class);
-    /** The stored values of a release used for decisions, of every vocabulary (decision 1). */
+    /** The stored values of a release used for decisions, of every vocabulary. */
     private static final String ACTIVE_STATES = PromptBundleState.sqlList(PromptBundleState.ACTIVE);
     /** The workflow state of a transition the release gate applied. */
     private static final String APPLIED = "APPROVED_AND_APPLIED";
@@ -101,7 +101,7 @@ public class JdbcPromptVersionCatalog implements PromptVersionCatalog {
     }
 
     /**
-     * Plan 3.4: the selection the decisions of the scope run now, with where it comes from (the label, the setting or
+     * The selection the decisions of the scope run now, with where it comes from (the label, the setting or
      * the newest Contexa version); null when there is no selector or it cannot be read.
      */
     public PromptBundleSelection decidingSelection(String scope, String prompt) {
@@ -138,7 +138,7 @@ public class JdbcPromptVersionCatalog implements PromptVersionCatalog {
     }
 
     /**
-     * Plan 3.4: a version was used for decisions in the scope when it decides there now, when the release gate applied
+     * A version was used for decisions in the scope when it decides there now, when the release gate applied
      * it as the version used for decisions there, when a rollback went to it there and was not refused, or when it was
      * the version deciding there as the gate started another version, which the rollback ledger keeps as the target to
      * go back to. That last record also holds a version that decided without a label: the one the setting names, or

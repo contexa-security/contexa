@@ -71,7 +71,7 @@ public class IamAdminAuthAutoConfiguration {
     /**
      * Where Contexa runs and its administrators sign in apart from the application's users (every combination of mode
      * and ownership but FULL with CONTEXA_OWNED), the console signs them in on the flow of Contexa's administrators
-     * ({@code contexa-admin}, ownership design S-3), so the form posts there. Under FULL with CONTEXA_OWNED the main flow
+     * ({@code contexa-admin}), so the form posts there. Under FULL with CONTEXA_OWNED the main flow
      * signs the administrators in: its multi-step sign-in has its own page, whose answers only that page can follow, so
      * the console's address leads there; a single form sign-in takes the console's form as before.
      */
@@ -160,7 +160,7 @@ public class IamAdminAuthAutoConfiguration {
     }
 
     /**
-     * K92, K100: the filters of the list of users, the users a number of the dashboard counts by the rule that counts
+     * The filters of the list of users, the users a number of the dashboard counts by the rule that counts
      * them and a user by exact name.
      */
     @Bean(name = "contexaUserListFilters")
@@ -194,12 +194,12 @@ public class IamAdminAuthAutoConfiguration {
                 userRepository, groupRepository, roleRepository, ContexaOwnBeans.passwordEncoder(beanFactory), contexaModelMapper,
                 contexaCentralAuditFacade, contexaPasswordPolicyService, contexaSystemSettingsService, messageSource,
                 userRolePermissionRepository, bridgeUserProfileRepository, eventPublisher, contexaLastAdministratorGuard);
-        // IAM-D57: the sponsor of an agent in service is not deleted; the registry is read when a deletion asks.
+        // The sponsor of an agent in service is not deleted; the registry is read when a deletion asks.
         service.setAgentSponsorship(new AgentSponsorship(agentRegistry::getIfUnique, messageSource));
         return service;
     }
 
-    /** Q-1: who could not answer a CHALLENGE, for the start and the console's user list. */
+    /** Who could not answer a CHALLENGE, for the start and the console's user list. */
     @Bean(name = "contexaVerificationCoverageService")
     @ConditionalOnMissingBean
     public VerificationCoverageService verificationCoverageService(
@@ -241,7 +241,7 @@ public class IamAdminAuthAutoConfiguration {
             ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         GroupServiceImpl service = new GroupServiceImpl(groupRepository, roleRepository, roleHierarchyRepository,
                 messageSource, contexaLastAdministratorGuard);
-        // K75: a change of a group is audited
+        // A change of a group is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }
@@ -257,7 +257,7 @@ public class IamAdminAuthAutoConfiguration {
             ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         PermissionServiceImpl service = new PermissionServiceImpl(permissionRepository, managedResourceRepository,
                 policyRepository, messageSource, contexaLastAdministratorGuard);
-        // K75: a change of a permission is audited
+        // A change of a permission is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }
@@ -273,7 +273,7 @@ public class IamAdminAuthAutoConfiguration {
             ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         RoleHierarchyService service = new RoleHierarchyService(roleHierarchyRepository, roleRepository,
                 ContexaOwnBeans.roleHierarchyImpl(beanFactory), messageSource, contexaLastAdministratorGuard);
-        // K75: a change of a role hierarchy is audited
+        // A change of a role hierarchy is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }

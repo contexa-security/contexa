@@ -20,7 +20,7 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * What the release gate found of the quality of a version it is to use for decisions or start a canary of (plan 3.4).
+ * What the release gate found of the quality of a version it is to use for decisions or start a canary of.
  * The verdict is the one the conditions give; what is applied is that verdict in the mode of the gate and the
  * state of the measurements: in the warning mode a blocked verdict is applied as a warning, a version that cannot be
  * measured is warned of instead of blocked, and the missing measurement of the version in use while its first one
@@ -36,7 +36,7 @@ import java.util.Set;
  * @param result      the conditions with their numbers and the cases the versions answer differently; null for a
  *                    rollback
  * @param rollback    whether the version goes back to one this scope used for decisions before, which takes no
- *                    quality condition (plan 3.4)
+ *                    quality condition
  */
 public record QualityGateVerdict(QualityMeasurementState measurement, Set<QualityGateSide> sides, String detail,
                                  QualityGateMode mode, QualityGateStatus verdict, QualityGateStatus applied,

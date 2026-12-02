@@ -59,7 +59,7 @@ public final class ContextSemanticBoundaryPolicy {
 
     /**
      * The caution a trust profile that needs one carries. For the personal work profile whose usual-behaviour view
-     * is not STRONG it says the view's grade and causes (S-21); otherwise the general sentence.
+     * is not STRONG it says the view's grade and causes; otherwise the general sentence.
      */
     public static String evidenceCautionStatement(ContextTrustProfile trustProfile, BaselineView workProfileView) {
         String profileKey = trustProfile != null ? trustProfile.getProfileKey() : null;

@@ -53,10 +53,10 @@ public class ConditionClassificationController {
     private final ManagedResourceRepository managedResourceRepository;
     private final ConditionCompatibilityService compatibilityService;
     private final AutoConditionTemplateService autoConditionTemplateService;
-    /** K130: a classification and a generation of the condition templates are audited; without the facade none is. */
+    /** A classification and a generation of the condition templates are audited; without the facade none is. */
     private ConditionTemplateAudit audit = ConditionTemplateAudit.NONE;
 
-    /** K130: records the classifications and the generations of the condition templates. */
+    /** Records the classifications and the generations of the condition templates. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = ConditionTemplateAudit.of(centralAuditFacade);
     }
@@ -101,7 +101,7 @@ public class ConditionClassificationController {
         }
 
         conditionTemplateRepository.save(condition);
-        // K130: a classification saved as it was changed nothing and records nothing
+        // A classification saved as it was changed nothing and records nothing
         audit.classified(conditionId, before, condition);
 
         return ResponseEntity.ok(new ClassificationUpdateResponse(

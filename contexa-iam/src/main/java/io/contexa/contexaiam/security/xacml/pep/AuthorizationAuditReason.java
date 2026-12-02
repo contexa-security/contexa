@@ -16,7 +16,7 @@
 package io.contexa.contexaiam.security.xacml.pep;
 
 /**
- * The reason a URL authorization decision is kept with in the audit log (D29). It is a code that names no language, with
+ * The reason a URL authorization decision is kept with in the audit log. It is a code that names no language, with
  * the AI assessment as JSON when there is one; the security monitor shows it in the language of the screen. The English
  * sentences written before are read as the same reasons, so the records kept from then are shown the same way.
  */

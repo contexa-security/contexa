@@ -36,11 +36,11 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-2: the value of the past record state says what the retrieval state says, each fact once.
+ * The value of the past record state says what the retrieval state says, each fact once.
  */
 class SecurityDecisionPromptValuesTest {
 
-    /** W5-10 D5: the engine's count of the user's requests in the last 60 minutes, beside the host's count. */
+    /** The engine's count of the user's requests in the last 60 minutes, beside the host's count. */
     @Test
     void recentRequestsStateTheEnginesCountOfTheLastHourAndTheHostsCountWithoutAWindow() {
         CanonicalSecurityContext.Session session = new CanonicalSecurityContext.Session();
@@ -98,7 +98,7 @@ class SecurityDecisionPromptValuesTest {
     }
 
     /**
-     * R1b-3: the past record forms are written once, for the render, the dictionary and the prompt inspector: the record
+     * The past record forms are written once, for the render, the dictionary and the prompt inspector: the record
      * line of twelve fields and the search state line.
      */
     @Test
@@ -117,7 +117,7 @@ class SecurityDecisionPromptValuesTest {
     }
 
     /**
-     * CQ-1, proof 1 of the design (section 5): a host that gives no argument origins, or origins of values the user's
+     * A host that gives no argument origins, or origins of values the user's
      * request, the company's records or the agent itself account for, gets the user prompt it got before the feature:
      * every golden case, both budget profiles, byte for byte. (The digests of the code before the feature are pinned in
      * {@link V21UserPromptByteIdentityTest}.)
@@ -152,7 +152,7 @@ class SecurityDecisionPromptValuesTest {
     }
 
     /**
-     * CQ-1: a value that first appeared in a tool's output adds the fact line and the quoted sentence, and nothing else
+     * A value that first appeared in a tool's output adds the fact line and the quoted sentence, and nothing else
      * of the user prompt moves: the prompt without those two lines is the prompt without the origins (the fact ids and
      * the untrusted texts' numbers apart).
      */
@@ -221,7 +221,7 @@ class SecurityDecisionPromptValuesTest {
     }
 
     /**
-     * R1b-3: the retrieval state's metadata form is the record's own, written for the sealed package and read back by
+     * The retrieval state's metadata form is the record's own, written for the sealed package and read back by
      * the prompt inspector; an absent state reads as nothing.
      */
     @Test

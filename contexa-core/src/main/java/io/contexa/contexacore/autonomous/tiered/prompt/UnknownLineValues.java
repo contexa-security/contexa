@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * The UNKNOWN Coverage parts a v20 prompt draws from the sealed coverage report and bridge: the same functions the render
- * uses, for the prompt inspector to compare the drawn line with the sealed sources (R1b-2).
+ * uses, for the prompt inspector to compare the drawn line with the sealed sources.
  */
 public final class UnknownLineValues {
 
@@ -40,7 +40,7 @@ public final class UnknownLineValues {
         return SecurityDecisionPromptValues.missingFacts(coverage);
     }
 
-    /** {@code missing A, B} of a v20 or a v21 line (A2-6), or null when the line names nothing missing. */
+    /** {@code missing A, B} of a v20 or a v21 line, or null when the line names nothing missing. */
     public static String missingFacts(ContextCoverageReport coverage, CanonicalSecurityContext context, boolean v21) {
         return SecurityDecisionPromptValues.missingFacts(coverage, context, v21);
     }
@@ -55,14 +55,14 @@ public final class UnknownLineValues {
         return SecurityDecisionPromptValues.coverageLine(context, view);
     }
 
-    /** The whole coverage line of a v20 or a v21 prompt (A2-6). */
+    /** The whole coverage line of a v20 or a v21 prompt. */
     public static String coverage(CanonicalSecurityContext context, BaselineView view, boolean v21) {
         return SecurityDecisionPromptValues.coverageLine(context, view, v21);
     }
 
     /**
      * The entries the render names unknown for want of a source, as {@code BLOCK.Entry} keys; without a context, every
-     * entry it may name so (N-INS-2).
+     * entry it may name so.
      */
     public static List<String> withoutSource(CanonicalSecurityContext context) {
         return SecurityDecisionPromptValues.withoutSource(context);

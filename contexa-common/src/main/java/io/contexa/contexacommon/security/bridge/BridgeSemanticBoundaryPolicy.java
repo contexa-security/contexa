@@ -44,9 +44,9 @@ public final class BridgeSemanticBoundaryPolicy {
     public static final String DERIVED_FROM_AMR = "DERIVED_FROM_AMR";
     /** A Java class name standing in for a fact the host did not state; it is not a login fact. */
     public static final String CLASS_NAME_FALLBACK = "CLASS_NAME_FALLBACK";
-    /** A value read from a claim of the access token the authorization server signed (A1-1). */
+    /** A value read from a claim of the access token the authorization server signed. */
     public static final String SIGNED_TOKEN_CLAIM = "SIGNED_TOKEN_CLAIM";
-    /** A fact the agent registry holds for an agent an operator registered and approved (A1-13). */
+    /** A fact the agent registry holds for an agent an operator registered and approved. */
     public static final String AGENT_REGISTRY_RECORD = "AGENT_REGISTRY_RECORD";
     /** The attribute of a structural selection that says whether the application named the attribute the user came from. */
     public static final String SELECTION_NAMED = "bridgeStructuralSelectionNamed";

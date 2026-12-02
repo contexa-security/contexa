@@ -33,7 +33,7 @@ import org.thymeleaf.templatemode.TemplateMode;
 import org.unbescape.html.HtmlEscape;
 
 /**
- * Shows the seed texts of a console page in the language of the page (IAM-D31): a text of the page that is a seed text
+ * Shows the seed texts of a console page in the language of the page: a text of the page that is a seed text
  * in any language is written in the page's language. Only the console's own templates ({@value #CONSOLE_TEMPLATES}...)
  * and only text the page shows: the value of a field, a text area, a script or a style stays as it is, so what a form
  * sends back is what is stored.

@@ -96,6 +96,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockingDetails;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Where Contexa owns the sign-in (FULL), a sign-in with a password is decided by Contexa's own provider over Contexa's own
@@ -145,11 +146,12 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
 
     /**
      * Where the application keeps its sign-in (SANDBOX) Contexa's provider is held, out of reach of the application's sign-in
-     * (R-17): a flow of the application's users keeps the chain's manager, as before, and the application's own sign-in
+     * a flow of the application's users keeps the chain's manager, as before, and the application's own sign-in
      * answers as it did. The code service names its recipients by the realm of the request: a request of the chain of
      * Contexa's administrators from Contexa's own store, any other from the application's (HOST_OWNED).
      */
     @Test
+    @DisplayName("Where the application keeps its sign-in, none of this applies")
     void whereTheApplicationKeepsItsSignInNothingOfThisApplies() throws Exception {
         try (Running app = Running.start(ApplicationKeepsItsSignIn.class)) {
             assertThat(app.context.getBean(PROVIDER)).isInstanceOf(HeldBean.class);
@@ -174,6 +176,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("applications")
+    @DisplayName("Contexa's sign-in answers the same whatever the application declares")
     void contexasSignInAnswersTheSameWhateverTheApplicationDeclares(String shape, Class<?> application) throws Exception {
         try (Running app = Running.start(application)) {
             Map<String, String> answers = app.observedSignIns();
@@ -189,6 +192,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("formApplications")
+    @DisplayName("A single-step form sign-in answers the same whatever the application declares")
     void aSingleFormSignInAnswersTheSameWhateverTheApplicationDeclares(String shape, Class<?> application) throws Exception {
         try (Running app = Running.start(application)) {
             Map<String, String> answers = new LinkedHashMap<>();
@@ -504,7 +508,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
 
     /**
      * Contexa's password provider in the running application: the bean itself, or the provider it holds where it is held
-     * beside the application's stores or providers (R-17). It is the spy either way.
+     * beside the application's stores or providers. It is the spy either way.
      */
     private static Object provider(ApplicationContext context) {
         Object bean = context.getBean(PROVIDER);
@@ -716,7 +720,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
     /**
      * What every case has: a chat model and an embedding model that never leave the machine, a mail sender that keeps
      * the mail, a page to land on, and a spy on Contexa's provider that counts its calls and calls it as it is. Where the
-     * provider is held (R-17: beside stores or providers of the application's, or in SANDBOX), the spy is made of the
+     * provider is held (beside stores or providers of the application's, or in SANDBOX), the spy is made of the
      * provider it holds, and a holder of the spy takes the holder's place: Contexa's code unwraps it and calls the spy.
      */
     abstract static class ModelsAndMail {

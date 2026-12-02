@@ -47,7 +47,7 @@ public class SecurityZeroTrustProperties {
 
     private EnforcementMode mode = EnforcementMode.ENFORCE;
 
-    /** Whether the configured mode was OBSERVE, which is read as DISABLED (console design 11.2). */
+    /** Whether the configured mode was OBSERVE, which is read as DISABLED. */
     @Getter(AccessLevel.NONE)
     @Setter(AccessLevel.NONE)
     private boolean observeReadAsDisabled;
@@ -62,26 +62,26 @@ public class SecurityZeroTrustProperties {
 
     /**
      * How long an ALLOW answers the asynchronous requests of the same session, address and browser without a new
-     * analysis (Q-28). A change of any of the three is analysed at once, and a synchronous {@code @Protectable} call
+     * analysis. A change of any of the three is analysed at once, and a synchronous {@code @Protectable} call
      * every time. Production belongs between 10 and 20 minutes; a test lowers it to watch decisions follow each other.
      */
     private Duration allowValidity = ZeroTrustAction.ALLOW.getDefaultTtl();
 
     /**
-     * K-1: how long a CHALLENGE restricts the user unless the step-up, an administrator or a stricter decision ends it
+     * How long a CHALLENGE restricts the user unless the step-up, an administrator or a stricter decision ends it
      * first. Production keeps 30 minutes; a test lowers it with allow-validity to run decisions faster. A time that is
      * not positive reads as the default.
      */
     private Duration challengeValidity = ZeroTrustAction.CHALLENGE.getDefaultTtl();
 
     /**
-     * K-1: how long an ESCALATE stays stored before it ends. Production keeps 5 minutes; a time that is not positive
+     * How long an ESCALATE stays stored before it ends. Production keeps 5 minutes; a time that is not positive
      * reads as the default.
      */
     private Duration escalateValidity = ZeroTrustAction.ESCALATE.getDefaultTtl();
 
     /**
-     * K-1: how long a CHALLENGE no model decided (the analysis failed, Q-5) stays in force before the next decision.
+     * How long a CHALLENGE no model decided (the analysis failed) stays in force before the next decision.
      * Production keeps 60 seconds; a time that is not positive reads as the default.
      */
     private Duration technicalChallengeValidity = ZeroTrustActionRepository.TECHNICAL_CHALLENGE_TTL;
@@ -102,8 +102,8 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * The mode Contexa runs. OBSERVE analysed nothing and kept no decision data, like DISABLED (console design 1.6), so
-     * it is accepted for the configurations that name it and read as DISABLED (design 11.2); the console offers off,
+     * The mode Contexa runs. OBSERVE analysed nothing and kept no decision data, like DISABLED, so
+     * it is accepted for the configurations that name it and read as DISABLED; the console offers off,
      * SHADOW and ENFORCE only.
      */
     public void setMode(EnforcementMode mode) {
@@ -143,13 +143,13 @@ public class SecurityZeroTrustProperties {
     @NestedConfigurationProperty
     private AgentSettings agent = new AgentSettings();
 
-    /** docs/agent A5-8: the revocation and risk signals Contexa receives. */
+    /** The revocation and risk signals Contexa receives. */
     private RiskSignals riskSignals = new RiskSignals();
 
-    /** docs/agent B4: the OpenID AuthZEN evaluation API other enforcement points ask Contexa's decision through. */
+    /** The OpenID AuthZEN evaluation API other enforcement points ask Contexa's decision through. */
     private Authzen authzen = new Authzen();
 
-    /** The data of the Zero Trust console (console design 7). */
+    /** The data of the Zero Trust console. */
     private Console console = new Console();
 
     @NestedConfigurationProperty
@@ -176,11 +176,11 @@ public class SecurityZeroTrustProperties {
     @NestedConfigurationProperty
     private BaselineSettings baseline = new BaselineSettings();
 
-    /** The minimum-action rules of the security decision (plan 7, dictionary 6, W4-4). */
+    /** The minimum-action rules of the security decision. */
     @NestedConfigurationProperty
     private MinimumActionSettings minimumAction = new MinimumActionSettings();
 
-    /** QF-42: the bounds of the stores of the standalone mode, which keep decisions and learning in memory. */
+    /** The bounds of the stores of the standalone mode, which keep decisions and learning in memory. */
     @NestedConfigurationProperty
     private StandaloneSettings standalone = new StandaloneSettings();
 
@@ -208,7 +208,7 @@ public class SecurityZeroTrustProperties {
         public static final int DEFAULT_MAX_UNTIMED_SESSIONS_PER_USER = 64;
 
         /**
-         * QF-57: an id is tracked until it is certainly dead: an OAuth2 token's until the token expires, an HTTP
+         * An id is tracked until it is certainly dead: an OAuth2 token's until the token expires, an HTTP
          * session's until its idle limit has passed since its last request. This is the most ids per user kept among
          * those nothing on the request bounds the life of (an identity the host asserts without an HTTP session or a
          * token, a session that never times out); past it the least recently seen are no longer tracked, so a forced
@@ -227,7 +227,7 @@ public class SecurityZeroTrustProperties {
     @Data
     public static class StandaloneSettings {
         /**
-         * QF-42: the most users the in-memory decision store keeps; past it the users whose decision was written the
+         * The most users the in-memory decision store keeps; past it the users whose decision was written the
          * longest ago go first, never one whose state restricts (BLOCK, a CHALLENGE or ESCALATE in force, a pending
          * BLOCK MFA, a decision audit marker) nor one decided within the decision's TTL. 0 or less derives it from the
          * maximum heap: a twentieth of it at 2 KiB a user, between 1,000 and 1,000,000 (52,428 users for a 2 GiB heap).
@@ -235,7 +235,7 @@ public class SecurityZeroTrustProperties {
         private int maxDecisionUsers = 0;
 
         /**
-         * QF-42: the bytes the requests held for verification and promotion learning may take together in the
+         * The bytes the requests held for verification and promotion learning may take together in the
          * in-memory context store, counted at two bytes a character of their records; past it the requests held the
          * longest ago are released, whoever holds them, so their later verification or promotion is not learned (no
          * decision changes). 0 or less derives it from the maximum heap: a tenth of it, between 16 MiB and 1 GiB
@@ -283,7 +283,7 @@ public class SecurityZeroTrustProperties {
     @Data
     public static class BaselineSettings {
         /**
-         * BR-C11 (DD-52): how long a stored baseline, personal or organization, is kept after its last learning; each
+         * How long a stored baseline, personal or organization, is kept after its last learning; each
          * learning keeps it for this long again. A baseline not learned for this long is removed whole.
          */
         private Duration retention = Duration.ofDays(30);
@@ -303,11 +303,11 @@ public class SecurityZeroTrustProperties {
             private double alpha = 0.1;
             /**
              * The weight of a request learned after the user passed the step-up its decision asked for, or after an
-             * administrator released its block, against an allowed request's 1 (W5-2).
+             * administrator released its block, against an allowed request's 1.
              */
             private double verifiedWeight = 0.5;
             /**
-             * D-43, SHADOW only: a request the memory of SHADOW holds a CHALLENGE for is learned as ENFORCE learns it
+             * SHADOW only: a request the memory of SHADOW holds a CHALLENGE for is learned as ENFORCE learns it
              * once its user passes the step-up (the baseline, and the work profile at {@code verifiedWeight}), with no
              * past record of it. SHADOW shows no step-up, so without this a user who is challenged is never learned and
              * keeps being challenged. A request a SHADOW BLOCK or ESCALATE holds is never learned. The request of an
@@ -316,19 +316,19 @@ public class SecurityZeroTrustProperties {
              */
             private boolean shadowChallengeAsVerified = false;
             /**
-             * docs/agent A3-4: how long a value learned without a verification stays in the stored baseline when it is
+             * How long a value learned without a verification stays in the stored baseline when it is
              * not seen again; the default is the usual comparison's fallback window.
              */
             private Duration unverifiedExpiry = Duration.ofDays(30);
             /**
-             * docs/agent A3-4: the half-life by which a learned value's frequency counts less with its age when the
+             * The half-life by which a learned value's frequency counts less with its age when the
              * values of a dimension compete for its places; the default is the usual comparison's half-life.
              */
             private Duration halfLife = Duration.ofDays(14);
         }
 
         /**
-         * When a personal baseline is established (W5-10 D4): enough learned requests, learned on enough company
+         * When a personal baseline is established: enough learned requests, learned on enough company
          * dates, and its recent learnings no longer bringing values it had not seen.
          */
         @Data
@@ -338,14 +338,14 @@ public class SecurityZeroTrustProperties {
             private int convergenceWindow = 10;
             private double maxNewValueRatio = 0.2;
             /**
-             * QF-21: how many different members an organization baseline's learned requests must come from, on at least
+             * How many different members an organization baseline's learned requests must come from, on at least
              * {@code minDays} company dates, before it is established.
              */
             private int minOrganizationMembers = 3;
         }
 
         /**
-         * The learning promotion (W5-1, plan L1): an allowed request on a resource of at least the minimum class
+         * The learning promotion: an allowed request on a resource of at least the minimum class
          * whose time, day, network or device differs from the usual behaviour with nothing to explain it is held
          * back, and learned once the same value is held on the given number of different days, or once the user
          * passes a verification on a request with that value.
@@ -357,7 +357,7 @@ public class SecurityZeroTrustProperties {
             private int minObservations = 2;
             private int minDistinctDays = 2;
             private boolean verifiedPromotes = true;
-            /** docs/agent A3-7: the agent rule: an agent's first values held back at any resource class. */
+            /** The agent rule: an agent's first values held back at any resource class. */
             @NestedConfigurationProperty
             private AgentPromotionSettings agent = new AgentPromotionSettings();
 
@@ -369,7 +369,7 @@ public class SecurityZeroTrustProperties {
         }
 
         /**
-         * docs/agent A3-7: whether an agent's request holds back its first target, action, size, rate, network and
+         * Whether an agent's request holds back its first target, action, size, rate, network and
          * device at any resource class until they are seen on enough days or verified.
          */
         @Data
@@ -417,28 +417,28 @@ public class SecurityZeroTrustProperties {
         private Duration registryWriteInterval = Duration.ofMinutes(1);
 
         /**
-         * docs/agent OC-1: the longest a delegation recorded through Contexa's delegation API may last; a longer one is
+         * The longest a delegation recorded through Contexa's delegation API may last; a longer one is
          * refused. A delegation is given again when its work goes on.
          */
         private Duration delegationMaxValidity = Duration.ofDays(30);
 
         /**
-         * docs/agent OC-3: how long an access token of an agent registered through Contexa's agent registration lives,
+         * How long an access token of an agent registered through Contexa's agent registration lives,
          * unless the registration names another lifetime.
          */
         private Duration clientTokenLifetime = Duration.ofMinutes(30);
 
         /**
-         * docs/agent A5-2: how long a request of an agent waits for the accountable person's confirmation before it is
+         * How long a request of an agent waits for the accountable person's confirmation before it is
          * refused, and how long an approval may then be used by the request it is bound to.
          */
         private Duration confirmationTimeout = Duration.ofMinutes(15);
 
-        /** docs/agent A5-2: how often the confirmations whose time ran out are refused and recorded. */
+        /** How often the confirmations whose time ran out are refused and recorded. */
         private Duration confirmationSweepInterval = Duration.ofMinutes(1);
 
         /**
-         * docs/agent A5-2: the absolute address the confirmation link in a notice starts with (for example
+         * The absolute address the confirmation link in a notice starts with (for example
          * {@code https://app.example.com}), for a request Contexa stopped and an agent's own ask alike. Empty leaves the
          * link the application's path only: the address of the agent's request is the agent's to choose, and the link
          * goes to a person, so a mail needs this set to open.
@@ -446,25 +446,25 @@ public class SecurityZeroTrustProperties {
         private String confirmationLinkBaseUrl;
 
         /**
-         * docs/agent A5-9: the largest request body a confirmation is bound to; a larger request that needs a
+         * The largest request body a confirmation is bound to; a larger request that needs a
          * confirmation is refused.
          */
         private int confirmationMaxBodyBytes = 1024 * 1024;
 
-        /** docs/agent A5-4: how a decision narrows an agent's later requests. */
+        /** How a decision narrows an agent's later requests. */
         private ScopeNarrowing scopeNarrowing = new ScopeNarrowing();
 
-        /** docs/agent A5-7: the call limits of agents and delegations, and what passing them does. */
+        /** The call limits of agents and delegations, and what passing them does. */
         private CallLimit callLimit = new CallLimit();
 
-        /** docs/agent A5-7: the alarm on an agent whose requests are refused unusually often. */
+        /** The alarm on an agent whose requests are refused unusually often. */
         private DenialAlarm denialAlarm = new DenialAlarm();
 
-        /** docs/agent F-1: how far an ALLOW in force answers an agent's later requests without a new decision. */
+        /** How far an ALLOW in force answers an agent's later requests without a new decision. */
         private AllowReuse allowReuse = new AllowReuse();
 
         /**
-         * docs/agent RL-12: what the engine does when one agent's requests come in numbers: the same question is
+         * What the engine does when one agent's requests come in numbers: the same question is
          * analysed once, the analyses one agent has running at once are limited, and a restriction stored while requests
          * wait answers them. Off by default. Its {@code wait} applies on or off, and to a person's synchronous request as
          * well: see {@link Flight#wait}.
@@ -490,11 +490,11 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * docs/agent A5-4: the default narrowing. After a CHALLENGE, ESCALATE or BLOCK on an agent's request, or an ALLOW
+     * The default narrowing. After a CHALLENGE, ESCALATE or BLOCK on an agent's request, or an ALLOW
      * whose risk reaches {@code riskThreshold}, the agent's later requests only read for {@code duration}.
      */
     /**
-     * docs/agent RL-12. Requests that the engine cannot take in within {@code queueCapacity} and {@code wait} are
+     * Requests that the engine cannot take in within {@code queueCapacity} and {@code wait} are
      * refused with HTTP 429; no request is let through for lack of a verdict, except the few reads of a resource the host
      * declared non-sensitive that {@code passBudget} allows while the first one is being decided.
      * <p>
@@ -515,10 +515,10 @@ public class SecurityZeroTrustProperties {
         private int queueCapacity = 20;
         /**
          * The longest a request waits for a place, or for the verdict it follows. It covers one whole analysis: the
-         * first layer takes 4 to 10 seconds, and a case it passes to the second layer took 22 seconds on the showcase
-         * engine (the second layer's own limit is 30 seconds). A wait shorter than that refused requests whose
-         * verdict was a few seconds away (RL-12, I-25). It is also the longest any synchronous request, a person's
-         * too, holds the application's thread for its verdict, whether the flights are on or not (PR-54): past it the
+         * first layer takes 4 to 10 seconds, and a case it passes to the second layer took 22 seconds in a measured
+         * deployment (the second layer's own limit is 30 seconds). A wait shorter than that refused requests whose
+         * verdict was a few seconds away. It is also the longest any synchronous request, a person's
+         * too, holds the application's thread for its verdict, whether the flights are on or not: past it the
          * request is refused and the analysis goes on. A person's request from a changed session, address or browser
          * waits as long: past it a sensitive resource is refused and a general one goes on. An application on a model
          * slower than this raises it.
@@ -538,7 +538,7 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * docs/agent A5-7 (AG-11e): the calls an agent may make in a minute, for one delegation (one person's work) and for
+     * The calls an agent may make in a minute, for one delegation (one person's work) and for
      * the agent across everyone it acts for. Past a limit the request is slowed down ({@code THROTTLE}: 429 with
      * Retry-After) or the agent is stopped ({@code STOP}: as a BLOCK stops it).
      */
@@ -556,7 +556,7 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * docs/agent A5-7: an agent whose requests in {@code window} were refused at {@code rate} or more, over at least
+     * An agent whose requests in {@code window} were refused at {@code rate} or more, over at least
      * {@code minRequests}, raises an alarm (audited, the accountable person told) once per window.
      */
     @Data
@@ -568,7 +568,7 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * docs/agent F-1: an ALLOW in force answers an agent's later requests only for the same operation, for at most
+     * An ALLOW in force answers an agent's later requests only for the same operation, for at most
      * {@code maxDistinctResources} resources and {@code maxRequests} requests; then the next one is decided again.
      */
     @Data
@@ -583,7 +583,7 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * docs/agent A5-8: the push endpoint {@code /contexa/api/risk-signals} for Security Event Tokens (OpenID SSF, CAEP,
+     * The push endpoint {@code /contexa/api/risk-signals} for Security Event Tokens (OpenID SSF, CAEP,
      * RISC). Off by default; on, it takes the tokens of the configured transmitters addressed to {@code audience}.
      */
     @Data
@@ -601,15 +601,15 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * docs/agent B4: the OpenID AuthZEN Authorization API 1.0 evaluation endpoints ({@code {basePath}/access/v1/
+     * The OpenID AuthZEN Authorization API 1.0 evaluation endpoints ({@code {basePath}/access/v1/
      * evaluation}, {@code /evaluations}) and their metadata ({@code /.well-known/authzen-configuration}). Off by
      * default; on, an authenticated caller holding {@code requiredAuthority} (the enforcement point) asks Contexa's
      * decision about a request it received.
      */
     /**
-     * The data the Zero Trust console reads (console design 7, 11.3): how long the decision rows and the hourly tables
+     * The data the Zero Trust console reads: how long the decision rows and the hourly tables
      * are kept, how often the hourly tables are brought up to date, and how many decisions are sampled each day for a
-     * person's review (the stopped ones, and the allowed ones by risk and at random, quality plan 3.6).
+     * person's review (the stopped ones, and the allowed ones by risk and at random).
      */
     @Data
     public static class Console {
@@ -624,23 +624,23 @@ public class SecurityZeroTrustProperties {
         /** How many stopped decisions of a day are sampled for a person's review. */
         private int reviewDailySample = 20;
         /**
-         * Quality plan 3.6: how many allowed decisions of a day are sampled for review by risk: those with a sign that
+         * How many allowed decisions of a day are sampled for review by risk: those with a sign that
          * they may be misses, and those of a user blocked afterwards. 0 samples none.
          */
         private int reviewRiskSample = 10;
         /**
-         * Quality plan 3.6: how many allowed decisions of a day without a sign are sampled for review at random, to fill
+         * How many allowed decisions of a day without a sign are sampled for review at random, to fill
          * the number of the ordinary cases. 0 samples none.
          */
         private int reviewAllowedSample = 5;
-        /** Quality plan 3.6: the days looked back from a block for the allowed decisions of the blocked user. */
+        /** The days looked back from a block for the allowed decisions of the blocked user. */
         private int reviewBlockedLookbackDays = 7;
         /**
          * When the retention pass runs (a Spring cron expression in the server's zone); the operations screen says
          * when it runs next.
          */
         private String retentionCron = "0 17 3 * * *";
-        /** Console design 6.6: the price of a million prompt tokens, for the estimated cost; null shows no cost. */
+        /** The price of a million prompt tokens, for the estimated cost; null shows no cost. */
         private Double promptTokenPricePerMillion;
         /** The price of a million cached prompt tokens; null prices them as prompt tokens. */
         private Double cachedPromptTokenPricePerMillion;
@@ -648,12 +648,12 @@ public class SecurityZeroTrustProperties {
         private Double outputTokenPricePerMillion;
         /** The currency the prices are in, as it is shown. */
         private String priceCurrency = "USD";
-        /** Console design 6.5 and decision 11.5: the recommended criteria for moving from SHADOW to ENFORCE. */
+        /** The recommended criteria for moving from SHADOW to ENFORCE. */
         private Adoption adoption = new Adoption();
     }
 
     /**
-     * The recommended criteria the adoption screen weighs (console design 6.5). They are recommendations an operator
+     * The recommended criteria the adoption screen weighs. They are recommendations an operator
      * may change, not a guarantee of the product.
      */
     @Data
@@ -691,7 +691,7 @@ public class SecurityZeroTrustProperties {
         private int maxEvaluations = 20;
     }
 
-    /** A business objective's contract (A2-1, A2-2). */
+    /** A business objective's contract. */
     @Data
     public static class ObjectiveContract {
         /** The operations the objective needs, as the {@code @Protectable} actions name them (READ, EXPORT, ...). */
@@ -749,8 +749,8 @@ public class SecurityZeroTrustProperties {
     }
 
     /**
-     * P3: the switch and the floor (Q-87: a review; a verification of the user does not supply a missing record). The
-     * floor is CHALLENGE or ESCALATE; any other value stops the start-up (N-CONF-1).
+     * P3: the switch and the floor (a review; a verification of the user does not supply a missing record). The
+     * floor is CHALLENGE or ESCALATE; any other value stops the start-up.
      */
     @Data
     public static class PolicySatisfactionRule {

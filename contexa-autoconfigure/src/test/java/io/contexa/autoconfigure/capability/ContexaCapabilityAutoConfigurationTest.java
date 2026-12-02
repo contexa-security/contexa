@@ -245,7 +245,7 @@ class ContexaCapabilityAutoConfigurationTest {
                                 assertThat(String.join("\n", result.recommendations()))
                                         .contains("ChatModel and a VectorStore")
                                         .contains("contexaJdbcTemplate")
-                                        // PR-20: an application told to set contexa.autonomous.enabled=false no longer started
+                                        // An application told to set contexa.autonomous.enabled=false would not start
                                         .contains("contexa.security.zerotrust.mode=DISABLED")
                                         .doesNotContain("contexa.autonomous.enabled=false");
                             });
@@ -356,7 +356,7 @@ class ContexaCapabilityAutoConfigurationTest {
     }
 
     /**
-     * P23: the settings of an installation may still name a capability an upgrade removed (pqa-engine, retired with
+     * The settings of an installation may still name a capability an upgrade removed (pqa-engine); the start goes
      * the official verification); the start goes on with a warning, and the capabilities it names, in any spelling
      * the binding read before, still decide.
      */
@@ -386,7 +386,7 @@ class ContexaCapabilityAutoConfigurationTest {
                 });
     }
 
-    /** P23: the keys of contexa.capability.required are bound as names; the metadata still offers every capability. */
+    /** The keys of contexa.capability.required are bound as names; the metadata still offers every capability. */
     @Test
     @DisplayName("the metadata offers every capability as a key of the requirements")
     void theMetadataOffersEveryCapabilityAsARequirementKey() throws Exception {

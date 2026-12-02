@@ -18,8 +18,8 @@ package io.contexa.contexacommon.security.bridge.subject;
 import org.springframework.lang.Nullable;
 
 /**
- * What a legacy application may tell Contexa about its users outside a request (section 6 of
- * docs/agent/bridge-v2-연동표준-초안.md). The call is optional: an administrator can delete a user in Contexa's console too.
+ * What a legacy application may tell Contexa about its users outside a request.
+ * The call is optional: an administrator can delete a user in Contexa's console too.
  * No call throws; each answers a {@link ContexaBridgeResult}.
  */
 public final class ContexaUsers {

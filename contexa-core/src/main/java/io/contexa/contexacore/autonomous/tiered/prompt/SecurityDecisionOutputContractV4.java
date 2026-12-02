@@ -27,8 +27,8 @@ import java.util.Optional;
  * the reason codes it cites with a fact ID. A code names a fact the model weighed or a judgment the model made on the
  * lines it cites (a record that covers the work is the model's judgment of the record's line, not the core's); no code
  * belongs to a decision rule. The output contract v5 and the response check read its reason codes, and the response
- * check still reads an answer of this contract with the explanations it weighed (plan 6-2: the v4 schema and output
- * block went with the bundles that asked for them).
+ * check still reads an answer of this contract with the explanations it weighed (the v4 schema and output block went
+ * with the bundles that asked for them).
  */
 public final class SecurityDecisionOutputContractV4 {
 
@@ -57,14 +57,14 @@ public final class SecurityDecisionOutputContractV4 {
     }
 
     /**
-     * The meaning of each code, from the product prompt document (plan 6-1): the sentences of the prompt are the
+     * The meaning of each code, from the product prompt document: the sentences of the prompt are the
      * document's, the identifiers, groups and cited lines the engine's.
      */
     private static final Map<String, String> MEANINGS = SecurityDecisionPromptDocument.reasonMeanings(
             SecurityDecisionPromptDocument.product());
 
     public static final List<ReasonCode> REASON_CODES = List.of(
-            // v21.15 (RL-2): the delegation and the company policy are records too; a model that finds the work covered by
+            // v21.15: the delegation and the company policy are records too; a model that finds the work covered by
             // either cites the line that says so under this code.
             code(Group.BUSINESS_RECORDS, "RECORD_COVERS_WORK",
                     List.of("DECISION_FACTS.Approval", "DECISION_FACTS.Ticket", "DECISION_FACTS.RecordProvenance",
@@ -132,13 +132,13 @@ public final class SecurityDecisionOutputContractV4 {
                     List.of("DECISION_FACTS.RecentPermissionChanges")),
             code(Group.DATA_AND_SCOPE, "TEMPORARY_ELEVATION",
                     List.of("DECISION_FACTS.TemporaryElevation")),
-            // v21.18 (CQ-1): the host states where a value of the call first appeared; what that means is the model's.
+            // v21.18: the host states where a value of the call first appeared; what that means is the model's.
             code(Group.DATA_AND_SCOPE, "VALUE_FROM_UNTRUSTED_OUTPUT",
                     List.of("DECISION_FACTS.ArgumentOrigin")),
-            // v21.9 (A2-9): what the agent did so far in its session is part of its delegated run and its session.
+            // v21.9: what the agent did so far in its session is part of its delegated run and its session.
             code(Group.DELEGATION, "DELEGATION_SCOPE_DRIFT",
                     List.of("DECISION_FACTS.Delegation", "SESSION.DelegationActivity")),
-            // v21.15 (RL-2): what the delegation's objective calls for is read from its words and the amounts the lines
+            // v21.15: what the delegation's objective calls for is read from its words and the amounts the lines
             // state; that reading is the model's judgment, apart from the core's own comparison above.
             code(Group.DELEGATION, "DELEGATION_OBJECTIVE_EXCEEDED",
                     List.of("DECISION_FACTS.Delegation", "SESSION.DelegationActivity")),
@@ -155,7 +155,7 @@ public final class SecurityDecisionOutputContractV4 {
                     List.of("SESSION.FailedLogins")),
             code(Group.SESSION, "MFA_FAILURES",
                     List.of("SESSION.MfaFailures")),
-            // v21.5 (finding 12): the counted fact states the same target's earlier allowed records too, as the
+            // v21.5: the counted fact states the same target's earlier allowed records too, as the
             // dictionary's use of that entry says.
             code(Group.PAST_RECORDS, "PAST_RECORD_SAME_TARGET",
                     List.of("PAST_RECORDS.PastRecordCounts", "PAST_RECORDS.PastRecord{i}")),
@@ -173,7 +173,7 @@ public final class SecurityDecisionOutputContractV4 {
                     List.of("DECISION_FACTS.DataConflicts")),
             code(Group.CONFLICTS, "THREAT_MATCH",
                     List.of("DECISION_FACTS.ThreatMatch")),
-            // N1 (K36, release 2026.11.18): the anomaly signal the server itself confirmed has a code of its own, so a
+            // Release 2026.11.18: the anomaly signal the server itself confirmed has a code of its own, so a
             // response that rests on it cites the line that states it.
             code(Group.CONFLICTS, "VERIFIED_SIGNAL",
                     List.of("DECISION_FACTS.VerifiedSignal")),
@@ -186,11 +186,11 @@ public final class SecurityDecisionOutputContractV4 {
     private static final List<String> CODES = REASON_CODES.stream().map(ReasonCode::code).toList();
 
     static {
-        // The start fails when the document names other codes than the engine (plan 6-1).
+        // The start fails when the document names other codes than the engine.
         SecurityDecisionPromptDocument.verifyReasonCodes(SecurityDecisionPromptDocument.product(), CODES);
-        // N1: an earlier product release names the engine's codes without the ones added after it, in the same order.
+        // An earlier product release names the engine's codes without the ones added after it, in the same order.
         SecurityDecisionPromptDocument.verifyReasonCodesOfReleases(CODES);
-        // Plan 3.9: the prompt injection guard of every Contexa version is checked here, not by an evaluation record.
+        // The prompt injection guard of every Contexa version is checked here, not by an evaluation record.
         SecurityDecisionPromptDocument.verifyInjectionGuardOfReleases();
     }
 
@@ -222,13 +222,13 @@ public final class SecurityDecisionOutputContractV4 {
         return CITED_LINES;
     }
 
-    /** N2: the entries a code may cite besides its own in a version that includes the decision rules. */
+    /** The entries a code may cite besides its own in a version that includes the decision rules. */
     private static final Map<String, List<String>> DECISION_RULES_CITED_FACTS =
             Map.of("TENANT_CONFLICT", List.of("DECISION_FACTS.TenantMatch"));
     private static final Map<String, List<String>> CITED_LINES_WITH_DECISION_RULES = citedLinesWithDecisionRules();
 
     /**
-     * N2: the line names each code may cite in a version that includes the decision rules: their required BLOCK
+     * The line names each code may cite in a version that includes the decision rules: their required BLOCK
      * boundary also reads TenantMatch, so a tenant conflict cites it beside DataConflicts. A version without the
      * decision rules draws {@link #citedLines()}, the lines its measured prompt names.
      */
@@ -236,7 +236,7 @@ public final class SecurityDecisionOutputContractV4 {
         return decisionRules ? CITED_LINES_WITH_DECISION_RULES : CITED_LINES;
     }
 
-    /** N2: whether the entry is a line the code may cite only in a version that includes the decision rules. */
+    /** Whether the entry is a line the code may cite only in a version that includes the decision rules. */
     public static boolean citedUnderDecisionRules(String code, String entry) {
         return DECISION_RULES_CITED_FACTS.getOrDefault(code, List.of()).contains(entry);
     }

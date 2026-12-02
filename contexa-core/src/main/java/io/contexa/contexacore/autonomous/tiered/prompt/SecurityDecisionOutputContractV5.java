@@ -20,13 +20,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * The output contract v5 (K30, 2026-11-16): the short answer of the v1.0 bundle. An answer in the contract v4 ran to
+ * The output contract v5: the short answer of the v1.0 bundle. An answer in the contract v4 ran to
  * 600-1,000 tokens, most of them the five explanations with their lists of fact ids for and against, so a decision
  * spent most of its time writing them. The v5 answer keeps what the decision and its record use: the action, the risk
  * score, the one explanation judged most likely, one to three reason codes each citing one fact, and one short
  * sentence. The reason codes, their meanings and their citations are those of v4, so the response check reads them the
  * same way; the confidence and the MITRE ids are not asked for. The sentences that ask for the answer are the output
- * parts of the product prompt document (plan 6-1); this class holds the answer's form.
+ * parts of the product prompt document; this class holds the answer's form.
  */
 public final class SecurityDecisionOutputContractV5 {
 
@@ -50,7 +50,7 @@ public final class SecurityDecisionOutputContractV5 {
 
     /**
      * The schema as text for a provider without structured output; the output parts of the prompt document state the
-     * fields and the code meanings (plan 6-1).
+     * fields and the code meanings.
      */
     public static String textSchema() {
         return TEXT_SCHEMA;

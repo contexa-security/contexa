@@ -19,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Refuses the agents' requests not confirmed in time and records it (docs/agent A5-2), also when nobody looks at the
+ * Refuses the agents' requests not confirmed in time and records it, also when nobody looks at the
  * confirmation again: every {@code contexa.security.zerotrust.agent.confirmation-sweep-interval} (one minute).
  */
 @Slf4j

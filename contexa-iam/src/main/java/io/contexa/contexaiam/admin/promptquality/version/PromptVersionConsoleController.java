@@ -72,8 +72,8 @@ import java.util.Objects;
 import java.util.OptionalInt;
 
 /**
- * The prompt version screens (plan 3.10): the list, a version, a new version and the advanced screen, and the JSON they
- * read and send. The trials moved to measure and compare (quality plan 3.8): their addresses lead there, their JSON
+ * The prompt version screens: the list, a version, a new version and the advanced screen, and the JSON they
+ * read and send. The trials moved to measure and compare: their addresses lead there, their JSON
  * stays here. Every screen and call is an administrator's; every change is a POST, which the console's CSRF protection
  * covers.
  */
@@ -83,13 +83,13 @@ public class PromptVersionConsoleController {
 
     static final String BASE = "/contexa/admin/prompt-quality/versions";
     static final String API = "/contexa/admin/api/prompt-quality/versions";
-    /** The addresses of the release screens the version screens replaced (plan 3.9). */
+    /** The addresses of the release screens the version screens replaced. */
     static final String RELEASES = "/contexa/admin/prompt-quality/releases";
     /** The menu entry of the screens (data-menu.sql). */
     static final String ACTIVE_PAGE = "prompt-quality-versions";
     /**
      * The messages the screens read: their own, the names of the decision actions, and the causes of the wrong cases
-     * the new version is written beside (quality plan 3.5) with the words of their reasons.
+     * the new version is written beside with the words of their reasons.
      */
     static final String[] MESSAGE_PREFIXES = {"pv.", "zt.console.ui.action.", "zt.console.ui.unit.", "pqa.causes.",
             "zt.console.reasonCode."};
@@ -128,7 +128,7 @@ public class PromptVersionConsoleController {
         return page("new", model, locale, authentication);
     }
 
-    /** Quality plan 3.8: the trials moved to measure and compare; their start opens there, for the version asked. */
+    /** The trials moved to measure and compare; their start opens there, for the version asked. */
     @GetMapping(BASE + "/trials")
     public String trialsPage(@RequestParam(required = false) String scope, @RequestParam(required = false) String prompt,
                              @RequestParam(required = false) Integer candidate, Authentication authentication) {
@@ -136,7 +136,7 @@ public class PromptVersionConsoleController {
         return "redirect:" + PromptQualityScreens.MEASURE + query(scope, prompt, candidate);
     }
 
-    /** Quality plan 3.8: a trial's result opens in measure and compare. */
+    /** A trial's result opens in measure and compare. */
     @GetMapping(BASE + "/trials/{id:\\d+}")
     public String trialPage(@PathVariable long id, @RequestParam(required = false) String scope,
                             @RequestParam(required = false) String prompt, Authentication authentication) {
@@ -149,7 +149,7 @@ public class PromptVersionConsoleController {
         return page("advanced", model, locale, authentication);
     }
 
-    // ----- the addresses of the release screens (plan 6-6, 3) -----
+    // ----- the addresses of the release screens -----
 
     /** The bundle list of the release screens: the versions. */
     @GetMapping({RELEASES, RELEASES + "/"})
@@ -226,7 +226,7 @@ public class PromptVersionConsoleController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    /** Plan 3.6: the version as a document, its changes ({@code diff}, importable) or the whole of it ({@code full}). */
+    /** The version as a document, its changes ({@code diff}, importable) or the whole of it ({@code full}). */
     @GetMapping(API + "/{number:\\d+}/export")
     public ResponseEntity<byte[]> export(@PathVariable int number, @RequestParam(required = false) String scope,
                                          @RequestParam(required = false) String prompt,
@@ -261,7 +261,7 @@ public class PromptVersionConsoleController {
 
     /**
      * What the confirmation of a move shows: of using the version for decisions, or with {@code target=CANARY} of a
-     * canary of it, which the quality gate looks at the same way (plan 3.4).
+     * canary of it, which the quality gate looks at the same way.
      */
     @ResponseBody
     @GetMapping(API + "/{number:\\d+}/use-check")
@@ -356,7 +356,7 @@ public class PromptVersionConsoleController {
     }
 
     /**
-     * Using a version for decisions: why, and plan 3.4: why an operator overrides the quality gate that blocks it (left
+     * Using a version for decisions: why, and why an operator overrides the quality gate that blocks it (left
      * out for no override; a blank one is refused).
      */
     public record UseBody(String reason, String overrideReason) {
@@ -526,7 +526,7 @@ public class PromptVersionConsoleController {
         return ResponseEntity.unprocessableEntity().body(new Refused("TRIAL_" + refused.refusal().name(), List.of()));
     }
 
-    /** A document that cannot be saved: 422 with every problem (plan 3.5). */
+    /** A document that cannot be saved: 422 with every problem. */
     @ExceptionHandler(PromptVersionDocumentException.class)
     public ResponseEntity<Refused> problems(PromptVersionDocumentException refused) {
         return ResponseEntity.unprocessableEntity().body(new Refused("PROBLEMS", refused.problems().stream()

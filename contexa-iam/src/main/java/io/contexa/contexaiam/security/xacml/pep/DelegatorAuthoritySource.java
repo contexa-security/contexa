@@ -20,7 +20,7 @@ import org.springframework.security.core.Authentication;
 import java.util.Optional;
 
 /**
- * The authority of the person a delegated agent acts for (A1-8, AG-11c), as the application knows that person. Contexa
+ * The authority of the person a delegated agent acts for, as the application knows that person. Contexa
  * reads it from the {@code UserDetailsService}; declare a bean to read it from elsewhere, such as a directory.
  */
 @FunctionalInterface

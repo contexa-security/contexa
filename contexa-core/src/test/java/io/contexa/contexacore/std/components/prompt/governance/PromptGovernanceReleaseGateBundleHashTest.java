@@ -34,8 +34,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
- * W6-8 (PV-5, PV-6): a bundle of this build is released only on an evaluation made with that bundle's
- * hash (PV-5, PV-6); an evaluation of another bundle hash under the same version name does not open the gate.
+ * A bundle of this build is released only on an evaluation made with that bundle's
+ * hash; an evaluation of another bundle hash under the same version name does not open the gate.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -43,7 +43,7 @@ class PromptGovernanceReleaseGateBundleHashTest {
 
     private static final String SCOPE = PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE;
     private static final String KEY = "cortex.security-decision";
-    /** Plan 6-2: the gate reads the manifest of the one bundle the build ships (the earlier manifests went, D7). */
+    /** The gate reads the manifest of the one bundle the build ships (the earlier manifests went). */
     private static final String VERSION = "2026.11.16-v1.0";
     private static final String CONTRACT = "CORTEX_PROMPT_CONTRACT_V3";
 

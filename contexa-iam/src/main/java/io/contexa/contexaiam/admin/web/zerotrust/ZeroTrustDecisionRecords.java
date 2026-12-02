@@ -54,7 +54,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The decision records of the console (console design 6.4): the list, read by time with a cursor and filtered by the
+ * The decision records of the console: the list, read by time with a cursor and filtered by the
  * address; one decision with its reasons, its explanations, its comparison with the usual, the facts the model did not
  * know and what came of it; the review queue and an administrator's evaluation (console decision 11.3).
  */
@@ -64,8 +64,8 @@ public class ZeroTrustDecisionRecords {
     /** The filters the list takes; each names a column of the decision row. */
     /**
      * The filters the list takes; each names a column of the decision row. The address alone sets the ones the
-     * screens link with (design 6.1, 6.2): the baseline, the weekday and the four-hour band of the decision's hour,
-     * and the users challenged at least so often in the period. K94: the one user a link names, matched exactly (the
+     * screens link with: the baseline, the weekday and the four-hour band of the decision's hour,
+     * and the users challenged at least so often in the period; the one user a link names is matched exactly (the
      * search also matches a path that holds the name).
      */
     public record Filter(String action, String source, String hypothesis, String actor, String resourceClass,
@@ -90,12 +90,12 @@ public class ZeroTrustDecisionRecords {
     /** The action filter of the stopped decisions: a challenge, an escalation or a block. */
     static final String STOPPED = "STOPPED";
     /**
-     * The action filter of the failures the operations screen counts (console design 6.6): the requests no decision
+     * The action filter of the failures the operations screen counts: the requests no decision
      * answered for a technical failure and the decisions set without the model.
      */
     static final String FAILED = "FAILED";
     /**
-     * A request no decision answered (console design 5), as the hourly table counts it: a try that timed out or was
+     * A request no decision answered, as the hourly table counts it: a try that timed out or was
      * rejected, of a request that got no decision of its own.
      */
     private static final String NO_DECISION_ROWS = "o.attempt_kind IN ('TIMEOUT', 'REJECTED')"
@@ -105,7 +105,7 @@ public class ZeroTrustDecisionRecords {
     private static final String DECISION_ROWS =
             "o.attempt_kind = 'FIRST' AND o.final_action IN ('ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK')";
     /**
-     * K81, console design 6.1 and 6.4: the outcome filter of the decisions no administrator has reviewed, no release,
+     * The outcome filter of the decisions no administrator has reviewed, no release,
      * no kept block and no evaluation; a user's request to be unblocked is no review. The overview's unreviewed blocks
      * count the same decisions.
      */
@@ -127,8 +127,8 @@ public class ZeroTrustDecisionRecords {
     private static final Set<String> ACTORS = Set.of("HUMAN", "AGENT", "SERVICE");
     private static final Set<String> MODES = Set.of("SHADOW", "ENFORCE");
     /**
-     * The outcome filter: no outcome yet, no administrator's review (K81), or one outcome kind, the code request of a
-     * challenge among them (K84).
+     * The outcome filter: no outcome yet, no administrator's review, or one outcome kind, the code request of a
+     * challenge among them.
      */
     static final Set<String> OUTCOMES = Set.of("NONE", UNREVIEWED, "CHALLENGE_CODE_REQUESTED",
             "CHALLENGE_PASSED", "CHALLENGE_FAILED", "CHALLENGE_EXPIRED", "UNBLOCK_REQUESTED", "ADMIN_RELEASED",
@@ -138,7 +138,7 @@ public class ZeroTrustDecisionRecords {
     private static final int AUDIT_RECORDS_OF_A_REQUEST = 20;
     /**
      * The sentence the second analysis adds when it ends an ESCALATE ({@code Layer2ExpertStrategy}): the engine's words
-     * in a row stored before K25 kept them apart.
+     * in a row stored before the two sentences were kept apart.
      */
     private static final Pattern TERMINALIZED = Pattern.compile(
             "[^\\n]*, so final autonomous action was terminalized to [A-Z_]+ by tiered strategy policy\\.$");
@@ -155,7 +155,7 @@ public class ZeroTrustDecisionRecords {
     private final MessageSource messages;
     private final ObjectMapper objectMapper;
     private final Clock clock;
-    /** Whether the decisions in force and the baselines are kept in this node's memory (console design 6.0). */
+    /** Whether the decisions in force and the baselines are kept in this node's memory. */
     private volatile boolean standalone;
 
     public ZeroTrustDecisionRecords(Supplier<JdbcOperations> jdbc, ZeroTrustDecisionOutcomes outcomes,
@@ -190,7 +190,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * Console plan 5-2 ③: the slowest decisions of the period under the filter, the longest analysis first, as many as
+     * The slowest decisions of the period under the filter, the longest analysis first, as many as
      * {@link #SLOWEST} (the AI monitor showed its ten slowest requests). One page: the order has no cursor.
      */
     public DecisionPage slowest(ZeroTrustConsoleRange range, String tenant, Filter filter) {
@@ -208,7 +208,7 @@ public class ZeroTrustDecisionRecords {
             return List.of();
         }
         Filter given = filter != null ? filter : new Filter(null, null, null, null, null, null, null, null);
-        // K87: the period starts at the hour it starts in, as the screens' hourly numbers count it, so a number opens
+        // The period starts at the hour it starts in, as the screens' hourly numbers count it, so a number opens
         // the decisions it counted.
         List<Object> args = new ArrayList<>(List.of(range.fromHour(), range.toTimestamp()));
         StringBuilder where = new StringBuilder(" WHERE o.created_at >= ? AND o.created_at < ? AND o.test_run_id IS NULL");
@@ -240,7 +240,7 @@ public class ZeroTrustDecisionRecords {
         } else {
             equal(where, args, "o.baseline_status", baseline);
         }
-        // Design 6.2: a cell of the weekday and four-hour band map, read on the decision's hour as the map is.
+        // A cell of the weekday and four-hour band map, read on the decision's hour as the map is.
         if (given.weekday() != null && given.weekday() >= 1 && given.weekday() <= 7) {
             where.append(" AND CAST(EXTRACT(ISODOW FROM o.created_at) AS INTEGER) = ?");
             args.add(given.weekday());
@@ -250,7 +250,7 @@ public class ZeroTrustDecisionRecords {
             args.add(given.band());
         }
         if (given.challengedAtLeast() != null && given.challengedAtLeast() > 0) {
-            // Design 6.2: the users of the burden bar, challenged at least so often in the period
+            // The users of the burden bar, challenged at least so often in the period
             where.append(" AND o.user_id IN (SELECT c.user_id FROM ctxa_ai_security_decision_observation c"
                     + " WHERE c.created_at >= ? AND c.created_at < ? AND c.attempt_kind = 'FIRST'"
                     + " AND c.final_action = 'CHALLENGE' AND c.test_run_id IS NULL"
@@ -389,7 +389,7 @@ public class ZeroTrustDecisionRecords {
                  ORDER BY occurred_at
                 """, (rs, n) -> new OutcomeView(rs.getString(1), instant(rs, 2), rs.getString(3), rs.getString(4),
                 rs.getString(5)), observationId);
-        // K24: a request judged again has a decision, an audit record and a sealed package per judgement; each
+        // A request judged again has a decision, an audit record and a sealed package per judgement; each
         // decision opens its own, by its event.
         Long auditId = auditOf(operations, requestId, text(row.get("event_id")));
         String packageId = packageOf(operations, observationId, text(row.get("idempotency_key")));
@@ -430,14 +430,14 @@ public class ZeroTrustDecisionRecords {
                 standalone, stage, modelCalls, number(row.get("prompt_tokens")), number(row.get("output_tokens")),
                 modelCalls == null ? null : modelCalls > ("LAYER2".equals(stage) ? 2 : 1),
                 number(summary.get("baselineLearned")), integer(summary.get("baselineDays")),
-                // Design 6.4 (5): a passed step-up and a release learn the request into the baseline
+                // A passed step-up and a release learn the request into the baseline
                 outcomeViews.stream().anyMatch(outcome -> "CHALLENGE_PASSED".equals(outcome.kind())
                         || "ADMIN_RELEASED".equals(outcome.kind())),
                 bundle == null ? null : PromptVersionNames.number(bundle).stream().boxed().findFirst().orElse(null));
     }
 
     /**
-     * K24: the audit record of the decision's own event. The audit records of a request share its correlation; the
+     * The audit record of the decision's own event. The audit records of a request share its correlation; the
      * event each was written for is in its details.
      */
     private Long auditOf(JdbcOperations operations, String requestId, String eventId) {
@@ -458,7 +458,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * K24: the sealed package of the decision's own processing, by the processing identity the package and the decision
+     * The sealed package of the decision's own processing, by the processing identity the package and the decision
      * row both keep (the row's column for a final decision, else its metadata).
      */
     private String packageOf(JdbcOperations operations, String observationId, String identity) {
@@ -479,7 +479,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * K25: the model's own sentence and the engine's. A row stored before K25 kept one sentence for both: a decision
+     * The model's own sentence and the engine's. A row stored before the two were kept apart held one sentence for
      * made without the model holds the engine's, and the sentence the second analysis adds when it ends an ESCALATE is
      * the engine's.
      */
@@ -516,7 +516,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * Console design 6.4: the conclusion in a fixed form made of the action, the group of the main reason and what
+     * The conclusion in a fixed form made of the action, the group of the main reason and what
      * came of it; the model's own sentence is shown apart as its words.
      */
     String conclusion(String action, String mainReason, String outcome, Locale locale) {
@@ -564,7 +564,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * A page of the review queue (design 6.4: pages of the list's rows), the latest sample day first, read on from a
+     * A page of the review queue (pages of the list's rows), the latest sample day first, read on from a
      * cursor; only the entries waiting for one reason when it is given (the daily sample, a broken rule, a block SHADOW
      * would have made).
      */
@@ -682,7 +682,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * Quality plan 3.6: the sealed package of a decision, found as its detail finds it (by the decision's processing
+     * The sealed package of a decision, found as its detail finds it (by the decision's processing
      * identity); null when the decision has no package or does not exist.
      */
     public String sealedPackageOf(String observationId) {
@@ -696,7 +696,7 @@ public class ZeroTrustDecisionRecords {
     }
 
     /**
-     * Quality plan 3.6: an administrator found that the request a decision allowed was a breach. The outcome is kept on
+     * An administrator found that the request a decision allowed was a breach. The outcome is kept on
      * the request's latest successful first decision, which must have allowed; the decision is a miss seen in
      * operation. A decision that has the outcome already keeps the one it has.
      *

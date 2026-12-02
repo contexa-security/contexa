@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * R-9: the OpenAI and Anthropic chat models Contexa calls are instances of its own. Contexa sets in a model's default
+ * The OpenAI and Anthropic chat models Contexa calls are instances of its own. Contexa sets in a model's default
  * options what the model it runs takes (no sampling value for a model that refuses one, the token limit field of OpenAI's
  * reasoning models, no thinking field the provider refused, Anthropic's system prompt cache), and Spring AI merges the
  * defaults into every request the model sends. Setting them in the application's chat model bean changed the

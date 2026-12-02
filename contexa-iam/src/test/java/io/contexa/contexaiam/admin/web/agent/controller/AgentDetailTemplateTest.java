@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.agent.AgentRegistrationRequest;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentRegistry;
 import io.contexa.contexaiam.admin.web.agent.dto.AgentView;
 import io.contexa.contexaiam.admin.web.agent.service.AgentProvisioning;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -41,7 +42,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent A3-8: the agent screen draws its learning section from the real template and messages: the state, the
+ * The agent screen draws its learning section from the real template and messages: the state, the
  * delegation and reason fields and the three actions, or why there is nothing to control. The shared page fragments
  * (head, header, menu, footer) are drawn as stand-ins, since they need the signed-in administrator.
  */
@@ -52,6 +53,7 @@ class AgentDetailTemplateTest {
     private List<AgentDelegationViews.DelegationView> delegations = List.of();
 
     @Test
+    @DisplayName("The learning section offers the actions with the agent and the state")
     void theLearningSectionOffersTheActionsWithTheAgentAndTheState() {
         String html = render(Locale.KOREAN, true, true);
 
@@ -66,8 +68,9 @@ class AgentDetailTemplateTest {
                 ">Release quarantine<", ">Remove<", ">In use<").doesNotContain("??");
     }
 
-    /** docs/agent OC-1: the delegations section lists each delegation and offers a revocation for one in force. */
+    /** The delegations section lists each delegation and offers a revocation for one in force. */
     @Test
+    @DisplayName("The delegations section lists the delegations and revokes one in force")
     void theDelegationsSectionListsTheDelegationsAndRevokesOneInForce() {
         Instant now = Instant.parse("2026-10-23T05:00:00Z");
         AgentDelegation valid = new AgentDelegation("dlg-1", null, "carol", "agent-7", null, "REPORTING",
@@ -87,14 +90,15 @@ class AgentDetailTemplateTest {
         assertThat(html).contains(">위임<", ">carol<", "Weekly HX-310 report", ">유효<", ">철회됨<",
                 "action=\"/contexa/admin/agents/delegations/revoke\"", "name=\"delegationId\" value=\"dlg-1\"")
                 .doesNotContain("value=\"dlg-2\"").doesNotContain("??");
-        // RL-6: the quantity limits of a delegation, per request and in the session; none reads as a dash.
+        // The quantity limits of a delegation, per request and in the session; none reads as a dash.
         assertThat(html).contains(">수량 한도(요청당 / 세션 합계)<", ">40 / 1200<", ">- / -<".replace("- / -", "-"));
         delegations = List.of();
         assertThat(render(Locale.KOREAN, true, false)).contains("아직 이 에이전트에게 일을 맡긴 사람이 없습니다.");
     }
 
-    /** docs/agent OC-3: the registration form, the page that shows the secrets once and the agent's management. */
+    /** The registration form, the page that shows the secrets once and the agent's management. */
     @Test
+    @DisplayName("The registration pages and the management section render")
     void theRegistrationPagesAndTheManagementSectionRender() {
         String form = renderPage("contexa/admin/agent-register", Map.of("provisioningAvailable", true));
         assertThat(form).contains("action=\"/contexa/admin/agents/register\"", "name=\"agentId\"", "name=\"sponsorId\"",
@@ -116,6 +120,7 @@ class AgentDetailTemplateTest {
     }
 
     @Test
+    @DisplayName("Without the autonomous security plane the section says why and offers no action")
     void withoutTheAutonomousSecurityPlaneTheSectionSaysWhyAndOffersNoAction() {
         String html = render(Locale.KOREAN, false, false);
 
@@ -152,7 +157,7 @@ class AgentDetailTemplateTest {
         ClassLoaderTemplateResolver templates = resolver("templates/", 2);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
-        // K95: the JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
+        // The JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
         // (UTF-8), or a later test of the JVM gets this one's ISO-8859-1 text.
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);

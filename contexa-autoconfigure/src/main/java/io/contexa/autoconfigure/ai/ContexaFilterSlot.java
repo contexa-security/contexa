@@ -40,7 +40,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Contexa's one place among the application's servlet filters (R-10 of docs/agent/운영모드-정상화-구현계획.md). The filters
+ * Contexa's one place among the application's servlet filters. The filters
  * of Contexa's that act on what the Spring Security filter chain established run here as one virtual chain, in the order
  * of their registrations ({@link ContexaSlotFilterRegistration}): no filter of the application's runs between two of them,
  * so the order the application gives its own filters changes nothing in what Contexa does.

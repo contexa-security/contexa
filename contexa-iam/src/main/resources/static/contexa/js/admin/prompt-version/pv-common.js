@@ -1,5 +1,5 @@
 /*
- * Prompt version screens (plan 3.10): what the five screens share, on top of the Zero Trust console's components
+ * Prompt version screens: what the five screens share, on top of the Zero Trust console's components
  * (window.ZT). The prompt and the scope travel in the address, so a link keeps them; every change is a POST with the
  * console's CSRF header; a code the server sends is shown in the reader's words, never as it is.
  */
@@ -12,7 +12,7 @@
     const root = document.getElementById('zt-console');
     const API = root ? root.dataset.apiBase : '/contexa/admin/api/prompt-quality/versions';
     const PAGES = root ? root.dataset.pagesBase : '/contexa/admin/prompt-quality/versions';
-    /** Measure and compare (quality plan 3.8), where the trials moved: a version is measured and compared there. */
+    /** Measure and compare, where the trials moved: a version is measured and compared there. */
     const MEASURE = root && root.dataset.measureBase ? root.dataset.measureBase
         : '/contexa/admin/prompt-quality/measure';
     const KEPT = ['prompt', 'scope'];
@@ -245,7 +245,7 @@
     }
 
     /**
-     * Quality plan 3.8: the menu bar of the prompt quality assurance group stands where the version screens' tabs
+     * The menu bar of the prompt quality assurance group stands where the version screens' tabs
      * stood. The server keeps the scope on its links; the menu of the versions keeps the prompt too, so it opens the
      * versions of the prompt the screen shows. The bar's counts are the server's, the same on every screen of the group.
      */
@@ -257,7 +257,7 @@
     }
 
     /**
-     * Plan 1.0: the rows of a list 20 a page, with the previous and next buttons of the decision records below the
+     * The rows of a list 20 a page, with the previous and next buttons of the decision records below the
      * table; the foot shows only when there is more than one page.
      */
     function paged(rows, drawRow, size) {
@@ -415,7 +415,7 @@
     }
 
     /**
-     * K173: the confirmation stands over the window, not over the page card. The card's backdrop filter makes it the
+     * The confirmation stands over the window, not over the page card. The card's backdrop filter makes it the
      * box a fixed element is placed in, so a confirmation inside the card sits on the card, out of view on a long page.
      * It is moved once to the end of the body, in a box of the console's own page styles, the card left as it is.
      */
@@ -429,7 +429,7 @@
         return overlay;
     }
 
-    // ----- the quality gate of "use for decisions" and of a canary (quality plan 3.4) -----
+    // ----- the quality gate of "use for decisions" and of a canary -----
 
     /** The release gate's blocker of a blocking quality gate, which the gate part of the confirmation shows itself. */
     const QUALITY_GATE_BLOCKED = 'QUALITY_GATE_BLOCKED';
@@ -531,7 +531,7 @@
             more: list.length > GATE_CASES ? t('pv.gate.ev.more', ZT.count(list.length - GATE_CASES)) : null};
     }
 
-    /** The numbers behind a row, in the reader's words (plan 3.4: every row with its result and its numbers). */
+    /** The numbers behind a row, in the reader's words (every row with its result and its numbers). */
     function gateEvidence(row, status, state, check) {
         const quality = check.quality;
         if (status === 'NOT_EVALUATED') {
@@ -593,7 +593,7 @@
                     + (unmeasured ? ' · ' + t('pv.gate.ev.unmeasured', ZT.count(unmeasured)) : '');
             }
             case 'MUST_CATCH_NOT_WEAKENED': {
-                // Quality P35: the cases newly answered outside their allowed actions block; those the version in use
+                // The cases newly answered outside their allowed actions block; those the version in use
                 // answers so too only warn.
                 const graded = figure(row, 'gradedCases') || 0;
                 if (!graded) {
@@ -622,7 +622,7 @@
                     .filter(Boolean).join(' · ');
             }
             case 'FRICTION_INCREASE_WITHIN_LIMIT': {
-                // Quality P8: the rise of the friction against its limit, whatever the significance.
+                // The rise of the friction against its limit, whatever the significance.
                 if (!figure(row, 'pairedCases')) {
                     return t('pv.gate.ev.noAllowCases');
                 }
@@ -715,7 +715,7 @@
     }
 
     /**
-     * Quality plan 3.4 and the approved mockup: what the confirmation shows of the quality gate. When the verdict
+     * What the confirmation shows of the quality gate. When the verdict
      * blocks, the blocking rows alone stay open and the warnings fold into "N warnings", whether the gate blocks or,
      * in the warning mode, applies the verdict as a warning; otherwise the rows that warn stay open. The rows the gate
      * could not look at and the rows that passed fold into a line each. The newly missed cases are not listed
@@ -857,8 +857,8 @@
     // ----- "use for decisions", shared by the list, a version and a trial -----
 
     /**
-     * The confirmation of using a version (plan 3.4), with the release gate's answer and, for the security decision,
-     * its quality gate (quality plan 3.4), then the move; a blocked gate is overridden with the reason given.
+     * The confirmation of using a version, with the release gate's answer and, for the security decision,
+     * its quality gate, then the move; a blocked gate is overridden with the reason given.
      */
     async function useVersion(number, decision, after) {
         let check;

@@ -18,7 +18,7 @@ package io.contexa.contexacore.autonomous.agent;
 import java.time.Instant;
 
 /**
- * An agent as Contexa knows it (A1-6, AG-11f, Microsoft Entra Agent ID sponsors, NIST IR 8596): who it is, the person
+ * An agent as Contexa knows it (Microsoft Entra Agent ID sponsors, NIST IR 8596): who it is, the person
  * accountable for it, its status, and when it was first and last seen.
  *
  * @param tenantId        the tenant the agent belongs to, or {@code null} in a single-tenant deployment

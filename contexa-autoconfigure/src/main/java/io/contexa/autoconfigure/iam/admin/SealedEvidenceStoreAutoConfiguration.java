@@ -35,7 +35,7 @@ public class SealedEvidenceStoreAutoConfiguration {
     @ConditionalOnMissingBean(SealedEvidencePackageIntegrity.class)
     public SealedEvidencePackageIntegrity pqaSealedEvidencePackageIntegrity(
             ObjectProvider<EvidenceSigner> evidenceSigner) {
-        // docs/agent A5-6: a schema 3 package is signed and its signature checked.
+        // A schema 3 package is signed and its signature checked.
         return new SealedEvidencePackageIntegrity(evidenceSigner.getIfAvailable());
     }
 
@@ -51,9 +51,9 @@ public class SealedEvidenceStoreAutoConfiguration {
         Duration keptAtLeast = retention.getCleanPeriod().compareTo(retention.getPeriod()) < 0
                 ? retention.getCleanPeriod() : retention.getPeriod();
         integrity.ifAvailable(found -> {
-            // docs/agent A5-6: a schema 3 package is linked after the package stored before it.
+            // A schema 3 package is linked after the package stored before it.
             repository.setIntegrity(found);
-            // Q-21: the integrity reads what is kept around a package from the store it seals into.
+            // The integrity reads what is kept around a package from the store it seals into.
             found.setChain(repository, keptAtLeast, Clock.systemUTC());
         });
         return repository;

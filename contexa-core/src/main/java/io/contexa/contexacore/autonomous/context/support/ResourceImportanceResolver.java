@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The one reading of a resource's importance (RL-14): what the host declared on the protected method together with
+ * The one reading of a resource's importance: what the host declared on the protected method together with
  * the sensitivity words the resource or the request carries. The reading only goes up. A resource declared sensitive
  * stays sensitive whatever a request states; one declared non-sensitive is raised to sensitive by a request that states
  * a sensitive or critical word; one that declares nothing is sensitive when such a word says so and otherwise stays
@@ -81,7 +81,7 @@ public final class ResourceImportanceResolver {
 
     /**
      * Whether the host declared the resource non-sensitive and nothing in the request raises it. Only such a resource
-     * may be a candidate for a request that passes before the first verdict is in (RL-12).
+     * may be a candidate for a request that passes before the first verdict is in.
      */
     public static boolean explicitlyNonSensitive(@Nullable Map<String, ?> payload) {
         return of(payload) == ResourceImportance.NON_SENSITIVE;

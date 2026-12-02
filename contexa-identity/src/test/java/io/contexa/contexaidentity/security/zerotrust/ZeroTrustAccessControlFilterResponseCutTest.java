@@ -45,7 +45,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * The access filter's part in cutting a response (docs/showcase/응답차단-수정계획.md RT-5, R-1): the response start is
+ * The access filter's part in cutting a response: the response start is
  * read before the decision in force, a cut leaves the block signal in place for the user's other responses in flight,
  * and a failure that is not a cut is not taken for one.
  */
@@ -104,7 +104,7 @@ class ZeroTrustAccessControlFilterResponseCutTest {
     }
 
     @Test
-    @DisplayName("PR-63: a response started under an ALLOW can be cut, and its start is read before the decision too")
+    @DisplayName("A response started under an ALLOW can be cut, and its start is read before the decision too")
     void aResponseStartedUnderAnAllowCanBeCut() throws Exception {
         allowInForce();
         AtomicReference<BlockableResponseWrapper> wrapped = new AtomicReference<>();

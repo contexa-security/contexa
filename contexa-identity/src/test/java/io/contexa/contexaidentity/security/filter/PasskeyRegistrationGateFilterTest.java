@@ -51,7 +51,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-13 (PR-60): a session under a CHALLENGE, or one that never verified, does not begin a passkey. */
+/** A session under a CHALLENGE, or one that never verified, does not begin a passkey. */
 class PasskeyRegistrationGateFilterTest {
 
     private static final String OPTIONS = "/webauthn/register/options";

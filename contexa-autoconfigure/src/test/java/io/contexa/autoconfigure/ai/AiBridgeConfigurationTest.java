@@ -67,9 +67,9 @@ class AiBridgeConfigurationTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** bridge v2 B6: the stamps of a request come from the Spring Security user only; no other channel is registered. */
+    /** The stamps of a request come from the Spring Security user only; no other channel is registered. */
     @Test
-    @DisplayName("bridge v2: 인증·인가 도장 해석기는 Spring Security 것 하나씩만 등록된다")
+    @DisplayName("Only the Spring Security authentication and authorization stamp resolvers are registered, one each")
     void shouldRegisterBridgeBeansWhenEnabled() {
         contextRunner.run(context -> {
             assertThat(context).hasSingleBean(BridgeProperties.class);
@@ -82,9 +82,9 @@ class AiBridgeConfigurationTest {
         });
     }
 
-    /** A1-1: the access token's delegation is read first; A1-13: an approved agent's own account is asked last. */
+    /** The access token's delegation is read first; an approved agent's own account is asked last. */
     @Test
-    @DisplayName("위임 해석기는 토큰 위임이 먼저, 승인된 에이전트 계정이 마지막이고 그 밖의 통로는 없다")
+    @DisplayName("The delegation resolvers read the token delegation first and an approved agent's account last, with no other channel")
     void shouldRegisterTheTokenDelegationResolverFirstAndTheAgentAccountLast() {
         contextRunner.run(context -> {
             List<DelegationStampResolver> resolvers =
@@ -98,12 +98,12 @@ class AiBridgeConfigurationTest {
     }
 
     /**
-     * bridge v2 B6 (plan 3.5): an installation that still sets the old channels is told at start, once, which keys are no
+     * An installation that still sets the old channels is told at start, once, which keys are no
      * longer read and what replaces them; the values it set are never written.
      */
     @Test
     @ExtendWith(OutputCaptureExtension.class)
-    @DisplayName("없어진 옛 bridge 설정 키를 쓰면 기동 때 키 이름과 바꿀 방법을 error로 한 번 알리고, 값은 쓰지 않는다")
+    @DisplayName("A removed bridge setting key is reported once at start at error level, with its name and its replacement, never its value")
     void aRemovedSettingIsReportedOnceByItsNameAtStart(CapturedOutput output) {
         contextRunner.withPropertyValues(
                         "contexa.bridge.authentication.session.attribute=LEGACY_LOGIN_VO_VALUE",
@@ -130,7 +130,7 @@ class AiBridgeConfigurationTest {
 
     @Test
     @ExtendWith(OutputCaptureExtension.class)
-    @DisplayName("남는 bridge 설정(security-context 키, 토큰 위임, 네트워크)만 쓰면 옛 설정 안내를 하지 않는다")
+    @DisplayName("The bridge settings still read (security-context keys, token delegation, network) give no removed-setting notice")
     void theSettingsStillReadAreNotReported(CapturedOutput output) {
         contextRunner.withPropertyValues(
                         "contexa.bridge.authentication.security-context.mfa-keys[0]=mfa",
@@ -144,7 +144,7 @@ class AiBridgeConfigurationTest {
     }
 
     @Test
-    @DisplayName("환경 변수로 준 옛 설정도 같은 키 이름으로 찾는다")
+    @DisplayName("A removed setting given as an environment variable is found under the same key name")
     void aRemovedSettingGivenAsAnEnvironmentVariableIsFound() {
         StandardEnvironment environment = new StandardEnvironment();
         environment.getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
@@ -157,6 +157,7 @@ class AiBridgeConfigurationTest {
     }
 
     @Test
+    @DisplayName("The bridge filter is registered and the bridge stays disabled when contexa.bridge.enabled is false")
     void shouldRegisterBridgeFilterButKeepDisabledPropertyWhenDisabledPropertyIsSet() {
         contextRunner.withPropertyValues("contexa.bridge.enabled=false")
                 .run(context -> {
@@ -166,6 +167,7 @@ class AiBridgeConfigurationTest {
     }
 
     @Test
+    @DisplayName("The bridge resolution configurer is registered when the application provides its own PlatformConfig")
     void shouldRegisterBridgeResolutionConfigurerWhenUserProvidesPlatformConfig() {
         new ApplicationContextRunner()
                 .withUserConfiguration(AiSecurityConfiguration.class, ContexaAdminFlowBeans.class)
@@ -178,6 +180,7 @@ class AiBridgeConfigurationTest {
     }
 
     @Test
+    @DisplayName("The bridge filter resolves with the BridgeRuntimeSupport the application provides")
     void shouldUseProvidedBridgeRuntimeSupportForFilterResolution() {
         CountingBridgeRuntimeSupport runtimeSupport = new CountingBridgeRuntimeSupport();
 
@@ -195,6 +198,7 @@ class AiBridgeConfigurationTest {
     }
 
     @Test
+    @DisplayName("The bridge network trusted proxies reach the request context collector")
     void shouldApplyBridgeNetworkTrustedProxyConfigToRequestContextCollector() {
         contextRunner.withPropertyValues("contexa.bridge.network.trusted-proxies[0]=10.0.0.0/24")
                 .run(context -> {

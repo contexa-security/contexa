@@ -19,6 +19,7 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
 import io.contexa.contexacore.autonomous.context.enricher.RecordedDelegationContextProvider;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -27,10 +28,11 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A3-1: whose learning a request belongs to. */
+/** Whose learning a request belongs to. */
 class LearningSubjectTest {
 
     @Test
+    @DisplayName("A persons request keeps the persons key")
     void aPersonsRequestKeepsThePersonsKey() {
         LearningSubject person = LearningSubject.of(event("alice", Map.of("tenantId", "t-1",
                 "executionSubjectKind", "HUMAN_USER")));
@@ -44,6 +46,7 @@ class LearningSubjectTest {
     }
 
     @Test
+    @DisplayName("An agents request has a key of its own")
     void anAgentsRequestHasAKeyOfItsOwn() {
         LearningSubject delegated = LearningSubject.of(event("alice", Map.of("executionSubjectKind", "DELEGATED_AGENT",
                 "agentId", "report-agent", "delegationId", "DLG-1")));
@@ -58,6 +61,7 @@ class LearningSubjectTest {
     }
 
     @Test
+    @DisplayName("A person named as an agents key learns apart from the agent")
     void aPersonNamedAsAnAgentsKeyLearnsApartFromTheAgent() {
         LearningSubject agent = LearningSubject.of(event("alice", Map.of("executionSubjectKind", "DELEGATED_AGENT",
                 "agentId", "report-agent", "tenantId", "t-1")));
@@ -70,12 +74,14 @@ class LearningSubjectTest {
     }
 
     @Test
+    @DisplayName("The agent of a person named as a key learns apart from another persons agent")
     void theAgentOfAPersonNamedAsAKeyLearnsApartFromAnotherPersonsAgent() {
         assertThat(LearningSubject.agentKey("alice::agent::x", "bot"))
                 .isNotEqualTo(LearningSubject.agentKey("alice", "x::agent::bot"));
     }
 
     @Test
+    @DisplayName("The delegation of record names the delegation when the request does not")
     void theDelegationOfRecordNamesTheDelegationWhenTheRequestDoesNot() {
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put(RecordedDelegationContextProvider.RECORD_ID_ATTRIBUTE, "DLG-9");

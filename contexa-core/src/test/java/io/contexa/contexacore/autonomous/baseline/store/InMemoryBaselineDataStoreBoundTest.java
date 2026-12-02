@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.baseline.store;
 
 import io.contexa.contexacommon.security.baseline.BaselineVector;
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -24,7 +25,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (F1): past its 100,000 baselines the in-memory store lets the baseline saved the longest ago go first, as Redis
+ * Past its 100,000 baselines the in-memory store lets the baseline saved the longest ago go first, as Redis
  * {@code volatile-ttl} evicts the key whose TTL ends first; a baseline saved again is among the newest.
  */
 class InMemoryBaselineDataStoreBoundTest {
@@ -36,6 +37,7 @@ class InMemoryBaselineDataStoreBoundTest {
     private final BaselineVector baseline = BaselineVector.builder().userId("bounded").avgTrustScore(0.5).build();
 
     @Test
+    @DisplayName("Past the bound the baseline saved the longest ago goes first")
     void pastTheBoundTheBaselineSavedTheLongestAgoGoesFirst() {
         // The bound on the number is what is held here; the limit in bytes follows the heap of the test.
         store.setUserBaselineBudgetBytes(Long.MAX_VALUE);

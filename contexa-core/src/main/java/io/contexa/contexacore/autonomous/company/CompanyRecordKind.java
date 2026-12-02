@@ -20,7 +20,7 @@ import org.springframework.lang.Nullable;
 import java.util.Locale;
 
 /**
- * The kinds of company record Contexa keeps (docs/agent OC-2). The six kinds a request is judged with carry the names
+ * The kinds of company record Contexa keeps. The six kinds a request is judged with carry the names
  * of {@code FrictionProfile.RECORD_*}; the company states which of them it integrates, so a kind it does not integrate
  * stays "not looked up" rather than "none found".
  */

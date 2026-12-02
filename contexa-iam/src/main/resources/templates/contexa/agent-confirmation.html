@@ -16,7 +16,7 @@
                th:text="#{agent.confirmation.subtitle(*{agentId})}">The agent waits for your answer</p>
         </div>
 
-        <!-- AC-3: the result once decided -->
+        <!-- The result once decided -->
         <section th:if="${!pending}" id="confirmationResult" class="mb-6 p-4 rounded-lg"
                  th:style="*{status.name() == 'APPROVED' or status.name() == 'USED'} ? 'background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.35);' : 'background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.35);'">
             <h2 class="text-lg font-semibold mb-2" th:text="#{'agent.confirmation.status.' + *{status.name().toLowerCase()}}">Approved</h2>
@@ -35,7 +35,7 @@
             </dl>
         </section>
 
-        <!-- AC-2: what the agent asks -->
+        <!-- What the agent asks -->
         <section class="mb-6" id="confirmationRequest">
             <h2 class="text-lg font-semibold mb-2" th:text="#{agent.confirmation.request.heading}">What the agent asks</h2>
             <dl class="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-1 text-sm">
@@ -97,7 +97,7 @@
             </div>
         </section>
 
-        <!-- AC-2 actions -->
+        <!-- The actions of a pending confirmation -->
         <section th:if="${pending}" id="confirmationActions" class="pt-4" style="border-top: 1px solid rgba(71, 85, 105, 0.4);">
             <p class="text-sm mb-3" style="color: #fbbf24;">
                 <span th:text="#{agent.confirmation.remaining}">Time left</span>:

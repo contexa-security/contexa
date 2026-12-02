@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.components.prompt.quality;
 import java.time.ZoneId;
 
 /**
- * What a case fixes of the environment it is replayed in (plan 3.2), so that one case is not a different input under
+ * What a case fixes of the environment it is replayed in, so that one case is not a different input under
  * another server setting: the time zone its times are drawn in and the version of the canonical context format its
  * input is written in.
  *

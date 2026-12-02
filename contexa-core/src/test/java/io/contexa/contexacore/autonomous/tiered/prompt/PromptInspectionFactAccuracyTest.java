@@ -7,6 +7,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -26,6 +27,7 @@ class PromptInspectionFactAccuracyTest {
             new PromptInspector(List.of(new FactAccuracyCheck()), InspectionGolden.JSON);
 
     @Test
+    @DisplayName("Every v20 render of the golden cases states the sealed request facts")
     void everyV20RenderOfTheGoldenCasesStatesTheSealedRequestFacts() {
         int matched = 0;
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
@@ -38,6 +40,7 @@ class PromptInspectionFactAccuracyTest {
     }
 
     @Test
+    @DisplayName("A subject of another user is pointed at with the sealed user ID")
     void aSubjectOfAnotherUserIsPointedAtWithTheSealedUserId() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Subject: "));
         String subject = lineStarting(render.userPrompt(), "Subject: ");
@@ -52,10 +55,11 @@ class PromptInspectionFactAccuracyTest {
     }
 
     @Test
+    @DisplayName("The time is compared with the sealed request time on the sealed clock")
     void theTimeIsComparedWithTheSealedRequestTimeOnTheSealedClock() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Time: "));
         CanonicalSecurityContext context = copy(render.used());
-        // The golden inputs predate the sealed request time (W2-5); a Monday 07:15 UTC request is given here.
+        // The golden inputs predate the sealed request time; a Monday 07:15 UTC request is given here.
         context.setRequestObservedAt(Instant.parse("2026-10-12T07:15:00Z"));
         String time = lineStarting(render.userPrompt(), "Time: ");
 
@@ -68,6 +72,7 @@ class PromptInspectionFactAccuracyTest {
     }
 
     @Test
+    @DisplayName("The size and the resource class are compared with the sealed resource")
     void theSizeAndTheResourceClassAreComparedWithTheSealedResource() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Time: "));
         CanonicalSecurityContext context = copy(render.used());
@@ -75,7 +80,7 @@ class PromptInspectionFactAccuracyTest {
                 ? context.getResource() : new CanonicalSecurityContext.Resource();
         resource.setRequestedItems(4831);
         resource.setResourceClass("CRITICAL");
-        // R1b-7: the line is compared whole, so the sealed resource holds what the kept line states beside its class.
+        // The line is compared whole, so the sealed resource holds what the kept line states beside its class.
         resource.setSensitivity("RESTRICTED");
         resource.setSensitiveResource(null);
         resource.setExportSensitive(null);
@@ -96,6 +101,7 @@ class PromptInspectionFactAccuracyTest {
     }
 
     @Test
+    @DisplayName("A size the sealed resource does not hold is pointed at")
     void aSizeTheSealedResourceDoesNotHoldIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Time: "));
         CanonicalSecurityContext context = copy(render.used());
@@ -111,6 +117,7 @@ class PromptInspectionFactAccuracyTest {
     }
 
     @Test
+    @DisplayName("A network address other than the sealed client IP is pointed at")
     void aNetworkAddressOtherThanTheSealedClientIpIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Network: "));
         String network = lineStarting(render.userPrompt(), "Network: ");
@@ -123,8 +130,9 @@ class PromptInspectionFactAccuracyTest {
         assertThat(finding.sourceRef()).isEqualTo("canonicalContext.session.clientIp");
     }
 
-    /** W3-5: the coverage line states the sealed coverage level; another level is pointed at. */
+    /** The coverage line states the sealed coverage level; another level is pointed at. */
     @Test
+    @DisplayName("A coverage level other than the sealed one is pointed at")
     void aCoverageLevelOtherThanTheSealedOneIsPointedAt() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Coverage: "));
         String level = "context coverage " + render.used().getCoverage().level();
@@ -143,11 +151,12 @@ class PromptInspectionFactAccuracyTest {
     }
 
     /**
-     * W3-5, R1b-7: a coverage line in the form before W3-5 (each level followed by the sentence that restates it, Q-73
-     * T2) states the same levels, but a package of this build's form draws the line without those sentences, so the
-     * whole line is pointed at. Packages drawn in the former form are of earlier bundles, which are not read (R1b-7).
+     * A coverage line in the earlier form (each level followed by the sentence that restates it) states the same
+     * levels, but a package of this build's form draws the line without those sentences, so the whole line is pointed
+     * at. Packages drawn in the former form are of earlier bundles, which are not read.
      */
     @Test
+    @DisplayName("A coverage line of the former form in a package of this form is pointed at whole")
     void aCoverageLineOfTheFormerFormInAPackageOfThisFormIsPointedAtWhole() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Coverage: "));
         CanonicalSecurityContext context = render.used();
@@ -166,6 +175,7 @@ class PromptInspectionFactAccuracyTest {
     }
 
     @Test
+    @DisplayName("A time without a sealed request time cannot be compared and says so")
     void aTimeWithoutASealedRequestTimeCannotBeComparedAndSaysSo() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "Time: "));
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER.deserialize(

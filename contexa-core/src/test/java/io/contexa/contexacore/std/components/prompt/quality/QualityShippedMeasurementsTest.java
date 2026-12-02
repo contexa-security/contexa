@@ -17,6 +17,7 @@ package io.contexa.contexacore.std.components.prompt.quality;
 
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.version.AssembledPrompt;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -30,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.4: the measurements Contexa shipped of its versions are read from their document and used only for the same
+ * The measurements Contexa shipped of its versions are read from their document and used only for the same
  * version content, case set version and server settings; without the resource there is none.
  */
 class QualityShippedMeasurementsTest {
@@ -54,6 +55,7 @@ class QualityShippedMeasurementsTest {
     }
 
     @Test
+    @DisplayName("A shipped measurement is read with its answers and its model setting")
     void aShippedMeasurementIsReadWithItsAnswersAndItsModelSetting() throws Exception {
         QualityShippedMeasurements.Shipped shipped = read(DOCUMENT).all().get(0);
 
@@ -71,6 +73,7 @@ class QualityShippedMeasurementsTest {
     }
 
     @Test
+    @DisplayName("It is used only for the same content case set version and settings")
     void itIsUsedOnlyForTheSameContentCaseSetVersionAndSettings() throws Exception {
         QualityShippedMeasurements shipped = read(DOCUMENT);
 
@@ -82,10 +85,11 @@ class QualityShippedMeasurementsTest {
     }
 
     /**
-     * Quality supplement P-1: the product ships the measurement of release v1.1.0 taken the product's way, on the
+     * The product ships the measurement of release v1.1.0 taken the product's way, on the
      * default case set this build ships, three runs of every case; it is of the content the build draws for v1.1.0.
      */
     @Test
+    @DisplayName("The product ships the measurement of its latest release on the default set")
     void theProductShipsTheMeasurementOfItsLatestReleaseOnTheDefaultSet() {
         AssembledPrompt release = SecurityDecisionPromptDocument.product();
         QualityCaseSet defaults = QualityCaseSetReader.contexaDefault();
@@ -115,6 +119,7 @@ class QualityShippedMeasurementsTest {
     }
 
     @Test
+    @DisplayName("Without the resource there is none and a document of another format is refused")
     void withoutTheResourceThereIsNoneAndADocumentOfAnotherFormatIsRefused() {
         assertThat(QualityShippedMeasurements.fromResource("prompt-quality/no-such-measurements.json").all())
                 .isEmpty();

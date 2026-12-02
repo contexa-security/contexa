@@ -20,7 +20,7 @@ import org.springframework.lang.Nullable;
 import java.util.Locale;
 
 /**
- * BR-C6 (QF-14): how an allowed past record came to be learned. The store path that writes the record states it under
+ * How an allowed past record came to be learned. The store path that writes the record states it under
  * the record's {@code learnedBy} metadata; a record stored before the key existed has none, and is never given one
  * afterwards by a guess.
  */

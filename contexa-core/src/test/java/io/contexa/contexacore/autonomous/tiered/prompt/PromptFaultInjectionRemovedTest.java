@@ -13,7 +13,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R4-C9: the renderer injects no fault. Even the fault metadata the retired verification bridge used to set (a fault
+ * The renderer injects no fault. Even the fault metadata the retired verification bridge used to set (a fault
  * scenario with its capability) leaves the rendered prompt and its metadata as they are without it.
  */
 class PromptFaultInjectionRemovedTest {

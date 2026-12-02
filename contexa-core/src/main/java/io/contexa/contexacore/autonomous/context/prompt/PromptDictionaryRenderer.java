@@ -39,14 +39,14 @@ import java.util.regex.Pattern;
  * the UNKNOWN block as well; nothing is made up. A numbered entry without items draws no line (its state entry says
  * why).</p>
  *
- * <p>The UNKNOWN line names each kind once (dictionary 1.4): not-integrated (nothing gives the fact, the default) and
+ * <p>The UNKNOWN line names each kind once: not-integrated (nothing gives the fact, the default) and
  * unavailable-now (its source could not give it for this request, with the reason). A fact block whose drawn entries
- * share one source grade names it once in its header (dictionary 1.1, 1.2).</p>
+ * share one source grade names it once in its header.</p>
  */
 public final class PromptDictionaryRenderer {
 
     private static final String UNKNOWN_ENTRY = "Unknown";
-    /** The line counting the items over a list's cap ({@code +3 more}), with the count (R1b-3: shared with the inspector). */
+    /** The line counting the items over a list's cap ({@code +3 more}), with the count (shared with the inspector). */
     public static final Pattern OVERFLOW = Pattern.compile("\\+(\\d+) more");
 
     private final List<PromptDictionaryEntry> entries;
@@ -55,7 +55,7 @@ public final class PromptDictionaryRenderer {
     private final PromptSlotRenderer lineRenderer = new PromptSlotRenderer();
     /** Whether the headers carry the titles the v21 bundle draws ({@link PromptBlock#v21Title()}). */
     private final boolean v21Titles;
-    /** The title each block is drawn with, from the prompt version (plan 6-1); a block it does not name keeps its own. */
+    /** The title each block is drawn with, from the prompt version; a block it does not name keeps its own. */
     private final Map<PromptBlock, String> titles;
 
     public PromptDictionaryRenderer(List<PromptDictionaryEntry> entries, PromptSlotPlanProvider plans) {
@@ -72,7 +72,7 @@ public final class PromptDictionaryRenderer {
         this.titles = Map.of();
     }
 
-    /** A renderer whose headers carry the titles of the prompt version (the product prompt document, plan 6-1). */
+    /** A renderer whose headers carry the titles of the prompt version (the product prompt document). */
     public PromptDictionaryRenderer(List<PromptDictionaryEntry> entries, PromptSlotPlanProvider plans,
                                     Map<PromptBlock, String> titles) {
         this.entries = List.copyOf(entries);
@@ -91,7 +91,7 @@ public final class PromptDictionaryRenderer {
     }
 
     /**
-     * Draws the values without the withheld entries (W3-7: entries a prompt over its budget takes out). A withheld
+     * Draws the values without the withheld entries (entries a prompt over its budget takes out). A withheld
      * entry is not drawn at all, not even with its missing notation, and is not named as unknown.
      */
     public PromptDictionaryRendering render(PromptEntryValues values, Set<PromptDictionaryEntry> withheld) {
@@ -99,7 +99,7 @@ public final class PromptDictionaryRenderer {
     }
 
     /**
-     * As {@link #render(PromptEntryValues, Set)}, with texts drawn after a block (plan 3.5: the blocks an organization
+     * As {@link #render(PromptEntryValues, Set)}, with texts drawn after a block (the blocks an organization
      * added to the user prompt of its version): each after a blank line, in their order, right after the block, and at
      * the block's place when the block draws no line. A text is drawn as it is given: it holds no entry, no fact id and
      * no slot of the dictionary.
@@ -152,7 +152,7 @@ public final class PromptDictionaryRenderer {
                 for (String[] line : drawn.getOrDefault(entry, List.of())) {
                     PromptSlot slot = slotFor(entry, line[0], line[1]);
                     String rendered = lineRenderer.renderLine(slot);
-                    // Dictionary 1.5 (W3-13, P3 extra 12): a line a reason code may cite carries the ID of its block, in
+                    // A line a reason code may cite carries the ID of its block, in
                     // the block's drawn order; a line counting the records over a list's cap is no record to cite.
                     if (!rendered.isEmpty() && citesFactId(block, entry, line[1])) {
                         String id = block.factPrefix() + (++cited);
@@ -171,7 +171,7 @@ public final class PromptDictionaryRenderer {
                 }
                 String grade = block != PromptBlock.UNKNOWN && grades.size() == 1
                         ? grades.iterator().next().word() : null;
-                // Dictionary 1.1: a block that drew a value on the event clock names the clock's time zone once (W3-13).
+                // A block that drew a value on the event clock names the clock's time zone once.
                 String zone = clocked && values.timeZone() != null ? "time zone " + values.timeZone().getId() : null;
                 String title = titles.containsKey(block) ? titles.get(block)
                         : v21Titles ? block.v21Title() : block.title();
@@ -252,7 +252,7 @@ public final class PromptDictionaryRenderer {
                 .put(name, unknown != null ? unknown.reason() : null);
     }
 
-    /** W4-7: the unknown facts as the UNKNOWN line names them, kind by kind in the line's order. */
+    /** The unknown facts as the UNKNOWN line names them, kind by kind in the line's order. */
     private static List<String> unknownFacts(Map<PromptUnknownKind, TreeMap<String, String>> unknowns) {
         List<String> facts = new ArrayList<>();
         for (PromptUnknownKind kind : PromptUnknownKind.values()) {
@@ -267,7 +267,7 @@ public final class PromptDictionaryRenderer {
 
     /**
      * {@code not-integrated: [U1] A, [U2] B; unavailable-now: [U3] C (reason)}: the kinds in their order, names by code
-     * point, each after its own ID in the line's order (N-UID-1: the ID MATERIAL_MISSING_EVIDENCE cites).
+     * point, each after its own ID in the line's order (the ID MATERIAL_MISSING_EVIDENCE cites).
      */
     private static String unknownLine(Map<PromptUnknownKind, TreeMap<String, String>> unknowns) {
         List<String> parts = new ArrayList<>();
@@ -301,21 +301,21 @@ public final class PromptDictionaryRenderer {
         return block.header(title, parts);
     }
 
-    /** How many items of a list the entry shows: all of them, or as many as its cap (R1b-3: shared). */
+    /** How many items of a list the entry shows: all of them, or as many as its cap (shared with the inspector). */
     public static int shownItems(PromptDictionaryEntry entry, int items) {
         return entry.listCap() == null ? items : Math.min(entry.listCap(), items);
     }
 
-    /** {@code +3 more}: the line after a list's cap counting the items it does not show (R1b-3: shared). */
+    /** {@code +3 more}: the line after a list's cap counting the items it does not show (shared with the inspector). */
     public static String overflowValue(int hidden) {
         return "+" + hidden + " more";
     }
 
     /**
-     * Whether a line of the entry with this value carries its block's fact id (dictionary 1.5, W3-13, P3 extra 12): a
-     * required line of a block with an id prefix, or a past record line the hypotheses may weigh (v1.0 D3: a similar
+     * Whether a line of the entry with this value carries its block's fact id: a
+     * required line of a block with an id prefix, or a past record line the hypotheses may weigh (a similar
      * case, whatever its priority; every other past record entry is required), except the line counting a list's items
-     * over its cap (R1b-3: shared with the inspector).
+     * over its cap (shared with the inspector).
      */
     public static boolean citesFactId(PromptBlock block, PromptDictionaryEntry entry, String value) {
         return block.factPrefix() != null
@@ -324,7 +324,7 @@ public final class PromptDictionaryRenderer {
                 && !(entry.indexed() && value != null && OVERFLOW.matcher(value).matches());
     }
 
-    /** {@code [F3] }: a fact id as it stands in front of its line (R1b-3: shared). */
+    /** {@code [F3] }: a fact id as it stands in front of its line (shared with the inspector). */
     public static String factIdText(String id) {
         return "[" + id + "] ";
     }

@@ -24,7 +24,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.Objects;
 
 /**
- * Quality plan 3.2: the deletion of a person reaches the labelled cases whose decision is the person's, once the
+ * The deletion of a person reaches the labelled cases whose decision is the person's, once the
  * deletion has committed. A case holds the person's addresses, devices and baselines, and outlives the sealed
  * decision it was made from, so it goes with the person.
  */

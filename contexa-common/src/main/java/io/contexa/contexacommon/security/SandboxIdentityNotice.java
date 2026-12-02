@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * In mode SANDBOX Contexa's request filters run in its filter slot right after the application's Spring Security chain.
  * An application that sets the signed-in user later (in an MVC interceptor or a controller), with nothing the bridge
  * could resolve the user from before, is seen there without a user, so a decision in force is enforced for its requests
- * at {@code @Protectable} methods only (ownership design S-7). The request filters mark such a request; a protected
+ * at {@code @Protectable} methods only. The request filters mark such a request; a protected
  * method that then sees a user reports it once.
  */
 @Slf4j

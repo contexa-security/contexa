@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.signal;
 
 /**
- * Verifies a pushed Security Event Token (docs/agent A5-8): its signature by a configured transmitter, its issuer and
+ * Verifies a pushed Security Event Token: its signature by a configured transmitter, its issuer and
  * its audience. Contexa verifies the transmitters configured under {@code contexa.security.zerotrust.risk-signals};
  * a host declares its own bean to verify otherwise.
  */

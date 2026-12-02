@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * N-L2-1: the second pass reads the first prompt the pipeline drew for the event, not a key a test puts by hand. The
+ * The second pass reads the first prompt the pipeline drew for the event, not a key a test puts by hand. The
  * composer keeps the first prompt of the event; the second analysis drawing again does not replace it.
  */
 class FirstPassPromptHandOverTest {

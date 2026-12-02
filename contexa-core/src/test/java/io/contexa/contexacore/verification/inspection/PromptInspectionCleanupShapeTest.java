@@ -7,7 +7,7 @@ import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** R1b-9: what nothing uses is gone - the result store's latest lookup and the checks' second constructors. */
+/** What nothing uses is gone - the result store's latest lookup and the checks' second constructors. */
 class PromptInspectionCleanupShapeTest {
 
     @Test

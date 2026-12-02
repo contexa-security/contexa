@@ -49,7 +49,7 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 public class RedisBaselineDataStore implements BaselineDataStore {
 
     private final RedisTemplate<String, Object> redisTemplate;
-    /** How long a stored baseline is kept after its last save (BR-C11, DD-52). */
+    /** How long a stored baseline is kept after its last save. */
     private final Duration baselineTtl;
     /** The indexes of the earlier version (a set) that this process has dealt with, by key. */
     private final Set<String> earlierIndexesDealtWith = ConcurrentHashMap.newKeySet();
@@ -63,7 +63,7 @@ public class RedisBaselineDataStore implements BaselineDataStore {
     private static final String BASELINE_INDEX_NAME_PREFIX = "security:autonomous:baseline-index:";
     /** How many members of an index of the earlier version are moved in one step. */
     private static final int MOVE_BATCH = 500;
-    /** The retention of contexa.security.zerotrust.baseline.retention when it is not set (DD-52). */
+    /** The retention of contexa.security.zerotrust.baseline.retention when it is not set. */
     public static final Duration DEFAULT_BASELINE_TTL = Duration.ofDays(30);
 
     public RedisBaselineDataStore(RedisTemplate<String, Object> redisTemplate) {
@@ -92,7 +92,7 @@ public class RedisBaselineDataStore implements BaselineDataStore {
         saveUserBaselineChecked(userId, baseline);
     }
 
-    /** Saves the baseline and tells whether it was stored; a failed save is logged and reported, not swallowed (QF-12). */
+    /** Saves the baseline and tells whether it was stored; a failed save is logged and reported, not swallowed. */
     @Override
     public boolean saveUserBaselineChecked(String userId, BaselineVector baseline) {
         try {
@@ -151,7 +151,7 @@ public class RedisBaselineDataStore implements BaselineDataStore {
 
     /**
      * Replaces the stored hash whole in one transaction, so that no field of an earlier baseline is left beside the
-     * new one (W5-8): the key is removed and written again with its time to live. The same transaction enters the baseline
+     * new one: the key is removed and written again with its time to live. The same transaction enters the baseline
      * in the index, scored by when it expires, and drops from it what has expired: the index never holds an entry for
      * long after the baseline it points to is gone.
      */
@@ -279,10 +279,10 @@ public class RedisBaselineDataStore implements BaselineDataStore {
         }
         String userKey = ZeroTrustUserKey.person(userId);
         deleteUserBaselineKey(userKey);
-        // The user's baselines under every tenant (W5-10 D9); an agent that bears the user's name ends the same way.
+        // The user's baselines under every tenant; an agent that bears the user's name ends the same way.
         Set<String> tenantKeys = new LinkedHashSet<>();
         String agentOfThatName = LearningSubject.AGENT_KEY + userKey;
-        // docs/agent A3-1: the baselines of the agents acting for the user, in every tenant.
+        // The baselines of the agents acting for the user, in every tenant.
         String agentKeys = ZeroTrustRedisKeys.globLiteral(userKey) + LearningSubject.AGENT_KEY + "*";
         for (String prefix : baselinePrefixes()) {
             try (Cursor<String> cursor = redisTemplate.scan(ScanOptions.scanOptions()
@@ -338,7 +338,7 @@ public class RedisBaselineDataStore implements BaselineDataStore {
 
     /**
      * The users whose baseline is still stored: the entries of the index that have not expired. The index is scored by
-     * the time each baseline expires, and what has expired is dropped from it here, as it is at every save (QF-23).
+     * the time each baseline expires, and what has expired is dropped from it here, as it is at every save.
      */
     @Override
     public long countUserBaselines() {
@@ -452,14 +452,14 @@ public class RedisBaselineDataStore implements BaselineDataStore {
         if (baseline.getElementFrequencies() != null && !baseline.getElementFrequencies().isEmpty()) {
             data.put("elementFrequencies", baseline.getElementFrequencies());
         }
-        // docs/agent A3-4: when each value was last seen and which values a verification gave, for the expiry.
+        // When each value was last seen and which values a verification gave, for the expiry.
         if (baseline.getElementLastSeen() != null && !baseline.getElementLastSeen().isEmpty()) {
             data.put("elementLastSeen", new HashMap<>(baseline.getElementLastSeen()));
         }
         if (baseline.getVerifiedElements() != null && !baseline.getVerifiedElements().isEmpty()) {
             data.put("verifiedElements", new ArrayList<>(baseline.getVerifiedElements()));
         }
-        // QF-21: the members an organization baseline's learnings come from, as digests.
+        // The members an organization baseline's learnings come from, as digests.
         if (baseline.getLearnedMembers() != null && !baseline.getLearnedMembers().isEmpty()) {
             data.put("learnedMembers", new ArrayList<>(baseline.getLearnedMembers()));
         }

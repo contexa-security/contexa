@@ -54,7 +54,7 @@ public class FrictionProfileResolver extends AbstractProfileResolver<FrictionPro
             recentDeniedAccessCount = context.getObservedScope().getRecentDeniedAccessCount();
         }
 
-        // The business approval of the request only: a delegation's human approval is another fact (W2-9).
+        // The business approval of the request only: a delegation's human approval is another fact.
         Boolean approvalRequired = toBool(existing != null ? existing.getApprovalRequired() : null, metadata.get("approvalRequired"), metadata.get("approval_required"));
         String approvalStatus = text(existing != null ? existing.getApprovalStatus() : null, metadata.get("approvalStatus"), metadata.get("approval_status"));
         Boolean approvalGranted = toBool(existing != null ? existing.getApprovalGranted() : null, metadata.get("approvalGranted"), metadata.get("approval_granted"));
@@ -119,7 +119,7 @@ public class FrictionProfileResolver extends AbstractProfileResolver<FrictionPro
                 .breakGlass(toBool(existing != null ? existing.getBreakGlass() : null, metadata.get("breakGlass"), metadata.get("break_glass"), metadata.get("breakGlassRequested")))
                 .recentDeniedAccessCount(recentDeniedAccessCount)
                 .blockedUser(toBool(existing != null ? existing.getBlockedUser() : null, metadata.get("blockedUser"), metadata.get("isBlockedUser"), metadata.get("blocked_user")))
-                // The company records a host provider put in the profile are carried as they are (W2-6).
+                // The company records a host provider put in the profile are carried as they are.
                 .approvalRecords(existing != null && existing.getApprovalRecords() != null
                         ? new ArrayList<>(existing.getApprovalRecords()) : new ArrayList<>())
                 .ticketRecords(existing != null && existing.getTicketRecords() != null
@@ -132,7 +132,7 @@ public class FrictionProfileResolver extends AbstractProfileResolver<FrictionPro
                         ? new ArrayList<>(existing.getPolicies()) : new ArrayList<>())
                 .checkedRecordKinds(existing != null && existing.getCheckedRecordKinds() != null
                         ? new ArrayList<>(existing.getCheckedRecordKinds()) : new ArrayList<>())
-                // A2-12: whose records they are, as the host provider stated it (RecordsHolder).
+                // Whose records they are, as the host provider stated it (RecordsHolder).
                 .recordsHolderId(existing != null ? existing.getRecordsHolderId() : null)
                 .recordsHolderRelation(existing != null ? existing.getRecordsHolderRelation() : null)
                 .build();
@@ -146,7 +146,7 @@ public class FrictionProfileResolver extends AbstractProfileResolver<FrictionPro
     }
 
     /**
-     * With the host's approval or ticket records, the simple approval fields say what holds at the request time (W2-5):
+     * With the host's approval or ticket records, the simple approval fields say what holds at the request time:
      * a record decided after the request, outside its validity, for another target or beyond its limit (alone or with
      * what the session already exported under it) does not grant the request. The host's own verdict stays in the
      * records it gave; a host status that is not an approval word (PENDING) is kept.
@@ -162,7 +162,7 @@ public class FrictionProfileResolver extends AbstractProfileResolver<FrictionPro
                 EventTimeZone.get());
         Optional<RecordCheck> covering = evaluation.covering();
         // An approval nothing fails but whose use the engine cannot check is neither granted nor missing: the host's
-        // status stays and the two lines are left unstated (P2 correction 3).
+        // status stays and the two lines are left unstated.
         if (covering.isEmpty() && evaluation.policy().satisfied() == null
                 && evaluation.approvals().stream().anyMatch(RecordCheck::undecided)) {
             profile.setApprovalGranted(null);

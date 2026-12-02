@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Company records as the company's own systems hold them (docs/agent OC-2): who its people are, their assignments,
+ * Company records as the company's own systems hold them: who its people are, their assignments,
  * approvals, tickets, on-call shifts, business trips and work days, what the application delivered to them, the
  * company's rules and its networks. An integration puts them into Contexa (the admin API, or {@link CompanyRecordStore}
  * in the application), and {@link CompanyRecordsContextProvider} judges each request with the records of the person

@@ -1,5 +1,5 @@
 /*
- * Zero Trust console, overview (console design 6.1): "are we protecting what we should, right now?". Drawn as the
+ * Zero Trust console, overview: "are we protecting what we should, right now?". Drawn as the
  * admin dashboard draws its first screen: one sentence of the period, four key numbers on gradient cards (each with its
  * daily trend and a link to the screen that explains it), the decisions of each day beside their share by action, and
  * the reasons the stopped requests gave beside the warnings to look at. The detail behind each number (the outcomes,
@@ -32,7 +32,7 @@
         return t(P + key + (shadow ? '.shadow' : ''), ...args);
     }
 
-    /** K110: a card title in the mode's form, with its short form for a phone when it has one. */
+    /** A card title in the mode's form, with its short form for a phone when it has one. */
     function heading(key, ...args) {
         return ZT.title(P + key + (shadow ? '.shadow' : ''), ...args);
     }
@@ -115,7 +115,7 @@
         return days.map(day => (day.point ? read(day.point) : null));
     }
 
-    /** The protected calls a decision answered, new or reused, of the day's protected calls (console design 5). */
+    /** The protected calls a decision answered, new or reused, of the day's protected calls. */
     function coverageOf(point) {
         if (point.protectedCalls == null || point.protectedCalls === 0) {
             return null;
@@ -129,7 +129,7 @@
         return all === 0 ? null : (point.challenge + point.escalate + point.block) / all;
     }
 
-    /** The protected calls of the day no new decision answered: reused, skipped or failed (design 6.0). */
+    /** The protected calls of the day no new decision answered: reused, skipped or failed. */
     function noDecisionOf(point) {
         return point.noDecision + (point.reused || 0) + (point.skipped || 0);
     }
@@ -177,7 +177,7 @@
     // ----- the four key numbers: the dashboard's gradient cards (ZT.kpiMetric) -----
 
     /**
-     * Design 6.1: how a share changed from the period of the same length before, in percentage points; nothing when
+     * How a share changed from the period of the same length before, in percentage points; nothing when
      * either period has no value.
      */
     function change(current, previous) {
@@ -233,7 +233,7 @@
         const datasets = ACTIONS.map(action => ({type: 'bar', label: t('zt.console.ui.action.' + action),
             data: series(days, point => point[action.toLowerCase()]), backgroundColor: C[action], stack: 'decisions',
             borderRadius: 4, maxBarThickness: 48}));
-        // Design 6.0, 6.1: "no decision" is every protected call no new decision answered: a decision reused, an
+        // "no decision" is every protected call no new decision answered: a decision reused, an
         // analysis skipped and a technical failure (the counts of the calls are over every tenant).
         datasets.push({type: 'line', label: m('trend.noDecision'), data: series(days, noDecisionOf),
             borderColor: C.MUTED, backgroundColor: C.MUTED, borderDash: [4, 4], pointRadius: 2, stack: 'noDecision'});

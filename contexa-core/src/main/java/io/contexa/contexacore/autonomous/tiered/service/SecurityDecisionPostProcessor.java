@@ -56,9 +56,9 @@ import org.springframework.ai.document.Document;
 public class SecurityDecisionPostProcessor {
 
     private final SecurityContextDataStore dataStore;
-    /** docs/agent A3-8: the learning state a quarantined record had (PgVectorPastRecordQuery). */
+    /** The learning state a quarantined record had (PgVectorPastRecordQuery). */
     private static final String STATE_BEFORE_QUARANTINE = "learningStateBeforeQuarantine";
-    /** The document types of the decisions that did not allow, which a verification can lift (QF-8b). */
+    /** The document types of the decisions that did not allow, which a verification can lift. */
     private static final Set<String> NOT_ALLOWED_TYPES = Set.of(VectorDocumentType.SUSPICIOUS.getValue(),
             VectorDocumentType.THREAT.getValue(), VectorDocumentType.AMBIGUOUS.getValue());
     private final UnifiedVectorService unifiedVectorService;
@@ -72,13 +72,13 @@ public class SecurityDecisionPostProcessor {
             UnifiedVectorService unifiedVectorService) {
         this.dataStore = dataStore;
         this.unifiedVectorService = unifiedVectorService;
-        // QF-8b: a record the store retry stored late is a row the verification could not write on when it ended.
+        // A record the store retry stored late is a row the verification could not write on when it ended.
         if (unifiedVectorService != null) {
             unifiedVectorService.addRetriedStoreListener(this::writeOutcomesOnRetriedStores);
         }
     }
 
-    /** The learning promotion that marks an allowed request's past record held (W5-1); the core default without it. */
+    /** The learning promotion that marks an allowed request's past record held; the core default without it. */
     public void setLearningPromotionSettings(LearningPromotionPolicy.Settings learningPromotionSettings) {
         this.learningPromotionSettings = learningPromotionSettings != null
                 ? learningPromotionSettings : LearningPromotionPolicy.Settings.DEFAULTS;
@@ -92,7 +92,7 @@ public class SecurityDecisionPostProcessor {
 
         try {
             // The session's decision history keeps one line per request with its final outcome; it is recorded where
-            // that outcome is known (ContextObservationRecorder, W2-7), not by each analysis layer.
+            // that outcome is known (ContextObservationRecorder), not by each analysis layer.
             dataStore.addSessionAction(sessionId, buildBehaviorSentence(event, decision));
         } catch (Exception e) {
             log.error(e.getMessage(), e);
@@ -107,7 +107,7 @@ public class SecurityDecisionPostProcessor {
     }
 
     /**
-     * QF-25 (b): the document {@link #storeInVectorDatabase} stores, left to the vector store retry without a store
+     * The document {@link #storeInVectorDatabase} stores, left to the vector store retry without a store
      * attempt, because the learning executor had no room for its store. Nothing here waits for the embedding or the
      * store. The verification outcome of a decision that did not allow is written when the retry has stored the record
      * ({@link #writeOutcomesOnRetriedStores}), as for a record whose first store failed.
@@ -161,7 +161,7 @@ public class SecurityDecisionPostProcessor {
 
     /**
      * Removes the record {@link #storeInVectorDatabase} stored for the event's decision, by the id the event and the
-     * decision's document type give it (Q-15): a record stored while the purge of its deleted account ran may be one
+     * decision's document type give it: a record stored while the purge of its deleted account ran may be one
      * the purge did not see.
      */
     public void removeStoredRecord(SecurityEvent event, SecurityDecision decision) {
@@ -186,7 +186,7 @@ public class SecurityDecisionPostProcessor {
 
     /**
      * Writes on the stored record of a decision that did not allow how its verification ended, when the user was
-     * verified before the record was stored (W5-4). The verification keeps its outcome by the event before it writes
+     * verified before the record was stored. The verification keeps its outcome by the event before it writes
      * the record, and the kept outcome is read here after the record is stored, so the outcome reaches the record
      * whichever ends first.
      */
@@ -205,7 +205,7 @@ public class SecurityDecisionPostProcessor {
     }
 
     /**
-     * QF-8b: the records of decisions that did not allow (suspicious, threat, ambiguous) the vector store retry stored
+     * The records of decisions that did not allow (suspicious, threat, ambiguous) the vector store retry stored
      * after their first store failed. Such a row did not exist when the verification ended or when the first store
      * would have written the outcome, so the outcome the verification kept by the event is written on it now, as
      * {@link #writeVerificationOutcome(String)} writes it for a record stored at once. A behavior record, a record of
@@ -232,9 +232,9 @@ public class SecurityDecisionPostProcessor {
         try {
             String content = buildBehaviorContent(event, decision);
             Map<String, Object> metadata = buildEnrichedMetadata(event, decision, VectorDocumentType.BEHAVIOR.getValue());
-            // A request held for promotion is not retrieved as a past record until it is promoted (W5-1).
+            // A request held for promotion is not retrieved as a past record until it is promoted.
             if (!LearningPromotionPolicy.heldDifferences(event, learningPromotionSettings).isEmpty()) {
-                // A3-8: a quarantined record keeps its hold for the release.
+                // A quarantined record keeps its hold for the release.
                 metadata.put(metadata.containsKey(STATE_BEFORE_QUARANTINE) ? STATE_BEFORE_QUARANTINE
                         : VectorDocumentMetadata.LEARNING_STATE, VectorDocumentMetadata.LEARNING_STATE_HELD);
             }
@@ -294,7 +294,7 @@ public class SecurityDecisionPostProcessor {
 
     /**
      * The embedded text of a past record: what was done, and how the record was learned. The decision and its scores
-     * are not embedded (W3-18): they are metadata, which an exact lookup reads, and a similarity search over them only
+     * are not embedded: they are metadata, which an exact lookup reads, and a similarity search over them only
      * matched records by their verdict.
      */
     private String buildBehaviorContent(SecurityEvent event, SecurityDecision decision) {
@@ -302,7 +302,7 @@ public class SecurityDecisionPostProcessor {
 
         sb.append(buildActionSummary(event, decision));
         sb.append("\n");
-        // A request allowed only after its user was verified is learned at a reduced weight, and says so (W5-2).
+        // A request allowed only after its user was verified is learned at a reduced weight, and says so.
         Object verifiedBy = event.getMetadata() != null ? event.getMetadata().get("verifiedBy") : null;
         if (verifiedBy != null) {
             sb.append("LearnedAfter: ").append(verifiedBy).append(" verification");
@@ -513,7 +513,7 @@ public class SecurityDecisionPostProcessor {
         }
         if (event.getUserId() != null) {
             metadata.put("userId", event.getUserId());
-            // docs/agent A3-1: an agent's record is the agent's, so that it is never read as the person's.
+            // An agent's record is the agent's, so that it is never read as the person's.
             LearningSubject subject = LearningSubject.of(event);
             if (subject != null && subject.subjectKind() != null) {
                 metadata.put(LearningSubject.SUBJECT_KIND, subject.subjectKind());
@@ -523,7 +523,7 @@ public class SecurityDecisionPostProcessor {
                 if (subject.delegationId() != null) {
                     metadata.put(LearningSubject.DELEGATION_ID, subject.delegationId());
                 }
-                // docs/agent A3-8: what a quarantined agent or delegation does is stored quarantined, never read.
+                // What a quarantined agent or delegation does is stored quarantined, never read.
                 if (AgentLearningControl.recordsQuarantined(dataStore, subject)) {
                     metadata.put(VectorDocumentMetadata.LEARNING_STATE,
                             VectorDocumentMetadata.LEARNING_STATE_QUARANTINED);
@@ -642,12 +642,12 @@ public class SecurityDecisionPostProcessor {
             copyIfPresent(eventMeta, metadata, "resourceId");
             copyIfPresent(eventMeta, metadata, "verifiedBy");
             copyIfPresent(eventMeta, metadata, "verificationWeight");
-            // BR-C6 (QF-14): how the record was learned, when its store path stated a source this engine knows.
+            // How the record was learned, when its store path stated a source this engine knows.
             LearnedBy learnedBy = LearnedBy.of(eventMeta.get(VectorDocumentMetadata.LEARNED_BY));
             if (learnedBy != null) {
                 metadata.put(VectorDocumentMetadata.LEARNED_BY, learnedBy.name());
             }
-            // BR-C6 (QF-13): the origin class of the call's arguments, by argument name; never a value or a sentence.
+            // The origin class of the call's arguments, by argument name; never a value or a sentence.
             // A request learned later (held, then verified or promoted) carries the classification it kept, not the origins.
             Map<String, String> argSources = ArgumentOrigins.classificationOf(eventMeta.get(ArgumentOrigins.KEY));
             if (argSources.isEmpty()) {
@@ -671,7 +671,7 @@ public class SecurityDecisionPostProcessor {
             copyIfPresent(eventMeta, metadata, "country");
             copyIfPresent(eventMeta, metadata, "city");
             copyIfPresent(eventMeta, metadata, "ipBand");
-            // The past record form (W3-3) states the request's item count and network zone: the values the decision
+            // The past record form states the request's item count and network zone: the values the decision
             // used (the canonical context, where a host may state the zone), else the event's.
             CanonicalSecurityContext decided = eventMeta.get("sealedEvidence.canonicalContext") instanceof CanonicalSecurityContext context
                     ? context
@@ -714,7 +714,7 @@ public class SecurityDecisionPostProcessor {
         if (normalizedAuthenticationType != null) {
             metadata.put("authenticationType", normalizedAuthenticationType);
         }
-        // The record keeps the request's class under resourceFamily, from the classification values only (W2-10).
+        // The record keeps the request's class under resourceFamily, from the classification values only.
         String normalizedResourceFamily = SecuritySemanticNormalizer.normalizeResourceClass(
                 metadata.get("resourceSensitivity"),
                 metadata.get("resourceType"));

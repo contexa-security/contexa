@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.common;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -26,7 +27,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * B-13: a one-time code is stored under the user's name, so its column holds every name Contexa's users table holds. Spring's
+ * A one-time code is stored under the user's name, so its column holds every name Contexa's users table holds. Spring's
  * own schema gives it 50 characters, and a name of 51 to 100 (an e-mail address as the name, for one) made the code fail.
  */
 class OneTimeTokenSchemaLengthTest {
@@ -40,6 +41,7 @@ class OneTimeTokenSchemaLengthTest {
     }
 
     @Test
+    @DisplayName("A one-time token holds every user name")
     void aOneTimeTokenHoldsEveryUserName() throws IOException {
         String schema;
         try (InputStream in = getClass().getClassLoader().getResourceAsStream("META-INF/contexa/db/schema.sql")) {

@@ -36,10 +36,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 6-1: the product prompt document holds the sentences of the v1.0 prompt and the engine fails to start when the
- * document is not the engine's (its reason codes, its user lines, its block titles); K32 (decision D10): with the
+ * The product prompt document holds the sentences of the v1.0 prompt and the engine fails to start when the
+ * document is not the engine's (its reason codes, its user lines, its block titles); with the
  * floors enforced the v1.0 system text states them and the response sentence says a later check raises a weaker
- * response; K16 (decision D9): no request line's use names a code that may not cite it.
+ * response; no request line's use names a code that may not cite it.
  */
 class SecurityDecisionPromptDocumentTest {
 
@@ -47,7 +47,7 @@ class SecurityDecisionPromptDocumentTest {
             + " pre-compensate for one.";
 
     /**
-     * K66, N1 and K187: the build ships the three product releases, the latest last as the product version. 2026.11.18
+     * The build ships the three product releases, the latest last as the product version. 2026.11.18
      * differs from 2026.11.16 in the part organization-blocks, drawn under the condition of the precedence sentence,
      * and in the reason code VERIFIED_SIGNAL with the use of the VerifiedSignal line that names it; v1.1.0 is 2026.11.18
      * without the precedence sentence and organization-blocks, which no version draws; nothing else. Without the version tables the product version is found by its
@@ -77,7 +77,7 @@ class SecurityDecisionPromptDocumentTest {
                 .find(SecurityDecisionPromptDocument.PROMPT, "v2.0")).isEmpty();
         assertThat(SecurityDecisionPromptDocument.productStore().find("PolicyGeneration", "v1.1.0")).isEmpty();
 
-        // 2026.11.18 against 2026.11.16 (K66, N1).
+        // 2026.11.18 against 2026.11.16.
         List<PromptVersionDocument.Part> added = previous.system().stream()
                 .filter(part -> earlier.systemPart(part.key()).isEmpty()).toList();
         assertThat(added).extracting(PromptVersionDocument.Part::key).containsExactly("organization-blocks");
@@ -116,7 +116,7 @@ class SecurityDecisionPromptDocumentTest {
                 .doesNotContain("precedence", "organization-blocks");
         assertThat(earlier.contentHash()).isNotEqualTo(previous.contentHash());
 
-        // v1.1.0 against 2026.11.18 (K187): the same parts in the same order without the two parts about the text of
+        // v1.1.0 against 2026.11.18: the same parts in the same order without the two parts about the text of
         // an organization, which no version draws, so a version on it draws only what its base draws.
         List<String> taken = previous.system().stream().map(PromptVersionDocument.Part::key)
                 .filter(key -> product.systemPart(key).isEmpty()).toList();

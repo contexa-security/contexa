@@ -19,7 +19,7 @@ import java.util.List;
 
 /**
  * The version of the classification vocabulary: the action families, resource classes, path families, networks,
- * operating systems and login methods the classifiers produce (W5-7). Learned and remembered data carry it, so that a
+ * operating systems and login methods the classifiers produce. Learned and remembered data carry it, so that a
  * value stored under another vocabulary is read through {@link VocabularyMigration}. Raise it whenever a classifier's
  * output changes; a test holds the classifier sources of every version.
  */

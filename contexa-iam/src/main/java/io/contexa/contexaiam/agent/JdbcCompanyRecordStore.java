@@ -35,7 +35,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * The company records kept in the {@code ctxa_company_record} table (docs/agent OC-2): one row per record, its body as
+ * The company records kept in the {@code ctxa_company_record} table: one row per record, its body as
  * JSON. Putting a record again replaces its body and keeps its place ({@code record_seq}), so records keep the order in
  * which the company first gave them.
  */

@@ -32,9 +32,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * IAM-D59 and IAM-D62: the policy generation API answers a failed generation with an error status and its reason,
+ * The policy generation API answers a failed generation with an error status and its reason,
  * and a generated policy with the server time and without the prompt and model details the pipeline records.
  */
 class AiApiControllerTest {
@@ -47,6 +48,7 @@ class AiApiControllerTest {
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
+    @DisplayName("A generated policy carries the server time and no pipeline details")
     void aGeneratedPolicyCarriesTheServerTimeAndNoPipelineDetails() {
         PolicyResponse response = new PolicyResponse();
         BusinessPolicyDto policy = new BusinessPolicyDto();
@@ -73,6 +75,7 @@ class AiApiControllerTest {
     }
 
     @Test
+    @DisplayName("An unreachable model is a Service Unavailable with its reason")
     void anUnreachableModelIsAServiceUnavailableWithItsReason() {
         when(streaming.process(any(), eq(processor), eq(PolicyResponse.class))).thenReturn(Mono.error(
                 new IllegalStateException("Pipeline failed", new ResourceAccessException("I/O error",
@@ -85,6 +88,7 @@ class AiApiControllerTest {
     }
 
     @Test
+    @DisplayName("An answer without a policy is not a success")
     void anAnswerWithoutAPolicyIsNotASuccess() {
         PolicyResponse empty = new PolicyResponse();
         empty.setReasoning("No available items found.");
@@ -97,6 +101,7 @@ class AiApiControllerTest {
     }
 
     @Test
+    @DisplayName("A synthetic error response is a failure")
     void aSyntheticErrorResponseIsAFailure() {
         PolicyResponse failed = new PolicyResponse();
         failed.withError("Pipeline execution failed: VectorStoreException");
@@ -109,11 +114,12 @@ class AiApiControllerTest {
     }
 
     /**
-     * IAM-D62: the stream the policy center reads ends a failure with its error event, whose message is said in the
+     * The stream the policy center reads ends a failure with its error event, whose message is said in the
      * language of the screen by its code.
      */
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("A stream failure is an error event in the screen's language")
     void aStreamFailureIsAnErrorEventInTheScreensLanguage() throws Exception {
         StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage("aiPolicy.generation.error.AI_MODEL_UNREACHABLE", Locale.KOREAN, "AI 모델 서버에 연결할 수 없습니다.");

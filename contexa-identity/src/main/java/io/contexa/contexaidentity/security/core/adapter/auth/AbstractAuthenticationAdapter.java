@@ -305,7 +305,7 @@ public abstract class AbstractAuthenticationAdapter<O extends AuthenticationProc
 
     protected OneTimeTokenGenerationSuccessHandler determineDefaultOttGenerationSuccessHandler(ApplicationContext appContext) {
         try {
-            // held where Spring's one-time token login of the application must not find it by type (R-17)
+            // held where Spring's one-time token login of the application must not find it by type
             Object handler = appContext.getBean("contexaOneTimeTokenCreationSuccessHandler");
             if (handler instanceof HeldBean<?> holder && holder.get() instanceof OneTimeTokenGenerationSuccessHandler held) {
                 return held;

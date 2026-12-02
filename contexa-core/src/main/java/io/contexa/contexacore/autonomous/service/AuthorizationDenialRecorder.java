@@ -95,7 +95,7 @@ public class AuthorizationDenialRecorder {
         if (roleScopeCollector != null) {
             roleScopeCollector.collect(securityEvent);
         }
-        // The refusal is the request's final outcome: its session decision and denied scope are recorded once (W2-7).
+        // The refusal is the request's final outcome: its session decision and denied scope are recorded once.
         recorder.commit(securityEvent, SessionDecisionRecord.AUTHORIZATION_DENIED, true);
     }
 

@@ -1,5 +1,5 @@
 /*
- * Zero Trust console, adoption (console design 6.5, decision 11.5): "can we move to ENFORCE?". Drawn as the admin
+ * Zero Trust console, adoption: "can we move to ENFORCE?". Drawn as the admin
  * dashboard draws: four key cards (the verdict of the SHADOW trial, the criteria met, what enforcing would have
  * stopped and the accounts it would have blocked), then the verdict in words beside the criteria's ring, each criterion
  * against its recommended bound, the days of the trial beside the burden it would have put on the users, and the mode
@@ -17,7 +17,7 @@
     const HEADROOM = 1.25;
     const STOPPED = ['CHALLENGE', 'ESCALATE', 'BLOCK'];
     /**
-     * Design 6.5: an unmet criterion opens the screen that shows what holds it back; the period is the SHADOW trial's.
+     * An unmet criterion opens the screen that shows what holds it back; the period is the SHADOW trial's.
      */
     const CRITERION_SCREENS = {modelDecided: '/trust', modelLess: '/trust', baselineEstablished: '/trust',
         reviewValid: '/decisions?view=review', burdenP95: '/impact', userWaitP95: '/operations',
@@ -269,7 +269,7 @@
     }
 
     /**
-     * Design 6.5 (G18): a block SHADOW would have made blocks nobody, so the accounts it would have blocked are
+     * A block SHADOW would have made blocks nobody, so the accounts it would have blocked are
      * reviewed in the review queue, which holds those blocks for it.
      */
     function shadowBlocksUrl() {
@@ -281,7 +281,7 @@
         const params = new URLSearchParams({mode: 'SHADOW', action: 'STOPPED'});
         const period = adoption.header && adoption.header.period;
         if (period && period.from) {
-            // K87: the trial's own period from the moment it starts (the list reads it from that hour, as the
+            // The trial's own period from the moment it starts (the list reads it from that hour, as the
             // number counts it) to today.
             params.set('period', 'custom');
             params.set('from', String(period.from));
@@ -315,7 +315,7 @@
     function historyCard(adoption) {
         const history = adoption.modeHistory || [];
         const body = history.length ? ZT.valueRows(history.map(change => {
-            // design 6.5: the change with the reason its operator gave
+            // The change with the reason its operator gave
             const text = t(P + 'history.change', modeName(change.from), modeName(change.to), change.by || '—')
                 + (change.reason ? ' · ' + t(P + 'history.reason', change.reason) : '');
             return {label: text, title: text, value: ZT.time(change.at)};
@@ -326,7 +326,7 @@
         return ZT.withTip(card, t(P + 'history.note'));
     }
 
-    // ----- the AI monitor's past measuring windows (console plan 5-2 ⑤) -----
+    // ----- the AI monitor's past measuring windows -----
 
     function pastWindowsCard(windows) {
         // [key, class]: a phone keeps the window, its decisions and its failure rate

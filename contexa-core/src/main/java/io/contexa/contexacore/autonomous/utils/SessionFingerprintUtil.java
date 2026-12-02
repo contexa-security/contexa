@@ -196,10 +196,10 @@ public class SessionFingerprintUtil {
 
     /**
      * The session the binding names, in the order {@link RequestIdentity#sessionId} names a request's session: an agent's
-     * or a client's own token request is bound to the agent's session (A1-11), so agents on one network and one user
+     * or a client's own token request is bound to the agent's session, so agents on one network and one user
      * agent do not share a binding; a person's token request to the login its token carries, whether or not the request
-     * also holds a servlet session; a request whose identity names its sign-in (bridge v2, the session key of an
-     * application without sessions) to that sign-in, so two logins from one network and one user agent are two
+     * also holds a servlet session; a request whose identity names its sign-in (the session key of an application
+     * without sessions) to that sign-in, so two logins from one network and one user agent are two
      * contexts; any other request to the given servlet session. Only the request's attributes are read, never the
      * security context.
      */
@@ -261,7 +261,7 @@ public class SessionFingerprintUtil {
     }
 
     /**
-     * Q-24: whether the request came through a proxy Contexa was not told about. It carries X-Forwarded-For while no
+     * Whether the request came through a proxy Contexa was not told about. It carries X-Forwarded-For while no
      * proxy is trusted, so the peer may well be that proxy and every user behind it has this one address. With proxies
      * named, a peer outside them is a client and its header proves nothing; with the validation off the header is
      * believed anyway. Neither leaves the address in doubt.

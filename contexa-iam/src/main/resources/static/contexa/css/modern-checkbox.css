@@ -1,6 +1,6 @@
-/* modern-checkbox.css - 현대적인 체크박스 스타일 */
+/* modern-checkbox.css - modern checkbox styles */
 
-/* 체크박스 그리드 컨테이너 */
+/* Checkbox grid container */
 .checkbox-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -13,7 +13,7 @@
     border: 1px solid rgba(71, 85, 105, 0.3);
 }
 
-/* 개별 체크박스 아이템 */
+/* Single checkbox item */
 .checkbox-item {
     background: rgba(30, 41, 59, 0.6);
     border: 2px solid rgba(71, 85, 105, 0.3);
@@ -53,7 +53,7 @@
     box-shadow: 0 0 20px rgba(99, 102, 241, 0.3);
 }
 
-/* 커스텀 체크박스 */
+/* Custom checkbox */
 .custom-checkbox {
     display: flex;
     align-items: flex-start;
@@ -62,7 +62,7 @@
     width: 100%;
 }
 
-/* 기본 체크박스 숨기기 */
+/* Hide the native checkbox */
 .custom-checkbox input[type="checkbox"] {
     position: absolute;
     opacity: 0;
@@ -70,7 +70,7 @@
     height: 0;
 }
 
-/* 커스텀 체크박스 마크 */
+/* Custom checkbox mark */
 .checkbox-mark {
     position: relative;
     width: 1.5rem;
@@ -84,7 +84,7 @@
     overflow: hidden;
 }
 
-/* 체크 표시 */
+/* Check mark */
 .checkbox-mark::after {
     content: '';
     position: absolute;
@@ -99,7 +99,7 @@
     transition: transform 0.2s ease-in-out;
 }
 
-/* 체크된 상태 */
+/* Checked state */
 .custom-checkbox input[type="checkbox"]:checked + .checkbox-mark {
     background: linear-gradient(135deg, #6366f1, #4f46e5);
     border-color: #6366f1;
@@ -110,13 +110,13 @@
     transform: rotate(45deg) scale(1);
 }
 
-/* 포커스 상태 */
+/* Focus state */
 .custom-checkbox input[type="checkbox"]:focus + .checkbox-mark {
     outline: none;
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.3);
 }
 
-/* 라벨 영역 */
+/* Label area */
 .checkbox-label {
     flex: 1;
     min-width: 0;
@@ -140,7 +140,7 @@
     word-break: break-word;
 }
 
-/* 선택된 아이템의 라벨 스타일 */
+/* Label style of a selected item */
 .checkbox-item.selected .checkbox-label-title {
     color: #c7d2fe;
     text-shadow: 0 0 15px rgba(199, 210, 254, 0.5);
@@ -150,7 +150,7 @@
     color: #a5b4fc;
 }
 
-/* 리플 효과 */
+/* Ripple effect */
 .ripple {
     position: absolute;
     border-radius: 50%;
@@ -167,7 +167,7 @@
     }
 }
 
-/* 스크롤바 스타일링 */
+/* Scrollbar styling */
 .checkbox-grid::-webkit-scrollbar {
     width: 8px;
 }
@@ -187,7 +187,7 @@
     background: linear-gradient(180deg, #818cf8, #6366f1);
 }
 
-/* 로딩 애니메이션 */
+/* Loading animation */
 .checkbox-loading {
     display: flex;
     align-items: center;
@@ -212,7 +212,7 @@
     100% { transform: rotate(360deg); }
 }
 
-/* 빈 상태 스타일 */
+/* Empty state style */
 .checkbox-empty {
     grid-column: 1 / -1;
     text-align: center;
@@ -228,7 +228,7 @@
     margin-bottom: 1rem;
 }
 
-/* 반응형 디자인 */
+/* Responsive design */
 @media (max-width: 768px) {
     .checkbox-grid {
         grid-template-columns: 1fr;

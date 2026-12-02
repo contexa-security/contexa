@@ -82,7 +82,7 @@ public class AiBridgeUserMirrorSyncAutoConfiguration {
     }
 
     /**
-     * Whether the application's users sign in as Contexa's own accounts (R-12, R-17): Contexa's main chain signs them in
+     * Whether the application's users sign in as Contexa's own accounts: Contexa's main chain signs them in
      * (FULL), with CONTEXA_OWNED from Contexa's own store, and with HOST_OWNED from the application's store, which is
      * Contexa's own only while the application declares none. Asked when a copy is made, once the stores exist.
      */

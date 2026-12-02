@@ -18,6 +18,7 @@ package io.contexa.autoconfigure.identity;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,7 +61,7 @@ import java.util.logging.Logger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent RL-15. Reading a stored authorization maps its row while the query still holds its connection, and the row
+ * Reading a stored authorization maps its row while the query still holds its connection, and the row
  * mapper looks the registered client up with a second query. A burst of requests with a bearer token (an agent sending
  * dozens at once) therefore made every thread of a pool hold one connection and wait for a second one: the pool of the
  * engine stood still until the connection timeout (60 seconds) ended the waits. The lookups must hold one connection
@@ -107,8 +108,8 @@ class AuthorizationLookupConnectionsTest {
         jdbcTemplate.execute("SHUTDOWN");
     }
 
-    // LC-01
     @Test
+    @DisplayName("Simultaneous token lookups each hold one connection and all are served")
     void simultaneousTokenLookupsEachHoldOneConnectionAndAllAreServed() throws Exception {
         List<Object> outcomes = together(CALLERS, () -> service.findByToken(TOKEN, OAuth2TokenType.ACCESS_TOKEN));
 
@@ -117,8 +118,8 @@ class AuthorizationLookupConnectionsTest {
         assertThat(dataSource.refusals()).as("lookups that waited in vain for a connection").isZero();
     }
 
-    // LC-02
     @Test
+    @DisplayName("Simultaneous lookups by id each hold one connection and all are served")
     void simultaneousLookupsById() throws Exception {
         List<Object> outcomes = together(CALLERS, () -> service.findById("stored-1"));
 
@@ -127,8 +128,9 @@ class AuthorizationLookupConnectionsTest {
         assertThat(dataSource.refusals()).isZero();
     }
 
-    // LC-03: a refresh saves an authorization that is already stored, and the delegate reads it before it writes
+    // A refresh saves an authorization that is already stored, and the delegate reads it before it writes
     @Test
+    @DisplayName("Simultaneous saves of stored authorizations each hold one connection")
     void simultaneousSavesOfStoredAuthorizations() throws Exception {
         AtomicInteger number = new AtomicInteger();
         List<Object> outcomes = together(CALLERS, () -> {
@@ -145,8 +147,8 @@ class AuthorizationLookupConnectionsTest {
                 .isEqualTo(CALLERS + 1);
     }
 
-    // LC-04
     @Test
+    @DisplayName("The lookup answers what was stored")
     void theLookupAnswersWhatWasStored() {
         OAuth2Authorization found = service.findByToken(TOKEN, OAuth2TokenType.ACCESS_TOKEN);
 
@@ -158,8 +160,9 @@ class AuthorizationLookupConnectionsTest {
         assertThat(service.findById("unknown-id")).isNull();
     }
 
-    // LC-05: a lookup made inside a transaction of its caller joins it and holds that one connection
+    // A lookup made inside a transaction of its caller joins it and holds that one connection
     @Test
+    @DisplayName("A lookup inside a caller's transaction stays on the caller's connection")
     void aLookupInsideACallersTransactionStaysOnTheCallersConnection() {
         TransactionTemplate caller = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         Object found = caller.execute(status -> service.findByToken(TOKEN, OAuth2TokenType.ACCESS_TOKEN));

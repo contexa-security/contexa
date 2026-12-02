@@ -165,7 +165,7 @@ class AnalysesWithoutAUserIdLogTest {
             AtomicLong now = new AtomicLong(1_000_000L);
             ReflectionTestUtils.setField(strategy, AbstractTieredStrategy.class, "missingUserIdRagSearchLog",
                     new ErrorLogThrottle(REPORT_INTERVAL, now::get), ErrorLogThrottle.class);
-            // K151: each search ends before the next analysis and before the clock moves. On the strategy's own pool an
+            // Each search ends before the next analysis and before the clock moves. On the strategy's own pool an
             // analysis that waits past its RAG time (a loaded JVM) goes on while its search still runs, two searches
             // then take the throttle's first turn together, and the first line counts the other one.
             ReflectionTestUtils.setField(strategy, Layer1ContextualStrategy.class, "ragRetrievalExecutor",
@@ -204,7 +204,7 @@ class AnalysesWithoutAUserIdLogTest {
                 }
             });
 
-            // The product version reads past records both ways (plan 6-2): the exact lookup and the similar case
+            // The product version reads past records both ways: the exact lookup and the similar case
             // search are each skipped every time and each written once.
             assertThat(notes).filteredOn(line -> line.contains(PAST_RECORD_LOOKUP_SKIPPED)).hasSize(1);
             assertThat(notes).filteredOn(line -> line.contains(RAG_SEARCH_SKIPPED)).hasSize(1);

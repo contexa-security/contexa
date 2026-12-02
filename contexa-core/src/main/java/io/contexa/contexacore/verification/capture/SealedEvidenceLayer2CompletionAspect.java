@@ -22,7 +22,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * W6-6 (P6-CHANGE-4): completes the prompt trace after Layer2. A Layer2 that drew its own prompt (a second pass, or a
+ * Completes the prompt trace after Layer2. A Layer2 that drew its own prompt (a second pass, or a
  * first pass without a model verdict) left it pending; completing it makes the seal hold the applied stage's prompt.
  * A Layer2 that asked no model left nothing pending, and the Layer1 snapshot stays.
  */

@@ -24,6 +24,7 @@ import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySuppor
 import io.contexa.contexacore.std.pipeline.PipelineConfiguration;
 import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV1OutputInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PostprocessingStepTest {
 
     @Test
+    @DisplayName("Execute copies prompt runtime telemetry into AI response metadata")
     void executeCopiesPromptRuntimeTelemetryIntoAiResponseMetadata() {
         PostprocessingStep step = new PostprocessingStep(Optional.empty());
         SecurityDecisionRequest request = new SecurityDecisionRequest(
@@ -81,8 +83,9 @@ class PostprocessingStepTest {
         assertThat(response.getMetadata("promptCompressionApplied", Boolean.class)).isFalse();
     }
 
-    /** N-OUT-1 (G1-2): the raw answers reach the response with the record keys. */
+    /** The raw answers reach the response with the record keys. */
     @Test
+    @DisplayName("The raw answers reach the response")
     void theRawAnswersReachTheResponse() {
         PostprocessingStep step = new PostprocessingStep(Optional.empty());
         SecurityDecisionRequest request = new SecurityDecisionRequest(
@@ -102,8 +105,9 @@ class PostprocessingStepTest {
         assertThat(response.getMetadata("securityDecisionOutputRetryReason", String.class)).isEqualTo("PARSER_MALFORMED_JSON");
     }
 
-    /** N-OUT-3: the run's output retries reach the response in their order. */
+    /** The run's output retries reach the response in their order. */
     @Test
+    @DisplayName("The output retries reach the response")
     void theOutputRetriesReachTheResponse() {
         PostprocessingStep step = new PostprocessingStep(Optional.empty());
         SecurityDecisionRequest request = new SecurityDecisionRequest(
@@ -123,8 +127,9 @@ class PostprocessingStepTest {
         assertThat(response.getMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, List.class)).isEqualTo(retries);
     }
 
-    /** K17 (D11): the decision rule a v1.0 answer still broke after its retry reaches the response. */
+    /** The decision rule a v1.0 answer still broke after its retry reaches the response. */
     @Test
+    @DisplayName("The rule the answer still broke reaches the response")
     void theRuleTheAnswerStillBrokeReachesTheResponse() {
         PostprocessingStep step = new PostprocessingStep(Optional.empty());
         SecurityDecisionRequest request = new SecurityDecisionRequest(
@@ -142,8 +147,9 @@ class PostprocessingStepTest {
                 .isEqualTo("REQUIRED_BLOCK_BOUNDARY_ACTION_MISMATCH");
     }
 
-    /** Quality plan 3.6: what the response check found of the kept answer's reason codes reaches the response. */
+    /** What the response check found of the kept answer's reason codes reaches the response. */
     @Test
+    @DisplayName("The citation check of the kept answer reaches the response")
     void theCitationCheckOfTheKeptAnswerReachesTheResponse() {
         PostprocessingStep step = new PostprocessingStep(Optional.empty());
         SecurityDecisionRequest request = new SecurityDecisionRequest(
@@ -163,10 +169,11 @@ class PostprocessingStepTest {
     }
 
     /**
-     * Quality plan 3.3: the model calls of the run reach the response, and the prompts drawn for the model call reach
+     * The model calls of the run reach the response, and the prompts drawn for the model call reach
      * it only for a request that asks to keep them (a replay): a decision's response carries no prompt text.
      */
     @Test
+    @DisplayName("The model calls reach the response and the drawn prompts only when the request asks")
     void theModelCallsReachTheResponseAndTheDrawnPromptsOnlyWhenTheRequestAsks() {
         List<Object> calls = PromptRuntimeTelemetrySupport.withModelCall(null, 7_000L, 120L, 90_000L, false);
 

@@ -32,7 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** D46: the seed policies 1 (sign-in page) and 2 (admin area) are kept, and no edit widens them. */
+/** The seed policies 1 (sign-in page) and 2 (admin area) are kept, and no edit widens them. */
 class SeedPolicyGuardTest {
 
     private static final String ADMIN_AREA = "/contexa/admin/**";

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The rows of the locks in a database: the scheduled work of Contexa writes its lock, by the name its annotation gives,
  * in Contexa's own table of Contexa's database, beside an application that has a lock provider of its own, and the
- * application's dormant lock is never written there (R-9 of docs/agent/운영모드-정상화-구현계획.md). Each run makes a
+ * application's dormant lock is never written there. Each run makes a
  * database of its own and drops it.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -68,7 +68,7 @@ class CoreSchedulerLockPostgresTest {
     }
 
     @Test
-    @DisplayName("Contexa 예약 작업의 잠금 행은 Contexa DB의 ctxa_shedlock에 주석의 이름 그대로 쌓이고, 앱의 잠금은 그곳에 쓰이지 않는다")
+    @DisplayName("The lock rows of Contexa's scheduled work land in ctxa_shedlock of Contexa's database under the annotation's names, and the application's lock is never written there")
     void contexasLockRowIsInContexasTableByItsOwnNameAndTheApplicationsIsNot() {
         CoreSchedulerLockAutoConfigurationTest.runner(LegacySchedulerLockApplication.Dormant.class, ContexaJobsDefinition.class)
                 .withBean("contexaDataSource", DataSource.class, () -> dataSource(database))

@@ -36,7 +36,7 @@ public class JdbcPromptGovernanceRuntimeCacheInvalidationService
         String scope = safeScope(registryScope);
         String key = require(promptKey, "promptKey");
         String version = require(promptVersion, "promptVersion");
-        // PV-23: the event names the release's template key and contract version, read from the registry; a version
+        // The event names the release's template key and contract version, read from the registry; a version
         // without a registry row names none, which clears every template key of the prompt key.
         List<Map<String, Object>> release = jdbcTemplate.queryForList(
                 """

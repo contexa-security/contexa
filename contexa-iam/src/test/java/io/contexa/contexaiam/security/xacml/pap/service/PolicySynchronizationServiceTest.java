@@ -139,7 +139,7 @@ class PolicySynchronizationServiceTest {
     }
 
     @Test
-    @DisplayName("D31: the automatic policy names the role, not its description in another language")
+    @DisplayName("The automatic policy names the role, not its description in another language")
     void theDescriptionNamesTheRoleNotItsDescription() {
         when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
         Role role = role("ROLE_USER", "READ", true);
@@ -188,7 +188,7 @@ class PolicySynchronizationServiceTest {
     }
 
     @Test
-    @DisplayName("D42: a role that loses the last permission guarding a resource has its automatic policy deleted")
+    @DisplayName("A role that loses the last permission guarding a resource has its automatic policy deleted")
     void aRoleThatLosesItsLastResourceHasItsPolicyDeleted() {
         Policy existing = Policy.builder().id(41L).name("AUTO_POLICY_FOR_ROLE_SALES").build();
         when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_SALES")).thenReturn(Optional.of(existing));
@@ -204,7 +204,7 @@ class PolicySynchronizationServiceTest {
     }
 
     @Test
-    @DisplayName("N-4: the resources the automatic policy targets are connected to a policy, as the policy center does")
+    @DisplayName("The resources the automatic policy targets are connected to a policy, as the policy center does")
     void theTargetedResourcesAreConnectedToAPolicy() {
         when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
         Role role = role("ROLE_SALES", "READ", true);
@@ -228,7 +228,7 @@ class PolicySynchronizationServiceTest {
     }
 
     @Test
-    @DisplayName("N-4: an automatic policy left with no target is deleted at the start; others stay")
+    @DisplayName("An automatic policy left with no target is deleted at the start; others stay")
     void anAutomaticPolicyWithoutATargetIsDeletedAtTheStart() {
         Policy empty = Policy.builder().id(41L).name("AUTO_POLICY_FOR_ROLE_EMPTY").build();
         Policy targeted = Policy.builder().id(42L).name("AUTO_POLICY_FOR_ROLE_SALES").build();

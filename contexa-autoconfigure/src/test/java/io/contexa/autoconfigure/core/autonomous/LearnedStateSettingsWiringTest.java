@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * BR-C11, BR-C14 and QF-28: the stores of the learned state take the host's retention and observation capacity, the
+ * The stores of the learned state take the host's retention and observation capacity, the
  * defaults leaving them as they were, and the learning promotion runs under the configured lock service.
  */
 class LearnedStateSettingsWiringTest {

@@ -18,6 +18,7 @@ package io.contexa.contexacore.verification.evidence;
 import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacore.autonomous.audit.DecisionRecordSeal;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegrity.Status;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -39,13 +40,14 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** docs/agent A5-6: keyed signatures and links over decision records and sealed evidence. */
+/** Keyed signatures and links over decision records and sealed evidence. */
 class EvidenceSealingTest {
 
     private static final String K1 = Base64.getEncoder().encodeToString("k1-0123456789abcdef0123456789abcd".getBytes());
     private static final String K2 = Base64.getEncoder().encodeToString("k2-0123456789abcdef0123456789abcd".getBytes());
 
     @Test
+    @DisplayName("The signer signs with the active key and verifies with the key a signature names")
     void theSignerSignsWithTheActiveKeyAndVerifiesWithTheKeyASignatureNames() {
         HmacEvidenceSigner first = HmacEvidenceSigner.of(Map.of("k1", K1), null);
         String signature = first.sign("hash-a");
@@ -71,6 +73,7 @@ class EvidenceSealingTest {
     }
 
     @Test
+    @DisplayName("A decision record shows a change a rehash a removed predecessor and an unknown key")
     void aDecisionRecordShowsAChangeARehashARemovedPredecessorAndAnUnknownKey() {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", K1), null);
         AuditLog first = record("ALLOW");
@@ -107,6 +110,7 @@ class EvidenceSealingTest {
 
     /** A sealed record's signature, its key's name or its hash taken away, after sealing began, is a change. */
     @Test
+    @DisplayName("A decision record robbed of its seal fails once older sealed records are kept")
     void aDecisionRecordRobbedOfItsSealFailsOnceOlderSealedRecordsAreKept() {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", K1), null);
         for (Consumer<AuditLog> robbery : List.<Consumer<AuditLog>>of(
@@ -136,6 +140,7 @@ class EvidenceSealingTest {
 
     /** A record from before sealing began carries none of it, and nothing older is sealed. */
     @Test
+    @DisplayName("A decision record from before sealing stays not verifiable")
     void aDecisionRecordFromBeforeSealingStaysNotVerifiable() {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", K1), null);
         AuditLog legacy = record("ALLOW");
@@ -150,6 +155,7 @@ class EvidenceSealingTest {
 
     /** The record of a key never held, in the time the installation's key signs. */
     @ParameterizedTest
+    @DisplayName("A decision record naming a key never held fails where the keys are kept")
     @ValueSource(strings = {"forged-key", "K1", "ephemeral-1a2b3c4d"})
     void aDecisionRecordNamingAKeyNeverHeldFailsWhereTheKeysAreKept(String named) {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", K1), null);
@@ -166,10 +172,11 @@ class EvidenceSealingTest {
     }
 
     /**
-     * docs/agent A5-6: the audit retention deletes the oldest records, so the oldest kept record names a predecessor
+     * The audit retention deletes the oldest records, so the oldest kept record names a predecessor
      * that is gone; that is no mismatch. A predecessor removed while an older sealed record is kept still is.
      */
     @Test
+    @DisplayName("The retentions boundary is no mismatch but a removal inside the chain is")
     void theRetentionsBoundaryIsNoMismatchButARemovalInsideTheChainIs() {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", K1), null);
         AuditLog first = record("ALLOW");
@@ -188,6 +195,7 @@ class EvidenceSealingTest {
     }
 
     @Test
+    @DisplayName("A schema three package covers its tenant user time and predecessor and is signed")
     void aSchemaThreePackageCoversItsTenantUserTimeAndPredecessorAndIsSigned() {
         HmacEvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", K1), null);
         SealedEvidencePackageIntegrity integrity = new SealedEvidencePackageIntegrity(signer);
@@ -212,8 +220,9 @@ class EvidenceSealingTest {
         assertThat(integrity.evaluate(older)).isEqualTo(Status.VERIFIED);
     }
 
-    /** Q-21 (PR-75): where the installation signs, a package without its signature was changed; it cannot just be unread. */
+    /** Where the installation signs, a package without its signature was changed; it cannot just be unread. */
     @Test
+    @DisplayName("A package without its signature fails where the installation signs")
     void aPackageWithoutItsSignatureFailsWhereTheInstallationSigns() {
         SealedEvidencePackageIntegrity integrity = new SealedEvidencePackageIntegrity(signer("k1", K1));
         SealedEvidencePackage pkg = pkg(SealedEvidencePackageIntegrity.LINKED_SCHEMA_VERSION);
@@ -227,8 +236,9 @@ class EvidenceSealingTest {
         assertThat(integrity.evaluate(pkg)).isEqualTo(Status.MISMATCH);
     }
 
-    /** Q-21: a signature made with a key the signer does not hold stays unread: a restart or a retired key gives that. */
+    /** A signature made with a key the signer does not hold stays unread: a restart or a retired key gives that. */
     @Test
+    @DisplayName("A signature of a key not held cannot be verified nor failed")
     void aSignatureOfAKeyNotHeldCannotBeVerifiedNorFailed() {
         SealedEvidencePackageIntegrity first = new SealedEvidencePackageIntegrity(signer("k1", K1));
         SealedEvidencePackage pkg = pkg(SealedEvidencePackageIntegrity.LINKED_SCHEMA_VERSION);
@@ -242,6 +252,7 @@ class EvidenceSealingTest {
      * kept, so nothing else writes such a name. An attacker picks the name, so an ephemeral-looking one changes nothing.
      */
     @ParameterizedTest
+    @DisplayName("A signature naming a key never held fails where the keys are kept")
     @ValueSource(strings = {"forged-key", "K1", "k1 x", "ephemeral-1a2b3c4d", "retired-2019", " "})
     void aSignatureNamingAKeyNeverHeldFailsWhereTheKeysAreKept(String named) {
         Instant keyInUseSince = Instant.parse("2026-10-24T04:00:00Z");
@@ -255,6 +266,7 @@ class EvidenceSealingTest {
 
     /** The cause says what to look at. */
     @Test
+    @DisplayName("A key never held is named as the cause")
     void aKeyNeverHeldIsNamedAsTheCause() {
         Instant keyInUseSince = Instant.parse("2026-10-24T04:00:00Z");
         SealedEvidencePackageIntegrity integrity = linked(new FakeChain(keyInUseSince, keyInUseSince));
@@ -266,6 +278,7 @@ class EvidenceSealingTest {
 
     /** Before the key came into use an ephemeral or retired key signed, and such a package stays unread. */
     @Test
+    @DisplayName("A package from before the key stays not verifiable")
     void aPackageFromBeforeTheKeyStaysNotVerifiable() {
         Instant keyInUseSince = NOW.plus(Duration.ofDays(1));
         SealedEvidencePackageIntegrity integrity = linked(new FakeChain(keyInUseSince, keyInUseSince));
@@ -277,6 +290,7 @@ class EvidenceSealingTest {
 
     /** An ephemeral key is lost with every restart, and each node has its own: an unknown key proves nothing there. */
     @Test
+    @DisplayName("An ephemeral signer still cannot tell an unknown key")
     void anEphemeralSignerStillCannotTellAnUnknownKey() {
         HmacEvidenceSigner ephemeral = HmacEvidenceSigner.of(Map.of(), null);
         SealedEvidencePackageIntegrity integrity = new SealedEvidencePackageIntegrity(ephemeral);
@@ -292,6 +306,7 @@ class EvidenceSealingTest {
 
     /** A signer of another kind does not say, and an unknown key stays what it was. */
     @Test
+    @DisplayName("A signer that does not say keeps an unknown key unread")
     void aSignerThatDoesNotSayKeepsAnUnknownKeyUnread() {
         EvidenceSigner other = new EvidenceSigner() {
             @Override
@@ -318,6 +333,7 @@ class EvidenceSealingTest {
 
     /** Lowering the schema skipped the signature, so any text in its two columns read as a verified package. */
     @ParameterizedTest
+    @DisplayName("A lowered package with any signature fails")
     @ValueSource(strings = {"k1", "forged-key", "ephemeral-1a2b3c4d"})
     void aLoweredPackageWithAnySignatureFails(String named) {
         Instant keyInUseSince = Instant.parse("2026-10-24T04:00:00Z");
@@ -333,8 +349,9 @@ class EvidenceSealingTest {
         }
     }
 
-    /** Q-21 (PR-75): measured, a decision changed and its schema lowered read as fully verified with no key at all. */
+    /** Measured before the fix: a decision changed and its schema lowered read as fully verified with no key at all. */
     @Test
+    @DisplayName("A package lowered to an older schema after signing began fails")
     void aPackageLoweredToAnOlderSchemaAfterSigningBeganFails() {
         Instant signedSince = Instant.parse("2026-10-24T04:00:00Z");
         SealedEvidencePackageIntegrity integrity = linked(new FakeChain(signedSince));
@@ -346,8 +363,9 @@ class EvidenceSealingTest {
         }
     }
 
-    /** Q-21: a package captured before the first signed one was sealed without a key, as its schema says. */
+    /** A package captured before the first signed one was sealed without a key, as its schema says. */
     @Test
+    @DisplayName("A package captured before signing began stays verified")
     void aPackageCapturedBeforeSigningBeganStaysVerified() {
         SealedEvidencePackageIntegrity integrity = linked(new FakeChain(Instant.parse("2026-10-24T06:00:00Z")));
         SealedEvidencePackage past = pkg(2);
@@ -359,8 +377,9 @@ class EvidenceSealingTest {
         assertThat(integrity.evaluate(past)).as("its hash still holds it").isEqualTo(Status.MISMATCH);
     }
 
-    /** Q-21: a blanked hash is no way out of the signature either. */
+    /** A blanked hash is no way out of the signature either. */
     @Test
+    @DisplayName("A package without its hashes fails where a signature is due")
     void aPackageWithoutItsHashesFailsWhereASignatureIsDue() {
         SealedEvidencePackageIntegrity integrity = new SealedEvidencePackageIntegrity(signer("k1", K1));
         SealedEvidencePackage blanked = pkg(SealedEvidencePackageIntegrity.LINKED_SCHEMA_VERSION);
@@ -376,8 +395,9 @@ class EvidenceSealingTest {
         assertThat(new SealedEvidencePackageIntegrity().evaluate(blanked)).as("no signer").isEqualTo(Status.UNVERIFIABLE);
     }
 
-    /** Q-21 (PR-76): measured, removing a package left the next one passing. */
+    /** Measured before the fix: removing a package left the next one passing. */
     @Test
+    @DisplayName("A package whose predecessor is gone inside the retention fails")
     void aPackageWhosePredecessorIsGoneInsideTheRetentionFails() {
         FakeChain chain = new FakeChain(null);
         chain.previousKept = false;
@@ -388,6 +408,7 @@ class EvidenceSealingTest {
     }
 
     @Test
+    @DisplayName("A package whose predecessor is kept passes")
     void aPackageWhosePredecessorIsKeptPasses() {
         SealedEvidencePackageIntegrity integrity = linked(new FakeChain(null));
 
@@ -395,10 +416,11 @@ class EvidenceSealingTest {
     }
 
     /**
-     * Q-21: the retention removes packages from inside the chain too: a clean package goes after the clean period, one
+     * The retention removes packages from inside the chain too: a clean package goes after the clean period, one
      * with a finding stays. A predecessor that may have gone that way, or the retention's oldest edge, is no mismatch.
      */
     @Test
+    @DisplayName("A predecessor the retention may have removed is no mismatch")
     void aPredecessorTheRetentionMayHaveRemovedIsNoMismatch() {
         FakeChain chain = new FakeChain(null);
         chain.previousKept = false;
@@ -413,6 +435,7 @@ class EvidenceSealingTest {
     }
 
     @Test
+    @DisplayName("The first linked package names no predecessor")
     void theFirstLinkedPackageNamesNoPredecessor() {
         FakeChain chain = new FakeChain(null);
         chain.previousKept = false;
@@ -424,8 +447,9 @@ class EvidenceSealingTest {
         assertThat(integrity.evaluate(first)).isEqualTo(Status.VERIFIED);
     }
 
-    /** Q-21: a store that does not answer says nothing about the package; a screen or an inspection goes on. */
+    /** A store that does not answer says nothing about the package; a screen or an inspection goes on. */
     @Test
+    @DisplayName("A chain that cannot be read leaves the package unread")
     void aChainThatCannotBeReadLeavesThePackageUnread() {
         FakeChain chain = new FakeChain(null);
         chain.failure = new IllegalStateException("store down");
@@ -497,10 +521,11 @@ class EvidenceSealingTest {
     }
 
     /**
-     * docs/agent CF-28: a store keeps the capture time to the microsecond (PostgreSQL), so a package captured with
+     * A store keeps the capture time to the microsecond (PostgreSQL), so a package captured with
      * nanoseconds is sealed with the time the store keeps and verifies when it is read back, as a decision record does.
      */
     @Test
+    @DisplayName("A schema three package captured with nanoseconds verifies as the store keeps it")
     void aSchemaThreePackageCapturedWithNanosecondsVerifiesAsTheStoreKeepsIt() {
         SealedEvidencePackageIntegrity integrity = new SealedEvidencePackageIntegrity(
                 HmacEvidenceSigner.of(Map.of("k1", K1), null));

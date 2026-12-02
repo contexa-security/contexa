@@ -20,7 +20,7 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import java.util.Map;
 
 /**
- * W6-9 (P6-CHANGE-6): the mark of a shadow run's copy of an event. A marked event is analysed apart from the decision:
+ * The mark of a shadow run's copy of an event. A marked event is analysed apart from the decision:
  * it adds nothing to the session context, writes no learning and makes no other shadow run.
  */
 public final class PromptShadowRun {
@@ -28,7 +28,7 @@ public final class PromptShadowRun {
     public static final String MARK = "promptShadowRun";
 
     /**
-     * N-SHD-1: the event metadata key, and the key of a shadow seal's decision section, of the request a shadow run's
+     * The event metadata key, and the key of a shadow seal's decision section, of the request a shadow run's
      * copy was made from: the id that request's decision is traced and sealed under. The copy keeps its own request id.
      */
     public static final String ORIGINAL_REQUEST_ID = "shadowOfRequestId";
@@ -41,7 +41,7 @@ public final class PromptShadowRun {
     }
 
     /**
-     * N-SHD-1: the id an event's decision is traced and sealed under: its request id, else its correlation id, else its
+     * The id an event's decision is traced and sealed under: its request id, else its correlation id, else its
      * event id, as the prompt trace store and the sealed package assembler read it.
      */
     public static String requestIdOf(SecurityEvent event) {

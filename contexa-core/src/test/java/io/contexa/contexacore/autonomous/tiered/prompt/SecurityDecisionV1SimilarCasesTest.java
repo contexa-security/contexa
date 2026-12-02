@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.3 B7, D3): a variant with the similarity search draws the similar cases apart as SimilarCase lines, and
+ * A variant with the similarity search draws the similar cases apart as SimilarCase lines, and
  * every other line, count and state stays the exact lookup's, so the measurement compares the similar cases alone.
  */
 class SecurityDecisionV1SimilarCasesTest {
@@ -106,7 +106,7 @@ class SecurityDecisionV1SimilarCasesTest {
     }
 
     /**
-     * Plan 2.3 A11 (and the 1-2 condition moved to 1-5): every golden case drawn by every v1.0 variant at both budget
+     * Every golden case drawn by every v1.0 variant at both budget
      * profiles keeps the v1.0 dictionary's form, by the render's own audit; a line out of its form is named.
      */
     @Test
@@ -135,7 +135,7 @@ class SecurityDecisionV1SimilarCasesTest {
     }
 
     /**
-     * Plan 2.3 A12: a v1.0 render reads its completeness on the UNKNOWN block and the canonical fields together, so a
+     * A v1.0 render reads its completeness on the UNKNOWN block and the canonical fields together, so a
      * render whose context misses a canonical field the v19 completeness reads is never sufficient.
      */
     @Test
@@ -163,7 +163,7 @@ class SecurityDecisionV1SimilarCasesTest {
         assertThat(missingFields).isPositive();
     }
 
-    /** Plan 2.3 A13: a prompt that draws similar cases alone still states that past records reached it. */
+    /** A prompt that draws similar cases alone still states that past records reached it. */
     @Test
     void similarCaseLinesCountAsPastRecordsThatReachedThePrompt() {
         ObjectNode onlySimilar = withSimilarCases(goldenCase("A1"), 2, null).deepCopy();

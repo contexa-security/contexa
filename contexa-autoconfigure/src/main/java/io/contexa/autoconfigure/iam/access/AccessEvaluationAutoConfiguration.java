@@ -32,7 +32,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 
 /**
- * docs/agent B4: the OpenID AuthZEN evaluation API ({@code contexa.security.zerotrust.authzen.enabled}, off by
+ * The OpenID AuthZEN evaluation API ({@code contexa.security.zerotrust.authzen.enabled}, off by
  * default). It decides through the engine's synchronous decision path, so it comes after the autonomous
  * configurations that make that path.
  */

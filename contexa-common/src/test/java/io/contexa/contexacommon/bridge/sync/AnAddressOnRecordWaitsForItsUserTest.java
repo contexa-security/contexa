@@ -105,7 +105,7 @@ class AnAddressOnRecordWaitsForItsUserTest {
     }
 
     @Test
-    @DisplayName("메일이 없던 사본은 가짜 메일 없이 비어 있다가, 레거시가 처음 보여 주는 실제 메일을 바로 받는다")
+    @DisplayName("A copy that had no email stays empty without a made-up email, and takes the real email the legacy application first shows at once")
     void aMadeUpAddressGivesWay() {
         shows(null);
         assertThat(address()).isNull();
@@ -216,7 +216,7 @@ class AnAddressOnRecordWaitsForItsUserTest {
     }
 
     @Test
-    @DisplayName("Contexa 계정이 가진 메일은 사본 메일로 확정하지 않고 계속 기다린다")
+    @DisplayName("An email that a Contexa account holds is not settled as the copy's email, and the copy keeps waiting")
     void anAddressAnotherUserHolds() {
         shows("alice@corp.example");
         shows("bob@corp.example");

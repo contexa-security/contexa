@@ -25,7 +25,7 @@ import jakarta.servlet.http.HttpSessionListener;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * K73: a tracked session that ends is no longer active. The servlet container destroys an HTTP session at a logout, at
+ * A tracked session that ends is no longer active. The servlet container destroys an HTTP session at a logout, at
  * its idle limit and when the application invalidates it, and replaces its id when the person signs in again; the row
  * the session was tracked under is marked expired then, so the console counts and lists only the sessions that are.
  * Whether the session has such a row is the database's answer, not this node's: where nodes share their sessions, the

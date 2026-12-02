@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * One answer of a measurement (plan 3.3): what a prompt version decided for a case in one run.
+ * One answer of a measurement: what a prompt version decided for a case in one run.
  *
  * @param caseKey             the case
  * @param run                 the run, counted from 1

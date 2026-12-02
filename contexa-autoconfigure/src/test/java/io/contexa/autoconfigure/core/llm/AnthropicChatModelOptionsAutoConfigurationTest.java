@@ -29,13 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Claude Haiku 5.5: the defaults of the Anthropic chat model Contexa calls are made fit for the Claude model it runs.
  * Spring AI sets a default temperature of 0.8, which the newest Claude models refuse with a 400 error; and Anthropic
- * caches only the prompt a request marks, so the system prompt is marked unless a cache strategy is configured. R-9: this
+ * caches only the prompt a request marks, so the system prompt is marked unless a cache strategy is configured. This
  * is done on Contexa's own instance of the model; the model it is made from keeps its options.
  */
 class AnthropicChatModelOptionsAutoConfigurationTest {
 
     @Test
-    @DisplayName("기본 샘플링만 받는 Claude 모델의 Contexa 인스턴스는 Spring AI 온도를 빼고 시스템 프롬프트를 캐시하며 원본은 그대로다")
+    @DisplayName("Contexa's instance of a Claude model that accepts only the default sampling drops the Spring AI temperature and caches the system prompt, while the original stays as it is")
     void aClaudeModelThatTakesOnlyTheDefaultSamplingLosesTheSpringAiTemperatureAndCachesItsSystemPrompt() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-5-5").temperature(0.8d)
                 .topK(5).maxTokens(500).build());
@@ -53,7 +53,7 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("같은 모델의 Contexa 인스턴스는 한 번만 만들어진다")
+    @DisplayName("Contexa's instance of the same model is made only once")
     void aModelsInstanceIsMadeOnce() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-5-5").maxTokens(500).build());
         ContexaChatModelCopies copies = copies(new MockEnvironment());
@@ -62,7 +62,7 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("이전 Claude 모델은 샘플링을 유지하고 설정된 캐시 전략도 유지한다")
+    @DisplayName("An older Claude model keeps its sampling, and a configured cache strategy is kept as well")
     void anOlderClaudeModelKeepsItsSamplingAndAConfiguredCacheStrategyIsKept() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-4-5").temperature(0.8d)
                 .cacheOptions(AnthropicCacheOptions.builder().strategy(AnthropicCacheStrategy.TOOLS_ONLY).build())
@@ -75,7 +75,7 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("시스템 프롬프트 캐시는 설정으로 끌 수 있다")
+    @DisplayName("The system prompt cache can be switched off by a setting")
     void theSystemPromptCacheCanBeTurnedOff() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-5-5").build());
 
@@ -106,7 +106,7 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
     }
 
     /**
-     * Design 4.5-A: from Anthropic API version 2026-10-21 every model refuses every temperature, top-p and top-k value,
+     * From Anthropic API version 2026-10-21 every model refuses every temperature, top-p and top-k value,
      * default values included (Claude API migration guide), so no Claude model's defaults keep one.
      */
     @Test
@@ -138,6 +138,7 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
      * the post-processors.
      */
     @Test
+    @DisplayName("The post-processor bean methods take no parameters")
     void thePostProcessorBeanMethodsTakeNothing() {
         assertThat(Arrays.stream(AnthropicChatModelOptionsAutoConfiguration.class.getDeclaredMethods())
                 .filter(method -> method.isAnnotationPresent(Bean.class)))

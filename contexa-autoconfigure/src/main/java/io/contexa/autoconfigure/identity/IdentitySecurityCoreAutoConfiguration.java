@@ -311,24 +311,24 @@ public class IdentitySecurityCoreAutoConfiguration {
                 sessionRepository, stateMachineIntegrator, lockService, contexaMfaFlowUrlRegistry, actionRepository,
                 securityZeroTrustProperties);
         filter.setUnanalysedRequestRecorder(unanalysedRequestRecorder.getIfAvailable());
-        // Ownership design Q-5: a stored CHALLENGE is enforced under ENFORCE only.
+        // A stored CHALLENGE is enforced under ENFORCE only.
         filter.setEnforcing(securityZeroTrustProperties::isEnforcementEnabled);
-        // Ownership design S-1/S-2: in mode SANDBOX, where the application signs its users in, a CHALLENGE goes to Contexa's step-up.
+        // In mode SANDBOX, where the application signs its users in, a CHALLENGE goes to Contexa's step-up.
         if (enforcesFromFilterSlot(bridgeProperties)) {
             filter.setSandboxStepUp(sandboxStepUp.getIfAvailable());
         }
-        // docs/agent A5-2, A5-9, F-2: agents' requests meet their accountable person's confirmation.
+        // Agents' requests meet their accountable person's confirmation.
         AgentConfirmationService confirmations = agentConfirmations.getIfAvailable();
         if (confirmations != null) {
             SecurityZeroTrustProperties.AgentSettings agent = securityZeroTrustProperties.getAgent();
             AgentConfirmationGate gate = new AgentConfirmationGate(confirmations, actionRepository, responseWriter,
                     agent.getConfirmationMaxBodyBytes(), agent.getConfirmationLinkBaseUrl(), null);
             gate.setDelegationRegistry(delegationRegistry.getIfAvailable());
-            // docs/agent A5-4: a request outside an agent's narrowed scope is refused.
+            // A request outside an agent's narrowed scope is refused.
             gate.setScopes(agentScopes.getIfAvailable());
-            // docs/agent A5-7: the call limits and the denial alarm of agents.
+            // The call limits and the denial alarm of agents.
             gate.setCallGuard(agentCallGuard.getIfAvailable());
-            // docs/agent G-9: in the report-only mode the gate records and lets the request on.
+            // In the report-only mode the gate records and lets the request on.
             gate.setEnforcing(securityZeroTrustProperties::isEnforcementEnabled);
             filter.setAgentConfirmationGate(gate);
         }
@@ -337,7 +337,7 @@ public class IdentitySecurityCoreAutoConfiguration {
 
     /**
      * Under mode SANDBOX Contexa builds no main chain, so the filter runs in Contexa's filter slot right after the
-     * application's Spring Security chain (ownership design S-1, R-10 of docs/agent/운영모드-정상화-구현계획.md). Under mode
+     * application's Spring Security chain. Under mode
      * FULL it runs inside Contexa's chain only and stays out of the slot.
      */
     @Bean(name = "contexaZeroTrustChallengeFilterRegistrationBean")
@@ -389,15 +389,15 @@ public class IdentitySecurityCoreAutoConfiguration {
         filter.setUnanalysedRequestRecorder(unanalysedRequestRecorder.getIfAvailable());
         // An administrator under a BLOCK who passed MFA reaches the block list.
         filter.setBlockMfaStateStore(blockMfaStateStore.getIfAvailable());
-        // Ownership design Q-5: a stored BLOCK or ESCALATE is enforced under ENFORCE only.
+        // A stored BLOCK or ESCALATE is enforced under ENFORCE only.
         filter.setEnforcing(securityZeroTrustProperties::isEnforcementEnabled);
         filter.setMonitoringHeaders(securityZeroTrustProperties.isMonitoringHeaders());
-        // docs/agent A5-3: an agent whose escalation turns into a block is stopped.
+        // An agent whose escalation turns into a block is stopped.
         agentContainment.ifAvailable(filter::setAgentContainment);
         // With allow-escalate-final-action off an ESCALATE is never held or promoted here.
         filter.setEscalateTerminalAction(tieredStrategyProperties.getIfAvailable(TieredStrategyProperties::new)
                 .getLayer2().escalateTerminalAction());
-        // Ownership design S-1/S-2: in mode SANDBOX, where the application signs its users in, a BLOCK's release by MFA goes to the step-up.
+        // In mode SANDBOX, where the application signs its users in, a BLOCK's release by MFA goes to the step-up.
         if (enforcesFromFilterSlot(bridgeProperties)) {
             filter.setSandboxStepUp(sandboxStepUp.getIfAvailable());
         }
@@ -441,9 +441,9 @@ public class IdentitySecurityCoreAutoConfiguration {
     }
 
     /**
-     * Q-13: holds the passkey registration of Contexa's own sign-in to the gate. The flow is looked up when a request
+     * Holds the passkey registration of Contexa's own sign-in to the gate. The flow is looked up when a request
      * comes, as the chains that say whether one exists are built after this bean, and for the realm of that request
-     * (R-13): the console's administrators verify in their own flow, the application's users in one of the application's.
+     * the console's administrators verify in their own flow, the application's users in one of the application's.
      */
     @Bean(name = "contexaPasskeyRegistrationGate")
     @Lazy(false)

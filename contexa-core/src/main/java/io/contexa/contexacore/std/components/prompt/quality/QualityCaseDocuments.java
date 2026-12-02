@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One labelled case as a JSON document (plan 3.2), in the form a case of a case set document has: its key, root,
+ * One labelled case as a JSON document, in the form a case of a case set document has: its key, root,
  * grade, input, right answer and environment. Where it comes from and when it came in are kept beside the document,
  * not in it, as they are no content of the case. A case written and read again has the same content hash.
  */

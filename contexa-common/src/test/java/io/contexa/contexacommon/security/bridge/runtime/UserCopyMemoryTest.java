@@ -54,6 +54,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
+    @DisplayName("What is kept is given back for the same facts as a found copy")
     void whatIsKeptIsGivenBackForTheSameFactsAsAFoundCopy() {
         memory.remember(facts("alice", "203.0.113.5", "s-1", Instant.parse("2026-11-11T00:00:00Z")), ALICE_COPY);
 
@@ -65,9 +66,9 @@ class UserCopyMemoryTest {
         assertThat(kept.result().updated()).isFalse();
     }
 
-    /** bridge v2 B5-2, ContexaUsers.delete: the deleted user's copy is not given again, another user's stays kept. */
+    /** ContexaUsers.delete: the deleted user's copy is not given again, another user's stays kept. */
     @Test
-    @DisplayName("삭제한 사용자의 기억만 비우고 다른 사용자의 기억은 남긴다")
+    @DisplayName("Only the deleted user is forgotten and the other users stay kept")
     void forgettingAUserLeavesTheOtherUsersKept() {
         memory.remember(facts("alice", "203.0.113.5", "s-1", null), ALICE_COPY);
         memory.remember(facts("bob", "203.0.113.6", "s-2", null), ALICE_COPY);
@@ -80,6 +81,7 @@ class UserCopyMemoryTest {
 
     /** The synchronisation compares neither the session nor the time of the sign-in before it writes, and neither does this. */
     @Test
+    @DisplayName("A new session of the same user finds the copy kept")
     void aNewSessionOfTheSameUserFindsTheCopyKept() {
         memory.remember(facts("alice", "203.0.113.5", "s-1", Instant.parse("2026-11-11T00:00:00Z")), ALICE_COPY);
 
@@ -87,17 +89,18 @@ class UserCopyMemoryTest {
     }
 
     @Test
-    @DisplayName("다른 이름이나 다른 권한은 다른 사실이고, 요청 IP만 다르면 같은 사실이다")
+    @DisplayName("Another name or other authorities are other facts, and only another request IP is the same facts")
     void anotherAddressAnotherNameOrOtherAuthoritiesAreNotTheSameFacts() {
         memory.remember(facts("alice", "203.0.113.5", "s-1", null), ALICE_COPY);
 
         assertThat(memory.recall(facts("alice", "198.51.100.7", "s-1", null)))
-                .as("the request's address is no fact of the copy (bridge v2 B5-1, DB-4)").isNotNull();
+                .as("the request's address is no fact of the copy").isNotNull();
         assertThat(memory.recall(withAuthorities("alice", "ROLE_USER", "ROLE_ADMIN"))).isNull();
         assertThat(memory.recall(facts("bob", "203.0.113.5", "s-1", null))).as("another user").isNull();
     }
 
     @Test
+    @DisplayName("What is kept expires")
     void whatIsKeptExpires() {
         memory.remember(facts("alice", "203.0.113.5", "s-1", null), ALICE_COPY);
 
@@ -108,6 +111,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
+    @DisplayName("The number of subjects kept is bounded")
     void theNumberOfSubjectsKeptIsBounded() {
         memory.close();
         memory = new UserCopyMemory(Duration.ofSeconds(60), 3, ticker);
@@ -121,6 +125,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
+    @DisplayName("Nothing is kept when the copy is to be written on every request")
     void nothingIsKeptWhenTheCopyIsToBeWrittenOnEveryRequest() {
         memory.close();
         memory = new UserCopyMemory(Duration.ZERO, 100, ticker);
@@ -130,7 +135,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
-    @DisplayName("사본이 저장하지 않는 속성은 비교하지 않으므로 비교할 수 없는 값이 있어도 실패 없이 기억한 사본을 준다")
+    @DisplayName("Attributes the copy does not store are not compared, so a value that cannot be compared still gives the kept copy without failing")
     void aValueThatCannotBeComparedKeepsNothingAndFailsNothing() {
         memory.remember(UserCopyMemory.Facts.of(hostile()), ALICE_COPY);
 
@@ -138,6 +143,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
+    @DisplayName("An authentication without a subject has no facts")
     void anAuthenticationWithoutASubjectHasNoFacts() {
         AuthenticationStamp nameless = new AuthenticationStamp("  ", null, null, true, null, null, null, null, null, null,
                 List.of(), Map.of());
@@ -146,6 +152,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
+    @DisplayName("One synchronisation of a subject at a time and what it answers is kept")
     void oneSynchronisationOfASubjectAtATimeAndWhatItAnswersIsKept() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger runs = new AtomicInteger();
@@ -165,6 +172,7 @@ class UserCopyMemoryTest {
     }
 
     @Test
+    @DisplayName("A synchronisation that got no answer keeps nothing and the next one runs")
     void aSynchronisationThatGotNoAnswerKeepsNothingAndTheNextOneRuns() throws Exception {
         UserCopyMemory.Facts facts = facts("alice", "203.0.113.5", "s-1", null);
         CountDownLatch first = new CountDownLatch(1);
@@ -182,6 +190,7 @@ class UserCopyMemoryTest {
 
     /** No copy for the facts (an empty answer) is an answer: it is kept, and asked again only when it expires. */
     @Test
+    @DisplayName("An answer of no copy is kept")
     void anAnswerOfNoCopyIsKept() throws Exception {
         UserCopyMemory.Facts facts = facts("alice", "203.0.113.5", "s-1", null);
         memory.synchroniseAway(facts, Optional::empty);
@@ -192,6 +201,7 @@ class UserCopyMemoryTest {
 
     /** Contexa's database is down: the request's guard answers at once, nothing is kept, and the request was never held. */
     @Test
+    @DisplayName("An outage of the database is skipped at once and keeps nothing")
     void anOutageOfTheDatabaseIsSkippedAtOnceAndKeepsNothing() throws Exception {
         ContexaStores stores = new ContexaStores();
         stores.database().watchWith(() -> {

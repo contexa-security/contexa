@@ -54,18 +54,18 @@ public class PasswordPolicyService {
         this.messageSource = messageSource;
     }
 
-    /** K75: a change of the policy is audited; without the facade nothing is recorded. */
+    /** A change of the policy is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
-    /** K76: the accounts whose expired password a change of the policy's days changes; null changes none. */
+    /** The accounts whose expired password a change of the policy's days changes; null changes none. */
     @Nullable
     private UserRepository accounts;
 
-    /** K75: records the changes of the policy. */
+    /** Records the changes of the policy. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }
 
-    /** K76: the accounts that say whether their password expired, set again when the policy is kept. */
+    /** The accounts that say whether their password expired, set again when the policy is kept. */
     public void setAccounts(@Nullable UserRepository accounts) {
         this.accounts = accounts;
     }
@@ -87,7 +87,7 @@ public class PasswordPolicyService {
             new Bound("historyCount", "admin.password.policy.history.count", 0, 24, PasswordPolicy::getHistoryCount));
 
     /**
-     * K75: every value of the policy by its form field, and the label it is shown under; what a change of the policy is
+     * Every value of the policy by its form field, and the label it is shown under; what a change of the policy is
      * recorded by (the dashboard names the values changed by their labels).
      */
     public static final Map<String, String> FIELD_LABELS = fieldLabels();
@@ -195,7 +195,7 @@ public class PasswordPolicyService {
     }
 
     /**
-     * K76: every account says whether its password is past the days the policy keeps now, as a sign-in reads it
+     * Every account says whether its password is past the days the policy keeps now, as a sign-in reads it
      * (LoginPolicyService.isCredentialsExpired), so a policy that lets passwords live longer frees them at once.
      */
     private void markExpiredPasswords(int expiryDays) {
@@ -211,7 +211,7 @@ public class PasswordPolicyService {
         accounts.markCredentialsExpiredChangedBefore(changedBefore);
     }
 
-    /** K75: the values the change changed, before and after; a save that changed none records nothing. */
+    /** The values the change changed, before and after; a save that changed none records nothing. */
     private void auditChange(Map<String, Object> before, Map<String, Object> after) {
         Map<String, Object> was = new LinkedHashMap<>();
         Map<String, Object> now = new LinkedHashMap<>();

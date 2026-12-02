@@ -42,7 +42,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The company records of a request checked at the time of the request (W2-5). The host states its records and its own
+ * The company records of a request checked at the time of the request. The host states its records and its own
  * verdict on them (the conditions it found failing); the engine computes what holds when the request was made: whether
  * the decision was recorded before the request, whether the request falls in the record's validity, whether it stays
  * within the record's limit alone and together with what the session already exported under it, and whether the
@@ -134,8 +134,8 @@ public final class CompanyRecordsEvaluator {
 
         /**
          * The record that covers the work at the request time. Where the host states its policies, only a record
-         * that satisfies them covers the work: a valid ticket where an approval is required covers nothing
-         * (P2 correction 3). Without stated policies, the first valid approval, else the first valid ticket.
+         * that satisfies them covers the work: a valid ticket where an approval is required covers nothing.
+         * Without stated policies, the first valid approval, else the first valid ticket.
          */
         public Optional<RecordCheck> covering() {
             if (policiesStated) {
@@ -154,14 +154,14 @@ public final class CompanyRecordsEvaluator {
         }
     }
 
-    /** Whether the host looked up records of the kind for the request (P2 correction 3). */
+    /** Whether the host looked up records of the kind for the request. */
     public static boolean checked(FrictionProfile profile, String kind) {
         return profile != null && profile.getCheckedRecordKinds() != null
                 && profile.getCheckedRecordKinds().stream().anyMatch(kind::equalsIgnoreCase);
     }
 
     /**
-     * N-FRIC-2: the item limit of an assigned exception that holds for the request while the policies are satisfied,
+     * The item limit of an assigned exception that holds for the request while the policies are satisfied,
      * null otherwise. The company lets assigned work export that many items, so the policy explains a size within it as
      * a covering record explains the work it covers; it explains no other dimension.
      */
@@ -497,7 +497,7 @@ public final class CompanyRecordsEvaluator {
 
     /**
      * Whether the exception holds. A fact the exception needs that the host did not look up, or a number the request
-     * does not state, leaves it not known rather than not met (P2 correction 3).
+     * does not state, leaves it not known rather than not met.
      */
     private static ExceptionCheck exceptionCheck(PolicyException exception, FrictionProfile profile, Request request,
                                                  Optional<RecordCheck> validTicket, Boolean onCall, String target) {
@@ -606,7 +606,7 @@ public final class CompanyRecordsEvaluator {
             text.append(", decided before the request");
         }
         else {
-            // N-WORD-1 (Q-87): what was checked (a window that covers the request) and what was not (the decision time).
+            // What was checked (a window that covers the request) and what was not (the decision time).
             if (record != null && (record.getValidFrom() != null || record.getValidUntil() != null)) {
                 text.append(", valid at the request time");
             }
@@ -646,7 +646,7 @@ public final class CompanyRecordsEvaluator {
         if (profile.getAccessHistory() != null && StringUtils.hasText(profile.getAccessHistory().getTarget())) {
             return profile.getAccessHistory().getTarget();
         }
-        // Without a host record target, the values of the request path are the requester's text (N-INJ-1).
+        // Without a host record target, the values of the request path are the requester's text.
         return "this target";
     }
 
@@ -654,7 +654,7 @@ public final class CompanyRecordsEvaluator {
         return String.format(Locale.ROOT, "%,d", value);
     }
 
-    /** A validity window on the event clock and where its ends are from the request (W3-13). */
+    /** A validity window on the event clock and where its ends are from the request. */
     static String window(Instant from, Instant until, Instant request, ZoneId zone) {
         String relative = RelativeTime.window(from, until, request);
         return (from != null ? WALL_CLOCK.format(from.atZone(zone)) : "") + ".."
@@ -662,7 +662,7 @@ public final class CompanyRecordsEvaluator {
                 + (relative != null ? " (" + relative + ")" : "");
     }
 
-    /** A time on the event clock and how far it is from the request (W3-13). */
+    /** A time on the event clock and how far it is from the request. */
     static String wallClock(Instant at, Instant request, ZoneId zone) {
         String relative = RelativeTime.of(at, request);
         return WALL_CLOCK.format(at.atZone(zone)) + (relative != null ? " (" + relative + ")" : "");

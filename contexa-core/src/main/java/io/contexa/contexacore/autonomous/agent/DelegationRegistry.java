@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The delegations Contexa keeps (docs/agent OC-1): what each person delegated to which agent, for how long. People
+ * The delegations Contexa keeps: what each person delegated to which agent, for how long. People
  * record and revoke their own delegations through the delegation API; administrators and integrations record them
  * for others. Every agent request is decided with the delegation it runs under ({@link RegistryDelegationRecordLookup}).
  *

@@ -25,7 +25,7 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 
 /**
- * Revokes an agent's tokens on Contexa's authorization server (docs/agent A5-3): the authorizations of the principal
+ * Revokes an agent's tokens on Contexa's authorization server: the authorizations of the principal
  * (the person the agent acts for, or the agent's client) issued to the agent's client whose tokens still work, a
  * refresh token or none (client credentials, token exchange). Where the application is the authorization server as
  * well, a revoked access token is refused on its next request ({@code OAuth2AuthorizationValidator}); a separate

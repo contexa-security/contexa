@@ -62,14 +62,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
- * The trial of a prompt version (plan 3.10 (4), 6-5): the latest sealed decisions, up to the count asked for, decided
+ * The trial of a prompt version: the latest sealed decisions, up to the count asked for, decided
  * again with the version and with the version it is compared with. Nothing is applied: each answer is kept in the
  * trial's tables and the trial shows how the two versions answered. A trial runs one at a time per prompt, in the line
  * of this server with the measurements, and its model calls wait behind the decisions at the model server's gate; it
- * can be cancelled. Quality plan 3.10: after a first answer of ESCALATE the second pass is asked with the server's
+ * can be cancelled. After a first answer of ESCALATE the second pass is asked with the server's
  * second-layer model, and the closing rules of the server's settings give each answer's final action beside its first.
  *
- * <p>Quality plan 3.3 (supplement U2): the servers of one database run the trials and the measurements one at a time,
+ * <p>The servers of one database run the trials and the measurements one at a time,
  * under the lock they share ({@link QualityRunLease}). A trial keeps the sealed decisions it chose, and the server that
  * runs it keeps a heartbeat on it; a server that stops lets the lock and the heartbeat run out, and whichever server
  * takes the lock next resumes the trial, skipping the sealed decisions and versions already answered. A cancellation
@@ -107,7 +107,7 @@ public class PromptVersionTrials implements AutoCloseable {
         COUNT,
         /** A version is missing, hidden, or the two are the same. */
         VERSION,
-        /** Only the security decision has sealed decisions to decide again (plan 3.11). */
+        /** Only the security decision has sealed decisions to decide again. */
         PROMPT,
         /** Another trial of the prompt has not finished. */
         RUNNING,
@@ -139,7 +139,7 @@ public class PromptVersionTrials implements AutoCloseable {
      * @param decisionMs   how long the replay took
      * @param answerTokens the tokens of the answer, when the model counted them
      * @param failure      why the replay gave no answer; null otherwise
-     * @param finalAction  quality plan 3.10: the action the decision ends in under the closing rules, after the second
+     * @param finalAction  the action the decision ends in under the closing rules, after the second
      *                     pass of an ESCALATE; null when it cannot be computed
      */
     public record Replayed(String action, String reason, boolean formatError, Long decisionMs, Integer answerTokens,
@@ -184,7 +184,7 @@ public class PromptVersionTrials implements AutoCloseable {
     /**
      * How one version answered in a trial.
      *
-     * @param finalAnswered quality plan 3.10: the answers with a final action under the closing rules
+     * @param finalAnswered the answers with a final action under the closing rules
      * @param finalActions  the final actions, in the order of {@link #ACTIONS}
      */
     public record Side(int number, String name, long answered, long noAnswer, long formatErrors, Long averageMs,
@@ -257,7 +257,7 @@ public class PromptVersionTrials implements AutoCloseable {
         });
     }
 
-    /** Whether trials can be run for the prompt: only the security decision has sealed decisions (plan 3.11). */
+    /** Whether trials can be run for the prompt: only the security decision has sealed decisions. */
     public static boolean offeredFor(String prompt) {
         return SecurityDecisionPromptDocument.PROMPT.equals(prompt);
     }
@@ -335,7 +335,7 @@ public class PromptVersionTrials implements AutoCloseable {
                 Math.max(1, limit));
     }
 
-    /** Quality plan 3.8: how many trials the prompt has in the scope, of every state. */
+    /** How many trials the prompt has in the scope, of every state. */
     public long count(String scope, String prompt) {
         Long count = jdbc.get().queryForObject("select count(*) from ctxa_prompt_version_trial where registry_scope = ?"
                 + " and prompt_key = ?", Long.class, scopeOf(scope), prompt);
@@ -396,7 +396,7 @@ public class PromptVersionTrials implements AutoCloseable {
     }
 
     /**
-     * Quality plan 3.3: whether the model was asked again because its answer broke the output contract (its
+     * Whether the model was asked again because its answer broke the output contract (its
      * explanations, its reason codes, a cut answer, an answer that could not be read); a retry for a rule of the
      * decision (a boundary, a floor, a past record claim, a cited line) is none.
      */
@@ -423,7 +423,7 @@ public class PromptVersionTrials implements AutoCloseable {
 
     /**
      * A replay of the sealed decision replay as the trial keeps it: its first action, reason, format, time and tokens,
-     * and quality plan 3.10 its final action under the closing rules, after the second pass of an ESCALATE.
+     * and its final action under the closing rules, after the second pass of an ESCALATE.
      */
     public static Replayed replayed(SealedDecisionReplayService.Result result, QualityClosingRules rules) {
         Map<String, Object> telemetry = result.telemetry() != null ? result.telemetry() : Map.of();

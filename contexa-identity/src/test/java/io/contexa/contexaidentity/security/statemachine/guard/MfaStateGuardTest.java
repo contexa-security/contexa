@@ -210,8 +210,8 @@ class MfaStateGuardTest {
     void factorSelectionTimeoutWithinLimit() {
         FactorSelectionTimeoutGuard guard = new FactorSelectionTimeoutGuard();
         long now = System.currentTimeMillis();
-        when(factorContext.getAttribute(FactorContextAttributes.Timestamps.FACTOR_SELECTED_AT)).thenReturn(now - 10000L); // 10초 경과
-        when(factorContext.getAttribute(FactorContextAttributes.StateControl.FACTOR_SELECTION_TIMEOUT_MS)).thenReturn(60000L); // 60초 타임아웃
+        when(factorContext.getAttribute(FactorContextAttributes.Timestamps.FACTOR_SELECTED_AT)).thenReturn(now - 10000L); // 10 seconds passed
+        when(factorContext.getAttribute(FactorContextAttributes.StateControl.FACTOR_SELECTION_TIMEOUT_MS)).thenReturn(60000L); // 60-second timeout
 
         boolean result = guard.evaluate(stateContext);
 
@@ -223,8 +223,8 @@ class MfaStateGuardTest {
     void factorSelectionTimeoutExceeded() {
         FactorSelectionTimeoutGuard guard = new FactorSelectionTimeoutGuard();
         long now = System.currentTimeMillis();
-        when(factorContext.getAttribute(FactorContextAttributes.Timestamps.FACTOR_SELECTED_AT)).thenReturn(now - 70000L); // 70초 경과
-        when(factorContext.getAttribute(FactorContextAttributes.StateControl.FACTOR_SELECTION_TIMEOUT_MS)).thenReturn(60000L); // 60초 타임아웃
+        when(factorContext.getAttribute(FactorContextAttributes.Timestamps.FACTOR_SELECTED_AT)).thenReturn(now - 70000L); // 70 seconds passed
+        when(factorContext.getAttribute(FactorContextAttributes.StateControl.FACTOR_SELECTION_TIMEOUT_MS)).thenReturn(60000L); // 60-second timeout
 
         boolean result = guard.evaluate(stateContext);
 

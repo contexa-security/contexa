@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContextProvide
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
 import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-91: the canonical context of a request is kept as its serialized bytes, tens of kilobytes with a long session, so
+ * The canonical context of a request is kept as its serialized bytes, tens of kilobytes with a long session, so
  * two thousand of them took a quarter of a small heap. What the cache keeps has a size limit; a context it does not
  * keep is resolved again, to the same context.
  */
@@ -39,6 +40,7 @@ class CanonicalContextCacheHeapTest {
     private static final int CONTEXT_CHARACTERS = 64 * 1024;
 
     @Test
+    @DisplayName("The contexts kept stay within the budget whatever their number")
     void theContextsKeptStayWithinTheBudgetWhateverTheirNumber() {
         CanonicalSecurityContextProvider provider = event -> Optional.of(context(event.getEventId()));
         SecurityDecisionPromptSections sections = sections(provider);
@@ -53,6 +55,7 @@ class CanonicalContextCacheHeapTest {
     }
 
     @Test
+    @DisplayName("A context the cache did not keep is resolved again to the same context")
     void aContextTheCacheDidNotKeepIsResolvedAgainToTheSameContext() {
         AtomicInteger resolutions = new AtomicInteger();
         CanonicalSecurityContextProvider provider = event -> {
@@ -72,6 +75,7 @@ class CanonicalContextCacheHeapTest {
     }
 
     @Test
+    @DisplayName("The budget is a thirty second of the heap within its bounds")
     void theBudgetIsAThirtySecondOfTheHeapWithinItsBounds() {
         long mebibyte = 1024L * 1024;
         assertThat(SecurityDecisionPromptSections.defaultCanonicalContextBudgetBytes(128 * mebibyte))

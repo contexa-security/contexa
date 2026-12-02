@@ -36,7 +36,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * One sealed decision drawn again with a chosen bundle and asked once (V-2.2 of the v21 plan): the request options of
+ * One sealed decision drawn again with a chosen bundle and asked once: the request options of
  * the first layer (its model, effort, output limit, call limit and structured output), the prompt template and the
  * pipeline the engine runs, the baselines the decision was drawn against and its sealed canonical context. Nothing the
  * answer says is applied, learned or sealed; the caller only reads it.
@@ -88,7 +88,7 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
     }
 
     /**
-     * The second pass Layer2 asks after a first pass that answered ESCALATE (판정층 7절): the first prompt as it was sent
+     * The second pass Layer2 asks after a first pass that answered ESCALATE: the first prompt as it was sent
      * with the SECOND PASS block, the first pass's past record state, on this strategy's layer, and the model named, or
      * the layer's own when none is.
      */
@@ -119,7 +119,7 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
     }
 
     /**
-     * Plan 3.10 (2): the request a replay of the first pass hands the pipeline, with the sealed inputs restored and the
+     * The request a replay of the first pass hands the pipeline, with the sealed inputs restored and the
      * version fixed on the event; the engine's prompt template draws from it the prompts the replay's model call gets,
      * so they can be shown without the call.
      */
@@ -129,7 +129,7 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
     }
 
     /**
-     * Quality plan 3.3: the request of a replay asks the pipeline to return the prompts it drew for the model call, so
+     * The request of a replay asks the pipeline to return the prompts it drew for the model call, so
      * the replay's answer carries them; a decision's request does not.
      */
     @Override
@@ -148,7 +148,7 @@ public class SealedDecisionReplayStrategy extends AbstractTieredStrategy {
     private SecurityDecisionStandardPromptTemplate.BehaviorAnalysis prepare(SealedDecisionReplayInputs inputs,
                                                                             String bundleVersion) {
         SecurityEvent event = inputs.event();
-        // The version is fixed on the event as a decision fixes it when it starts (W3-16, plan 3.4): a version of the
+        // The version is fixed on the event as a decision fixes it when it starts: a version of the
         // database (v2.0) is drawn with its parts, and the content hash the sealed decision kept is read again.
         event.addMetadata(SecurityDecisionPromptSections.EVENT_BUNDLE_VERSION, bundleVersion);
         event.addMetadata(SecurityDecisionPromptSections.EVENT_BUNDLE_SOURCE, PromptBundleSelectionSource.REPLAY.name());

@@ -20,6 +20,7 @@ import io.contexa.contexacore.std.components.prompt.quality.QualityCaseClass;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseExpectation;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseGrade;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseKind;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
@@ -49,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.6: in the result of a trial, the sealed decisions the two versions decided differently are listed and
+ * In the result of a trial, the sealed decisions the two versions decided differently are listed and
  * one is made a case with the answer set, by an administrator; an answer that is no case, a decision the versions did
  * not decide apart, one not sealed, and cases that are not here are refused with their reason. The answer of a case is
  * read the same way on every screen.
@@ -74,6 +75,7 @@ class QualityCasePromotionControllerTest {
     }
 
     @Test
+    @DisplayName("The decisions the two versions decided apart are listed")
     void theDecisionsTheTwoVersionsDecidedApartAreListed() throws Exception {
         when(promotions.divergent(7L)).thenReturn(List.of(new QualityCasePromotions.Divergent("package-d", "request-d",
                 "obs-d", "ALLOW", "BLOCK")));
@@ -90,6 +92,7 @@ class QualityCasePromotionControllerTest {
     }
 
     @Test
+    @DisplayName("A decision of the trial is made a case with the answer set")
     void aDecisionOfTheTrialIsMadeACaseWithTheAnswerSet() throws Exception {
         PromptQualityCases.Kept kept = mock(PromptQualityCases.Kept.class);
         when(kept.key()).thenReturn("op-9");
@@ -116,6 +119,7 @@ class QualityCasePromotionControllerTest {
     }
 
     @Test
+    @DisplayName("A decision that cannot be a case is refused with its reason")
     void aDecisionThatCannotBeACaseIsRefusedWithItsReason() throws Exception {
         when(promotions.fromTrial(eq(7L), eq("package-s"), any(), any(), any())).thenThrow(
                 new PromptQualityCases.RefusedException(PromptQualityCases.Refusal.NOT_DIVERGENT, "not divergent"));
@@ -145,6 +149,7 @@ class QualityCasePromotionControllerTest {
     }
 
     @Test
+    @DisplayName("The trial's cases are an administrator's alone")
     void theTrialsCasesAreAnAdministratorsAlone() throws Exception {
         mvc.perform(get(QualityCasePromotionController.TRIALS + "/7/divergent").principal(user))
                 .andExpect(status().isForbidden());
@@ -155,6 +160,7 @@ class QualityCasePromotionControllerTest {
 
     /** The answer of a case: its reason in the language it is written in, an ordinary grade unless one is given. */
     @Test
+    @DisplayName("The answer of a case is read the same way on every screen")
     void theAnswerOfACaseIsReadTheSameWayOnEveryScreen() {
         QualityCaseAnswerForm form = new QualityCaseAnswerForm(List.of("allow"), null, "normal", "normal_work",
                 "평소 업무", null);

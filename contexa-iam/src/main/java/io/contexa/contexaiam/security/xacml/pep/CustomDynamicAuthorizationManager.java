@@ -168,7 +168,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
 
     /**
      * The decision of the URL policies that name the request, for an enforcement point beside a chain that is not
-     * Contexa's (R-7 of docs/agent/운영모드-정상화-구현계획.md); null where no policy decides it: no policy names the request,
+     * Contexa's; null where no policy decides it: no policy names the request,
      * or none of those that name it applies. The no-matching-policy decision is the default of Contexa's own chain only,
      * so it is not taken here: a request no policy decides stays with the decision of the chain that took it. A decision
      * is completed as {@link #check} completes it (the delegator's authority, the audit, the decision kept on the
@@ -248,7 +248,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
-     * A1-8: a delegated agent's request the policies grant is evaluated again as the person the agent acts for, and
+     * A delegated agent's request the policies grant is evaluated again as the person the agent acts for, and
      * refused when that person could not make it (in SHADOW mode it is only recorded).
      */
     private AuthorizationDecision delegatorDecision(Authentication requester, HttpServletRequest request,
@@ -281,7 +281,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
         return new AuthorizationDecision(false);
     }
 
-    /** A1-8: checks delegated agents' requests against their delegators' authority; enforced unless the supplier says no. */
+    /** Checks delegated agents' requests against their delegators' authority; enforced unless the supplier says no. */
     public void setDelegatorAuthority(DelegatorAuthority delegatorAuthority, BooleanSupplier enforced) {
         this.delegatorAuthority = delegatorAuthority;
         this.delegatorAuthorityEnforced = enforced;
@@ -293,7 +293,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
-     * N-ASYNC-1: an ASYNC dispatch (the end of a streaming or deferred response) or an ERROR dispatch of a request this
+     * An ASYNC dispatch (the end of a streaming or deferred response) or an ERROR dispatch of a request this
      * manager granted is that request, not a new one. It keeps the granted decision instead of being decided again
      * against the user's state of now: a decision taken while the response is sent may hold the user, and a refusal
      * then would be a refusal of a request already answered. Null when there is no such decision.
@@ -352,7 +352,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             }
             riskScore = 1.0 - assessment.score();
         } else {
-            // D29: a code the security monitor shows in the language of the screen, not an English sentence.
+            // A code the security monitor shows in the language of the screen, not an English sentence.
             reason = AuthorizationAuditReason.STATIC_RULE;
         }
 
@@ -423,7 +423,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
-     * D68: a condition that cannot be evaluated on a request (a function no context has, a method on a missing value)
+     * A condition that cannot be evaluated on a request (a function no context has, a method on a missing value)
      * denies that request instead of failing it with a server error; every other failure is left to propagate.
      */
     record FailClosedAuthorizationManager(AuthorizationManager<RequestAuthorizationContext> policy, Long policyId,

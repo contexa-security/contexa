@@ -75,7 +75,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * The quality report of a scope over a period (quality plan 3.7): the measurements of the version in use and of the
+ * The quality report of a scope over a period: the measurements of the version in use and of the
  * versions before it, the case set versions they ran on, the operation metrics, the decisions people overturned and
  * the changes and approvals, in one bundle ({@link QualityReportBundle}). It is the evidence an installation gives for
  * the declaration of the accuracy metrics, the monitoring after the release and the monitoring of the overturned
@@ -109,7 +109,7 @@ public class PromptQualityReports {
     private static final DateTimeFormatter FILE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss");
     /**
      * The conditions of the gate one measurement decides by itself: its own answers settle them, with no version to
-     * compare. The weakening of a case that must be caught (quality P35) is not one: it tells the candidate's answers
+     * compare. The weakening of a case that must be caught is not one: it tells the candidate's answers
      * from those of the version in use, so the version in use measured alone would be blocked for answers that are its
      * own; nor are the rates and the limit of the friction (P8), which compare two versions.
      */

@@ -27,10 +27,10 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.ResourcePatternUtils;
 
 /**
- * The seed texts of the console in the language of the page (IAM-D31): the pages the server writes, through a
+ * The seed texts of the console in the language of the page: the pages the server writes, through a
  * Thymeleaf post-processor, and the lists the access center and the policy center draw from their answers. The
  * post-processor's dialect belongs to the template engine of Contexa's screens ({@code IamScreenTemplatesAutoConfiguration});
- * as a bean it was added to the application's own Thymeleaf (R-9).
+ * as a bean it was added to the application's own Thymeleaf.
  */
 @AutoConfiguration
 public class IamAdminSeedTextAutoConfiguration {

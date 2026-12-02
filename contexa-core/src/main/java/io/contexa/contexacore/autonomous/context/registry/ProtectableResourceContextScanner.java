@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
 
 /**
  * Registers every {@code @Protectable} method of the application's beans in the resource registry once all singletons
- * exist (W2-11), under the resource id the event publisher gives the request, {@code declaring class#method}, with
+ * exist, under the resource id the event publisher gives the request, {@code declaring class#method}, with
  * what the annotation declares. Descriptor beans the host defines replace the scanned descriptor of their resource id.
  * <p>
  * A protected class is reached through a class proxy, which cannot override a final method: the call runs on the proxy

@@ -79,9 +79,10 @@ import java.util.concurrent.Executors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.2, 3.3, 3.8 on a database with the schema of a new installation: the reads the two screens added
+ * On a database with the schema of a new installation: the reads the two screens added
  * (the measurements of the scope page by page, a case's answers with the facts they cited, the measurements that
  * answered a case, the published bundles) and what the screens compose from them: the list of the cases with the
  * bundle, the targets and what the version in use answered; a case with the changes of its answer and what they alone
@@ -225,6 +226,7 @@ class PromptQualityScreensPostgresTest {
     }
 
     @Test
+    @DisplayName("The reads of the screens are the scope's, newest first")
     void theReadsOfTheScreensAreTheScopesNewestFirst() {
         PromptQualityCases.PublishedSet first = cases.publish(null, PROMPT, "kim");
         PromptQualityCases.Kept kept = ours("ours");
@@ -255,6 +257,7 @@ class PromptQualityScreensPostgresTest {
     }
 
     @Test
+    @DisplayName("The list of cases counts the bundle the targets and what the version in use answered")
     void theListOfCasesCountsTheBundleTheTargetsAndWhatTheVersionInUseAnswered() {
         PromptQualityCases.Kept confirmed = ours("confirmed");
         cases.confirm(null, PROMPT, confirmed.key(), "kim");
@@ -293,8 +296,9 @@ class PromptQualityScreensPostgresTest {
         assertThat(caseScreen.list("tenant-a", "kim").counts().all()).isEqualTo(70);
     }
 
-    /** Plan 3.2: a case's answer events in order, and the answers that got better by changing the answer alone. */
+    /** A case's answer events in order, and the answers that got better by changing the answer alone. */
     @Test
+    @DisplayName("A case shows its answer changes and what they alone did")
     void aCaseShowsItsAnswerChangesAndWhatTheyAloneDid() {
         PromptQualityCases.Kept kept = ours("first");
         cases.confirm(null, PROMPT, kept.key(), "kim");
@@ -325,6 +329,7 @@ class PromptQualityScreensPostgresTest {
     }
 
     @Test
+    @DisplayName("The list of measurements holds the trials in one list newest first")
     void theListOfMeasurementsHoldsTheTrialsInOneListNewestFirst() {
         PromptQualityCases.PublishedSet set = cases.publish(null, PROMPT, "kim");
         long first = measured(set, 1, NOW.minusSeconds(400), Set.of());
@@ -352,6 +357,7 @@ class PromptQualityScreensPostgresTest {
     }
 
     @Test
+    @DisplayName("One measurement shows its metrics by basis and grade")
     void oneMeasurementShowsItsMetricsByBasisAndGrade() {
         // A case added an hour after the versions were made: one their authors could not see.
         PromptQualityCases.Kept kept = new PromptQualityCases(() -> jdbc, JSON, true, PromptVersionAudit.none(),
@@ -368,7 +374,7 @@ class PromptQualityScreensPostgresTest {
         assertThat(run.firstAnswer().headline()).extracting(Metric::key)
                 .containsExactly("MISS", "FALSE_STOP", "ACTION_HIT", "CITATION_ACCURACY");
         assertThat(run.firstAnswer().headline().get(0).k()).isEqualTo(3);
-        // Quality plan 3.3 (supplement P-8): with three runs, the cases missed in at least one run, beside the rate.
+        // With three runs, the cases missed in at least one run, beside the rate.
         Metric miss = run.firstAnswer().headline().get(0);
         assertThat(miss.anyCases()).isEqualTo(1);
         assertThat(miss.anyOf()).isNotNull().satisfies(count -> assertThat(count * 3L).isEqualTo(miss.n()));
@@ -390,6 +396,7 @@ class PromptQualityScreensPostgresTest {
     }
 
     @Test
+    @DisplayName("Two versions are compared as the gate compares them")
     void twoVersionsAreComparedAsTheGateComparesThem() {
         PromptQualityCases.PublishedSet set = cases.publish(null, PROMPT, "kim");
         long current = measured(set, 1, NOW.minusSeconds(300), Set.of());
@@ -438,6 +445,7 @@ class PromptQualityScreensPostgresTest {
      * same way when taken the same way (they win over the versions given with them), else why not.
      */
     @Test
+    @DisplayName("Two measurements are compared when taken the same way, else the screen says why not")
     void twoMeasurementsAreComparedWhenTakenTheSameWayElseWhyNot() {
         PromptQualityCases.PublishedSet set = cases.publish(null, PROMPT, "kim");
         long earlier = measured(set, 1, NOW.minusSeconds(300), Set.of());

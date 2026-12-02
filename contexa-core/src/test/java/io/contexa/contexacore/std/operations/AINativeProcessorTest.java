@@ -22,6 +22,7 @@ import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacommon.domain.request.AIResponse;
 import io.contexa.contexacore.infra.lock.DistributedLockService;
 import io.contexa.contexacore.std.components.event.AuditLogger;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -53,6 +54,7 @@ class AINativeProcessorTest {
     private DistributedStrategyExecutor<TestContext> distributedStrategyExecutor;
 
     @Test
+    @DisplayName("Process should use stable strategic lock key for same semantic request")
     void processShouldUseStableStrategicLockKeyForSameSemanticRequest() {
         AINativeProcessor<TestContext> processor = new AINativeProcessor<>(
                 auditLogger,
@@ -80,8 +82,9 @@ class AINativeProcessorTest {
         assertThat(lockKeyCaptor.getAllValues().get(0)).isEqualTo(lockKeyCaptor.getAllValues().get(1));
     }
 
-    /** PR-91: an audit that fails or streams to its end leaves no entry open: each one stayed for the life of the JVM. */
+    /** An audit that fails or streams to its end leaves no entry open: each one stayed for the life of the JVM. */
     @Test
+    @DisplayName("An operation that fails closes its audit")
     void anOperationThatFailsClosesItsAudit() {
         AINativeProcessor<TestContext> processor = new AINativeProcessor<>(
                 auditLogger,
@@ -100,6 +103,7 @@ class AINativeProcessorTest {
     }
 
     @Test
+    @DisplayName("A stream closes its audit when it ends")
     void aStreamClosesItsAuditWhenItEnds() {
         AINativeProcessor<TestContext> processor = new AINativeProcessor<>(
                 auditLogger,

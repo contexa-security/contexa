@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -24,15 +25,16 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A1-6 (AG-11f): the registry the core keeps when no database registry is configured. */
+/** The registry the core keeps when no database registry is configured. */
 class InMemoryAgentRegistryTest {
 
     private static final Instant NOW = Instant.parse("2026-10-22T05:00:00Z");
 
     private final InMemoryAgentRegistry registry = new InMemoryAgentRegistry(Clock.fixed(NOW, ZoneOffset.UTC));
 
-    /** docs/agent OC-3: removal takes the agent and its history away; another agent and tenant stay. */
+    /** Removal takes the agent and its history away; another agent and tenant stay. */
     @Test
+    @DisplayName("A removed agent is gone with its history")
     void aRemovedAgentIsGoneWithItsHistory() {
         registry.register(new AgentRegistrationRequest("tenant-acme", "agent-7", "Report", null, "agent-client",
                 "carol", true));
@@ -47,8 +49,9 @@ class InMemoryAgentRegistryTest {
         assertThat(registry.remove("tenant-acme", "agent-7")).isEmpty();
     }
 
-    /** Plan step 9 (N10): the agents counted by status, of a tenant or of every tenant, a state nobody is in left out. */
+    /** The agents counted by status, of a tenant or of every tenant, a state nobody is in left out. */
     @Test
+    @DisplayName("The agents are counted by status")
     void theAgentsAreCountedByStatus() {
         registry.register(new AgentRegistrationRequest("tenant-acme", "agent-1", "One", null, "client-1", "carol", true));
         registry.register(new AgentRegistrationRequest("tenant-acme", "agent-2", "Two", null, "client-2", "carol", true));
@@ -62,6 +65,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("The first request of an unknown agent registers it as observed")
     void theFirstRequestOfAnUnknownAgentRegistersItAsObserved() {
         AgentRegistration observed = registry.observe(new AgentSighting(
                 "tenant-acme", "agent-7", "DELEGATED_AGENT", "agent-client", Instant.parse("2026-10-22T04:00:00Z")));
@@ -78,6 +82,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Later requests move only the last seen time")
     void laterRequestsMoveOnlyTheLastSeenTime() {
         registry.observe(new AgentSighting("tenant-acme", "agent-7", "DELEGATED_AGENT", null,
                 Instant.parse("2026-10-22T04:00:00Z")));
@@ -94,6 +99,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("A registration approves the agent and names its sponsor")
     void aRegistrationApprovesTheAgentAndNamesItsSponsor() {
         registry.observe(new AgentSighting("tenant-acme", "agent-7", "DELEGATED_AGENT", null,
                 Instant.parse("2026-10-22T04:00:00Z")));
@@ -112,6 +118,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("A registration can state the agent is not approved")
     void aRegistrationCanStateTheAgentIsNotApproved() {
         AgentRegistration registered = registry.register(new AgentRegistrationRequest(
                 null, "agent-9", null, null, null, "carol", false));
@@ -121,6 +128,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Deregistering keeps the agent with its reason and a registration restores it")
     void deregisteringKeepsTheAgentWithItsReasonAndARegistrationRestoresIt() {
         registry.register(new AgentRegistrationRequest(null, "agent-7", "Report assistant", null, null, "carol", null));
 
@@ -142,6 +150,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("The sponsor can be transferred")
     void theSponsorCanBeTransferred() {
         registry.register(new AgentRegistrationRequest(null, "agent-7", null, null, null, "carol", null));
 
@@ -151,6 +160,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Tenants keep their own agents and the list shows the latest seen first")
     void tenantsKeepTheirOwnAgentsAndTheListShowsTheLatestSeenFirst() {
         registry.observe(new AgentSighting("tenant-a", "agent-1", "DELEGATED_AGENT", null, Instant.parse("2026-10-22T01:00:00Z")));
         registry.observe(new AgentSighting("tenant-a", "agent-2", "DELEGATED_AGENT", null, Instant.parse("2026-10-22T03:00:00Z")));
@@ -163,6 +173,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("An agent is found by the client its tokens are issued to or by an identifier that is the client")
     void anAgentIsFoundByTheClientItsTokensAreIssuedToOrByAnIdentifierThatIsTheClient() {
         registry.register(new AgentRegistrationRequest(null, "report-bot", "Report bot", null, "report-client", "carol", null));
         registry.register(new AgentRegistrationRequest(null, "sync-bot", "Sync bot", null, null, "dave", null));
@@ -177,6 +188,7 @@ class InMemoryAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("A client match comes before an agent whose identifier is the same text")
     void aClientMatchComesBeforeAnAgentWhoseIdentifierIsTheSameText() {
         registry.register(new AgentRegistrationRequest(null, "worker", "Named like a client", null, null, "carol", null));
         registry.register(new AgentRegistrationRequest(null, "worker-agent", "Issued to worker", null, "worker", "dave", null));
@@ -185,10 +197,11 @@ class InMemoryAgentRegistryTest {
     }
 
     /**
-     * docs/agent A5-3: a suspension keeps its reason and shows on the agent's client at once; a resumption ends only a
+     * A suspension keeps its reason and shows on the agent's client at once; a resumption ends only a
      * suspension, a deregistered agent is not suspended, and an unknown agent is neither.
      */
     @Test
+    @DisplayName("A suspension keeps its reason and only a resumption ends it")
     void aSuspensionKeepsItsReasonAndOnlyAResumptionEndsIt() {
         registry.register(new AgentRegistrationRequest("tenant-acme", "agent-7", "Report", null, "agent-client",
                 "carol", true));

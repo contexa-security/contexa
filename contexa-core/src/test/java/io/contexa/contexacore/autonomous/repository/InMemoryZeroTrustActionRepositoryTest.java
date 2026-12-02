@@ -51,7 +51,7 @@ class InMemoryZeroTrustActionRepositoryTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-1: an agent acting for a person keeps its decisions apart; the person's BLOCK stops it")
+    @DisplayName("An agent acting for a person keeps its decisions apart; the person's BLOCK stops it")
     void anAgentActingForAPersonReadsItsOwnDecisionAndThePersonsBlock() {
         ZeroTrustSubject agent = new ZeroTrustSubject(null, "alice",
                 SubjectKind.DELEGATED_AGENT, "report-agent", "DLG-7");
@@ -78,7 +78,7 @@ class InMemoryZeroTrustActionRepositoryTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-1: deleting a person's account removes the decisions of the agents that acted for it")
+    @DisplayName("Deleting a person's account removes the decisions of the agents that acted for it")
     void removingAPersonsAgentDataLeavesThePersonAndOtherPeople() {
         repository.saveAction("alice::agent::report-agent", ZeroTrustAction.BLOCK, null);
         repository.setBlockedFlag("alice::agent::report-agent");

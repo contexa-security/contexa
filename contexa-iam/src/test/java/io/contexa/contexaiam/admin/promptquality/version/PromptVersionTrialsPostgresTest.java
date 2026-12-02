@@ -25,6 +25,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -55,12 +56,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 6-5 on a database with the schema of a new installation: a trial decides the latest sealed decisions again with
+ * On a database with the schema of a new installation: a trial decides the latest sealed decisions again with
  * the version tried and the version it is compared with, as many as there are up to the count, behind the decisions at
  * the model server's gate; it counts the same actions, the format errors, the time and the answer length of each, lists
- * the decisions that changed, refuses what it cannot run, and can be cancelled. Quality plan 3.3: the servers of one
+ * the decisions that changed, refuses what it cannot run, and can be cancelled. The servers of one
  * database run the trials one at a time under the lock of the measurements, and a trial a stopped server left is
- * resumed by another; quality plan 3.10: each replay keeps its final action beside its first.
+ * resumed by another; each replay keeps its final action beside its first.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class PromptVersionTrialsPostgresTest {
@@ -217,6 +218,7 @@ class PromptVersionTrialsPostgresTest {
     }
 
     @Test
+    @DisplayName("A trial decides the latest sealed decisions again with both versions behind the decisions")
     void aTrialDecidesTheLatestSealedDecisionsAgainWithBothVersionsBehindTheDecisions() throws Exception {
         sealed("p1", "req-1", null, 3, "kim.dev", "/api/customers/export");
         sealed("p2", "req-2", null, 2, "lee.fin", "/api/payments");
@@ -265,6 +267,7 @@ class PromptVersionTrialsPostgresTest {
     }
 
     @Test
+    @DisplayName("A replay without an answer is no answer and a format error")
     void aReplayWithoutAnAnswerIsNoAnswerAndAFormatError() throws Exception {
         sealed("p1", "req-1", null, 1, "kim.dev", "/api/x");
         answer("p1", "v2.0", null, true, 180_000L, null);
@@ -282,6 +285,7 @@ class PromptVersionTrialsPostgresTest {
     }
 
     @Test
+    @DisplayName("A trial that cannot run is refused with why")
     void aTrialThatCannotRunIsRefusedWithWhy() {
         assertThatThrownBy(() -> trials.start(null, PROMPT, 2, 1, 30, "admin"))
                 .isInstanceOfSatisfying(PromptVersionTrials.RefusedException.class,
@@ -306,6 +310,7 @@ class PromptVersionTrialsPostgresTest {
     }
 
     @Test
+    @DisplayName("A trial can be cancelled and another cannot start while it runs")
     void aTrialCanBeCancelledAndAnotherCannotStartWhileItRuns() throws Exception {
         sealed("p1", "req-1", null, 2, "kim.dev", "/api/x");
         sealed("p2", "req-2", null, 1, "lee.fin", "/api/y");
@@ -335,6 +340,7 @@ class PromptVersionTrialsPostgresTest {
     }
 
     @Test
+    @DisplayName("A trial a stop left unfinished is marked failed when the service starts again")
     void aTrialAStopLeftUnfinishedIsMarkedFailedWhenTheServiceStartsAgain() {
         jdbc.update("insert into ctxa_prompt_version_trial (registry_scope, prompt_key, candidate_number,"
                 + " reference_number, requested_count, actual_count, status, created_by) values"
@@ -349,11 +355,12 @@ class PromptVersionTrialsPostgresTest {
     }
 
     /**
-     * Quality plan 3.3 (supplement U2): a trial a stopped server left is resumed by the server that takes the lock,
+     * A trial a stopped server left is resumed by the server that takes the lock,
      * from the replays it kept; a trial whose server is alive is left to it, and only a trial of a release before,
      * which keeps no list of its sealed decisions, is marked failed when a server starts.
      */
     @Test
+    @DisplayName("A trial a stopped server left is resumed from the replays it kept")
     void aTrialAStoppedServerLeftIsResumedFromTheReplaysItKept() {
         sealed("p1", "req-1", null, 3, "kim.dev", "/api/a");
         sealed("p2", "req-2", null, 2, "lee.fin", "/api/b");
@@ -396,10 +403,11 @@ class PromptVersionTrialsPostgresTest {
     }
 
     /**
-     * Quality plan 3.3, 9 (supplement U2): a trial waits while another server holds the lock of the measurements, the
+     * A trial waits while another server holds the lock of the measurements, the
      * server that takes the lock next runs it, and a cancellation on another server stops it before its next replay.
      */
     @Test
+    @DisplayName("A trial waits for the lock of the measurements and a cancellation elsewhere stops it")
     void aTrialWaitsForTheLockOfTheMeasurementsAndACancellationElsewhereStopsIt() throws Exception {
         sealed("p1", "req-1", null, 3, "kim.dev", "/api/a");
         sealed("p2", "req-2", null, 2, "lee.fin", "/api/b");
@@ -444,10 +452,11 @@ class PromptVersionTrialsPostgresTest {
     }
 
     /**
-     * Quality plan 3.10 (supplement P-9): each replay keeps the action it ends in under the closing rules beside its
+     * Each replay keeps the action it ends in under the closing rules beside its
      * first answer, each side counts both, and the two versions are compared on their first answers as before.
      */
     @Test
+    @DisplayName("A trial keeps the final action beside the first answer")
     void aTrialKeepsTheFinalActionBesideTheFirstAnswer() throws Exception {
         sealed("p1", "req-1", null, 2, "kim.dev", "/api/a");
         sealed("p2", "req-2", null, 1, "lee.fin", "/api/b");
@@ -475,11 +484,12 @@ class PromptVersionTrialsPostgresTest {
     }
 
     /**
-     * Quality plan 3.3, 3.10: a database installed before the trials were resumed gains their columns and the
+     * A database installed before the trials were resumed gains their columns and the
      * uniqueness of their replays from the idempotent statements of the schema, which the start replays; its trial
      * left unfinished keeps no list and is marked failed.
      */
     @Test
+    @DisplayName("A database installed before gains the columns of the trials from the schema")
     void aDatabaseInstalledBeforeGainsTheColumnsOfTheTrialsFromTheSchema() throws Exception {
         jdbc.execute("drop index if exists ctxa_uq_prompt_version_trial_case_pair");
         jdbc.execute("alter table ctxa_prompt_version_trial_case drop column final_action");

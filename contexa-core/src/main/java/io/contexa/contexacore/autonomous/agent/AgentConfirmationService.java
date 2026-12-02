@@ -37,7 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The confirmation of an agent's request by the person accountable for it (docs/agent A5-2, A5-9, F-2). An agent
+ * The confirmation of an agent's request by the person accountable for it. An agent
  * cannot answer the factors made for people, so a request a decision challenges (or one under an ended delegation,
  * or one a policy lets through only once confirmed) waits for that person: the person the agent acts for, or the
  * sponsor of an agent acting on its own. The person is told through the agent notices (mail by default), approves,
@@ -77,7 +77,7 @@ public class AgentConfirmationService {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** What stops the agent when the person reports a request (A5-3). */
+    /** What stops the agent when the person reports a request. */
     public void setContainment(@Nullable AgentContainmentService containment) {
         this.containment = containment;
     }
@@ -222,7 +222,7 @@ public class AgentConfirmationService {
     }
 
     /**
-     * The person reports the request: it is refused and the agent is stopped at once (AG-11k, A5-3), its delegation
+     * The person reports the request: it is refused and the agent is stopped at once, its delegation
      * revoked or, on its own, its registration suspended.
      */
     public AgentConfirmation report(String confirmationId, String personId, @Nullable String note) {
@@ -242,7 +242,7 @@ public class AgentConfirmationService {
     }
 
     /**
-     * The approval of this request, used: the request the approval is bound to runs once (A5-9). Empty when there is
+     * The approval of this request, used: the request the approval is bound to runs once. Empty when there is
      * no approval of this request in time, when its authorization does not verify, or when it was used already.
      *
      * @param confirmationId the confirmation the agent names, or null to look the request's approval up
@@ -293,7 +293,7 @@ public class AgentConfirmationService {
     }
 
     /**
-     * docs/agent F-2: a request of an agent under a delegation the person, or Contexa's stop, revoked is refused
+     * A request of an agent under a delegation the person, or Contexa's stop, revoked is refused
      * without asking anyone again; the refusal is recorded.
      */
     public void recordRevokedDelegation(ZeroTrustSubject subject, AgentDelegation revoked, String method,
@@ -302,7 +302,7 @@ public class AgentConfirmationService {
     }
 
     /**
-     * docs/agent F-2, G-9: a request of an agent under an ended delegation, in the report-only mode: what would have
+     * A request of an agent under an ended delegation, in the report-only mode: what would have
      * been done ({@code OBSERVED}) is recorded and the request goes on.
      */
     public void recordEndedDelegation(ZeroTrustSubject subject, AgentDelegation ended, String method, String target,

@@ -38,10 +38,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W1-21: the session identifier the engine gives a request. A token (OAuth2) request is identified by the login its
- * token carries (claim sid), with or without an HTTP session; a request whose identity names its sign-in (bridge v2,
- * the session key of an application without sessions) by that sign-in; any other request by its HTTP session. No
- * request attribute of the client names the session (R4-C9: the synthetic session attribute of the verification probes
+ * The session identifier the engine gives a request. A token (OAuth2) request is identified by the login its
+ * token carries (claim sid), with or without an HTTP session; a request whose identity names its sign-in (the
+ * session key of an application without sessions) by that sign-in; any other request by its HTTP session. No
+ * request attribute of the client names the session (the synthetic session attribute of the verification probes
  * is gone).
  */
 class RequestIdentityTest {
@@ -52,6 +52,7 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("A token request is identified by the login its token carries")
     void aTokenRequestIsIdentifiedByTheLoginItsTokenCarries() {
         SecurityContextHolder.getContext().setAuthentication(token("login-1"));
 
@@ -59,6 +60,7 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("A token request holding an HTTP session is still identified by its login")
     void aTokenRequestHoldingAnHttpSessionIsStillIdentifiedByItsLogin() {
         SecurityContextHolder.getContext().setAuthentication(token("login-2"));
         MockHttpServletRequest request = new MockHttpServletRequest();
@@ -68,6 +70,7 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("A session request is identified by its HTTP session")
     void aSessionRequestIsIdentifiedByItsHttpSession() {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()));
@@ -78,6 +81,7 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("A token without a login identifier has no session without an HTTP session")
     void aTokenWithoutALoginIdentifierHasNoSessionWithoutAnHttpSession() {
         SecurityContextHolder.getContext().setAuthentication(token(null));
 
@@ -95,8 +99,9 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("An agents exchanged token has the agents session not the persons login")
     void anAgentsExchangedTokenHasTheAgentsSessionNotThePersonsLogin() {
-        // A1-11: the token carries the person's login (sid) and the agent as the actor.
+        // The token carries the person's login (sid) and the agent as the actor.
         Instant now = Instant.now();
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").subject("alice").claim("sid", "login-1")
                 .claim("act", Map.of("sub", "agent-x")).issuedAt(now).expiresAt(now.plusSeconds(300)).build();
@@ -108,6 +113,7 @@ class RequestIdentityTest {
     }
 
     @Test
+    @DisplayName("A clients own token is identified by its token within the client")
     void aClientsOwnTokenIsIdentifiedByItsTokenWithinTheClient() {
         Instant now = Instant.now();
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").subject("report-client")
@@ -119,7 +125,7 @@ class RequestIdentityTest {
     }
 
     @Test
-    @DisplayName("갈래 N: 신원의 로그인 구분 값이 서블릿 세션보다 앞선다")
+    @DisplayName("Branch N: the sign-in key of the identity comes before the servlet session")
     void theSignInTheIdentityNamesComesBeforeTheServletSession() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.getSession(true);
@@ -129,7 +135,7 @@ class RequestIdentityTest {
     }
 
     @Test
-    @DisplayName("토큰의 sid가 신원의 로그인 구분 값보다 앞선다")
+    @DisplayName("The sid of the token comes before the sign-in key of the identity")
     void theTokensLoginComesBeforeTheIdentitysSessionKey() {
         JwtAuthenticationToken token = token("login-1");
         SecurityContextHolder.getContext().setAuthentication(token);
@@ -140,7 +146,7 @@ class RequestIdentityTest {
     }
 
     @Test
-    @DisplayName("로그인 구분 값이 없는 신원의 요청은 서블릿 세션을 쓴다")
+    @DisplayName("A request whose identity has no sign-in key uses the servlet session")
     void anIdentityWithoutASessionKeyKeepsTheServletSession() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         String sessionId = request.getSession(true).getId();
@@ -150,7 +156,7 @@ class RequestIdentityTest {
     }
 
     @Test
-    @DisplayName("다른 인증에서 해석된 신원의 로그인 구분 값은 지금 인증의 세션이 아니다")
+    @DisplayName("The sign-in key of an identity resolved from another authentication is not the session of the current authentication")
     void theSessionKeyOfAnotherAuthenticationsIdentityIsNotUsed() {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of()));
@@ -162,7 +168,7 @@ class RequestIdentityTest {
     }
 
     @Test
-    @DisplayName("Spring 로그인이 없는 익명 요청에서는 앱이 알린 신원의 로그인 구분 값을 쓴다")
+    @DisplayName("An anonymous request without a Spring sign-in uses the sign-in key of the identity the application announced")
     void anAnonymousRequestUsesTheSessionKeyTheApplicationNamed() {
         SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
@@ -174,7 +180,7 @@ class RequestIdentityTest {
 
     private static void identify(MockHttpServletRequest request, ContexaIdentity.Source source, String sessionKey,
                                  Authentication readFrom) {
-        ContexaSubject subject = ContexaSubject.of("kim01", "kim01@seum.example").sessionKey(sessionKey).build();
+        ContexaSubject subject = ContexaSubject.of("kim01", "kim01@corp.example").sessionKey(sessionKey).build();
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
                 ContexaIdentity.resolved(subject, source, Set.of(), readFrom));
     }

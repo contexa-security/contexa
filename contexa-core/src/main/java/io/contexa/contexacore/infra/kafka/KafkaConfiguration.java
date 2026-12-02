@@ -66,7 +66,7 @@ public class KafkaConfiguration {
 
     /**
      * How often the consumer looks for topics its pattern matches. Kafka's default is five minutes, so a topic that
-     * appeared after the consumer joined stayed unread that long (PR-73).
+     * appeared after the consumer joined stayed unread that long.
      */
     private static final int TOPIC_DISCOVERY_INTERVAL_MS = 30_000;
     private static final String CONTEXA_CLIENT_ID_SUFFIX = "-contexa";

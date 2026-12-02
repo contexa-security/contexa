@@ -53,7 +53,7 @@ class BridgeOutputNamespaceTest {
     }
 
     @Test
-    @DisplayName("애플리케이션이 입력 이름에 넣은 값은 해석 뒤에도 넣은 그대로 남는다")
+    @DisplayName("A value the application put under an input name stays as it was written after the resolution")
     void theApplicationsInputStaysAsItWroteIt() throws Exception {
         BridgeProperties properties = new BridgeProperties();
         signIn("alice");
@@ -71,7 +71,7 @@ class BridgeOutputNamespaceTest {
     }
 
     @Test
-    @DisplayName("Contexa는 해석 결과를 ctxa.bridge 이름에만 쓰고 애플리케이션 입력 이름에는 쓰지 않는다")
+    @DisplayName("Contexa writes its resolution only under ctxa.bridge names and never under the application's input names")
     void contexaWritesOnlyItsOwnNames() throws Exception {
         BridgeProperties properties = new BridgeProperties();
         signIn("alice");
@@ -90,7 +90,7 @@ class BridgeOutputNamespaceTest {
                 username, null, AuthorityUtils.createAuthorityList("ROLE_HOST")));
     }
 
-    /** The stamp resolvers the auto-configuration registers for a signed-in Spring Security user (bridge v2). */
+    /** The stamp resolvers the auto-configuration registers for a signed-in Spring Security user. */
     private static BridgeResolutionFilter filter(BridgeProperties properties) {
         return new BridgeResolutionFilter(
                 properties,

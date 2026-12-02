@@ -79,10 +79,10 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
 
     public static final String PASSKEY_REGISTRATION_ERROR_CODE = "PASSKEY_REGISTRATION_REQUIRES_MFA";
 
-    /** A signed-in session that has to verify before it registers a passkey (Q-13). */
+    /** A signed-in session that has to verify before it registers a passkey. */
     public static final String PASSKEY_VERIFICATION_ERROR_CODE = "PASSKEY_REGISTRATION_REQUIRES_VERIFICATION";
 
-    /** A session a decision keeps from registering a passkey (Q-13). */
+    /** A session a decision keeps from registering a passkey. */
     public static final String PASSKEY_REFUSED_ERROR_CODE = "PASSKEY_REGISTRATION_REFUSED";
 
     private static final String ERROR_MESSAGE = "Multi-factor authentication must be completed to access this resource";
@@ -130,7 +130,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Q-13: holds the passkey registration of a session whose MFA is not pending to the gate. This filter stands before
+     * Holds the passkey registration of a session whose MFA is not pending to the gate. This filter stands before
      * the WebAuthn filters in every chain, and it is where the registration paths are told apart.
      *
      * @param verificationStarter what starts the verification a session is asked for

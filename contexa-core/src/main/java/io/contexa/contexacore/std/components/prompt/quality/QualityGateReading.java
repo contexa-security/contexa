@@ -21,7 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * What a {@link QualityGateSource} found for a candidate and the version in use (plan 3.4).
+ * What a {@link QualityGateSource} found for a candidate and the version in use.
  *
  * @param state  the state of the measurements
  * @param sides  the versions the state is about: which measurement is missing, stale or waiting; empty when measured

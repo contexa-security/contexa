@@ -168,7 +168,7 @@ class ResourceAdminServiceTest {
     @ParameterizedTest
     @EnumSource(value = ManagedResource.Status.class, names = "EXCLUDED",
             mode = EnumSource.Mode.EXCLUDE)
-    @DisplayName("D58: restoreResource refuses a resource that is not excluded and leaves its status")
+    @DisplayName("restoreResource refuses a resource that is not excluded and leaves its status")
     void restoreRefusesAResourceThatIsNotExcluded(ManagedResource.Status status) {
         when(managedResourceRepository.findById(1L)).thenReturn(Optional.of(
                 ManagedResource.builder().id(1L).status(status).build()));
@@ -201,7 +201,7 @@ class ResourceAdminServiceTest {
         verify(resourceRegistryService).updateResourceManagementStatus(eq(1L), any());
     }
 
-    /** K130: an exclusion is audited with the resource and its status before and after; a status saved as it was not. */
+    /** An exclusion is audited with the resource and its status before and after; a status saved as it was not. */
     @Test
     void theChangesOfTheResourcesManagementAreAudited() {
         CentralAuditFacade audit = mock(CentralAuditFacade.class);

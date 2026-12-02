@@ -100,7 +100,7 @@
                     </div>
                     <div th:if="${reason != null}" class="text-sm" style="color: #cbd5e1; line-height: 1.7;" th:text="#{__${reason.key}__(${reason.argument})}"></div>
                     <div th:if="${reason == null and log.reason != null}" class="text-sm" style="color: #cbd5e1; line-height: 1.7;" th:text="${log.reason}"></div>
-                    <!-- docs/agent A5-5 (AM-5): the decision record fields, as recorded -->
+                    <!-- The decision record fields, as recorded -->
                     <dl class="text-sm mt-4" style="color: #94a3b8;">
                         <div th:if="${log.riskState != null}"><dt class="inline" th:text="#{admin.security.monitor.detail.risk.state}">Risk facts cited</dt>:
                             <dd class="inline font-mono" style="color: #cbd5e1;" th:text="${log.riskState}"></dd></div>
@@ -117,7 +117,7 @@
                 </div>
             </div>
 
-            <!-- docs/agent A5-5 (AM-5): the delegation an agent's request ran under and the request itself -->
+            <!-- The delegation an agent's request ran under and the request itself -->
             <div th:if="${log.agentId != null}" class="rounded-xl p-6 mb-8" style="background: rgba(30,41,59,0.5); border: 1px solid rgba(234,179,8,0.3);">
                 <div class="text-sm font-bold mb-4" style="color: #facc15; letter-spacing: 0.05em;">
                     <i class="fas fa-robot mr-2"></i> <span th:text="#{admin.security.monitor.detail.delegation}">DELEGATION</span>

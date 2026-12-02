@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * QF-32: reports at startup that the learned state is kept in memory. The default infrastructure mode, standalone,
+ * Reports at startup that the learned state is kept in memory. The default infrastructure mode, standalone,
  * selects the in-memory baseline store and the in-memory store of the work profile observations and the held
  * learnings, so a restart starts every user's learning again. One warning line names the in-memory stores in use; a
  * store the host gives keeps the startup silent. Nothing else changes.

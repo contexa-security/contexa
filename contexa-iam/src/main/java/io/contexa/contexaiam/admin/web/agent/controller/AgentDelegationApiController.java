@@ -40,7 +40,7 @@ import java.time.Clock;
 import java.util.List;
 
 /**
- * A person's delegations to agents (docs/agent OC-1): the signed-in person records what work an agent may do for them,
+ * A person's delegations to agents: the signed-in person records what work an agent may do for them,
  * lists and revokes their own delegations. The person is the delegator and the writer; an agent cannot use this API.
  */
 @RestController

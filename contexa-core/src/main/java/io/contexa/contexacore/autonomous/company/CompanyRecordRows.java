@@ -33,7 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Company records as the rows a store keeps, one per record, and back (docs/agent OC-2). */
+/** Company records as the rows a store keeps, one per record, and back. */
 public final class CompanyRecordRows {
 
     /** The tenant key of the deployment's own records. */

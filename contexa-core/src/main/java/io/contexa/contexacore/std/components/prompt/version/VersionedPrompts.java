@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The prompts other than the security decision that run from their versions (plan 3.11), in the order the version
+ * The prompts other than the security decision that run from their versions, in the order the version
  * screens list them after the security decision.
  */
 public record VersionedPrompts(List<VersionedPrompt> prompts) {

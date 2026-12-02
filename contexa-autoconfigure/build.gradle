@@ -1,5 +1,5 @@
-// contexa-autoconfigure는 subprojects 설정을 상속받으므로
-// plugins, java, configurations는 이미 적용됨
+// contexa-autoconfigure inherits the subprojects configuration, so
+// the plugins, java and configurations are already applied
 
 dependencies {
     compileOnly project(':contexa-common')
@@ -10,8 +10,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-autoconfigure'
     annotationProcessor 'org.springframework.boot:spring-boot-autoconfigure-processor'
 
-    compileOnly 'org.springframework.statemachine:spring-statemachine-core:4.0.0'
-    compileOnly 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    compileOnly 'org.springframework.statemachine:spring-statemachine-core:4.0.2'
+    compileOnly 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.2'
 
     compileOnly 'org.springframework.boot:spring-boot-starter-security'
 
@@ -26,7 +26,7 @@ dependencies {
     compileOnly 'org.springframework.ai:spring-ai-autoconfigure-model-chat-client'
 
     compileOnly 'org.springframework.boot:spring-boot-starter-mail'
-    // IAM-D31: the console's seed texts are written in the page's language by a Thymeleaf post-processor.
+    // The console's seed texts are written in the page's language by a Thymeleaf post-processor.
     compileOnly 'org.springframework.boot:spring-boot-starter-thymeleaf'
     compileOnly("org.springframework.kafka:spring-kafka")
     testImplementation("org.springframework.kafka:spring-kafka")
@@ -36,7 +36,7 @@ dependencies {
     compileOnly 'org.springframework.ai:spring-ai-starter-mcp-client'
     compileOnly 'org.springframework.ai:spring-ai-ollama'
     compileOnly 'org.springframework.ai:spring-ai-anthropic'
-    // O-4: Contexa's vector store on its own database, built like Spring AI's PgVectorStore auto-configuration.
+    // Contexa's vector store on its own database, built like Spring AI's PgVectorStore auto-configuration.
     compileOnly 'org.springframework.ai:spring-ai-pgvector-store'
     compileOnly 'org.springframework.ai:spring-ai-autoconfigure-vector-store-pgvector'
 
@@ -101,9 +101,9 @@ configurations {
 
 dependencies {
     testCompileOnly("org.redisson:redisson:3.48.0")
-    testCompileOnly 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    testCompileOnly 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.2'
     distributedClasspathTest("org.redisson:redisson:3.48.0")
-    distributedClasspathTest 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    distributedClasspathTest 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.2'
 }
 
 def distributedClasspathTest = tasks.register('distributedClasspathTest', Test) {

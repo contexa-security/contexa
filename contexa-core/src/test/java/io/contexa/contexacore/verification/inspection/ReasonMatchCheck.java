@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * W4-8 (VR-5, redesign 3.2): the reason codes of the sealed decision against the facts they cite, by the function the
+ * The reason codes of the sealed decision against the facts they cite, by the function the
  * response checker runs ({@link SecurityDecisionFactChecks#reasonFindings}): the ID is on a line of the prompt the model
  * got, that line is one the code cites, and the code's condition holds on the sealed canonical context. A condition
  * whose facts the sealed context does not hold, or that needs the host's rule settings (the minimum action rules),
@@ -82,8 +82,8 @@ public final class ReasonMatchCheck implements PromptInspectionCheck {
         }
         SecurityDecisionFactChecks.DrawnPrompt drawn =
                 SecurityDecisionFactChecks.DrawnPrompt.of(subject.evidencePackage().getUserPromptText());
-        // V-6: the codes are those of the output contract v4 and v5, checked as the response check checks them; a
-        // package of a bundle this build no longer ships is not read again (decision D7).
+        // The codes are those of the output contract v4 and v5, checked as the response check checks them; a
+        // package of a bundle this build no longer ships is not read again.
         List<SecurityDecisionFactChecks.ReasonFinding> findings =
                 SecurityDecisionAnswerChecks.reasonFindings(subject.canonicalContext(), drawn, citations);
         for (SecurityDecisionFactChecks.ReasonFinding finding : findings) {
@@ -124,7 +124,7 @@ public final class ReasonMatchCheck implements PromptInspectionCheck {
         return null;
     }
 
-    /** The reason codes the sealed decision keeps (W4-3): each code with the fact ID it cites. */
+    /** The reason codes the sealed decision keeps: each code with the fact ID it cites. */
     private static List<SecurityDecisionOutputContract.Citation> citations(String decisionJson)
             throws JsonProcessingException {
         List<SecurityDecisionOutputContract.Citation> citations = new ArrayList<>();

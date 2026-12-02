@@ -55,8 +55,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** docs/agent/bridge-v2-B5-2-B5-3-설계안.md 2: each optional call ends in the state Contexa's own events leave. */
-@DisplayName("bridge v2 선택 API 처리기: 로그인·실패·로그아웃·삭제 알림이 Contexa 자신의 처리와 같은 상태로 끝난다")
+/** Each optional call ends in the state Contexa's own events leave. */
+@DisplayName("The bridge's optional API handler: sign-in, failure, sign-out and deletion notices end in the same state as Contexa's own handling")
 class ContexaBridgeApiHandlerTest {
 
     private final BridgeResolutionFilter bridge = mock(BridgeResolutionFilter.class);
@@ -71,9 +71,9 @@ class ContexaBridgeApiHandlerTest {
     private final MockHttpServletRequest request = new MockHttpServletRequest("POST", "/legacy/login");
 
     @Test
-    @DisplayName("SANDBOX 로그인 알림: 알린 사용자가 요청 신원이 되고 로그인 사실이 엔진에 간다")
+    @DisplayName("SANDBOX sign-in notice: the reported user becomes the request identity and the sign-in fact reaches the engine")
     void aSignInMakesTheIdentityAndGoesToTheDecisions() {
-        ContexaSubject kim = ContexaSubject.of("kim01", "kim01@seum.example").build();
+        ContexaSubject kim = ContexaSubject.of("kim01", "kim01@corp.example").build();
         when(bridge.signedIn(request, kim)).thenReturn(ContexaIdentity.resolved(kim,
                 ContexaIdentity.Source.REQUEST_ATTRIBUTE, Set.of(), null));
 
@@ -86,7 +86,7 @@ class ContexaBridgeApiHandlerTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 로그인 알림: 신원이 되지 못한 사용자는 INVALID이고 엔진에 가지 않는다")
+    @DisplayName("SANDBOX sign-in notice: a user that cannot become an identity is INVALID and does not reach the engine")
     void aSignInThatMakesNoIdentityIsInvalid() {
         ContexaSubject broken = ContexaSubject.of("kim01", null).build();
         when(bridge.signedIn(request, broken)).thenReturn(ContexaIdentity.unresolved(ContexaIdentity.Outcome.INVALID,
@@ -98,7 +98,7 @@ class ContexaBridgeApiHandlerTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 실패 알림: 실패 횟수로 기록되고, 이제 실패 사실이 Contexa에 닿는다고 표시된다")
+    @DisplayName("SANDBOX failure notice: counted as a sign-in failure, and failures are now marked as reaching Contexa")
     void aFailedSignInIsCountedAndFailuresAreKnownToReach() {
         assertThat(handler("SANDBOX").signInFailed(request, "kim01").isDone()).isTrue();
 
@@ -107,7 +107,7 @@ class ContexaBridgeApiHandlerTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 로그아웃 알림: 세션 추적을 끝내고 로그아웃 정리를 하며, 한쪽이 실패해도 다른 쪽은 하고 FAILED로 알린다")
+    @DisplayName("SANDBOX sign-out notice: ends the session tracking and cleans up the sign-out, and when one fails the other still runs and FAILED is reported")
     void aSignOutEndsTheTrackingAndTheSignInsStateEachThoughTheOtherFails() {
         String sessionId = request.getSession(true).getId();
         when(sessionIds.resolve(request)).thenReturn("sid-7");
@@ -122,7 +122,7 @@ class ContexaBridgeApiHandlerTest {
     }
 
     @Test
-    @DisplayName("삭제 알림: 엔진 정리로 사본과 판정 상태를 지우고 요청 경로의 기억을 비우며, 지우지 못한 단계가 있으면 FAILED로 알린다")
+    @DisplayName("Deletion notice: the engine purge removes the copy and the decision state and the request path's memory is emptied, and a step that could not delete is reported as FAILED")
     void aDeletionPurgesTheUserAndForgetsTheKeptCopy() {
         when(purger.purge("kim01")).thenReturn(new UserEngineStatePurgeResult("kim01", List.of("decision"), Map.of()));
         when(purger.purge("lee02")).thenReturn(new UserEngineStatePurgeResult("lee02", List.of(),
@@ -134,7 +134,7 @@ class ContexaBridgeApiHandlerTest {
     }
 
     @Test
-    @DisplayName("FULL: Contexa 주 체인이 앱 사용자를 로그인·로그아웃시키므로 세 알림은 NOT_APPLICABLE이고 아무것도 하지 않는다")
+    @DisplayName("FULL: Contexa's main chain signs the application's users in and out, so the three notices are NOT_APPLICABLE and do nothing")
     void inModeFullTheSignInCallsAreNotApplicable() {
         ContexaBridgeApiHandler full = handler("FULL");
 

@@ -36,7 +36,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What of a request may leave the running application (Q-11): the records, the vector store and the model's input keep
+ * What of a request may leave the running application: the records, the vector store and the model's input keep
  * the facts a decision reads and not the values that open something. A live session id signs its owner in, so it stays
  * in the event and the session stores, and whatever is kept names the session by a reference: two records of one session
  * carry the same reference, and the reference opens nothing. A query keeps the names of its parameters, not their values;

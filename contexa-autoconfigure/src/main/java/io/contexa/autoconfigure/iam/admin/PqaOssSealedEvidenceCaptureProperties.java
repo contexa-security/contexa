@@ -24,23 +24,23 @@ public class PqaOssSealedEvidenceCaptureProperties {
 
     private int maxCompletedSnapshots = DEFAULT_STORE_OPTIONS.maxCompleted();
 
-    /** R4-S6, decision D-B: the share of requests sealed outside the window after a change. */
+    /** The share of requests sealed outside the window after a change. */
     private int samplePercent = VersionChangeCaptureSampling.DEFAULT_SAMPLE_PERCENT;
 
     /**
-     * R4-S6, K43: the decisions sealed in full after a start and after the prompt version decisions run changes; a
+     * The decisions sealed in full after a start and after the prompt version decisions run changes; a
      * version a canary or a shadow runs beside it has a window of its own.
      */
     private int fullCaptureAfterChange = VersionChangeCaptureSampling.DEFAULT_FULL_CAPTURE_AFTER_CHANGE;
 
     /**
-     * Plan 3.6: the packages sealed in one UTC day up to which every decision that stopped the request (CHALLENGE,
+     * The packages sealed in one UTC day up to which every decision that stopped the request (CHALLENGE,
      * ESCALATE, BLOCK) and every allowed decision with a sign of risk is sealed, counted over the servers that share
      * the store; past it the day seals by the window and the share alone. 0 seals by the window and the share alone.
      */
     private int dailyLimit = DecisionPriorityCaptureSampling.DEFAULT_DAILY_LIMIT;
 
-    /** Plan 3.6: the unknown decision facts from which an allowed decision counts as one with a sign of risk. */
+    /** The unknown decision facts from which an allowed decision counts as one with a sign of risk. */
     private int unknownFactThreshold = DecisionPriorityCaptureSampling.DEFAULT_UNKNOWN_FACT_THRESHOLD;
 
     public boolean isCaptureEnabled() {
@@ -118,7 +118,7 @@ public class PqaOssSealedEvidenceCaptureProperties {
     }
 
     /**
-     * How long a sealed package is kept before the retention job deletes it (R4-S4, D-C): one period for every
+     * How long a sealed package is kept before the retention job deletes it: one period for every
      * package, whatever a prompt inspection found in it.
      */
     public static class Retention {
@@ -127,7 +127,7 @@ public class PqaOssSealedEvidenceCaptureProperties {
 
         /**
          * No package is removed by this period any more. Earlier versions removed a package whose latest inspection
-         * found nothing wrong once it was older than this (R4-S5), from inside the chain of sealed packages; the
+         * found nothing wrong once it was older than this, from inside the chain of sealed packages; the
          * integrity check still reads a package missing before one older than the shorter of this and {@link #period}
          * as that removal (SealedEvidenceStoreAutoConfiguration).
          */

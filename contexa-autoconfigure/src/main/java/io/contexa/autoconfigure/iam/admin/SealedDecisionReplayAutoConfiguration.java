@@ -44,7 +44,7 @@ import org.springframework.context.annotation.Bean;
 import java.util.function.Supplier;
 
 /**
- * The replay of sealed decisions (docs/agent OC-5): a sealed decision drawn again with a chosen version and asked once,
+ * The replay of sealed decisions: a sealed decision drawn again with a chosen version and asked once,
  * and the admin API that asks for one. The prompt version trials and the finished prompt of the version screen stand on
  * it, so it is wired wherever the sealed packages are kept, whether the prompt inspection
  * ({@code contexa.prompt-inspection.enabled}) is on or off. Enterprise keeps sealed packages in its own schema, so none
@@ -56,7 +56,7 @@ import java.util.function.Supplier;
 public class SealedDecisionReplayAutoConfiguration {
 
     /**
-     * docs/agent OC-5: the operator's replay of a sealed decision with a chosen bundle, through the engine's prompt
+     * The operator's replay of a sealed decision with a chosen bundle, through the engine's prompt
      * template and pipeline; without them the replay API answers that the replay is not available.
      */
     @Bean(name = "contexaSealedDecisionReplays")
@@ -93,7 +93,7 @@ public class SealedDecisionReplayAutoConfiguration {
                     zeroTrust.getMinimumAction().getMode().name(),
                     serializers.getIfAvailable(() -> new CanonicalSecurityContextSerializer(tolerant)), tolerant);
         };
-        // Plan 3.9: a replay names a version of the database (v2.0), drawn with its parts.
+        // A replay names a version of the database (v2.0), drawn with its parts.
         return new SealedDecisionReplays(sealedEvidencePackageRepository, service, baselineDataStore.getIfAvailable(),
                 auditFacade.getIfAvailable(), objectMapper, integrity.getIfAvailable(SealedEvidencePackageIntegrity::new),
                 () -> promptVersionCatalog.getIfAvailable(PromptVersionCatalog::none));

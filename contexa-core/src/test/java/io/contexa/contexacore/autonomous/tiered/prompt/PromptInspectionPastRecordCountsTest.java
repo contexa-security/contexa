@@ -37,7 +37,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-18: the past record check compares the drawn PastRecordCounts line with the counted facts sealed with the render,
+ * The past record check compares the drawn PastRecordCounts line with the counted facts sealed with the render,
  * the times measured from the sealed request time.
  */
 class PromptInspectionPastRecordCountsTest {

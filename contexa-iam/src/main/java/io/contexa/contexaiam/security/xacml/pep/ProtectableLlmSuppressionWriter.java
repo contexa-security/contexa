@@ -78,7 +78,7 @@ public class ProtectableLlmSuppressionWriter {
     }
 
     /**
-     * Q-10: a protected method ran with no user and no request, so there was nothing to decide. An operator is told once
+     * A protected method ran with no user and no request, so there was nothing to decide. An operator is told once
      * per method; the row counts the calls since the last one, so a job that runs every second costs a row a minute.
      */
     public void recordRanWithoutUser(MethodInvocation invocation, String zeroTrustMode) {

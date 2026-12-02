@@ -145,7 +145,7 @@ public class CommonRedisAutoConfiguration {
     
     /**
      * The strings of Contexa's own code. The {@link StringRedisTemplate} an application has is the application's, with its
-     * client and its waits; a request must not wait as long on what Contexa reads for it (PR-84).
+     * client and its waits; a request must not wait as long on what Contexa reads for it.
      */
     @Bean(name = "contexaStringRedisTemplate", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaStringRedisTemplate")
@@ -165,7 +165,7 @@ public class CommonRedisAutoConfiguration {
         return new ContexaRedisRequestPath(connectionFactory, stores.getIfAvailable(ContexaStores::new).redis());
     }
 
-    /** Q-25: a Redis Cluster is named at the start; only the distributed mode keeps Contexa's state in Redis. */
+    /** A Redis Cluster is named at the start; only the distributed mode keeps Contexa's state in Redis. */
     @Bean(name = "contexaRedisClusterNotice", defaultCandidate = false)
     @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "distributed")
     RedisClusterNotice redisClusterNotice(RedisConnectionFactory connectionFactory,

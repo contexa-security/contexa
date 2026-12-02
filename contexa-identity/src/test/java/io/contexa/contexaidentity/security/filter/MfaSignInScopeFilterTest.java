@@ -40,7 +40,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * The scope of an MFA flow takes only the logins that meet it (D-B1): a password login of a form flow in the same state
+ * The scope of an MFA flow takes only the logins that meet it: a password login of a form flow in the same state
  * was a login on the paths of the MFA flow too.
  */
 class MfaSignInScopeFilterTest {

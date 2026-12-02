@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * QF-57: a tracked session id is kept until it is certainly dead, so a forced logout keeps reaching every live
+ * A tracked session id is kept until it is certainly dead, so a forced logout keeps reaching every live
  * session while dead ids stop piling up. A token's id lives until the token expires, an HTTP session's id until the
  * container's idle limit has passed since its last request, and an id whose life nothing on the request bounds is kept
  * within a count per user, the least recently seen first out.

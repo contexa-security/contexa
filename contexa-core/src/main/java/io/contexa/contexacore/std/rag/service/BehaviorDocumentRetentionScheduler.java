@@ -57,7 +57,7 @@ public class BehaviorDocumentRetentionScheduler {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
-    /** The vector search cache, cleared after expired records of any user are deleted (W2-15). */
+    /** The vector search cache, cleared after expired records of any user are deleted. */
     public void setVectorStoreCacheLayer(VectorStoreCacheLayer vectorStoreCacheLayer) {
         this.vectorStoreCacheLayer = vectorStoreCacheLayer;
     }
@@ -89,7 +89,7 @@ public class BehaviorDocumentRetentionScheduler {
         String cutoffDay = LocalDate.now(clock).minusDays(retentionDays).toString();
         FilterExpressionBuilder filter = new FilterExpressionBuilder();
         return filter.and(
-                // W5-4: the records of the decisions that did not allow expire with the behaviour records.
+                // The records of the decisions that did not allow expire with the behaviour records.
                 filter.in("documentType",
                         VectorDocumentType.BEHAVIOR.getValue(), VectorDocumentType.BEHAVIOR_ANALYSIS.getValue(),
                         VectorDocumentType.SUSPICIOUS.getValue(), VectorDocumentType.THREAT.getValue(),

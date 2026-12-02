@@ -51,11 +51,11 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * bridge v2 step B3: a request the application's Spring Security signed nobody in to is resolved for the user the
+ * A request the application's Spring Security signed nobody in to is resolved for the user the
  * application named for Contexa alone (its resolver or the request attribute) and for nothing else; the application's
  * security context and session stay as the application left them.
  */
-@DisplayName("레거시 연동 표준 v2: 갈래 N 신원이 bridge 출력으로 이어진다")
+@DisplayName("Legacy integration standard: a branch N identity carries through to the bridge output")
 class BridgeResolutionFilterSubjectTest {
 
     private static final Instant LOGIN_AT = Instant.parse("2026-11-26T01:00:00Z");
@@ -66,10 +66,10 @@ class BridgeResolutionFilterSubjectTest {
     }
 
     @Test
-    @DisplayName("SANDBOX: 리졸버가 이름 지은 사용자가 Contexa 신원·스탬프·인가 사실이 되고, 앱 보안 문맥은 비어 있다")
+    @DisplayName("SANDBOX: the user the resolver named becomes the Contexa identity, stamp and authorization facts, and the application's security context stays empty")
     void theResolversUserBecomesContexasIdentity() throws Exception {
         ContexaSubjectResolver resolver = view -> view.sessionAttribute("loginVO", String.class)
-                .map(id -> ContexaSubject.of(id, id + "@seum.example")
+                .map(id -> ContexaSubject.of(id, id + "@corp.example")
                         .authorities(List.of("ROLE_USER", "MENU_ORDERS"))
                         .authentication(ContexaAuthentication.of("PASSWORD").mfa(false).authenticatedAt(LOGIN_AT))
                         .build());
@@ -88,7 +88,7 @@ class BridgeResolutionFilterSubjectTest {
         AuthenticationStamp stamp = (AuthenticationStamp) request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP);
         assertThat(stamp.principalId()).isEqualTo("kim01");
         assertThat(stamp.authenticationSource()).isEqualTo(SubjectStamps.RESOLVER_SOURCE);
-        assertThat(stamp.attributes()).containsEntry("email", "kim01@seum.example");
+        assertThat(stamp.attributes()).containsEntry("email", "kim01@corp.example");
         assertThat(stamp.authenticationType()).isEqualTo("PASSWORD");
         assertThat(stamp.mfaCompleted()).isFalse();
         assertThat(stamp.authenticationTime()).isEqualTo(LOGIN_AT);
@@ -100,7 +100,7 @@ class BridgeResolutionFilterSubjectTest {
     }
 
     @Test
-    @DisplayName("SANDBOX: 레거시가 이름 짓지 않은 세션·요청 속성은 읽지 않는다(흔한 사용자 세션 이름과 Spring 내부 속성 포함)")
+    @DisplayName("SANDBOX: sessions and request attributes the legacy application did not name are not read (including common user session names and Spring internal attributes)")
     void nothingTheApplicationDidNotNameIsRead() throws Exception {
         BridgeProperties properties = properties("SANDBOX");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/legacy/orders");
@@ -115,10 +115,10 @@ class BridgeResolutionFilterSubjectTest {
     }
 
     @Test
-    @DisplayName("SANDBOX: 레거시 필터가 요청 속성에 넣은 사용자와 위임이 신원과 위임 스탬프가 된다")
+    @DisplayName("SANDBOX: the user and delegation a legacy filter put into request attributes become the identity and the delegation stamp")
     void theRequestAttributesUserAndDelegation() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/legacy/reports");
-        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("kim01", "kim01@seum.example")
+        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("kim01", "kim01@corp.example")
                 .delegation(ContexaDelegation.of("report-agent").objective("monthly report")
                         .allowedOperations(List.of("READ")).approvalRequired(true).build())
                 .build());
@@ -136,7 +136,7 @@ class BridgeResolutionFilterSubjectTest {
     }
 
     @Test
-    @DisplayName("리졸버가 실패해도 앱 요청은 그대로 진행하고, Contexa 신원만 없다")
+    @DisplayName("The application's request goes on even when the resolver fails, and only the Contexa identity is missing")
     void aFailingResolverNeverStopsTheRequest() throws Exception {
         ContexaSubjectResolver failing = view -> {
             throw new IllegalStateException("legacy session store is down");
@@ -152,11 +152,11 @@ class BridgeResolutionFilterSubjectTest {
     }
 
     @Test
-    @DisplayName("FULL: Contexa 체인이 로그인시키므로 리졸버 사용자를 요청 신원으로 두지 않는다")
+    @DisplayName("FULL: Contexa's chain signs the user in, so the resolver's user is not taken as the request identity")
     void underFullTheResolverGivesNoRequestIdentity() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
 
-        filter(properties("FULL"), view -> Optional.of(ContexaSubject.of("kim01", "kim01@seum.example").build()))
+        filter(properties("FULL"), view -> Optional.of(ContexaSubject.of("kim01", "kim01@corp.example").build()))
                 .doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
         assertThat(ContexaIdentity.current(request).getSource()).isEqualTo(ContexaIdentity.Source.RESOLVER);
@@ -164,7 +164,7 @@ class BridgeResolutionFilterSubjectTest {
     }
 
     @Test
-    @DisplayName("결정 시점: 인터셉터가 나중에 요청 속성에 넣은 사용자를 리졸버를 다시 부르지 않고 읽는다")
+    @DisplayName("At decision time: a user an interceptor put into the request attributes later is read without calling the resolver again")
     void aUserNamedAfterTheFilterIsReadAtTheDecision() throws Exception {
         int[] calls = {0};
         ContexaSubjectResolver nobodyYet = view -> {
@@ -174,7 +174,7 @@ class BridgeResolutionFilterSubjectTest {
         BridgeResolutionFilter filter = filter(properties("SANDBOX"), nobodyYet);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/legacy/orders");
         filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
-        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("kim01", "kim01@seum.example").build());
+        request.setAttribute(ContexaSubject.REQUEST_ATTRIBUTE, ContexaSubject.of("kim01", "kim01@corp.example").build());
 
         filter.resolveAtDecision(request);
 

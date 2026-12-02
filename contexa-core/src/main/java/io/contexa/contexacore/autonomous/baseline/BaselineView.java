@@ -47,7 +47,7 @@ import java.util.Map;
  *                              carrying most of their weight
  * @param actionCounts          observations per action family, in the order of {@code ActionFamily}
  * @param readWriteExportRatio  read, write and export shares in percent ({@code 80:0:20}), null without any
- * @param exportSize            the item counts of the window's exports that stated theirs, null when none did (W2-6)
+ * @param exportSize            the item counts of the window's exports that stated theirs, null when none did
  * @param resourceClasses       observations per resource class, the most frequent first ({@code INTERNAL=25})
  * @param requestsPerActiveHour observations per hour in which the subject made at least one, see
  *                              {@link #REQUEST_RATE_UNIT}
@@ -56,13 +56,13 @@ import java.util.Map;
  *                              three such periods
  * @param privilegedActions     the ADMIN observations of the window
  * @param knownRareTasks        allowed action and path combinations seen at most twice in a large enough window
- * @param usualNetworks         the networks of the personal baseline, as /24 bands (W2-4)
+ * @param usualNetworks         the networks of the personal baseline, as /24 bands
  * @param usualDevices          the devices of the personal baseline, each a browser on an operating system; empty
  *                              for a baseline learned before device pairs, whose browsers and systems stand apart
  * @param evidenceGrade         how far the view can be relied on
  * @param evidenceCauses        why the grade is not STRONG, each with its count
  * @param counts                how many observations of the window fell on each hour, day and target, and the most
- *                              made in one active hour (W2-5), so a comparison can say how often a value was seen
+ *                              made in one active hour, so a comparison can say how often a value was seen
  */
 public record BaselineView(
         State state,
@@ -122,7 +122,7 @@ public record BaselineView(
     }
 
     /**
-     * How often the window's observations fell on each value of a dimension (W2-5).
+     * How often the window's observations fell on each value of a dimension.
      *
      * @param hours                     observations per hour of the day (0 to 23), event clock
      * @param days                      observations per day of the week (1 Monday to 7 Sunday) in the days the day
@@ -130,18 +130,18 @@ public record BaselineView(
      * @param targets                   observations per URL template binding ({@code projectKey=PLM-OPS})
      * @param busiestActiveHourRequests the most observations made within one clock hour
      * @param dayObservations           the observations the day counts were taken from
-     * @param networks                  observations per network band of the request (W5-9)
-     * @param devices                   observations per device of the request, a browser on a system (W5-9)
-     * @param logins                    observations per login method of the request (W5-9)
+     * @param networks                  observations per network band of the request
+     * @param devices                   observations per device of the request, a browser on a system
+     * @param logins                    observations per login method of the request
      * @param identityObservations      the window's observations that hold the request's identity, the count the
-     *                                  three dimensions above are read against (observations stored before W5-9
-     *                                  hold none)
+     *                                  three dimensions above are read against (observations an earlier version
+     *                                  stored hold none)
      * @param vocabularyNotComparable   the window's observations left out of the three dimensions because they hold
-     *                                  a value of an earlier vocabulary the vocabulary table no longer reads (W5-7)
+     *                                  a value of an earlier vocabulary the vocabulary table no longer reads
      * @param request                   how the request's own value of each dimension was seen, by dimension name
-     *                                  ({@code TIME}, {@code DAY}, {@code NETWORK}, ...; W5-10 D1~D3)
-     * @param rate                      the usual rate (N-RATE-1), null without a request in the window or when the
-     *                                  rate was sealed before N-RATE-1 under the clock-hour definition
+     *                                  ({@code TIME}, {@code DAY}, {@code NETWORK}, ...)
+     * @param rate                      the usual rate, null without a request in the window or when an earlier
+     *                                  version sealed the rate under the clock-hour definition
      */
     public record Counts(
             Map<Integer, Integer> hours,
@@ -159,7 +159,7 @@ public record BaselineView(
 
         public static final Counts NONE = new Counts(Map.of(), Map.of(), Map.of(), 0, 0);
 
-        /** Counts without the rate of the active hours (before W5-10 D5). */
+        /** Counts without the rate of the active hours, as an earlier version made them. */
         public Counts(Map<Integer, Integer> hours, Map<Integer, Integer> days, Map<String, Integer> targets,
                       int busiestActiveHourRequests, int dayObservations, Map<String, Integer> networks,
                       Map<String, Integer> devices, Map<String, Integer> logins, int identityObservations,
@@ -168,7 +168,7 @@ public record BaselineView(
                     identityObservations, vocabularyNotComparable, request, null);
         }
 
-        /** Counts without the request's own values (before W5-10). */
+        /** Counts without the request's own values, as an earlier version made them. */
         public Counts(Map<Integer, Integer> hours, Map<Integer, Integer> days, Map<String, Integer> targets,
                       int busiestActiveHourRequests, int dayObservations, Map<String, Integer> networks,
                       Map<String, Integer> devices, Map<String, Integer> logins, int identityObservations,
@@ -185,7 +185,7 @@ public record BaselineView(
                     identityObservations, 0);
         }
 
-        /** Counts without the request identity dimensions (before W5-9). */
+        /** Counts without the request identity dimensions, as an earlier version made them. */
         public Counts(Map<Integer, Integer> hours, Map<Integer, Integer> days, Map<String, Integer> targets,
                       int busiestActiveHourRequests, int dayObservations) {
             this(hours, days, targets, busiestActiveHourRequests, dayObservations, Map.of(), Map.of(), Map.of(), 0);
@@ -206,14 +206,14 @@ public record BaselineView(
             devices = devices == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(devices));
             logins = logins == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(logins));
             request = request == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(request));
-            // N-RATE-1: a usual rate counts at least one request. A rate sealed before counted clock hours and holds no
+            // A usual rate counts at least one request. A rate sealed before counted clock hours and holds no
             // count of requests (its activeHours is not read): it is no usual rate of this definition.
             rate = rate != null && rate.requests() > 0 ? rate : null;
         }
     }
 
     /**
-     * How the request's own value of one dimension was seen (W5-10 D1~D3).
+     * How the request's own value of one dimension was seen.
      *
      * @param value          the request's value as the line names it ({@code 03}, {@code Wed}, a network band)
      * @param seen           the observations of the dimension's read that held it (k)
@@ -229,9 +229,9 @@ public record BaselineView(
     }
 
     /**
-     * The usual rate (W5-10 D5, N-RATE-1): at each request of the window, the window's requests of the 60 minutes
+     * The usual rate: at each request of the window, the window's requests of the 60 minutes
      * (event clock) up to it, that request included, which is the count the decision facts take of the request being
-     * judged; the median and the 95th percentile (nearest rank) of these counts. A rate sealed before N-RATE-1 counted
+     * judged; the median and the 95th percentile (nearest rank) of these counts. A rate an earlier version sealed counted
      * the requests of each active clock hour: its number of hours is not read, and with no request counted it is no
      * usual rate of this definition ({@link Counts}).
      *
@@ -246,7 +246,7 @@ public record BaselineView(
         public static final String WINDOW = "in the 60 min up to a request";
     }
 
-    /** A view without counts, as before W2-5. */
+    /** A view without counts, as an earlier version made it. */
     public BaselineView(
             State state,
             Long learnedUpdates,
@@ -301,7 +301,7 @@ public record BaselineView(
 
     /**
      * The view with the long-term personal baseline's state; the network, device and login dimensions stay the view's
-     * own, read from the observations without the activity period being judged (W5-9).
+     * own, read from the observations without the activity period being judged.
      */
     public BaselineView withPersonalBaselineState(State baselineState, Long baselineUpdates) {
         return withPersonalBaseline(baselineState, baselineUpdates, usualNetworks, usualDevices, usualBrowsers,
@@ -323,7 +323,7 @@ public record BaselineView(
                 networks, devices, browsers, operatingSystems, loginMethods, evidenceGrade, evidenceCauses, counts);
     }
 
-    /** The view with how the request's own values were seen (W5-10 D1~D3). */
+    /** The view with how the request's own values were seen. */
     public BaselineView withRequestSeen(Map<String, Seen> request) {
         return new BaselineView(state, learnedUpdates, observations, daysCovered, windowDays, windowBasis,
                 usualHours, seenHours, usualDays, seenDays, usualTargets, actionCounts, readWriteExportRatio, exportSize,

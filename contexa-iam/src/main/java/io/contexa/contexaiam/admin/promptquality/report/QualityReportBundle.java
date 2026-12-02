@@ -38,7 +38,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * The bundle of a quality report (quality plan 3.7): one zip file with the report as JSON for a machine to read
+ * The bundle of a quality report: one zip file with the report as JSON for a machine to read
  * ({@value #JSON_FILE}), and the same report for a person to read in Korean ({@value #KOREAN_FILE}) and in English
  * ({@value #ENGLISH_FILE}), as Markdown with the texts of the message bundles. The readable files hold the numbers of
  * the JSON as they are: each rate with its numerator, its denominator and its 95% interval, an undecidable comparison

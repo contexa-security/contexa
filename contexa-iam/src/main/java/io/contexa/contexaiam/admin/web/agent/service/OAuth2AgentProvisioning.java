@@ -59,7 +59,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Registers agents with Contexa's authorization server (docs/agent OC-3): the agent's OAuth2 client in the client
+ * Registers agents with Contexa's authorization server: the agent's OAuth2 client in the client
  * repository, the agent in the agent registry with its sponsor, and, when asked, the agent's own account through the
  * user management service. Secrets are generated here and returned once; only their hashes are kept. Every change is
  * audited.
@@ -111,7 +111,7 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
     }
 
     /**
-     * CF-23: removes the engine state of the agent's client with the agent. An agent acting on its own works under its
+     * Removes the engine state of the agent's client with the agent. An agent acting on its own works under its
      * client's identity, so its decisions, mirror user and learning are kept under the client ID; left behind, an
      * agent registered again with the same client would inherit them, as a deleted account's name would.
      */
@@ -119,7 +119,7 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
         this.engineStatePurger = engineStatePurger;
     }
 
-    /** IAM-D67: the refusals of a value too long for its column, in the administrator's language. */
+    /** The refusals of a value too long for its column, in the administrator's language. */
     public void setMessageSource(@Nullable MessageSource messageSource) {
         this.messages = messageSource != null ? messageSource : englishInputMessages();
     }
@@ -147,7 +147,7 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
         }
         String agentId = required(request.agentId(), "An agent identifier is required");
         boolean account = Boolean.TRUE.equals(request.account());
-        // IAM-D67: a value longer than its column is refused with its field, before anything is written. The agent's
+        // A value longer than its column is refused with its field, before anything is written. The agent's
         // account is named by the agent's ID and the client's name is the agent's name, so their columns bound them too.
         ConsoleInput.unchanged(messages, "admin.agents.register.agent.id", agentId,
                 account ? USERNAME_LENGTH : AGENT_COLUMN_LENGTH);
@@ -220,7 +220,7 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
             user.setUsername(agentId);
             user.setPassword(password);
             user.setName(text(request.displayName()) != null ? text(request.displayName()) : agentId);
-            // An agent is never sent the people's sign-in factors (A1-13); its address is in a reserved domain.
+            // An agent is never sent the people's sign-in factors; its address is in a reserved domain.
             user.setEmail(agentId + ACCOUNT_EMAIL_DOMAIN);
             user.setEnabled(true);
             user.setSelectedGroupIds(groupIds);

@@ -112,14 +112,14 @@ class ResourceRegistryServiceImplResourceNamingTest {
                 .containsEntry("scannerFriendlyNameHint", "listUsers")
                 .containsEntry("scannerDescriptionHint", "URL: [GET] /contexa/admin/users")
                 .containsEntry("apiDocsUrl", "/docs#users");
-        // K120: the naming call asks a local Ollama model not to think; the pipeline passes it on for a call that is
+        // The naming call asks a local Ollama model not to think; the pipeline passes it on for a call that is
         // not a security decision.
         assertThat(requestCaptor.getValue().getParameter("disableOllamaThinking", Boolean.class))
                 .isEqualTo(Boolean.TRUE);
     }
 
     /**
-     * K120: a refresh that registered many resources names them ten to a model call, so that one answer stays well
+     * A refresh that registered many resources names them ten to a model call, so that one answer stays well
      * within the provider call limit. A batch of 100 answered in 70 to 190 seconds on a local model and ran past it.
      */
     @Test
@@ -247,7 +247,7 @@ class ResourceRegistryServiceImplResourceNamingTest {
     }
 
     /**
-     * IAM-D20: a refresh registers the discovered resources at once, under their scanner names, and does not wait for
+     * A refresh registers the discovered resources at once, under their scanner names, and does not wait for
      * the model. The naming runs after the refresh, and names the resources still awaiting definition.
      */
     @Test
@@ -291,7 +291,7 @@ class ResourceRegistryServiceImplResourceNamingTest {
                 .extracting(ManagedResource::getFriendlyName).isEqualTo("User Accounts");
     }
 
-    /** IAM-D20: a resource an administrator defined while the model was answering keeps the administrator's values. */
+    /** A resource an administrator defined while the model was answering keeps the administrator's values. */
     @Test
     @DisplayName("A resource changed while the model answers keeps its current values")
     @SuppressWarnings("unchecked")

@@ -23,14 +23,14 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The marks Contexa keeps of the sessions it tracks only spare the database, and last no longer than their interval. */
-@DisplayName("Contexa 쪽 세션 표시는 확인·기록 간격 동안만 남는다")
+@DisplayName("Contexa's session marks last only for the check and record intervals")
 class TrackedSessionMarksTest {
 
     private final SessionTrackingFilterTest.MovingClock clock = new SessionTrackingFilterTest.MovingClock();
     private final TrackedSessionMarks marks = new TrackedSessionMarks(clock);
 
     @Test
-    @DisplayName("만료 확인 표시는 확인 간격 뒤에 정리되고 다시 확인할 때가 된다")
+    @DisplayName("An expiry check mark is cleared after the check interval and the session is due for another check")
     void theCheckMarkGoesAfterTheCheckInterval() {
         assertThat(marks.checkDue("sid-a")).isTrue();
         assertThat(marks.checkDue("sid-a")).isFalse();
@@ -42,7 +42,7 @@ class TrackedSessionMarksTest {
     }
 
     @Test
-    @DisplayName("활동 기록 표시는 기록 간격 뒤에 정리되고 다시 기록할 때가 된다")
+    @DisplayName("An activity record mark is cleared after the record interval and the session is due for another record")
     void theTrackingMarkGoesAfterTheTrackingInterval() {
         assertThat(marks.trackDue("sid-b")).isTrue();
         clock.advance(TrackedSessionMarks.TRACKING_INTERVAL.minus(Duration.ofMillis(1)));
@@ -55,7 +55,7 @@ class TrackedSessionMarksTest {
     }
 
     @Test
-    @DisplayName("끝난 세션의 표시는 곧바로 사라진다")
+    @DisplayName("The marks of an ended session go at once")
     void theMarksOfASessionThatEndedGoAtOnce() {
         marks.checkDue("sid-c");
         marks.trackDue("sid-c");

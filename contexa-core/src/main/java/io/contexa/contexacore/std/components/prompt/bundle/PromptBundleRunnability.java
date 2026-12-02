@@ -20,7 +20,7 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionStandardP
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionCatalog;
 
 /**
- * Whether a release can run (plan 1-9, K1 and C9; plan 3.9). A version of the database ({@code v2.0}) runs when the
+ * Whether a release can run. A version of the database ({@code v2.0}) runs when the
  * version table has it and it is not hidden; the release need not be in the build. A bundle of the build runs when the
  * catalog has its manifest: the catalog of the security decision may also hold the manifest of a bundle no code of
  * this build renders, which is a record only, and a request that names one runs the build's default bundle. A rollback

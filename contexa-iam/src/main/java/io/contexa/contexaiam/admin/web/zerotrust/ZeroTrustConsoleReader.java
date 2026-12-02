@@ -36,7 +36,7 @@ import java.util.TreeMap;
 import java.util.function.Supplier;
 
 /**
- * Reads the console's hourly tables (console design 7.4, 7.5): the screens read these and nothing else, so a period of
+ * Reads the console's hourly tables: the screens read these and nothing else, so a period of
  * millions of decisions is read from a few thousand rows. Every query takes the period's hours and, when the screen is
  * filtered by one, the tenant.
  */
@@ -75,7 +75,7 @@ final class ZeroTrustConsoleReader {
     private final Supplier<JdbcOperations> jdbc;
 
     /**
-     * K29: what one screen already read. A screen of a long period asks the same per-user items several times (the
+     * What one screen already read. A screen of a long period asks the same per-user items several times (the
      * band's users, the ranked users, the challenges per user, the burden); each is read once per screen.
      */
     private final ThreadLocal<Map<List<Object>, Object>> screenReads = new ThreadLocal<>();
@@ -88,7 +88,7 @@ final class ZeroTrustConsoleReader {
         return jdbc.get();
     }
 
-    /** K29: one screen's answer, its item reads made once each; a screen inside another shares the outer's reads. */
+    /** One screen's answer, its item reads made once each; a screen inside another shares the outer's reads. */
     <T> T screen(Supplier<T> answer) {
         if (screenReads.get() != null) {
             return answer.get();
@@ -161,7 +161,7 @@ final class ZeroTrustConsoleReader {
                 args.toArray());
     }
 
-    /** The release time buckets of a stats row, from its column on (console design 6.2). */
+    /** The release time buckets of a stats row, from its column on. */
     private static long[] releases(ResultSet rs, int first) throws SQLException {
         long[] buckets = new long[RELEASE_BOUNDS_MINUTES.length + 1];
         for (int i = 0; i < buckets.length; i++) {
@@ -192,7 +192,7 @@ final class ZeroTrustConsoleReader {
 
     /**
      * Every item and detail of a dimension in the period, in the order of the items (the database's collation, the
-     * order a ranking breaks its ties in). Read once per screen (K29).
+     * order a ranking breaks its ties in). Read once per screen.
      */
     List<ItemRow> items(ZeroTrustConsoleRange range, String tenant, String mode, String dimension) {
         return read(key("items", range, tenant, mode, dimension), () -> {
@@ -215,7 +215,7 @@ final class ZeroTrustConsoleReader {
 
     /**
      * The items of a dimension counted most often in the period, for the details given (all when none): the most
-     * counted first, an item before the ones after it in the items' order on a tie. K29: read from the screen's items
+     * counted first, an item before the ones after it in the items' order on a tie. Read from the screen's items
      * of the dimension, so a screen that ranks the users and counts them reads them once.
      */
     List<ItemRow> top(ZeroTrustConsoleRange range, String tenant, String mode, String dimension, List<String> details,
@@ -234,7 +234,7 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * The distinct items of a dimension in the period (the users judged, for the user dimension). K29: counted from
+     * The distinct items of a dimension in the period (the users judged, for the user dimension). Counted from
      * the screen's items when it read them, else by a hash aggregate (a COUNT(DISTINCT) sorts every hour's rows).
      */
     long distinct(ZeroTrustConsoleRange range, String tenant, String mode, String dimension, List<String> details) {
@@ -272,7 +272,7 @@ final class ZeroTrustConsoleReader {
 
     /**
      * The users whose latest decision in the period had the baseline status: the status of each user's latest hour,
-     * the most counted in that hour. K29: one hash aggregate, each user's latest hour and count folded into one number
+     * the most counted in that hour. One hash aggregate, each user's latest hour and count folded into one number
      * with whether its status is the one asked ({@code hour * 10^13 + count * 10 + 1}), in place of a sort of every
      * hour's rows. Of two statuses as counted in the latest hour, the asked one is taken (the sort took either).
      */
@@ -300,7 +300,7 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * K68: each of the users' baseline status in the latest hour they were decided in, by the rule
+     * Each of the users' baseline status in the latest hour they were decided in, by the rule
      * {@link #usersWithLatestBaseline} counts the established users with: the row of the user's latest hour counted
      * most often, ESTABLISHED on a tie (then the status first in order), so a user the trust screen counts as
      * established reads ESTABLISHED in the impact screen's list and every other user does not. A user without a
@@ -397,7 +397,7 @@ final class ZeroTrustConsoleReader {
         return days;
     }
 
-    /** One stage's latency buckets of each day, of the decisions of one mode when one is given (K83). */
+    /** One stage's latency buckets of each day, of the decisions of one mode when one is given. */
     Map<LocalDate, long[]> latencyDays(ZeroTrustConsoleRange range, String tenant, String mode, String stage) {
         JdbcOperations operations = jdbc.get();
         Map<LocalDate, long[]> days = new LinkedHashMap<>();
@@ -506,7 +506,7 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * Design 6.6: about how many decision rows are kept, the database's estimate of the table (no count of it, which
+     * About how many decision rows are kept, the database's estimate of the table (no count of it, which
      * reads every row); null when the database has not estimated it yet.
      */
     Long decisionRowsEstimate() {
@@ -535,8 +535,8 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * N17: the users challenged at least {@code atLeast} times in the period, in every tenant and mode, the most
-     * challenged first and a tie by name, at most {@code limit}. K104: with the moment of each one's latest challenge,
+     * The users challenged at least {@code atLeast} times in the period, in every tenant and mode, the most
+     * challenged first and a tie by name, at most {@code limit}. With the moment of each one's latest challenge,
      * read from the decisions of those users alone (the index on user and time); the start of the latest hour of a
      * challenge when the decisions no longer hold it.
      */
@@ -576,7 +576,7 @@ final class ZeroTrustConsoleReader {
                 user.challenges(), String.valueOf(latest.get(user.user()))) : user).toList();
     }
 
-    /** The mode changes an operator made, latest first (console design 7.6). */
+    /** The mode changes an operator made, latest first. */
     List<String[]> modeChanges(int limit) {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
@@ -593,8 +593,8 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * Console plan 5-2 ⑤: the measuring windows the AI monitor's reset closed, newest first. The table only holds the
-     * windows kept before the reset was removed (console design 11.4).
+     * The measuring windows the AI monitor's reset closed, newest first. The table only holds the
+     * windows kept before the reset was removed.
      */
     List<PastWindow> pastWindows(int limit) {
         JdbcOperations operations = jdbc.get();
@@ -625,7 +625,7 @@ final class ZeroTrustConsoleReader {
     }
 
     /**
-     * Plan 3.10 (2): the decision times of a prompt version in the period, counted per bucket of the hourly table
+     * The decision times of a prompt version in the period, counted per bucket of the hourly table
      * ({@link ZeroTrustConsoleMetrics#HOURLY_LATENCY_BOUNDS} and one past the last); decisions only.
      */
     long[] latencyOfBundle(ZeroTrustConsoleRange range, String tenant, String bundleVersion) {

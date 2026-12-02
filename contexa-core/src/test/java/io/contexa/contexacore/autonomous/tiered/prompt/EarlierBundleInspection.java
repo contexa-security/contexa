@@ -27,7 +27,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-2 (decision D7): a package drawn with a bundle this build no longer ships (the v20 and v21 bundles) is not read
+ * A package drawn with a bundle this build no longer ships (the v20 and v21 bundles) is not read
  * again. Each check that reads the dictionary prompt records it unread, with the bundle it names and why, and finds
  * nothing in it; the real v20 packages the showcase engine sealed are such packages.
  */
@@ -36,7 +36,7 @@ final class EarlierBundleInspection {
     /** Where a package names the bundle its prompt was drawn with. */
     static final String SEALED_BUNDLE = "executionMetadata.governanceDescriptor.promptBundleVersion";
     /** The end of the reason a check gives for a package it does not read again. */
-    static final String NOT_READ_AGAIN = "cannot be inspected again (decision D7)";
+    static final String NOT_READ_AGAIN = "so it cannot be inspected again";
 
     private EarlierBundleInspection() {
     }

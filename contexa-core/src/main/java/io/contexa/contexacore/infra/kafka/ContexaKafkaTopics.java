@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 /**
  * Makes Contexa's Kafka topics when the application starts, before its listener containers start. A consumer that
  * joined with nothing to read finds a new topic only at its next metadata refresh, and a broker that does not create
- * topics on first use would never have them (PR-73, PR-79).
+ * topics on first use would never have them.
  * <p>
  * The application's {@code KafkaAdmin} is not asked to do it: the {@code NewTopics} it collects fail the application's
  * start under {@code spring.kafka.admin.fail-fast} when one cannot be made, and it waits half a minute for a broker

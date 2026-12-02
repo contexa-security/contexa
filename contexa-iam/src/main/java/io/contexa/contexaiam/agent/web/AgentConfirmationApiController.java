@@ -47,7 +47,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Where an agent follows the confirmation of its request (docs/agent A5-2): it polls the confirmation the gate
+ * Where an agent follows the confirmation of its request: it polls the confirmation the gate
  * answered with, and it may ask for one itself for a request a policy lets through only once confirmed. Only the
  * agent the confirmation is about reads it.
  * <p>
@@ -73,7 +73,7 @@ public class AgentConfirmationApiController {
     }
 
     /**
-     * docs/agent A5-7: the call limits of agents. This path stays out of the gate so that an agent can follow its
+     * The call limits of agents. This path stays out of the gate so that an agent can follow its
      * confirmation, and every ask of another request tells a person, so an ask counts here as a call counts there.
      */
     public void setCallGuard(@Nullable AgentCallGuard callGuard) {
@@ -81,7 +81,7 @@ public class AgentConfirmationApiController {
     }
 
     /**
-     * docs/agent A5-2: the address a confirmation link starts with ({@code confirmation-link-base-url}), the one the
+     * The address a confirmation link starts with ({@code confirmation-link-base-url}), the one the
      * gate's links start with, so the mail of an agent's own ask opens the same page as any other.
      */
     public void setLinkBaseUrl(@Nullable String linkBaseUrl) {

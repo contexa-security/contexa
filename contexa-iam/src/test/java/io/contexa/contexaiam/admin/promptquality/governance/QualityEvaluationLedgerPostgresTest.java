@@ -69,7 +69,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 2.1, 3.9 (supplement U1): once a measurement of a version is done, the evaluation ledger row of that
+ * Once a measurement of a version is done, the evaluation ledger row of that
  * version names it, through the JPA repository of the table: the reference of the measurement, the measurement as the
  * run and the content hash of the version as the bundle, in the state MEASURED. A later measurement writes the same row
  * over; a measurement that is not done leaves it as it is. The release gate of the version is what it was before: its

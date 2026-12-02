@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.context.inference.ContextCoverageEvalua
 import io.contexa.contexacore.autonomous.context.inference.MetadataObservedScopeInferenceService;
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
 import io.contexa.contexacore.autonomous.context.registry.InMemoryResourceContextRegistry;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -34,12 +35,13 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A1-4 (AG-1e): the delegation a host keeps in its business records reaches the canonical context and the prompt. */
+/** The delegation a host keeps in its business records reaches the canonical context and the prompt. */
 class RecordedDelegationContextProviderTest {
 
     private static final Instant REQUESTED_AT = Instant.parse("2026-10-22T03:00:00Z");
 
     @Test
+    @DisplayName("An agent request takes the delegation the host recorded")
     void anAgentRequestTakesTheDelegationTheHostRecorded() {
         AtomicReference<DelegationRecordQuery> asked = new AtomicReference<>();
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> {
@@ -70,8 +72,9 @@ class RecordedDelegationContextProviderTest {
                 .doesNotContainKey(RecordedDelegationContextProvider.CONFLICTS_ATTRIBUTE);
     }
 
-    /** A2-10 (AG-12h): who wrote the delegation's record and when reach the context, as the host states them. */
+    /** Who wrote the delegation's record and when reach the context, as the host states them. */
     @Test
+    @DisplayName("The records author and time reach the context")
     void theRecordsAuthorAndTimeReachTheContext() {
         DelegationRecord written = new DelegationRecord("dlg-42", "alice", "agent-7", "monthly-report", "REPORTING",
                 null, List.of("READ"), List.of("SALES_REPORT"), false, false, null,
@@ -92,6 +95,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("A persons own request is not looked up")
     void aPersonsOwnRequestIsNotLookedUp() {
         AtomicReference<DelegationRecordQuery> asked = new AtomicReference<>();
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> {
@@ -107,6 +111,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("The record narrows what the token stated and never widens it")
     void theRecordNarrowsWhatTheTokenStatedAndNeverWidensIt() {
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> Optional.of(
                 new DelegationRecord("dlg-42", "alice", "agent-7", null, null, null,
@@ -133,6 +138,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("Lists with nothing in common keep the records list rather than becoming empty")
     void listsWithNothingInCommonKeepTheRecordsListRatherThanBecomingEmpty() {
         // An empty list means "not stated" to the drift evaluation; an empty intersection would widen the delegation.
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> Optional.of(
@@ -151,6 +157,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("The recorded objective is the delegation of record and a different stated one is noted")
     void theRecordedObjectiveIsTheDelegationOfRecordAndADifferentStatedOneIsNoted() {
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> Optional.of(record("agent-7")));
         CanonicalSecurityContext context = agentContext(CanonicalSecurityContext.Delegation.builder()
@@ -164,6 +171,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("A record for another agent is not applied")
     void aRecordForAnotherAgentIsNotApplied() {
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> Optional.of(record("agent-9")));
         CanonicalSecurityContext context = agentContext(CanonicalSecurityContext.Delegation.builder()
@@ -176,6 +184,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("No record and a failed lookup leave the stated delegation as it was")
     void noRecordAndAFailedLookupLeaveTheStatedDelegationAsItWas() {
         CanonicalSecurityContext notFound = agentContext(CanonicalSecurityContext.Delegation.builder()
                 .delegated(true).agentId("agent-7").build());
@@ -194,6 +203,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("The recorded delegation reaches the prompts delegation section")
     void theRecordedDelegationReachesThePromptsDelegationSection() {
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> Optional.of(record("agent-7")));
         DefaultCanonicalSecurityContextProvider contexts = new DefaultCanonicalSecurityContextProvider(
@@ -216,8 +226,9 @@ class RecordedDelegationContextProviderTest {
                 .contains("AllowedResources: SALES_REPORT");
     }
 
-    /** RL-6: the quantity limits the record states reach the context, and the lower of a stated and a recorded one holds. */
+    /** The quantity limits the record states reach the context, and the lower of a stated and a recorded one holds. */
     @Test
+    @DisplayName("The quantity limits of the record reach the context and the lower holds")
     void theQuantityLimitsOfTheRecordReachTheContextAndTheLowerHolds() {
         DelegationRecord limited = new DelegationRecord("dlg-42", "alice", "agent-7", "monthly-report", "REPORTING",
                 null, List.of("READ", "EXPORT"), List.of("SALES_REPORT"), false, false, null,
@@ -242,11 +253,12 @@ class RecordedDelegationContextProviderTest {
     }
 
     /**
-     * RL-10: an agent on its own has no delegating person, but its sponsor may have recorded what the agent is for. The
+     * An agent on its own has no delegating person, but its sponsor may have recorded what the agent is for. The
      * record is looked up a second time with the sponsor as the delegator, and it is a standing delegation: the request
      * is still the agent's own, so it is not marked as delegated.
      */
     @Test
+    @DisplayName("An agent on its own takes the standing delegation its sponsor recorded")
     void anAgentOnItsOwnTakesTheStandingDelegationItsSponsorRecorded() {
         List<DelegationRecordQuery> asked = new ArrayList<>();
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> {
@@ -272,6 +284,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("A standing lookup is not made for a delegated agent or for an agent without a sponsor")
     void aStandingLookupIsNotMadeForADelegatedAgentOrForAnAgentWithoutASponsor() {
         List<DelegationRecordQuery> asked = new ArrayList<>();
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> {
@@ -291,6 +304,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("An agent on its own without a record of its sponsor leaves the context as it was")
     void anAgentOnItsOwnWithoutARecordOfItsSponsorLeavesTheContextAsItWas() {
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query -> Optional.empty());
         CanonicalSecurityContext context = autonomousContext("agent-7", "sponsor-1");
@@ -303,6 +317,7 @@ class RecordedDelegationContextProviderTest {
     }
 
     @Test
+    @DisplayName("A standing record for another agent is not applied")
     void aStandingRecordForAnotherAgentIsNotApplied() {
         RecordedDelegationContextProvider provider = new RecordedDelegationContextProvider(query ->
                 query.standing() ? Optional.of(standingRecord("agent-9", "sponsor-1")) : Optional.empty());

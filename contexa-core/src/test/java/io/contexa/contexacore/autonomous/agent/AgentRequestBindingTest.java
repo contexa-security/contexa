@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -22,12 +23,13 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A5-9: a confirmation is bound to its one request and to nothing else. */
+/** A confirmation is bound to its one request and to nothing else. */
 class AgentRequestBindingTest {
 
     private static final String BODY = AgentRequestBinding.sha256Hex("{\"ids\":[1,2]}".getBytes(StandardCharsets.UTF_8));
 
     @Test
+    @DisplayName("The same request sent again binds the same")
     void theSameRequestSentAgainBindsTheSame() {
         String bound = hash("alice", "report-agent", "post", "/api/export", "b=2&a=1", BODY);
 
@@ -37,6 +39,7 @@ class AgentRequestBindingTest {
     }
 
     @Test
+    @DisplayName("Any other request binds another")
     void anyOtherRequestBindsAnother() {
         String bound = hash("alice", "report-agent", "POST", "/api/export", "a=1", BODY);
 
@@ -54,6 +57,7 @@ class AgentRequestBindingTest {
     }
 
     @Test
+    @DisplayName("A form post binds its parameters")
     void aFormPostBindsItsParameters() {
         String form = AgentRequestBinding.hash(null, "alice", "report-agent", "POST", "/api/export", null, null,
                 Map.of("b", new String[]{"2"}, "a", new String[]{"1", "0"}));

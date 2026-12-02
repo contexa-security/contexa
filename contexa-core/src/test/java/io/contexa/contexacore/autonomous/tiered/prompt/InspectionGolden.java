@@ -44,7 +44,7 @@ final class InspectionGolden {
     private InspectionGolden() {
     }
 
-    /** One render of a golden case and profile by the product version (plan 6-2: the v20 and v21 renders went). */
+    /** One render of a golden case and profile by the product version (the v20 and v21 renders went). */
     record Render(String caseKey, PromptBudgetProfile profile, String systemPrompt, String userPrompt,
                   CanonicalSecurityContext used, Map<String, Object> executionMetadata, String ragResultsJson,
                   String requestFactsJson) {
@@ -60,9 +60,9 @@ final class InspectionGolden {
         SealedEvidencePackage sealed(String userPromptText) {
             SealedEvidencePackage sealed = InspectionGolden.sealed(userPromptText, SERIALIZER.serialize(used));
             sealed.setRagResultsJson(ragResultsJson);
-            // The request facts the render's event was built from, as the assembler seals them (R1b-7).
+            // The request facts the render's event was built from, as the assembler seals them.
             sealed.setRequestFactsJson(requestFactsJson);
-            // The correlation id is the request id the sealed request facts name, as the assembler seals it (R1b-9).
+            // The correlation id is the request id the sealed request facts name, as the assembler seals it.
             sealed.setCorrelationId(requestId(requestFactsJson, "golden-" + caseKey + "-" + profile));
             sealed.setSystemPromptText(systemPrompt);
             sealed.setRawSystemPrompt(systemPrompt);
@@ -114,7 +114,7 @@ final class InspectionGolden {
         return renders;
     }
 
-    /** V-6: the renders of the golden cases with the L1 profile, as the packages a decision seals. */
+    /** The renders of the golden cases with the L1 profile, as the packages a decision seals. */
     static synchronized List<Render> v21Renders() {
         if (v21Renders == null) {
             SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
@@ -189,7 +189,7 @@ final class InspectionGolden {
 
     /**
      * The render of the base render's golden case and profile when its past-record search timed out, as the P2 gate
-     * measurement sealed one (the search inputs of the template test's timed-out case). N-INS-2: the render's caller
+     * measurement sealed one (the search inputs of the template test's timed-out case). The render's caller names the
      * names the past records unknown now.
      */
     static Render renderWithTimedOutSearch(Render base) {
@@ -226,8 +226,8 @@ final class InspectionGolden {
     }
 
     /**
-     * Real v20 packages the showcase engine sealed under an earlier bundle (W3-13 build on 2026-10-12, bundle
-     * 2026.10.11-v19.8 drawn in the v20 layout): their dictionary is not this build's (R1b-7).
+     * Real v20 packages the showcase engine sealed under an earlier bundle (a build of 2026-10-12, bundle
+     * layout): their dictionary is not this build's.
      */
     static List<SealedEvidencePackage> showcaseSealedOfAnEarlierBundle() {
         return showcaseSealed("prompt-inspection/showcase-v20-sealed-earlier-bundle.json.gz");

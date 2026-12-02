@@ -18,7 +18,7 @@ package io.contexa.contexacommon.security.bridge.sync;
 import org.springframework.lang.Nullable;
 
 /**
- * bridge v2 B5-3 (docs/agent/bridge-v2-B5-2-B5-3-설계안.md 3): what a module that keeps a state under a user copy's name does
+ * What a module that keeps a state under a user copy's name does
  * when the synchronisation makes two copies of one person one. Older versions split a person into a copy per way the
  * person was read; the copy the synchronisation keeps takes over what the other copy held, then the other copy goes.
  * Both calls run in the synchronisation's transaction.

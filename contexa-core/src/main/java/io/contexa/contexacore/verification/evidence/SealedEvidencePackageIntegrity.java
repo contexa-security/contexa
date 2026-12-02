@@ -19,7 +19,7 @@ import java.util.HexFormat;
  * package hash is blank, or (schema version 2 and later) whose prompt hash field is blank while
  * the hashed prompt text is present, cannot be verified and is never reported as valid.
  *
- * <p>Q-21: where this integrity signs, a package that should carry a signature and has none fails, whatever its schema
+ * <p>Where this integrity signs, a package that should carry a signature and has none fails, whatever its schema
  * says: one with the hash of a linked schema, and one captured after the oldest signed package kept. With a store's
  * {@link #setChain chain} a package also fails when the package it was sealed after is gone while the retention cannot
  * have taken it. So does one that names a key the installation never held, where its signer keeps its keys.</p>
@@ -66,7 +66,7 @@ public class SealedEvidencePackageIntegrity {
     public record Evaluation(Status status, Cause cause) {
     }
 
-    /** docs/agent A5-6: the schema whose hash covers the tenant, the user, the capture time and the previous package. */
+    /** The schema whose hash covers the tenant, the user, the capture time and the previous package. */
     public static final int LINKED_SCHEMA_VERSION = 3;
 
     private final EvidenceSigner signer;
@@ -84,7 +84,7 @@ public class SealedEvidencePackageIntegrity {
     }
 
     /**
-     * Q-21: reads what a store keeps around a package.
+     * Reads what a store keeps around a package.
      *
      * @param chain       the store's answers
      * @param keptAtLeast how long the retention leaves every package alone: inside it a package that is gone was removed
@@ -96,13 +96,13 @@ public class SealedEvidencePackageIntegrity {
         this.chain = chain;
     }
 
-    /** docs/agent A5-6: whether this integrity signs, so that a package may be sealed under schema 3. */
+    /** Whether this integrity signs, so that a package may be sealed under schema 3. */
     public boolean signs() {
         return signer != null;
     }
 
     /**
-     * docs/agent A5-6: seals a schema 3 package after the one sealed before it: its hash then covers that package's
+     * Seals a schema 3 package after the one sealed before it: its hash then covers that package's
      * hash, and the signer signs it. A package of an earlier schema keeps its hash.
      */
     public void seal(SealedEvidencePackage pkg, String previousPackageHash) {
@@ -110,7 +110,7 @@ public class SealedEvidencePackageIntegrity {
             return;
         }
         pkg.setPreviousPackageHash(previousPackageHash);
-        // docs/agent CF-28: sealed with the capture time a store keeps (to the microsecond, PostgreSQL), so the package
+        // Sealed with the capture time a store keeps (to the microsecond, PostgreSQL), so the package
         // verifies when it is read back, as a decision record's time is (DecisionRecordSeal).
         if (pkg.getCapturedAt() != null) {
             pkg.setCapturedAt(pkg.getCapturedAt().truncatedTo(ChronoUnit.MICROS));
@@ -169,7 +169,7 @@ public class SealedEvidencePackageIntegrity {
     }
 
     /**
-     * Q-21: whether this package should carry a signature: a linked schema is signed when it is sealed, and an older
+     * Whether this package should carry a signature: a linked schema is signed when it is sealed, and an older
      * one captured after the oldest signed package kept can only be a lowered one, since signing does not stop. The
      * time of that package is signed itself, so a package cannot be made older than it without breaking a link.
      */
@@ -188,7 +188,7 @@ public class SealedEvidencePackageIntegrity {
     }
 
     /**
-     * Q-21: whether the package it was sealed after was removed. The retention removes the oldest packages, and clean
+     * Whether the package it was sealed after was removed. The retention removes the oldest packages, and clean
      * packages from inside the chain once they are older than the clean period, so a package that is gone counts only
      * when the package kept right before it is younger than the shortest retention: the one that went is younger still.
      */
@@ -202,7 +202,7 @@ public class SealedEvidencePackageIntegrity {
     }
 
     /**
-     * docs/agent A5-6: a schema 3 package verifies only with a valid signature: a changed package whose hash was
+     * A schema 3 package verifies only with a valid signature: a changed package whose hash was
      * computed again fails it. A package signed with a key this signer does not hold cannot be verified, unless it was
      * never the installation's own.
      */
@@ -275,7 +275,7 @@ public class SealedEvidencePackageIntegrity {
         sb.append('|').append(safe(pkg.getDecisionJson()));
         sb.append('|').append(pkg.getSchemaVersion());
         if (pkg.getSchemaVersion() >= LINKED_SCHEMA_VERSION) {
-            // docs/agent A5-6: whose package it is, when it was captured and what came before it.
+            // Whose package it is, when it was captured and what came before it.
             sb.append('|').append(safe(pkg.getTenantId()));
             sb.append('|').append(safe(pkg.getUserId()));
             sb.append('|').append(pkg.getCapturedAt() != null ? pkg.getCapturedAt().toString() : "");

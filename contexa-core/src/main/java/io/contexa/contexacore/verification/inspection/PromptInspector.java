@@ -45,7 +45,7 @@ import java.util.Objects;
  *
  * <p>Checks that read the user prompt as a dictionary prompt read it only when the sealed layout is a dictionary layout
  * (v20, v21, v1.0); on any other package they record that they could not read it. The others run on every package.
- * The checks of a sealed package's inspection are the evidence audit (plan 2.1 of the prompt quality redesign): the seal
+ * The checks of a sealed package's inspection are the evidence audit: the seal
  * integrity, the bundle trace and the source truth. The renderer's checks, which read the prompt's lines, run in the
  * build over the golden inputs with this inspector, not on the sealed packages.</p>
  */
@@ -54,7 +54,7 @@ public final class PromptInspector {
 
     /** The version results carry; raise it in {@link PromptInspectorVersions} when a check changes what it finds. */
     public static final String INSPECTOR_VERSION = PromptInspectorVersions.current().name();
-    /** The dictionary results are read with: its version and the head of its content digest (R1b-7). */
+    /** The dictionary results are read with: its version and the head of its content digest. */
     public static final String DICTIONARY_VERSION = SecurityDecisionPromptDictionary.VERSION + "@"
             + SecurityDecisionPromptDictionary.contentDigest().substring(0, 12);
     /** Where a package names the bundle its prompt was drawn with. */
@@ -66,14 +66,14 @@ public final class PromptInspector {
     /** The v21 dictionary a v21 result names, by the digest of its content as {@link #DICTIONARY_VERSION} does. */
     public static final String V21_DICTIONARY_VERSION = SecurityDecisionPromptDictionary.V21_VERSION + "@"
             + SecurityDecisionPromptDictionary.contentDigestV21().substring(0, 12);
-    /** The sealed user prompt layout of a v1.0 package (plan 2.3 A20 to A27). */
+    /** The sealed user prompt layout of a v1.0 package. */
     public static final String V1_LAYOUT = SecurityDecisionPromptSections.USER_PROMPT_LAYOUT_V1;
     /** The v1.0 dictionaries a v1.0 result names: the records dictionary, and the one with the decision rules' conclusions. */
     public static final String V1_DICTIONARY_VERSION = SecurityDecisionPromptDictionary.V1_VERSION + "@"
             + SecurityDecisionPromptDictionary.contentDigestV1().substring(0, 12);
     public static final String V1_RULES_DICTIONARY_VERSION = SecurityDecisionPromptDictionary.V1_RULES_VERSION + "@"
             + SecurityDecisionPromptDictionary.contentDigestV1Rules().substring(0, 12);
-    /** K3: what a result of a package without a dictionary prompt (a v19 section prompt) names as its dictionary. */
+    /** What a result of a package without a dictionary prompt (a v19 section prompt) names as its dictionary. */
     public static final String NO_DICTIONARY = "none";
     /** Where a package names the layout of its user prompt. */
     static final String SEALED_LAYOUT = "executionMetadata." + PromptExecutionMetadata.GOVERNANCE_DESCRIPTOR + "."
@@ -142,13 +142,13 @@ public final class PromptInspector {
                     "the user prompt the model got is not sealed");
         }
         InspectedPrompt prompt = InspectedPrompt.parse(userPrompt);
-        // Plan 6-2 (D6): a version with the decision rules draws the conclusions its rules read beside the records; the
+        // A version with the decision rules draws the conclusions its rules read beside the records; the
         // sealed prompt says whether it did, whichever version drew it.
         boolean v1Rules = v1 && drawsConclusionLines(prompt);
         String dictionaryVersion = dictionaryVersion(layout, v1Rules);
-        // R1b-7 (P3 extra 17): the dictionary checks read a package only when it was drawn in this build's form, with
+        // The dictionary checks read a package only when it was drawn in this build's form, with
         // this build's dictionary and render; a package of another form would give findings of format changes. A
-        // package of a bundle this build no longer ships (v20, v21) is not read again (decision D7).
+        // package of a bundle this build no longer ships (v20, v21) is not read again.
         boolean thisForm = !dictionaryPrompt || v1 && drawnInThisForm(metadata, sealedBundle);
         PromptInspectionSubject subject = new PromptInspectionSubject(evidencePackage, layout, prompt, metadata,
                 contextSerializer.deserialize(evidencePackage.getCanonicalContextJson()));
@@ -156,7 +156,7 @@ public final class PromptInspector {
         for (PromptInspectionCheck check : v1 ? (v1Rules ? v1RulesChecks : v1Checks) : v21 ? v21Checks : checks) {
             PromptInspectionTally tally = new PromptInspectionTally(check.code(), subject);
             if (check.dictionaryPromptOnly() && !dictionaryPrompt) {
-                // K2 (B8, B9): the check cannot read a prompt that is not a dictionary prompt; it says so, so the
+                // The check cannot read a prompt that is not a dictionary prompt; it says so, so the
                 // package is never taken for one the checks found clean.
                 tally.unverifiable(tally.unverifiableFinding().sourceRef(SEALED_LAYOUT).actual(layout)
                         .reason("the user prompt is not a dictionary prompt, so the check does not read its lines")
@@ -168,7 +168,7 @@ public final class PromptInspector {
                 tally.unverifiable(tally.unverifiableFinding().sourceRef(SEALED_BUNDLE).actual(sealedBundle)
                         .reason(v1 ? "the package was drawn with another bundle's prompt dictionary or render, so it is"
                                 + " not read against this one" : "the package was drawn with a bundle this build no"
-                                + " longer ships, so it cannot be inspected again (decision D7)").build());
+                                + " longer ships, so it cannot be inspected again").build());
                 results.add(tally.result());
                 continue;
             }
@@ -176,7 +176,7 @@ public final class PromptInspector {
                 check.inspect(tally);
             }
             catch (PromptInspectionUnavailableException exception) {
-                // R1b-5: a source the check reads is not available now; the inspection is tried again later.
+                // A source the check reads is not available now; the inspection is tried again later.
                 throw exception;
             }
             catch (RuntimeException exception) {
@@ -190,7 +190,7 @@ public final class PromptInspector {
                 verdictOf(results, dictionaryPrompt), results, null);
     }
 
-    /** Whether the package's sealed layout is one the dictionary checks read (v20, v21, v1.0); plan 2.3 B12. */
+    /** Whether the package's sealed layout is one the dictionary checks read (v20, v21, v1.0). */
     public boolean readsAsDictionaryPrompt(SealedEvidencePackage evidencePackage) {
         if (evidencePackage == null) {
             return false;
@@ -208,7 +208,7 @@ public final class PromptInspector {
         if (results.stream().anyMatch(result -> result.mismatched() > 0)) {
             return PromptInspectionVerdict.FAIL;
         }
-        // K2 (B8, B9): what a check could not read leaves the inspection incomplete, for any layout.
+        // What a check could not read leaves the inspection incomplete, for any layout.
         if (results.stream().anyMatch(result -> result.unverifiable() > 0)) {
             return PromptInspectionVerdict.INCOMPLETE;
         }
@@ -218,7 +218,7 @@ public final class PromptInspector {
         return PromptInspectionVerdict.PASS;
     }
 
-    /** K3: an error names the dictionary of its package's layout, or none when the layout is not known or has none. */
+    /** An error names the dictionary of its package's layout, or none when the layout is not known or has none. */
     private static PromptInspectionResult error(String packageId, String layout, String dictionaryVersion,
                                                 List<PromptInspectionCheckResult> done, String reason) {
         return new PromptInspectionResult(packageId, INSPECTOR_VERSION, dictionaryVersion, layout,
@@ -235,7 +235,7 @@ public final class PromptInspector {
 
     /**
      * Whether a bundle draws its prompt in this build's form: this build's dictionary (B2) and the render of this
-     * build's bundle (B3), R1b-7.
+     * build's bundle (B3).
      */
     static boolean drawnInThisForm(PromptBundleManifest sealed, PromptBundleManifest current) {
         return drawnInThisForm(sealed, current, SecurityDecisionPromptDictionary.contentDigestV1());
@@ -269,7 +269,7 @@ public final class PromptInspector {
     }
 
     /**
-     * Whether the v1.0 bundle the package names draws in this build's form (R1b-7): the records dictionary and the
+     * Whether the v1.0 bundle the package names draws in this build's form: the records dictionary and the
      * render of this build's v1.0 bundle. The manifest states the records dictionary; a version with the decision rules
      * adds the two conclusion lines to it, which the checks read with the dictionary that has them.
      */

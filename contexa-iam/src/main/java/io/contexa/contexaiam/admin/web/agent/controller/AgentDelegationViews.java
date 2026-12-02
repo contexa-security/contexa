@@ -21,7 +21,7 @@ import io.contexa.contexacore.autonomous.agent.AgentDelegationRequest;
 import java.time.Instant;
 import java.util.List;
 
-/** The bodies of the delegation APIs (docs/agent OC-1). */
+/** The bodies of the delegation APIs. */
 public final class AgentDelegationViews {
 
     private AgentDelegationViews() {
@@ -39,7 +39,7 @@ public final class AgentDelegationViews {
                                  Instant expiresAt, String recordedBy, Instant recordedAt, Integer maxItemsPerRequest,
                                  Integer maxItemsTotal) {
 
-        /** A body that states no quantity limit (the form before RL-6). */
+        /** A body that states no quantity limit (the form before delegations stated quantity limits). */
         public DelegationBody(String tenantId, String delegatorId, String agentId, String objectiveId,
                               String objectiveFamily, String objectiveSummary, List<String> allowedOperations,
                               List<String> allowedResources, Boolean approvalRequired, Boolean privilegedExportAllowed,

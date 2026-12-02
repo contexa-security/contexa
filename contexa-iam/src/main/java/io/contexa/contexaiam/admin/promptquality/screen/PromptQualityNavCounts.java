@@ -34,7 +34,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.8: the counts beside the menus of the bar, read from the services of the screens. The cases, the
+ * The counts beside the menus of the bar, read from the services of the screens. The cases, the
  * measurements and the versions are counted on each page, by the indexes of their scope, so the bar shows a case or a
  * measurement the moment it is added. The decisions sealed in the period are many and change with every decision: their
  * count is read again once a minute at most. A count whose service is not there, or that cannot be read, is no count:
@@ -47,7 +47,7 @@ public class PromptQualityNavCounts {
     /** How long the count of sealed decisions is shown before it is read again. */
     static final Duration SEALED_KEPT = Duration.ofMinutes(1);
 
-    /** The prompt the cases, the measurements and the trials are of: only the security decision has them (plan 3.4). */
+    /** The prompt the cases, the measurements and the trials are of: only the security decision has them. */
     static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
 
     private final Supplier<PromptQualityCases> cases;

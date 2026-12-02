@@ -138,7 +138,7 @@ abstract class AbstractSandboxStepUpCodeLimitContractTest {
 
         assertThat(answer(victim, code)).isFalse();
         verify(resolution, never()).releaseChallenge(anyString(), any(), any(), any());
-        // Console design 7.3: the answers of the challenge in force are used up, which is its outcome.
+        // The answers of the challenge in force are used up, which is its outcome.
         verify(resolution).recordChallengeFailure(signedIn.getName());
     }
 

@@ -92,7 +92,7 @@ public class IamAdminCenterAutoConfiguration {
                 contexaResourceRegistryService,
                 contexaPolicyService,
                 policyCombiningProperties);
-        // K92: the list's filter of the policies of a conflict or a duplicate, from the dashboard's report.
+        // The list's filter of the policies of a conflict or a duplicate, from the dashboard's report.
         policyValidationService.ifAvailable(service::setPolicyValidation);
         return service;
     }

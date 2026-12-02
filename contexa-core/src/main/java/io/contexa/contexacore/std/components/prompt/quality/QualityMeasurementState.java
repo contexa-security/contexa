@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * What the measurements of a candidate and of the version in use are, as the quality gate reads them (plan 3.4).
+ * What the measurements of a candidate and of the version in use are, as the quality gate reads them.
  */
 public enum QualityMeasurementState {
 
@@ -27,19 +27,19 @@ public enum QualityMeasurementState {
     MISSING,
 
     /**
-     * A measurement was taken under a model setting the server no longer runs (plan 3.4: the model setting changed);
+     * A measurement was taken under a model setting the server no longer runs (the model setting changed);
      * the sides say which. It is marked and the gate asks for it to be taken again.
      */
     STALE,
 
     /**
-     * This installation cannot run the replay that measures (plan 3.4): not "below the bar" but "cannot be measured",
+     * This installation cannot run the replay that measures: not "below the bar" but "cannot be measured",
      * a warning only.
      */
     UNMEASURABLE,
 
     /**
-     * The version in use has no measurement yet and its first one is waiting to run (plan 3.4: right after an
+     * The version in use has no measurement yet and its first one is waiting to run (right after an
      * upgrade of an installation in use): a warning only, as far as the missing measurement of the version in use goes.
      */
     BASELINE_PENDING

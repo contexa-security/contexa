@@ -62,16 +62,16 @@ public abstract class AbstractAISecurityExpressionRoot extends SecurityExpressio
         if (userId == null) {
             return ZeroTrustAction.PENDING_ANALYSIS;
         }
-        // docs/agent A5-1: an agent acting for the user is judged by its own decision.
+        // An agent acting for the user is judged by its own decision.
         ZeroTrustSubject subject = decisionSubject(userId);
         ZeroTrustAction action = subject != null ? subject.currentAction(actionRedisRepository)
                 : actionRedisRepository.getCurrentAction(userId);
-        // docs/agent A5-2: the accountable person confirmed this very request of the agent; it answers the CHALLENGE.
+        // The accountable person confirmed this very request of the agent; it answers the CHALLENGE.
         return action == ZeroTrustAction.CHALLENGE && agentRequestConfirmed() ? ZeroTrustAction.ALLOW : action;
     }
 
     /**
-     * docs/agent A5-2 (A1-9): whether the person accountable for the agent confirmed this very request, so that a
+     * Whether the person accountable for the agent confirmed this very request, so that a
      * policy can let an agent's request through only once confirmed ({@code !delegationRequiresApproval() or
      * agentRequestConfirmed()}).
      */
@@ -79,7 +79,7 @@ public abstract class AbstractAISecurityExpressionRoot extends SecurityExpressio
         return isAgent() && AgentRequestConfirmation.of(currentRequest()) != null;
     }
 
-    /** docs/agent A5-1: whose decision this evaluation reads; null without a user. */
+    /** Whose decision this evaluation reads; null without a user. */
     protected ZeroTrustSubject decisionSubject(String userId) {
         return ZeroTrustSubject.of(userId, delegationStamp());
     }
@@ -114,7 +114,7 @@ public abstract class AbstractAISecurityExpressionRoot extends SecurityExpressio
                 .anyMatch(a -> ZeroTrustAction.fromString(a) == action);
     }
 
-    // A1-9 (AG-11d): the agent facts of the request, as the bridge stated them, for deterministic policies. Each
+    // The agent facts of the request, as the bridge stated them, for deterministic policies. Each
     // reads the request's delegation stamp; a person's request has none, so every agent condition is false for it.
 
     /** Whether an agent makes the request, acting for a person or on its own. */
@@ -192,7 +192,7 @@ public abstract class AbstractAISecurityExpressionRoot extends SecurityExpressio
     }
 
     /**
-     * docs/agent A5-7 (A1-9): whether the agent's delegation made at most {@code max} requests in the last minute,
+     * Whether the agent's delegation made at most {@code max} requests in the last minute,
      * this one included, as the call limits counted them; true for a person, and when nothing counted them.
      */
     public boolean agentCallsInLastMinuteAtMost(int max) {

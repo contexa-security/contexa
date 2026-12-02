@@ -45,7 +45,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-88: an application reaches its Kafka the way Spring Boot documents it, and Contexa's clients reach the same Kafka.
+ * An application reaches its Kafka the way Spring Boot documents it, and Contexa's clients reach the same Kafka.
  * What describes the cluster and how to get in is the application's; what Contexa's delivery depends on stays Contexa's.
  */
 class KafkaConfigurationClientSettingsTest {

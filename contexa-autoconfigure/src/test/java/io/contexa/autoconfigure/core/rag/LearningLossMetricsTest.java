@@ -31,7 +31,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * BR-S5 (QF-12): the learnings that were worked out but could not be stored are published to the same registry as the
+ * The learnings that were worked out but could not be stored are published to the same registry as the
  * vector stores that failed, the retries and the stores left to the retry.
  */
 class LearningLossMetricsTest {

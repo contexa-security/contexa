@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.audit;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -27,12 +28,13 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A5-5: the decision record fields (AG-8) and the request context hash (AG-11l). */
+/** The decision record fields and the request context hash. */
 class AgentDecisionRecordTest {
 
     private static final Instant AT = Instant.parse("2026-10-24T05:00:00Z");
 
     @Test
+    @DisplayName("An agents decision record names the agent the delegator the operation the risk and the enforcement")
     void anAgentsDecisionRecordNamesTheAgentTheDelegatorTheOperationTheRiskAndTheEnforcement() {
         SecurityEvent event = agentExport(AT);
         event.addMetadata(AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.APPLIED);
@@ -58,6 +60,7 @@ class AgentDecisionRecordTest {
     }
 
     @Test
+    @DisplayName("A persons record names no agent and a kept or observed decision says so")
     void aPersonsRecordNamesNoAgentAndAKeptOrObservedDecisionSaysSo() {
         SecurityEvent person = event("alice", Map.of("executionSubjectKind", "HUMAN_USER", "actionFamily", "READ",
                 "agentId", "report-agent", AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.KEPT_STRICTER),
@@ -77,6 +80,7 @@ class AgentDecisionRecordTest {
     }
 
     @Test
+    @DisplayName("The context hash changes with the time and the content hash matches the same request sent again")
     void theContextHashChangesWithTheTimeAndTheContentHashMatchesTheSameRequestSentAgain() {
         SecurityEvent first = agentExport(AT);
         SecurityEvent again = agentExport(AT.plusSeconds(300));

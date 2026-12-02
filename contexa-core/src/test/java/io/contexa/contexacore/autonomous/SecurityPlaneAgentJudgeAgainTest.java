@@ -25,6 +25,7 @@ import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-5 (PR-50): the request whose analysis failed is asked again while the CHALLENGE no model decided lasts, so that a
+ * The request whose analysis failed is asked again while the CHALLENGE no model decided lasts, so that a
  * model that is back frees the user without a person's step. It is asked a few times, once at a time for a session, and
  * no more once that CHALLENGE is gone.
  */
@@ -99,6 +100,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("The failed request is asked again under an ID of its own")
     void theFailedRequestIsAskedAgainUnderAnIdOfItsOwn() {
         agent.processSecurityEvent(event("event-1", "session-1"));
 
@@ -115,6 +117,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("A request without that mark is not asked again")
     void aRequestWithoutThatMarkIsNotAskedAgain() {
         failing.set(false);
 
@@ -124,6 +127,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("It is not asked once that challenge is gone")
     void itIsNotAskedOnceThatChallengeIsGone() {
         when(repository.isTechnicalChallenge("alice")).thenReturn(false);
 
@@ -133,6 +137,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("It is asked a few times and no more")
     void itIsAskedAFewTimesAndNoMore() {
         SecurityEvent event = event("event-1", "session-1");
         for (int attempt = 1; attempt <= SecurityPlaneAgent.JUDGE_AGAIN_TIMES + 2; attempt++) {
@@ -149,6 +154,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("A session has one request waiting to be asked again")
     void aSessionHasOneRequestWaitingToBeAskedAgain() {
         agent.processSecurityEvent(event("event-1", "session-1"));
         agent.processSecurityEvent(event("event-2", "session-1"));
@@ -158,6 +164,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("Another session is asked on its own")
     void anotherSessionIsAskedOnItsOwn() {
         agent.processSecurityEvent(event("event-1", "session-1"));
         agent.processSecurityEvent(event("event-2", "session-2"));
@@ -166,6 +173,7 @@ class SecurityPlaneAgentJudgeAgainTest {
     }
 
     @Test
+    @DisplayName("A stopped agent asks nothing")
     void aStoppedAgentAsksNothing() {
         agent.setJudgeAgainInterval(Duration.ofMillis(150));
         agent.processSecurityEvent(event("event-1", "session-1"));

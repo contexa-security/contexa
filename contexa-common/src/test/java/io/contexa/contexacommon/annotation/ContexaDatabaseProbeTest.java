@@ -17,6 +17,7 @@ package io.contexa.contexacommon.annotation;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -79,12 +80,14 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("A database that answers is no problem")
     void aDatabaseThatAnswersIsNoProblem() {
         assertThat(probe.problem(database())).isNull();
         assertThat(attempts).hasValue(1);
     }
 
     @Test
+    @DisplayName("A database that is still coming up is waited for within the window")
     void aDatabaseThatIsStillComingUpIsWaitedForWithinTheWindow() {
         failuresBeforeAnswer = 2;
 
@@ -93,6 +96,7 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("A database that refuses is a problem after the window")
     void aDatabaseThatRefusesIsAProblemAfterTheWindow() {
         failuresBeforeAnswer = Integer.MAX_VALUE;
 
@@ -101,6 +105,7 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("A database that never answers is a problem after the window and not later")
     void aDatabaseThatNeverAnswersIsAProblemAfterTheWindowAndNotLater() {
         hangs = true;
         long started = System.nanoTime();
@@ -112,6 +117,7 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("The problem never carries the password")
     void theProblemNeverCarriesThePassword() {
         failuresBeforeAnswer = Integer.MAX_VALUE;
 
@@ -119,23 +125,27 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("Without an address, there is nothing to ask")
     void withoutAnAddressThereIsNothingToAsk() {
         assertThat(probe.problem(environmentWith(Map.of()))).isNull();
         assertThat(attempts).hasValue(0);
     }
 
     @Test
+    @DisplayName("An address no driver reads is left to the normal start")
     void anAddressNoDriverReadsIsLeftToTheNormalStart() {
         assertThat(probe.problem(environmentWith(Map.of("contexa.datasource.url", "jdbc:nobody://x/y")))).isNull();
     }
 
     @Test
+    @DisplayName("An address with an unresolved placeholder is left to the normal start")
     void anAddressWithAnUnresolvedPlaceholderIsLeftToTheNormalStart() {
         assertThat(probe.problem(environmentWith(Map.of("contexa.datasource.url", "${NOT_SET_ANYWHERE}")))).isNull();
     }
 
-    /** PR-16: the database answered and the start then stopped on what the account may not create, with no word on what to do. */
+    /** The database answered and the start then stopped on what the account may not create, with no word on what to do. */
     @Test
+    @DisplayName("An extension the account may not create is a problem that names the way out")
     void anExtensionTheAccountMayNotCreateIsAProblemThatNamesTheWayOut() throws SQLException {
         Statement statement = postgresConnection();
         when(statement.execute(contains("vector")))
@@ -148,6 +158,7 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("An extension the account may not create is not waited for")
     void anExtensionTheAccountMayNotCreateIsNotWaitedFor() throws SQLException {
         Statement statement = postgresConnection();
         when(statement.execute(contains("vector")))
@@ -158,6 +169,7 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("Asking leaves nothing behind in the database")
     void askingLeavesNothingBehindInTheDatabase() throws SQLException {
         Statement statement = postgresConnection();
 
@@ -173,6 +185,7 @@ class ContexaDatabaseProbeTest {
 
     /** A database under migrations creates the vector table itself: the store then creates no extension of its own. */
     @Test
+    @DisplayName("Where the vector store creates nothing, only the schema's extension is asked")
     void whereTheVectorStoreCreatesNothingOnlyTheSchemasExtensionIsAsked() throws SQLException {
         Statement statement = postgresConnection();
 
@@ -184,6 +197,7 @@ class ContexaDatabaseProbeTest {
     }
 
     @Test
+    @DisplayName("A database of another kind is not asked for extensions")
     void aDatabaseOfAnotherKindIsNotAskedForExtensions() throws SQLException {
         Statement statement = connection("H2");
 

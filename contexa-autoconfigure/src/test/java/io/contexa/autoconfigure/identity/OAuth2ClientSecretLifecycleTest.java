@@ -31,6 +31,7 @@ import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaidentity.security.core.config.StateConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -95,6 +96,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("Fresh and restarted clients reject the legacy secret and issue valid user tokens")
     void freshAndRestartedClientsRejectLegacySecretAndIssueValidUserTokens() {
         AuthContextProperties properties = properties(true);
         assertThat(new AuthContextProperties().getOauth2().getClientSecret()).isNull();
@@ -123,6 +125,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("A missing secret keeps a fresh installation from serving tokens")
     void missingSecretPreventsFreshInstallationFromServingTokens() {
         IdentityOAuth2AutoConfiguration configuration = configuration(properties(false));
         assertThatThrownBy(() -> configuration.registeredClientRepository(jdbcTemplate))
@@ -131,6 +134,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("A session-only DSL does not require an unused OAuth2 secret")
     void sessionOnlyDslDoesNotRequireAnUnusedOAuth2Secret() {
         AuthContextProperties properties = properties(false);
         PlatformConfig platform = PlatformConfig.builder().addFlow(AuthenticationFlowConfig.builder("form")
@@ -143,6 +147,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("A resource server only does not require an issuing client secret")
     void resourceServerOnlyDoesNotRequireAnIssuingClientSecret() {
         AuthContextProperties properties = properties(false);
         properties.setOauth2ServerMode(OAuth2ServerMode.RESOURCE_SERVER);
@@ -153,6 +158,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("An OAuth2 DSL still requires the secret when the default state is session")
     void oauth2DslStillRequiresSecretWhenDefaultStateIsSession() {
         AuthContextProperties properties = properties(false);
         properties.setStateType(StateType.SESSION);
@@ -167,6 +173,7 @@ class OAuth2ClientSecretLifecycleTest {
 
     @ParameterizedTest
     @ValueSource(strings = {LEGACY_SECRET, "{noop}" + LEGACY_SECRET})
+    @DisplayName("An explicitly configured legacy secret is rejected")
     void explicitlyConfiguredLegacySecretIsRejected(String secret) {
         AuthContextProperties properties = properties(false);
         properties.getOauth2().setClientSecret(secret);
@@ -184,6 +191,7 @@ class OAuth2ClientSecretLifecycleTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
+    @DisplayName("A legacy client in the database prevents the start even with a newly configured secret")
     void legacyDatabaseClientPreventsStartupEvenWithNewConfiguredSecret(boolean upgraded) {
         RegisteredClientRepository original = seedClient("{noop}" + LEGACY_SECRET);
         if (upgraded) {
@@ -207,6 +215,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("Replacing only the legacy client's secret restores normal issuance")
     void replacingOnlyLegacyClientSecretRestoresNormalIssuance() {
         RegisteredClientRepository repository = seedClient("{noop}" + LEGACY_SECRET);
         RegisteredClient oldClient = repository.findByClientId("default-client");
@@ -223,12 +232,13 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     /**
-     * docs/agent A7-0 (CF-12): the internal client was stored while the application issued no tokens, with a secret
+     * The internal client was once stored while the application issued no tokens, with a secret
      * nobody configured. Adding an OAuth2 flow later started a server whose every OAuth2 sign-in failed with
      * invalid_client; startup now stops and says what to change, without rewriting the stored client.
      */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
+    @DisplayName("A stored client with another secret prevents the start when Contexa issues tokens")
     void storedClientWithAnotherSecretPreventsStartupWhenContexaIssuesTokens(boolean upgraded) {
         RegisteredClientRepository original = seedClient("{noop}secret-stored-before-oauth2");
         if (upgraded) {
@@ -249,6 +259,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("A stored client with the configured secret starts after Spring upgraded it")
     void storedClientWithTheConfiguredSecretStartsAfterSpringUpgradedIt() {
         RegisteredClientRepository original = seedClient("{noop}" + CONFIGURED_SECRET);
         new ClientSecretAuthenticationProvider(original, new InMemoryOAuth2AuthorizationService())
@@ -262,6 +273,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("A session-only application starts with a stored client of another secret")
     void sessionOnlyApplicationStartsWithAStoredClientOfAnotherSecret() {
         seedClient("{noop}secret-stored-before-oauth2");
         PlatformConfig platform = PlatformConfig.builder().addFlow(AuthenticationFlowConfig.builder("form")
@@ -273,6 +285,7 @@ class OAuth2ClientSecretLifecycleTest {
     }
 
     @Test
+    @DisplayName("A restart with changed token validity updates only the stored token settings")
     void restartWithChangedTokenValidityUpdatesOnlyTheStoredTokenSettings() {
         AuthContextProperties first = properties(true);
         configuration(first).registeredClientRepository(jdbcTemplate);
@@ -384,7 +397,7 @@ class OAuth2ClientSecretLifecycleTest {
                 .isNotNull();
     }
 
-    /** docs/agent OC-1: no delegation registry and no agent directory, so no delegation claim. */
+    /** No delegation registry and no agent directory, so no delegation claim. */
     @SuppressWarnings("unchecked")
     private static <T> ObjectProvider<T> none() {
         return mock(ObjectProvider.class);

@@ -17,7 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * F-6 (D-48): the starter the exception handler is given passes both answers to the identity module's starter, so a
+ * The starter the exception handler is given passes both answers to the identity module's starter, so a
  * CHALLENGE decided in the request asks an agent's accountable person to confirm instead of answering as for a person.
  */
 class ZeroTrustChallengeStarterWiringTest {

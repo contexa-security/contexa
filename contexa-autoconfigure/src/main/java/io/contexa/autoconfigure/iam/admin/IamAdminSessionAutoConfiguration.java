@@ -47,7 +47,7 @@ public class IamAdminSessionAutoConfiguration {
         // Ending a session ends what keeps its person in, as a changed password or a disabled account does.
         SessionManagementService service = new SessionManagementService(activeSessionRepository,
                 jdbc != null ? new ActiveSessionReferences(jdbc) : null, forceLogout::getIfAvailable);
-        // K130: a session an administrator ends is audited
+        // A session an administrator ends is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }

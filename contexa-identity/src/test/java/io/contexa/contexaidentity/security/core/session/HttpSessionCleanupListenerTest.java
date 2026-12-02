@@ -15,6 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 class HttpSessionCleanupListenerTest {
 
@@ -24,6 +25,7 @@ class HttpSessionCleanupListenerTest {
     private final HttpSession session = mock(HttpSession.class);
 
     @Test
+    @DisplayName("a destroyed session releases its unfinished MFA flow and its Zero Trust tracking")
     void aDestroyedSessionReleasesItsUnfinishedMfaFlowAndItsZeroTrustTracking() {
         when(session.getId()).thenReturn("http-session-1");
         when(mfaSessions.sessionIdOf(session)).thenReturn("mfa-session-1");
@@ -36,6 +38,7 @@ class HttpSessionCleanupListenerTest {
     }
 
     @Test
+    @DisplayName("a session without an MFA flow only forgets the Zero Trust tracking")
     void aSessionWithoutAnMfaFlowOnlyForgetsTheZeroTrustTracking() {
         when(session.getId()).thenReturn("http-session-2");
 
@@ -46,6 +49,7 @@ class HttpSessionCleanupListenerTest {
     }
 
     @Test
+    @DisplayName("a replaced session id is forgotten")
     void aReplacedSessionIdIsForgotten() {
         listener().sessionIdChanged(new HttpSessionEvent(session), "old-session-id");
 

@@ -118,7 +118,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     public static final String PROCESSING_STRATEGY_UNAVAILABLE = "processingStrategyUnavailable";
 
     /**
-     * Q-23: the analyses one user may hold at a time, whatever its sessions. A decision answers the requests behind it,
+     * The analyses one user may hold at a time, whatever its sessions. A decision answers the requests behind it,
      * so more of them buy the user nothing and take a turn from another user.
      */
     static final int USER_SHARE = 8;
@@ -129,7 +129,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     public static final int CHAT_CALLS_PER_ANALYSIS = 6;
     /** How much of the event's budget the analyses in line at a gate may use: the rest covers a call slower than the average. */
     public static final double BUDGET_SAFETY = 1.5;
-    /** Q-23: how many sessions are remembered as decided, and for how long; a forgotten one is first in line again. */
+    /** How many sessions are remembered as decided, and for how long; a forgotten one is first in line again. */
     private static final int MAX_DECIDED_SESSIONS = 100_000;
     private static final Duration DECIDED_SESSION_TTL = Duration.ofHours(1);
 
@@ -145,21 +145,21 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     private static final int DEFAULT_MONITOR_QUEUE = new SecurityPlaneProperties.MonitorSettings().getQueueSize();
     private static final long LINE_FULL_REPORT_INTERVAL_MS = Duration.ofMinutes(1).toMillis();
 
-    /** Q-5: how many times the model is asked again about a request whose analysis failed. */
+    /** How many times the model is asked again about a request whose analysis failed. */
     static final int JUDGE_AGAIN_TIMES = 3;
     /**
-     * Q-5: the pace of those questions. All of them fit in the 60 seconds of a CHALLENGE no model decided, so a model
+     * The pace of those questions. All of them fit in the 60 seconds of a CHALLENGE no model decided, so a model
      * that is back within that time frees the user before it is over.
      */
     private static final Duration DEFAULT_JUDGE_AGAIN_INTERVAL = Duration.ofSeconds(10);
-    /** Q-5: the requests kept to be asked again; past it their users wait for the CHALLENGE to end by itself. */
+    /** The requests kept to be asked again; past it their users wait for the CHALLENGE to end by itself. */
     private static final int MAX_WAITING_TO_JUDGE_AGAIN = 1024;
     private static final String JUDGED_AGAIN_TIMES = "judgedAgainTimes";
     private static final String JUDGED_AGAIN_EVENT = "judgedAgainEvent";
     private static final String EVENT_PROCESSING_IN_FLIGHT = "event_processing_in_flight";
 
     /**
-     * docs/agent RL-12 (QD): asked when a queued event's turn comes, before it is analysed. An event the stored decisions
+     * Asked when a queued event's turn comes, before it is analysed. An event the stored decisions
      * now answer is recorded by the check and is not analysed.
      */
     @FunctionalInterface
@@ -168,13 +168,13 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         /** True when the stored decisions answer the event; the check has then recorded it. */
         boolean answeredWithoutAnalysis(SecurityEvent event);
 
-        /** Q-23: the event is past what its user may hold of the analysis and is not analysed. */
+        /** The event is past what its user may hold of the analysis and is not analysed. */
         default void leftOut(SecurityEvent event) {
         }
     }
 
     /**
-     * QF-55: the identity an attempt claimed its event's processing under, and the lease it got. The attempt marks and
+     * The identity an attempt claimed its event's processing under, and the lease it got. The attempt marks and
      * releases the processing with these values, not with the copies written on the event's metadata for the handlers:
      * a read of that map while another thread writes it can miss them, and the attempt's own result would then be
      * discarded as stale.
@@ -215,7 +215,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         this.queuedEventRecheck = queuedEventRecheck;
     }
 
-    /** Console design 7.5: counts the protected calls whose event the line settles without an analysis; null counts none. */
+    /** Counts the protected calls whose event the line settles without an analysis; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }
@@ -246,7 +246,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         this.zeroTrustActionRepository = zeroTrustActionRepository;
     }
 
-    /** Q-5: how long the model is left alone before a request whose analysis failed is asked again. */
+    /** How long the model is left alone before a request whose analysis failed is asked again. */
     void setJudgeAgainInterval(Duration judgeAgainInterval) {
         this.judgeAgainInterval = judgeAgainInterval;
     }
@@ -277,7 +277,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     }
 
     /**
-     * PR-54: analyses the event on the analysis threads and tells the result through the future, so that the caller
+     * Analyses the event on the analysis threads and tells the result through the future, so that the caller
      * decides how long it waits. An analysis the caller stopped waiting for goes on and stores its decision; one there
      * is no room for, past the user's share or on full threads, fails the future with a
      * {@link RejectedExecutionException}.
@@ -329,7 +329,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
             thread.setDaemon(true);
             return thread;
         });
-        // PR-32: here and not only in the runner, which comes after the web server and the Kafka listeners have opened: an
+        // Here and not only in the runner, which comes after the web server and the Kafka listeners have opened: an
         // event of that moment was refused three times within milliseconds and dropped.
         startOnItsOwn();
     }
@@ -383,7 +383,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
             String share = shareOf(event);
             String inLine = share != null ? lineKeyOf(analysisKey, event) : null;
             if (inLine != null && !comesBack(event) && analysesInContext.containsKey(inLine)) {
-                // What waits behind a decision costs that decision and no turn of its own (PR-82): the session has an
+                // What waits behind a decision costs that decision and no turn of its own: the session has an
                 // analysis of this context in line or running, so this request is kept in its session without a place
                 // in the line, and the places go to the first decisions of other sessions. A decision is bound to its
                 // context, so a request of another context is no repeat of it and is analysed, and so is an event that
@@ -467,14 +467,14 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         }
     }
 
-    /** Q-23: whether the event's session has no decision of the model yet, as the event then says. */
+    /** Whether the event's session has no decision of the model yet, as the event then says. */
     private boolean markFirstDecision(SecurityEvent event, String analysisKey) {
         boolean firstDecision = decidedSessions.getIfPresent(analysisKey) == null;
         event.addMetadata(AnalysisTurn.FIRST_DECISION, firstDecision);
         return firstDecision;
     }
 
-    /** Q-23: a decision of the model ends the session's first turn; a failed analysis leaves it the turn. */
+    /** A decision of the model ends the session's first turn; a failed analysis leaves it the turn. */
     private void rememberDecided(String analysisKey, SecurityEventContext context) {
         Object result = context != null && context.getMetadata() != null
                 ? context.getMetadata().get("processingResult") : null;
@@ -485,7 +485,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     }
 
     /**
-     * Q-23: the user whose share the event counts against, or null. Only a person's call to a resource counts: a sign-in
+     * The user whose share the event counts against, or null. Only a person's call to a resource counts: a sign-in
      * is analysed whatever came before it, and an agent's analyses are limited by the flights, which wait for the
      * verdict of the event they let pass.
      */
@@ -496,7 +496,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         return personsCall ? event.getUserId() : null;
     }
 
-    /** Q-23: takes a place in the analysis, false when the user's share is taken. */
+    /** Takes a place in the analysis, false when the user's share is taken. */
     private boolean takeAPlace(String share) {
         boolean[] taken = {true};
         if (share != null) {
@@ -942,7 +942,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     }
 
     /**
-     * The analysis key as a record keeps it (Q-11): what goes in the event's metadata reaches the canonical context, so
+     * The analysis key as a record keeps it: what goes in the event's metadata reaches the canonical context, so
      * the seal and the observation, and it names the session by its reference. The key itself stays in this class.
      */
     private String recordedAnalysisKey(SecurityEvent event) {
@@ -998,7 +998,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     }
 
     /**
-     * Q-5: the analysis failed and left a CHALLENGE no model decided in force, so the model is asked about the request
+     * The analysis failed and left a CHALLENGE no model decided in force, so the model is asked about the request
      * again in a while: a model that is back frees the user, or stops the user on its own decision, and no person has
      * to do anything. It stays a few questions, one at a time for a session; past them, or for a session past the
      * bound, the CHALLENGE ends with its time and the next request is analysed.
@@ -1316,13 +1316,13 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         return 0;
     }
 
-    /** Q-23: the analyses accepted and not finished, on this node, the ones waiting for their turn among them. */
+    /** The analyses accepted and not finished, on this node, the ones waiting for their turn among them. */
     public int analysesInProgress() {
         return analysesInProgress.get();
     }
 
     /**
-     * Q-23: whether the analysis is behind the requests: as many analyses are in progress as the backpressure threshold
+     * Whether the analysis is behind the requests: as many analyses are in progress as the backpressure threshold
      * of the LLM executor names, counting what waits before the executor's queue and at a model server's gate as well. A
      * full line is behind whatever the threshold says.
      */

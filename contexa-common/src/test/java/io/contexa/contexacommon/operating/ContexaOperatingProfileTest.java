@@ -39,6 +39,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("SANDBOX means the application keeps the sign-in")
     void sandboxMeansTheApplicationKeepsTheSignIn() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.SANDBOX, environment());
 
@@ -47,6 +48,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("FULL means Contexa owns the sign-in")
     void fullMeansContexaOwnsTheSignIn() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.FULL, environment());
 
@@ -55,6 +57,7 @@ class ContexaOperatingProfileTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"CONTEXA_OWNED", "contexa_owned", "contexa-owned", "contexaOwned", "Contexa-Owned", " CONTEXA_OWNED "})
+    @DisplayName("Every spelling Spring accepts means the same ownership")
     void everySpellingSpringAcceptsMeansTheSameOwnership(String spelling) {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.FULL, environment().withProperty(PROP_OWNERSHIP, spelling));
 
@@ -62,6 +65,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("A value that is no ownership is refused and the answer names the choices")
     void aValueThatIsNoOwnershipIsRefusedAndTheAnswerNamesTheChoices() {
         assertThatThrownBy(() -> ContexaOperatingProfile.of(SecurityMode.SANDBOX, environment().withProperty(PROP_OWNERSHIP, "NOBODY")))
                 .isInstanceOf(ContexaOperatingProfileException.class)
@@ -70,9 +74,9 @@ class ContexaOperatingProfileTest {
                 .hasMessageContaining("CONTEXA_OWNED");
     }
 
-    /** R-11: whether Contexa's database serves the application follows the mode, not the ownership. */
+    /** Whether Contexa's database serves the application follows the mode, not the ownership. */
     @Test
-    @DisplayName("FULL에서 자기 DB가 없는 앱은 소유권이 HOST_OWNED여도 Contexa DB를 쓴다")
+    @DisplayName("In FULL, an application without its own database uses the Contexa database even when the ownership is HOST_OWNED")
     void aFullApplicationThatKeepsItsComponentsStillUsesContexasDatabaseWithoutOneOfItsOwn() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.FULL, environment().withProperty(PROP_OWNERSHIP, "HOST_OWNED"));
 
@@ -80,9 +84,9 @@ class ContexaOperatingProfileTest {
         assertThat(profile.contexaOwnsApplicationData()).isTrue();
     }
 
-    /** R-11: an application kept apart in SANDBOX mode keeps its data to itself, whatever the ownership. */
+    /** An application kept apart in SANDBOX mode keeps its data to itself, whatever the ownership. */
     @Test
-    @DisplayName("SANDBOX 앱은 소유권이 CONTEXA_OWNED여도 자기 데이터를 Contexa에 넘기지 않는다")
+    @DisplayName("A SANDBOX application does not hand its own data to Contexa even when the ownership is CONTEXA_OWNED")
     void aSandboxApplicationThatLetsContexasComponentsServeItKeepsItsData() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.SANDBOX, environment().withProperty(PROP_OWNERSHIP, "contexa-owned"));
 
@@ -91,6 +95,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("An ownership that repeats the mode is fine")
     void anOwnershipThatRepeatsTheModeIsFine() {
         assertThat(ContexaOperatingProfile.of(SecurityMode.FULL, environment().withProperty(PROP_OWNERSHIP, "CONTEXA_OWNED")).ownership())
                 .isEqualTo(SecurityOwnershipMode.CONTEXA_OWNED);
@@ -99,6 +104,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("Without a declared mode, the ownership stands alone")
     void withoutADeclaredModeTheOwnershipStandsAlone() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.resolve(environment().withProperty(PROP_OWNERSHIP, "CONTEXA_OWNED"));
 
@@ -107,6 +113,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("Resolve reads the mode the annotation published")
     void resolveReadsTheModeTheAnnotationPublished() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.resolve(environment().withProperty(PROP_MODE, "FULL"));
 
@@ -114,6 +121,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("Nothing declared is the default of an existing application")
     void nothingDeclaredIsTheDefaultOfAnExistingApplication() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.resolve(environment());
 
@@ -122,6 +130,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("A mode that does not exist is refused")
     void aModeThatDoesNotExistIsRefused() {
         assertThatThrownBy(() -> ContexaOperatingProfile.resolve(environment().withProperty(PROP_MODE, "PARTIAL")))
                 .isInstanceOf(ContexaOperatingProfileException.class)
@@ -129,16 +138,19 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("An existing application does not hand its data to Contexa")
     void anExistingApplicationDoesNotHandItsDataToContexa() {
         assertThat(ContexaOperatingProfile.of(SecurityMode.SANDBOX, environment()).contexaOwnsApplicationData()).isFalse();
     }
 
     @Test
+    @DisplayName("A new application without a database of its own uses Contexa's")
     void aNewApplicationWithoutADatabaseOfItsOwnUsesContexas() {
         assertThat(ContexaOperatingProfile.of(SecurityMode.FULL, environment()).contexaOwnsApplicationData()).isTrue();
     }
 
     @Test
+    @DisplayName("A FULL application with its own database keeps it")
     void aFullApplicationWithItsOwnDatabaseKeepsIt() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.FULL, environment()
                 .withProperty("spring.datasource.url", "jdbc:postgresql://db/application")
@@ -148,6 +160,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("A FULL application pointed at Contexa's own database loses nothing")
     void aFullApplicationPointedAtContexasOwnDatabaseLosesNothing() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.FULL, environment()
                 .withProperty("spring.datasource.url", " jdbc:postgresql://db/contexa ")
@@ -157,6 +170,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("A declared database that is not used is no secret")
     void aDeclaredDatabaseThatIsNotUsedIsNoSecret() {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(SecurityMode.SANDBOX, environment()
                 .withProperty(PROP_APPLICATION_DATA, "true")
@@ -168,17 +182,20 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("Without a database of its own, nothing goes unused")
     void withoutADatabaseOfItsOwnNothingGoesUnused() {
         assertThat(ContexaOperatingProfile.of(SecurityMode.FULL, environment()).declaredDatabaseUnused()).isFalse();
     }
 
     @Test
+    @DisplayName("What the application declares about its data always stands")
     void whatTheApplicationDeclaresAboutItsDataAlwaysStands() {
         assertThat(ContexaOperatingProfile.of(SecurityMode.SANDBOX, environment().withProperty(PROP_APPLICATION_DATA, "true")).contexaOwnsApplicationData()).isTrue();
         assertThat(ContexaOperatingProfile.of(SecurityMode.FULL, environment().withProperty(PROP_APPLICATION_DATA, "false")).contexaOwnsApplicationData()).isFalse();
     }
 
     @Test
+    @DisplayName("The distributed mode without the Redis client says what to do")
     void theDistributedModeWithoutTheRedisClientSaysWhatToDo() {
         MockEnvironment environment = new MockEnvironment().withProperty("contexa.infrastructure.mode", "distributed");
         ClassLoader withoutRedis = new ClassLoader(null) {
@@ -189,8 +206,9 @@ class ContexaOperatingProfileTest {
                         e -> assertThat(e.action()).contains("spring-boot-starter-data-redis"));
     }
 
-    /** PR-71: the library the message names brings a JCache provider, so the message says what an application with JCache sets. */
+    /** The library the message names brings a JCache provider, so the message says what an application with JCache sets. */
     @Test
+    @DisplayName("The advice to add Redisson says what it does to an application's JCache")
     void theAdviceToAddRedissonSaysWhatItDoesToAnApplicationsJCache() {
         MockEnvironment environment = new MockEnvironment().withProperty("contexa.infrastructure.mode", "distributed");
 
@@ -201,6 +219,7 @@ class ContexaOperatingProfileTest {
 
     /** A message that does not tell anyone to add Redisson has nothing to say about it. */
     @Test
+    @DisplayName("An advice without Redisson does not mention the cache")
     void anAdviceWithoutRedissonDoesNotMentionTheCache() {
         MockEnvironment environment = new MockEnvironment().withProperty("contexa.infrastructure.mode", "distributed");
         ClassLoader withRedisson = new ClassLoader(null) {
@@ -223,6 +242,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("The standalone mode needs no Redis client")
     void theStandaloneModeNeedsNoRedisClient() {
         ContexaOperatingProfile.refuseDistributedWithoutRedis(new MockEnvironment(), new ClassLoader(null) {
         });
@@ -230,13 +250,14 @@ class ContexaOperatingProfileTest {
 
     /** The starter does not bring Spring Security, so that adding it alone changes nothing: the decision to apply security is the application's. */
     @Test
+    @DisplayName("The annotation without Spring Security says what to add")
     void theAnnotationWithoutSpringSecuritySaysWhatToAdd() {
         assertThatThrownBy(() -> ContexaOperatingProfile.refuseWithoutSpringSecurity(new ClassLoader(null) {
         })).isInstanceOfSatisfying(ContexaOperatingProfileException.class,
                 e -> assertThat(e.action()).contains("spring-boot-starter-security"));
     }
 
-    /** PR-172: an application on Spring Boot 4 was refused with a stack trace; it is told why and what to do. */
+    /** An application on a Spring Boot generation Contexa is not built for was refused with a stack trace; it is told why and what to do. */
     @Test
     void springBoot4IsRefusedWithWhatToDo() {
         assertThatThrownBy(() -> ContexaOperatingProfile.refuseSpringBoot4("4.1.2"))
@@ -248,8 +269,9 @@ class ContexaOperatingProfileTest {
         ContexaOperatingProfile.refuseSpringBoot4(null);
     }
 
-    /** PR-172: an application that leaves out spring-boot-starter-web ended on NoClassDefFoundError: jakarta/servlet/Filter. */
+    /** An application that leaves out spring-boot-starter-web ended on NoClassDefFoundError: jakarta/servlet/Filter. */
     @Test
+    @DisplayName("An application without the servlet API is told what to add")
     void anApplicationWithoutTheServletApiIsToldWhatToAdd() {
         assertThatThrownBy(() -> ContexaOperatingProfile.refuseWithoutServletApi(new ClassLoader(null) {
         })).isInstanceOfSatisfying(ContexaOperatingProfileException.class,
@@ -258,10 +280,11 @@ class ContexaOperatingProfileTest {
     }
 
     /**
-     * PR-175: a build that runs Spring AOT processing ended on a bean of Contexa's that cannot be written as code, which
+     * A build that runs Spring AOT processing ended on a bean of Contexa's that cannot be written as code, which
      * names neither Contexa nor what to do. Nothing analyses a failure there, so the reason carries what to do as well.
      */
     @Test
+    @DisplayName("A build that runs AOT processing is told in one line what to do")
     void aBuildThatRunsAotProcessingIsToldInOneLineWhatToDo() {
         duringAotProcessing("true", () -> assertThatThrownBy(ContexaOperatingProfile::refuseAotProcessing)
                 .isInstanceOfSatisfying(ContexaOperatingProfileException.class, refused -> {
@@ -275,6 +298,7 @@ class ContexaOperatingProfileTest {
     }
 
     @Test
+    @DisplayName("An application that starts is not in AOT processing")
     void anApplicationThatStartsIsNotInAotProcessing() {
         duringAotProcessing(null, ContexaOperatingProfile::refuseAotProcessing);
         duringAotProcessing("false", ContexaOperatingProfile::refuseAotProcessing);

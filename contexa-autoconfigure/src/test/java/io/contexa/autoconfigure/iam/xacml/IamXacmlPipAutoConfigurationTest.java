@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 
-/** PR-87: what a start does with the users' copies an earlier version left in the cache. */
+/** What a start does with the users' copies an earlier version left in the cache. */
 class IamXacmlPipAutoConfigurationTest {
 
     private static final String CLEAR_ON_START = "contexaSubjectCacheClearOnStart";
@@ -54,7 +54,7 @@ class IamXacmlPipAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("PR-87: every start takes the users' copies out of the cache")
+    @DisplayName("Every start takes the users' copies out of the cache")
     void aStartClearsTheCopies() {
         runner().run(context -> {
             ready(context.getBean(CLEAR_ON_START, ApplicationListener.class));
@@ -65,7 +65,7 @@ class IamXacmlPipAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("PR-87: a store that cannot be reached does not stop the start")
+    @DisplayName("A store that cannot be reached does not stop the start")
     void anUnreachableStoreDoesNotStopTheStart() {
         doThrow(new IllegalStateException("The store cannot be reached")).when(cache).invalidate(anyString());
 
@@ -79,7 +79,7 @@ class IamXacmlPipAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("PR-87: a host that replaced the beans that need the cache and runs without one still starts")
+    @DisplayName("A host that replaced the beans that need the cache and runs without one still starts")
     void aHostWithoutTheCacheStillStarts() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IamXacmlPipAutoConfiguration.class))

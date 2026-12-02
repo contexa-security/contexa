@@ -143,7 +143,7 @@ class ConsoleFaultTest {
     }
 
     @Test
-    @DisplayName("D60: a change another administrator saved first is a refusal told in the administrator's language")
+    @DisplayName("A change another administrator saved first is a refusal told in the administrator's language")
     void aConcurrentChangeIsARefusalInTheAdministratorsLanguage() {
         RuntimeException lost = new ObjectOptimisticLockingFailureException("Policy", 7L);
 
@@ -163,7 +163,7 @@ class ConsoleFaultTest {
     }
 
     @Test
-    @DisplayName("D60: a unique key taken (a form sent twice) is a refusal, logged as a warning, not a fault")
+    @DisplayName("A unique key taken (a form sent twice) is a refusal, logged as a warning, not a fault")
     void aTakenUniqueKeyIsARefusalLoggedAsAWarning() {
         DataIntegrityViolationException taken = new DataIntegrityViolationException(SQL,
                 new SQLException("duplicate key value violates unique constraint", "23505"));

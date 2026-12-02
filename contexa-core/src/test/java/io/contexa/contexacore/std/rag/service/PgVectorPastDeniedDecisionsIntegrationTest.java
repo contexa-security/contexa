@@ -42,7 +42,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W5-4 on a real pgvector table: the user's recent decisions that did not allow are read by an exact lookup of the
+ * On a real pgvector table: the user's recent decisions that did not allow are read by an exact lookup of the
  * action family, outside the session, within the window, the latest first; a verification writes its outcome on the
  * decision's record.
  */
@@ -90,6 +90,7 @@ class PgVectorPastDeniedDecisionsIntegrationTest {
     }
 
     @Test
+    @DisplayName("The recent decisions that did not allow are read latest first")
     void theRecentDecisionsThatDidNotAllowAreReadLatestFirst() {
         List<Document> denied = query.deniedDecisions(new PastRecordScope("alice", PURPOSE, "EXPORT", List.of("s-now")),
                 LocalDateTime.of(2026, 9, 14, 3, 17), PastDeniedDecisions.LIMIT);
@@ -98,7 +99,7 @@ class PgVectorPastDeniedDecisionsIntegrationTest {
     }
 
     @Test
-    @DisplayName("SHADOW에서 관찰만 한 판정은 과거 거부에서 빠지고 실제로 집행한 판정은 남는다(D-41)")
+    @DisplayName("A decision only observed in SHADOW is left out of the past denials; one actually enforced stays")
     void aDecisionShadowOnlyObservedIsNotAPastDeniedDecision() {
         Document observed = record("10", "suspicious", "alice", "EXPORT", "2026-10-12T09:00:00", "s-old");
         observed.getMetadata().put(AgentDecisionRecord.ENFORCEMENT_OUTCOME, AgentDecisionRecord.OBSERVED_ONLY);
@@ -111,6 +112,7 @@ class PgVectorPastDeniedDecisionsIntegrationTest {
     }
 
     @Test
+    @DisplayName("A verification writes its outcome on the decisions record")
     void aVerificationWritesItsOutcomeOnTheDecisionsRecord() {
         assertThat(query.recordOutcome(id("01"), PastDeniedDecisions.VERIFIED_BY_STEP_UP)).isTrue();
         assertThat(query.recordOutcome("00000000-0000-0000-0000-000000000099", PastDeniedDecisions.VERIFIED_BY_STEP_UP))

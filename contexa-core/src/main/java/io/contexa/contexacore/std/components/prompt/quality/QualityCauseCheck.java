@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * What one rule of the cause classification found of an answer (quality plan 3.5): whether its cause applies, does not
+ * What one rule of the cause classification found of an answer: whether its cause applies, does not
  * apply, or could not be computed for this answer, why, and the values it read, each written {@code name=value}.
  *
  * @param cause   the cause the rule decides

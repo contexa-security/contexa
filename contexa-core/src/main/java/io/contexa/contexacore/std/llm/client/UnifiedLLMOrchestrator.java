@@ -89,31 +89,31 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     private static final String TRANSIENT_AI_EXCEPTION = "org.springframework.ai.retry.TransientAiException";
     /**
      * Spring AI's message of a provider's HTTP error: "HTTP 400 - {body}" from the Boot retry configuration's error
-     * handler, "400 - {body}" from RetryUtils' default one, which an AnthropicApi built without it uses (QF-52).
+     * handler, "400 - {body}" from RetryUtils' default one, which an AnthropicApi built without it uses.
      */
     private static final Pattern HTTP_STATUS = Pattern.compile("^(?:HTTP (\\d{3})\\b|(\\d{3}) - )");
     /** The 4xx statuses that may pass when the same request is sent again: a timeout, a conflict, a rate limit. */
     private static final Set<Integer> RETRYABLE_CLIENT_STATUSES = Set.of(408, 409, 429);
     private static final int PROVIDER_OVERLOADED_STATUS = 529;
-    /** Q-38: a provider's rate limit; retried, and when the retries run out it is the limit, not an outage. */
+    /** A provider's rate limit; retried, and when the retries run out it is the limit, not an outage. */
     private static final int PROVIDER_RATE_LIMITED_STATUS = 429;
-    /** The failure message of an answer without text; LLMExecutionStep reads it to tell a cut answer (N-OUT-2). */
+    /** The failure message of an answer without text; LLMExecutionStep reads it to tell a cut answer. */
     public static final String EMPTY_RESPONSE_MESSAGE = "LLM response is null or empty";
     /** Anthropic's finish reason of a generation that reached the model's context window (Claude 4.5 and later). */
     public static final String CONTEXT_WINDOW_EXCEEDED_FINISH_REASON = "model_context_window_exceeded";
-    /** D-8: the failure category of a call ended at the context window; a cut answer is OUTPUT_TRUNCATED. */
+    /** The failure category of a call ended at the context window; a cut answer is OUTPUT_TRUNCATED. */
     public static final String MODEL_CONTEXT_WINDOW_EXCEEDED = "MODEL_CONTEXT_WINDOW_EXCEEDED";
     /**
      * The status of a provider's HTTP error in Spring AI's messages: "HTTP 400 - {body}" from its retry
      * auto-configuration, "400 - {body}" from its default error handler.
      */
     private static final Pattern PROVIDER_STATUS = Pattern.compile("^(?:HTTP )?(\\d{3}) - ");
-    /** Set on a call once its request was sent again without the fields the provider refused (design 4.5-C). */
+    /** Set on a call once its request was sent again without the fields the provider refused. */
     private static final String REFUSAL_RESENT = "providerRefusalResent";
     private static final int PROVIDER_RETRY_ATTEMPTS = 4;
     private static final Duration PROVIDER_RETRY_FIRST_BACKOFF = Duration.ofSeconds(2);
     private static final Duration PROVIDER_RETRY_MAX_BACKOFF = Duration.ofSeconds(12);
-    /** O-1: the model server the call went to, and how long it waited at its gate over all attempts. */
+    /** The model server the call went to, and how long it waited at its gate over all attempts. */
     public static final String MODEL_SERVER = "modelServer";
     public static final String MODEL_SERVER_WAIT_MS = "modelServerWaitMs";
 
@@ -220,7 +220,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * O-1: a stream holds a slot of its model server's gate from its start to its end. The wait for the slot runs on a
+     * A stream holds a slot of its model server's gate from its start to its end. The wait for the slot runs on a
      * thread that may block; the stream's own time limit starts when it is in.
      */
     private Flux<String> throughModelServerGate(ExecutionContext context, ChatModel selectedModel, Flux<String> stream) {
@@ -319,7 +319,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
 
     /**
      * Why a call that did not time out gave no decision: the provider stopped at the output limit (its reasoning or
-     * thinking may use it up), refused, sent an empty answer, was overloaded, limited the rate (Q-38) or refused the
+     * thinking may use it up), refused, sent an empty answer, was overloaded, limited the rate or refused the
      * request itself; otherwise the model was unavailable.
      */
     private String providerFailureCategory(ExecutionContext context, Throwable error) {
@@ -371,7 +371,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     /**
      * A blocking provider call as a Mono, run on the subscribing thread as Mono.fromCallable runs it. When the
      * subscriber has gone before the call ends (its time limit cut it), a failure of the call is no longer anyone's to
-     * handle: it is left out instead of being reported as a dropped error (O-2).
+     * handle: it is left out instead of being reported as a dropped error.
      */
     private static <T> Mono<T> blockingCall(ExecutionContext context, Callable<T> call) {
         return Mono.create(sink -> {
@@ -395,7 +395,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         });
     }
 
-    /** O-1: the timer of the work the call belongs to, taken from the calling thread when the context has none. */
+    /** The timer of the work the call belongs to, taken from the calling thread when the context has none. */
     private static void rememberCallTimer(ExecutionContext context) {
         if (context != null && context.getModelCallTimer() == null) {
             context.setModelCallTimer(ModelCallTimer.current());
@@ -421,7 +421,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * Q-38, F-7: whether a failure is the provider's rate limit, the 429 of the provider's own message anywhere in the
+     * Whether a failure is the provider's rate limit, the 429 of the provider's own message anywhere in the
      * chain (a retries-exhausted failure keeps the last attempt as its cause), so that a step that names the failure
      * itself names the limit as this orchestrator does instead of an unavailable model.
      */
@@ -551,7 +551,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         long providerThrottleWaitMs = throttleProviderCall(context, selectedModel);
         ChatResponse chatResponse;
         long providerCallMs;
-        // O-1: the call waits for its turn at the model server's gate; the provider call limit counts from here on.
+        // The call waits for its turn at the model server's gate; the provider call limit counts from here on.
         try (ModelServerGate.Permit permit = enterModelServer(context, selectedModel)) {
             long providerCallStart = System.currentTimeMillis();
             try {
@@ -603,7 +603,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         long providerThrottleWaitMs = throttleProviderCall(context, selectedModel);
         ResponseEntity<ChatResponse, T> responseEntity;
         long providerCallMs;
-        // O-1: the call waits for its turn at the model server's gate; the provider call limit counts from here on.
+        // The call waits for its turn at the model server's gate; the provider call limit counts from here on.
         try (ModelServerGate.Permit permit = enterModelServer(context, selectedModel)) {
             long providerCallStart = System.currentTimeMillis();
             try {
@@ -637,7 +637,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * Design 4.5-C: a request the provider refused (an HTTP 4xx other than a timeout, a conflict or a rate limit) for a
+     * A request the provider refused (an HTTP 4xx other than a timeout, a conflict or a rate limit) for a
      * thinking or sampling field it carried is sent once more without that field, within what is left of the call's
      * time limit, and the field is left out of the model's later requests. A refusal of anything else, a second refusal
      * on the same call or no time left fails as before; a resend that fails keeps nothing.
@@ -776,7 +776,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * O-1: waits for the call's turn at the gate of the model's server, without counting the wait against the limits
+     * Waits for the call's turn at the gate of the model's server, without counting the wait against the limits
      * of the work's timer and at most until its deadline; null when the call passes no gate.
      */
     private ModelServerGate.Permit enterModelServer(ExecutionContext context, ChatModel selectedModel) {
@@ -806,14 +806,14 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * O-1: the provider call with the call's slot held on the thread that runs it, so that a tool or an advisor calling
+     * The provider call with the call's slot held on the thread that runs it, so that a tool or an advisor calling
      * the same server inside it goes in under that slot instead of waiting for one.
      */
     private static <T> Callable<T> inSlot(ModelServerGate.Permit permit, Callable<T> providerCall) {
         return permit != null ? permit.scope(providerCall) : providerCall;
     }
 
-    /** A failure that may pass when sent again closes the server for a while: the retry waits in line (O-1 (4)). */
+    /** A failure that may pass when sent again closes the server for a while: the retry waits in line. */
     private void signalServerLoad(ModelServerGate.Permit permit, Throwable failure) {
         if (permit != null && isRetryableProviderFailure(failure)) {
             permit.overloaded();
@@ -1336,7 +1336,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * K13: a model server that read its whole context as input cut the prompt to fit it (Ollama keeps the last tokens
+     * A model server that read its whole context as input cut the prompt to fit it (Ollama keeps the last tokens
      * and drops the front, the system text first): the answer was given on part of the prompt. It is recorded on the
      * call so the decision's record shows it.
      */
@@ -1568,7 +1568,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         return stream(context);
     }
 
-    /** O-1: the gates of the model servers the chat calls pass. */
+    /** The gates of the model servers the chat calls pass. */
     public void setModelServerGates(ModelServerGates modelServerGates) {
         this.modelServerGates = modelServerGates;
     }
@@ -1631,7 +1631,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
 
     /**
      * A failure that may pass is sent again up to four times. Through a model server's gate, the server backs off
-     * after a rate limit or an overload and the retry waits in line for it (O-1 (4)), so it is sent again at once;
+     * after a rate limit or an overload and the retry waits in line for it, so it is sent again at once;
      * any other failure is sent again after 2 s, 4 s, 8 s and 12 s, as without a gate. The attempt after a back-off
      * runs on the thread the back-off ends on, and it blocks for the model: both back-offs end on Contexa's blocking
      * scheduler, not on Reactor's parallel one, which the whole JVM shares.

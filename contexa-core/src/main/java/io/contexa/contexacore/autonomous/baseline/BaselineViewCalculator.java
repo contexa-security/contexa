@@ -64,7 +64,7 @@ public final class BaselineViewCalculator {
     static final double USUAL_COVERAGE = 0.8;
     /**
      * The days the day of the week is read from: a day of the week comes once a week, so the 7-day window would hold
-     * a single sample of each and the day a week ago would always weigh least (W2-3 correction).
+     * a single sample of each and the day a week ago would always weigh least.
      */
     public static final int DAY_OF_WEEK_DAYS = FALLBACK_WINDOW_DAYS;
     static final int RARE_MINIMUM_OBSERVATIONS = 20;
@@ -74,7 +74,7 @@ public final class BaselineViewCalculator {
     /** The activity periods a usual session length needs: with fewer, the median is one of two values, not usual. */
     static final int MINIMUM_SESSION_PERIODS = 3;
     /**
-     * The counts a usual rate needs (N-FRIC-2): the 95th percentile by nearest rank of fewer than 60 counts is one of
+     * The counts a usual rate needs: the 95th percentile by nearest rank of fewer than 60 counts is one of
      * the three highest, so a quiet window's busiest moment or two would set what is usual.
      */
     static final int MINIMUM_RATE_COUNTS = 60;
@@ -95,8 +95,8 @@ public final class BaselineViewCalculator {
      * @param pathTemplate    the URL template the host matched, null when it gave none
      * @param sessionKey      a key of the session the request belonged to, null when unknown
      * @param allowed         whether the request was allowed
-     * @param items           how many items the request asked for, null when the host did not say (W2-6)
-     * @param vocabularyVersion the vocabulary the observation's values were stored in (W5-7); one stored under
+     * @param items           how many items the request asked for, null when the host did not say
+     * @param vocabularyVersion the vocabulary the observation's values were stored in; one stored under
      *                          another is read through the vocabulary table
      */
     public record Observation(
@@ -136,7 +136,7 @@ public final class BaselineViewCalculator {
                     sessionKey, allowed, items, weight, network, device, loginMethod, VocabularyVersion.CURRENT);
         }
 
-        /** An observation without the identity of its request (stored before W5-9). */
+        /** An observation without the identity of its request (stored by an earlier version). */
         public Observation(
                 long timestampMs,
                 String actionFamily,
@@ -187,7 +187,7 @@ public final class BaselineViewCalculator {
 
     /**
      * An observation's weight in the usual values: its decay by age times its own weight, which is lower for a
-     * request learned after a verification (W5-2).
+     * request learned after a verification.
      */
     private static double decayed(Observation observation, long nowMs) {
         double own = Double.isNaN(observation.weight()) ? 1.0 : Math.max(0.0, observation.weight());
@@ -231,7 +231,7 @@ public final class BaselineViewCalculator {
 
     /**
      * The same, for a session known under several keys: the session's current key and the keys of the ids it had
-     * before its id was replaced, as at a step-up check (P2 correction 5).
+     * before its id was replaced, as at a step-up check.
      */
     public static <T> List<T> withoutCurrentSessionPeriod(
             List<T> history,
@@ -263,7 +263,7 @@ public final class BaselineViewCalculator {
         return history.stream().filter(observation -> !currentPeriod.contains(observation)).toList();
     }
 
-    /** The window rule for any kind of observation, so that every summary of the subject reads the same ones (A-19). */
+    /** The window rule for any kind of observation, so that every summary of the subject reads the same ones. */
     public static <T> List<T> windowed(List<T> history, ToLongFunction<T> timestampMs, long nowMs) {
         List<T> fallback = new ArrayList<>();
         List<T> primary = new ArrayList<>();
@@ -285,7 +285,7 @@ public final class BaselineViewCalculator {
     }
 
     /**
-     * The view with how the request's own values were seen (W5-10 D1~D3); the request is not part of the view. Each
+     * The view with how the request's own values were seen; the request is not part of the view. Each
      * dimension is read where its usual value is: the day of the week in its weeks, every other dimension in the
      * window; a value the read does not hold reads its last time in the retention.
      */
@@ -409,7 +409,7 @@ public final class BaselineViewCalculator {
         Set<Long> activeHours = new HashSet<>();
         List<Integer> exportItems = new ArrayList<>();
         int privileged = 0;
-        // W5-9: the request's network, device and login are counted like the other dimensions, against the
+        // The request's network, device and login are counted like the other dimensions, against the
         // observations that hold them.
         Map<String, Integer> networkCounts = new TreeMap<>();
         Map<String, Integer> deviceCounts = new TreeMap<>();
@@ -456,7 +456,7 @@ public final class BaselineViewCalculator {
                 sessionTimes.computeIfAbsent(observation.sessionKey(), key -> new ArrayList<>())
                         .add(observation.timestampMs());
             }
-            // W5-7 D4: the request identity in today's vocabulary; an observation holding a value the vocabulary
+            // The request identity in today's vocabulary; an observation holding a value the vocabulary
             // table no longer reads is left out of these dimensions and counted.
             Identity identity = identity(observation);
             if (!identity.comparable()) {
@@ -536,7 +536,7 @@ public final class BaselineViewCalculator {
     }
 
     /**
-     * N-RATE-1: at each observation, the observations of the 60 minutes (event clock) up to it, that one included: the
+     * At each observation, the observations of the 60 minutes (event clock) up to it, that one included: the
      * count the decision facts take of the request being judged (the user's requests less than 60 minutes before it,
      * and itself), so the usual rate and the request's rate are one count.
      */
@@ -558,8 +558,8 @@ public final class BaselineViewCalculator {
     }
 
     /**
-     * The counts as their median and 95th percentile (nearest rank, W5-10 D5), with how many there are; none from fewer
-     * than {@link #MINIMUM_RATE_COUNTS} (N-FRIC-2).
+     * The counts as their median and 95th percentile (nearest rank), with how many there are; none from fewer
+     * than {@link #MINIMUM_RATE_COUNTS}.
      */
     private static BaselineView.Rate rate(List<Integer> perRequest) {
         if (perRequest.size() < MINIMUM_RATE_COUNTS) {
@@ -584,7 +584,7 @@ public final class BaselineViewCalculator {
     }
 
     /**
-     * An observation's request network, device and login in today's vocabulary (W5-7 D4); not comparable when it holds
+     * An observation's request network, device and login in today's vocabulary; not comparable when it holds
      * a value of an earlier vocabulary the vocabulary table no longer reads.
      */
     private record Identity(String network, String device, String login, boolean comparable) {
@@ -660,8 +660,8 @@ public final class BaselineViewCalculator {
 
     /**
      * The variable names of a URL template ({@code projectKey} for {@code /api/projects/{projectKey}/exports}), joined
-     * by ", ", or null without a variable. A fact line names the variables: their values are the requester's text
-     * (N-INJ-1), and the names come from the host's template, never from the values.
+     * by ", ", or null without a variable. A fact line names the variables: their values are the requester's text,
+     * and the names come from the host's template, never from the values.
      */
     public static String variables(String template) {
         if (!StringUtils.hasText(template)) {
@@ -690,7 +690,7 @@ public final class BaselineViewCalculator {
     /**
      * The heaviest values that together carry {@link #USUAL_COVERAGE} of the weight, the heaviest first, then every
      * other value seen at least as often as the least seen of them: the decay orders values, it does not make one of
-     * two equally frequent values unusual (W2-3 correction).
+     * two equally frequent values unusual.
      */
     private static <K extends Comparable<K>> List<K> usual(Map<K, Double> weights, Map<K, Integer> counts) {
         double total = weights.values().stream().mapToDouble(Double::doubleValue).sum();

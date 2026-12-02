@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
- * D61: a reload inside the transaction that changed the policies held the reload lock while the transaction flushed
+ * A reload inside the transaction that changed the policies held the reload lock while the transaction flushed
  * its writes, so two administrators who changed and deleted the same policy waited for each other until a restart. The
  * reload runs once the transaction has committed.
  */

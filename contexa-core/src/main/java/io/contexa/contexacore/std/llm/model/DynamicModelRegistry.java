@@ -63,7 +63,7 @@ public class DynamicModelRegistry {
 
     /**
      * The chat model a model id with no runtime binding is made from (the primary chat model): a layer model named in
-     * application.yml then runs on the same provider with that model id (docs/showcase/판정층-수정계획.md E-7).
+     * application.yml then runs on the same provider with that model id.
      */
     public void setVariantBase(Supplier<ChatModel> base) {
         this.variantBase = base;

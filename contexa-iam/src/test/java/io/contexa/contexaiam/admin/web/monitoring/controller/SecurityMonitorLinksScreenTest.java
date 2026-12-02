@@ -58,7 +58,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * K93, K108 and K92 on the drawn security event log: its periods run to the dashboard's longest, a dashboard link of any
+ * On the drawn security event log: its periods run to the dashboard's longest, a dashboard link of any
  * period opens with its period chosen; the pages, the CSV, the search's clearing and the periods keep every filter the
  * list was opened with; the seal filter opens the records the dashboard counts and the list says how many it holds.
  */
@@ -89,7 +89,7 @@ class SecurityMonitorLinksScreenTest {
 
     @ParameterizedTest
     @ValueSource(ints = {24, 168, 720, 2160})
-    @DisplayName("K93: the periods run to 90 days, and each period of the dashboard opens with its chip chosen")
+    @DisplayName("The periods run to 90 days, and each period of the dashboard opens with its chip chosen")
     void eachPeriodOfTheDashboardOpensWithItsChipChosen(int hours) throws Exception {
         String page = page("hours=" + hours, Locale.KOREAN);
 
@@ -100,7 +100,7 @@ class SecurityMonitorLinksScreenTest {
     }
 
     @Test
-    @DisplayName("K93: the seal link that names its start keeps its period chosen, and every link keeps the start")
+    @DisplayName("The seal link that names its start keeps its period chosen, and every link keeps the start")
     void aLinkThatNamesItsStartKeepsItsPeriodChosen() throws Exception {
         String from = Instant.now().minus(169, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS).toString();
         seals(0);
@@ -118,7 +118,7 @@ class SecurityMonitorLinksScreenTest {
     }
 
     @Test
-    @DisplayName("K108: a subject chip stays on the pages, the CSV, the search's clearing and the periods")
+    @DisplayName("A subject chip stays on the pages, the CSV, the search's clearing and the periods")
     void aSubjectStaysOnEveryLinkOfTheList() throws Exception {
         String page = page("subject=DELEGATED_AGENT&hours=72", Locale.KOREAN);
 
@@ -129,7 +129,7 @@ class SecurityMonitorLinksScreenTest {
     }
 
     @Test
-    @DisplayName("K108: a user name and a category stay on the pages and the CSV; a filter stays on the periods")
+    @DisplayName("A user name and a category stay on the pages and the CSV; a filter stays on the periods")
     void aNameACategoryAndAFilterStayOnTheirLinks() throws Exception {
         String named = page("category=AUTHENTICATION_FAILURE&keyword=bob&hours=24", Locale.KOREAN);
         String filtered = page("filter=ZT_BLOCK&hours=24", Locale.KOREAN);
@@ -144,7 +144,7 @@ class SecurityMonitorLinksScreenTest {
     }
 
     @Test
-    @DisplayName("K92: the seal chip opens the seal filter, chosen, and the list says how many records it holds")
+    @DisplayName("The seal chip opens the seal filter, chosen, and the list says how many records it holds")
     void theSealChipOpensTheRecordsCounted() throws Exception {
         seals(1234);
 
@@ -157,7 +157,7 @@ class SecurityMonitorLinksScreenTest {
     }
 
     @Test
-    @DisplayName("S10: millions of records draw the pages near the current one, the first and the last, every filter kept")
+    @DisplayName("Millions of records draw the pages near the current one, the first and the last, every filter kept")
     void millionsOfRecordsDrawTheNearPagesOnly() throws Exception {
         String from = Instant.now().minus(169, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS).toString();
         seals(9_999_999);
@@ -176,7 +176,7 @@ class SecurityMonitorLinksScreenTest {
     }
 
     @Test
-    @DisplayName("K138: a search keeps the subject chip, and its clearing keeps it too")
+    @DisplayName("A search keeps the subject chip, and its clearing keeps it too")
     void aSearchKeepsTheSubject() throws Exception {
         String page = page("subject=DELEGATED_AGENT&keyword=bob&hours=24", Locale.KOREAN);
         String none = page("hours=24", Locale.KOREAN);

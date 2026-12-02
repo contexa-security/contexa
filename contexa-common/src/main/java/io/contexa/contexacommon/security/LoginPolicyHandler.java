@@ -50,8 +50,8 @@ public interface LoginPolicyHandler {
     }
 
     /**
-     * Records a failed sign-in of the application's own users, whose accounts are not Contexa's (the fourth solution of
-     * docs/agent/운영모드-정상화-구현계획.md): it is kept for the decisions and counted against the address it came from, and no
+     * Records a failed sign-in of the application's own users, whose accounts are not Contexa's: it is kept for the
+     * decisions and counted against the address it came from, and no
      * account of Contexa's is counted or locked, whatever its name. A lock for such a user is a decision of Contexa's, never
      * a change to an account. The default records nothing.
      * @param failureType the simple class name of the AuthenticationException (or "UNKNOWN")

@@ -63,7 +63,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * D-35 of the Seumstone rehearsal: two nodes of one application synchronise the copy of the same person, one that has no
+ * Two nodes of one application synchronise the copy of the same person, one that has no
  * copy yet, at the same moment, as a load balancer sends one person's requests to two nodes. Each node is what a node
  * holds of the synchronisation: an entity manager factory and a data source of its own, its repositories, its
  * {@link DefaultBridgeUserMirrorSyncService} and its transactions, as the service's {@code @Transactional} gives them.

@@ -29,7 +29,7 @@ import java.util.Map;
 public final class PromptGovernanceSupport {
 
     /**
-     * Plan 3.9: the model profile that declares a prompt compatible with the model providers, the model compatibility
+     * The model profile that declares a prompt compatible with the model providers, the model compatibility
      * of its product policy (the security decision declares the same profile).
      */
     public static final String PROVIDER_COMPATIBLE_MODEL_PROFILE = "MODEL_COMPATIBLE_OPENAI_ANTHROPIC_GEMINI";
@@ -253,9 +253,9 @@ public final class PromptGovernanceSupport {
     }
 
     /**
-     * The descriptor of a prompt other than the security decision that runs from its versions (plan 3.11): the default
+     * The descriptor of a prompt other than the security decision that runs from its versions: the default
      * descriptor, declaring the prompt compatible with the model providers. Its text is drawn for the chat model of any
-     * provider, so its product declares the policy its versions inherit (plan 3.9) and the release gate finds it.
+     * provider, so its product declares the policy its versions inherit and the release gate finds it.
      */
     public static PromptGovernanceDescriptor buildVersionedPromptDescriptor(String templateKey, Class<?> templateClass) {
         return defaultDescriptor(templateKey, templateClass, List.of(PROVIDER_COMPATIBLE_MODEL_PROFILE));
@@ -285,7 +285,7 @@ public final class PromptGovernanceSupport {
     }
 
     /**
-     * The text the prompt hash is taken of: the system prompt, a {@code ---} line and the user prompt (R1b-3: the one form
+     * The text the prompt hash is taken of: the system prompt, a {@code ---} line and the user prompt (the one form
      * the render metadata, the sealed package and the prompt inspector use).
      */
     public static String combinedPrompt(String systemPrompt, String userPrompt) {

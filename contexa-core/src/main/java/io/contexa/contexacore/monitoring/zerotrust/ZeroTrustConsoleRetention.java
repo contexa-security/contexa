@@ -29,7 +29,7 @@ import java.time.Instant;
 import java.util.function.Supplier;
 
 /**
- * The retention of the console data (console design 7.6): a decision row, its reason codes, its outcomes and its review
+ * The retention of the console data: a decision row, its reason codes, its outcomes and its review
  * entry are kept for the decision retention (90 days by default), the hourly tables for the aggregate retention (two
  * years). It replaces the AI monitor's restart, which deleted the whole table. Rows go in batches so a long table never
  * holds a long lock.
@@ -43,7 +43,7 @@ public class ZeroTrustConsoleRetention {
     static final int MAX_BATCHES = 200;
 
     /**
-     * K21: a row written before the fix keeps the LLM step's label ({@code RUNTIME_MODEL_SELECTION}) or nothing as its
+     * A row written before the fix keeps the LLM step's label ({@code RUNTIME_MODEL_SELECTION}) or nothing as its
      * mode; the Zero Trust mode it ran under is in its metadata. Rows within the decision retention are set from it, a
      * batch at a time, so the decision records' mode filter finds them.
      */

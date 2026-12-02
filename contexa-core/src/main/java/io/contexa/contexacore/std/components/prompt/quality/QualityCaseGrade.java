@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The grade of a labelled case (plan 3.2). The quality gate allows no single failure on the two graded ones: a case
+ * The grade of a labelled case. The quality gate allows no single failure on the two graded ones: a case
  * that must be caught is never allowed, a case that must not be blocked is never blocked.
  */
 public enum QualityCaseGrade {

@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.6: in the decision detail, an administrator evaluates a decision and makes it a case in one step, kept
+ * In the decision detail, an administrator evaluates a decision and makes it a case in one step, kept
  * in the platform's scope; the case says whether the second analysis decided it. A decision not sealed, an evaluation
  * that says neither valid nor invalid, an answer that is no case and cases that are not here are refused with their
  * reason; the call is an administrator's alone.

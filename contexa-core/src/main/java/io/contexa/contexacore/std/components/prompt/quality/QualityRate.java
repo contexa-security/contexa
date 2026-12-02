@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * One rate of a measurement with its sample (plan 3.3): the count the rate is made of, the cases behind it and the
+ * One rate of a measurement with its sample: the count the rate is made of, the cases behind it and the
  * distinct roots among them, which the 95% interval is taken over.
  *
  * @param events         the count in the numerator: answers for most rates, cited facts for the citation accuracy,

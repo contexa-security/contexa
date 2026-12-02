@@ -5,6 +5,7 @@ import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.access.web.AccessEvaluationController;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -15,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-/** docs/agent B4: the AuthZEN evaluation API exists only when it is turned on, on the engine's decision path. */
+/** The AuthZEN evaluation API exists only when it is turned on, on the engine's decision path. */
 class AccessEvaluationAutoConfigurationTest {
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
@@ -23,6 +24,7 @@ class AccessEvaluationAutoConfigurationTest {
             .withUserConfiguration(DecisionPath.class);
 
     @Test
+    @DisplayName("The AuthZEN evaluation API is off by default")
     void itIsOffByDefault() {
         runner.run(context -> {
             assertThat(context).doesNotHaveBean(AccessEvaluationService.class);
@@ -31,6 +33,7 @@ class AccessEvaluationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Turned on, it decides through the engine's decision path")
     void turnedOnItDecidesThroughTheEnginesPath() {
         runner.withPropertyValues("contexa.security.zerotrust.authzen.enabled=true",
                         "contexa.security.zerotrust.authzen.required-authority=SCOPE_gateway.pep")
@@ -43,6 +46,7 @@ class AccessEvaluationAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the engine's decision path it stays off")
     void withoutTheEnginesDecisionPathItStaysOff() {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(AccessEvaluationAutoConfiguration.class))

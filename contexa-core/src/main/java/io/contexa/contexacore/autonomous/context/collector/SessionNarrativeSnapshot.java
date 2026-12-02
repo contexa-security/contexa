@@ -43,21 +43,21 @@ public class SessionNarrativeSnapshot implements ContextSnapshot {
     Integer recentEscalationCount;
     /** The session's most recent decisions, oldest first ({@code SessionDecisionRecord#describe}). */
     List<String> sessionDecisionHistory;
-    /** The same decisions as records, with their targets and item counts (W2-5). */
+    /** The same decisions as records, with their targets and item counts. */
     List<SessionDecisionRecord> sessionDecisions;
     /**
      * The user's decisions in the last 60 minutes of the event clock across the sessions the user holds, this request
-     * included; null when the store keeps no session list (W5-10 D5).
+     * included; null when the store keeps no session list.
      */
     Integer userRequestsLastHour;
     /**
      * The device the session first came from and this request's, when their operating system or browser differs
-     * ({@code Chrome/140 on WINDOWS -> Safari/17 on MAC}, W2-14); null when they do not differ or either is unknown.
+     * ({@code Chrome/140 on WINDOWS -> Safari/17 on MAC}); null when they do not differ or either is unknown.
      */
     String sessionDeviceChange;
     /**
      * The network the session first came from and this request's, when they differ
-     * ({@code 10.40.12.0/24 (CORPORATE) -> 203.0.113.0/24}, W2-14); null when they do not differ or either is unknown.
+     * ({@code 10.40.12.0/24 (CORPORATE) -> 203.0.113.0/24}); null when they do not differ or either is unknown.
      */
     String sessionNetworkChange;
     String summary;

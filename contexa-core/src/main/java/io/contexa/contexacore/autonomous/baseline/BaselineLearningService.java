@@ -52,7 +52,7 @@ public class BaselineLearningService {
 
     private final BaselineDataStore baselineDataStore;
     private final SecurityZeroTrustProperties zeroTrustProperties;
-    /** docs/agent A3-8: which learning subjects an operator quarantined. */
+    /** Which learning subjects an operator quarantined. */
     private Predicate<LearningSubject> learningQuarantine = subject -> false;
 
     /** The update lock of a user's baseline: the key the admin approval used, so every learning path takes one lock. */
@@ -61,23 +61,23 @@ public class BaselineLearningService {
     private static final Duration LOCK_HOLD = Duration.ofSeconds(10);
     private static final Duration LOCK_WAIT = Duration.ofSeconds(5);
     private static final int LOCAL_LOCK_STRIPES = 64;
-    /** The wait before a failed baseline save is tried once more (QF-12), well inside the lock hold. */
+    /** The wait before a failed baseline save is tried once more, well inside the lock hold. */
     private static final long SAVE_RETRY_WAIT_MS = 200L;
-    /** The pause before an update lock that was not taken in time is tried once more (QF-12 b). */
+    /** The pause before an update lock that was not taken in time is tried once more. */
     private static final Duration LOCK_RETRY_PAUSE = Duration.ofMillis(500);
 
     /** The locks of this JVM when no lock service is set, striped so that their number stays fixed. */
     private final ReentrantLock[] localLocks = localLocks();
     private volatile DistributedLockService lockService;
-    /** Learnings that were worked out but could not be stored (QF-12); a rising number is a store that is failing. */
+    /** Learnings that were worked out but could not be stored; a rising number is a store that is failing. */
     private final AtomicLong lostLearnings = new AtomicLong();
 
-    /** How many learnings could not be stored since this service started (QF-12). */
+    /** How many learnings could not be stored since this service started. */
     public long lostLearnings() {
         return lostLearnings.get();
     }
 
-    /** The pause before the update lock is tried once more when it was not taken in time (QF-12 b). */
+    /** The pause before the update lock is tried once more when it was not taken in time. */
     private volatile Duration lockRetryPause = LOCK_RETRY_PAUSE;
 
     /** Lets a test shorten the pause before the second try of the update lock. */
@@ -85,7 +85,7 @@ public class BaselineLearningService {
         this.lockRetryPause = pause != null ? pause : LOCK_RETRY_PAUSE;
     }
 
-    /** The most recent learned company dates a baseline keeps, enough for any minimum of days (W5-10 D4). */
+    /** The most recent learned company dates a baseline keeps, enough for any minimum of days. */
     private static final int RECENT_LEARNED_DATES = 31;
     private static final String FREQ_PREFIX_IP = "ip:";
     private static final String FREQ_PREFIX_UA = "ua:";
@@ -100,7 +100,7 @@ public class BaselineLearningService {
     private static final String FREQ_PREFIX_ACTION = "action:";
     private static final String FREQ_PREFIX_RESOURCE = "resource:";
     /**
-     * The share of an organization's learned requests a value must hold to be usual for the organization (W5-10 D7);
+     * The share of an organization's learned requests a value must hold to be usual for the organization;
      * a value seen less often was seen, not usual.
      */
     private static final double ORGANIZATION_USUAL_SHARE = 0.05;
@@ -109,7 +109,7 @@ public class BaselineLearningService {
             "ACCESS_DAYS",
             "OPERATING_SYSTEMS");
 
-    /** The lock service the baseline updates run under, user by user and organization by organization (W5-8). */
+    /** The lock service the baseline updates run under, user by user and organization by organization. */
     public void setLockService(DistributedLockService lockService) {
         this.lockService = lockService;
     }
@@ -119,7 +119,7 @@ public class BaselineLearningService {
      * again reads the baselines it was drawn against).
      */
     /**
-     * docs/agent A3-8: which learning subjects an operator quarantined (AgentLearningControl); none without it. A
+     * Which learning subjects an operator quarantined (AgentLearningControl); none without it. A
      * quarantined agent's baseline is neither learned nor read.
      */
     public void setLearningQuarantine(Predicate<LearningSubject> quarantined) {
@@ -138,19 +138,19 @@ public class BaselineLearningService {
 
         if (userId == null || decision == null) return false;
         if (!shouldLearnFromSecurityEvent(decision)) return false;
-        // docs/agent A3-8: a quarantined agent or delegation learns nothing while the quarantine lasts.
+        // A quarantined agent or delegation learns nothing while the quarantine lasts.
         if (learningQuarantine.test(LearningSubject.of(event, userId))) return false;
 
         try {
-            // The personal read, learning and write run under the user's lock (W5-8), the user within the request's
-            // tenant (W5-10 D9).
+            // The personal read, learning and write run under the user's lock, the user within the request's
+            // tenant.
             String key = personalKey(userId, event);
             LearnedBaseline learned = underLock(USER_LOCK_PREFIX + key,
                     () -> learnPersonal(userId, key, decision, event));
             if (learned == null) {
                 return false;
             }
-            // docs/agent A3-1: an agent's activity is not the people's usual behaviour of the organization.
+            // An agent's activity is not the people's usual behaviour of the organization.
             if (!agentRequest(userId, event)) {
                 updateOrganizationBaseline(userId, event, learned.previous(), learned.current());
             }
@@ -168,16 +168,16 @@ public class BaselineLearningService {
 
     /**
      * Reads, learns and writes the user's baseline; null when nothing was learned. A read that fails is not taken for
-     * a missing baseline, so no new baseline is written over one that could not be read (W5-8).
+     * a missing baseline, so no new baseline is written over one that could not be read.
      */
     private LearnedBaseline learnPersonal(String userId, String key, SecurityDecision decision, SecurityEvent event) {
         BaselineDataStore.BaselineRead read = readPersonal(key);
         boolean earlierKey = false;
         String earlier = ZeroTrustUserKey.person(userId);
-        // An agent's key has no earlier form: the user's own earlier key is the person's, never the agent's (A3-1).
+        // An agent's key has no earlier form: the user's own earlier key is the person's, never the agent's.
         if (read.state() == BaselineDataStore.BaselineRead.State.ABSENT && !key.equals(earlier)
                 && !agentRequest(userId, event)) {
-            // A baseline learned before the tenant key is read and moved under it (W5-10 D9).
+            // A baseline learned before the tenant key is read and moved under it.
             read = readPersonal(earlier);
             earlierKey = read.baseline() != null;
         }
@@ -225,12 +225,12 @@ public class BaselineLearningService {
     }
 
     /**
-     * The key of the user's personal baseline within the request's tenant, the user alone without one (W5-10 D9). An
-     * agent's request has a key of its own, the user and the agent (docs/agent A3-1).
+     * The key of the user's personal baseline within the request's tenant, the user alone without one. An
+     * agent's request has a key of its own, the user and the agent.
      */
     private String personalKey(String userId, SecurityEvent event) {
         LearningSubject subject = LearningSubject.of(event, userId);
-        // QF-22: the tenant the work profile and the held requests are kept under too.
+        // The tenant the work profile and the held requests are kept under too.
         return BaselineDataStore.userKey(LearningSubject.tenantOf(event), subject != null ? subject.key() : userId);
     }
 
@@ -240,9 +240,9 @@ public class BaselineLearningService {
     }
 
     /**
-     * Runs the update under the key's lock; null, with nothing done, when the lock is not taken in time (W5-8). A lock
+     * Runs the update under the key's lock; null, with nothing done, when the lock is not taken in time. A lock
      * that is not taken is tried once more after a short pause, and a learning that still finds it held is counted as
-     * lost (QF-12 b).
+     * lost.
      */
     private <T> T underLock(String key, Supplier<T> update) {
         DistributedLockService locks = lockService;
@@ -307,7 +307,7 @@ public class BaselineLearningService {
         String currentUserAgent = event != null ? event.getUserAgent() : null;
         String currentBrowser = extractBrowser(event);
         // The system is read in the order the request's device is resolved, so the baseline learns what it is compared
-        // with (W2-4).
+        // with.
         String currentOS = SecuritySemanticNormalizer.normalizeOperatingSystem(
                 extractMetadataText(event, "deviceOs", "os"), extractOS(currentUserAgent));
         String currentDevice = SecuritySemanticNormalizer.device(currentBrowser, currentOS);
@@ -318,7 +318,7 @@ public class BaselineLearningService {
         String currentResourceFamily = extractResourceFamily(event);
 
         // A client without a browser signature (an API client, a server call) is learned in every other dimension;
-        // its browser, device and user-agent signature stay unlearned (W5-6).
+        // its browser, device and user-agent signature stay unlearned.
         String uaSignature = extractUASignature(currentUserAgent);
 
         if (current == null) {
@@ -388,7 +388,7 @@ public class BaselineLearningService {
             }
 
             builder.elementFrequencies(frequencies);
-            // docs/agent A3-4: when each value was seen, and whether a verification learned it.
+            // When each value was seen, and whether a verification learned it.
             long seenAt = eventMillis(event);
             Map<String, Long> lastSeen = new HashMap<>();
             frequencies.keySet().forEach(key -> lastSeen.put(key, seenAt));
@@ -397,7 +397,7 @@ public class BaselineLearningService {
             return builder.build();
         }
 
-        // docs/agent A3-4: values learned without a verification and not seen within the expiry leave first.
+        // Values learned without a verification and not seen within the expiry leave first.
         long nowMs = eventMillis(event);
         current = withoutExpired(current, nowMs);
         String storedVocabulary = current.getVocabularyVersion();
@@ -412,8 +412,8 @@ public class BaselineLearningService {
         Map<String, Long> frequencies = new DecayingFrequencies(current.getElementFrequencies(),
                 lastSeenOf(current), nowMs, halfLifeMs());
 
-        // Every stored vocabulary value is read into today's vocabulary with its count (W5-7): a network learned
-        // before W2-4 as a prefix, a login method or a family under an earlier name, a path under the earlier rule.
+        // Every stored vocabulary value is read into today's vocabulary with its count: a network an earlier version
+        // learned as a prefix, a login method or a family under an earlier name, a path under the earlier rule.
         String[] storedIpRanges = canonicalized(current.getNormalIpRanges(), FREQ_PREFIX_IP, frequencies,
                 VocabularyMigration::network);
         String[] storedIpBands = canonicalized(current.getNormalIpBands(), FREQ_PREFIX_IP_BAND, frequencies,
@@ -428,7 +428,7 @@ public class BaselineLearningService {
                 frequencies, VocabularyMigration::resourceClass);
         String[] storedPaths = canonicalized(current.getFrequentPaths(), FREQ_PREFIX_PATH, frequencies,
                 VocabularyMigration::pathFamily);
-        // W5-10 D4: whether this learning brings a value the baseline had not seen, on the dimensions its convergence
+        // Whether this learning brings a value the baseline had not seen, on the dimensions its convergence
         // reads; read before the lists take the request's values.
         boolean novel = isNew(current.getNormalAccessHours(), currentHour) || isNew(storedIpBands, currentIpBand)
                 || isNew(current.getNormalDevices(), currentDevice) || isNew(storedActionFamilies, currentActionFamily);
@@ -450,7 +450,7 @@ public class BaselineLearningService {
 
         String[] normalOperatingSystems = updateNormalOperatingSystems(storedOperatingSystems, currentOS, frequencies);
 
-        // docs/agent A3-4: this request's values are seen now; values that left the lists leave the stamps too.
+        // This request's values are seen now; values that left the lists leave the stamps too.
         Map<String, Long> lastSeen = new HashMap<>(lastSeenOf(current));
         Set<String> verified = new HashSet<>(current.getVerifiedElements() != null
                 ? current.getVerifiedElements() : Set.of());
@@ -496,7 +496,7 @@ public class BaselineLearningService {
     }
 
     /**
-     * docs/agent A3-4: the frequencies of a stored baseline with the age of each value, so that the value to give up
+     * The frequencies of a stored baseline with the age of each value, so that the value to give up
      * a place is the one whose frequency counts least after its age halves it ({@link #findLeastFrequentIndex}). The
      * counts themselves are kept as they are.
      */
@@ -557,7 +557,7 @@ public class BaselineLearningService {
     }
 
     /**
-     * docs/agent A3-4: the baseline without the values learned without a verification that were not seen within the
+     * The baseline without the values learned without a verification that were not seen within the
      * expiry before the given time; the baseline itself when none expired.
      */
     BaselineVector withoutExpired(BaselineVector baseline, long nowMs) {
@@ -622,7 +622,10 @@ public class BaselineLearningService {
                 : Arrays.stream(values).filter(value -> !expired.contains(prefix + value)).toArray(Integer[]::new);
     }
 
-    /** When each value was last seen; a value of a baseline stored before A3-4 reads as seen at its last update. */
+    /**
+     * When each value was last seen; a value of a baseline stored before values carried their own stamps reads as seen
+     * at its last update.
+     */
     private static Map<String, Long> lastSeenOf(BaselineVector baseline) {
         Map<String, Long> stamps = new HashMap<>(baseline.getElementLastSeen() != null
                 ? baseline.getElementLastSeen() : Map.of());
@@ -686,7 +689,7 @@ public class BaselineLearningService {
 
     /**
      * The stored values in today's form, their frequencies moved to the new keys: a three-octet prefix and its /24
-     * band, or "Windows" and WINDOWS, are one value in two forms (W2-4). A value that no longer names anything (a
+     * band, or "Windows" and WINDOWS, are one value in two forms. A value that no longer names anything (a
      * device class learned as a system) is dropped with its frequency.
      */
     private static String[] canonicalized(String[] values, String prefix, Map<String, Long> frequencies,
@@ -969,7 +972,7 @@ public class BaselineLearningService {
         int minIndex = 0;
         double minFreq = Double.MAX_VALUE;
         for (int i = 0; i < elements.length; i++) {
-            // docs/agent A3-4: a value's frequency counts less with its age.
+            // A value's frequency counts less with its age.
             double freq = frequencies instanceof DecayingFrequencies decaying
                     ? decaying.rank(freqPrefix + elements[i])
                     : frequencies.getOrDefault(freqPrefix + elements[i], 0L);
@@ -987,7 +990,7 @@ public class BaselineLearningService {
         }
 
         // A user without a personal baseline starts from the request itself: the organization baseline is a peer
-        // reference only and never becomes the user's usual behaviour (W5-5).
+        // reference only and never becomes the user's usual behaviour.
         return getPersonalBaseline(userId);
     }
 
@@ -1000,7 +1003,7 @@ public class BaselineLearningService {
 
     /**
      * The user's personal baseline within the request's tenant, or the one learned before the tenant key while it has
-     * not moved (W5-10 D9).
+     * not moved.
      */
     public BaselineVector getPersonalBaseline(String userId, SecurityEvent event) {
         if (baselineDataStore == null || userId == null) {
@@ -1011,11 +1014,11 @@ public class BaselineLearningService {
         BaselineVector baseline = baselineDataStore.getUserBaseline(key);
         BaselineVector read = baseline != null || key.equals(earlier) || agentRequest(userId, event)
                 ? baseline : baselineDataStore.getUserBaseline(earlier);
-        // docs/agent A3-8: a quarantined agent's baseline is not read.
+        // A quarantined agent's baseline is not read.
         if (learningQuarantine.test(LearningSubject.of(event, userId))) {
             return null;
         }
-        // docs/agent A3-4: a decision reads the baseline without its expired values, on the request's clock.
+        // A decision reads the baseline without its expired values, on the request's clock.
         return withoutExpired(read, eventMillis(event));
     }
 
@@ -1036,7 +1039,7 @@ public class BaselineLearningService {
         return describeBaselineMaturity(personalBaseline, organizationBaseline);
     }
 
-    /** The maturity of the user's baseline within the request's tenant (W5-10 D9). */
+    /** The maturity of the user's baseline within the request's tenant. */
     public BaselineMaturitySnapshot describeBaselineMaturity(String userId, String organizationId, SecurityEvent event) {
         BaselineVector personalBaseline = getPersonalBaseline(userId, event);
         BaselineVector organizationBaseline = resolveOrganizationBaseline(userId, organizationId);
@@ -1156,7 +1159,7 @@ public class BaselineLearningService {
                         maturity.personalBaselineEstablished(),
                         personalBaseline),
                 BaselineEvidenceStatus.AVAILABLE,
-                // W5-10 D4: a baseline not established says which conditions it misses.
+                // A baseline not established says which conditions it misses.
                 maturity.personalBaselineEstablished() ? ""
                         : String.join("; ", personalBaselineShortfalls(personalBaseline)),
                 strings(personalBaseline.getNormalDevices()),
@@ -1209,7 +1212,7 @@ public class BaselineLearningService {
             summary.append(" | supportingDimensions=").append(String.join(", ", supportingDimensions));
         }
 
-        // W5-10 D7: the organization's usual values are its frequent ones, read from its counts, which W5-5 keeps
+        // The organization's usual values are its frequent ones, read from its counts, which the organization keeps
         // as the sum of its members' learned requests; the union of its members' lists names every value seen once.
         Map<String, Long> frequencies = organizationBaseline.getElementFrequencies() != null
                 ? organizationBaseline.getElementFrequencies() : Map.of();
@@ -1293,7 +1296,7 @@ public class BaselineLearningService {
 
     /**
      * Adds a member's learning to the organization baseline: the lists as a union, the frequencies by what this
-     * learning added to the member's (W5-5), not the member's whole history again.
+     * learning added to the member's, not the member's whole history again.
      */
     private void updateOrganizationBaseline(String userId, SecurityEvent currentEvent, BaselineVector previousBaseline,
                                             BaselineVector userBaseline) {
@@ -1301,10 +1304,10 @@ public class BaselineLearningService {
         if (orgId == null) {
             return;
         }
-        // QF-21: the company date of the learning, kept with the organization's members.
+        // The company date of the learning, kept with the organization's members.
         String date = currentEvent != null && currentEvent.getTimestamp() != null
                 ? currentEvent.getLocalTimestamp().toLocalDate().toString() : null;
-        // The organization's read, merge and write run under its own lock, after the user's is released (W5-8).
+        // The organization's read, merge and write run under its own lock, after the user's is released.
         underLock(ORGANIZATION_LOCK_PREFIX + orgId, () -> {
             mergeIntoOrganizationBaseline(userId, orgId, date, previousBaseline, userBaseline);
             return Boolean.TRUE;
@@ -1359,7 +1362,7 @@ public class BaselineLearningService {
             long newAvgRequest = (long) (orgBaseline.getAvgRequestCount() * (1 - alpha)
                     + userBaseline.getAvgRequestCount() * alpha);
 
-            // W5-7: the organization's stored values are read into today's vocabulary with their counts, as a
+            // The organization's stored values are read into today's vocabulary with their counts, as a
             // member's are, before the member's learning is added; the baseline is then in today's vocabulary.
             Map<String, Long> orgFrequencies = orgBaseline.getElementFrequencies() != null
                     ? new HashMap<>(orgBaseline.getElementFrequencies()) : new HashMap<>();
@@ -1378,7 +1381,7 @@ public class BaselineLearningService {
                     FREQ_PREFIX_RESOURCE, orgFrequencies, VocabularyMigration::resourceClass);
             String[] orgPaths = canonicalized(orgBaseline.getFrequentPaths(), FREQ_PREFIX_PATH, orgFrequencies,
                     VocabularyMigration::pathFamily);
-            // QF-21 (b): a value a list gives up takes its count along, as a member's does.
+            // A value a list gives up takes its count along, as a member's does.
             Map<String, Long> frequencies = mergeFrequencies(orgFrequencies,
                     learnedIncrements(previousBaseline, userBaseline));
             BaselineVector updated = BaselineVector.builder()
@@ -1444,7 +1447,7 @@ public class BaselineLearningService {
 
     /**
      * The organization's list with the member's values, the earliest given up past the list size; a value given up
-     * leaves the frequencies too, so that the organization does not keep counts of values it no longer lists (QF-21 b).
+     * leaves the frequencies too, so that the organization does not keep counts of values it no longer lists.
      */
     private String[] mergeStringArrays(String[] existing, String[] incoming, String frequencyPrefix,
                                        Map<String, Long> frequencies) {
@@ -1503,7 +1506,7 @@ public class BaselineLearningService {
     /**
      * What a learning added to the member's frequencies: each count less the previous one, where it grew. The previous
      * counts are read into today's vocabulary first, as the learning read them, so that a count moved to a new key is
-     * not taken for an addition (QF-21 c).
+     * not taken for an addition.
      */
     private static Map<String, Long> learnedIncrements(BaselineVector previous, BaselineVector learned) {
         Map<String, Long> increments = new HashMap<>();
@@ -1521,7 +1524,7 @@ public class BaselineLearningService {
         return increments;
     }
 
-    /** The frequencies of a stored baseline with its values in today's vocabulary, as a learning reads them (W5-7). */
+    /** The frequencies of a stored baseline with its values in today's vocabulary, as a learning reads them. */
     private static Map<String, Long> frequenciesInTodaysVocabulary(BaselineVector baseline) {
         if (baseline == null || baseline.getElementFrequencies() == null) {
             return Map.of();
@@ -1543,7 +1546,7 @@ public class BaselineLearningService {
     }
 
     /**
-     * The members of an organization baseline with this one, each as the digest of its key (QF-21 a), kept up to the
+     * The members of an organization baseline with this one, each as the digest of its key, kept up to the
      * list size or the members the establishment asks for, whichever is more.
      */
     private Set<String> learnedMembers(Set<String> stored, String userId) {
@@ -1555,14 +1558,14 @@ public class BaselineLearningService {
         return members;
     }
 
-    /** A personal baseline is established when it misses none of the conditions (W5-10 D4). */
+    /** A personal baseline is established when it misses none of the conditions. */
     private boolean isPersonalBaselineEstablished(BaselineVector baseline) {
         return baseline != null && personalBaselineShortfalls(baseline).isEmpty();
     }
 
     /**
      * The conditions of an established personal baseline a stored baseline misses, as the BaselineStatus line states
-     * them (W5-10 D4): enough learned requests, learned on enough company dates, and its recent learnings no longer
+     * them: enough learned requests, learned on enough company dates, and its recent learnings no longer
      * bringing values it had not seen. A baseline stored before its dates were kept is not known to be established.
      */
     private List<String> personalBaselineShortfalls(BaselineVector baseline) {
@@ -1626,7 +1629,7 @@ public class BaselineLearningService {
 
     /**
      * An organization baseline is established when enough learned requests of enough members came on enough company
-     * dates (QF-21 a): one member's habit is not the organization's. An organization baseline stored before its members
+     * dates: one member's habit is not the organization's. An organization baseline stored before its members
      * and dates were kept is read by the earlier rule, the learned requests alone, so that a decision drawn again reads
      * it as it was decided; its next learning starts to keep them.
      */
@@ -1765,7 +1768,7 @@ public class BaselineLearningService {
             return null;
         }
         // Every classification value goes to the same normalizer as the current request and the past records. A family
-        // hint names a business category and is not one of them (W2-10).
+        // hint names a business category and is not one of them.
         return SecuritySemanticNormalizer.normalizeResourceClass(
                 metadata.get("resourceSensitivity"),
                 metadata.get("sensitivity"),
@@ -1826,7 +1829,7 @@ public class BaselineLearningService {
                 .toList();
     }
 
-    /** Stored values in ascending order, so the same baseline reads the same way on every run (E-1). */
+    /** Stored values in ascending order, so the same baseline reads the same way on every run. */
     private List<String> strings(String[] values) {
         if (values == null || values.length == 0) {
             return List.of();
@@ -1838,14 +1841,14 @@ public class BaselineLearningService {
                 .toList();
     }
 
-    /** The stored networks in today's form: a three-octet prefix learned before W2-4 reads as its /24 band. */
+    /** The stored networks in today's form: a three-octet prefix an earlier version learned reads as its /24 band. */
     private List<String> networks(String[] values) {
         return strings(values == null ? null : Arrays.stream(values)
                 .map(value -> SecuritySemanticNormalizer.normalizeNetwork(null, value))
                 .toArray(String[]::new));
     }
 
-    /** The stored systems in one vocabulary: "Windows" learned before W2-4 reads as WINDOWS. */
+    /** The stored systems in one vocabulary: "Windows" an earlier version learned reads as WINDOWS. */
     private List<String> operatingSystems(String[] values) {
         return strings(values == null ? null : Arrays.stream(values)
                 .map(SecuritySemanticNormalizer::normalizeOperatingSystem)
@@ -1864,7 +1867,7 @@ public class BaselineLearningService {
                 .toList();
     }
 
-    /** Stored values in ascending order: the arrays keep insertion order, which differs between runs (E-1). */
+    /** Stored values in ascending order: the arrays keep insertion order, which differs between runs. */
     private List<String> integers(Integer[] values) {
         if (values == null || values.length == 0) {
             return List.of();

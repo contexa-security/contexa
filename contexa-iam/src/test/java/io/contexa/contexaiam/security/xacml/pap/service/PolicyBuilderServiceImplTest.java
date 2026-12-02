@@ -89,11 +89,11 @@ class PolicyBuilderServiceImplTest {
     }
 
     @Nested
-    @DisplayName("비주얼 컴포넌트에서 정책 변환")
+    @DisplayName("Policy conversion from a visual component")
     class VisualToPolicyTests {
 
         @Test
-        @DisplayName("주체와 권한이 포함된 비주얼 컴포넌트에서 정책을 생성함")
+        @DisplayName("Creates a policy from a visual component that contains subjects and permissions")
         void shouldBuildPolicyFromVisualComponents() {
             Permission perm = mock(Permission.class);
             when(perm.getName()).thenReturn("URL_READ_USERS");
@@ -155,7 +155,7 @@ class PolicyBuilderServiceImplTest {
         }
 
         @Test
-        @DisplayName("주체와 권한에 대한 SpEL expression이 포함된 규칙을 생성함")
+        @DisplayName("Creates a rule that contains SpEL expressions for subjects and permissions")
         void shouldCreateRuleWithSpelExpressions() {
             Permission perm = mock(Permission.class);
             when(perm.getName()).thenReturn("URL_WRITE");
@@ -182,11 +182,11 @@ class PolicyBuilderServiceImplTest {
     }
 
     @Nested
-    @DisplayName("충돌 감지 위임 검증")
+    @DisplayName("Delegation of the conflict detection")
     class ConflictDetectionTests {
 
         @Test
-        @DisplayName("detectConflicts 호출 시 PolicyConflictAnalyzer에 위임함")
+        @DisplayName("detectConflicts delegates to PolicyConflictAnalyzer")
         void shouldDelegateToAnalyzer() {
             Policy newPolicy = Policy.builder()
                     .id(2L).name("deny-policy").effect(Policy.Effect.DENY).build();

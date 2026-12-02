@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The automatic round's schedule: its interval and first delay default to the scheduler's own constants, which the
- * settings class starts from too (R1b-3), and the design values are thirty seconds each.
+ * settings class starts from too, and the design values are thirty seconds each.
  */
 class PromptInspectionSchedulerTest {
 

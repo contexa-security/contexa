@@ -22,7 +22,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Whether the accountable person confirmed this very request of an agent (docs/agent A5-2, A5-9). A confirmed request
+ * Whether the accountable person confirmed this very request of an agent. A confirmed request
  * answers the CHALLENGE in force for the agent, for this request only: what reads the decision while the request runs
  * (policies, synchronous decisions) reads it as allowed, and a BLOCK stays a BLOCK.
  */

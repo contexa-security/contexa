@@ -19,7 +19,7 @@ class PromptInspectionSealedSourcesTest {
     private static final Pattern FACT_LINE = Pattern.compile("(?m)^\\[([A-Z]\\d+)] ([A-Za-z][A-Za-z0-9]*): ");
     private static final Pattern STATE = Pattern.compile("(?m)^PastRecordsState: (\\d+) records? of (\\d+) candidates");
 
-    /** R1b-10: no check reads the fact id of every drawn line, so the render does not seal it; the lines carry it. */
+    /** No check reads the fact id of every drawn line, so the render does not seal it; the lines carry it. */
     @Test
     void aV20RenderDoesNotSealTheFactIdsItsLinesCarry() {
         int checked = 0;

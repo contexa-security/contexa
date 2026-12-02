@@ -47,6 +47,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 class PqaSealedEvidenceAutoConfigurationTest {
 
@@ -77,6 +78,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
             .withBean(SealedEvidencePackageIntegrity.class, SealedEvidencePackageIntegrity::new);
 
     @Test
+    @DisplayName("OSS wires the real capture chain with names that do not collide with the enterprise edition")
     void ossWiresTheRealCaptureChainWithNamesThatDoNotCollideWithEnterprise() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .run(context -> {
@@ -95,10 +97,11 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     /**
-     * Plan 3.4: the shadow runner is there whenever the sealed decisions are, without a setting, so a version the screen
+     * The shadow runner is there whenever the sealed decisions are, without a setting, so a version the screen
      * runs alongside the decisions is run; without the decision's prompt template it reads no release and copies nothing.
      */
     @Test
+    @DisplayName("The shadow runner is there without a setting and copies nothing without a template")
     void theShadowRunnerIsThereWithoutASettingAndCopiesNothingWithoutATemplate() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .run(context -> {
@@ -110,6 +113,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("With the enterprise edition enabled no OSS capture or retention beans are created")
     void enterpriseEnabledCreatesNoOssCaptureOrRetentionBeans() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withBean("contexaSealedEvidencePromptTraceStore", SealedEvidencePromptTraceStore.class,
@@ -130,6 +134,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The capture can be disabled with the existing property")
     void captureCanBeDisabledWithTheExistingProperty() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.capture-enabled=false")
@@ -142,6 +147,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Nothing is wired without a sealed evidence repository")
     void nothingIsWiredWithoutASealedEvidenceRepository() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -151,6 +157,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The retention cleanup can be disabled")
     void retentionCleanupCanBeDisabled() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.retention.enabled=false")
@@ -161,8 +168,9 @@ class PqaSealedEvidenceAutoConfigurationTest {
                 });
     }
 
-    /** R4-S4 (D-C): the retention period the host sets reaches the assembler; a period that is not positive fails fast. */
+    /** The retention period the host sets reaches the assembler; a period that is not positive fails fast. */
     @Test
+    @DisplayName("The retention period the host sets reaches the assembler")
     void theRetentionPeriodTheHostSetsReachesTheAssembler() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.retention.period=30d")
@@ -177,10 +185,11 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     /**
-     * R4-S6: the handler seals a stable share (1% by default) and every decision of the window after a change. Plan
+     * The handler seals a stable share (1% by default) and every decision of the window after a change.
      * 3.6: beside them the stopped and the risky allowed decisions, up to the daily limit (2000 packages by default).
      */
     @Test
+    @DisplayName("The capture sample the host sets reaches the handler")
     void theCaptureSampleTheHostSetsReachesTheHandler() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .run(context -> {
@@ -227,8 +236,9 @@ class PqaSealedEvidenceAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed());
     }
 
-    /** The two settings of plan 3.6 are described for the host with the defaults the properties start from. */
+    /** The two sampling settings are described for the host with the defaults the properties start from. */
     @Test
+    @DisplayName("The daily limit and the unknown fact threshold are described with their defaults")
     void theDailyLimitAndTheUnknownFactThresholdAreDescribedWithTheirDefaults() throws IOException {
         JsonNode described = new ObjectMapper().readTree(new ClassPathResource(
                 "META-INF/additional-spring-configuration-metadata.json").getInputStream()).path("properties");
@@ -247,6 +257,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Invalid trace store bounds fail fast")
     void invalidTraceStoreBoundsFailFast() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.max-completed-snapshots=0")
@@ -254,6 +265,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("A prompt generated through the proxied generator is sealed by the decision handler")
     void promptGeneratedThroughTheProxiedGeneratorIsSealedByTheDecisionHandler() {
         SealedEvidencePackageRepository repository = mock(SealedEvidencePackageRepository.class);
         when(repository.findByCorrelationId(any())).thenReturn(Optional.empty());

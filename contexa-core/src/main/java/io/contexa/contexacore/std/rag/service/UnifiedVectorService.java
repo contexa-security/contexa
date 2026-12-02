@@ -71,21 +71,21 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     private final PastRecordQuery pastRecordQuery;
     private final ExecutorService vectorOperationExecutor;
     private final boolean ownsExecutor;
-    /** Keeps the documents whose store failed and stores them again (BR-C4, QF-8); null when the retry is off. */
+    /** Keeps the documents whose store failed and stores them again; null when the retry is off. */
     private final FailedDocumentRetrier failedStores;
-    /** BR-S2: where the embedding model of the stored documents is read from, once; null when it is not known. */
+    /** Where the embedding model of the stored documents is read from, once; null when it is not known. */
     private volatile Supplier<String> embeddingModelSource;
     private volatile String embeddingModel;
     private volatile boolean embeddingModelResolved;
     /**
-     * D-40: an operation that keeps failing (the embedding service or the vector store is down) fails for every
+     * An operation that keeps failing (the embedding service or the vector store is down) fails for every
      * decision; each kind is logged with its trace once per interval, with how many were not logged in between.
      */
     private final Map<String, ErrorLogThrottle> failureLogs = new ConcurrentHashMap<>();
 
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
     /**
-     * BR-S2: the text an embedding model embeds is the document's, without the embedding model key. A provider that
+     * The text an embedding model embeds is the document's, without the embedding model key. A provider that
      * embeds the metadata with the text (Spring AI's OpenAI embedding, MetadataMode.EMBED) embeds what it did before.
      */
     private static final ContentFormatter EMBEDDING_CONTENT = DefaultContentFormatter.builder()
@@ -138,7 +138,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * @param pastRecordQuery the exact past record lookup of the store (W3-18); without one the v20 prompt states that
+     * @param pastRecordQuery the exact past record lookup of the store; without one the v20 prompt states that
      *                        its past records were not retrieved
      */
     public UnifiedVectorService(
@@ -152,7 +152,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * @param retryProperties   the retry of failed stores (BR-C4, QF-8); the defaults, with the retry on, without them
+     * @param retryProperties   the retry of failed stores; the defaults, with the retry on, without them
      * @param failedDocumentSink where the documents whose store failed wait; a bounded queue in memory without one
      */
     public UnifiedVectorService(
@@ -244,7 +244,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
                     "store document",
                     "Failed to store document");
         } catch (RuntimeException failure) {
-            // BR-C4: the document waits for a retry; the caller still sees the failure as before.
+            // The document waits for a retry; the caller still sees the failure as before.
             queueForRetry(List.of(stored));
             throw failure;
         }
@@ -252,7 +252,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * QF-25 (b): takes the document in for the store retry without a store attempt, for a caller that has no room to
+     * Takes the document in for the store retry without a store attempt, for a caller that has no room to
      * store it now (the learning executor is saturated and the caller must not wait for the embedding and the store).
      * The document is the one {@link #storeDocument} would store, under the same id; the retry stores it from its own
      * thread and it is counted as deferred, not as failed. Without the retry (switched off) there is nowhere to leave
@@ -298,7 +298,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
                         "store document batch",
                         "Failed to store document batch");
             } catch (RuntimeException failure) {
-                // BR-C4: the failed batch and the batches after it, which this call no longer reaches, wait for a retry.
+                // The failed batch and the batches after it, which this call no longer reaches, wait for a retry.
                 queueForRetry(List.copyOf(documents.subList(i, documents.size())));
                 throw failure;
             }
@@ -336,7 +336,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
         return VectorFilterExpressionBuilder.buildEqualityExpression(filters);
     }
 
-    /** The exact past record lookup of the store (W3-18). */
+    /** The exact past record lookup of the store. */
     public PastRecordQuery pastRecordQuery() {
         return pastRecordQuery;
     }
@@ -395,7 +395,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
             return;
         }
 
-        // BR-C4: a document that waits for a retry must not come back after it was deleted.
+        // A document that waits for a retry must not come back after it was deleted.
         if (failedStores != null) {
             Set<String> ids = new HashSet<>(documentIds);
             failedStores.discard(document -> ids.contains(document.getId()));
@@ -410,7 +410,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * What became of the stores that failed (BR-C4, QF-8): how many documents failed, wait for a retry now, were stored
+     * What became of the stores that failed: how many documents failed, wait for a retry now, were stored
      * by a retry and were given up. All zero when the retry is off.
      */
     public StoreFailureStats storeFailureStats() {
@@ -418,7 +418,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * Registers a listener of the documents a store retry stored (QF-8b): a record that was stored late, after its
+     * Registers a listener of the documents a store retry stored: a record that was stored late, after its
      * original store failed, is told to the listener once the store has it. Without the retry (switched off) nothing is
      * ever retried and the listener is never called.
      */
@@ -430,7 +430,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
 
     /**
      * Drops the documents of the user that still wait for a store retry, so that a retry does not bring back what the
-     * purge of a deleted account removed (BR-C4).
+     * purge of a deleted account removed.
      *
      * @return how many documents were dropped
      */
@@ -485,15 +485,15 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * The id an event's record of the document type is stored under (W2-15): storing the event's record again
-     * overwrites the row, and the record can be removed by its event (Q-15).
+     * The id an event's record of the document type is stored under: storing the event's record again
+     * overwrites the row, and the record can be removed by its event.
      */
     public static String documentId(String documentType, String eventId) {
         return UUID.nameUUIDFromBytes((documentType + ":" + eventId).getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     /**
-     * The document an event's record is stored as (W2-15): its id comes from the event and the document type, so that
+     * The document an event's record is stored as: its id comes from the event and the document type, so that
      * storing the same event's record again overwrites the row instead of adding a second one. A document without an
      * event keeps its own id.
      */
@@ -517,7 +517,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     }
 
     /**
-     * BR-S2: where the embedding model the store's vectors are made with is read from ({@code provider/model}), read
+     * Where the embedding model the store's vectors are made with is read from ({@code provider/model}), read
      * once at the first store; a document then names it under {@link VectorDocumentMetadata#EMBEDDING_MODEL}. Without
      * one, or when it gives null, no document names a model.
      */
@@ -526,7 +526,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
         this.embeddingModelResolved = false;
     }
 
-    /** BR-S2: the embedding model the stored documents name, null when it is not known. */
+    /** The embedding model the stored documents name, null when it is not known. */
     public String embeddingModel() {
         if (!embeddingModelResolved) {
             Supplier<String> source = embeddingModelSource;
@@ -546,10 +546,10 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
     private void enrichStandardMetadata(Document document) {
         Map<String, Object> metadata = document.getMetadata();
 
-        // The metadata names the row's own id (W2-15).
+        // The metadata names the row's own id.
         metadata.put("id", document.getId());
 
-        // BR-S2: the embedding model of the vector, kept out of the embedded text of the default formatter.
+        // The embedding model of the vector, kept out of the embedded text of the default formatter.
         String model = embeddingModel();
         if (model != null && !metadata.containsKey(VectorDocumentMetadata.EMBEDDING_MODEL)) {
             metadata.put(VectorDocumentMetadata.EMBEDDING_MODEL, model);
@@ -628,7 +628,7 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
         SecurityEventTelemetryContext.putIfAbsent("vectorRetryCount", 0L);
         Future<T> future = null;
         long effectiveTimeoutMs = Math.max(100L, timeoutMs);
-        // O-1 (3): the limit counts from the embedding call's start; a wait at the model server's gate is left out.
+        // The limit counts from the embedding call's start; a wait at the model server's gate is left out.
         ModelCallTimer timer = ModelCallTimer.start(effectiveTimeoutMs);
         try {
             SecurityEventTelemetryContext.put("vectorOperationLabel", operationLabel);

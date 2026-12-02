@@ -60,7 +60,7 @@ class DefaultRoleScopeCollectorTest {
                 "READ",
                 "REPORT",
                 true));
-        // The permission state is the user's own (W5-10 D8: the group's usual scope is the other members').
+        // The permission state is the user's own (the group's usual scope is the other members').
         collect(event(
                 LocalDateTime.of(2026, 3, 26, 9, 5),
                 List.of("ROLE_ANALYST"),
@@ -106,7 +106,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("a request the decision challenged joins no scope, while its permission state is kept (W2-7, S-10)")
+    @DisplayName("a request the decision challenged joins no scope, while its permission state is kept")
     void aChallengedRequestJoinsNoScopeButItsPermissionStateIsKept() {
         SecurityEvent challenged = event(LocalDateTime.of(2026, 3, 26, 9, 0), List.of("ROLE_ANALYST"),
                 List.of("customer_data"), List.of("report.read"), "EXPORT", "CUSTOMER", true);
@@ -125,7 +125,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("a refused authorization is recorded as denied scope under its own outcome (W2-7)")
+    @DisplayName("a refused authorization is recorded as denied scope under its own outcome")
     void aRefusedAuthorizationIsRecordedAsDeniedScope() {
         SecurityEvent refused = event(LocalDateTime.of(2026, 3, 26, 9, 30), List.of("ROLE_ANALYST"),
                 List.of("customer_data"), List.of("report.read"), "DELETE", "ACCOUNT", false);
@@ -177,7 +177,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("a business approval's decision age does not date the permission change (W2-9)")
+    @DisplayName("a business approval's decision age does not date the permission change")
     void collect_doesNotDateAnElevationByTheApprovalDecisionAge() {
         SecurityEvent elevated = event(
                 LocalDateTime.of(2026, 3, 26, 9, 20),
@@ -244,7 +244,7 @@ class DefaultRoleScopeCollectorTest {
         assertThat(snapshot.getTemporaryElevation()).isTrue();
         assertThat(snapshot.getElevatedPrivilegeWindowActive()).isTrue();
         assertThat(snapshot.getTemporaryElevationReason()).contains("Emergency customer export review");
-        // The approval's decision age is not the permission change's age (W2-9): the change is the one just seen.
+        // The approval's decision age is not the permission change's age: the change is the one just seen.
         assertThat(snapshot.getElevationWindowSummary()).contains(": 0 minutes elapsed")
                 .doesNotContain("10 minutes elapsed");
     }
@@ -298,7 +298,7 @@ class DefaultRoleScopeCollectorTest {
 
         RoleScopeSnapshot snapshot = collect(grant).orElseThrow();
 
-        // P3 gate: calling a privileged method changes no permission of the requester and opens no elevation window.
+        // Calling a privileged method changes no permission of the requester and opens no elevation window.
         assertThat(snapshot.getRecentPermissionChanges()).isEmpty();
         assertThat(snapshot.getTemporaryElevation()).isNull();
         assertThat(snapshot.getElevatedPrivilegeWindowActive()).isFalse();
@@ -376,7 +376,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("the current action family comes from the protected method, and earlier families and host hints read in one vocabulary (W2-1)")
+    @DisplayName("the current action family comes from the protected method, and earlier families and host hints read in one vocabulary")
     void collect_readsActionFamiliesInOneVocabulary() {
         collect(peerEvent(LocalDateTime.of(2026, 3, 26, 9, 0),
                 List.of("ROLE_ANALYST"), List.of("customer_data"), List.of("report.read"), "CREATE", "REPORT", true));
@@ -394,7 +394,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("a family hint made only of class words is no scope category (W2-10)")
+    @DisplayName("a family hint made only of class words is no scope category")
     void collect_passesOverAClassWordForTheScopeCategory() {
         collect(peerEvent(LocalDateTime.of(2026, 3, 26, 9, 0), List.of("ROLE_ANALYST"), List.of("customer_data"),
                 List.of("report.read"), "READ", "CRITICAL", true));
@@ -410,7 +410,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("the request's official category comes before the unprefixed hint (W2-11)")
+    @DisplayName("the request's official category comes before the unprefixed hint")
     void collect_readsTheOfficialCategoryFirst() {
         SecurityEvent current = event(LocalDateTime.of(2026, 3, 26, 9, 30), List.of("ROLE_ANALYST"),
                 List.of("customer_data"), List.of("report.read"), "READ", "REPORT", true);
@@ -432,7 +432,7 @@ class DefaultRoleScopeCollectorTest {
         return eventBy("alice", timestamp, effectiveRoles, scopeTags, permissions, actionFamily, resourceFamily, granted);
     }
 
-    /** A request of another member of the same scope group (W5-10 D8). */
+    /** A request of another member of the same scope group. */
     private SecurityEvent peerEvent(
             LocalDateTime timestamp,
             List<String> effectiveRoles,
@@ -445,11 +445,12 @@ class DefaultRoleScopeCollectorTest {
     }
 
     /**
-     * docs/agent F-6 (CF-27): an agent acting for alice holds a token with scopes of its own. Its authorization is
+     * An agent acting for alice holds a token with scopes of its own. Its authorization is
      * compared with its own earlier one, never with alice's session, and it changes nothing of alice's: neither the
      * agent's first request nor alice's next one shows a permission change; the agent's own later change does.
      */
     @Test
+    @DisplayName("An agents authorization is compared with its own and never changes the persons")
     void anAgentsAuthorizationIsComparedWithItsOwnAndNeverChangesThePersons() {
         collect(event(LocalDateTime.of(2026, 3, 26, 9, 0), List.of("ROLE_ANALYST"), List.of("customer_data"),
                 List.of("report.read"), "READ", "REPORT", true));
@@ -504,9 +505,9 @@ class DefaultRoleScopeCollectorTest {
         return event;
     }
 
-    /** One request seen through to an enforced ALLOW, the way the pipeline records it (W2-7). */
+    /** One request seen through to an enforced ALLOW, the way the pipeline records it. */
     @Test
-    @DisplayName("a role scope observation says which vocabulary its families are in; a v1 line still reads (W5-7)")
+    @DisplayName("a role scope observation says which vocabulary its families are in; a v1 line still reads")
     void anObservationCarriesItsVocabularyAndAV1LineStillReads() {
         List<String[]> stored = new ArrayList<>();
         InMemorySecurityContextDataStore recording = new InMemorySecurityContextDataStore() {
@@ -524,7 +525,7 @@ class DefaultRoleScopeCollectorTest {
 
         assertThat(stored).hasSize(1);
         String[] fields = stored.get(0)[2].split("\\|", -1);
-        // W5-10 D8: a v3 line keeps the member it is of.
+        // A v3 line keeps the member it is of.
         assertThat(fields[0]).isEqualTo("v3");
         assertThat(fields).hasSize(16);
         assertThat(new String(Base64.getUrlDecoder().decode(fields[14]), StandardCharsets.UTF_8))
@@ -539,7 +540,7 @@ class DefaultRoleScopeCollectorTest {
                         List.of("report.read"), "READ", "REPORT", true))
                 .orElseThrow();
         // A line stored before the member was kept reads, but whose it is is not known: it is left out of the
-        // group's usual scope (W5-10 D8). The same observation of another member is part of it.
+        // group's usual scope. The same observation of another member is part of it.
         assertThat(snapshot.getExpectedResourceFamilies()).isEmpty();
         InMemorySecurityContextDataStore peers = new InMemorySecurityContextDataStore();
         peers.addRoleScopeObservation(stored.get(0)[0], stored.get(0)[1], String.join("|",
@@ -554,7 +555,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("the scope group's usual scope is its other members', and their number is kept (W5-10 D8)")
+    @DisplayName("the scope group's usual scope is its other members', and their number is kept")
     void theUsualScopeIsTheOtherMembersAndTheirNumberIsKept() {
         collect(eventBy("alice", LocalDateTime.of(2026, 3, 26, 9, 0), List.of("ROLE_ANALYST"),
                 List.of("customer_data"), List.of("report.read"), "EXPORT", "CUSTOMER", true));
@@ -573,7 +574,7 @@ class DefaultRoleScopeCollectorTest {
     }
 
     @Test
-    @DisplayName("a user alone in the scope group has no usual scope from it (W5-10 D8)")
+    @DisplayName("a user alone in the scope group has no usual scope from it")
     void aUserAloneInTheScopeGroupHasNoUsualScope() {
         collect(event(LocalDateTime.of(2026, 3, 26, 9, 0), List.of("ROLE_ANALYST"), List.of("customer_data"),
                 List.of("report.read"), "READ", "REPORT", true));

@@ -23,7 +23,7 @@ import org.springframework.lang.Nullable;
 /**
  * Contexa's own objects of the types Spring Security and Spring Boot pick from the container by type for the application (the
  * decoder and encoder of tokens, the keys, the stores of the authorization server). Such a bean is held in a {@link HeldBean}
- * wherever the application could take it in place of its own (R-17 of docs/agent/운영모드-정상화-구현계획.md), so Contexa's code
+ * wherever the application could take it in place of its own, so Contexa's code
  * takes it by its name and unwraps it here, and never asks the container for the type. A bean of the type itself under the
  * name is taken as well: Contexa's main chain offers it so where the application has none, and an application may replace
  * Contexa's on purpose by declaring a bean of that name.

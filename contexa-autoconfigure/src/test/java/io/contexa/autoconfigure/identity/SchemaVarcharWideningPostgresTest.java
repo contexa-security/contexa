@@ -27,7 +27,7 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K35 on a real database: the user name of ctxa_one_time_tokens was 50 characters long before the schema made it 100.
+ * On a real database: the user name of ctxa_one_time_tokens was 50 characters long before the schema made it 100.
  * The start's maintenance widens a shorter column, leaves a longer one as it is and changes nothing the second time.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")

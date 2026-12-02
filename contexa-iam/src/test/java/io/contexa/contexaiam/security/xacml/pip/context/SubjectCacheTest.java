@@ -56,7 +56,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-87: the users' copies the access decisions read, through the real caches: what the readers take from a copy works
+ * The users' copies the access decisions read, through the real caches: what the readers take from a copy works
  * without the password hash, and the copies written by an earlier version can be taken out of the store.
  */
 class SubjectCacheTest {
@@ -69,7 +69,7 @@ class SubjectCacheTest {
     private final UserRepository users = mock(UserRepository.class);
 
     @Test
-    @DisplayName("PR-87: a request read from the cached copy decides as the one read from the database, without the hash")
+    @DisplayName("A request read from the cached copy decides as the one read from the database, without the hash")
     void theContextHandlerWorksOnACopyWithoutTheHash() {
         LocalContexaCacheService cache = localCache();
         DefaultContextHandler handler = new DefaultContextHandler(users, cache);
@@ -91,7 +91,7 @@ class SubjectCacheTest {
     }
 
     @Test
-    @DisplayName("PR-87: the attributes of a user read from the cached copy are the ones read from the database")
+    @DisplayName("The attributes of a user read from the cached copy are the ones read from the database")
     void theAttributePointWorksOnACopyWithoutTheHash() {
         LocalContexaCacheService cache = localCache();
         DatabaseAttributePIP pip = new DatabaseAttributePIP(users, mock(AuditLogRepository.class),
@@ -111,7 +111,7 @@ class SubjectCacheTest {
     }
 
     @Test
-    @DisplayName("PR-87: clearing takes the copies out of the memory cache and leaves what else it holds")
+    @DisplayName("Clearing takes the copies out of the memory cache and leaves what else it holds")
     void clearingTakesTheCopiesOutOfTheMemoryCache() {
         LocalContexaCacheService cache = localCache();
         AtomicInteger loads = new AtomicInteger();
@@ -135,7 +135,7 @@ class SubjectCacheTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
-    @DisplayName("PR-87: clearing takes the copies an earlier version wrote out of Redis, and nothing else")
+    @DisplayName("Clearing takes the copies an earlier version wrote out of Redis, and nothing else")
     void clearingTakesTheOldCopiesOutOfRedis() {
         LettuceConnectionFactory factory = new LettuceConnectionFactory("127.0.0.1",
                 Integer.parseInt(System.getenv(REDIS_PORT)));

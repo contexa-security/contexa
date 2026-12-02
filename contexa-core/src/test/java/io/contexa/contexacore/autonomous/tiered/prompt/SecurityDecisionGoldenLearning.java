@@ -29,7 +29,7 @@ import io.contexa.contexacore.properties.TieredStrategyProperties;
 import java.util.List;
 
 /**
- * The behaviour analysis of a golden case, built the way the decision layers build it (N-GOLD-1): the baseline service
+ * The behaviour analysis of a golden case, built the way the decision layers build it: the baseline service
  * reads the personal and organization baselines the source run held when its decision was sealed (the golden input's
  * learning evidence), and the layers' enrichment fills the analysis from them. The showcase engine the inputs were
  * sealed on runs no seed, threat intelligence, knowledge pack or detection strategy service (contexa.saas.enabled is

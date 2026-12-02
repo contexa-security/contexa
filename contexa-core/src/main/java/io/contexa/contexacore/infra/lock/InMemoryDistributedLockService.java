@@ -25,8 +25,8 @@ import java.util.UUID;
 
 /**
  * In-memory implementation of DistributedLockService for standalone mode.
- * Each lock is a key of an {@link ExpiringKeySpace} (Z-16, N-1) that lasts the lock's timeout, changed at once as the
- * Redis scripts change the lock's key. Z-16 (F4): the sweep releases the locks past their timeout, as Redis expires
+ * Each lock is a key of an {@link ExpiringKeySpace} that lasts the lock's timeout, changed at once as the
+ * Redis scripts change the lock's key. The sweep releases the locks past their timeout, as Redis expires
  * their keys. Sufficient for single-JVM deployments.
  */
 @Slf4j
@@ -78,7 +78,7 @@ public class InMemoryDistributedLockService implements DistributedLockService, E
 
         return locks.atomically(resourceKey, slot -> {
             LockEntry entry = slot.value();
-            // Z-16 (F4): a lock past its timeout is lost to its owner, as its Redis key is gone.
+            // A lock past its timeout is lost to its owner, as its Redis key is gone.
             if (entry == null || !entry.owner().equals(owner)) {
                 return false;
             }

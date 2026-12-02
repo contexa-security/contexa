@@ -42,8 +42,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The source truth check's reading of Contexa's own records (docs/agent OC-4): for a sealed decision, the company
- * records (OC-2) and the delegation (OC-1) it was judged with are read again from their stores, by queries of their
+ * The source truth check's reading of Contexa's own records: for a sealed decision, the company
+ * records and the delegation it was judged with are read again from their stores, by queries of their
  * own and at the request's time, and given as the pieces the prompt's lines must hold:
  * <ul>
  *     <li>whether the person was on call, and whether they were assigned to the target (or its account manager), when

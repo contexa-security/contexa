@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * Where the quality gate reads the measurements (plan 3.4): the seam between the release gate of the core and the
+ * Where the quality gate reads the measurements: the seam between the release gate of the core and the
  * store of the cases and measurements, as {@code PromptVersionCatalog} is for the versions. The store implements it;
  * without it every version reads as one this installation cannot measure, which the gate takes as a warning only.
  *

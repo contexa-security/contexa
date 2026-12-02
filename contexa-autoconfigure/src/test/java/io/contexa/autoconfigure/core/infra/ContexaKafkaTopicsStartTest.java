@@ -34,9 +34,10 @@ import org.springframework.kafka.core.KafkaAdmin;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * PR-73, PR-79: Contexa's topics never stop the application's start. What cannot be checked or made is named at start,
+ * Contexa's topics never stop the application's start. What cannot be checked or made is named at start,
  * whatever the application asked of its own Kafka administration.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -58,6 +59,7 @@ class ContexaKafkaTopicsStartTest {
     }
 
     @Test
+    @DisplayName("A broker that cannot be reached stops no start, even when the application asks to fail fast")
     void aBrokerThatCannotBeReachedStopsNoStartEvenWhenTheApplicationAsksToFailFast(CapturedOutput output) {
         long began = System.nanoTime();
 
@@ -72,6 +74,7 @@ class ContexaKafkaTopicsStartTest {
     }
 
     @Test
+    @DisplayName("The application's Kafka admin is handed no topic of Contexa's")
     void theApplicationsKafkaAdminIsHandedNoTopicOfContexa() {
         runner().run(context -> {
             assertThat(context).hasNotFailed();

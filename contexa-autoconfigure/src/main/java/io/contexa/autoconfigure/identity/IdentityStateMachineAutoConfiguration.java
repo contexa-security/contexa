@@ -177,7 +177,7 @@ public class IdentityStateMachineAutoConfiguration {
         return new MfaStateMachineIntegrator(contexaMfaStateMachineService, contexaMfaSessionRepository, authContextProperties);
     }
 
-    /** Z-16 (F6): a context lapses the persistence TTL after its last write, as in the Redis persist. */
+    /** A context lapses the persistence TTL after its last write, as in the Redis persist. */
     @Bean(name = "contexaInMemoryStateMachinePersist")
     @ConditionalOnMissingBean
     public InMemoryStateMachinePersist inMemoryStateMachinePersist(StateMachineProperties properties) {
@@ -231,7 +231,7 @@ public class IdentityStateMachineAutoConfiguration {
             return stateMachineRepository(contexaStringRedisTemplate);
         }
 
-        /** Z-16 (F6): a context lapses the persistence TTL after its last write, as in the in-memory persist. */
+        /** A context lapses the persistence TTL after its last write, as in the in-memory persist. */
         @Bean(name = "contexaStateMachinePersist")
         @ConditionalOnMissingBean
         public RedisRepositoryStateMachinePersist<MfaState, MfaEvent> stateMachinePersist(

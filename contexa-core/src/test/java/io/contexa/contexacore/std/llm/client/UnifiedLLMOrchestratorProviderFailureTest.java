@@ -63,7 +63,7 @@ class UnifiedLLMOrchestratorProviderFailureTest {
     }
 
     /**
-     * QF-52: an AnthropicApi built without the Boot retry configuration's error handler (RetryUtils' default) words the
+     * An AnthropicApi built without the Boot retry configuration's error handler (RetryUtils' default) words the
      * failure "429 - ..." instead of "HTTP 429 - ...", and the rate limit must be sent again all the same.
      */
     @Test
@@ -78,7 +78,7 @@ class UnifiedLLMOrchestratorProviderFailureTest {
         assertThat(retryable(new NonTransientAiException("429 requests were refused"))).isFalse();
     }
 
-    /** IAM-D62: a server that cannot be reached is not sent the call again; a failure after it was reached still is. */
+    /** A server that cannot be reached is not sent the call again; a failure after it was reached still is. */
     @Test
     void anUnreachableModelServerIsNotSentAgain() {
         assertThat(retryable(new ResourceAccessException("I/O error on POST", new ConnectException("Connection refused"))))

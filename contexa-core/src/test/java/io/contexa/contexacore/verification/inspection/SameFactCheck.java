@@ -36,7 +36,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * One fact the prompt states twice has one value (R1b-8, plan 2 C2). The decision facts line states a dimension of
+ * One fact the prompt states twice has one value. The decision facts line states a dimension of
  * the request the REQUEST and SESSION lines state as well, and says whether it is usual, which the usual lists say as
  * well; the past record state names the candidates the counts line counts. The values those lines drew are the sealed
  * decision facts and past record counts (the decision fact and past record checks compare the drawn lines with them),
@@ -156,7 +156,7 @@ public final class SameFactCheck implements PromptInspectionCheck {
         if (listed == null) {
             return;
         }
-        // A login that holds a usual login and more is usual by the usual login it names (P5 change 17).
+        // A login that holds a usual login and more is usual by the usual login it names.
         String login = deviation.usual() != null ? deviation.usual() : deviation.current();
         boolean holds = deviation.dimension() == DeviationDimension.LOGIN_METHOD
                 ? listed.stream().anyMatch(value -> login.equalsIgnoreCase(

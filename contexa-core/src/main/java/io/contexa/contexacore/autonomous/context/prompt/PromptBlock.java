@@ -69,7 +69,7 @@ public enum PromptBlock {
 
     /**
      * The block's header line with its line break: {@code === TITLE ===}, or {@code === TITLE (q1; q2) ===} with the
-     * qualifiers it was drawn with (R1b-3: the one form the render draws and the prompt inspector reads).
+     * qualifiers it was drawn with (the one form the render draws and the prompt inspector reads).
      */
     public String header(List<String> qualifiers) {
         return header(title, qualifiers);
@@ -82,7 +82,7 @@ public enum PromptBlock {
 
     /**
      * A header line in the form of the blocks' headers with its line break, under any title: the one form a block an
-     * organization added to the user prompt is drawn with as well (plan 3.5).
+     * organization added to the user prompt is drawn with as well.
      */
     public static String headerLine(String drawnTitle, List<String> qualifiers) {
         return HEADER_MARK + " " + drawnTitle + (qualifiers.isEmpty() ? "" : " (" + String.join("; ", qualifiers) + ")")
@@ -96,7 +96,7 @@ public enum PromptBlock {
     }
 
     /**
-     * K67 (plan 3.5): whether a block titled so would read as one of these blocks: its header, in the one form every
+     * Whether a block titled so would read as one of these blocks: its header, in the one form every
      * header is drawn with ({@link #headerLine}, the title's white space made single spaces as a drawing makes it), is
      * the header of one of them, whatever qualifiers follow the title. The checks before a save refuse such a title for
      * a block an organization adds; a version saved before them draws it in quotes.

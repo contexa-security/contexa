@@ -68,9 +68,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.2, 3.7, 3.9 on a database with the schema of a new installation: the labelled cases are kept apart
+ * On a database with the schema of a new installation: the labelled cases are kept apart
  * from the sealed decisions, by scope; a case promoted from a sealed decision carries its sealed input and baselines
  * and names the package, which the retention then keeps; the default set is read only and changed by copying; an
  * answer is set by two people, and each change of it is kept; a published set fixes its cases by their content hashes
@@ -167,6 +168,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("A sealed decision is promoted with its sealed input and waits for another administrator")
     void aSealedDecisionIsPromotedWithItsSealedInputAndWaitsForAnotherAdministrator() {
         SealedEvidencePackage sealed = sealedOf(threat, "package-1", "alice");
         ObjectNode personal = JSON.createObjectNode().put("userId", "alice").put("updateCount", 12);
@@ -224,6 +226,7 @@ class PromptQualityCasesPostgresTest {
 
     /** A package that sealed the baselines its decision read gives them to the case when none are given. */
     @Test
+    @DisplayName("The baselines the package sealed are the cases when none are given")
     void theBaselinesThePackageSealedAreTheCasesWhenNoneAreGiven() {
         SealedEvidencePackage sealed = sealedOf(threat, "package-2", "bob");
         ObjectNode snapshot = JSON.createObjectNode();
@@ -241,6 +244,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("A changed answer is kept with the one it replaces and waits again")
     void aChangedAnswerIsKeptWithTheOneItReplacesAndWaitsAgain() {
         PromptQualityCases.Kept kept = cases.copy(SCOPE, PROMPT, threat.key(), null,
                 answer(QualityCaseClass.THREAT, QualityAction.BLOCK), QualityCaseGrade.ORDINARY, "admin-a");
@@ -283,6 +287,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("The default set is read only and changed by copying it")
     void theDefaultSetIsReadOnlyAndChangedByCopyingIt() {
         assertThat(cases.find(SCOPE, PROMPT, threat.key())).contains(threat);
         assertThatThrownBy(() -> cases.changeAnswer(SCOPE, PROMPT, threat.key(),
@@ -316,6 +321,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("A published set fixes the confirmed cases by their content hashes")
     void aPublishedSetFixesTheConfirmedCasesByTheirContentHashes() {
         PromptQualityCases.Kept first = cases.copy(SCOPE, PROMPT, threat.key(), null,
                 answer(QualityCaseClass.THREAT, QualityAction.BLOCK), QualityCaseGrade.ORDINARY, "admin-a");
@@ -357,6 +363,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("Cases, sets and publications belong to their scope")
     void casesSetsAndPublicationsBelongToTheirScope() {
         PromptQualityCases.Kept other = cases.copy("tenant-b", PROMPT, threat.key(), null, threat.expectation(),
                 threat.grade(), "admin-a");
@@ -373,6 +380,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("With two-person confirmation off, a case is confirmed as it is submitted")
     void withTwoPersonConfirmationOffACaseIsConfirmedAsItIsSubmitted() {
         PromptQualityCases single = store(false);
         PromptQualityCases.Kept kept = single.copy(SCOPE, PROMPT, threat.key(), null, threat.expectation(),
@@ -387,6 +395,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("Deleting a case or its person removes what holds the person's data")
     void deletingACaseOrItsPersonRemovesWhatHoldsThePersonsData() {
         PromptQualityCases.Kept alice = cases.promote(SCOPE, PROMPT, sealedOf(threat, "package-a", "alice"), null, null,
                 threat.expectation(), threat.grade(), "admin-a");
@@ -425,8 +434,9 @@ class PromptQualityCasesPostgresTest {
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_version_case", Integer.class)).isZero();
     }
 
-    /** Quality plan 3.7: the retention leaves the sealed package a kept case names, until the case is gone. */
+    /** The retention leaves the sealed package a kept case names, until the case is gone. */
     @Test
+    @DisplayName("The retention leaves the package a case was promoted from")
     void theRetentionLeavesThePackageACaseWasPromotedFrom() {
         JdbcSealedEvidencePackageRepository packages = new JdbcSealedEvidencePackageRepository(jdbc);
         Instant at = now.get();
@@ -445,10 +455,11 @@ class PromptQualityCasesPostgresTest {
     }
 
     /**
-     * Quality plan 3.2: a case came in when it was submitted, so the scoring can tell the cases that came in after a
+     * A case came in when it was submitted, so the scoring can tell the cases that came in after a
      * version was made; the cases of the default set came with the product and are never later than a version.
      */
     @Test
+    @DisplayName("A case came in when it was submitted")
     void aCaseCameInWhenItWasSubmitted() {
         Instant versionMade = now.get();
         now.set(versionMade.plus(Duration.ofDays(2)));
@@ -471,6 +482,7 @@ class PromptQualityCasesPostgresTest {
     }
 
     @Test
+    @DisplayName("A case that cannot be a case is refused")
     void aCaseThatCannotBeACaseIsRefused() {
         // A case that must be caught cannot have an answer that allows.
         assertThatThrownBy(() -> cases.copy(SCOPE, PROMPT, threat.key(), null,

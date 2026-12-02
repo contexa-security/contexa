@@ -82,7 +82,7 @@ public abstract class AbstractMfaPolicyEvaluator implements MfaPolicyEvaluator {
 
     /**
      * The flow of this name, else the first MFA flow. The flow of Contexa's administrators is that first flow for a
-     * request of the console only (R-13 of docs/agent/운영모드-정상화-구현계획.md): it joins the application's own flows,
+     * request of the console only: it joins the application's own flows,
      * and a policy of the application's users never reads it in place of theirs.
      */
     @Nullable

@@ -59,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * requests as Contexa's screens do (a session resolver, Korean by default), so a French request got Korean, the
  * host's own message bundle was not read, and ?lang= on any host URL switched the language of the session.
  * <p>
- * B-7 (2026-11-13): under HOST_OWNED Contexa still put a resolver of its own under Spring MVC's name
+ * Under HOST_OWNED Contexa used to put a resolver of its own under Spring MVC's name
  * ({@code localeResolver}), so Spring Boot's stood aside; an application that cast the bean to the class Spring Boot
  * gives it, or counted on Spring Boot having made it, broke. Contexa now adds none there, and its screens are given
  * their language one request at a time.

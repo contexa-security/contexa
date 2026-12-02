@@ -28,7 +28,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The delegations held in memory (docs/agent OC-1): the default without the Contexa database, and the reference for
+ * The delegations held in memory: the default without the Contexa database, and the reference for
  * the rules every {@link DelegationRegistry} follows. Delegations are lost on restart.
  */
 public class InMemoryDelegationRegistry implements DelegationRegistry {

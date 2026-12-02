@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 class PromptInspectorTest {
 
@@ -26,14 +27,15 @@ class PromptInspectorTest {
             === REQUEST ===
             Time: Mon 16:15
             """;
-    /** Why a check does not read a package of a bundle this build no longer ships (decision D7). */
-    private static final String NOT_READ_AGAIN = "cannot be inspected again (decision D7)";
+    /** Why a check does not read a package of a bundle this build no longer ships. */
+    private static final String NOT_READ_AGAIN = "so it cannot be inspected again";
 
     /**
-     * Plan 2.1 of the prompt quality redesign: a sealed package's inspection is the evidence audit, whose core check is
+     * A sealed package's inspection is the evidence audit, whose core check is
      * the seal integrity; the renderer's checks and the reason codes run in the build over the golden inputs.
      */
     @Test
+    @DisplayName("The core checks are the checks of the sealed package alone in report order")
     void theCoreChecksAreTheChecksOfTheSealedPackageAloneInReportOrder() {
         assertThat(PromptInspector.coreChecks()).extracting(PromptInspectionCheck::code).containsExactly("SEAL_INTEGRITY");
         assertThat(RendererInspectionChecks.coreChecks()).extracting(PromptInspectionCheck::code).containsExactly(
@@ -45,32 +47,33 @@ class PromptInspectorTest {
 
     /**
      * The version moves when a check finds something else; each raise and its reason is kept in
-     * {@link PromptInspectorVersions} (R1b-7). Before that list: 2 for the bundle trace (R3), 3 for the past records (W3-18),
-     * 4 for the evidence line's baseline state (W3-19), 5 for the fact IDs of every cited block (P3 extra 12), 6 for the
-     * coverage levels as parts of the line (W3-5), 7 for the evidence line without the baseline state (W3-19 Q-79), 8
-     * for the status line compared with the sealed baseline state (R1b-1), 9 for the render's own value functions
-     * (R1b-2: requests of the same time expected in the render's order), 10 for one place of each rule the render and
-     * the checks share (R1b-3: an unknown kind is a word the renderer draws and its reason is compared as the renderer
-     * trims it; P3 extra 39: the differences line without a difference may state the closest past record), 11 for the
-     * usual lines of a user without any learning compared with the sealed NONE state (R1b-4, P3 extra 41), 12 for
-     * one rule of sealed sources that do not read: named once and the lines drawn from them left unchecked (R1b-5).
+     * {@link PromptInspectorVersions}. Before that list: 2 for the bundle trace, 3 for the past records, 4 for the
+     * evidence line's baseline state, 5 for the fact IDs of every cited block, 6 for the coverage levels as parts of the
+     * line, 7 for the evidence line without the baseline state, 8 for the status line compared with the sealed baseline
+     * state, 9 for the render's own value functions (requests of the same time expected in the render's order), 10 for
+     * one place of each rule the render and the checks share (an unknown kind is a word the renderer draws and its
+     * reason is compared as the renderer trims it; the differences line without a difference may state the closest past
+     * record), 11 for the usual lines of a user without any learning compared with the sealed NONE state, 12 for one
+     * rule of sealed sources that do not read: named once and the lines drawn from them left unchecked.
      */
     @Test
+    @DisplayName("The version is the one of the current checks")
     void theVersionIsTheOneOfTheCurrentChecks() {
-        // 23: a v21 package is read with the v21 dictionary, the records notation and the output contract v4 (V-6);
-        // 24: the target scope line (finding 7); 25: the counted fact of the past records as a same-target citation
-        // (finding 12); 26: the argument origin line and the tool output sentence (CQ-1); 27: the learned and the
-        // arguments fields of a past record line (BR-C6); 28: a missing signature and a broken link of the chain;
+        // 23: a v21 package is read with the v21 dictionary, the records notation and the output contract v4;
+        // 24: the target scope line; 25: the counted fact of the past records as a same-target citation;
+        // 26: the argument origin line and the tool output sentence; 27: the learned and the
+        // arguments fields of a past record line; 28: a missing signature and a broken link of the chain;
         // 29: a key the installation never held, and a lowered package with any text as its signature; 30: the
-        // evidence audit only, the source truth compared with what the sealed decision collected (plan 2.1).
+        // evidence audit only, the source truth compared with what the sealed decision collected.
         assertThat(PromptInspector.INSPECTOR_VERSION).isEqualTo("prompt-inspector/30");
     }
 
     /**
-     * R1b-7: the dictionary checks read a package drawn in this build's form only: its bundle has this build's
+     * The dictionary checks read a package drawn in this build's form only: its bundle has this build's
      * dictionary (B2) and the render of this build's bundle (B3). The other elements do not change the form.
      */
     @Test
+    @DisplayName("A bundle is of this form with this dictionary and this render")
     void aBundleIsOfThisFormWithThisDictionaryAndThisRender() {
         PromptBundleManifest current = PromptBundleCatalog.shared()
                 .find("cortex.security-decision", SecurityDecisionPromptBundles.V1.descriptor().promptVersion())
@@ -98,6 +101,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("A v1 prompt without findings passes")
     void aV1PromptWithoutFindingsPasses() {
         PromptInspectionResult result = inspector(check("A", tally -> tally.matched()), check("B", tally -> tally.matched()))
                 .inspect(sealed(V1_PROMPT, PromptInspector.V1_LAYOUT));
@@ -113,6 +117,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("An unverifiable item makes the result incomplete not passing")
     void anUnverifiableItemMakesTheResultIncompleteNotPassing() {
         PromptInspectionResult result = inspector(
                 check("A", tally -> tally.matched()),
@@ -125,6 +130,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("A mismatch fails whatever else is unverifiable")
     void aMismatchFailsWhateverElseIsUnverifiable() {
         PromptInspectionResult result = inspector(
                 check("A", tally -> tally.mismatch(finding("A", PromptInspectionOutcome.MISMATCH))),
@@ -137,11 +143,12 @@ class PromptInspectorTest {
     }
 
     /**
-     * K2 (plan 2.3 B8, B9): a v19 prompt runs only the checks that do not read the dictionary; each dictionary check
-     * records that it could not read the prompt, so the package is incomplete and never taken for a clean one. K3: the
-     * result names no dictionary.
+     * A v19 prompt runs only the checks that do not read the dictionary; each dictionary check records that it could
+     * not read the prompt, so the package is incomplete and never taken for a clean one. The result names no
+     * dictionary.
      */
     @Test
+    @DisplayName("A v19 prompt runs only the checks that do not read the dictionary")
     void aV19PromptRunsOnlyTheChecksThatDoNotReadTheDictionary() {
         PromptInspectionCheck dictionary = check("DICT", tally -> tally.mismatch(finding("DICT", PromptInspectionOutcome.MISMATCH)));
         PromptInspectionCheck seal = new FakeCheck("SEAL", false, tally -> tally.matched());
@@ -158,6 +165,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("A mismatch of a check that runs on every layout fails a v19 prompt")
     void aMismatchOfACheckThatRunsOnEveryLayoutFailsAV19Prompt() {
         PromptInspectionCheck seal = new FakeCheck("SEAL", false,
                 tally -> tally.mismatch(finding("SEAL", PromptInspectionOutcome.MISMATCH)));
@@ -169,12 +177,13 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("A package without a sealed layout is not read as a dictionary prompt")
     void aPackageWithoutASealedLayoutIsNotReadAsADictionaryPrompt() {
         PromptInspectionCheck dictionary = check("DICT", tally -> tally.matched());
 
         PromptInspectionResult result = inspector(dictionary).inspect(sealed(V1_PROMPT, null));
 
-        // K2: the dictionary check says it did not read the prompt, so the package is incomplete, not clean.
+        // The dictionary check says it did not read the prompt, so the package is incomplete, not clean.
         assertThat(result.verdict()).isEqualTo(PromptInspectionVerdict.INCOMPLETE);
         assertThat(result.checks()).extracting(PromptInspectionCheckResult::checkCode).containsExactly("DICT");
         assertThat(result.checks().get(0).matched()).isZero();
@@ -183,6 +192,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("An unreadable execution metadata is an error")
     void anUnreadableExecutionMetadataIsAnError() {
         SealedEvidencePackage evidencePackage = sealed(V1_PROMPT, PromptInspector.V1_LAYOUT);
         evidencePackage.setPromptExecutionMetadataJson("{not json");
@@ -195,6 +205,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("A package without the user prompt the model got is an error")
     void aPackageWithoutTheUserPromptTheModelGotIsAnError() {
         SealedEvidencePackage evidencePackage = sealed(V1_PROMPT, PromptInspector.V1_LAYOUT);
         evidencePackage.setUserPromptText(null);
@@ -206,6 +217,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("A check that throws is an error of that check not of the others")
     void aCheckThatThrowsIsAnErrorOfThatCheckNotOfTheOthers() {
         PromptInspectionCheck broken = check("BROKEN", tally -> {
             throw new IllegalStateException("boom");
@@ -220,6 +232,7 @@ class PromptInspectorTest {
     }
 
     @Test
+    @DisplayName("The subject carries the parsed prompt of the text the model got")
     void theSubjectCarriesTheParsedPromptOfTheTextTheModelGot() {
         PromptInspectionCheck reader = check("READ", tally -> {
             assertThat(tally.subject().prompt().lines()).hasSize(2);
@@ -232,8 +245,9 @@ class PromptInspectorTest {
         assertThat(result.verdict()).isEqualTo(PromptInspectionVerdict.PASS);
     }
 
-    /** R1b-5: a source a check reads that cannot be read now leaves no result, not a lasting error. */
+    /** A source a check reads that cannot be read now leaves no result, not a lasting error. */
     @Test
+    @DisplayName("A source a check reads that is unavailable now leaves no result")
     void aSourceACheckReadsThatIsUnavailableNowLeavesNoResult() {
         PromptInspector inspector = inspector(check("A", PromptInspectionTally::matched), check("B", tally -> {
             throw new PromptInspectionUnavailableException("the release registry is not available", null);
@@ -243,8 +257,9 @@ class PromptInspectorTest {
                 .isInstanceOf(PromptInspectionUnavailableException.class);
     }
 
-    /** R1b-7: a result names the dictionary it was read with by the digest of its content, not a fixed version. */
+    /** A result names the dictionary it was read with by the digest of its content, not a fixed version. */
     @Test
+    @DisplayName("A result names the dictionary it was read with by its digest")
     void aResultNamesTheDictionaryItWasReadWithByItsDigest() {
         PromptInspectionResult result = inspector(check("A", PromptInspectionTally::matched))
                 .inspect(sealed(V1_PROMPT, PromptInspector.V1_LAYOUT));
@@ -255,10 +270,11 @@ class PromptInspectorTest {
     }
 
     /**
-     * R1b-7 (P3 extra 17): a v1.0 package sealed under a bundle this build does not hold in its form is not read against
+     * A v1.0 package sealed under a bundle this build does not hold in its form is not read against
      * this one: the checks that read the dictionary prompt leave it unchecked and say why, the others run.
      */
     @Test
+    @DisplayName("A package sealed under another dictionary is not read against this one")
     void aPackageSealedUnderAnotherDictionaryIsNotReadAgainstThisOne() {
         int[] dictionaryReads = {0};
         PromptInspector inspector = inspector(check("D", tally -> {
@@ -285,11 +301,12 @@ class PromptInspectorTest {
     }
 
     /**
-     * Plan 6-2 (decision D7): a package of a bundle this build no longer ships (v20, v21) is not read again, whichever
+     * A package of a bundle this build no longer ships (v20, v21) is not read again, whichever
      * bundle version it names: the checks that read the dictionary prompt never see it and say why, the others run, and
      * the result still names the dictionary of its layout.
      */
     @Test
+    @DisplayName("A package of a bundle this build no longer ships is not read again")
     void aPackageOfABundleThisBuildNoLongerShipsIsNotReadAgain() {
         int[] dictionaryReads = {0};
         PromptInspector inspector = inspector(check("D", tally -> {

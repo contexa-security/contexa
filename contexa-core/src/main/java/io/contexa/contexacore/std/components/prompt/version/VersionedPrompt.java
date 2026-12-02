@@ -20,7 +20,7 @@ import io.contexa.contexacore.std.components.prompt.PromptGovernanceDescriptor;
 import java.util.List;
 
 /**
- * A prompt other than the security decision that runs from its versions (plan 3.11): its key, the product documents
+ * A prompt other than the security decision that runs from its versions: its key, the product documents
  * the build ships, the registry row its versions get, and its finished prompt drawn with a fixed example input, which
  * the version screen shows in place of a recent decision's.
  */

@@ -649,7 +649,7 @@ class BusinessPolicyServiceImplTest {
 
     // -- Helper methods --
 
-    /** CF-02: a business rule changes the policies of every node, as a policy changed in the policy service does. */
+    /** A business rule changes the policies of every node, as a policy changed in the policy service does. */
     @Test
     @DisplayName("A business rule change is reloaded here and broadcast to the other nodes")
     void businessRuleChangeIsBroadcastToTheOtherNodes() {

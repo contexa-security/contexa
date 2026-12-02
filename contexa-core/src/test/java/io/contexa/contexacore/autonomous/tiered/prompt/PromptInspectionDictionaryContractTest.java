@@ -170,7 +170,7 @@ class PromptInspectionDictionaryContractTest {
         assertThat(finding.factId()).isEqualTo("F9");
     }
 
-    /** P3 extra 12: a line a reason code cites carries its block's ID in every block that has one, not only F. */
+    /** A line a reason code cites carries its block's ID in every block that has one, not only F. */
     @Test
     void aCitedRequestLineWithoutItsIdIsPointedAt() {
         String render = render(text -> text.contains("] Time: "));
@@ -207,7 +207,7 @@ class PromptInspectionDictionaryContractTest {
 
     @Test
     void numberedLinesOutOfSequenceArePointedAt() {
-        // A numbered line may carry its block's ID (P3 extra 12), which stays where it is.
+        // A numbered line may carry its block's ID, which stays where it is.
         Pattern second = Pattern.compile("\n((?:\\[[A-Z]\\d+\\] )?)([A-Za-z]+)2: ");
         String render = render(text -> {
             Matcher matcher = second.matcher(text);
@@ -254,7 +254,7 @@ class PromptInspectionDictionaryContractTest {
     }
 
     /**
-     * R1b-7 (P3 extra 17) on real data: packages the showcase engine drew in the v20 layout under an earlier bundle are
+     * On real data: packages the showcase engine drew in the v20 layout under an earlier bundle are
      * not read against this dictionary; the check says which bundle drew them.
      */
     @Test

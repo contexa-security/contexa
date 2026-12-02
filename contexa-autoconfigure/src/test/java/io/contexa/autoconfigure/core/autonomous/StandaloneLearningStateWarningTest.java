@@ -36,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * QF-32: the default infrastructure mode keeps the learned state in memory; when standalone selects the in-memory
+ * The default infrastructure mode keeps the learned state in memory; when standalone selects the in-memory
  * baseline, observation and hold stores, one warning at startup says that what is learned is lost on restart.
  */
 @ExtendWith(OutputCaptureExtension.class)

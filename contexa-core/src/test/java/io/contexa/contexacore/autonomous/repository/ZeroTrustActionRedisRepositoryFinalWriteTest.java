@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository.FinalActionWrite;
 import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -39,7 +40,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-72: the script of a final write checks and writes in one step, so its answer is the outcome of the write. A
+ * The script of a final write checks and writes in one step, so its answer is the outcome of the write. A
  * later write of the same user that replaced it is not a failed write; a Redis that fails or gives no answer is.
  */
 class ZeroTrustActionRedisRepositoryFinalWriteTest {
@@ -70,6 +71,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A write the script made is applied even when a later write has replaced it already")
     void aWriteTheScriptMadeIsAppliedEvenWhenALaterWriteHasReplacedItAlready() {
         scriptAnswers(1L);
         when(hashes.entries(anyString())).thenReturn(Map.of("action", "ALLOW", "observationId", "observation-later",
@@ -80,6 +82,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A write the script made is not read back")
     void aWriteTheScriptMadeIsNotReadBack() {
         scriptAnswers(1L);
 
@@ -89,6 +92,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A write the script refused is kept out by a stricter action")
     void aWriteTheScriptRefusedIsKeptOutByAStricterAction() {
         scriptAnswers(0L);
 
@@ -98,6 +102,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A Redis that fails during the write is a failed write")
     @SuppressWarnings("unchecked")
     void aRedisThatFailsDuringTheWriteIsAFailedWrite() {
         when(strings.execute(any(RedisScript.class), any(RedisSerializer.class), any(RedisSerializer.class), anyList(),
@@ -108,6 +113,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A script that gave no answer is a failed write")
     void aScriptThatGaveNoAnswerIsAFailedWrite() {
         scriptAnswers(null);
 
@@ -115,6 +121,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A Redis that cannot be reached is a failed write")
     void aRedisThatCannotBeReachedIsAFailedWrite() {
         LettuceConnectionFactory unreachable = new LettuceConnectionFactory("127.0.0.1", 1);
         unreachable.afterPropertiesSet();
@@ -130,6 +137,7 @@ class ZeroTrustActionRedisRepositoryFinalWriteTest {
     }
 
     @Test
+    @DisplayName("A decision without its observation stays a failed write and reaches no script")
     void aDecisionWithoutItsObservationStaysAFailedWriteAndReachesNoScript() {
         assertThat(repository.writeFinalAction(USER, ZeroTrustAction.ALLOW, Map.of("contextBindingHash", "context-a")))
                 .isEqualTo(FinalActionWrite.FAILED);

@@ -73,7 +73,7 @@ public final class ModelServerSignals {
     }
 
     /**
-     * O-2: whether the work ended at a time limit (its own, a layer's or the event's), was cut by the caller that
+     * Whether the work ended at a time limit (its own, a layer's or the event's), was cut by the caller that
      * stopped waiting, or got no turn at a model server. Such an end has a defined outcome (a safe-side decision), so
      * it is a warning; any other failure is an error.
      */

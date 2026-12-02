@@ -55,9 +55,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * M0 of the operating-mode plan (docs/agent/운영모드-정상화-구현계획.md): every way of running Contexa, SANDBOX or FULL with
+ * Every way of running Contexa, SANDBOX or FULL with
  * either ownership of the sign-in, starts and has the whole of Contexa. The modes decide who builds the main chain and the
- * ownership how Contexa gives way to what the host already has (R-1, R-2); neither switches a feature of Contexa off.
+ * ownership how Contexa gives way to what the host already has; neither switches a feature of Contexa off.
  * <p>
  * Each case starts a real application (Spring Boot, Tomcat on a free port, a throwaway PostgreSQL database for Contexa and
  * an in-memory one for the host) and reads the list of Contexa's features from it. Two shapes of host are run: one with a
@@ -70,13 +70,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       tracking): behaviour;</li>
  *   <li>what the running application holds after its conditions were evaluated (a bean, a filter, an answer of a bean):
  *       the configuration only. What these components then do in each combination (a forced sign-out, a lock after failed
- *       sign-ins, a decision, an address rule) is measured on the real-server grid (M7), not here.</li>
+ *       sign-ins, a decision, an address rule) is measured on the real-server grid, not here.</li>
  * </ul>
  * Decisions are off in this test so that no answer depends on a model.
  */
 @Timeout(3600)
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
-@DisplayName("네 운영 조합의 Contexa 기능 동등 계약(실제 기동)")
+@DisplayName("Feature parity contract of the four operating combinations (real start-up)")
 class OperatingProfileFeatureParityPostgresTest {
 
     private static final String SIGN_IN = "behaviour: Contexa's sign-in (password, then the code by mail)";
@@ -105,7 +105,7 @@ class OperatingProfileFeatureParityPostgresTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(OperatingCombination.class)
-    @DisplayName("보안 체인과 사용자가 있는 호스트: 네 조합 모두 기동하고 Contexa 기능 목록이 같다")
+    @DisplayName("A host with a security chain and users: all four combinations start and the Contexa feature list is the same")
     void anApplicationWithItsOwnChainHasTheWholeOfContexa(OperatingCombination combination) throws Exception {
         try (GridRun run = GridRun.start(SandboxWithItsChain.class, FullWithItsChain.class, combination)) {
             Map<String, String> observed = features(run, true, combination);
@@ -117,7 +117,7 @@ class OperatingProfileFeatureParityPostgresTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(OperatingCombination.class)
-    @DisplayName("보안 체인도 사용자도 없는 레거시 호스트: 네 조합 모두 기동하고 Contexa 기능 목록이 같다")
+    @DisplayName("A legacy host with neither a security chain nor users: all four combinations start and the Contexa feature list is the same")
     void aLegacyApplicationWithoutSecurityHasTheWholeOfContexa(OperatingCombination combination) throws Exception {
         try (GridRun run = GridRun.start(SandboxWithoutSecurity.class, FullWithoutSecurity.class, combination)) {
             Map<String, String> observed = features(run, false, combination);
@@ -172,7 +172,7 @@ class OperatingProfileFeatureParityPostgresTest {
         observed.put(FORCED_SIGN_OUT, GridRun.attempt(() -> present(context.getBeanNamesForType(IForceLogoutService.class).length > 0)));
         // Spring Boot's own authorization server configuration makes an AuthorizationServerSettings of its own wherever the
         // library is on the class path, so Contexa's server is told by the store of its authorizations and its clients, by their
-        // names: they are held where they are not offered by type (R-17)
+        // names: they are held where they are not offered by type
         observed.put(AUTHORIZATION_SERVER, GridRun.attempt(() -> present(context.containsBean("contexaAuthorizationService")
                 && context.containsBean("contexaRegisteredClientRepository"))));
         observed.put(METHOD_SECURITY, GridRun.attempt(() -> present(context.containsBean("contexaPreAuthorizeAdvisor"))));
@@ -253,7 +253,7 @@ class OperatingProfileFeatureParityPostgresTest {
         return present ? "present" : "absent";
     }
 
-    /** R-10: Contexa's filters behind the Spring Security chain run in its one filter slot, so they are looked for there. */
+    /** Contexa's filters behind the Spring Security chain run in its one filter slot, so they are looked for there. */
     private static boolean runsInTheFilterSlot(ConfigurableApplicationContext context, Class<?> filterType) {
         if (!context.containsBean(ContexaFilterSlotConfiguration.REGISTRATION_BEAN)) {
             return false;
@@ -266,7 +266,7 @@ class OperatingProfileFeatureParityPostgresTest {
 
     /**
      * An existing Spring Security application: a chain that leaves {@code /h/open/**} open and closes the rest, and users of
-     * its own. With mode FULL its chain is narrowed to its own paths ({@link GridRun#hostChain}, R-14).
+     * its own. With mode FULL its chain is narrowed to its own paths ({@link GridRun#hostChain}).
      */
     abstract static class ApplicationWithItsChain extends GridModels {
 

@@ -56,7 +56,7 @@ public class ZeroTrustRedisKeys {
     }
 
     /**
-     * QF-57: the user's tracked session ids that die at a known time, each scored by that time (epoch milliseconds);
+     * The user's tracked session ids that die at a known time, each scored by that time (epoch milliseconds);
      * the key expires with the last of them.
      */
     public static String userSessionDeadlines(String userId) {
@@ -65,7 +65,7 @@ public class ZeroTrustRedisKeys {
     }
 
     /**
-     * QF-57: the user's tracked session ids nothing bounds the life of, each scored by its last registration (epoch
+     * The user's tracked session ids nothing bounds the life of, each scored by its last registration (epoch
      * milliseconds); at most the per-user limit are kept.
      */
     public static String userUntimedSessions(String userId) {
@@ -98,7 +98,7 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:autonomous:action:last-verified-context:%s", NAMESPACE, ZeroTrustUserKey.of(userId)));
     }
 
-    /** Q-12: the contexts that answered the CHALLENGE still held for the user's other sessions. */
+    /** The contexts that answered the CHALLENGE still held for the user's other sessions. */
     public static String autonomousChallengeHold(String userId) {
         validateUserId(userId);
         return qualified(String.format("%s:autonomous:action:challenge-hold:%s", NAMESPACE, ZeroTrustUserKey.of(userId)));
@@ -115,7 +115,7 @@ public class ZeroTrustRedisKeys {
     }
 
     /**
-     * The BLOCK flag under the name as it was given, where a version before Q-18 stored it. A BLOCK has no TTL, so such a
+     * The BLOCK flag under the name as it was given, where an earlier version stored it. A BLOCK has no TTL, so such a
      * flag is read and removed beside {@link #userBlocked} and never lapses with an upgrade.
      */
     public static String userBlockedAsTyped(String userId) {
@@ -143,7 +143,7 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:block:mfa:failCount:%s", NAMESPACE, ZeroTrustUserKey.of(userId)));
     }
 
-    /** Q-14: the version of what accounts may do, one for all accounts. */
+    /** The version of what accounts may do, one for all accounts. */
     public static String authoritiesVersion() {
         return qualified(String.format("%s:context:authorities:version", NAMESPACE));
     }
@@ -153,7 +153,7 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:context:authentication:mfa:verified:%s", NAMESPACE, userId));
     }
 
-    /** Q-16: the contexts the user passed a step-up in, each with when that ends and when it was passed. */
+    /** The contexts the user passed a step-up in, each with when that ends and when it was passed. */
     public static String authenticationChallengeVerified(String userId) {
         validateUserId(userId);
         return qualified(String.format("%s:context:authentication:challenge:verified:%s", NAMESPACE, userId));
@@ -208,7 +208,7 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:session:decisions:%s", NAMESPACE, sessionId));
     }
 
-    /** The ids a session had before the servlet container replaced its id, newest first (P2 correction 5). */
+    /** The ids a session had before the servlet container replaced its id, newest first. */
     public static String sessionPreviousIds(String sessionId) {
         validateSessionId(sessionId);
         return qualified(String.format("%s:session:previous-ids:%s", NAMESPACE, sessionId));
@@ -274,13 +274,13 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:role-scope:authorization-state:%s", NAMESPACE, scopeKey));
     }
 
-    /** The facts of the user's requests a restriction stopped, kept to be learned after verification (W5-2). */
+    /** The facts of the user's requests a restriction stopped, kept to be learned after verification. */
     public static String verificationLearning(String userId) {
         validateUserId(userId);
         return qualified(String.format("%s:context:user:verification-learning:%s", NAMESPACE, userId));
     }
 
-    /** How the verification of an event's stopped request ended, for its record stored after it (W5-4). */
+    /** How the verification of an event's stopped request ended, for its record stored after it. */
     public static String verificationOutcome(String eventId) {
         if (eventId == null || eventId.trim().isEmpty()) {
             throw new IllegalArgumentException("Event ID cannot be null or empty");
@@ -288,19 +288,19 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:context:event:verification-outcome:%s", NAMESPACE, eventId));
     }
 
-    /** When the user's account was deleted, while its late writes are told apart from a later account's (Q-15). */
+    /** When the user's account was deleted, while its late writes are told apart from a later account's. */
     public static String accountDeletion(String userId) {
         validateUserId(userId);
         return qualified(String.format("%s:context:user:account-deletion:%s", NAMESPACE, userId));
     }
 
-    /** The user's allowed requests whose first-seen values wait for promotion (W5-1). */
+    /** The user's allowed requests whose first-seen values wait for promotion. */
     public static String promotionLearning(String userId) {
         validateUserId(userId);
         return qualified(String.format("%s:context:user:promotion-learning:%s", NAMESPACE, userId));
     }
 
-    /** The requests a filter stopped under the user's challenge, by method and URI, until the step-up (N-LRN-3). */
+    /** The requests a filter stopped under the user's challenge, by method and URI, until the step-up. */
     public static String stoppedRequests(String userId) {
         validateUserId(userId);
         return qualified(String.format("%s:context:user:stopped-requests:%s", NAMESPACE, userId));

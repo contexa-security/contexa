@@ -40,6 +40,7 @@ import javax.sql.DataSource;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Contexa's dependencies bring Spring Boot's database auto-configuration to every class path. Switched on or not, Contexa must not take
@@ -67,6 +68,7 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
     }
 
     @Test
+    @DisplayName("An application that says it has a JPA configuration keeps Spring Boot's database auto-configuration")
     void anApplicationThatSaysItHasAJpaConfigurationKeepsSpringBootsDatabaseAutoConfiguration() {
         boolean[] kept = decide(new MockEnvironment().withProperty("spring.jpa.hibernate.ddl-auto", "validate"));
 
@@ -74,18 +76,21 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
     }
 
     @Test
+    @DisplayName("An application that says it has Flyway or Liquibase keeps them too")
     void anApplicationThatSaysItHasFlywayOrLiquibaseKeepsThemToo() {
         assertThat(decide(new MockEnvironment().withProperty("spring.flyway.enabled", "true"))).containsExactly(true, true);
         assertThat(decide(new MockEnvironment().withProperty("spring.liquibase.change-log", "classpath:db/changelog.xml"))).containsExactly(true, true);
     }
 
     @Test
+    @DisplayName("An application that says nothing about a database and has no embedded one loses them, so it does not fail on Contexa's dependencies")
     void anApplicationThatSaysNothingAboutADatabaseAndHasNoEmbeddedOneStillLosesThemSoThatItDoesNotFailOnContexasDependencies() {
         // JPA keeps out by its own condition without a DataSource bean, and an application that builds one in code keeps JPA.
         assertThat(decide(new MockEnvironment())).containsExactly(false, true);
     }
 
     @Test
+    @DisplayName("An application with a JNDI name keeps them")
     void anApplicationWithAJndiNameKeepsThem() {
         assertThat(decide(new MockEnvironment().withProperty("spring.datasource.jndi-name", "java:comp/env/jdbc/app"))).containsExactly(true, true);
     }
@@ -129,13 +134,15 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
         return beanFactory;
     }
 
-    /** PR-180: switched on, such an application did not start: Spring Boot asked for a url, Spring AI's pgvector store for a JdbcTemplate. */
+    /** Switched on, such an application used not to start: Spring Boot asked for a url, Spring AI's pgvector store for a JdbcTemplate. */
     @Test
+    @DisplayName("A switched-on application that says nothing about a database loses what fails without one")
     void aSwitchedOnApplicationThatSaysNothingAboutADatabaseLosesWhatFailsWithoutOne() {
         assertThat(decideDatabaseSupport(switchedOn(new MockEnvironment()))).containsExactly(false, false, false, true);
     }
 
     @Test
+    @DisplayName("A switched-on application without a database loses them in distributed mode as well")
     void aSwitchedOnApplicationWithoutADatabaseLosesThemInDistributedModeAsWell() {
         MockEnvironment environment = switchedOn(new MockEnvironment().withProperty("contexa.infrastructure.mode", "distributed"));
 
@@ -143,6 +150,7 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
     }
 
     @Test
+    @DisplayName("A switched-on application that says it has a database keeps all of it")
     void aSwitchedOnApplicationThatSaysItHasADatabaseKeepsAllOfIt() {
         assertThat(decideDatabaseSupport(switchedOn(new MockEnvironment().withProperty("spring.datasource.url", "jdbc:postgresql://db/app"))))
                 .containsOnly(true);
@@ -154,6 +162,7 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
 
     /** Contexa's database serves the application as well: Spring Boot's support works on that one data source. */
     @Test
+    @DisplayName("A switched-on application whose database is Contexa's keeps all of it")
     void aSwitchedOnApplicationWhoseDatabaseIsContexasKeepsAllOfIt() {
         MockEnvironment environment = switchedOn(new MockEnvironment()
                 .withProperty("contexa.datasource.url", "jdbc:postgresql://db/contexa")
@@ -164,6 +173,7 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
 
     /** Nothing gives Spring AI's pgvector store its JdbcTemplate in an application without a database, switched on or not. */
     @Test
+    @DisplayName("An application not switched on loses the pgvector store without a database and keeps it with one")
     void anApplicationThatIsNotSwitchedOnLosesThePgvectorStoreWithoutADatabaseAndKeepsItWithOne() {
         assertThat(decideDatabaseSupport(new MockEnvironment())).containsExactly(false, false, false, true);
         assertThat(decideDatabaseSupport(new MockEnvironment().withProperty("spring.datasource.url", "jdbc:postgresql://db/app")))
@@ -171,29 +181,34 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
     }
 
     @Test
+    @DisplayName("An application that names its database in an environment variable keeps all of it")
     void anApplicationThatNamesItsDatabaseInAnEnvironmentVariableKeepsAllOfIt() {
         assertThat(decideDatabaseSupport(withDatabaseInAnEnvironmentVariable(new MockEnvironment()))).containsOnly(true);
         assertThat(decideDatabaseSupport(switchedOn(withDatabaseInAnEnvironmentVariable(new MockEnvironment())))).containsOnly(true);
     }
 
     @Test
+    @DisplayName("An application that builds its DataSource in code keeps all of it")
     void anApplicationThatBuildsItsDataSourceInCodeKeepsAllOfIt() {
         assertThat(decideDatabaseSupport(new MockEnvironment(), applicationWith(DataSourceInCode.class))).containsOnly(true);
         assertThat(decideDatabaseSupport(switchedOn(new MockEnvironment()), applicationWith(DataSourceInCode.class))).containsOnly(true);
     }
 
     @Test
+    @DisplayName("A DataSource declared by the pool type it returns counts as well")
     void aDataSourceDeclaredByThePoolItReturnsCountsAsWell() {
         assertThat(decideDatabaseSupport(switchedOn(new MockEnvironment()), applicationWith(PoolInCode.class))).containsOnly(true);
     }
 
     /** An application that declares one handles a database itself: what Spring Boot does around it is the application's, whatever the condition. */
     @Test
+    @DisplayName("A DataSource declared under a condition is the application's word as well")
     void aDataSourceDeclaredUnderAConditionIsTheApplicationsWordAsWell() {
         assertThat(decideDatabaseSupport(switchedOn(new MockEnvironment()), applicationWith(DataSourceUnderACondition.class))).containsOnly(true);
     }
 
     @Test
+    @DisplayName("An application whose configurations build no DataSource still loses them")
     void anApplicationWhoseConfigurationsBuildNoDataSourceStillLosesThem() {
         assertThat(decideDatabaseSupport(switchedOn(new MockEnvironment()), applicationWith(NoDatabaseInCode.class)))
                 .containsExactly(false, false, false, true);
@@ -204,6 +219,7 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
      * beans they declare. This asks the filter at that very point.
      */
     @Test
+    @DisplayName("The DataSource of a scanned configuration is already in sight when Spring asks the filter")
     void theDataSourceOfAScannedConfigurationIsAlreadyInSightWhenSpringAsksTheFilter() {
         AskedAtImportTime.kept = null;
 
@@ -288,12 +304,14 @@ class StandaloneAutoConfigurationFilterDatabaseTest {
 
     /** The starter carries OAuth2 libraries for Contexa: with only those, Boot's configurations fail in an application without Security. */
     @Test
+    @DisplayName("An application that did not declare Spring Security gets none of Boot's security configuration")
     void anApplicationThatDidNotDeclareSpringSecurityGetsNoneOfBootsSecurityConfiguration() {
         assertThat(decideSecurity(false)).containsExactly(false, false);
     }
 
     /** It is the application's: removed here, its protection would be gone. */
     @Test
+    @DisplayName("An application that declared Spring Security keeps Boot's security configuration")
     void anApplicationThatDeclaredSpringSecurityKeepsBootsSecurityConfiguration() {
         assertThat(decideSecurity(true)).containsExactly(true, true);
     }

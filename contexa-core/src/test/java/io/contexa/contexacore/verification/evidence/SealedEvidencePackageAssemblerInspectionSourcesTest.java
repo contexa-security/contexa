@@ -29,6 +29,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * The sealed package keeps what the prompt inspector compares a prompt with: the fact ids, the event time zone and the
@@ -45,6 +46,7 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
             JSON, new CanonicalSecurityContextSerializer(JSON), new SealedEvidencePackageIntegrity(), traceStore);
 
     @Test
+    @DisplayName("The sealed execution metadata keeps the render facts the prompt inspector reads")
     void theSealedExecutionMetadataKeepsTheRenderFactsThePromptInspectorReads() throws Exception {
         Map<String, Object> ragState = new LinkedHashMap<>();
         ragState.put("retrievalState", "RETRIEVED");
@@ -64,18 +66,19 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
         SealedEvidencePackage sealed = seal("req-1", promptMetadata, List.of());
 
         Map<String, Object> metadata = JSON.readValue(sealed.getPromptExecutionMetadataJson(), MAP);
-        // R1b-10: no check reads the fact ids, so the package does not keep them.
+        // No check reads the fact ids, so the package does not keep them.
         assertThat(metadata).doesNotContainKey("promptFactIds");
         assertThat(metadata.get("eventTimeZone")).isEqualTo("Asia/Seoul");
         assertThat(metadata.get("promptRagState")).isEqualTo(ragState);
         assertThat(metadata.get("omittedSections")).isEqualTo(List.of("DECISION_FACTS.Travel"));
         assertThat(metadata.get("promptPastRecordCounts")).isEqualTo(counts);
         assertThat(metadata.get("promptBaselineStatus")).isEqualTo("PROVISIONAL");
-        // W6-12: the seal names the past records the model was given.
+        // The seal names the past records the model was given.
         assertThat(metadata.get("promptPastRecordIds")).isEqualTo(List.of("rec-1", "rec-2"));
     }
 
     @Test
+    @DisplayName("The sealed past records keep every field a past record line draws")
     void theSealedPastRecordsKeepEveryFieldAPastRecordLineDraws() throws Exception {
         Map<String, Object> recordMetadata = new HashMap<>();
         recordMetadata.put("id", "doc-1");
@@ -108,11 +111,12 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
     }
 
     /**
-     * R1b-3 (P3 extra 38): a sealed past record reads back into the record the render read, so that the prompt
+     * A sealed past record reads back into the record the render read, so that the prompt
      * inspector draws the line the render drew. The record holds, for some fields, only keys the render does not read
      * (an allowed flag, a sensitivity, a resource path without its template), so no fallback or derived value may join it.
      */
     @Test
+    @DisplayName("A sealed past record reads back into the record the render read")
     void aSealedPastRecordReadsBackIntoTheRecordTheRenderRead() {
         Map<String, Object> recordMetadata = new HashMap<>();
         recordMetadata.put("id", "doc-3");
@@ -134,12 +138,13 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
     }
 
     /**
-     * N-SEAL-1: the closest past record of the baseline comparison is read on the record's hour, login method and
+     * The closest past record of the baseline comparison is read on the record's hour, login method and
      * browser, and the comparison with the usual days on its day of week (learning evidence). A sealed past record
      * keeps the hour and the day of week it was written with, so that the evidence of the record read back is the
      * evidence of the record the render read.
      */
     @Test
+    @DisplayName("A sealed past record keeps the clock the baseline comparison reads")
     void aSealedPastRecordKeepsTheClockTheBaselineComparisonReads() {
         Map<String, Object> recordMetadata = new HashMap<>();
         recordMetadata.put("id", "doc-4");
@@ -167,10 +172,11 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
     }
 
     /**
-     * W6-12 (P6-CHANGE-9): the seal reads whether the past records reached the prompt from the IDs the render drew
+     * The seal reads whether the past records reached the prompt from the IDs the render drew
      * against the records the lookup returned, not from how many it returned, and keeps how they were chosen.
      */
     @Test
+    @DisplayName("The projection is read from the drawn IDs and the way the records were chosen is sealed")
     void theProjectionIsReadFromTheDrawnIdsAndTheWayTheRecordsWereChosenIsSealed() throws Exception {
         Document drawn = Document.builder().id("doc-1").text("EXPORT /api/projects/PLM-OPS/exports")
                 .metadata(Map.of("timestamp", "2026-10-08T03:17:00Z")).build();
@@ -207,6 +213,7 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
      * marked, so a replay of the variant draws them again.
      */
     @Test
+    @DisplayName("The similar cases are sealed apart and read back marked")
     void theSimilarCasesAreSealedApartAndReadBackMarked() throws Exception {
         Document record = Document.builder().id("doc-exact").text("EXPORT /api/projects/PLM-OPS/exports")
                 .metadata(new HashMap<>(Map.of("id", "doc-exact", "actionFamily", "EXPORT",
@@ -239,10 +246,11 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
     }
 
     /**
-     * Plan 3.8 (9): the sealed package keeps the version the prompt was drawn with and its content hash beside the
+     * The sealed package keeps the version the prompt was drawn with and its content hash beside the
      * prompt; a prompt that did not state them is sealed with the version fixed on the event when the decision started.
      */
     @Test
+    @DisplayName("The sealed package names the version the decision ran and its content hash")
     void theSealedPackageNamesTheVersionTheDecisionRanAndItsContentHash() throws Exception {
         String hash = "a".repeat(64);
         SealedEvidencePackage drawn = seal("req-version", Map.of(PromptExecutionMetadata.PROMPT_VERSION_NAME, "v2.0",
@@ -260,10 +268,11 @@ class SealedEvidencePackageAssemblerInspectionSourcesTest {
     }
 
     /**
-     * K43: the capture window reads the version the assembled package names, not the bundle every version shares, so
+     * The capture window reads the version the assembled package names, not the bundle every version shares, so
      * the label moving from one version to another opens the window again.
      */
     @Test
+    @DisplayName("The capture window opens again when the assembled packages name another version")
     void theCaptureWindowOpensAgainWhenTheAssembledPackagesNameAnotherVersion() {
         VersionChangeCaptureSampling sampling = new VersionChangeCaptureSampling(1, 1, JSON);
         String outside = "req-outside";

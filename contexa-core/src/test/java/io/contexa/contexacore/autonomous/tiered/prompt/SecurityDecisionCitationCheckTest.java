@@ -29,7 +29,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.3, 3.6: the citation check counts what the response check found of the reason codes, in the terms of
+ * The citation check counts what the response check found of the reason codes, in the terms of
  * the citation accuracy: the cited facts, those of them the prompt drew, and those of these the check named.
  */
 class SecurityDecisionCitationCheckTest {

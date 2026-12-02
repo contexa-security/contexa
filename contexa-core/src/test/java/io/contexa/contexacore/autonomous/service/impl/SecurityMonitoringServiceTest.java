@@ -58,7 +58,7 @@ class SecurityMonitoringServiceTest {
     }
 
     @Test
-    @DisplayName("processor 등록 전 들어온 이벤트도 queue에 유지됐다가 이후 batch로 처리되어야 한다")
+    @DisplayName("An event that arrives before the processor is registered stays in the queue and is processed in a later batch")
     void shouldQueueEventsUntilProcessorBecomesAvailable() throws Exception {
         SecurityPlaneProperties properties = new SecurityPlaneProperties();
         properties.getMonitor().setQueueSize(32);
@@ -96,7 +96,7 @@ class SecurityMonitoringServiceTest {
     }
 
     @Test
-    @DisplayName("defer 된 이벤트는 신규 이벤트보다 앞에서 다시 처리되어야 한다")
+    @DisplayName("A deferred event is processed again ahead of new events")
     void shouldDispatchDeferredEventBeforeNewlyQueuedEvent() throws Exception {
         SecurityPlaneProperties properties = new SecurityPlaneProperties();
         properties.getMonitor().setQueueSize(32);
@@ -127,7 +127,7 @@ class SecurityMonitoringServiceTest {
     }
 
     @Test
-    @DisplayName("shutdown 이후에도 queue에 남아 있던 이벤트는 drain 되어야 한다")
+    @DisplayName("Events still in the queue are drained even after shutdown")
     void shouldDrainQueuedEventsAfterShutdownSignal() throws Exception {
         SecurityPlaneProperties properties = new SecurityPlaneProperties();
         properties.getMonitor().setQueueSize(32);
@@ -157,7 +157,7 @@ class SecurityMonitoringServiceTest {
     }
 
     @Test
-    @DisplayName("queue가 가득 찬 상태에서는 추가 이벤트 유입이 block 되고 slot이 열리면 다시 진행되어야 한다")
+    @DisplayName("While the queue is full a further event blocks, and it goes on once a slot opens")
     void shouldBlockAdditionalEnqueueWhenQueueIsFull() throws Exception {
         SecurityPlaneProperties properties = new SecurityPlaneProperties();
         properties.getMonitor().setQueueSize(1);
@@ -230,7 +230,7 @@ class SecurityMonitoringServiceTest {
                 .containsEntry("batchDispatchFailureCount", 2)
                 .containsEntry("batchRequeueExhausted", true)
                 .containsEntry("batchRequeueExhaustedReason", "max_batch_requeue_attempts_exceeded");
-        // Console design 7.5: the protected call the dropped event was for is a skip.
+        // The protected call the dropped event was for is a skip.
         assertThat(coverage.pendingSkipped(ZeroTrustCoverageCounter.BATCH_REQUEUE_EXHAUSTED)).isEqualTo(1);
     }
 

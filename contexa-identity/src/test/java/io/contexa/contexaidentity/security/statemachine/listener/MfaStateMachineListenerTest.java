@@ -110,7 +110,7 @@ class MfaStateMachineListenerTest {
 
         listener.stateMachineError(stateMachine, ex);
 
-        // 로깅이 성공적으로 이루어지고 예외를 던지지 않는지 검증
+        // Logging succeeds and throws no exception
         assertThat(true).isTrue();
     }
 

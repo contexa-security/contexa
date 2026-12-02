@@ -30,6 +30,7 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -47,9 +48,9 @@ import java.util.concurrent.ExecutionException;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-26 (PR-79) on a real broker with topic auto-creation off (CONTEXA_TEST_KAFKA_PORT, a broker of this test alone): how
- * a producer tells a topic it cannot find is the broker's to say, so what a test double says of it proves nothing. An
- * event must reach this node's analysis once, however the failure is told.
+ * Publishing to a topic that does not exist, on a real broker with topic auto-creation off (CONTEXA_TEST_KAFKA_PORT, a
+ * broker of this test alone): how a producer tells a topic it cannot find is the broker's to say, so what a test double
+ * says of it proves nothing. An event must reach this node's analysis once, however the failure is told.
  */
 @Timeout(value = 60, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @EnabledIfEnvironmentVariable(named = KafkaSecurityEventPublisherBrokerTest.PORT, matches = "[0-9]+")
@@ -121,6 +122,7 @@ class KafkaSecurityEventPublisherBrokerTest {
     }
 
     @Test
+    @DisplayName("An event whose topic is missing is analysed here once")
     void anEventWhoseTopicIsMissingIsAnalysedHereOnce() throws Exception {
         theTopicIsGone();
 
@@ -134,6 +136,7 @@ class KafkaSecurityEventPublisherBrokerTest {
     }
 
     @Test
+    @DisplayName("An event Kafka takes is not analysed here")
     void anEventKafkaTakesIsNotAnalysedHere() throws Exception {
         theTopicIsThere();
 

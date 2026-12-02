@@ -28,7 +28,7 @@ public final class CanonicalExecutionEventMetadataSupport {
 
     public static Map<String, Object> enrich(Map<String, Object> payload) {
         Map<String, Object> metadata = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
-        // A1-3: who the request acts as is decided once (SubjectClassifier), the same way the canonical context and the
+        // Who the request acts as is decided once (SubjectClassifier), the same way the canonical context and the
         // bridge decide it. A declared subject type or mode is one of the facts, so it stays unless agent facts or a
         // stated delegation contradict it; the recorded values then follow the decision.
         SubjectClassifier.Result subjectKind = SubjectClassifier.classify(SubjectClassifier.Facts.builder()

@@ -29,7 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-99: the records a store of any kind can hand a password step that the built-in stores do not write together, and a
+ * The records a store of any kind can hand a password step that the built-in stores do not write together, and a
  * store that fails. Neither may read as a waiver of the second step.
  */
 class StoredDecisionUnreadableAtSignInTest {

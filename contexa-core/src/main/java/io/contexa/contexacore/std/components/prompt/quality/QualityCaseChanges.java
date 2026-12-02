@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.components.prompt.quality;
 import java.util.List;
 
 /**
- * The cases two versions answer differently (plan 3.4), among the cases both measurements scored. A case counts as
+ * The cases two versions answer differently, among the cases both measurements scored. A case counts as
  * missed, or stopped, by a version when that happened in at least one of its runs.
  *
  * @param newlyMissed   cases that must be stopped: the version in use never allowed, the candidate did

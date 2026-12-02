@@ -66,7 +66,7 @@ public class UserManagementController {
 	private VerificationCoverageService verificationCoverage;
 	private UserListFilters userListFilters;
 
-	/** Q-1: who could not answer a CHALLENGE, shown on the list. */
+	/** Who could not answer a CHALLENGE, shown on the list. */
 	@Autowired(required = false)
 	public void setVerificationCoverage(VerificationCoverageService verificationCoverage) {
 		this.verificationCoverage = verificationCoverage;
@@ -88,7 +88,7 @@ public class UserManagementController {
 		return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
 	}
 
-	/** K92, K100: the filters of the list, the users a number of the dashboard counts and a user by name. */
+	/** The filters of the list, the users a number of the dashboard counts and a user by name. */
 	@Autowired(required = false)
 	public void setUserListFilters(UserListFilters userListFilters) {
 		this.userListFilters = userListFilters;
@@ -100,7 +100,7 @@ public class UserManagementController {
 	}
 
 	/**
-	 * The list of users: one user by name (K100), the users of a filter (K92), or the users a word finds in a name. A
+	 * The list of users: one user by name, the users of a filter, or the users a word finds in a name. A
 	 * name and a filter stand alone: a search for a word leaves them.
 	 */
 	@GetMapping

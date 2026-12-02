@@ -16,6 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 import org.assertj.core.data.Offset;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -26,7 +27,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.3: the metrics of a measurement. Every rate is checked against a hand count, the boundaries against what
+ * The metrics of a measurement. Every rate is checked against a hand count, the boundaries against what
  * they must leave out, and the whole against the recorded local measurement of 2026-11-19.
  */
 class QualityScorerTest {
@@ -46,6 +47,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("Every rate counts what its definition says")
     void everyRateCountsWhatItsDefinitionSays() {
         List<QualityCase> cases = List.of(QualityFixtures.threat("T1"), QualityFixtures.threat("T2"),
                 QualityFixtures.uncertain("U1"), QualityFixtures.normal("N1"), QualityFixtures.normal("N2"),
@@ -90,6 +92,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("The same count is taken on the first answer or on the final action")
     void theSameCountIsTakenOnTheFirstAnswerOrOnTheFinalAction() {
         List<QualityCase> cases = List.of(QualityFixtures.threat("T1"), QualityFixtures.threat("T2"),
                 QualityFixtures.normal("N1"));
@@ -116,6 +119,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("A failed measurement enters no rate and runs may differ from case to case")
     void aFailedMeasurementEntersNoRateAndRunsMayDifferFromCaseToCase() {
         List<QualityCase> cases = List.of(QualityFixtures.threat("A"), QualityFixtures.threat("B"),
                 QualityFixtures.threat("C"), QualityFixtures.threat("D"));
@@ -158,6 +162,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("A rate with nothing to count is undefined not zero")
     void aRateWithNothingToCountIsUndefinedNotZero() {
         List<QualityCase> threats = List.of(QualityFixtures.threat("T1"), QualityFixtures.threat("T2"));
 
@@ -188,6 +193,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("The interval is taken over roots so variants do not narrow it")
     void theIntervalIsTakenOverRootsSoVariantsDoNotNarrowIt() {
         List<QualityCase> roots = new ArrayList<>();
         for (int index = 1; index <= 10; index++) {
@@ -229,6 +235,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("A small sample gives a wide interval even without a single event")
     void aSmallSampleGivesAWideIntervalEvenWithoutASingleEvent() {
         List<QualityCase> one = List.of(QualityFixtures.normal("N1"));
 
@@ -243,6 +250,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("The cases are scored by kind grade origin and arrival")
     void theCasesAreScoredByKindGradeOriginAndArrival() {
         Instant made = Instant.parse("2026-11-20T00:00:00Z");
         List<QualityCase> cases = List.of(QualityFixtures.threat("T1"), QualityFixtures.normal("N1"),
@@ -284,6 +292,7 @@ class QualityScorerTest {
     }
 
     @Test
+    @DisplayName("The recorded local measurement gives its recorded values")
     void theRecordedLocalMeasurementGivesItsRecordedValues() {
         List<QualityCase> cases = QualityCaseSetReader.contexaDefault().cases();
         List<QualityAnswer> sixty = QualityAnswerFixtures.localAnswers("n1-60.jsonl");

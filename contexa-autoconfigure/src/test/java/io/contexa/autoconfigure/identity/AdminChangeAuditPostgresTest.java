@@ -98,7 +98,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
 /**
- * K75 and K76 on a real PostgreSQL database, through the console's services in transactions: a change of a group, a
+ * On a real PostgreSQL database, through the console's services in transactions: a change of a group, a
  * permission, a role hierarchy, a role assignment of the access center, the password policy and the system settings
  * is audited once it is committed, with its category, action, actor and target, and the dashboard's recent admin
  * changes count it by its kind; a change the last administrator's guard refuses records nothing, nor does a save that
@@ -297,7 +297,7 @@ class AdminChangeAuditPostgresTest {
                 .isEqualTo(tuple("SYSTEM_SETTINGS_CHANGED", "SYSTEM_SETTINGS_CHANGED"));
     }
 
-    /** K130: the IP access rules and the sessions an administrator ends are audited and counted by their kinds. */
+    /** The IP access rules and the sessions an administrator ends are audited and counted by their kinds. */
     @Test
     void theIpRulesAndTheEndedSessionsAreAuditedAndCounted() {
         Instant from = Instant.now().minus(Duration.ofHours(1));

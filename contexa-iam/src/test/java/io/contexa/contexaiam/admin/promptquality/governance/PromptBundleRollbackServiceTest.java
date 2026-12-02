@@ -36,14 +36,15 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * W6-10 (P6-CHANGE-7), plan 3.9: a rollback switches the scope's version used for decisions at once to a version of the
- * database (v2.0) that exists, is not hidden and is registered; it is recorded with its conditions, an emergency stop
- * waits for a second operator, and a refused rollback changes nothing. Each of the 15 refusals is read as plan 3.9 says:
+ * A rollback switches the scope's version used for decisions at once to a version of the database (v2.0) that
+ * exists, is not hidden and is registered; it is recorded with its conditions, an emergency stop
+ * waits for a second operator, and a refused rollback changes nothing. Each of the 15 refusals is read as the rollback rules say:
  * the three target refusals are one ({@code TARGET_MISSING_OR_HIDDEN}), the vocabulary is the target's reason codes,
  * and the policy set is asked for by the version's name. The prompts that still have manifests keep the rules of a
- * bundle (plan 6-7).
+ * bundle.
  */
 class PromptBundleRollbackServiceTest {
 
@@ -92,7 +93,7 @@ class PromptBundleRollbackServiceTest {
     }
 
     /**
-     * v1.0 is the product version, v2.0 an organization's version on it; both are registered and not used. Plan 3.4:
+     * v1.0 is the product version, v2.0 an organization's version on it; both are registered and not used.
      * the scope used v1.0, v2.0 and v3.0 for decisions before, as the release gate recorded, so each may be gone back to.
      */
     @BeforeEach
@@ -115,6 +116,7 @@ class PromptBundleRollbackServiceTest {
     // ----- the versions of the database -----
 
     @Test
+    @DisplayName("A rollback to a shown version makes it the one used and the version it replaces available")
     void aRollbackToAShownVersionMakesItTheOneUsedAndTheVersionItReplacesAvailable() {
         status(PROMPT, "v2.0", "ACTIVE");
 
@@ -131,6 +133,7 @@ class PromptBundleRollbackServiceTest {
     }
 
     @Test
+    @DisplayName("Another version still used for decisions is left available and named")
     void anotherVersionStillUsedForDecisionsIsLeftAvailableAndNamed() {
         status(PROMPT, "v2.0", "CANARY");
         status(PROMPT, "v1.0", "ACTIVE");
@@ -149,6 +152,7 @@ class PromptBundleRollbackServiceTest {
 
     /** TARGET_NOT_IN_BUILD, TARGET_NOT_DECLARED and TARGET_NOT_REGISTERED are one refusal: the target is hidden. */
     @Test
+    @DisplayName("A hidden target is refused as missing or hidden and nothing changes")
     void aHiddenTargetIsRefusedAsMissingOrHiddenAndNothingChanges() {
         status(PROMPT, "v2.0", "ACTIVE");
         versions.hide(null, PROMPT, 1, "admin");
@@ -165,6 +169,7 @@ class PromptBundleRollbackServiceTest {
 
     /** A version the table does not have is refused once, not three times. */
     @Test
+    @DisplayName("A missing target is refused with one code")
     void aMissingTargetIsRefusedWithOneCode() {
         status(PROMPT, "v2.0", "ACTIVE");
 
@@ -176,6 +181,7 @@ class PromptBundleRollbackServiceTest {
     }
 
     @Test
+    @DisplayName("A target without its registry row is refused as missing or hidden")
     void aTargetWithoutItsRegistryRowIsRefusedAsMissingOrHidden() {
         status(PROMPT, "v2.0", "ACTIVE");
         jdbc.update("delete from ctxa_prompt_governance_registry where prompt_version = 'v1.0'");
@@ -189,6 +195,7 @@ class PromptBundleRollbackServiceTest {
 
     /** VOCABULARY_INCOMPATIBLE: the reason codes of the target version are not the engine's. */
     @Test
+    @DisplayName("A version whose reason codes are not the engine's is refused as vocabulary-incompatible")
     void aVersionWhoseReasonCodesAreNotTheEnginesIsRefusedAsVocabularyIncompatible() {
         List<ProductPromptRelease> shipped = SecurityDecisionPromptDocument.productReleases();
         ProductPromptRelease current = shipped.get(shipped.size() - 1);
@@ -209,6 +216,7 @@ class PromptBundleRollbackServiceTest {
 
     /** POLICY_SET_MISSING: a host with policy sets is asked for the target by the version's name, as before by the bundle's. */
     @Test
+    @DisplayName("A missing policy set is refused and the host is asked for the version")
     void aMissingPolicySetIsRefusedAndTheHostIsAskedForTheVersion() {
         status(PROMPT, "v2.0", "ACTIVE");
         List<String> asked = new ArrayList<>();
@@ -231,10 +239,11 @@ class PromptBundleRollbackServiceTest {
     }
 
     /**
-     * Plan 3.4: a rollback, the emergency one included, goes back only to a version the scope used for decisions; a
+     * A rollback, the emergency one included, goes back only to a version the scope used for decisions; a
      * version that exists and is shown but never decided is refused, and nothing changes.
      */
     @Test
+    @DisplayName("A target the scope never used for decisions is refused and nothing changes")
     void aTargetTheScopeNeverUsedForDecisionsIsRefusedAndNothingChanges() {
         status(PROMPT, "v2.0", "ACTIVE");
         jdbc.update("delete from ctxa_prompt_governance_release_workflow where prompt_version = 'v1.0'");
@@ -256,6 +265,7 @@ class PromptBundleRollbackServiceTest {
     }
 
     @Test
+    @DisplayName("A source that is not used for decisions is refused")
     void aSourceThatIsNotUsedForDecisionsIsRefused() {
         PromptBundleRollbackService.Result result = rollback("v2.0", "v1.0", false);
 
@@ -264,6 +274,7 @@ class PromptBundleRollbackServiceTest {
     }
 
     @Test
+    @DisplayName("An emergency rollback runs at once and another operator approves it")
     void anEmergencyRollbackRunsAtOnceAndAnotherOperatorApprovesIt() {
         status(PROMPT, "v2.0", "ACTIVE");
 
@@ -280,8 +291,9 @@ class PromptBundleRollbackServiceTest {
         assertThat(execution(stop.executionKey()).get(0)).isEqualTo("APPROVED");
     }
 
-    /** IAM-D25: a request without what a rollback needs is refused at once, and nothing is checked or recorded. */
+    /** A request without what a rollback needs is refused at once, and nothing is checked or recorded. */
     @Test
+    @DisplayName("An incomplete request is refused with each missing field and nothing is recorded")
     void anIncompleteRequestIsRefusedWithEachMissingFieldAndNothingIsRecorded() {
         PromptBundleRollbackService.Result empty = service.rollback(null, "operator-a");
         PromptBundleRollbackService.Result blank = service.rollback(
@@ -299,6 +311,7 @@ class PromptBundleRollbackServiceTest {
 
     /** The readiness and the rollback ledger read a target version as the rollback does: shown and registered. */
     @Test
+    @DisplayName("The readiness and the rollback ledger read the version table")
     void theReadinessAndTheRollbackLedgerReadTheVersionTable() {
         status(PROMPT, "v2.0", "ACTIVE");
 
@@ -319,9 +332,10 @@ class PromptBundleRollbackServiceTest {
                 .containsExactly("READY", PromptBundleRollbackService.TARGET_MISSING_OR_HIDDEN);
     }
 
-    // ----- the prompts that still have manifests (plan 6-7) -----
+    // ----- the prompts that still have manifests -----
 
     @Test
+    @DisplayName("A declared bundle target becomes the active bundle and the source is deprecated")
     void aDeclaredBundleTargetBecomesTheActiveBundleAndTheSourceIsDeprecated() {
         bundle(FROM, "PRODUCTION", "SecurityDecisionStandard", SCOPE);
         bundle(TO, "DRAFT", "SecurityDecisionStandard", SCOPE);
@@ -334,8 +348,9 @@ class PromptBundleRollbackServiceTest {
         assertThat(status(KEY, TO)).isEqualTo("ACTIVE");
     }
 
-    /** N-GOV-5: the other active bundles of the scope, prompt key and template are deprecated with the source. */
+    /** The other active bundles of the scope, prompt key and template are deprecated with the source. */
     @Test
+    @DisplayName("A bundle rollback leaves its target the one active release of its scope key and template")
     void aBundleRollbackLeavesItsTargetTheOneActiveReleaseOfItsScopeKeyAndTemplate() {
         bundle(FROM, "CANARY", "SecurityDecisionStandard", SCOPE);
         bundle(TO, "ACTIVE", "SecurityDecisionStandard", SCOPE);
@@ -357,6 +372,7 @@ class PromptBundleRollbackServiceTest {
 
     /** A bundle the source's manifest does not declare, or one outside the build, is refused with the one code. */
     @Test
+    @DisplayName("An undeclared bundle or one outside the build is refused as missing or hidden")
     void anUndeclaredBundleOrOneOutsideTheBuildIsRefusedAsMissingOrHidden() {
         bundle(FROM, "PRODUCTION", "SecurityDecisionStandard", SCOPE);
         bundle(UNDECLARED, "DRAFT", "SecurityDecisionStandard", SCOPE);
@@ -419,7 +435,7 @@ class PromptBundleRollbackServiceTest {
                     'SecurityDecisionStandardPromptTemplate', 'test')""", scope, KEY, template, version, status);
     }
 
-    /** Plan 3.4: the release gate applied the version as the one used for decisions in the scope. */
+    /** The release gate applied the version as the one used for decisions in the scope. */
     private void usedBefore(String version) {
         jdbc.update("insert into ctxa_prompt_governance_release_workflow (registry_scope, prompt_key, prompt_version,"
                 + " current_release_status, target_release_status, workflow_state, gate_state, approval_channel,"

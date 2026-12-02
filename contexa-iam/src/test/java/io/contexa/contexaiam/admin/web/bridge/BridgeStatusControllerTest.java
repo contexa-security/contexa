@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-@DisplayName("사용자 연동 상태 화면 컨트롤러")
+@DisplayName("User integration status screen controller")
 class BridgeStatusControllerTest {
 
     private final Authentication admin = new UsernamePasswordAuthenticationToken("admin", "n/a",
@@ -54,7 +54,7 @@ class BridgeStatusControllerTest {
             AuthorityUtils.createAuthorityList("ROLE_USER"));
 
     @Test
-    @DisplayName("관리자는 진단 계수를 화면 값으로 받는다")
+    @DisplayName("An administrator receives the diagnostic counts as screen values")
     void anAdministratorGetsTheCountsAsTheScreen() throws Exception {
         IdentityDiagnostics diagnostics = new IdentityDiagnostics();
         ContexaSubject subject = ContexaSubject.of("alice", "alice@example.com").build();
@@ -78,7 +78,7 @@ class BridgeStatusControllerTest {
     }
 
     @Test
-    @DisplayName("진단 빈이 없으면 꺼진 화면을 보인다")
+    @DisplayName("Without the diagnostics bean the screen shows as turned off")
     void withoutTheDiagnosticsBeanTheScreenSaysTheBridgeIsOff() throws Exception {
         MvcResult result = mvc(new StaticListableBeanFactory().getBeanProvider(IdentityDiagnostics.class))
                 .perform(get(BridgeStatusController.PATH).principal(admin))
@@ -91,7 +91,7 @@ class BridgeStatusControllerTest {
     }
 
     @Test
-    @DisplayName("관리자가 아니거나 로그인하지 않았으면 403이다")
+    @DisplayName("A user who is not an administrator or not signed in gets 403")
     void someoneWhoIsNoAdministratorIsRefused() throws Exception {
         MockMvc mvc = mvc(provider(new IdentityDiagnostics()));
 
@@ -100,7 +100,7 @@ class BridgeStatusControllerTest {
     }
 
     @Test
-    @DisplayName("다른 콘솔 컨트롤러처럼 클래스 단위로 ROLE_ADMIN을 요구한다")
+    @DisplayName("Requires ROLE_ADMIN at the class level like the other console controllers")
     void theClassAsksForTheAdministratorRole() {
         PreAuthorize guard = BridgeStatusController.class.getAnnotation(PreAuthorize.class);
 
@@ -108,9 +108,9 @@ class BridgeStatusControllerTest {
         assertThat(guard.value()).isEqualTo("hasAuthority('ROLE_ADMIN')");
     }
 
-    /** bridge v2 B5-3: the people whose copies are still kept in several rows, at most fifty, and whether there are more. */
+    /** The people whose copies are still kept in several rows, at most fifty, and whether there are more. */
     @Test
-    @DisplayName("합치지 못한 사용자를 최대 50명 보이고 더 있으면 그렇다고 알린다")
+    @DisplayName("Shows at most 50 users whose copies could not be merged and says when there are more")
     void thePeopleWhoseCopiesAreNotMergedAreShownUpToFifty() throws Exception {
         UserRepository users = mock(UserRepository.class);
         List<UserRepository.SplitCopies> rows = new ArrayList<>();
@@ -131,7 +131,7 @@ class BridgeStatusControllerTest {
     }
 
     @Test
-    @DisplayName("Contexa DB를 읽지 못해도 화면은 뜨고 합치지 못한 사용자는 비어 있다")
+    @DisplayName("The screen still opens when the Contexa database cannot be read, with no unmerged users")
     void aDatabaseThatCannotBeReadLeavesTheListEmpty() throws Exception {
         UserRepository users = mock(UserRepository.class);
         when(users.findSplitCopies(any())).thenThrow(new IllegalStateException("database down"));

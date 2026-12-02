@@ -132,7 +132,7 @@ public class AiSecurityImportSelector implements DeferredImportSelector, Ordered
      * What a SANDBOX application without Contexa's database or Redis imports: nothing of Contexa but the isolation chain.
      * Contexa asks the application to declare spring-boot-starter-security and promises an application with neither a
      * chain nor users of its own that every request passes as before Contexa came; without the chain Spring Boot's
-     * default one would ask those requests for a sign-in (finding D-44 of the Seumstone rehearsal). The chain's own
+     * default one would ask those requests for a sign-in. The chain's own
      * condition leaves an application with a chain or users of its own as it is. Without the auto-configuration module on
      * the class path nothing is imported, as before.
      */

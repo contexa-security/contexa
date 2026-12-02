@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.regex.Pattern;
 
 /**
- * The metadata index of the pgvector table (W2-15): a GIN index on the metadata as jsonb with {@code jsonb_path_ops},
+ * The metadata index of the pgvector table: a GIN index on the metadata as jsonb with {@code jsonb_path_ops},
  * the operator class of the {@code @@ jsonpath} test the Spring AI filter writes. With it the planner reads one
  * user's rows directly, so a personal search is exact and quick; without it the exact search reads the whole table.
  * It is built concurrently, so that writers are not held while it is built on a large table.

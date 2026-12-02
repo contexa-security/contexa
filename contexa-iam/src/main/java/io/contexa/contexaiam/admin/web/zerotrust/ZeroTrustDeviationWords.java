@@ -28,7 +28,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The words of the comparison with the usual in the decision detail (console design 6.4 ③, K26, K27): the engine keeps
+ * The words of the comparison with the usual in the decision detail: the engine keeps
  * each value in its own notation ({@code Mon}, {@code WRITE}, {@code PASSWORD+ONE_TIME_CODE}, {@code 120 items}); the
  * administrator reads it in plain words of the request's language. A value no message names stays as the engine wrote
  * it.
@@ -88,7 +88,7 @@ final class ZeroTrustDeviationWords {
     }
 
     /**
-     * The usual value: the values of the usual behaviour the engine kept (a decision stored before K27 kept none), else
+     * The usual value: the values of the usual behaviour the engine kept (a decision stored before the engine kept them has none), else
      * the usual value the engine wrote for a size, a rate and a login; with how often the request's value was seen.
      */
     String usual(String dimension, Map<String, Object> deviation) {
@@ -111,7 +111,7 @@ final class ZeroTrustDeviationWords {
         return usual;
     }
 
-    /** A usual value as the engine wrote it (a size, a rate and a login by their words); K127: a fact's too. */
+    /** A usual value as the engine wrote it (a size, a rate and a login by their words), and a fact's too. */
     String usualWritten(String dimension, String written) {
         if (dimension == null || written == null) {
             return written;
@@ -143,7 +143,7 @@ final class ZeroTrustDeviationWords {
         return hidden > 0 ? message(V + "more", joined, hidden) : joined;
     }
 
-    /** The usual hours as runs: {@code 09, 10, 11, 14} reads as 09~11시, 14시. */
+    /** The usual hours as runs: {@code 09, 10, 11, 14} reads as 09:00–11:59, 14:00 in English. */
     private List<String> hours(List<?> values) {
         List<Integer> hours = new ArrayList<>();
         for (Object value : values) {
@@ -192,7 +192,7 @@ final class ZeroTrustDeviationWords {
         return message(V + "device", value.substring(0, on), word(V + "os.", value.substring(on + DEVICE_SEPARATOR.length())));
     }
 
-    /** {@code PASSWORD+ONE_TIME_CODE} reads as 비밀번호 + 일회용 코드. */
+    /** {@code PASSWORD+ONE_TIME_CODE} reads as Password + One-time code in English. */
     private String login(String value) {
         List<String> methods = new ArrayList<>();
         for (String method : value.split("\\+")) {

@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * An agent's requests that come in numbers are not each analysed (docs/agent RL-12). A request that no stored
+ * An agent's requests that come in numbers are not each analysed. A request that no stored
  * restriction and no ALLOW anchor answers asks the engine's model one question; the same question asked by many
  * requests at once is asked once. The first request of a kind leads: it is analysed. The others of that kind follow:
  * they wait for the leader's verdict and are answered by it, if what it allowed covers them, and by the restriction
@@ -81,7 +81,7 @@ public final class AgentDecisionFlights {
             passFamilies = passFamilies == null ? Set.of() : Set.copyOf(passFamilies);
         }
 
-        /** The defaults the plan fixes: 3 analyses, a queue of 20, 10 seconds, 3 passes of a read. Off. */
+        /** The defaults: 3 analyses, a queue of 20, 10 seconds, 3 passes of a read. Off. */
         public static Settings defaults() {
             return new Settings(false, 3, 20, Duration.ofSeconds(40), 3, Set.of(ActionFamily.READ));
         }
@@ -95,7 +95,7 @@ public final class AgentDecisionFlights {
      * @param sensitive            whether the resource is sensitive (a flight of its own per resource)
      * @param explicitlyNonSensitive whether the host declared the resource non-sensitive (a candidate for a pass)
      * @param sync                 whether the protected method is synchronous: the engine decides every such request on
-     *                             its own (A7-2), so no ALLOW anchor answers it and it is one flight per resource
+     *                             its own, so no ALLOW anchor answers it and it is one flight per resource
      */
     public record Request(String subjectKey, @Nullable String contextHash, ActionFamily operation,
                           @Nullable String resource, boolean sensitive, boolean explicitlyNonSensitive,

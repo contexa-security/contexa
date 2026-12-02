@@ -32,7 +32,7 @@ import java.util.HexFormat;
 import java.util.function.Predicate;
 
 /**
- * The tamper evidence of a decision record (docs/agent A5-6, AG-8): the SHA-256 of its fields, its tenant, user and
+ * The tamper evidence of a decision record: the SHA-256 of its fields, its tenant, user and
  * time included, and of the record written before it, signed with a key the signature names. A changed record fails
  * the hash; a changed record whose hash was computed again fails the signature; a removed record breaks the link of the
  * one after it. A record signed with a key the signer no longer holds, or written before records were sealed, cannot be

@@ -79,7 +79,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
     private final PolicyConflictAnalyzer policyConflictAnalyzer;
     private final PolicyVersionService policyVersionService;
     private final MessageSource messageSource;
-    /** Tells the other nodes to reload in the distributed mode (CF-02); null on a single node. */
+    /** Tells the other nodes to reload in the distributed mode; null on a single node. */
     private PolicyReloadBroadcaster policyReloadBroadcaster;
 
     public BusinessPolicyServiceImpl(PolicyRepository policyRepository,
@@ -150,7 +150,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
 
         translateAndApplyDtoToPolicy(existingPolicy, dto);
         validateConditionExpressions(existingPolicy);
-        // D46: an edit that would widen what a seed policy lets through is refused, as on the policy form.
+        // An edit that would widen what a seed policy lets through is refused, as on the policy form.
         SeedPolicyGuard.refuseChange(existingPolicy).ifPresent(key -> {
             log.warn("Widening edit of seed policy refused. policyId={}", policyId);
             throw new IllegalStateException(i18n(key, policyId));
@@ -171,7 +171,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
 
     /**
      * Reloads the policies of this node and, in the distributed mode, of the others, as the policy service does: once
-     * the change has committed (D61).
+     * the change has committed.
      */
     private void reloadAuthorization() {
         PolicyReloadAfterCommit.schedule(() -> {
@@ -183,7 +183,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
     }
 
     /**
-     * D67: the values of a quick or business policy against their columns, refused with the field and its limit instead
+     * The values of a quick or business policy against their columns, refused with the field and its limit instead
      * of the database's constraint, as on the policy form.
      */
     private void checkFormValues(BusinessPolicyDto dto) {

@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.context.collector;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -32,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-91: every request stages a snapshot of its session, which holds up to a hundred decoded decisions, and 10,000 of
+ * Every request stages a snapshot of its session, which holds up to a hundred decoded decisions, and 10,000 of
  * them filled a customer's heap. What the requests hold now has a size limit of its own: committed requests give their
  * snapshots up first, the oldest first, and their marks stay. Nothing a decision reads changes.
  */
@@ -44,6 +45,7 @@ class ContextObservationRecorderHeapTest {
     private static final Instant STARTED = Instant.parse("2026-11-05T09:00:00Z");
 
     @Test
+    @DisplayName("Committed requests keep their snapshots within the budget the newest staying and every mark stays")
     void committedRequestsKeepTheirSnapshotsWithinTheBudgetTheNewestStayingAndEveryMarkStays() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store, BUDGET_BYTES);
@@ -71,6 +73,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("A request waiting for its decision keeps its snapshot and observations while committed requests go")
     void aRequestWaitingForItsDecisionKeepsItsSnapshotAndObservationsWhileCommittedRequestsGo() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store, BUDGET_BYTES);
@@ -93,6 +96,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("Requests that never reach a commit stay within the budget the oldest going first")
     void requestsThatNeverReachACommitStayWithinTheBudgetTheOldestGoingFirst() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store, BUDGET_BYTES);
@@ -118,6 +122,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("A snapshot counts for its size so long urls do not outgrow the budget")
     void aSnapshotCountsForItsSizeSoLongUrlsDoNotOutgrowTheBudget() {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore(),
                 BUDGET_BYTES);
@@ -142,6 +147,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("What the cache drops leaves nothing counted or held behind")
     void whatTheCacheDropsLeavesNothingCountedOrHeldBehind() {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore(),
                 BUDGET_BYTES * 1024);
@@ -159,6 +165,7 @@ class ContextObservationRecorderHeapTest {
 
     /** Many requests at once, past the budget and past the number of requests: the count stays exact and nothing waits. */
     @Test
+    @DisplayName("The count stays exact when requests race the budget and the cache")
     void theCountStaysExactWhenRequestsRaceTheBudgetAndTheCache() throws InterruptedException {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore(),
                 BUDGET_BYTES);
@@ -194,6 +201,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("A released request keeps only its mark")
     void aReleasedRequestKeepsOnlyItsMark() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store, BUDGET_BYTES);
@@ -217,8 +225,9 @@ class ContextObservationRecorderHeapTest {
         assertThat(store.getRecentSessionDecisions(SESSION, 10)).hasSize(1);
     }
 
-    /** Requests of one session, as the load of PR-91 made them: the decoded decisions held stop growing. */
+    /** Requests of one session, as the load that filled the heap made them: the decoded decisions held stop growing. */
     @Test
+    @DisplayName("A long session keeps few decoded decisions")
     void aLongSessionKeepsFewDecodedDecisions() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store, BUDGET_BYTES);
@@ -242,6 +251,7 @@ class ContextObservationRecorderHeapTest {
 
     /** What a decision reads does not depend on what the requests before it gave up. */
     @Test
+    @DisplayName("The budget changes nothing a new request reads")
     void theBudgetChangesNothingANewRequestReads() {
         InMemorySecurityContextDataStore wideStore = new InMemorySecurityContextDataStore();
         InMemorySecurityContextDataStore narrowStore = new InMemorySecurityContextDataStore();
@@ -264,6 +274,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("A request whose snapshot went is read again without being recorded twice")
     void aRequestWhoseSnapshotWentIsReadAgainWithoutBeingRecordedTwice() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store, BUDGET_BYTES);
@@ -283,6 +294,7 @@ class ContextObservationRecorderHeapTest {
     }
 
     @Test
+    @DisplayName("The budget is a twentieth of the heap within its bounds")
     void theBudgetIsATwentiethOfTheHeapWithinItsBounds() {
         long mebibyte = 1024L * 1024;
         assertThat(ContextObservationRecorder.defaultHeldBudgetBytes(128 * mebibyte)).isEqualTo(16 * mebibyte);

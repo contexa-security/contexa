@@ -37,11 +37,11 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 
     boolean existsByEmailAndIdNot(String email, Long id);
 
-    /** docs/agent A5-8: the account a risk signal names by its e-mail address. */
+    /** The account a risk signal names by its e-mail address. */
     Optional<Users> findFirstByEmailIgnoreCase(String email);
 
     /**
-     * Bridge v2 B5-1 (DB-1): the account of Contexa's own that has this address, whatever its case. Contexa's accounts
+     * The account of Contexa's own that has this address, whatever its case. Contexa's accounts
      * are told apart by their address (a partial unique index); copies of applications' users may share one.
      */
     Optional<Users> findFirstByEmailIgnoreCaseAndBridgeManagedFalse(String email);
@@ -52,7 +52,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     /** Whether one of Contexa's own accounts other than the one named has this address, whatever its case. */
     boolean existsByEmailIgnoreCaseAndBridgeManagedFalseAndIdNot(String email, Long id);
 
-    /** How many users, accounts and copies alike, have this address, whatever its case (decision 5: a shared address). */
+    /** How many users, accounts and copies alike, have this address, whatever its case (an address may be shared). */
     long countByEmailIgnoreCase(String email);
 
     /** The users, accounts and copies alike, that have this address, whatever its case. */
@@ -78,7 +78,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     List<Users> findByExternalSubjectIdAndBridgeManagedTrue(String externalSubjectId);
 
     /**
-     * bridge v2 B5-3: the people whose copy is still kept in two rows or more under one id and organization, the most
+     * The people whose copy is still kept in two rows or more under one id and organization, the most
      * rows first. The synchronisation merges them at the person's next request unless a contributor keeps them apart.
      */
     @Query("SELECT u.externalSubjectId AS subject, u.organizationId AS organization, COUNT(u) AS copies FROM Users u "
@@ -205,7 +205,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     List<String> findEnabledOwnUsernamesHoldingAnyRole(@Param("roleIds") Collection<Long> roleIds, Pageable pageable);
 
     /**
-     * Q-1: the enabled accounts that could not answer a CHALLENGE: no passkey, and no address a code can reach. An agent
+     * The enabled accounts that could not answer a CHALLENGE: no passkey, and no address a code can reach. An agent
      * answers no factor made for people and is left out.
      *
      * @param mailDelivers  whether a mail server is configured; without one no address reaches anybody
@@ -220,7 +220,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
                                         @Param("agentMail") String agentMail);
 
     /**
-     * Q-1 and K92: the accounts {@link #countWithoutVerificationFactor} counts, the newest first, a page at a time: the
+     * The accounts {@link #countWithoutVerificationFactor} counts, the newest first, a page at a time: the
      * console's list of users shows the ones the dashboard counts. The page is read unsorted; its order is the query's.
      */
     @Query(value = "select u.id " + WITHOUT_VERIFICATION_FACTOR + " order by u.id desc",
@@ -232,8 +232,8 @@ public interface UserRepository extends JpaRepository<Users, Long> {
 
     /**
      * The accounts that could not answer a CHALLENGE, as the count and the list of them read them. A user without an
-     * address (bridge v2 B5-1: none is made up any more), with one made up by an older version, or with one another user
-     * shares (decision 5: no code goes to a shared address) has no address a code can reach.
+     * address (none is made up any more), with one made up by an older version, or with one another user
+     * shares (no code goes to a shared address) has no address a code can reach.
      */
     String WITHOUT_VERIFICATION_FACTOR = """
             from ctxa_users u
@@ -319,7 +319,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     int clearLock(@Param("id") Long id);
 
     /**
-     * K76: the account's expired password as the password policy reads it at a sign-in; an account already saying so
+     * The account's expired password as the password policy reads it at a sign-in; an account already saying so
      * is not written.
      * @return rows updated (1 when the account said otherwise, 0 otherwise)
      */
@@ -329,7 +329,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     int markCredentialsExpired(@Param("username") String username, @Param("expired") boolean expired);
 
     /**
-     * K76: the accounts whose password changed before the moment are past the policy's days, and say so.
+     * The accounts whose password changed before the moment are past the policy's days, and say so.
      * @return rows updated
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -339,7 +339,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     int markCredentialsExpiredChangedBefore(@Param("changedBefore") LocalDateTime changedBefore);
 
     /**
-     * K76: the accounts that said their password expired and whose password did not change before the moment (or
+     * The accounts that said their password expired and whose password did not change before the moment (or
      * never was set) are no longer past the policy's days.
      * @return rows updated
      */
@@ -350,7 +350,7 @@ public interface UserRepository extends JpaRepository<Users, Long> {
     int clearCredentialsExpiredChangedSince(@Param("changedBefore") LocalDateTime changedBefore);
 
     /**
-     * K76: no account is past its password where the policy lets passwords live for ever.
+     * No account is past its password where the policy lets passwords live for ever.
      * @return rows updated
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

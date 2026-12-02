@@ -39,7 +39,7 @@ import java.util.Set;
  * Non-streaming template for policy generation.
  * <p>
  * It shares the JSON schema of {@link PolicyGenerationStreamingTemplate}, so a client reads the same structure in
- * either mode. Every sentence of the prompt is the version's (plan 3.11): the version the resolver chooses for the
+ * either mode. Every sentence of the prompt is the version's: the version the resolver chooses for the
  * prompt, else the product document {@code prompt-versions/PolicyGeneration}. The code fills in the requirements, the
  * items a policy may use and the data.
  * </p>
@@ -104,7 +104,7 @@ public class PolicyGenerationTemplate extends AbstractBasePromptTemplate impleme
     }
 
     /**
-     * K53: the data the data part draws; without any, the version's sentence that none was given. A version without
+     * The data the data part draws; without any, the version's sentence that none was given. A version without
      * that sentence (the release 2026.11.17 and the versions on it) draws what it always drew, the word null for none,
      * so that a version draws as it did.
      */
@@ -137,7 +137,7 @@ public class PolicyGenerationTemplate extends AbstractBasePromptTemplate impleme
         return versions.choose(PROMPT, DOCUMENTS.product(), null);
     }
 
-    // ----- the prompt's versions (plan 3.11) -----
+    // ----- the prompt's versions -----
 
     @Override
     public String prompt() {

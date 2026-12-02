@@ -29,7 +29,7 @@ import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The retry of failed vector stores (BR-C4, QF-8), driven by hand: a manual scheduler, a clock the test moves. */
+/** The retry of failed vector stores, driven by hand: a manual scheduler, a clock the test moves. */
 class FailedDocumentRetrierTest {
 
     private final MutableClock clock = new MutableClock();

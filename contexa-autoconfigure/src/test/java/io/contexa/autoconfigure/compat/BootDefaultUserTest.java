@@ -37,7 +37,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-5: an application that signs in with the user Spring Boot makes lost it when only the starter was added, so nobody
+ * An application that signs in with the user Spring Boot makes would lose it when only the starter was added, so nobody
  * could sign in. Boot gives that user up as soon as the OAuth2 client classes are on the class path, and the starter brings
  * them for what Contexa does once it is on. These run Boot's own auto-configuration: the OAuth2 classes are on this class
  * path, as in an application with the starter.
@@ -103,11 +103,11 @@ class BootDefaultUserTest {
     }
 
     /**
-     * R-2 of docs/agent/운영모드-정상화-구현계획.md: the ownership decides no feature. Kept apart (SANDBOX), the application
+     * The ownership decides no feature. Kept apart (SANDBOX), the application
      * signs its users in itself with either ownership, so Boot's user stays its way of signing in.
      */
     @Test
-    @DisplayName("SANDBOX + CONTEXA_OWNED에서도 앱이 자기 사용자를 로그인시키므로 Boot 기본 계정이 남는다(R-2)")
+    @DisplayName("With SANDBOX + CONTEXA_OWNED too, the application signs its own users in, so Boot's default account remains")
     void keptApartWithContexaOwnedTheApplicationKeepsBootsUser() {
         withContexa.withInitializer(context -> activated(context, "SANDBOX", "CONTEXA_OWNED"))
                 .run(context -> assertThat(context.getBean(UserDetailsService.class).loadUserByUsername("user")).isNotNull());
@@ -115,14 +115,14 @@ class BootDefaultUserTest {
 
     /** In mode FULL with HOST_OWNED Contexa's chain signs the application's users in from the application's store. */
     @Test
-    @DisplayName("FULL + HOST_OWNED는 앱 사용자를 앱 저장소로 로그인시키므로 Boot 기본 계정 안내가 그대로다")
+    @DisplayName("FULL + HOST_OWNED signs application users in from the application's store, so Boot's default-account notice stays as it is")
     void fullWithHostOwnedKeepsBootsUser() {
         withContexa.withInitializer(context -> activated(context, "FULL", "HOST_OWNED"))
                 .run(context -> assertThat(context.getBean(UserDetailsService.class).loadUserByUsername("user")).isNotNull());
     }
 
     @Test
-    @DisplayName("an application with SAML on its class path makes no user, as without Contexa (B-24)")
+    @DisplayName("an application with SAML on its class path makes no user, as without Contexa")
     void anApplicationWithSamlMakesNoUser() {
         String saml = "org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository";
         StandardEnvironment environment = new StandardEnvironment();

@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.service;
 import io.contexa.contexacommon.store.RequestPathScope;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-25 (b): with no room, a deferrable store is left for later on the caller's thread without running, and any other
+ * With no room, a deferrable store is left for later on the caller's thread without running, and any other
  * task runs on the caller as CallerRunsPolicy runs it.
  */
 class LearningStoreRejectionPolicyTest {
@@ -62,6 +63,7 @@ class LearningStoreRejectionPolicyTest {
     }
 
     @Test
+    @DisplayName("A deferrable store is left for later without running")
     void aDeferrableStoreIsLeftForLaterWithoutRunning() {
         List<String> done = new ArrayList<>();
         Thread caller = Thread.currentThread();
@@ -73,6 +75,7 @@ class LearningStoreRejectionPolicyTest {
     }
 
     @Test
+    @DisplayName("Any other task runs on the caller as before")
     void anyOtherTaskRunsOnTheCallerAsBefore() {
         List<String> done = new ArrayList<>();
         Thread caller = Thread.currentThread();
@@ -83,6 +86,7 @@ class LearningStoreRejectionPolicyTest {
     }
 
     @Test
+    @DisplayName("After shutdown an other task is discarded and a store is still left for later")
     void afterShutdownAnOtherTaskIsDiscardedAndAStoreIsStillLeftForLater() {
         List<String> done = new ArrayList<>();
         executor.shutdown();
@@ -93,8 +97,9 @@ class LearningStoreRejectionPolicyTest {
         assertThat(done).containsExactly("deferred");
     }
 
-    /** PR-196: the task the caller runs is Contexa's own work there: a request's thread does not wait for a store behind it. */
+    /** The task the caller runs is Contexa's own work there: a request's thread does not wait for a store behind it. */
     @Test
+    @DisplayName("An other task runs on the caller as Contexa's own work")
     void anOtherTaskRunsOnTheCallerAsContexasOwnWork() {
         List<Boolean> inContexaWork = new ArrayList<>();
 

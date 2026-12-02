@@ -34,6 +34,7 @@ import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionS
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService.SyncDecisionResult;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import org.aopalliance.intercept.MethodInvocation;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -66,8 +67,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * RL-12 at the service: one agent's requests that come in numbers, through the real flights and the real allow-reuse
- * anchors, with a scripted analysis and a stored state that the analysis writes the way the engine's enforcement does.
+ * Concurrent requests at the service: one agent's requests that come in numbers, through the real flights and the
+ * real allow-reuse anchors, with a scripted analysis and a stored state that the analysis writes the way the engine's
+ * enforcement does.
  * What is checked is structure: analyses started, analyses running at once, the answer of each request, and how the
  * requests answered without an analysis are recorded.
  */
@@ -222,8 +224,8 @@ class AgentFlightsServiceTest {
         return requests;
     }
 
-    // SV-01
     @RepeatedTest(20)
+    @DisplayName("Synchronous agent requests are each decided one after another none shares a verdict")
     void synchronousAgentRequestsAreEachDecidedOneAfterAnotherNoneSharesAVerdict() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 20_000, 3);
         analysisMillis = 15;
@@ -235,8 +237,8 @@ class AgentFlightsServiceTest {
         assertThat(answers(outcomes)).hasSize(5).allSatisfy(r -> assertThat(r.action()).isEqualTo(ZeroTrustAction.ALLOW));
     }
 
-    // SV-02
     @RepeatedTest(20)
+    @DisplayName("A block on a synchronous request blocks the others without analysing them")
     void aBlockOnASynchronousRequestBlocksTheOthersWithoutAnalysingThem() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 20_000, 3);
         ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);
@@ -253,8 +255,8 @@ class AgentFlightsServiceTest {
         assertThat(coverage.pending(ZeroTrustCoverageCounter.Kind.REUSED)).isEqualTo(4);
     }
 
-    // SV-03
     @RepeatedTest(20)
+    @DisplayName("Ten asynchronous agent requests for one resource are one analysis")
     void tenAsynchronousAgentRequestsForOneResourceAreOneAnalysis() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 20_000, 3);
 
@@ -265,8 +267,9 @@ class AgentFlightsServiceTest {
         verify(recorder, times(9)).record(any(ZeroTrustSpringEvent.class), eq(ZeroTrustAction.ALLOW));
     }
 
-    // SV-09: thirty identical asynchronous requests are one analysis, however many the request limit would allow
+    // Thirty identical asynchronous requests are one analysis, however many the request limit would allow
     @RepeatedTest(20)
+    @DisplayName("Thirty identical asynchronous agent requests are one analysis and none is refused")
     void thirtyIdenticalAsynchronousAgentRequestsAreOneAnalysisAndNoneIsRefused() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 20_000, 3);
         analysisMillis = 400;
@@ -279,8 +282,8 @@ class AgentFlightsServiceTest {
         verify(recorder, times(29)).record(any(ZeroTrustSpringEvent.class), eq(ZeroTrustAction.ALLOW));
     }
 
-    // SV-04
     @Test
+    @DisplayName("When the agent has no place left the request is refused as busy and never passed")
     void whenTheAgentHasNoPlaceLeftTheRequestIsRefusedAsBusyAndNeverPassed() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 1, 0, 200, 3);
         ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);
@@ -303,8 +306,8 @@ class AgentFlightsServiceTest {
         assertThat(coverage.pendingSkipped(ZeroTrustCoverageCounter.ANALYSIS_BUSY)).isEqualTo(2);
     }
 
-    // SV-05 (GT-01)
     @Test
+    @DisplayName("An allow is not released when a restriction was stored while it was decided")
     void anAllowIsNotReleasedWhenARestrictionWasStoredWhileItWasDecided() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 3);
         // while the analysis runs, another request's decision stores a BLOCK
@@ -316,8 +319,9 @@ class AgentFlightsServiceTest {
         assertThat(result.action()).isEqualTo(ZeroTrustAction.BLOCK);
     }
 
-    /** PR-86: a failure of the flights leaves the request to its own analysis, which has no final gate of the flights. */
+    /** A failure of the flights leaves the request to its own analysis, which has no final gate of the flights. */
     @Test
+    @DisplayName("A request analysed on its own after a flights failure is still answered by the restriction stored")
     void aRequestAnalysedOnItsOwnAfterAFlightsFailureIsStillAnsweredByTheRestrictionStored() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 3);
         beforeAnswer = () -> stored.set(ZeroTrustAction.BLOCK);
@@ -333,6 +337,7 @@ class AgentFlightsServiceTest {
 
     /** A sensitive record named in the query: a flight's ALLOW answers that record, the next one is analysed. */
     @Test
+    @DisplayName("The allow of a flight answers only the sensitive record its query names")
     void theAllowOfAFlightAnswersOnlyTheSensitiveRecordItsQueryNames() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 3);
         analysisMillis = 0;
@@ -354,8 +359,9 @@ class AgentFlightsServiceTest {
         assertThat(started.get()).as("another record").isEqualTo(2);
     }
 
-    /** PR-86: an ALLOW the store kept out leaves an anchor, and an anchor only reaches as far as an ALLOW in force. */
+    /** An ALLOW the store kept out leaves an anchor, and an anchor only reaches as far as an ALLOW in force. */
     @Test
+    @DisplayName("The anchor of an allow kept out answers nothing while the restriction stands")
     void theAnchorOfAnAllowKeptOutAnswersNothingWhileTheRestrictionStands() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 3);
         beforeAnswer = () -> stored.set(ZeroTrustAction.CHALLENGE);
@@ -367,8 +373,8 @@ class AgentFlightsServiceTest {
                 .isEqualTo(ZeroTrustAction.CHALLENGE);
     }
 
-    // SV-06 (PB-01, PB-03..PB-07)
     @Test
+    @DisplayName("The gate passes a few explicit non sensitive reads and decides the rest in place")
     void theGatePassesAFewExplicitNonSensitiveReadsAndDecidesTheRestInPlace() {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 3);
         stored.set(ZeroTrustAction.PENDING_ANALYSIS);
@@ -391,6 +397,7 @@ class AgentFlightsServiceTest {
     }
 
     @Test
+    @DisplayName("The gate passes nothing else")
     void theGatePassesNothingElse() {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 3);
         stored.set(ZeroTrustAction.PENDING_ANALYSIS);
@@ -409,6 +416,7 @@ class AgentFlightsServiceTest {
     }
 
     @Test
+    @DisplayName("With the flights off the gate is as it was")
     void withTheFlightsOffTheGateIsAsItWas() {
         SynchronousProtectableDecisionService service = service(false, 3, 20, 5_000, 3);
         stored.set(ZeroTrustAction.PENDING_ANALYSIS);
@@ -420,6 +428,7 @@ class AgentFlightsServiceTest {
     }
 
     @Test
+    @DisplayName("A stored verdict ends the passes and a restriction is never passed over")
     void aStoredVerdictEndsThePassesAndARestrictionIsNeverPassedOver() {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 5_000, 2);
         stored.set(ZeroTrustAction.PENDING_ANALYSIS);
@@ -436,8 +445,8 @@ class AgentFlightsServiceTest {
                 .isTrue();
     }
 
-    // SV-07
     @Test
+    @DisplayName("A persons requests are not touched by the flights")
     void aPersonsRequestsAreNotTouchedByTheFlights() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 1, 0, 200, 3);
         analysisMillis = 30;
@@ -453,8 +462,8 @@ class AgentFlightsServiceTest {
         assertThat(answers(outcomes)).hasSize(3);
     }
 
-    // SV-08
     @Test
+    @DisplayName("With the flights off every agent request is analysed on its own as before")
     void withTheFlightsOffEveryAgentRequestIsAnalysedOnItsOwnAsBefore() throws Exception {
         SynchronousProtectableDecisionService service = service(false, 1, 0, 200, 3);
         analysisMillis = 30;
@@ -472,6 +481,7 @@ class AgentFlightsServiceTest {
     }
 
     @Test
+    @DisplayName("An analysis that fails is the failure of the requests that followed it too")
     void anAnalysisThatFailsIsTheFailureOfTheRequestsThatFollowedItToo() throws Exception {
         SynchronousProtectableDecisionService service = service(true, 3, 20, 20_000, 3);
         doAnswer(call -> {

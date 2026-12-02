@@ -24,6 +24,7 @@ import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
 import org.apache.kafka.common.errors.TopicExistsException;
 import org.apache.kafka.common.internals.KafkaFutureImpl;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -50,7 +51,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-73, PR-79: Contexa's topics are there before its consumer joins; what cannot be made is named at start, once, and
+ * Contexa's topics are there before its consumer joins; what cannot be made is named at start, once, and
  * the application starts all the same.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -97,6 +98,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("What the broker lacks is made and nothing else")
     void whatTheBrokerLacksIsMadeAndNothingElse() {
         brokerHolds(CALL);
         creationEnds(name -> null);
@@ -111,6 +113,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("A broker that holds everything is left alone")
     void aBrokerThatHoldsEverythingIsLeftAlone(CapturedOutput output) {
         brokerHolds(LOGIN, CALL);
 
@@ -121,6 +124,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("Another node that made the topic first is no failure")
     void anotherNodeThatMadeTheTopicFirstIsNoFailure() {
         brokerHolds();
         creationEnds(name -> new TopicExistsException("made by another node"));
@@ -129,6 +133,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("A topic the broker refuses is named on one error line")
     void aTopicTheBrokerRefusesIsNamedOnOneErrorLine(CapturedOutput output) {
         brokerHolds(CALL);
         creationEnds(name -> new TopicAuthorizationException("not authorized to create " + name));
@@ -141,6 +146,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("A broker that refuses every topic is named on one error line")
     void aBrokerThatRefusesEveryTopicIsNamedOnOneErrorLine(CapturedOutput output) {
         brokerHolds();
         creationEnds(name -> new TopicAuthorizationException("not authorized to create " + name));
@@ -152,6 +158,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("A broker that does not answer is reported and the start goes on")
     void aBrokerThatDoesNotAnswerIsReportedAndTheStartGoesOn(CapturedOutput output) {
         ListTopicsResult listed = mock(ListTopicsResult.class);
         KafkaFutureImpl<Set<String>> never = new KafkaFutureImpl<>();
@@ -166,6 +173,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("An admin that cannot be made is reported and the start goes on")
     void anAdminThatCannotBeMadeIsReportedAndTheStartGoesOn(CapturedOutput output) {
         ContexaKafkaTopics topics = new ContexaKafkaTopics(() -> {
             throw new IllegalArgumentException("no resolvable bootstrap urls");
@@ -178,6 +186,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("An application that forbids making topics is obeyed and told what is missing")
     void anApplicationThatForbidsMakingTopicsIsObeyedAndToldWhatIsMissing(CapturedOutput output) {
         brokerHolds(CALL);
 
@@ -189,6 +198,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("The admin is closed even when the broker fails")
     void theAdminIsClosedEvenWhenTheBrokerFails() {
         when(admin.listTopics()).thenThrow(new IllegalStateException("closed"));
 
@@ -198,6 +208,7 @@ class ContexaKafkaTopicsTest {
     }
 
     @Test
+    @DisplayName("An admin that fails to close does not stop the start")
     void anAdminThatFailsToCloseDoesNotStopTheStart() {
         brokerHolds(LOGIN, CALL);
         doThrow(new IllegalStateException("interrupted")).when(admin).close(any(Duration.class));

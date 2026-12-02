@@ -31,11 +31,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The v19 labels of the security decision user prompt and their v20 places (W3-14): the place of every v19 label from
- * inventory section 1, and the two label aliases the runtime governance rule applier accepted. A place is a dictionary
+ * The v19 labels of the security decision user prompt and their v20 places: the place of every v19 label, and
+ * the two label aliases the runtime governance rule applier accepted. A place is a dictionary
  * entry ({@code BLOCK.Entry}, the block's enum name) or a place without an entry: {@code NO_FACT}, {@code SYSTEM_TEXT},
  * {@code SOURCE_GRADE}, {@code BLOCK_HEADERS}, {@code BLOCK_HEADER:<block>}, {@code BLOCK_LINES:<block>} or
- * {@code REMOVED:<decision>} (a fact the user removed under principle 14, W3-5). The runtime
+ * {@code REMOVED:<decision>} (a fact taken out of the prompt on purpose). The runtime
  * governance rules, the rule applier and the prompt quality fault injector move their v19 labels to the v20 dictionary
  * names by this table.
  */

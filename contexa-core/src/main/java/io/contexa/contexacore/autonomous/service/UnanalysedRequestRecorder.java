@@ -28,7 +28,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 
 /**
- * Keeps a request that reached no analysis as a fact of its session (N-SES-1). A request answered by the decision
+ * Keeps a request that reached no analysis as a fact of its session. A request answered by the decision
  * already in force for the user (an ALLOW still valid, a stored restriction, the request sent again after a passed
  * step-up) is not analysed, yet it is part of what the session did: later decisions read the session's narrative and
  * its decision history, and count what the session already exported under an approval from its allowed decisions.
@@ -36,7 +36,7 @@ import org.springframework.security.core.Authentication;
  * to it, once per request. It is not learned: the usual behaviour and the role scope learn from analysed requests.
  * The one exception is a request a web filter stopped under a CHALLENGE and sent again after the user passed the
  * step-up: sent again, it is the verified user's request with its own facts, so the first one is learned as the
- * challenged request is (N-LRN-3). A request a web filter stops under the decision in force reaches no protected
+ * challenged request is. A request a web filter stops under the decision in force reaches no protected
  * method; it is recorded as the request it is.
  */
 @Slf4j
@@ -75,7 +75,7 @@ public class UnanalysedRequestRecorder {
 
     /**
      * Learns the first request sent again, after a passed step-up, of the requests a web filter stopped under the
-     * challenge (N-LRN-3).
+     * challenge.
      */
     public void setVerificationLearningService(VerificationLearningService verificationLearningService) {
         this.verificationLearningService = verificationLearningService;
@@ -95,7 +95,7 @@ public class UnanalysedRequestRecorder {
                     action.name());
             record(event, action);
             if (event != null && action == ZeroTrustAction.CHALLENGE && verificationLearningService != null) {
-                // N-LRN-3: the step-up the challenge asks for verifies this request too.
+                // The step-up the challenge asks for verifies this request too.
                 verificationLearningService.holdStopped(ZeroTrustSecurityEventConverter.convert(event));
             }
         } catch (RuntimeException e) {
@@ -125,7 +125,7 @@ public class UnanalysedRequestRecorder {
     }
 
     /**
-     * The same for an event that is already a security event (RL-12): an agent's event that waited in the queue of its
+     * The same for an event that is already a security event: an agent's event that waited in the queue of its
      * session and was answered by the decision in force when its turn came.
      */
     public void recordQueued(SecurityEvent securityEvent, ZeroTrustAction action) {
@@ -154,7 +154,7 @@ public class UnanalysedRequestRecorder {
             }
             commit(securityEvent, action, counted);
             if (action == ZeroTrustAction.ALLOW && enforced && verificationLearningService != null) {
-                // N-LRN-3: the first request sent again, after the passed step-up, of those a filter stopped under the
+                // The first request sent again, after the passed step-up, of those a filter stopped under the
                 // challenge is learned; any other request answered by the ALLOW in force is not.
                 verificationLearningService.learnResent(securityEvent);
             }
@@ -164,7 +164,7 @@ public class UnanalysedRequestRecorder {
     }
 
     /**
-     * Records a request that passed before its verdict was in (RL-12): the engine let it through, so it is part of what
+     * Records a request that passed before its verdict was in: the engine let it through, so it is part of what
      * the session did, and it stands in the session as an allowed request. It is never learned, whatever the verdict
      * that follows: nothing yet says that what it did is the user's usual behaviour.
      */
@@ -174,7 +174,7 @@ public class UnanalysedRequestRecorder {
         }
     }
 
-    /** The same for an event that is already a security event: a request past the user's share of the analysis (Q-23). */
+    /** The same for an event that is already a security event: a request past the user's share of the analysis. */
     public void recordPassed(SecurityEvent securityEvent) {
         if (securityEvent == null) {
             return;
@@ -190,7 +190,7 @@ public class UnanalysedRequestRecorder {
     }
 
     /**
-     * Records the request in its session. PR-91: nothing resolves a request no analysis reaches again, so only its
+     * Records the request in its session. Nothing resolves a request no analysis reaches again, so only its
      * committed mark stays; an analysis of the same request that is still running keeps what it staged.
      */
     private void commit(SecurityEvent securityEvent, ZeroTrustAction action, boolean enforced) {

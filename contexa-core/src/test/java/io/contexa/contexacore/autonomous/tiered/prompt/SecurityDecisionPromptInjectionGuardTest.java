@@ -28,10 +28,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.9 (PROMPT_INJECTION_GATE_FAILED): the gate's input was an evaluation record's injection state, which only a
+ * PROMPT_INJECTION_GATE_FAILED: the gate's input was an evaluation record's injection state, which only a
  * manifest's evaluation gave. It moved to the product documents Contexa ships, checked at the start: the evidence
  * reading part with its rule that untrusted text is evidence only and the block of untrusted text are fixed parts of
- * every release, the precedence sentence of the releases that have it (K187, P74: 2026.11.16 and 2026.11.18, not
+ * every release, the precedence sentence of the releases that have it (2026.11.16 and 2026.11.18, not
  * v1.1.0). An organization's version cannot change a fixed part (the check before a save), and the gate reads the guard
  * of the version again, by the release it stands on; the reason codes of a version are its vocabulary
  * (VOCABULARY_INCOMPATIBLE).
@@ -79,7 +79,7 @@ class SecurityDecisionPromptInjectionGuardTest {
     }
 
     /**
-     * K187 (P74): a version keeps the guard of the product release it stands on. Release v1.1.0 has no precedence
+     * A version keeps the guard of the product release it stands on. Release v1.1.0 has no precedence
      * sentence, so an organization's version on it keeps the guard without one; a version on 2026.11.18 without the
      * precedence sentence does not keep it; a version without the evidence reading part keeps it on no release.
      */

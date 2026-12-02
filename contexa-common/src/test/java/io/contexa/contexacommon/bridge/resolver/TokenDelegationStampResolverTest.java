@@ -22,6 +22,7 @@ import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacommon.security.subject.AgentClientStatusUnavailableException;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
@@ -45,8 +46,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A1-1 (docs/agent/Agent보안-구현계획.md): the delegation stamp an access token states, in each token form an agent
- * arrives with (AG-11a): RFC 8693 {@code act}, the agent as {@code client_id}/{@code azp} with the user as {@code sub}
+ * The delegation stamp an access token states, in each token form an agent
+ * arrives with: RFC 8693 {@code act}, the agent as {@code client_id}/{@code azp} with the user as {@code sub}
  * (IETF WIMSE AIMS, Microsoft Entra Agent ID), RFC 9396 {@code authorization_details} and snake_case delegation claims.
  * A token that names no agent leaves the stamp to the other resolvers, as before.
  */
@@ -63,6 +64,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("RFC 8693 actor token is a delegation to the current actor with prior actors as information only")
     void rfc8693ActorTokenIsADelegationToTheCurrentActorWithPriorActorsAsInformationOnly() {
         authenticate(jwt(Map.of(
                 "sub", "user-1",
@@ -94,6 +96,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("Entra agent identity acting for a user is a delegation to the authorized party")
     void entraAgentIdentityActingForAUserIsADelegationToTheAuthorizedParty() {
         authenticate(jwt(Map.of(
                 "sub", "user-oid-1",
@@ -115,6 +118,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("Entra agent identity acting on its own is a standalone agent")
     void entraAgentIdentityActingOnItsOwnIsAStandaloneAgent() {
         authenticate(jwt(Map.of(
                 "sub", "agent-sp-1",
@@ -136,6 +140,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("Snake-case delegation claims fill the delegated objective and scope")
     void snakeCaseDelegationClaimsFillTheDelegatedObjectiveAndScope() {
         authenticate(jwt(Map.ofEntries(
                 Map.entry("sub", "tenant-acme-runtime"),
@@ -169,6 +174,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("RFC 9396 authorization details are the delegated operations and resources")
     void rfc9396AuthorizationDetailsAreTheDelegatedOperationsAndResources() {
         authenticate(jwt(Map.of(
                 "sub", "user-1",
@@ -192,6 +198,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A person's token that names no agent leaves the stamp to the other resolvers")
     void aPersonsTokenThatNamesNoAgentLeavesTheStampToTheOtherResolvers() {
         authenticate(jwt(Map.of(
                 "sub", "user-1",
@@ -202,6 +209,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A client the host lists as an agent is read in the AIMS form")
     void aClientTheHostListsAsAnAgentIsReadInTheAimsForm() {
         BridgeProperties properties = new BridgeProperties();
         properties.getDelegation().getToken().setAgentClientIds(List.of("report-agent"));
@@ -216,6 +224,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A registered agent client's own token is a standalone agent under its registered ID")
     void aRegisteredAgentClientsOwnTokenIsAStandaloneAgentUnderItsRegisteredId() {
         List<String> lookups = new ArrayList<>();
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) -> {
@@ -234,6 +243,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A registered agent client acting for a person is a delegation to that agent")
     void aRegisteredAgentClientActingForAPersonIsADelegationToThatAgent() {
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) ->
                 "report-bot-client".equals(clientId) ? Optional.of("report-bot") : Optional.empty());
@@ -247,6 +257,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("An exchanged token whose actor is a registered agent client names the registered agent")
     void anExchangedTokenWhoseActorIsARegisteredAgentClientNamesTheRegisteredAgent() {
         // Spring Authorization Server token exchange: sub is the person, act holds the actor token's iss and sub.
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) ->
@@ -263,6 +274,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("The delegation ID claim is recorded as the delegation ID")
     void theDelegationIdClaimIsRecordedAsTheDelegationId() {
         authenticate(jwt(Map.of("sub", "user-1", "act", Map.of("sub", "agent-x"), "delegation_id", "dlg-7")));
 
@@ -270,6 +282,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("An actor the directory does not name keeps its own identifier")
     void anActorTheDirectoryDoesNotNameKeepsItsOwnIdentifier() {
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) -> Optional.empty());
         authenticate(jwt(Map.of("sub", "user-1", "act", Map.of("sub", "external-agent"))));
@@ -279,6 +292,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("The tenant claim scopes the registered agent lookup")
     void theTenantClaimScopesTheRegisteredAgentLookup() {
         List<String> lookups = new ArrayList<>();
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) -> {
@@ -297,6 +311,7 @@ class TokenDelegationStampResolverTest {
      * ones that refuse a client they cannot read about.
      */
     @Test
+    @DisplayName("A directory that cannot answer does not fail the reading of the stamp")
     void aDirectoryThatCannotAnswerDoesNotFailTheReadingOfTheStamp() {
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) -> {
             throw new AgentClientStatusUnavailableException("cannot read the registry");
@@ -311,6 +326,7 @@ class TokenDelegationStampResolverTest {
 
     /** Reading a request is not a decision: it asks the directory the question meant for requests, never the one that decides. */
     @Test
+    @DisplayName("A token is read with the directory's answer for a request and not its answer for a decision")
     void aTokenIsReadWithTheDirectorysAnswerForARequestAndNotItsAnswerForADecision() {
         AgentClientDirectory directory = new AgentClientDirectory() {
             @Override
@@ -335,6 +351,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A client no directory or setting names is not an agent")
     void aClientNoDirectoryOrSettingNamesIsNotAnAgent() {
         TokenDelegationStampResolver withDirectory = new TokenDelegationStampResolver((tenantId, clientId) -> Optional.empty());
         authenticate(jwt(Map.of("sub", "default-client", "client_id", "default-client")));
@@ -343,6 +360,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("Claim names are settings")
     void claimNamesAreSettings() {
         BridgeProperties properties = bind(Map.of(
                 "contexa.bridge.delegation.token.actor-claims", "actor",
@@ -360,6 +378,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("The token channel can be turned off")
     void theTokenChannelCanBeTurnedOff() {
         BridgeProperties properties = new BridgeProperties();
         properties.getDelegation().getToken().setEnabled(false);
@@ -369,6 +388,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("An OpenID Connect login is a person, not an agent token")
     void anOpenIdConnectLoginIsAPersonNotAnAgentToken() {
         DefaultOAuth2User user = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),
@@ -381,6 +401,7 @@ class TokenDelegationStampResolverTest {
     }
 
     @Test
+    @DisplayName("A host resource server that introspects an opaque token is read the same way")
     void aHostResourceServerThatIntrospectsAnOpaqueTokenIsReadTheSameWay() {
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("sub", "user-1");

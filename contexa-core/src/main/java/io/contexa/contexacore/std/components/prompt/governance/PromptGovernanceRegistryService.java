@@ -33,7 +33,7 @@ public class PromptGovernanceRegistryService {
     private static final int MAX_LIMIT = 40;
     /**
      * The bundles the build runs, registered at start (version management function 3): a new row takes its
-     * descriptor's status as the first value, so a bundle shipped as a draft is registered as AVAILABLE (W3-16).
+     * descriptor's status as the first value, so a bundle shipped as a draft is registered as AVAILABLE.
      */
     private static final List<PromptGovernanceDescriptor> PLATFORM_STANDARD_DESCRIPTORS =
             SecurityDecisionPromptBundles.ALL.stream().map(SecurityDecisionPromptBundles.Bundle::descriptor).toList();
@@ -63,12 +63,12 @@ public class PromptGovernanceRegistryService {
         boolean contentChanged = applyContentFields(record, descriptor);
         if (created) {
             // The declaration is only the first value of the operational fields; after that they belong to the
-            // release workflow and a code sync must not overwrite them (version management PV-4).
+            // release workflow and a code sync must not overwrite them.
             record.setRegistryScope(safeRegistryScope);
             record.setPromptKey(descriptor.promptKey());
             record.setPromptVersion(descriptor.promptVersion());
-            // N-GOV-6: a declared production release does not take the default selection from an active release of
-            // a bundle this build runs; beside one it enters AVAILABLE (the release gate activates bundles, N-GOV-5).
+            // A declared production release does not take the default selection from an active release of
+            // a bundle this build runs; beside one it enters AVAILABLE (the release gate activates bundles).
             record.setReleaseStatus(firstReleaseStatus(safeRegistryScope, descriptor).name());
             record.setReleaseApprovalReference(descriptor.releaseApprovalReference());
             record.setEvaluationBaselineReference(descriptor.evaluationBaselineReference());
@@ -84,12 +84,12 @@ public class PromptGovernanceRegistryService {
     }
 
     /**
-     * N-GOV-6: the first release status of a new row, the declaration. A declared production release enters AVAILABLE
+     * The first release status of a new row, the declaration. A declared production release enters AVAILABLE
      * when the scope already has an active release of the prompt that this build runs: the release gate activated it
-     * (and deprecated the one it replaced, N-GOV-5), and a code sync must not take the default selection from it. An
+     * (and deprecated the one it replaced), and a code sync must not take the default selection from it. An
      * active release of a bundle this build no longer runs (an earlier version of the build default) does not hold a
      * new build default back, so the registry keeps selecting a bundle the build can run. Existing rows keep their
-     * state (PV-4).
+     * state.
      */
     private PromptBundleState firstReleaseStatus(String registryScope, PromptGovernanceDescriptor descriptor) {
         PromptBundleState declared = PromptBundleState.fromReleaseStatus(descriptor.releaseStatus());

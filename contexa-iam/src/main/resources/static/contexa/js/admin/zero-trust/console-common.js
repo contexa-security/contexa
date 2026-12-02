@@ -1,5 +1,5 @@
 /*
- * Zero Trust console: what every screen shares (console plan 1.1 to 1.3, design 2 and 6.0). The API calls, the
+ * Zero Trust console: what every screen shares. The API calls, the
  * numbers and their "no data" reasons, the band above the screen, the one Chart.js setting, and the visualisations
  * made from the data and the axis ranges, never from coordinates written by hand.
  */
@@ -94,14 +94,14 @@
 
     const compact = new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1});
 
-    /** A count shortened for a narrow cell (1.3: shortened in place, the full value in the tooltip). */
+    /** A count shortened for a narrow cell: shortened in place, the full value in the tooltip. */
     function shortCount(value) {
         return value == null ? '—' : Math.abs(value) < 10_000 ? integer.format(value) : compact.format(value);
     }
 
     /**
-     * K97: a heat map cell's count, shortened as shortCount does, its unit (만, K, M) free to go under the number when
-     * the cell is narrower than both: the number is never cut (1.4), the whole count stays in the cell's title.
+     * A heat map cell's count, shortened as shortCount does, its unit (such as K or M) free to go under the number when
+     * the cell is narrower than both: the number is never cut, the whole count stays in the cell's title.
      */
     function cellCount(value) {
         if (value == null || Math.abs(value) < 10_000) {
@@ -172,7 +172,7 @@
             case 'COUNT':
                 return count(metric.value);
             case 'RELEASE_BUCKET':
-                // the user's choice: the release median reads as the bucket it falls in (1~2시간 사이)
+                // The release median reads as the bucket it falls in ("between 1 and 2 hours")
                 return t('zt.console.ui.releaseBucket.' + Math.round(metric.value));
             default:
                 return decimal.format(metric.value);
@@ -185,7 +185,7 @@
     }
 
     /**
-     * A metric as the console shows every number (design 2.2): its name, its value, its numerator and denominator,
+     * A metric as the console shows every number: its name, its value, its numerator and denominator,
      * its definition; without a value, "—" and the reason.
      */
     function metric(value, options = {}) {
@@ -214,7 +214,7 @@
         return node;
     }
 
-    // ----- the band above every screen (6.0) -----
+    // ----- the band above every screen -----
 
     function query() {
         return new URLSearchParams(global.location.search);
@@ -256,12 +256,12 @@
         return {ok: response.ok, status: response.status, body: text ? JSON.parse(text) : null};
     }
 
-    /** The day of a period bound in the address: a day, or the day of a moment a screen's link named (K87). */
+    /** The day of a period bound in the address: a day, or the day of a moment a screen's link named. */
     function dayOf(value) {
         return value ? String(value).slice(0, 10) : '';
     }
 
-    /** The period buttons: the chosen period is kept in the address (design 6.0). */
+    /** The period buttons: the chosen period is kept in the address. */
     function periodButtons(container, onChange) {
         const current = query().get('period') || 'week';
         const pick = (chosen, change) => {
@@ -286,7 +286,7 @@
             });
             container.append(button);
         });
-        // Design 6.0 [직접]: the days an operator chooses, kept in the address (period=custom, from, to).
+        // A custom period: the days an operator chooses, kept in the address (period=custom, from, to).
         const custom = current === 'custom';
         const today = new Date().toISOString().slice(0, 10);
         const from = el('input', {type: 'date', class: 'modern-input', max: today, required: true,
@@ -352,7 +352,7 @@
     // ----- cards -----
 
     /**
-     * K110: a card title by its key; one with a short form (the key and ".short") is the pair of its words and its
+     * A card title by its key; one with a short form (the key and ".short") is the pair of its words and its
      * short words, which a phone reads where the whole words would not fit the title's line.
      */
     function title(key, ...args) {
@@ -394,7 +394,7 @@
         return list;
     }
 
-    // ----- charts (1.3): one setting for every Chart.js chart -----
+    // ----- charts: one setting for every Chart.js chart -----
 
     const PADDING = {top: 8, right: 8, bottom: 24, left: 40};
 
@@ -419,7 +419,7 @@
     }
 
     /**
-     * The axes' fixed room: the x axis's labels take 24px, the y axis's 40px (1.3). A share drawn beside the counts
+     * The axes' fixed room: the x axis's labels take 24px, the y axis's 40px. A share drawn beside the counts
      * (options.ratio) reads on a scale of 0 to 100% that takes no room: its values are in the tooltip and the legend.
      */
     function axes(options = {}) {
@@ -438,7 +438,7 @@
                 beginAtZero: true,
                 // No tick marks: the 40px axis keeps its whole width for the label.
                 grid: {color: COLORS.BORDER, tickLength: 0},
-                // The axis has 40px: its labels are shortened (12,480 reads 1.2만), the tooltip has the full value.
+                // The axis has 40px: its labels are shortened (12,480 reads 12.5K in English), the tooltip has the full value.
                 ticks: {maxTicksLimit: 5, padding: 4, callback: options.yFormat || (value => shortCount(value))},
                 afterFit(scale) {
                     scale.width = PADDING.left;
@@ -492,7 +492,7 @@
         return new global.Chart(canvas, config);
     }
 
-    // ----- custom visualisations, from data and axis ranges (1.3) -----
+    // ----- custom visualisations, from data and axis ranges -----
 
     /** A bar of a value between 0 and max with a mark at the bound (criteria, interval). */
     function bar(value, max, options = {}) {
@@ -604,11 +604,11 @@
     }
 
     /** A matrix of cells, each cell's tone its share of the largest (heat map). */
-    /** cellHref (optional) opens what a cell counts (design 6.2: every number opens its decisions). */
+    /** cellHref (optional) opens what a cell counts (every number opens its decisions). */
     function heatmap(rowKeys, columnKeys, cells, rowLabel, columnLabel, columnShort, cellHref) {
         const max = cells.reduce((largest, cell) => Math.max(largest, cell.count), 0);
         const table = el('table', {class: 'zt-table', role: 'grid'});
-        // A phone reads the short head (12시 for 12-16시) when one is given; the full words stay in the title.
+        // A phone reads the short head (such as 12 for the band 12 to 16) when one is given; the full words stay in the title.
         const head = el('tr', {}, el('th', {text: ''}), columnKeys.map(key => columnShort
             ? el('th', {class: 'zt-num', title: columnLabel(key)}, [el('span', {class: 'zt-long', text: columnLabel(key)}),
                 el('span', {class: 'zt-short', text: columnShort(key)})])
@@ -658,7 +658,7 @@
             el('p', {text: '— ' + t('zt.console.ui.loadFailed', error && error.message ? error.message : '')})));
     }
 
-    /** The terms of the console, the business word beside the engine's (design principle 6). */
+    /** The terms of the console, the business word beside the engine's. */
     const GLOSSARY = ['decision', 'noDecision', 'coverage', 'reuse', 'stopped', 'timing', 'hypothesis', 'source',
         'engineChanged', 'modelLess', 'firstLayer', 'secondLayer', 'baseline', 'context', 'unknownFact', 'shadow',
         'enforce', 'review'];
@@ -702,7 +702,7 @@
         const content = document.getElementById('zt-content');
         const period = document.getElementById('zt-period');
         const toolbar = root ? root.querySelector('.zt-toolbar') : null;
-        // Console plan 5-2 ⑥: a screen of numbers gives them as a CSV of its period, as the AI monitor's tabs did.
+        // A screen of numbers gives them as a CSV of its period, as the AI monitor's tabs did.
         const screen = root ? root.dataset.screen : null;
         const csv = CSV_SCREENS.includes(screen) ? el('a', {class: 'modern-btn-secondary',
             title: t('zt.console.ui.csvTitle')}, el('i', {class: 'fas fa-download', 'aria-hidden': 'true'}),
@@ -740,9 +740,9 @@
     }
 
     /**
-     * K91: words an ellipsis cuts in place keep their whole text in a tooltip. Every element of the screen that its
+     * Words an ellipsis cuts in place keep their whole text in a tooltip. Every element of the screen that its
      * width cuts gets its own words as its title, unless an element around it already holds them; a number is never
-     * cut (1.4), so this only ever names words.
+     * cut, so this only ever names words.
      */
     function titleCut(root) {
         root.querySelectorAll('*').forEach(node => {
@@ -788,8 +788,8 @@
     };
 })(window);
 /*
- * Zero Trust console: what the overview, the threats and business impact and the trust screens add to window.ZT
- * (console plan 1.3). Load after console-common.js. The donut's arcs are computed from the counts, never written by
+ * Zero Trust console: what the overview, the threats and business impact and the trust screens add to window.ZT.
+ * Load after console-common.js. The donut's arcs are computed from the counts, never written by
  * hand.
  */
 (function (global) {
@@ -924,8 +924,8 @@
 })(window);
 
 /*
- * Zero Trust console, screens B: what console-common.js lacks for the decision, adoption and operations screens: the
- * hypotheses board (console plan 1.3), its lengths computed from the data, and a compact number for chart axes.
+ * Zero Trust console: what console-common.js lacks for the decision, adoption and operations screens: the
+ * hypotheses board, its lengths computed from the data, and a compact number for chart axes.
  */
 (function (global) {
     'use strict';
@@ -989,7 +989,7 @@
         {notation: 'compact', maximumFractionDigits: 1});
 
     /**
-     * A count in compact form (12,480 as 12K, 5,200,000 as 520만), for an axis whose 40px of room (console plan 1.3)
+     * A count in compact form (12,480 as 12K, 5,200,000 as 5.2M), for an axis whose 40px of room
      * cannot hold every digit; the tooltip keeps the full number.
      */
     function compact(value) {
@@ -1063,7 +1063,7 @@
             el('span', {class: 'zt-result-value', text: row.value}))));
     }
 
-    /** The mark of a definition (design 2, 5: every number says what it is): ⓘ, the definition its tooltip. */
+    /** The mark of a definition (every number says what it is): ⓘ, the definition its tooltip. */
     function info(text) {
         return el('span', {class: 'zt-band-info', title: text, tabindex: '0', role: 'note', 'aria-label': text},
             el('i', {class: 'fas fa-info-circle', 'aria-hidden': 'true'}));

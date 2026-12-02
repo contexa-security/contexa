@@ -44,7 +44,7 @@ import java.util.Set;
 @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
 public class PolicyCenterPageService {
 
-    /** K92: the policies of a conflict or a duplicate the policy check found, the ones the dashboard counts. */
+    /** The policies of a conflict or a duplicate the policy check found, the ones the dashboard counts. */
     public static final String HEALTH_ISSUES = "ISSUES";
     /** The rows of a page of the policy list, the newest policy first. */
     static final int POLICY_PAGE_SIZE = 10;
@@ -53,14 +53,14 @@ public class PolicyCenterPageService {
     private final ResourceRegistryService resourceRegistryService;
     private final PolicyService policyService;
     private final PolicyCombiningProperties policyCombiningProperties;
-    /** K92: the policy check the dashboard counts the conflicts and duplicates of; without it that filter lists none. */
+    /** The policy check the dashboard counts the conflicts and duplicates of; without it that filter lists none. */
     private PolicyValidationService policyValidation;
 
     public void setPolicyValidation(PolicyValidationService policyValidation) {
         this.policyValidation = policyValidation;
     }
 
-    /** The list without the filter of the policy check, as before K92. */
+    /** The list without the filter of the policy check. */
     public void populatePolicyCenterModel(
             Model model,
             String tab,
@@ -75,8 +75,8 @@ public class PolicyCenterPageService {
     }
 
     /**
-     * @param health {@link #HEALTH_ISSUES} to list only the policies of a conflict or a duplicate the policy check found
-     *               (K92), from the report the dashboard counts them from; any other value lists every policy
+     * @param health {@link #HEALTH_ISSUES} to list only the policies of a conflict or a duplicate the policy check
+     *               found, from the report the dashboard counts them from; any other value lists every policy
      */
     public void populatePolicyCenterModel(
             Model model,
@@ -100,7 +100,7 @@ public class PolicyCenterPageService {
 
         model.addAttribute("policy", PolicyCenterPolicyRequest.emptyForForm());
 
-        // K139: a page before the first is the first; a page after the last is the last
+        // A page before the first is the first; a page after the last is the last
         Pageable policyPageable = PageRequest.of(Math.max(0, policyPage), POLICY_PAGE_SIZE, POLICY_ORDER);
         Policy.ApprovalStatus approvalStatusEnum = parseApprovalStatus(approvalStatus);
         boolean healthIssues = HEALTH_ISSUES.equalsIgnoreCase(health == null ? "" : health.trim());
@@ -112,7 +112,7 @@ public class PolicyCenterPageService {
         }
         model.addAttribute("policyPage", policyPageResult);
         model.addAttribute("policyKeyword", policyKeyword);
-        // K108 beside: the filters stay with the list's pages and its search as the values the address carries
+        // The filters stay with the list's pages and its search as the values the address carries
         model.addAttribute("approvalStatusFilter", approvalStatusEnum != null ? approvalStatusEnum.name() : null);
         model.addAttribute("approvalStatuses", Policy.ApprovalStatus.values());
         model.addAttribute("activeFilter", activeFilter);
@@ -126,7 +126,7 @@ public class PolicyCenterPageService {
     }
 
     /**
-     * K92: the policies of the conflicts and the duplicates of the report the dashboard counts them from, and the
+     * The policies of the conflicts and the duplicates of the report the dashboard counts them from, and the
      * counts of the report for the list's band; none when the check could not run.
      */
     private Set<Long> issuePolicies(Model model) {

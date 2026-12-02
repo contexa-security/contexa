@@ -119,6 +119,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
+    @DisplayName("An anonymous visitor is nobody's user and passes without a decision lookup")
     void anAnonymousVisitorIsNobodysUserAndPassesWithoutADecisionLookup() throws Exception {
         SecurityContextHolder.getContext().setAuthentication(
                 new AnonymousAuthenticationToken("key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
@@ -136,7 +137,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("MFA API 경로는 challenge filter를 건너뛴다")
+    @DisplayName("The MFA API paths skip the challenge filter")
     void mfa() throws Exception {
         when(authUrlProvider.getAllMfaRelatedUrls()).thenReturn(Set.of("/api/mfa/config"));
         when(request.getRequestURI()).thenReturn("/api/mfa/config");
@@ -147,7 +148,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("제로트러스트 안내 경로는 challenge filter를 건너뛴다")
+    @DisplayName("The zero trust notice paths skip the challenge filter")
     void zero() throws Exception {
         when(request.getRequestURI()).thenReturn("/contexa/zero-trust/blocked");
 
@@ -157,7 +158,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("현재 action이 CHALLENGE가 아니면 요청을 그대로 통과시킨다")
+    @DisplayName("A request passes as it is when the current action is not CHALLENGE")
     void pass() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
         when(authentication.isAuthenticated()).thenReturn(true);
@@ -170,11 +171,11 @@ class ZeroTrustChallengeFilterTest {
     }
 
     /**
-     * Q-5 (ownership design, 2026-11-03): under SHADOW a CHALLENGE stored earlier is not enforced; no step-up starts
+     * Under SHADOW a CHALLENGE stored earlier is not enforced; no step-up starts
      * and the request goes on.
      */
     @Test
-    @DisplayName("집행이 꺼져 있으면(SHADOW) 저장된 CHALLENGE에도 요청을 통과시킨다")
+    @DisplayName("With enforcement off (SHADOW) a request passes even under a stored CHALLENGE")
     void shadow() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
         when(authentication.isAuthenticated()).thenReturn(true);
@@ -189,7 +190,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("미인증 상태면 요청을 그대로 통과시킨다")
+    @DisplayName("An unauthenticated request passes as it is")
     void anon() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
         // No authentication in SecurityContext
@@ -200,7 +201,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("challenge 초기화 락을 얻지 못하면 503을 반환한다")
+    @DisplayName("Without the lock of the challenge initialisation the answer is 503")
     @SuppressWarnings("unchecked")
     void lock() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
@@ -224,7 +225,7 @@ class ZeroTrustChallengeFilterTest {
         verify(filterChain, never()).doFilter(any(), any());
     }
 
-    /** D-19: Redis away, a user under a CHALLENGE stays stopped and is told to retry, not given a server error. */
+    /** With Redis away, a user under a CHALLENGE stays stopped and is told to retry, not given a server error. */
     @Test
     @DisplayName("a lock Redis cannot give answers as a lock someone holds")
     void aLockRedisCannotGive() throws Exception {
@@ -243,7 +244,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("기존 challenge 세션이 없으면 새 MFA challenge flow를 초기화한다")
+    @DisplayName("Without an existing challenge session a new MFA challenge flow is initialised")
     @SuppressWarnings("unchecked")
     void init() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
@@ -268,7 +269,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("challenge 초기화 중 예외가 나도 분산 락은 반드시 해제한다")
+    @DisplayName("The distributed lock is always released, even when the challenge initialisation throws")
     @SuppressWarnings("unchecked")
     void unl() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
@@ -287,7 +288,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("MFA 성공 상태(MFA_SUCCESSFUL)인 경우 세션을 정리한다")
+    @DisplayName("In the MFA success state (MFA_SUCCESSFUL) the session is cleaned up")
     void successPass() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
         setUpChallengeAuthentication();
@@ -306,7 +307,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("HTML 요청이고 세션이 진행 중이면 현재 상태의 MFA 페이지로 리다이렉트한다")
+    @DisplayName("An HTML request with a session in progress is redirected to the MFA page of the current state")
     void existingSessionRedirect() throws Exception {
         when(request.getRequestURI()).thenReturn("/dashboard");
         when(request.getHeader("Accept")).thenReturn("text/html");
@@ -328,7 +329,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("요청 안에서 내려진 CHALLENGE(동기 판정)는 진행 중인 절차가 없으면 새 MFA challenge flow를 시작하고 MFA 페이지를 돌려준다")
+    @DisplayName("A CHALLENGE decided in the request (a synchronous decision) starts a new MFA challenge flow and returns the MFA page when no procedure is in progress")
     void startsTheFlowForADecisionMadeInTheRequest() throws Exception {
         setUpChallengeAuthentication();
         when(sessionRepository.getSessionId(request)).thenReturn(null);
@@ -348,7 +349,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("이미 시작된 challenge 절차가 있으면 새로 시작하지 않고 그 절차의 MFA 페이지를 돌려준다")
+    @DisplayName("With a challenge procedure already started, no new one starts and the MFA page of that procedure is returned")
     void reusesAFlowAlreadyStarted() throws Exception {
         setUpChallengeAuthentication();
         when(sessionRepository.getSessionId(request)).thenReturn("mfa-session-1");
@@ -368,7 +369,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("다른 요청이 절차를 시작하는 중이거나 인증되지 않았으면 시작하지 않는다")
+    @DisplayName("Nothing starts while another request is starting the procedure or when the request is not authenticated")
     void startsNothingWhenBusyOrAnonymous() throws Exception {
         assertThat(filter.start(request, response)).as("no authenticated user").isEmpty();
 
@@ -405,7 +406,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("Without an MFA flow a CHALLENGE is refused with 401 and no procedure is opened (W1-5)")
+    @DisplayName("Without an MFA flow a CHALLENGE is refused with 401 and no procedure is opened")
     void challengeWithoutMfaFlowIsRefused() throws Exception {
         filter.setChallengeProcedureAvailable(false);
         when(request.getRequestURI()).thenReturn("/api/reports/export");
@@ -426,7 +427,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     /**
-     * Ownership design S-1/S-2 (mode SANDBOX): the application signs its users in itself, so a CHALLENGE starts no Contexa MFA flow
+     * Mode SANDBOX: the application signs its users in itself, so a CHALLENGE starts no Contexa MFA flow
      * (no flow state, no session) and a browser goes to the notice that leads to the verification-only step-up.
      */
     @Test
@@ -461,8 +462,9 @@ class ZeroTrustChallengeFilterTest {
         }
     }
 
-    /** PR-65: a path that only starts like one of Contexa's is the application's, and the decision reaches it. */
+    /** A path that only starts like one of Contexa's is the application's, and the decision reaches it. */
     @ParameterizedTest
+    @DisplayName("An application path that only starts like Contexa's meets the challenge")
     @ValueSource(strings = {"/logout-report", "/logoutreport", "/logout/report", "/contexa/zero-trust-export",
             "/contexa/step-up-history", "/contexa/api/agent-confirmations-export", "/.well-known/customer-export",
             "/contexa/admin/api/mfa-audit"})
@@ -472,8 +474,9 @@ class ZeroTrustChallengeFilterTest {
         assertThat(filter.shouldNotFilter(request)).isFalse();
     }
 
-    /** PR-65: what the container resolves to another path never counts as Contexa's, whatever it starts with. */
+    /** What the container resolves to another path never counts as Contexa's, whatever it starts with. */
     @ParameterizedTest
+    @DisplayName("A way out of Contexa's paths meets the challenge")
     @ValueSource(strings = {"/logout;x=1", "/logout/..;/owners/1", "/logout/%2e%2e/owners/1",
             "/contexa/zero-trust/..;/..;/owners/1", "/contexa/step-up/../../owners/1",
             "/contexa/api/agent-confirmations/..;/..;/..;/owners/1", "/contexa/admin/api/mfa/..;/..;/..;/..;/owners/1",
@@ -488,6 +491,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Contexa's own paths stay out of the challenge")
     @ValueSource(strings = {"/logout", "/logout/", "/contexa/zero-trust", "/contexa/zero-trust/blocked", "/contexa/step-up",
             "/contexa/step-up/passkey/options", "/contexa/api/agent-confirmations", "/contexa/api/agent-confirmations/c-1",
             "/contexa/admin/api/mfa/config", "/.well-known/authzen-configuration", "/.well-known/webauthn",
@@ -603,7 +607,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("Logout is never held by a CHALLENGE (W1-5)")
+    @DisplayName("Logout is never held by a CHALLENGE")
     void logoutPasses() throws Exception {
         when(request.getRequestURI()).thenReturn("/logout");
 
@@ -613,7 +617,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("a request the CHALLENGE in force stops is kept in its session (N-SES-1, G4-1)")
+    @DisplayName("a request the CHALLENGE in force stops is kept in its session")
     void aRequestStoppedByTheChallengeIsKeptInItsSession() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -629,7 +633,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("a request stopped while the step-up is being opened is kept in its session too (N-SES-1, G4-1)")
+    @DisplayName("a request stopped while the step-up is being opened is kept in its session too")
     void aRequestStoppedWhileTheStepUpOpensIsKeptInItsSession() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -646,7 +650,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("a request the filter lets through is not recorded by it (N-SES-1)")
+    @DisplayName("a request the filter lets through is not recorded by it")
     void aRequestLetThroughIsNotRecordedByTheFilter() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -662,7 +666,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("A1-13: an agent under CHALLENGE is not sent into the people's MFA flow")
+    @DisplayName("An agent under CHALLENGE is not sent into the people's MFA flow")
     void anAgentUnderChallengeWaitsForItsAccountablePartyInsteadOfMfa() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/reports");
         setUpChallengeAuthentication();
@@ -678,7 +682,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-1: an agent acting for the user waits on its own CHALLENGE, not the user's")
+    @DisplayName("An agent acting for the user waits on its own CHALLENGE, not the user's")
     void anAgentActingForTheUserReadsItsOwnChallenge() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/reports");
         setUpChallengeAuthentication();
@@ -697,7 +701,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("A1-13: a CHALLENGE decided in an agent's request starts no MFA flow")
+    @DisplayName("A CHALLENGE decided in an agent's request starts no MFA flow")
     void aChallengeDecidedInAnAgentsRequestStartsNoMfaFlow() throws Exception {
         setUpChallengeAuthentication();
         when(request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP)).thenReturn(agentStamp());
@@ -707,7 +711,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-2: with the confirmation gate an agent's request goes to the gate, a person's does not")
+    @DisplayName("With the confirmation gate an agent's request goes to the gate, a person's does not")
     void anAgentsRequestMeetsTheConfirmationGateAndAPersonsTheMfaFlow() throws Exception {
         AgentConfirmationGate gate = mock(AgentConfirmationGate.class);
         when(gate.filter(any(), any(), any(), any(), any())).thenReturn(false);
@@ -732,7 +736,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("docs/agent F-2: the agent's subject carries the request's tenant, as the decision's subject does")
+    @DisplayName("The agent's subject carries the request's tenant, as the decision's subject does")
     void theAgentsSubjectCarriesTheRequestsTenant() throws Exception {
         AgentConfirmationGate gate = mock(AgentConfirmationGate.class);
         when(gate.filter(any(), any(), any(), any(), any())).thenReturn(true);
@@ -754,7 +758,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("CF-22: a CHALLENGE decided in an agent's request is answered by the gate, a person's is not")
+    @DisplayName("A CHALLENGE decided in an agent's request is answered by the gate, a person's is not")
     void aChallengeDecidedInAnAgentsRequestIsAnsweredByTheGate() throws Exception {
         AgentConfirmationGate gate = mock(AgentConfirmationGate.class);
         when(gate.answerDecidedChallenge(any(), any(), any())).thenReturn(true);
@@ -773,7 +777,7 @@ class ZeroTrustChallengeFilterTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-2: the agent polls its confirmation without meeting its own CHALLENGE")
+    @DisplayName("The agent polls its confirmation without meeting its own CHALLENGE")
     void theConfirmationStatusIsNotHeldByTheChallenge() {
         when(request.getRequestURI()).thenReturn("/contexa/api/agent-confirmations/c-1");
         when(request.getContextPath()).thenReturn("");

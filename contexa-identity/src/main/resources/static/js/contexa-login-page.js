@@ -1,7 +1,7 @@
 (function () {
     var configEl = document.getElementById('contexa-page-config');
     if (!configEl) {
-        // CL-11: without it the script stopped with a TypeError and the button did nothing.
+        // Without it the script stopped with a TypeError and the button did nothing.
         var area = document.getElementById('message-area');
         var missing = 'This page needs the element id="contexa-page-config" (see "Rules for your own MFA pages").';
         if (area) {

@@ -8,6 +8,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -30,6 +31,7 @@ class PromptInspectionCoverageTest {
 
     /** The entries of the base (v20) dictionary, which the v21 and v1.0 dictionaries are built on. */
     @Test
+    @DisplayName("Every dictionary entry is compared inspected elsewhere or named not comparable")
     void everyDictionaryEntryIsComparedInspectedElsewhereOrNamedNotComparable() {
         Set<String> entries = SecurityDecisionPromptDictionary.ENTRIES.stream()
                 .map(entry -> entry.block().name() + "." + entry.name()).collect(Collectors.toSet());
@@ -47,8 +49,9 @@ class PromptInspectionCoverageTest {
                 && !why.source().isBlank() && why.reason() != null && !why.reason().isBlank());
     }
 
-    /** Finding 7 of the v21 plan: every entry of the v21 dictionary alone is compared once its line is drawn. */
+    /** Every entry of the v21 dictionary alone is compared once its line is drawn. */
     @Test
+    @DisplayName("Every entry of the v21 dictionary alone is compared when drawn")
     void everyEntryOfTheV21DictionaryAloneIsComparedWhenDrawn() {
         Set<String> v20 = SecurityDecisionPromptDictionary.ENTRIES.stream()
                 .map(entry -> entry.block().name() + "." + entry.name()).collect(Collectors.toSet());
@@ -62,8 +65,9 @@ class PromptInspectionCoverageTest {
                 .doesNotContainAnyElementsOf(FactAccuracyCheck.NOT_COMPARABLE.keySet());
     }
 
-    /** v1.0 (plan 2.3 A20 to A27): every entry v1.0 adds is compared, inspected elsewhere or named not comparable. */
+    /** Every entry v1.0 adds is compared, inspected elsewhere or named not comparable. */
     @Test
+    @DisplayName("Every entry v1 adds is compared inspected elsewhere or named not comparable")
     void everyEntryV1AddsIsComparedInspectedElsewhereOrNamedNotComparable() {
         Set<String> v21 = SecurityDecisionPromptDictionary.V21_ENTRIES.stream()
                 .map(entry -> entry.block().name() + "." + entry.name()).collect(Collectors.toSet());
@@ -83,6 +87,7 @@ class PromptInspectionCoverageTest {
     }
 
     @Test
+    @DisplayName("A drawn line of an entry without a sealed source is counted not comparable with its reason")
     void aDrawnLineOfAnEntryWithoutASealedSourceIsCountedNotComparableWithItsReason() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "PeerReference: "));
 
@@ -95,6 +100,7 @@ class PromptInspectionCoverageTest {
     }
 
     @Test
+    @DisplayName("The request path text is compared with the sealed request path")
     void theRequestPathTextIsComparedWithTheSealedRequestPath() {
         InspectionGolden.Render render = InspectionGolden.render(text ->
                 text.contains("source=request path (requester); \""));
@@ -109,8 +115,9 @@ class PromptInspectionCoverageTest {
         assertThat(found.get(0).sourceRef()).isEqualTo("canonicalContext.resource.requestPath");
     }
 
-    /** N-INJ-3: the business label's UNTRUSTED TEXT line is compared with the sealed label. */
+    /** The business label's UNTRUSTED TEXT line is compared with the sealed label. */
     @Test
+    @DisplayName("The business label text is compared with the sealed label")
     void theBusinessLabelTextIsComparedWithTheSealedLabel() {
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains("=== REQUEST"));
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER.deserialize(
@@ -130,6 +137,7 @@ class PromptInspectionCoverageTest {
     }
 
     @Test
+    @DisplayName("A cut text keeps the first code points of its source and counts the rest")
     void aCutTextKeepsTheFirstCodePointsOfItsSourceAndCountsTheRest() {
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains("=== REQUEST"));
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER.deserialize(
@@ -150,10 +158,11 @@ class PromptInspectionCoverageTest {
     }
 
     /**
-     * R1b-2: the inspector expects the line form the render draws. A sealed author text with line breaks, a tab, a line
+     * The inspector expects the line form the render draws. A sealed author text with line breaks, a tab, a line
      * separator, a control character and quotes is drawn escaped, and the inspector finds the drawn line the sealed one.
      */
     @Test
+    @DisplayName("The escaped line form of a text is what the inspector expects")
     void theEscapedLineFormOfATextIsWhatTheInspectorExpects() {
         InspectionGolden.Render base = InspectionGolden.render(text -> text.contains("=== REQUEST"));
         InspectionGolden.Render render = InspectionGolden.renderWith(base, context -> {
@@ -172,6 +181,7 @@ class PromptInspectionCoverageTest {
     }
 
     @Test
+    @DisplayName("A request body text cannot be compared and says so")
     void aRequestBodyTextCannotBeComparedAndSaysSo() {
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains("=== REQUEST"));
         String drawn = withUntrusted(render.userPrompt(),

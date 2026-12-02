@@ -30,7 +30,7 @@ import java.util.Map;
  * sealed field, the system and user prompts were captured and match their hashes (the prompt hash is the one the
  * render's metadata computes over {@code system \n---\n user}), the prompt the model got is the rendered one or the
  * difference is recorded (compression or layout-only normalization), the request and correlation ids are there to
- * trace it, and the decision's output retries agree with its model call stages and its single retry fields (N-OUT-3).
+ * trace it, and the decision's output retries agree with its model call stages and its single retry fields.
  * Runs on every layout.
  */
 public final class SealIntegrityCheck implements PromptInspectionCheck {
@@ -39,10 +39,10 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
 
     private static final String PACKAGE = "sealedPackage.";
     private static final String STAGES = PACKAGE + "decisionJson.modelCallStages";
-    /** N-OUT-3: where the sealed decision keeps its output retries and the single retry fields. */
+    /** Where the sealed decision keeps its output retries and the single retry fields. */
     private static final String MODEL_OUTPUT = PACKAGE + "decisionJson.modelOutput.";
     private static final String RETRIES = PromptRuntimeTelemetrySupport.OUTPUT_RETRIES;
-    /** N-OUT-3: the single retry fields, of the model output and of every model call stage. */
+    /** The single retry fields, of the model output and of every model call stage. */
     private static final String RETRY_ATTEMPTED = "securityDecisionOutputRetryAttempted";
     private static final String RETRY_REASON = "securityDecisionOutputRetryReason";
     private static final String RETRY_SUCCEEDED = "securityDecisionOutputRetrySucceeded";
@@ -51,7 +51,7 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
 
     private final SealedEvidencePackageIntegrity integrity;
 
-    /** docs/agent A5-6: the check with the integrity that also verifies a schema 3 package's signature. */
+    /** The check with the integrity that also verifies a schema 3 package's signature. */
     public SealIntegrityCheck(SealedEvidencePackageIntegrity integrity) {
         this.integrity = integrity;
     }
@@ -93,7 +93,7 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
     }
 
     /**
-     * W6-6 (P6-CHANGE-4): the sealed prompt is the one the decision rests on, the prompt the last model call sent (a
+     * The sealed prompt is the one the decision rests on, the prompt the last model call sent (a
      * second pass that called the model again is the last call; one that did not leaves the first pass last). A
      * decision that recorded no model call stages is not compared; its decision JSON that does not read is the package
      * hash's to point at.
@@ -122,8 +122,8 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
     }
 
     /**
-     * N-OUT-3: the decision's output retries agree with its model call stages and its single retry fields. The step
-     * asks a run's answer again once (W4-5), so a stage that retried owns the next retry of the list, which names the
+     * The decision's output retries agree with its model call stages and its single retry fields. The step
+     * asks a run's answer again once, so a stage that retried owns the next retry of the list, which names the
      * stage's layer and the reason, outcome and broken rule the stage recorded; a stage that did not retry owns none,
      * and a retry no stage owns is pointed at. The retry of the last model call is the one the single retry fields
      * name. A package sealed before the retries were kept, or of a decision without a retry, holds no list and is not
@@ -177,7 +177,7 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
     }
 
     /**
-     * N-OUT-3: the single retry fields name the retry of the last model call (the one its stage owns). Fields that name
+     * The single retry fields name the retry of the last model call (the one its stage owns). Fields that name
      * none are not compared: a later layer that did not call the model clears them while the retries keep the first
      * layer's.
      */
@@ -193,7 +193,7 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
                 MODEL_OUTPUT + RETRY_REASON, "the single retry fields do not name the retry of the last model call");
     }
 
-    /** N-OUT-3: one output retry as a stage, the retries or the single fields name it; a value not named is null. */
+    /** One output retry as a stage, the retries or the single fields name it; a value not named is null. */
     private record Retry(String layer, String reason, String succeeded, String failureReason) {
 
         static Retry of(JsonNode layer, JsonNode reason, JsonNode succeeded, JsonNode failureReason) {
@@ -230,7 +230,7 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
         }
     }
 
-    /** Q-21: what failed, by the field that shows it. */
+    /** What failed, by the field that shows it. */
     private PromptInspectionFinding mismatch(PromptInspectionTally tally, SealedEvidencePackage sealed,
                                              SealedEvidencePackageIntegrity.Cause cause) {
         return switch (cause) {
@@ -272,9 +272,9 @@ public final class SealIntegrityCheck implements PromptInspectionCheck {
     }
 
     /**
-     * R1b-9: the package is traced by its correlation id, the request's id, and the request facts sealed with it name
+     * The package is traced by its correlation id, the request's id, and the request facts sealed with it name
      * the same request (the assembler writes the request id, else the correlation id). Request facts that do not read
-     * are named once already (R1b-5).
+     * are named once already.
      */
     private static void trace(PromptInspectionTally tally, String correlationId) {
         if (!hasText(correlationId)) {

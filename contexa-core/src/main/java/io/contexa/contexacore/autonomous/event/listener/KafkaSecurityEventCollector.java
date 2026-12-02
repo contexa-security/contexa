@@ -51,7 +51,7 @@ import org.springframework.messaging.handler.annotation.Payload;
 @Slf4j
 public class KafkaSecurityEventCollector implements SecurityEventCollector {
 
-    /** Q-26: on an event whose publication failed, so that it was analysed by the node that had it. */
+    /** On an event whose publication failed, so that it was analysed by the node that had it. */
     public static final String ANALYSED_ON_THE_PUBLISHING_NODE = "analysedOnThePublishingNode";
 
     private static final String RECORD_TOPIC = "kafka.topic";
@@ -63,7 +63,7 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
     private final SecurityKafkaProperties securityKafkaProperties;
     private final List<SecurityEventListener> listeners;
     /**
-     * The recent events by id, with when they happened: only their number is read. PR-91: the events themselves are not
+     * The recent events by id, with when they happened: only their number is read. The events themselves are not
      * kept, since an analysed event holds its whole context.
      */
     private final Map<String, Instant> eventCache;
@@ -234,7 +234,7 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
     }
 
     /**
-     * Q-26: hands an event Kafka did not take to the listeners of this node, as a consumed event is handed to them. Its
+     * Hands an event Kafka did not take to the listeners of this node, as a consumed event is handed to them. Its
      * id is the one it was published under, so a copy that reached the broker after all is the same event to the
      * analysis.
      */

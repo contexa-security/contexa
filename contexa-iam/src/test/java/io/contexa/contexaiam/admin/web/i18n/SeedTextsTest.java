@@ -42,7 +42,7 @@ class SeedTextsTest {
             "only.korean", Map.of("ko", "한국어만")));
 
     @Test
-    @DisplayName("D31: a seed text is shown in the language of the page, whichever language it was stored in")
+    @DisplayName("A seed text is shown in the language of the page, whichever language it was stored in")
     void aSeedTextIsShownInTheLanguageOfThePage() {
         assertThat(texts.translate(GROUP_KO, Locale.ENGLISH)).isEqualTo("Development division");
         assertThat(texts.translate("Development division", Locale.KOREAN)).isEqualTo(GROUP_KO);
@@ -50,7 +50,7 @@ class SeedTextsTest {
     }
 
     @Test
-    @DisplayName("D31: a text that is no seed text, or a seed text without the page's language, stays as it is")
+    @DisplayName("A text that is no seed text, or a seed text without the page's language, stays as it is")
     void otherTextsStayAsTheyAre() {
         assertThat(texts.translate("A group an administrator named", Locale.ENGLISH))
                 .isEqualTo("A group an administrator named");
@@ -61,7 +61,7 @@ class SeedTextsTest {
     }
 
     @Test
-    @DisplayName("D31: a generated text keeps the value it names")
+    @DisplayName("A generated text keeps the value it names")
     void aGeneratedTextKeepsTheValueItNames() {
         assertThat(texts.translate("Auto-synchronized policy for role 'ROLE_USER'", Locale.KOREAN))
                 .isEqualTo("역할 'ROLE_USER' 의 자동 동기화 정책");
@@ -70,7 +70,7 @@ class SeedTextsTest {
     }
 
     @Test
-    @DisplayName("D31: a label that names a seed text and what it belongs to is translated in its seed part")
+    @DisplayName("A label that names a seed text and what it belongs to is translated in its seed part")
     void aLabelWithTheNameOfWhatItBelongsToIsTranslated() {
         assertThat(texts.translate(GROUP_KO + " (ROLE_DEVELOPER)", Locale.ENGLISH))
                 .isEqualTo("Development division (ROLE_DEVELOPER)");
@@ -79,7 +79,7 @@ class SeedTextsTest {
     }
 
     @Test
-    @DisplayName("D31: the seed texts of the module are read from the class path, each in Korean and English")
+    @DisplayName("The seed texts of the module are read from the class path, each in Korean and English")
     void theSeedTextsOfTheModuleAreRead() throws IOException {
         SeedTexts loaded = SeedTexts.load(new PathMatchingResourcePatternResolver());
 
@@ -100,7 +100,7 @@ class SeedTextsTest {
     }
 
     @Test
-    @DisplayName("D31: every Korean text of the IAM seed SQL is a seed text")
+    @DisplayName("Every Korean text of the IAM seed SQL is a seed text")
     void everyKoreanTextOfTheSeedSqlIsASeedText() throws IOException {
         SeedTexts loaded = SeedTexts.load(new PathMatchingResourcePatternResolver());
         String sql;

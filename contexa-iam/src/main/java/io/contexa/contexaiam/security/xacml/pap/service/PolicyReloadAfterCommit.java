@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Reloads the authorization policies once the transaction that changed them has committed (D61). The reload is
+ * Reloads the authorization policies once the transaction that changed them has committed. The reload is
  * serialized and reads the policies; run inside the changing transaction, it flushed that transaction's pending writes
  * while holding the reload lock, so a transaction that held a row lock and waited for the reload lock, and one that held
  * the reload lock and waited for the row lock, waited for each other until the server was restarted. Run after the

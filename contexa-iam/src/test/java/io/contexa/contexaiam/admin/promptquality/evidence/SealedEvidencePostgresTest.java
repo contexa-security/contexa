@@ -53,9 +53,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Quality plan 3.7, 3.8 on a database with the schema of a new installation: the sealed evidence lists the sealed
+ * On a database with the schema of a new installation: the sealed evidence lists the sealed
  * decisions of a period newest first with the action and the version of the decision and the result of the three
  * checks of the evidence audit by the latest inspection, the totals of the period and its versions, filtered and paged;
  * one sealed decision reads what it was made from, what went into it and its replays from the audit log.
@@ -116,6 +117,7 @@ class SealedEvidencePostgresTest {
     }
 
     @Test
+    @DisplayName("The sealed decisions of the period are listed newest first with the three checks")
     void theSealedDecisionsOfThePeriodAreListedNewestFirstWithTheThreeChecks() {
         EvidencePage page = queries.evidence(filter(null, null, null, null, null), 0, 20);
 
@@ -146,6 +148,7 @@ class SealedEvidencePostgresTest {
     }
 
     @Test
+    @DisplayName("The list is filtered by action, version, result, user, path and finding, and paged")
     void theListIsFilteredByActionVersionResultUserPathAndFindingAndPaged() {
         assertThat(ids(filter("BLOCK", null, null, null, null))).containsExactly("e1");
         assertThat(ids(filter(null, "v2.0", null, null, null))).containsExactly("e3");
@@ -185,6 +188,7 @@ class SealedEvidencePostgresTest {
      * of its user prompt with the findings on their lines, and its replays from the audit log, newest first.
      */
     @Test
+    @DisplayName("A sealed decision reads what it was made from, what went into it and its replays")
     void aSealedDecisionReadsWhatItWasMadeFromWhatWentIntoItAndItsReplays() {
         SealedEvidencePackage sealed = packages.findByPackageId("e1").orElseThrow();
         sealed.setUserPromptText("=== REQUEST ===\n[R1] Target: /api/projects/GB-500/exports\n"
@@ -249,6 +253,7 @@ class SealedEvidencePostgresTest {
 
     /** An inspection that failed checked nothing: the three checks read as not checked. */
     @Test
+    @DisplayName("A failed inspection checks nothing")
     void aFailedInspectionChecksNothing() {
         PromptInspector inspector = mock(PromptInspector.class);
         when(inspector.inspect(any(SealedEvidencePackage.class))).thenReturn(new PromptInspectionResult("e5",

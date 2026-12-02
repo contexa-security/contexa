@@ -50,7 +50,7 @@ public class ZeroTrustEventListener {
         this.unanalysedRequestRecorder = unanalysedRequestRecorder;
     }
 
-    /** Console design 7.5: counts the protected calls the decision in force settles here; null counts none. */
+    /** Counts the protected calls the decision in force settles here; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }
@@ -60,7 +60,7 @@ public class ZeroTrustEventListener {
         long startTime = System.currentTimeMillis();
 
         try {
-            // PR-21: as at a protected method, a mode that allows no analysis sends nothing to it: every event ends in a model call.
+            // As at a protected method, a mode that allows no analysis sends nothing to it: every event ends in a model call.
             if (!securityZeroTrustProperties.allowsLlmAnalysis()) {
                 return;
             }
@@ -106,8 +106,7 @@ public class ZeroTrustEventListener {
      * Whether a synchronous {@code @Protectable} request is analysed. Unlike an asynchronous one, an ALLOW in force
      * for its session does not answer it: the application protected the operation synchronously so that it is decided
      * before it runs, and an ALLOW of an earlier request of the session (a document read seconds before) says nothing
-     * about it. A business agent sends its requests seconds apart, inside an ALLOW's validity (docs/agent A7-2, real
-     * server 2026-10-23). A restriction in force (BLOCK, CHALLENGE, ESCALATE) still answers it, as does a decision of
+     * about it. A business agent sends its requests seconds apart, inside an ALLOW's validity. A restriction in force (BLOCK, CHALLENGE, ESCALATE) still answers it, as does a decision of
      * the same context that waits for its audit record.
      */
     public boolean shouldPublishSynchronousAuthorizationEvent(ZeroTrustSpringEvent event) {
@@ -163,7 +162,7 @@ public class ZeroTrustEventListener {
     }
 
     /**
-     * docs/agent A5-1: the key the request's decision is read under: an agent acting for a person reads its own
+     * The key the request's decision is read under: an agent acting for a person reads its own
      * decisions, everyone else the user ID's.
      */
     private static String decisionKey(ZeroTrustSpringEvent event) {
@@ -171,7 +170,7 @@ public class ZeroTrustEventListener {
         return subject != null ? subject.storageKey() : event.getUserId();
     }
 
-    /** A request answered by the decision in force reaches no analysis; its session still keeps it (N-SES-1). */
+    /** A request answered by the decision in force reaches no analysis; its session still keeps it. */
     private void recordUnanalysed(ZeroTrustSpringEvent event) {
         String userId = decisionKey(event);
         if (unanalysedRequestRecorder == null || userId == null || userId.isBlank()) {
@@ -218,9 +217,9 @@ public class ZeroTrustEventListener {
         }
 
         try {
-            // docs/agent A5-1: read through the request's subject, so that an agent acting for a person is also
-            // answered by the person's BLOCK (finding F-5: a synchronous request of the agent was analysed in place
-            // and let through while the person was blocked).
+            // Read through the request's subject, so that an agent acting for a person is also answered by the
+            // person's BLOCK; otherwise a synchronous request of the agent would be analysed in place and let through
+            // while the person is blocked.
             ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(event.getUserId(), event.getPayload());
             ZeroTrustAction currentAction = subject != null
                     ? subject.currentAction(actionRepository, contextBindingHash)

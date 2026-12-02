@@ -130,7 +130,7 @@ public class PolicyDuplicateDetector {
     }
 
     /**
-     * D65: the duplicates of every active policy among the others, exactly as {@link #detect(Policy, List)} gives them
+     * The duplicates of every active policy among the others, exactly as {@link #detect(Policy, List)} gives them
      * for each active policy in turn, in the same order. The signatures, target keys and conditions of each policy are
      * worked out once instead of once per pair, and a policy is compared only with the active policies that can be a
      * duplicate of it: the same signature (exact), the same normalized signature (semantic), or, with the same effect,

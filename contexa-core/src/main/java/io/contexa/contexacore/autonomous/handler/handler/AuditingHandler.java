@@ -64,7 +64,7 @@ public class AuditingHandler implements SecurityEventHandler {
             details.put("eventId", event.getEventId());
             details.put("decision", result.getAction());
             details.put("llmProposedAction", result.getProposedAction());
-            // G26 (console design 7.7): the decision's score is the model's audit score when the decision itself keeps
+            // The decision's score is the model's audit score when the decision itself keeps
             // none; it is kept for the audit only and decides nothing.
             Double riskScore = auditRiskScore(result);
             Double confidence = auditConfidence(result);
@@ -97,7 +97,7 @@ public class AuditingHandler implements SecurityEventHandler {
                 details.put("targetResource", targetResource);
             }
 
-            // docs/agent A5-5: the decision record fields (AG-8) and the request's correlation.
+            // The decision record fields and the request's correlation.
             AgentDecisionRecord record = AgentDecisionRecord.of(event, result);
             centralAuditFacade.recordSync(AuditRecord.builder()
                     .correlationId(correlationId(event))
@@ -149,12 +149,12 @@ public class AuditingHandler implements SecurityEventHandler {
         return id.length() > 64 ? id.substring(0, 64) : id;
     }
 
-    /** The decision's risk score, else the model's audit score (G26). */
+    /** The decision's risk score, else the model's audit score. */
     static Double auditRiskScore(ProcessingResult result) {
         return result.getRiskScore() != null ? result.getRiskScore() : result.resolveAuditRiskScore();
     }
 
-    /** The decision's confidence, else the model's audit confidence (G26). */
+    /** The decision's confidence, else the model's audit confidence. */
     static Double auditConfidence(ProcessingResult result) {
         return result.getConfidence() != null ? result.getConfidence() : result.resolveAuditConfidence();
     }

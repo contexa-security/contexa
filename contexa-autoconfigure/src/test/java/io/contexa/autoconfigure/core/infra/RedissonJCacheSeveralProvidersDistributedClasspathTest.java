@@ -26,7 +26,7 @@ import javax.cache.CacheManager;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-203: an application with a JCache provider of its own has two once org.redisson:redisson, which the distributed
+ * An application with a JCache provider of its own has two once org.redisson:redisson, which the distributed
  * mode needs, is on the class path. Spring Boot picks none of them, the application's javax.cache.CacheManager is not
  * made, and the start said "consider defining a bean" and nothing of why. The failed start names the cause and
  * spring.cache.jcache.provider. It runs on the class path with Redisson, where javax.cache is.

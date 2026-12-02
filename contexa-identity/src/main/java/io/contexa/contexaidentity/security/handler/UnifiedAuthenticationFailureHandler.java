@@ -83,7 +83,7 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
 
     @Nullable
     private volatile MfaFlowUrlRegistry flowUrlRegistry;
-    /** Console design 7.3: records a failed challenge as the decision's outcome; null records none. */
+    /** Records a failed challenge as the decision's outcome; null records none. */
     private volatile ZeroTrustDecisionOutcomes decisionOutcomes;
 
     /** The addresses of each MFA flow, so that a failed password step returns to the sign-in page of its own flow. */
@@ -214,7 +214,7 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
             handleBlockMfaFailure(request, response, factorContext);
             return;
         }
-        // Console design 7.3: a challenge in force whose MFA used up its retries failed.
+        // A challenge in force whose MFA used up its retries failed.
         if (factorContext.getCurrentState() == MfaState.MFA_RETRY_LIMIT_EXCEEDED
                 && factorContext.getUsername() != null) {
             ChallengeResolution.recordChallengeFailure(actionRedisRepository, decisionOutcomes,

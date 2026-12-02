@@ -46,18 +46,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-12 and R-17 of docs/agent/운영모드-정상화-구현계획.md: a user named as one of Contexa's accounts is that account only
+ * A user named as one of Contexa's accounts is that account only
  * where the application's users sign in as Contexa's accounts. Under FULL with HOST_OWNED, Contexa's main chain signs the
  * application's users in from the application's store, so a user of a Contexa account's name is another person there,
  * and keeps a copy of its own.
  */
-@DisplayName("미러의 Contexa 계정 판단은 앱 사용자가 Contexa 계정으로 로그인할 때뿐이다(R-12, R-17)")
+@DisplayName("The mirror treats a user as a Contexa account only when the application's user signs in with a Contexa account")
 class ContexaAccountsOfTheApplicationsSignInTest {
 
     private final UserRepository users = mock(UserRepository.class);
 
     @Test
-    @DisplayName("FULL + HOST_OWNED: 앱 저장소로 로그인한 같은 이름의 사용자는 Contexa 계정이 아니라 사본을 가진다")
+    @DisplayName("FULL + HOST_OWNED: a user with the same name who signed in through the application's store has a copy, not a Contexa account")
     void anApplicationsUserOfFullWithHostOwnedKeepsItsCopy() {
         DefaultBridgeUserMirrorSyncService service = service("FULL", SecurityOwnershipMode.HOST_OWNED);
         when(users.findOwnAccountId("USR001")).thenReturn(Optional.of(7L));
@@ -70,7 +70,7 @@ class ContexaAccountsOfTheApplicationsSignInTest {
     }
 
     @Test
-    @DisplayName("FULL + HOST_OWNED에서 앱 저장소가 없어 Contexa 저장소가 로그인시키면 같은 이름은 그 계정이다")
+    @DisplayName("In FULL + HOST_OWNED, when the application has no store and the Contexa store signs the user in, the same name is that account")
     void anAccountOfFullWithHostOwnedWithoutAnApplicationsStoreIsTheAccount() {
         DefaultBridgeUserMirrorSyncService service = service("FULL", SecurityOwnershipMode.HOST_OWNED);
         service.setApplicationsUsersAreContexaAccounts(() -> true);
@@ -84,7 +84,7 @@ class ContexaAccountsOfTheApplicationsSignInTest {
     }
 
     @Test
-    @DisplayName("FULL + CONTEXA_OWNED: 같은 이름은 지금처럼 Contexa 계정이다")
+    @DisplayName("FULL + CONTEXA_OWNED: the same name is the Contexa account, as before")
     void anAccountOfFullWithContexaOwnedIsTheAccount() {
         DefaultBridgeUserMirrorSyncService service = service("FULL", SecurityOwnershipMode.CONTEXA_OWNED);
         when(users.findOwnAccountId("USR001")).thenReturn(Optional.of(7L));

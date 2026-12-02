@@ -183,7 +183,7 @@ class PromptContextAuthorizationServiceTest {
     }
 
     /**
-     * P3-EXTRA-2: the authorization marks are added to the document the store found, which keeps its stored id and its
+     * The authorization marks are added to the document the store found, which keeps its stored id and its
      * search score, so the sealed record of the related documents still points at the stored rows.
      */
     @Test

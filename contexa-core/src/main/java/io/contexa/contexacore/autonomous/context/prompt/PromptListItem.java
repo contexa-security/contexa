@@ -22,7 +22,7 @@ package io.contexa.contexacore.autonomous.context.prompt;
  * @param name       the name the item is compared by (dimension, action, role)
  * @param rank       the number the item is compared by (hour, frequency, day of week, epoch milliseconds)
  * @param sameTarget whether a past record is about the request's target
- * @param id         the stored ID of a past record, which decides a tie in its order (W3-18); null for other items
+ * @param id         the stored ID of a past record, which decides a tie in its order; null for other items
  */
 public record PromptListItem(String text, String name, long rank, boolean sameTarget, String id) {
 

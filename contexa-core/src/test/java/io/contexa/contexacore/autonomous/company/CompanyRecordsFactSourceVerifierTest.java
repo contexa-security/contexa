@@ -34,6 +34,7 @@ import io.contexa.contexacore.verification.inspection.PromptFactSourceVerifier.S
 import io.contexa.contexacore.verification.inspection.PromptFactSourceVerifier.SourceReading;
 import io.contexa.contexacore.verification.inspection.PromptInspectionSubject;
 import io.contexa.contexacore.verification.inspection.PromptInspectionUnavailableException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 
@@ -51,8 +52,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent OC-4: the source truth check reads Contexa's own company records and delegations again, for the approval
- * the sealed decision collected first (plan 2.1 of the prompt quality redesign: not the one the prompt's line names).
+ * The source truth check reads Contexa's own company records and delegations again, for the approval the sealed
+ * decision collected first (not the one the prompt's line names).
  */
 class CompanyRecordsFactSourceVerifierTest {
 
@@ -74,6 +75,7 @@ class CompanyRecordsFactSourceVerifierTest {
     }
 
     @Test
+    @DisplayName("The records the decision used are read again")
     void theRecordsTheDecisionUsedAreReadAgain() {
         CanonicalSecurityContext context = context("alice", 300, new AssignmentRecord("HX-310", true, "DESIGN"));
         context.getFrictionProfile().setApprovalRecords(List.of(approval("APR-1", "pm-11")));
@@ -90,6 +92,7 @@ class CompanyRecordsFactSourceVerifierTest {
     }
 
     @Test
+    @DisplayName("Account management over the limit and records not looked up are read as the prompt states them")
     void accountManagementOverTheLimitAndRecordsNotLookedUpAreReadAsThePromptStatesThem() {
         CanonicalSecurityContext customer = context("alice", 900, new AssignmentRecord("C-0042", false,
                 CompanyRecordSet.ACCOUNT_MANAGER));
@@ -103,6 +106,7 @@ class CompanyRecordsFactSourceVerifierTest {
 
     /** The approval line names the first approval with its approver; one collected without an approver is not read. */
     @Test
+    @DisplayName("The first approval the decision collected is read when it names its approver")
     void theFirstApprovalTheDecisionCollectedIsReadWhenItNamesItsApprover() {
         CanonicalSecurityContext context = context("alice", 300, null);
         context.getFrictionProfile().setOnCall(null);
@@ -112,6 +116,7 @@ class CompanyRecordsFactSourceVerifierTest {
     }
 
     @Test
+    @DisplayName("A decision without company records has nothing to compare and a person gone is records not kept")
     void aDecisionWithoutCompanyRecordsHasNothingToCompareAndAPersonGoneIsRecordsNotKept() {
         CanonicalSecurityContext plain = context("alice", null, null);
         plain.setFrictionProfile(null);
@@ -125,6 +130,7 @@ class CompanyRecordsFactSourceVerifierTest {
     }
 
     @Test
+    @DisplayName("The delegation the decision used is read again from the registry")
     void theDelegationTheDecisionUsedIsReadAgainFromTheRegistry() {
         AgentDelegation delegation = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent",
                 null, "REPORTING", null, List.of("READ"), List.of("HX-310"), false, null, null,
@@ -147,6 +153,7 @@ class CompanyRecordsFactSourceVerifierTest {
     }
 
     @Test
+    @DisplayName("A store that cannot be read now has the package inspected later")
     void aStoreThatCannotBeReadNowHasThePackageInspectedLater() {
         CompanyRecordStore failing = mock(CompanyRecordStore.class);
         when(failing.ofSubject(any(), any())).thenThrow(new DataAccessResourceFailureException("down"));

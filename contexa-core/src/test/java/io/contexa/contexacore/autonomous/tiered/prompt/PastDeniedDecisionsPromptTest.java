@@ -32,9 +32,8 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W5-4: the user's recent decisions that did not allow are lines of the past records block, sealed with the prompt. A
- * decision's target is path variables a requester wrote: its line says the target is in UNTRUSTED TEXT, which quotes it
- * (A3-5).
+ * The user's recent decisions that did not allow are lines of the past records block, sealed with the prompt. A
+ * decision's target is path variables a requester wrote: its line says the target is in UNTRUSTED TEXT, which quotes it.
  */
 class PastDeniedDecisionsPromptTest {
 

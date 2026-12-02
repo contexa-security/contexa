@@ -148,7 +148,7 @@ class MfaStateMachineConfigurationTest {
         when(factorContext.getRetryCount()).thenReturn(1);
         when(factorContext.getCurrentProcessingFactor()).thenReturn(null);
 
-        // 상태를 FACTOR_VERIFICATION_PENDING 까지 전이
+        // Move the state up to FACTOR_VERIFICATION_PENDING
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.PRIMARY_AUTH_SUCCESS).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.MFA_REQUIRED_SELECT_FACTOR).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.FACTOR_SELECTED).build())).blockFirst();
@@ -157,7 +157,7 @@ class MfaStateMachineConfigurationTest {
 
         assertThat(stateMachine.getState().getId()).isEqualTo(MfaState.FACTOR_VERIFICATION_PENDING);
 
-        // 이벤트 실패 전달
+        // Send the failure event
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.FACTOR_VERIFICATION_FAILED).build())).blockFirst();
 
         assertThat(stateMachine.getState().getId()).isEqualTo(MfaState.FACTOR_CHALLENGE_PRESENTED_AWAITING_VERIFICATION);
@@ -171,14 +171,14 @@ class MfaStateMachineConfigurationTest {
         when(factorContext.getRetryCount()).thenReturn(3);
         when(factorContext.getCurrentProcessingFactor()).thenReturn(null);
 
-        // 상태를 FACTOR_VERIFICATION_PENDING 까지 전이
+        // Move the state up to FACTOR_VERIFICATION_PENDING
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.PRIMARY_AUTH_SUCCESS).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.MFA_REQUIRED_SELECT_FACTOR).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.FACTOR_SELECTED).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.INITIATE_CHALLENGE).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.SUBMIT_FACTOR_CREDENTIAL).build())).blockFirst();
 
-        // 이벤트 실패 전달
+        // Send the failure event
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.FACTOR_VERIFICATION_FAILED).build())).blockFirst();
 
         assertThat(stateMachine.getState().getId()).isEqualTo(MfaState.MFA_RETRY_LIMIT_EXCEEDED);
@@ -193,18 +193,18 @@ class MfaStateMachineConfigurationTest {
         when(mfaPolicyProvider.getRequiredFactorCount("testuser", "mfa-flow")).thenReturn(1L);
         when(factorContext.getCompletedFactors()).thenReturn(Collections.singletonList(mock(AuthenticationStepConfig.class)));
 
-        // FACTOR_VERIFICATION_PENDING 까지 전이
+        // Move up to FACTOR_VERIFICATION_PENDING
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.PRIMARY_AUTH_SUCCESS).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.MFA_REQUIRED_SELECT_FACTOR).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.FACTOR_SELECTED).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.INITIATE_CHALLENGE).build())).blockFirst();
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.SUBMIT_FACTOR_CREDENTIAL).build())).blockFirst();
 
-        // 검증 성공 전달
+        // Send the verification success
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.FACTOR_VERIFIED_SUCCESS).build())).blockFirst();
         assertThat(stateMachine.getState().getId()).isEqualTo(MfaState.FACTOR_VERIFICATION_COMPLETED);
 
-        // 모든 팩터 완료 전달
+        // Send that all factors are completed
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.ALL_REQUIRED_FACTORS_COMPLETED).build())).blockFirst();
 
         assertThat(stateMachine.getState().getId()).isEqualTo(MfaState.ALL_FACTORS_COMPLETED);
@@ -213,7 +213,7 @@ class MfaStateMachineConfigurationTest {
     @Test
     @DisplayName("Invalid event transition should be ignored and state remained same")
     void testInvalidEventTransitionIgnored() {
-        // NONE 상태에서는 SUBMIT_FACTOR_CREDENTIAL 이벤트를 보낼 수 없음
+        // The SUBMIT_FACTOR_CREDENTIAL event cannot be sent in the NONE state
         stateMachine.sendEvent(Mono.just(MessageBuilder.withPayload(MfaEvent.SUBMIT_FACTOR_CREDENTIAL).build())).blockFirst();
         assertThat(stateMachine.getState().getId()).isEqualTo(MfaState.NONE);
     }

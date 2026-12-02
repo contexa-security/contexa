@@ -39,7 +39,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.7, 3.8: one sealed decision as the sealed evidence shows it: what the decision was made from (its
+ * One sealed decision as the sealed evidence shows it: what the decision was made from (its
  * request, its action, the version and the model that decided, the model's reason), whether its record is whole (the
  * three checks of the evidence audit, inspected again on every reading as the sealed prompt detail always was), what
  * went into it (the prompts, the facts of the user prompt, the answer) and the replays of it, read from the audit

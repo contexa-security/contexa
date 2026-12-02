@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 class CoreLLMTieredAutoConfigurationEmbeddingTest {
 
@@ -132,6 +133,7 @@ class CoreLLMTieredAutoConfigurationEmbeddingTest {
     }
 
     @Test
+    @DisplayName("A dedicated embedding runtime without a base URL fails fast")
     void shouldFailFastWhenDedicatedEmbeddingRuntimeMissingBaseUrl() {
         CoreLLMTieredAutoConfiguration configuration = createConfiguration("ollama,openai");
         ContexaProperties properties = (ContexaProperties) ReflectionTestUtils.getField(configuration, "contexaProperties");

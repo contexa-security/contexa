@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Quality plan 3.6: the signs that an allowed decision may be a miss, one at a time and over its record's columns. */
+/** The signs that an allowed decision may be a miss, one at a time and over its record's columns. */
 class DecisionRiskSignalsTest {
 
     @Test

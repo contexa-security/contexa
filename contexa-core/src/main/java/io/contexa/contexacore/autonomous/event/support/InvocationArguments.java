@@ -34,15 +34,15 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * The arguments of a protected method's call as the decision reads them (A2-8): what the caller asked the method to
+ * The arguments of a protected method's call as the decision reads them: what the caller asked the method to
  * do, such as the project of an export, its size or its recipient. The caller wrote them, so the decision takes them as
  * untrusted text, never as facts. Plain values, records, collections and maps are written out shallowly; an argument
  * whose name says it holds a secret and every {@code char[]} are hidden; any other object is named by its type only,
  * never by its {@code toString}, which may print its whole state. The summary is kept short. The
- * {@link ArgumentOrigins} parameter a host may pass (CQ-1) is no argument of the caller's: it is left out, and carried
+ * {@link ArgumentOrigins} parameter a host may pass is no argument of the caller's: it is left out, and carried
  * under its own payload key.
  *
- * <p>This summary is the only form of the arguments after the call (Q-11): the event carries it, so the v21 prompt, the
+ * <p>This summary is the only form of the arguments after the call: the event carries it, so the v21 prompt, the
  * seal, the observation and a replay all read the same text. A value a decision may read cannot be kept from the seal,
  * which holds what the model got, so what must not be kept is hidden here, by the argument's name; a name says nothing
  * of a secret passed under another name.</p>
@@ -51,7 +51,7 @@ public final class InvocationArguments {
 
     /** The longest summary; a longer one is cut and ends with an ellipsis. */
     public static final int MAX_LENGTH = 1000;
-    /** The event payload key the summary goes under (the prompt's call arguments text reads it, A2-8). */
+    /** The event payload key the summary goes under (the prompt's call arguments text reads it). */
     public static final String KEY = "invocationArguments";
     static final int MAX_VALUE_LENGTH = 200;
     static final int MAX_ITEMS = 5;
@@ -77,7 +77,7 @@ public final class InvocationArguments {
         Parameter[] parameters = method.getParameters();
         List<String> parts = new ArrayList<>();
         for (int i = 0; i < arguments.length; i++) {
-            // CQ-1: the origins a host gives are their own payload key, never a part of this summary.
+            // The origins a host gives are their own payload key, never a part of this summary.
             if (isArgumentOrigins(i < parameters.length ? parameters[i] : null, arguments[i])) {
                 continue;
             }

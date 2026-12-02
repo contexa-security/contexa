@@ -167,24 +167,24 @@ public class PostprocessingStep implements PipelineStep {
                     aiResponse.withMetadata(key, value);
                 }
             }
-            // N-OUT-1 (G1-2): the model's raw answers, apart from the record keys.
+            // The model's raw answers, apart from the record keys.
             for (String key : PromptRuntimeTelemetrySupport.modelOutputTextKeys()) {
                 Object value = context.getMetadata(key, Object.class);
                 if (value != null) {
                     aiResponse.withMetadata(key, value);
                 }
             }
-            // N-OUT-3: the run's output retries in their order, apart from the record keys too.
+            // The run's output retries in their order, apart from the record keys too.
             Object retries = context.getMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, Object.class);
             if (retries != null) {
                 aiResponse.withMetadata(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, retries);
             }
-            // Quality plan 3.3: the run's model calls in their order, each with its times, apart from the record keys.
+            // The run's model calls in their order, each with its times, apart from the record keys.
             Object modelCalls = context.getMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, Object.class);
             if (modelCalls != null) {
                 aiResponse.withMetadata(PromptRuntimeTelemetrySupport.MODEL_CALLS, modelCalls);
             }
-            // Quality plan 3.3: a replay asks for the prompts drawn for its model call; a decision does not ask, so
+            // A replay asks for the prompts drawn for its model call; a decision does not ask, so
             // its response carries no prompt text.
             if (request != null && Boolean.TRUE.equals(
                     request.getParameter(PromptRuntimeTelemetrySupport.KEEP_DRAWN_PROMPTS, Boolean.class))) {
@@ -197,8 +197,8 @@ public class PostprocessingStep implements PipelineStep {
                     aiResponse.withMetadata(PromptRuntimeTelemetrySupport.DRAWN_USER_PROMPT, drawn.getUserPrompt());
                 }
             }
-            // V-3: the explanations a v21 answer weighed and what it still said wrongly after its retry; K17: the
-            // decision rule a v1.0 answer still broke after its retry, kept for a person's review; quality plan 3.6:
+            // The explanations a v21 answer weighed and what it still said wrongly after its retry; the
+            // decision rule a v1.0 answer still broke after its retry, kept for a person's review; and
             // what the response check found of the reason codes of the answer that was kept.
             for (String key : List.of(SecurityDecisionV21OutputInspector.HYPOTHESES,
                     SecurityDecisionV21OutputInspector.UNRESOLVED_FINDINGS,

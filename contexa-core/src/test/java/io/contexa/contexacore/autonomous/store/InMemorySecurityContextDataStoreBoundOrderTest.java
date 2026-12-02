@@ -23,7 +23,7 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-49: a per-session or per-user map past its 10,000 keys releases the keys whose expiry comes first, so the records
+ * A per-session or per-user map past its 10,000 keys releases the keys whose expiry comes first, so the records
  * written most recently stay, as they would in Redis, whatever their hash order.
  */
 class InMemorySecurityContextDataStoreBoundOrderTest {

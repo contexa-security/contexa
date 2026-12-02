@@ -113,9 +113,10 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * PR-102: codes sent at once, through the filters, the state machine and the store of the application. The factor's own
+ * Codes sent at once, through the filters, the state machine and the store of the application. The factor's own
  * filter is the one thing stood in for: it spends the code and finishes the flow in the order of Spring's one-time token
  * filter and the success and failure handlers.
  */
@@ -197,6 +198,7 @@ class MfaDoubleClickTest {
 
     @ParameterizedTest
     @MethodSource("stores")
+    @DisplayName("A second click during the verification leaves the first to finish")
     void aSecondClickDuringTheVerificationLeavesTheFirstToFinish(Store store) throws Exception {
         build(store);
         String flow = challengedFlow();
@@ -215,6 +217,7 @@ class MfaDoubleClickTest {
 
     @ParameterizedTest
     @MethodSource("stores")
+    @DisplayName("A double click never leaves the user outside")
     void aDoubleClickNeverLeavesTheUserOutside(Store store) throws Exception {
         build(store);
         Map<String, Integer> answers = new TreeMap<>();
@@ -233,6 +236,7 @@ class MfaDoubleClickTest {
 
     @ParameterizedTest
     @MethodSource("stores")
+    @DisplayName("A wrong code clicked twice leaves the next try")
     void aWrongCodeClickedTwiceLeavesTheNextTry(Store store) throws Exception {
         build(store);
         String flow = challengedFlow();
@@ -254,6 +258,7 @@ class MfaDoubleClickTest {
     /** The limit counts the codes that were compared: one refused unread tells its sender nothing, and spends nothing. */
     @ParameterizedTest
     @MethodSource("stores")
+    @DisplayName("Wrong codes at once never get more comparisons than the limit")
     void wrongCodesAtOnceNeverGetMoreComparisonsThanTheLimit(Store store) throws Exception {
         build(store);
         String flow = challengedFlow();
@@ -280,6 +285,7 @@ class MfaDoubleClickTest {
     /** A verification whose request died never ends: the state stays, and the user must be let back to the sign-in. */
     @ParameterizedTest
     @MethodSource("stores")
+    @DisplayName("A verification nobody finished gives way to the next request")
     void aVerificationNobodyFinishedGivesWayToTheNextRequest(Store store) throws Exception {
         build(store);
         settings.setStateMachineTimeoutMs(1);

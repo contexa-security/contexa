@@ -35,6 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 @ExtendWith(MockitoExtension.class)
 class OAuth2StateModeIsolationTest {
@@ -61,6 +62,7 @@ class OAuth2StateModeIsolationTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("Resource server mode does not require authorization server beans")
     void resourceServerModeDoesNotRequireAuthorizationServerBeans() throws Exception {
         AuthContextProperties properties = new AuthContextProperties();
         properties.setOauth2ServerMode(OAuth2ServerMode.RESOURCE_SERVER);
@@ -78,6 +80,7 @@ class OAuth2StateModeIsolationTest {
     }
 
     @Test
+    @DisplayName("A resource server checks another issuer's tokens with the application's only decoder")
     void aResourceServerChecksAnotherIssuersTokensWithTheApplicationsOnlyDecoder() throws Exception {
         AuthContextProperties properties = new AuthContextProperties();
         properties.setOauth2ServerMode(OAuth2ServerMode.RESOURCE_SERVER);
@@ -94,7 +97,7 @@ class OAuth2StateModeIsolationTest {
 
     /**
      * Contexa's own beans of the authorization server under their names: wherever the application could take them they are
-     * held (R-17 of docs/agent/운영모드-정상화-구현계획.md), so the adapter asks for each by its name.
+     * held, so the adapter asks for each by its name.
      */
     @SuppressWarnings("unchecked")
     private void contexasAuthorizationServerBeans(JwtEncoder encoder, OAuth2AuthorizationService authorizationService,
@@ -121,6 +124,7 @@ class OAuth2StateModeIsolationTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("Authorization server mode does not require resource server beans")
     void authorizationServerModeDoesNotRequireResourceServerBeans() throws Exception {
         AuthContextProperties properties = new AuthContextProperties();
         properties.setOauth2ServerMode(OAuth2ServerMode.AUTHORIZATION_SERVER);
@@ -146,8 +150,9 @@ class OAuth2StateModeIsolationTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("Without an application token generator, the authorization server builds Spring's own")
     void withoutAnApplicationTokenGeneratorTheAuthorizationServerBuildsSpringsOwn() throws Exception {
-        // CF-06: Spring's generator applies Spring's default claims (act, cnf) before Contexa's token customizer.
+        // Spring's generator applies Spring's default claims (act, cnf) before Contexa's token customizer.
         AuthContextProperties properties = new AuthContextProperties();
         properties.setOauth2ServerMode(OAuth2ServerMode.AUTHORIZATION_SERVER);
         ObjectProvider<OAuth2TokenGenerator> noApplicationGenerator = mock(ObjectProvider.class);

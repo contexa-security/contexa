@@ -58,9 +58,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * W5-1 (plan L1): an allowed request whose first-seen time, day, network or device on a sensitive resource no record
+ * An allowed request whose first-seen time, day, network or device on a sensitive resource no record
  * explains is held back; it is learned from its own facts once every value it held is held on two different days, or
  * once the user passes a verification on a request with the value.
  */
@@ -84,6 +85,7 @@ class LearningPromotionServiceTest {
     }
 
     @Test
+    @DisplayName("A request with an unexplained first seen value on a sensitive resource is marked held")
     void aRequestWithAnUnexplainedFirstSeenValueOnASensitiveResourceIsMarkedHeld() {
         SecurityEvent held = event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE));
         SecurityEvent normal = event("r-2", "2026-09-29T06:00:00Z", "NORMAL", device(DEVICE));
@@ -99,6 +101,7 @@ class LearningPromotionServiceTest {
     }
 
     @Test
+    @DisplayName("The first held request waits and one on the same day does not promote it")
     void theFirstHeldRequestWaitsAndOneOnTheSameDayDoesNotPromoteIt() {
         service.hold(event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)));
         service.hold(event("r-2", "2026-09-29T08:00:00Z", "CRITICAL", device(DEVICE)));
@@ -109,6 +112,7 @@ class LearningPromotionServiceTest {
     }
 
     @Test
+    @DisplayName("The same value held on another day promotes both requests from their own facts")
     void theSameValueHeldOnAnotherDayPromotesBothRequestsFromTheirOwnFacts() {
         service.hold(event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)));
         service.hold(event("r-2", "2026-09-30T06:00:00Z", "CRITICAL", device(DEVICE)));
@@ -131,6 +135,7 @@ class LearningPromotionServiceTest {
     }
 
     @Test
+    @DisplayName("A request waits while another value it held is not yet promoted")
     void aRequestWaitsWhileAnotherValueItHeldIsNotYetPromoted() {
         service.hold(event("r-1", "2026-09-29T03:00:00Z", "CRITICAL", device(DEVICE), time("03")));
         service.hold(event("r-2", "2026-09-30T06:00:00Z", "CRITICAL", device(DEVICE), time("06")));
@@ -140,6 +145,7 @@ class LearningPromotionServiceTest {
     }
 
     @Test
+    @DisplayName("A verified request with the value promotes the held requests unless the host turns it off")
     void aVerifiedRequestWithTheValuePromotesTheHeldRequestsUnlessTheHostTurnsItOff() {
         service.hold(event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)));
         service.hold(event("r-2", "2026-09-29T06:30:00Z", "CRITICAL", device("Edge/140 on WINDOWS")));
@@ -163,6 +169,7 @@ class LearningPromotionServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("A held record says its vocabulary and an unstamped one is read in todays")
     void aHeldRecordSaysItsVocabularyAndAnUnstampedOneIsReadInTodays() throws Exception {
         ObjectMapper json = new ObjectMapper();
         service.hold(event("r-1", "2026-09-29T06:00:00Z", "CRITICAL", network("10.40.12.0/24")));
@@ -192,10 +199,11 @@ class LearningPromotionServiceTest {
     }
 
     /**
-     * docs/agent A3-7: an agent's held requests are kept apart from the person's (under the agent's learning key) and,
+     * An agent's held requests are kept apart from the person's (under the agent's learning key) and,
      * promoted, are learned as the requests of their own user, the agent's own key coming from the request.
      */
     @Test
+    @DisplayName("An agents held requests are kept apart and promoted as their own users")
     void anAgentsHeldRequestsAreKeptApartAndPromotedAsTheirOwnUsers() {
         SecurityEvent first = agent(event("a-1", "2026-09-29T06:00:00Z", "NORMAL", device(DEVICE)));
         SecurityEvent second = agent(event("a-2", "2026-09-30T06:00:00Z", "NORMAL", device(DEVICE)));
@@ -210,11 +218,12 @@ class LearningPromotionServiceTest {
     }
 
     /**
-     * QF-19: an agent's held target is the target it names, not the name of the template variable. Two different new
+     * An agent's held target is the target it names, not the name of the template variable. Two different new
      * projects held on two days are two values and neither is promoted; the same project held on two days is.
      */
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("An agents held target is the target it names not the variable name")
     void anAgentsHeldTargetIsTheTargetItNamesNotTheVariableName() throws Exception {
         service.hold(agent(target(event("t-1", "2026-09-29T06:00:00Z", "NORMAL", unexplained(DeviationDimension.TARGET,
                 "projectKey")), "HX-310")));
@@ -223,7 +232,7 @@ class LearningPromotionServiceTest {
 
         verify(learning, never()).learnPromoted(anyString(), any(), any());
         assertThat(store.promotionLearning("alice::agent::report-agent")).containsOnlyKeys("t-1", "t-2");
-        // The kept value names the target by its digest, never by the requester's text (N-INJ-1).
+        // The kept value names the target by its digest, never by the requester's text.
         Map<String, Object> record = new ObjectMapper().readValue(
                 store.promotionLearning("alice::agent::report-agent").get("t-1"), Map.class);
         assertThat((List<String>) record.get("values")).singleElement()
@@ -240,10 +249,11 @@ class LearningPromotionServiceTest {
     }
 
     /**
-     * QF-19: an agent's held size and rate are the order of magnitude of the count, not the sentence with the count: a
+     * An agent's held size and rate are the order of magnitude of the count, not the sentence with the count: a
      * close count on another day is the same value, a count many times larger is another.
      */
     @Test
+    @DisplayName("An agents held size and rate are their order of magnitude")
     void anAgentsHeldSizeAndRateAreTheirOrderOfMagnitude() {
         service.hold(agent(event("s-1", "2026-09-29T06:00:00Z", "NORMAL",
                 unexplained(DeviationDimension.SIZE, "1,200 items"))));
@@ -266,10 +276,11 @@ class LearningPromotionServiceTest {
     }
 
     /**
-     * QF-29: the held requests of a user are kept apart by tenant, as the user's baseline is: the same user id in two
+     * The held requests of a user are kept apart by tenant, as the user's baseline is: the same user id in two
      * tenants is two users, and a value each held on one day is promoted in neither.
      */
     @Test
+    @DisplayName("The held requests of one user ID in two tenants are kept apart")
     void theHeldRequestsOfOneUserIdInTwoTenantsAreKeptApart() {
         service.hold(tenant(event("a-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)), "tenant-a"));
         service.hold(tenant(event("b-1", "2026-09-30T06:00:00Z", "CRITICAL", device(DEVICE)), "tenant-b"));
@@ -281,10 +292,11 @@ class LearningPromotionServiceTest {
     }
 
     /**
-     * QF-28: two requests of the same user held at once do not both read the held requests and learn them twice; the
+     * Two requests of the same user held at once do not both read the held requests and learn them twice; the
      * reading, learning and removing of one promotion runs before the other's.
      */
     @Test
+    @DisplayName("Two holds at once learn each held request once")
     void twoHoldsAtOnceLearnEachHeldRequestOnce() throws Exception {
         CountDownLatch secondRead = new CountDownLatch(1);
         AtomicInteger reads = new AtomicInteger();
@@ -327,8 +339,9 @@ class LearningPromotionServiceTest {
         assertThat(learnedIds).isNotEmpty();
     }
 
-    /** QF-29: a verification in one tenant vouches for the held requests of the user in that tenant only. */
+    /** A verification in one tenant vouches for the held requests of the user in that tenant only. */
     @Test
+    @DisplayName("A verification vouches for the held requests of its tenant only")
     void aVerificationVouchesForTheHeldRequestsOfItsTenantOnly() {
         service.hold(tenant(event("a-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)), "tenant-a"));
         service.hold(tenant(event("b-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE)), "tenant-b"));
@@ -344,6 +357,7 @@ class LearningPromotionServiceTest {
 
     /** A verification names a person: a person named as an agent's key vouches for nothing the agent holds. */
     @Test
+    @DisplayName("A verification of a person named as an agents key leaves the agents held requests")
     void aVerificationOfAPersonNamedAsAnAgentsKeyLeavesTheAgentsHeldRequests() {
         SecurityEvent ofTheAgent = event("a-1", "2026-09-29T06:00:00Z", "CRITICAL", device(DEVICE));
         ofTheAgent.addMetadata("executionSubjectKind", "DELEGATED_AGENT");
@@ -356,10 +370,11 @@ class LearningPromotionServiceTest {
     }
 
     /**
-     * QF-28: with a lock service the promotion runs under the user's promotion lock; a lock not taken in time leaves the
+     * With a lock service the promotion runs under the user's promotion lock; a lock not taken in time leaves the
      * requests held for the next promotion, and nothing is learned meanwhile.
      */
     @Test
+    @DisplayName("A promotion whose lock is not taken leaves the requests held")
     void aPromotionWhoseLockIsNotTakenLeavesTheRequestsHeld() {
         DistributedLockService locks = mock(DistributedLockService.class);
         when(locks.tryLockWithWait(anyString(), anyString(), any(), any())).thenReturn(false);

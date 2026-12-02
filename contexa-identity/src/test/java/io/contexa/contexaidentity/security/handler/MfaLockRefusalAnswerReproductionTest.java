@@ -44,8 +44,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * D-36 reproduction of the answer, without any harness: the password step succeeded, and the MFA flow could not start
- * because the lock of the flow was refused (here Redisson's replica check, as the rehearsal's server log showed). The
+ * A reproduction of the answer, without any harness: the password step succeeded, and the MFA flow could not start
+ * because the lock of the flow was refused (here Redisson's replica check, as a real server's log showed). The
  * exception is built as MfaStateMachineServiceImpl, AbstractMfaStateMachineService.initializeStateMachine,
  * MfaStateMachineIntegrator.initializeStateMachine and MfaFormAuthenticationFilter.successfulAuthentication build it, and
  * it reaches the failure handler Contexa registers by default (IdentitySignInConfiguration).

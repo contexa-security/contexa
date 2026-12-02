@@ -39,7 +39,7 @@ public class TieredStrategyProperties {
     private ArgumentOrigin argumentOrigin = new ArgumentOrigin();
 
     /**
-     * CQ-1 (argument origin): what the event carries of the argument origins a host gives a protected method
+     * Argument origin: what the event carries of the argument origins a host gives a protected method
      * ({@code ArgumentOrigins}), so what the decision prompt may state of them (contexa.security.tiered.argument-origin.*).
      * The settings are applied when the event is built, so the sealed context holds exactly what the prompt states.
      */
@@ -58,7 +58,7 @@ public class TieredStrategyProperties {
     }
 
     /**
-     * Which prompt bundle the security decision runs (W3-16, version management function 4): by default the bundle this
+     * Which prompt bundle the security decision runs: by default the bundle this
      * configuration names, or the registry's state, scope and canary share. A bundle the build cannot run falls back to
      * the build's default bundle.
      */
@@ -76,7 +76,7 @@ public class TieredStrategyProperties {
         /** Which selector chooses the bundle: this configuration, or the prompt governance registry. */
         private Selector selector = Selector.CONFIGURATION;
 
-        /** W6-9: the shadow run of the registry's shadow release. */
+        /** The shadow run of the registry's shadow release. */
         private Shadow shadow = new Shadow();
 
         @Data
@@ -99,7 +99,7 @@ public class TieredStrategyProperties {
     }
 
     /**
-     * W4-6: the determinism settings a security decision asks every provider for (contexa.security.tiered.determinism.*).
+     * The determinism settings a security decision asks every provider for (contexa.security.tiered.determinism.*).
      * The options factory sets the ones the provider and model take and records the others on the call.
      */
     @Data
@@ -121,7 +121,7 @@ public class TieredStrategyProperties {
         private boolean nativeStructuredOutputEnabled = true;
         private List<String> nativeStructuredOutputDisabledProfiles = Collections.emptyList();
         /**
-         * Prompt runtime telemetry remains on by default for official verification and rollout diagnostics.
+         * Prompt runtime telemetry remains on by default for rollout diagnostics.
          */
         private boolean telemetryEnabled = true;
         private BudgetEnforcement budgetEnforcement = BudgetEnforcement.OBSERVE_ONLY;
@@ -169,7 +169,7 @@ public class TieredStrategyProperties {
         private int expireMinutes = 5;
         private boolean enabled = true;
         private boolean recordStats = true;
-        /** Clear the cached searches a write can change: the writer's, its organisation's and unscoped ones (W2-15). */
+        /** Clear the cached searches a write can change: the writer's, its organisation's and unscoped ones. */
         private boolean invalidateOnWrite = true;
     }
 
@@ -183,7 +183,7 @@ public class TieredStrategyProperties {
         private int vectorSearchLimit = 12;
         private String defaultBudgetProfile = "CORTEX_L1_INTERACTIVE_STRICT";
         /**
-         * W4-6 (G-5): a reasoning model's reasoning tokens count against this limit. QF-3: 2,048 cut a third of the
+         * A reasoning model's reasoning tokens count against this limit. A limit of 2,048 cut a third of the
          * answers of claude-haiku-5-5 (a cut answer has no reason, risk or confidence), so the default is 4,096.
          */
         private int maxOutputTokens = 4096;
@@ -243,8 +243,8 @@ public class TieredStrategyProperties {
 
             /**
              * How long an interactive request waits for its past record search where the records are first needed. The
-             * search starts at the analysis entry, so the stages before that point count towards it (W3-4). 600 ms covers
-             * nearly every search: on the showcase engine the 99th percentile took 524 ms (P3-EXTRA-4).
+             * search starts at the analysis entry, so the stages before that point count towards it. 600 ms covers
+             * nearly every search: in one measured deployment the 99th percentile took 524 ms.
              */
             private long interactiveRagWaitMs = 600;
 
@@ -291,7 +291,7 @@ public class TieredStrategyProperties {
         private ZeroTrustAction escalateFallbackAction = ZeroTrustAction.CHALLENGE;
         private int ragTopK = 5;
         private String defaultBudgetProfile = "CORTEX_L2_EXPERT_STRICT";
-        /** W4-6 (G-5): a reasoning model's reasoning tokens count against this limit. */
+        /** A reasoning model's reasoning tokens count against this limit. */
         private int maxOutputTokens = 2560;
         private String openAiReasoningEffort = "low";
         private String openAiVerbosity = "low";

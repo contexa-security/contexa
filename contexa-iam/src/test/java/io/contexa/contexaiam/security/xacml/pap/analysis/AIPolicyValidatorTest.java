@@ -78,14 +78,14 @@ class AIPolicyValidatorTest {
         return policy;
     }
 
-    // ── 1. 참조 무결성 ──────────────────────────────────────────
+    // ── 1. Reference integrity ──────────────────────────────────
 
     @Nested
-    @DisplayName("참조 무결성 검증")
+    @DisplayName("Reference integrity validation")
     class ReferentialIntegrity {
 
         @Test
-        @DisplayName("참조된 역할이 모두 존재하면 PASS")
+        @DisplayName("PASS when every referenced role exists")
         void allRolesExist() {
             when(roleRepository.findByRoleName("ROLE_ADMIN")).thenReturn(Optional.of(new Role()));
             Policy policy = buildPolicy("hasAuthority('ROLE_ADMIN')");
@@ -98,7 +98,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("존재하지 않는 역할 참조 시 FAIL")
+        @DisplayName("FAIL when a referenced role does not exist")
         void missingRole() {
             when(roleRepository.findByRoleName("ROLE_NONEXISTENT")).thenReturn(Optional.empty());
             Policy policy = buildPolicy("hasAuthority('ROLE_NONEXISTENT')");
@@ -126,7 +126,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("존재하지 않는 권한 참조 시 FAIL")
+        @DisplayName("FAIL when a referenced permission does not exist")
         void missingPermission() {
             when(permissionRepository.findByName("PERM_MISSING")).thenReturn(Optional.empty());
             Policy policy = buildPolicy("hasAuthority('PERM_MISSING')");
@@ -137,14 +137,14 @@ class AIPolicyValidatorTest {
         }
     }
 
-    // ── 2. 충돌 검사 ────────────────────────────────────────────
+    // ── 2. Conflict check ───────────────────────────────────────
 
     @Nested
-    @DisplayName("충돌 검사")
+    @DisplayName("Conflict check")
     class ConflictCheck {
 
         @Test
-        @DisplayName("충돌 없으면 PASS")
+        @DisplayName("PASS without conflicts")
         void noConflicts() {
             Policy policy = buildPolicy("hasAuthority('ROLE_USER')");
             when(roleRepository.findByRoleName("ROLE_USER")).thenReturn(Optional.of(new Role()));
@@ -157,7 +157,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("CRITICAL 충돌 시 FAIL")
+        @DisplayName("FAIL on a CRITICAL conflict")
         void criticalConflict() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of(
                     new PolicyConflictDto(null, "ai", 1L, "existing", "conflict",
@@ -171,7 +171,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("HIGH 충돌만 있으면 WARNING")
+        @DisplayName("WARNING when there are only HIGH conflicts")
         void highConflictWarning() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of(
                     new PolicyConflictDto(null, "ai", 1L, "existing", "overlap",
@@ -186,14 +186,14 @@ class AIPolicyValidatorTest {
         }
     }
 
-    // ── 3. 중복 검사 ────────────────────────────────────────────
+    // ── 3. Duplicate check ──────────────────────────────────────
 
     @Nested
-    @DisplayName("중복 검사")
+    @DisplayName("Duplicate check")
     class DuplicateCheck {
 
         @Test
-        @DisplayName("EXACT 중복 시 FAIL")
+        @DisplayName("FAIL on an EXACT duplicate")
         void exactDuplicate() {
             when(duplicateDetector.detect(any())).thenReturn(List.of(
                     new DuplicatePolicyDto("exact", List.of(1L), "hash",
@@ -207,7 +207,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("SEMANTIC 중복만 있으면 WARNING")
+        @DisplayName("WARNING when there are only SEMANTIC duplicates")
         void semanticDuplicateWarning() {
             when(duplicateDetector.detect(any())).thenReturn(List.of(
                     new DuplicatePolicyDto("semantic", List.of(1L), "hash",
@@ -222,10 +222,10 @@ class AIPolicyValidatorTest {
         }
     }
 
-    // ── 4. 위험 패턴 ────────────────────────────────────────────
+    // ── 4. Risky patterns ───────────────────────────────────────
 
     @Nested
-    @DisplayName("위험 패턴 검사")
+    @DisplayName("Risky pattern check")
     class DangerousPatterns {
 
         @Test
@@ -241,7 +241,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("isAuthenticated() 단독 사용 -> WARNING")
+        @DisplayName("isAuthenticated() used alone -> WARNING")
         void isAuthenticatedAloneWarning() {
             Policy policy = buildPolicy("isAuthenticated()");
 
@@ -253,7 +253,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("DENY effect + permitAll 조건은 모든 접근 차단 -> WARNING")
+        @DisplayName("DENY effect + permitAll condition blocks all access -> WARNING")
         void denyWithPermitAllWarning() {
             Policy policy = buildPolicy("permitAll");
             policy.setEffect(Policy.Effect.DENY);
@@ -266,7 +266,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("DENY effect + denyAll 조건은 적용되지 않으므로 차단 경고 없음")
+        @DisplayName("DENY effect + denyAll condition never applies, so there is no blocking warning")
         void denyWithDenyAllIsNotBlockAllWarning() {
             Policy policy = buildPolicy("denyAll");
             policy.setEffect(Policy.Effect.DENY);
@@ -279,7 +279,7 @@ class AIPolicyValidatorTest {
         }
 
         @Test
-        @DisplayName("정상 조건은 PASS")
+        @DisplayName("A normal condition is PASS")
         void normalConditionPass() {
             when(roleRepository.findByRoleName("ROLE_ADMIN")).thenReturn(Optional.of(new Role()));
             Policy policy = buildPolicy("hasAuthority('ROLE_ADMIN')");
@@ -292,14 +292,14 @@ class AIPolicyValidatorTest {
         }
     }
 
-    // ── 5. 전체 통과 ────────────────────────────────────────────
+    // ── 5. Passing every check ──────────────────────────────────
 
     @Nested
-    @DisplayName("전체 검증 통과")
+    @DisplayName("Every check passes")
     class AllPass {
 
         @Test
-        @DisplayName("모든 검증 항목 PASS이면 canApprove=true")
+        @DisplayName("canApprove=true when every check is PASS")
         void allPassCanApprove() {
             when(roleRepository.findByRoleName("ROLE_USER")).thenReturn(Optional.of(new Role()));
             Policy policy = buildPolicy("hasAuthority('ROLE_USER')");

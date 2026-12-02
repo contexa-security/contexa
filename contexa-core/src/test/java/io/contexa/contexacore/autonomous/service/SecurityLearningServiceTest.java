@@ -110,8 +110,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("postProcessDecision updates the session and leaves the decision document to the enforced outcome "
-            + "(W5-3)")
+    @DisplayName("postProcessDecision updates the session and leaves the decision document to the enforced outcome")
     void shouldInvokePostProcessingOnly() {
         // when
         service.postProcessDecision(event, decision);
@@ -123,7 +122,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("a shadow run's copy leaves the session and the decision documents alone (W6-9)")
+    @DisplayName("a shadow run's copy leaves the session and the decision documents alone")
     void aShadowRunsCopyLeavesTheSessionAndTheDocumentsAlone() {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
         service.setContextObservationRecorder(recorder);
@@ -138,7 +137,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("an analysis layer's decision document is stored only once that decision is enforced (W5-3)")
+    @DisplayName("an analysis layer's decision document is stored only once that decision is enforced")
     void theDecisionDocumentWaitsForTheEnforcedOutcome() {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
         service.setContextObservationRecorder(recorder);
@@ -155,14 +154,14 @@ class SecurityLearningServiceTest {
         recorder.commit(shadow, ZeroTrustAction.ALLOW.name(), false);
         recorder.commit(other, ZeroTrustAction.CHALLENGE.name(), true);
 
-        // QF-55: the document is stored from a copy of the request's event, so it is told by its event id.
+        // The document is stored from a copy of the request's event, so it is told by its event id.
         verify(postProcessor).storeInVectorDatabase(sameRequest(enforced), eq(decision));
         verify(postProcessor, never()).storeInVectorDatabase(sameRequest(shadow), any());
         verify(postProcessor, never()).storeInVectorDatabase(sameRequest(other), any());
     }
 
     @Test
-    @DisplayName("the document of the last analysis layer replaces the earlier one of the same request (W5-3)")
+    @DisplayName("the document of the last analysis layer replaces the earlier one of the same request")
     void theLastLayerDecisionIsTheDocumentStored() {
         ContextObservationRecorder recorder = new ContextObservationRecorder(new InMemorySecurityContextDataStore());
         service.setContextObservationRecorder(recorder);
@@ -179,7 +178,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Q-15: the late writes of a request taken in before its account was deleted are discarded")
+    @DisplayName("The late writes of a request taken in before its account was deleted are discarded")
     void theLateWritesOfARequestOfADeletedAccountAreDiscarded() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         DeletedAccountWriteFence fence = new DeletedAccountWriteFence(store, Duration.ofMinutes(13));
@@ -205,7 +204,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Q-15: a request of a later account of the same name, taken in after the deletion, is learned")
+    @DisplayName("A request of a later account of the same name, taken in after the deletion, is learned")
     void aRequestOfALaterAccountOfTheSameNameIsLearned() {
         DeletedAccountWriteFence fence = new DeletedAccountWriteFence(new InMemorySecurityContextDataStore(),
                 Duration.ofMinutes(13));
@@ -224,7 +223,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("Q-15: a decision document stored while the purge of its account ran is removed again")
+    @DisplayName("A decision document stored while the purge of its account ran is removed again")
     void aDocumentStoredWhileThePurgeRanIsRemovedAgain() {
         DeletedAccountWriteFence fence = new DeletedAccountWriteFence(new InMemorySecurityContextDataStore(),
                 Duration.ofMinutes(13));
@@ -243,7 +242,7 @@ class SecurityLearningServiceTest {
         assertThat(fence.discardedWrites()).containsEntry(DeletedAccountWriteFence.DECISION_DOCUMENT_REMOVED, 1L);
     }
 
-    /** The event of the same request: the learning stores a copy of the request's event (QF-55). */
+    /** The event of the same request: the learning stores a copy of the request's event. */
     private static SecurityEvent sameRequest(SecurityEvent request) {
         return argThat(event -> event != null && request.getEventId().equals(event.getEventId()));
     }
@@ -283,7 +282,7 @@ class SecurityLearningServiceTest {
         verify(postProcessor).updateSessionContext(event, decision);
     }
 
-    // ---- BR-C6 (QF-14): every store path states how the record it stores was learned
+    // ---- Every store path states how the record it stores was learned
 
     /** The learnedBy the event carries at the moment its document is stored; "none" when it carries none. */
     private String learnedByWhenStored(Runnable learning) {
@@ -378,7 +377,7 @@ class SecurityLearningServiceTest {
                 .isEqualTo("none");
     }
 
-    // ---- QF-55: the work handed to the learning executor runs on a copy of the event, taken where it is handed over
+    // ---- The work handed to the learning executor runs on a copy of the event, taken where it is handed over
 
     /** A service whose learning executor keeps the tasks handed to it until the test runs them. */
     private SecurityLearningService serviceKeeping(List<Runnable> handedOver) {
@@ -399,7 +398,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-55: the model's enforced ALLOW is stored from a copy taken at the commit; the request's event "
+    @DisplayName("The model's enforced ALLOW is stored from a copy taken at the commit; the request's event "
             + "keeps what it had")
     void theEnforcedAllowIsStoredFromACopyTakenAtTheCommit() {
         List<Runnable> handedOver = new ArrayList<>();
@@ -432,7 +431,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-55: a document the saturated executor defers is written on a copy as well")
+    @DisplayName("A document the saturated executor defers is written on a copy as well")
     void aDeferredDocumentIsWrittenOnACopy() {
         Executor saturated = task -> {
             if (task instanceof LearningStoreRejectionPolicy.Deferrable deferrable) {
@@ -465,7 +464,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-55: a request learned after verification or promotion is stored from a copy; its caller's event "
+    @DisplayName("A request learned after verification or promotion is stored from a copy; its caller's event "
             + "keeps what it had")
     void theVerifiedAndPromotedPathsStoreFromACopy() {
         List<Runnable> handedOver = new ArrayList<>();
@@ -494,7 +493,7 @@ class SecurityLearningServiceTest {
     }
 
     @Test
-    @DisplayName("QF-55: the request thread reads its event through while the learning thread stores the document")
+    @DisplayName("The request thread reads its event through while the learning thread stores the document")
     void theRequestThreadReadsItsEventThroughWhileTheLearningThreadStores() throws Exception {
         List<Runnable> handedOver = new ArrayList<>();
         SecurityLearningService learning = serviceKeeping(handedOver);

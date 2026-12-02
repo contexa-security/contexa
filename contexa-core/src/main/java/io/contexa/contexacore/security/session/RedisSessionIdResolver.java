@@ -50,7 +50,7 @@ public class RedisSessionIdResolver extends AbstractSessionIdResolver {
             Long ttl = redisTemplate.getExpire(redisKey, TimeUnit.SECONDS);
             return ttl == null || ttl > 0;
         } catch (RuntimeException unreadable) {
-            // D-19 (PR-84): what cannot be read says nothing against the session; the in-memory resolver takes it as valid.
+            // What cannot be read says nothing against the session; the in-memory resolver takes it as valid.
             if (!StoreFailures.isReportedOutage(unreadable)) {
                 log.error("Failed to validate a session in Redis; it is taken as valid: {}", sessionId, unreadable);
             }

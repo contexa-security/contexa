@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Quality plan 3.8 on a database with the schema of a new installation: the counts of the menu bar, read by the
+ * Run on a database with the schema of a new installation: the counts of the menu bar, read by the
  * services of the screens, are the cases of the default set and those kept in the scope, waiting or not; the
  * measurements on the labelled cases and the trials of the scope, of every state; the versions of the scope the version
  * list shows; and the decisions sealed in the last seven days. Another scope's rows, another prompt's and older seals

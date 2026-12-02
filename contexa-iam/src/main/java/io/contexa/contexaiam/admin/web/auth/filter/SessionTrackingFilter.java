@@ -46,9 +46,9 @@ import java.io.IOException;
  * 2. Tracks session activity for monitoring
  * The session is found and tracked by its reference, never by the value its cookie carries. Only the session's id is
  * read: when it was last checked and tracked is kept on Contexa's side ({@link TrackedSessionMarks}), never in the
- * application's session (R-8 of docs/agent/운영모드-정상화-구현계획.md). A request nobody is signed in to is neither checked
+ * application's session. A request nobody is signed in to is neither checked
  * nor tracked, and the address a session is listed under is read past trusted proxies only, as everywhere in Contexa.
- * A session is listed under the user Contexa names the request for ({@link ContexaIdentity#userId}, bridge v2), so the
+ * A session is listed under the user Contexa names the request for ({@link ContexaIdentity#userId}), so the
  * user an application's {@code ContexaSubjectMapper} or resolver named is the one listed.
  */
 @RequiredArgsConstructor

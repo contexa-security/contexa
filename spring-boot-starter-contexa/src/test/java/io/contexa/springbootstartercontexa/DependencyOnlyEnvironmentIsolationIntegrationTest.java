@@ -33,6 +33,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * Environment-level isolation contract: adding the starter without {@code @EnableAISecurity} must not change
@@ -49,6 +50,7 @@ class DependencyOnlyEnvironmentIsolationIntegrationTest {
     private static final String CONTEXA_STATE_MACHINE_REDIS = "io.contexa.contexaidentity.config.ZeroTrustRedisConfig";
 
     @Test
+    @DisplayName("A dependency-only application receives no non-Contexa defaults")
     void dependencyOnlyApplicationReceivesNoNonContexaDefaults() {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(DependencyOnlyApplication.class)
                 .web(WebApplicationType.NONE)
@@ -86,6 +88,7 @@ class DependencyOnlyEnvironmentIsolationIntegrationTest {
     }
 
     @Test
+    @DisplayName("Gated defaults follow the environment replaced by web application type binding")
     void gatedDefaultsFollowTheEnvironmentReplacedByWebApplicationTypeBinding() {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(DependencyOnlyApplication.class)
                 .properties(
@@ -104,13 +107,14 @@ class DependencyOnlyEnvironmentIsolationIntegrationTest {
     }
 
     @Test
+    @DisplayName("The standalone filter keeps the host's Redis and Kafka auto-configurations")
     void standaloneFilterKeepsHostRedisAndKafkaAutoConfigurations() {
         String[] candidates = autoConfigurationCandidates();
         assertThat(candidates).contains(BOOT_REDIS, BOOT_REDIS_REACTIVE, BOOT_KAFKA,
                 CONTEXA_REDIS, CONTEXA_STATE_MACHINE_REDIS);
 
         Map<String, Boolean> withoutHostInfrastructure = filter(candidates, Map.of());
-        // R-9: Spring Boot's Redis and Kafka support stays without a connection setting too: Contexa brings neither library,
+        // Spring Boot's Redis and Kafka support stays without a connection setting too: Contexa brings neither library,
         // so they are the application's; only Contexa's own Redis auto-configurations stay out of the standalone mode
         assertThat(withoutHostInfrastructure).containsEntry(BOOT_REDIS, true)
                 .containsEntry(BOOT_REDIS_REACTIVE, true)

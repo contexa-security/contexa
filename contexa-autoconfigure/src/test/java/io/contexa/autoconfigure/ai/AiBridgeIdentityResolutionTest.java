@@ -34,16 +34,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * bridge v2 step B3: the identity resolution is made from what the application declared, each of a resolver and a mapper
+ * The identity resolution is made from what the application declared, each of a resolver and a mapper
  * at most once, and a start that cannot tell which one names the user stops with what to do.
  */
-@DisplayName("레거시 연동 표준 v2: 신원 해석 빈은 앱의 선언에서 만들어진다")
+@DisplayName("Legacy integration standard: the identity resolution beans are built from the application's declarations")
 class AiBridgeIdentityResolutionTest {
 
-    private static final ContexaSubjectResolver KIM = view -> Optional.of(ContexaSubject.of("kim01", "kim01@seum.example").build());
+    private static final ContexaSubjectResolver KIM = view -> Optional.of(ContexaSubject.of("kim01", "kim01@corp.example").build());
 
     @Test
-    @DisplayName("앱이 아무것도 선언하지 않으면 리졸버 없이 만들어지고 기본 출처 순서를 쓴다")
+    @DisplayName("With nothing declared by the application, the beans are made without a resolver and use the default source order")
     void nothingDeclared() {
         IdentityResolution resolution = resolution(new BridgeProperties(), new DefaultListableBeanFactory());
 
@@ -53,7 +53,7 @@ class AiBridgeIdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("앱의 리졸버 빈 하나를 쓴다")
+    @DisplayName("The application's single resolver bean is used")
     void theApplicationsResolverIsUsed() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("legacyLoginResolver", KIM);
@@ -65,7 +65,7 @@ class AiBridgeIdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("리졸버 빈이 둘이면 어느 것이 사용자를 이름 짓는지 알 수 없으므로 두 이름을 밝히고 기동을 멈춘다")
+    @DisplayName("Two resolver beans stop the start and name both, because it cannot be known which one names the user")
     void twoResolversStopTheStart() {
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
         beans.registerSingleton("sessionResolver", KIM);
@@ -79,7 +79,7 @@ class AiBridgeIdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("매퍼 빈이 둘이어도 기동을 멈춘다")
+    @DisplayName("Two mapper beans stop the start as well")
     void twoMappersStopTheStart() {
         ContexaSubjectMapper mapper = authentication -> Optional.empty();
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
@@ -92,7 +92,7 @@ class AiBridgeIdentityResolutionTest {
     }
 
     @Test
-    @DisplayName("알 수 없는 출처를 설정하면 기동을 멈추고 쓸 수 있는 이름을 알린다")
+    @DisplayName("An unknown source setting stops the start and names the sources that can be used")
     void anUnknownSourceStopsTheStart() {
         BridgeProperties properties = new BridgeProperties();
         properties.setIdentitySources(List.of("session"));

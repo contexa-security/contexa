@@ -51,7 +51,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.7, 3.8: the sealed evidence, the screen that answers what a decision was made from and whether its
+ * The sealed evidence, the screen that answers what a decision was made from and whether its
  * record is whole: the two sealed prompt screens joined, the list of the sealed decisions with the three checks of the
  * evidence audit and the detail of one, with its replays and the way to make it a labelled case. The inspection again,
  * the inspection of a period and the replay keep their own addresses (PromptInspectionApiController,
@@ -170,7 +170,7 @@ public class SealedEvidenceController {
         return details.detail(packageId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    // ----- the case of a sealed decision (quality plan 3.6) -----
+    // ----- the case of a sealed decision -----
 
     /** Makes the sealed decision a case of the scope; a decision that is not sealed is refused as such. */
     @ResponseBody

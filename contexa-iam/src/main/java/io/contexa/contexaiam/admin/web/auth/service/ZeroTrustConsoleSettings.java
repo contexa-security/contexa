@@ -31,7 +31,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * The Zero Trust console's settings an operator saves on the system settings screen (console plan 5-6): how long the
+ * The Zero Trust console's settings an operator saves on the system settings screen: how long the
  * decisions and the hourly tables are kept, the daily review sample, the token prices and the adoption criteria.
  * <p>
  * They are stored as one JSON object in {@code ctxa_system_settings.zero_trust_console_settings}, in the units of

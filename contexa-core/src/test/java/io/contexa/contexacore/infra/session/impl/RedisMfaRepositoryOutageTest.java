@@ -31,7 +31,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-19: the in-memory and session repositories never fail a read, so a screen of the MFA flow reads a session it cannot
+ * The in-memory and session repositories never fail a read, so a screen of the MFA flow reads a session it cannot
  * find as one it does not have. On Redis the same read ended the screen in a server error while Redis was away.
  */
 class RedisMfaRepositoryOutageTest {

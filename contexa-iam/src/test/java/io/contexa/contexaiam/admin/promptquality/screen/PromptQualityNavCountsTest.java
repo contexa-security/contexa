@@ -39,7 +39,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Quality plan 3.8: the counts of the menu bar come from the services of the screens, for the scope of the page and
+ * The counts of the menu bar come from the services of the screens, for the scope of the page and
  * the security decision; both kinds of measurement are one count; the count of sealed decisions covers the period the
  * sealed evidence opens with and is read again once a minute at most; a count whose service is absent, or that cannot
  * be read, is no count.

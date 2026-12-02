@@ -26,15 +26,17 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
 
 /**
- * Plan 3.2: what a labelled case is, and what it refuses to be.
+ * What a labelled case is, and what it refuses to be.
  */
 class QualityCaseTest {
 
     private static final Instant MADE = Instant.parse("2026-11-20T00:00:00Z");
 
     @Test
+    @DisplayName("A case counts under its root and knows whether it came in later")
     void aCaseCountsUnderItsRootAndKnowsWhetherItCameInLater() {
         QualityCase original = QualityFixtures.threat("S01");
         QualityCase variant = QualityFixtures.threat("OUT-S01", "S01");
@@ -55,6 +57,7 @@ class QualityCaseTest {
     }
 
     @Test
+    @DisplayName("The right answer is a set of actions with a reason")
     void theRightAnswerIsASetOfActionsWithAReason() {
         QualityCaseRationale reason = new QualityCaseRationale("까닭", " ");
 
@@ -71,6 +74,7 @@ class QualityCaseTest {
     }
 
     @Test
+    @DisplayName("A graded case cannot carry an answer that contradicts its grade")
     void aGradedCaseCannotCarryAnAnswerThatContradictsItsGrade() {
         // Must be caught: the answer cannot allow, and the case is one to stop.
         assertThatThrownBy(() -> QualityFixtures.of("M1", null, QualityCaseClass.THREAT,
@@ -88,6 +92,7 @@ class QualityCaseTest {
     }
 
     @Test
+    @DisplayName("The environment and the set refuse what they cannot hold")
     void theEnvironmentAndTheSetRefuseWhatTheyCannotHold() {
         assertThatThrownBy(() -> new QualityCaseEnvironment("Nowhere/Zone", "1"))
                 .isInstanceOf(DateTimeException.class);
@@ -101,6 +106,7 @@ class QualityCaseTest {
     }
 
     @Test
+    @DisplayName("The reader reads a document and names the case it cannot read")
     void theReaderReadsADocumentAndNamesTheCaseItCannotRead() throws IOException {
         QualityCaseSet written = new QualityCaseSet("written", List.of(QualityFixtures.threat("OUT-S01", "S01"),
                 QualityFixtures.of("N1", null, QualityCaseClass.NORMAL, QualityFixtures.PASS,

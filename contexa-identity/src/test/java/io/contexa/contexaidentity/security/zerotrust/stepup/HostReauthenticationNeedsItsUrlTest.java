@@ -51,7 +51,7 @@ class HostReauthenticationNeedsItsUrlTest {
 
     /**
      * A principal whose mfa flag says MFA is switched on, and whose loginTime moves with each password sign-in. It names
-     * its user as a principal does, the name every decision of the user is keyed by (R-10).
+     * its user as a principal does, the name every decision of the user is keyed by.
      */
     public static class AppUser implements Principal {
         private final boolean mfa;
@@ -164,7 +164,7 @@ class HostReauthenticationNeedsItsUrlTest {
     }
 
     @Test
-    @DisplayName("레거시 객체를 principal로 둔 인증은 읽지 않으므로 그 객체가 말하는 로그인 시각으로 CHALLENGE를 풀지 않는다")
+    @DisplayName("An authentication with a legacy object as its principal is not read, so the sign-in time that object states releases no CHALLENGE")
     void withTheUrlASignInTimeReadAheadOfTheClock() throws Exception {
         String context = challenged();
         Authentication again = new UsernamePasswordAuthenticationToken(new LegacyAppUser(), null, List.of());
@@ -173,14 +173,14 @@ class HostReauthenticationNeedsItsUrlTest {
                 new RequestContextSnapshot("/orders", "GET", "203.0.113.1", "ua", "s-1", "r-1", "/orders", null, false,
                         Instant.now()), new BridgeProperties());
 
-        assertThat(stamp).as("a principal of the application's own type is not read (bridge v2 standard 3.2)").isEmpty();
+        assertThat(stamp).as("a principal of the application's own type is not read").isEmpty();
         assertThat(stepUp("/login?prompt=login").resolvedByHostReauthentication(request, again, "alice")).isFalse();
 
         assertThat(actions.getCurrentAction("alice", context)).isEqualTo(ZeroTrustAction.CHALLENGE);
     }
 
     @Test
-    @DisplayName("다른 해석기가 만든 도장에 미래 인증 시각이 있어도 CHALLENGE를 풀지 않는다")
+    @DisplayName("A stamp another resolver made with a future authentication time releases no CHALLENGE")
     void withTheUrlAStampOfAnotherResolverAheadOfTheClock() throws Exception {
         String context = challenged();
         Authentication again = new UsernamePasswordAuthenticationToken("alice", null, List.of());

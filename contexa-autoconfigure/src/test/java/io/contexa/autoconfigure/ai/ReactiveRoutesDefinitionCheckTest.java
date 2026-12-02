@@ -18,6 +18,7 @@ package io.contexa.autoconfigure.ai;
 import io.contexa.contexacommon.operating.ContexaOperatingProfileException;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -36,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * PR-174: the functional routes of a WebFlux application were refused when every bean existed, which is after Contexa had
+ * The functional routes of a WebFlux application used to be refused when every bean existed, which is after Contexa had
  * installed its tables and seed rows in its database. They are refused from their bean definitions, before anything is made.
  */
 class ReactiveRoutesDefinitionCheckTest {
@@ -56,6 +57,7 @@ class ReactiveRoutesDefinitionCheckTest {
     // ---- the refusal
 
     @Test
+    @DisplayName("WebFlux routes are refused from their definitions before any bean is made")
     void routesAreRefusedFromTheirDefinitionsBeforeAnythingIsMade() {
         try (AnnotationConfigApplicationContext host = host(HostWithRoutes.class)) {
             assertThatThrownBy(host::refresh)
@@ -67,6 +69,7 @@ class ReactiveRoutesDefinitionCheckTest {
     }
 
     @Test
+    @DisplayName("The early refusal says what the later refusal says")
     void theRefusalSaysWhatTheLaterRefusalSays() {
         ContexaOperatingProfileException one = OwnershipStartupDiagnostics.reactiveRoutesRefused(new String[] {"fnRouterFunction"});
         assertThat(one.getMessage()).isEqualTo(REASON);
@@ -89,6 +92,7 @@ class ReactiveRoutesDefinitionCheckTest {
 
     /** Routes that are declared and made as nothing are the later refusal's too: for those it reads the declaration as well. */
     @Test
+    @DisplayName("Routes declared and never made are refused alike by both checks")
     void routesDeclaredAndNotMadeAreRefusedByBothAlike() {
         try (AnnotationConfigApplicationContext started = new AnnotationConfigApplicationContext(HostWithRoutesNotMade.class)) {
             assertThatThrownBy(() -> OwnershipStartupDiagnostics.refuseReactiveRoutes(started.getBeanFactory(),
@@ -107,6 +111,7 @@ class ReactiveRoutesDefinitionCheckTest {
 
     /** The functional routes of Spring MVC are the servlet stack's own: they are mapped, and nothing is wrong with them. */
     @Test
+    @DisplayName("An application with Spring MVC's functional routes on the servlet stack starts")
     void anApplicationOnTheServletStackStarts() {
         try (AnnotationConfigApplicationContext host = host(ServletRoutesHost.class)) {
             assertThatCode(host::refresh).doesNotThrowAnyException();
@@ -118,6 +123,7 @@ class ReactiveRoutesDefinitionCheckTest {
 
     /** What is declared as something wider is not seen in its definition; the later refusal finds it when it exists. */
     @Test
+    @DisplayName("Routes declared as a wider type are left to the later refusal")
     void routesDeclaredAsSomethingWiderAreLeftToTheLaterRefusal() {
         try (AnnotationConfigApplicationContext host = host(HostWithRoutesDeclaredWider.class)) {
             assertThatCode(host::refresh).doesNotThrowAnyException();
@@ -130,6 +136,7 @@ class ReactiveRoutesDefinitionCheckTest {
 
     /** What the check cannot read lets the start go on, to the later refusal. */
     @Test
+    @DisplayName("A failure of the check to read the definitions lets the start go on")
     void aFailureOfItsOwnReadingLetsTheStartGoOn() {
         DefaultListableBeanFactory unreadable = new DefaultListableBeanFactory() {
             @Override
@@ -152,6 +159,7 @@ class ReactiveRoutesDefinitionCheckTest {
 
     /** The check stands in the configuration {@code @EnableAISecurity} brings, whoever owns the sign-in. */
     @Test
+    @DisplayName("An installation refuses the routes before anything is made, whoever owns the sign-in")
     void anInstallationRefusesTheRoutesBeforeAnythingIsMade() {
         for (String ownership : List.of("HOST_OWNED", "CONTEXA_OWNED")) {
             MADE.set(0);
@@ -169,6 +177,7 @@ class ReactiveRoutesDefinitionCheckTest {
     }
 
     @Test
+    @DisplayName("An installation on the servlet stack starts")
     void anInstallationOnTheServletStackStarts() {
         installation(ServletRoutesHost.class).run(context -> {
             assertThat(context).hasNotFailed();

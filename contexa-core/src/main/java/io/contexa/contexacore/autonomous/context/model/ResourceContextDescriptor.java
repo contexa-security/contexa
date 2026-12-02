@@ -23,10 +23,10 @@ import java.util.List;
  * What the host declares about a protected resource: its type, business label and category, sensitivity, the roles
  * and actions it allows, and whether it is privileged or exports sensitive data. A null value declares nothing.
  *
- * @param resourceCategory the business category (W2-11); never a sensitivity grade
+ * @param resourceCategory the business category; never a sensitivity grade
  * @param privileged       whether the resource is privileged; null when the host did not state it
  * @param exportSensitive  whether the resource exports sensitive data; null when the host did not state it
- * @param importance       whether the host declares the resource sensitive or not (RL-14); {@code UNSPECIFIED} when it
+ * @param importance       whether the host declares the resource sensitive or not; {@code UNSPECIFIED} when it
  *                         did not
  */
 public record ResourceContextDescriptor(
@@ -47,7 +47,7 @@ public record ResourceContextDescriptor(
         importance = importance == null ? ResourceImportance.UNSPECIFIED : importance;
     }
 
-    /** A descriptor that states no importance, as registries built it before RL-14. */
+    /** A descriptor that states no importance, as registries of an earlier version built it. */
     public ResourceContextDescriptor(
             String resourceId,
             String resourceType,
@@ -62,7 +62,7 @@ public record ResourceContextDescriptor(
                 allowedActionFamilies, privileged, exportSensitive, ResourceImportance.UNSPECIFIED);
     }
 
-    /** A descriptor that states both flags and no category, as registries built it before W2-11. */
+    /** A descriptor that states both flags and no category, as registries of an earlier version built it. */
     public ResourceContextDescriptor(
             String resourceId,
             String resourceType,

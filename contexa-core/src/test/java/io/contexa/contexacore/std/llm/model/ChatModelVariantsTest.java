@@ -33,7 +33,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A chat model of another model id made from a configured one (docs/showcase/판정층-수정계획.md E-7): the same provider,
+ * A chat model of another model id made from a configured one: the same provider, connection and options, only the
  * client and options, only the model differs; a chat model that can be neither copied nor rebuilt has none.
  */
 class ChatModelVariantsTest {
@@ -60,7 +60,7 @@ class ChatModelVariantsTest {
     }
 
     /**
-     * Q-22 (PR-78): Anthropic has no mutate(), so it gives a variant through its builder: a layer model set in
+     * Anthropic has no mutate(), so it gives a variant through its builder: a layer model set in
      * application.yml then runs without a chat model bean of the application's own. This case said before that such a
      * model gives none, which left every layer on the first layer's model.
      */
@@ -109,11 +109,11 @@ class ChatModelVariantsTest {
     }
 
     /**
-     * R-9: a copy and a variant are Contexa's own instances, whose defaults Contexa sets for its calls; the model they
+     * A copy and a variant are Contexa's own instances, whose defaults Contexa sets for its calls; the model they
      * were made from is not.
      */
     @Test
-    @DisplayName("복사본과 모델 변형은 Contexa 인스턴스로 기록되고 원본 모델은 기록되지 않는다")
+    @DisplayName("Copies and model variants are recorded as Contexa instances and the original model is not recorded")
     void copiesAndVariantsAreContexasOwnInstances() {
         OpenAiChatModel application = openAi("gpt-6-luna");
 

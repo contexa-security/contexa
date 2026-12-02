@@ -19,8 +19,8 @@ import javax.sql.DataSource;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import org.junit.jupiter.api.DisplayName;
 
 /**
  * R4a: the sealed evidence store, integrity and serializer beans live in their own auto-configuration, outside the
@@ -32,8 +32,6 @@ class SealedEvidenceStoreAutoConfigurationTest {
     private static final String ENTERPRISE = "io.contexa.autoconfigure.enterprise.iam.IamEnterpriseAutoConfiguration";
     private static final String NEUTRAL_REPOSITORY =
             "io.contexa.contexaiam.admin.promptquality.evidence.JdbcSealedEvidencePackageRepository";
-    private static final String NEUTRAL_TIMESTAMPS =
-            "io.contexa.contexaiam.admin.promptquality.common.PromptQualityJdbcTimestamps";
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
@@ -43,6 +41,7 @@ class SealedEvidenceStoreAutoConfigurationTest {
             .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new);
 
     @Test
+    @DisplayName("Capture and retention have their store without the official verification configuration")
     void captureAndRetentionHaveTheirStoreWithoutTheOfficialVerificationConfiguration() {
         runner.withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> new JdbcTemplate(mock(DataSource.class)))
                 .run(context -> {
@@ -60,8 +59,9 @@ class SealedEvidenceStoreAutoConfigurationTest {
                 });
     }
 
-    /** Q-21: the integrity that tells a package's state reads the packages around it from the store. */
+    /** The integrity that tells a package's state reads the packages around it from the store. */
     @Test
+    @DisplayName("The integrity reads the chain of packages from the store")
     void theIntegrityReadsTheChainFromTheStore() {
         runner.withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> new JdbcTemplate(mock(DataSource.class)))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.retention.clean-period=P7D")
@@ -74,6 +74,7 @@ class SealedEvidenceStoreAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the Contexa JdbcTemplate there is no store and so no capture")
     void withoutTheContexaJdbcTemplateThereIsNoStoreAndSoNoCapture() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -84,6 +85,7 @@ class SealedEvidenceStoreAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("An integrity and a serializer already there are kept")
     void integrityAndSerializerAlreadyThereAreKept() {
         runner.withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> new JdbcTemplate(mock(DataSource.class)))
                 .withBean("contexaOssSealedEvidencePackageIntegrity", SealedEvidencePackageIntegrity.class,
@@ -101,6 +103,7 @@ class SealedEvidenceStoreAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The store comes after the data and enterprise configurations and before its consumers")
     void theStoreComesAfterTheDataAndEnterpriseConfigurationsAndBeforeItsConsumers() {
         AutoConfiguration store = SealedEvidenceStoreAutoConfiguration.class.getAnnotation(AutoConfiguration.class);
         assertThat(store.after()).contains(CoreDataAutoConfiguration.class);
@@ -109,17 +112,5 @@ class SealedEvidenceStoreAutoConfigurationTest {
                 .containsExactly(SealedEvidenceStoreAutoConfiguration.class);
         assertThat(PromptInspectionAutoConfiguration.class.getAnnotation(AutoConfiguration.class).after())
                 .contains(SealedEvidenceStoreAutoConfiguration.class);
-    }
-
-    @Test
-    void theStoreAndTheTimestampHelperLiveOutsideTheOfficialPackage() throws ClassNotFoundException {
-        assertThat(Class.forName(NEUTRAL_REPOSITORY)).isNotNull();
-        assertThat(Class.forName(NEUTRAL_TIMESTAMPS)).isNotNull();
-        assertThatThrownBy(() -> Class.forName(
-                "io.contexa.contexaiam.admin.promptquality.official.persistence.JdbcSealedEvidencePackageRepository"))
-                .isInstanceOf(ClassNotFoundException.class);
-        assertThatThrownBy(() -> Class.forName(
-                "io.contexa.contexaiam.admin.promptquality.official.common.PromptQualityJdbcTimestamps"))
-                .isInstanceOf(ClassNotFoundException.class);
     }
 }

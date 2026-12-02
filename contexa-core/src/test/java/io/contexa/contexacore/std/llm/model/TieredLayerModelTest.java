@@ -55,7 +55,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * The layer models named in application.yml (docs/showcase/판정층-수정계획.md E-7, ET-4): a model id with no runtime
+ * The layer models named in application.yml: a model id with no runtime
  * binding is made from the primary chat model, the layer's analysis then runs on it (the selection records it, no
  * fallback), and a layer model that cannot be made is told once at the start, with the model that runs in its place.
  */
@@ -144,7 +144,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): a layer model that cannot be made no longer stops the start. This case asked for the stop; the
+     * A layer model that cannot be made no longer stops the start. This case asked for the stop; the
      * decision is that an application that ran stays running whatever model is set, so the start says once which layer
      * runs on which model instead. The stop never happened anyway: the verifier was not registered.
      */
@@ -163,7 +163,7 @@ class TieredLayerModelTest {
                 .doesNotContain("layer 1"));
     }
 
-    /** Q-22: the selection takes a layer's backup model before the primary one, so the line names the backup. */
+    /** The selection takes a layer's backup model before the primary one, so the line names the backup. */
     @Test
     @DisplayName("the line names the backup model when the layer has one that can be made")
     void theLineNamesTheBackupModel() {
@@ -214,7 +214,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): with Anthropic each layer runs on the model set for it from the settings alone. Measured before:
+     * With Anthropic each layer runs on the model set for it from the settings alone. Measured before:
      * 24,832 calls, none on the second layer's model.
      */
     @Test
@@ -237,7 +237,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): one chat model bean of the second layer's model pushed Spring AI's own out, and the first layer ran
+     * One chat model bean of the second layer's model pushed Spring AI's own out, and the first layer ran
      * on the second layer's model too. Its model is now made from that bean.
      */
     @Test
@@ -253,7 +253,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): what a call on an Anthropic layer model sends. Spring AI merges a model's default options into every
+     * What a call on an Anthropic layer model sends. Spring AI merges a model's default options into every
      * request and leaves no way to take one out, so a layer model that refuses sampling values needs defaults of its
      * own, or the provider answers 400 on every call of that layer. The primary model keeps its temperature.
      */

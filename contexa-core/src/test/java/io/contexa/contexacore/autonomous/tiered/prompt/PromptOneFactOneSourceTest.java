@@ -28,6 +28,7 @@ import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.verification.inspection.InspectedPrompt;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 
@@ -49,14 +50,14 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-19 (measure C2): a fact two lines of one v20 user prompt both state has one value. The facts are the ones two
+ * A fact two lines of one v20 user prompt both state has one value. The facts are the ones two
  * entries share: whether the device was seen before (REQUEST.Device against the decision facts), the baseline state
  * (Evidence against BaselineStatus), the request's resource class, action, hour, day, network and login method (the
  * REQUEST and SESSION lines against the values DeviationsFromBaseline compared), whether a current value is in its usual
  * list (USER BASELINE against SameAsBaseline and DeviationsFromBaseline), and the number of past records
- * (PastRecordsState against PastRecordCounts). Q-79 (2026-10-13) then left out the notations that only repeated a value of
- * one source: the evidence line's baseline state (A1), the engine's device mark (A2) and the status line's number of
- * personal past records (A3); each of those facts is now stated by one line.
+ * (PastRecordsState against PastRecordCounts). The notations that only repeated a value of one source were then left
+ * out: the evidence line's baseline state, the engine's device mark and the status line's number of personal past
+ * records; each of those facts is now stated by one line.
  */
 class PromptOneFactOneSourceTest {
 
@@ -71,6 +72,7 @@ class PromptOneFactOneSourceTest {
             "action", "class", "size", "rate");
 
     @Test
+    @DisplayName("Every golden v20 render states each shared fact with one value")
     void everyGoldenV20RenderStatesEachSharedFactWithOneValue() {
         Map<String, int[]> compared = new TreeMap<>();
         List<String> disagreements = new ArrayList<>();
@@ -85,15 +87,16 @@ class PromptOneFactOneSourceTest {
         }
         compared.forEach((fact, counts) -> System.out.println("C2 " + fact + ": compared " + counts[0] + ", disagree "
                 + counts[1]));
-        // The golden cases hold no learned baseline, so after Q-79 they may share no fact; the built cases compare.
+        // The golden cases hold no learned baseline, so they may now share no fact; the built cases compare.
         assertThat(disagreements).isEmpty();
     }
 
     /**
-     * D1, Q-79 A1: the baseline state is stated once, by the BaselineStatus line. The evidence line states the evidence
+     * The baseline state is stated once, by the BaselineStatus line. The evidence line states the evidence
      * (the view, the trust profiles) without a state; with neither it is not drawn.
      */
     @Test
+    @DisplayName("The baseline state is stated by the baseline status line only")
     void theBaselineStateIsStatedByTheBaselineStatusLineOnly() {
         String user = render(event("event-w319-state"), analysis(established(List.of("Chrome/120 on WINDOWS"))),
                 context(), List.of());
@@ -108,13 +111,14 @@ class PromptOneFactOneSourceTest {
     }
 
     /**
-     * D2, Q-79 A2: a device the baseline compared is stated by the decision facts only; the device line names the
+     * A device the baseline compared is stated by the decision facts only; the device line names the
      * device without the engine's mark. The baseline holds the browsers without the device pairs, and a past record
      * holds the request's browser: the facts read the baseline alone, and the past records say nothing on the line.
      */
     @Test
+    @DisplayName("A device the baseline compared is stated by the decision facts only")
     void aDeviceTheBaselineComparedIsStatedByTheDecisionFactsOnly() {
-        // W5-9: the device is compared with the work profile view's observations, the request's session left out.
+        // The device is compared with the work profile view's observations, the request's session left out.
         CanonicalSecurityContext context = context();
         context.setWorkProfile(CanonicalSecurityContext.WorkProfile.builder().baselineView(deviceView()).build());
         String user = render(event("event-w319-device"), analysis(established(List.of())), context,
@@ -128,16 +132,18 @@ class PromptOneFactOneSourceTest {
                 .allMatch(comparison -> Objects.equals(comparison.left(), comparison.right()));
     }
 
-    /** D2: without a baseline comparison, a device found in the past records says that is where it was seen. */
+    /** Without a baseline comparison, a device found in the past records says that is where it was seen. */
     @Test
+    @DisplayName("A device only the past records hold says where it was seen")
     void aDeviceOnlyThePastRecordsHoldSaysWhereItWasSeen() {
         String user = render(event("event-w319-records"), null, context(), List.of(record("Safari/18")));
 
         assertThat(entries(user).get("Device")).isEqualTo("Safari/18 on WINDOWS (seen in past records)");
     }
 
-    /** D2: a device the host declared new is the host's fact and is said to be. */
+    /** A device the host declared new is the host's fact and is said to be. */
     @Test
+    @DisplayName("A device the host declared is the hosts fact")
     void aDeviceTheHostDeclaredIsTheHostsFact() {
         SecurityEvent event = event("event-w319-host");
         event.addMetadata("isNewDevice", true);
@@ -150,10 +156,11 @@ class PromptOneFactOneSourceTest {
     }
 
     /**
-     * D3, Q-79 A3: the number of personal past records is stated once, by PastRecordCounts (the lookup's count). The
-     * status line no longer repeats it; the count still tells a sparse history from none (N-MISS-1 D1).
+     * The number of personal past records is stated once, by PastRecordCounts (the lookup's count). The
+     * status line no longer repeats it; the count still tells a sparse history from none.
      */
     @Test
+    @DisplayName("The past record count is stated by past record counts only")
     void thePastRecordCountIsStatedByPastRecordCountsOnly() {
         SecurityEvent event = event("event-w319-counted");
         event.addMetadata("ragSearchExecuted", true);
@@ -215,7 +222,7 @@ class PromptOneFactOneSourceTest {
                 BaselineEvidenceStatus.AVAILABLE, "", devices);
     }
 
-    /** Ten requests of the week before on Chrome/120, the view the device is compared with (W5-9). */
+    /** Ten requests of the week before on Chrome/120, the view the device is compared with. */
     private static BaselineView deviceView() {
         List<BaselineViewCalculator.Observation> observations = new ArrayList<>();
         LocalDateTime start = LocalDateTime.of(2026, 4, 13, 10, 0);

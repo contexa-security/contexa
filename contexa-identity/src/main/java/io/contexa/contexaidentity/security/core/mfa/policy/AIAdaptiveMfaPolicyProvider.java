@@ -86,7 +86,7 @@ public class AIAdaptiveMfaPolicyProvider extends DefaultMfaPolicyProvider {
             return MfaDecision.blocked(blockReason != null ? blockReason : "AI blocked authentication");
         }
 
-        // An agent's account is never turned toward the factors made for people (A1-13).
+        // An agent's account is never turned toward the factors made for people.
         if (AgentAccountMfaPolicyEvaluator.isAgentAccountDecision(decision)) {
             return decision;
         }

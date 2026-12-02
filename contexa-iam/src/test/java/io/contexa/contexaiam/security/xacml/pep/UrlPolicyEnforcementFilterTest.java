@@ -73,10 +73,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-7 of docs/agent/운영모드-정상화-구현계획.md: the URL policies on the application's requests, behind the application's
+ * The URL policies on the application's requests, behind the application's
  * chain, with the manager of Contexa's own chain. A request no policy decides stays with the application's decision.
  */
-@DisplayName("고객 경로의 URL 정책 집행 필터(R-7)")
+@DisplayName("URL policy enforcement filter on the host application's paths")
 class UrlPolicyEnforcementFilterTest {
 
     private static final String OPEN = "/h/open/info";
@@ -125,7 +125,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("정책이 없는 경로는 판정을 보류해 고객 결정을 그대로 둔다(정책 없음 기본값은 쓰지 않는다)")
+    @DisplayName("A path without a policy defers the decision and leaves the host application's decision as it is (the no-policy default is not used)")
     void aRequestNoPolicyNamesKeepsTheApplicationsDecision() throws Exception {
         CustomDynamicAuthorizationManager manager = manager(CombiningAlgorithm.FIRST_APPLICABLE);
         signedIn(anonymous);
@@ -146,7 +146,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("경로를 이름 짓지만 적용되지 않는 DENY 정책도 판정을 보류한다")
+    @DisplayName("A DENY policy that names the path but does not apply abstains too")
     void aDenyPolicyThatDoesNotApplyDecidesNothing() throws Exception {
         CustomDynamicAuthorizationManager manager = manager(CombiningAlgorithm.FIRST_APPLICABLE,
                 policy(1L, Policy.Effect.DENY, 10, "/**", "hasAuthority('ROLE_BLOCKED')"));
@@ -159,7 +159,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("정책이 허용한 요청은 고객 처리로 간다")
+    @DisplayName("A request the policy permits goes on to the host application's processing")
     void aRequestAPolicyGrantsGoesOn() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         signedIn(anonymous);
@@ -171,7 +171,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("앱이 열어 둔 경로라도 정책이 거부하면 막는다: 로그인 안 한 API 요청은 401 JSON")
+    @DisplayName("Even a path the application left open is blocked when the policy denies it: an API request without a sign-in gets a 401 JSON")
     void aRefusalOfARequestWithoutAUserIsUnauthorized() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         signedIn(anonymous);
@@ -191,7 +191,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("로그인한 사용자의 요청을 정책이 거부하면 403")
+    @DisplayName("403 when the policy denies the request of a signed-in user")
     void aRefusalOfASignedInUserIsForbidden() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         signedIn(user);
@@ -205,7 +205,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("브라우저 요청의 거부는 앱의 오류 처리로 보낸다")
+    @DisplayName("A denial of a browser request is sent to the application's error handling")
     void aBrowsersRefusalGoesThroughTheApplicationsErrorHandling() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         signedIn(anonymous);
@@ -223,7 +223,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("어느 체인도 맡지 않아 사용자가 없는 요청은 익명으로 판정한다")
+    @DisplayName("A request that no chain handles and that has no user is decided as anonymous")
     void aRequestNoChainTookIsAnonymous() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -236,7 +236,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("체인에서 매니저가 이미 판정한 요청은 다시 판정하지 않는다")
+    @DisplayName("A request the manager already decided in the chain is not decided again")
     void aRequestTheManagerDecidedOnAChainIsNotDecidedAgain() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         MockHttpServletRequest request = apiRequest(STAFF);
@@ -253,7 +253,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("Contexa 자기 체인이 맡은 요청은 그 체인의 몫이라 보지 않는다")
+    @DisplayName("A request handled by Contexa's own chain belongs to that chain and is not looked at")
     void aRequestOneOfContexasOwnChainsTookIsThatChains() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         signedIn(anonymous);
@@ -268,7 +268,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("판정은 Contexa 작업 범위에서 하고 고객 처리는 그 밖에서 돈다")
+    @DisplayName("The decision is made within the Contexa work scope and the host application's processing runs outside it")
     void theDecisionIsContexasWorkAndTheApplicationRunsOutsideIt() throws Exception {
         CustomDynamicAuthorizationManager manager = staffPolicies();
         signedIn(anonymous);
@@ -330,7 +330,7 @@ class UrlPolicyEnforcementFilterTest {
     }
 
     @Test
-    @DisplayName("정책 평가가 실패하면 판정을 보류하고 고객 요청을 그대로 넘긴다")
+    @DisplayName("When the policy evaluation fails, the filter abstains and passes the application's request on as it is")
     void aFailureToEvaluateThePoliciesLeavesTheRequestToTheApplication() throws Exception {
         CustomDynamicAuthorizationManager failing = mock(CustomDynamicAuthorizationManager.class);
         when(failing.checkNamedPolicies(any(), any())).thenThrow(new IllegalStateException("the policy store is down"));

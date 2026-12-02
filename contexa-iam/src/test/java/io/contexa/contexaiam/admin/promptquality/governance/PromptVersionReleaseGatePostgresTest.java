@@ -73,7 +73,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
- * Plan 3.9: the release ledgers, the transition flow and the rollback ledger run on the versions of the database, with
+ * The release ledgers, the transition flow and the rollback ledger run on the versions of the database, with
  * the registry's JPA entity and repositories on a database of its own. Using a version writes its workflow, approval
  * and rollback ledger rows and leaves the version used before AVAILABLE; a blocked transition is recorded and changes
  * nothing; the canary columns the screen writes are mapped and kept through the gate; the emergency rollback goes back
@@ -224,7 +224,7 @@ class PromptVersionReleaseGatePostgresTest {
                 });
     }
 
-    /** Plan 3.9: the canary columns the screen writes are mapped on the registry entity and kept through the gate. */
+    /** The canary columns the screen writes are mapped on the registry entity and kept through the gate. */
     @Test
     void theCanaryColumnsAreMappedAndKeptThroughTheGate() {
         jdbc.update("update ctxa_prompt_governance_registry set canary_percent = 25, canary_tenants = 'tenant-a',"
@@ -303,7 +303,7 @@ class PromptVersionReleaseGatePostgresTest {
         assertThat(state("v1.0")).isEqualTo("ACTIVE");
         assertThat(state("v2.0")).isEqualTo("AVAILABLE");
 
-        // Plan 3.4: "save and use" measures a version of the security decision instead; it is used through the gate.
+        // "Save and use" measures a version of the security decision instead; it is used through the gate.
         Created created = console.create(null, new DraftForm(PROMPT, 1, "Payroll", null,
                 List.of(new FormPart("how-to-judge", "CHANGE", null, "1. Weigh the payroll calendar first.\n", null)),
                 List.of(), true, "at once"), "admin");

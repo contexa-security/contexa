@@ -89,11 +89,11 @@ class PolicyDuplicateDetectorTest {
     }
 
     @Nested
-    @DisplayName("EXACT 중복 감지")
+    @DisplayName("EXACT duplicate detection")
     class ExactDuplicate {
 
         @Test
-        @DisplayName("동일 타겟 + 동일 조건 + 동일 effect -> EXACT 중복")
+        @DisplayName("Same target + same condition + same effect -> EXACT duplicate")
         void identicalPolicy() {
             Policy existing = buildPolicyWithCondition(1L, "existing", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -109,7 +109,7 @@ class PolicyDuplicateDetectorTest {
         }
 
         @Test
-        @DisplayName("effect가 다르면 EXACT 중복 아님")
+        @DisplayName("A different effect is not an EXACT duplicate")
         void differentEffect() {
             Policy existing = buildPolicyWithCondition(1L, "existing", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -124,7 +124,7 @@ class PolicyDuplicateDetectorTest {
         }
 
         @Test
-        @DisplayName("조건이 다르면 EXACT 중복 아님")
+        @DisplayName("A different condition is not an EXACT duplicate")
         void differentCondition() {
             Policy existing = buildPolicyWithCondition(1L, "existing", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -140,11 +140,11 @@ class PolicyDuplicateDetectorTest {
     }
 
     @Nested
-    @DisplayName("SEMANTIC 중복 감지")
+    @DisplayName("SEMANTIC duplicate detection")
     class SemanticDuplicate {
 
         @Test
-        @DisplayName("hasRole('ADMIN') vs hasAuthority('ROLE_ADMIN') -> SEMANTIC 중복")
+        @DisplayName("hasRole('ADMIN') vs hasAuthority('ROLE_ADMIN') -> SEMANTIC duplicate")
         void hasRoleVsHasAuthority() {
             Policy existing = buildPolicyWithCondition(1L, "existing", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -195,7 +195,7 @@ class PolicyDuplicateDetectorTest {
         }
 
         @Test
-        @DisplayName("hasRole('ROLE_ADMIN') vs hasAuthority('ROLE_ADMIN') -> SEMANTIC 중복")
+        @DisplayName("hasRole('ROLE_ADMIN') vs hasAuthority('ROLE_ADMIN') -> SEMANTIC duplicate")
         void hasRoleWithPrefix() {
             Policy existing = buildPolicyWithCondition(1L, "existing", Policy.Effect.ALLOW,
                     "/api/data", "POST", "hasAuthority('ROLE_ADMIN')");
@@ -211,11 +211,11 @@ class PolicyDuplicateDetectorTest {
     }
 
     @Nested
-    @DisplayName("SUBSET 중복 감지")
+    @DisplayName("SUBSET duplicate detection")
     class SubsetDuplicate {
 
         @Test
-        @DisplayName("기존 정책이 후보의 타겟과 조건을 모두 포함 -> SUBSET")
+        @DisplayName("An existing policy covers both the candidate's targets and conditions -> SUBSET")
         void existingCoversCandidate() {
             Policy existing = Policy.builder().id(1L).name("existing").effect(Policy.Effect.ALLOW).priority(100).isActive(true).build();
             PolicyTarget t1 = PolicyTarget.builder().policy(existing).targetType("URL").targetIdentifier("/api/users").httpMethod("GET").build();
@@ -239,11 +239,11 @@ class PolicyDuplicateDetectorTest {
     }
 
     @Nested
-    @DisplayName("필터링 및 엣지 케이스")
+    @DisplayName("Filtering and edge cases")
     class EdgeCases {
 
         @Test
-        @DisplayName("자기 자신과는 비교하지 않음")
+        @DisplayName("A policy is not compared with itself")
         void skipSelf() {
             Policy existing = buildPolicyWithCondition(5L, "policy", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -258,7 +258,7 @@ class PolicyDuplicateDetectorTest {
         }
 
         @Test
-        @DisplayName("비활성 정책은 비교 대상에서 제외됨")
+        @DisplayName("Inactive policies are left out of the comparison")
         void skipInactive() {
             Policy existing = buildPolicyWithCondition(1L, "inactive", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -274,7 +274,7 @@ class PolicyDuplicateDetectorTest {
         }
 
         @Test
-        @DisplayName("기존 정책이 없으면 중복 없음")
+        @DisplayName("No duplicate without existing policies")
         void noExisting() {
             stubExisting();
 
