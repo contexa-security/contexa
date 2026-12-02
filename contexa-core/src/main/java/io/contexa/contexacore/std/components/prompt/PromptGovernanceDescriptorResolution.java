@@ -40,7 +40,7 @@ public record PromptGovernanceDescriptorResolution(
     }
 
     /**
-     * W4-7 (inventory 6, bundle 10): the open source static descriptor, the normal path when no registry resolves it.
+     * The open source static descriptor, the normal path when no registry resolves it.
      */
     public static PromptGovernanceDescriptorResolution staticDescriptor(
             PromptGovernanceDescriptor descriptor,

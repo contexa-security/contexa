@@ -23,6 +23,7 @@ import io.contexa.contexacore.autonomous.agent.AgentDecisionFlights.Request;
 import io.contexa.contexacore.autonomous.agent.AgentDecisionFlights.Result;
 import io.contexa.contexacore.autonomous.agent.AgentDecisionFlights.Settings;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 
@@ -43,7 +44,7 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * RL-12: what the flights decide, by structure and not by verdict. The analysis is a script (delays and answers set
+ * What the flights decide, by structure and not by verdict. The analysis is a script (delays and answers set
  * by the test), the ground is a model of the stored state and of an agent's allow-reuse anchors with the real limits
  * (10 requests, 3 resources, 1 sensitive resource), and every check is a count: analyses started, analyses running
  * at once, the answer each request got, and the requests let through.
@@ -68,7 +69,7 @@ class AgentDecisionFlightsTest {
         @Override
         public boolean covered(Request request) {
             if (request.sync()) {
-                return false;   // A7-2: a synchronous request is decided on its own; no anchor answers it
+                return false;   // A synchronous request is decided on its own; no anchor answers it
             }
             return reuse.answers(request.subjectKey(), request.contextHash(), request.operation(), request.resource(),
                     request.sensitive());
@@ -205,8 +206,8 @@ class AgentDecisionFlightsTest {
         return requests;
     }
 
-    // FL-01
     @RepeatedTest(200)
+    @DisplayName("Ten concurrent requests for the same resource are one analysis")
     void tenConcurrentRequestsForTheSameResourceAreOneAnalysis() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -218,8 +219,8 @@ class AgentDecisionFlightsTest {
         assertThat(answeredAllow(results)).isEqualTo(10);
     }
 
-    // FL-02
     @RepeatedTest(200)
+    @DisplayName("Eleven concurrent requests for the same resource are still one analysis")
     void elevenConcurrentRequestsForTheSameResourceAreStillOneAnalysis() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -232,8 +233,8 @@ class AgentDecisionFlightsTest {
         assertThat(answeredAllow(results)).isEqualTo(11);
     }
 
-    // FL-03
     @RepeatedTest(200)
+    @DisplayName("Fifty concurrent requests for the same resource are one analysis")
     void fiftyConcurrentRequestsForTheSameResourceAreOneAnalysis() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 60, 20_000, 3));
@@ -246,8 +247,9 @@ class AgentDecisionFlightsTest {
         assertThat(script.mostAtOnce.get()).isEqualTo(1);
     }
 
-    // FL-22: a burst of two hundred; the requests that come after it are counted against the request limit as before
+    // A burst of two hundred; the requests that come after it are counted against the request limit as before
     @RepeatedTest(20)
+    @DisplayName("Two hundred concurrent requests for the same resource are one analysis and later ones still count")
     void twoHundredConcurrentRequestsForTheSameResourceAreOneAnalysisAndLaterOnesStillCount() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 30_000, 3));
@@ -270,8 +272,8 @@ class AgentDecisionFlightsTest {
         assertThat(script.started.get()).isEqualTo(2);
     }
 
-    // FL-04
     @RepeatedTest(200)
+    @DisplayName("Three distinct general resources are one analysis and four are two")
     void threeDistinctGeneralResourcesAreOneAnalysisAndFourAreTwo() throws Exception {
         ModelGround three = new ModelGround();
         Script threeScript = new Script(three, 80, request -> ZeroTrustAction.ALLOW);
@@ -288,8 +290,8 @@ class AgentDecisionFlightsTest {
         assertThat(answeredAllow(fourResults)).isEqualTo(4);
     }
 
-    // FL-05
     @RepeatedTest(200)
+    @DisplayName("Eight distinct general resources are three analyses")
     void eightDistinctGeneralResourcesAreThreeAnalyses() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 10_000, 3));
@@ -305,8 +307,8 @@ class AgentDecisionFlightsTest {
         assertThat(answeredAllow(results)).isEqualTo(8);
     }
 
-    // FL-06
     @RepeatedTest(200)
+    @DisplayName("A leader that blocks blocks every follower with one analysis")
     void aLeaderThatBlocksBlocksEveryFollowerWithOneAnalysis() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 40, 5_000, 3));
@@ -319,8 +321,8 @@ class AgentDecisionFlightsTest {
         assertThat(results).allSatisfy(r -> assertThat(r.kind()).isIn(Kind.LED, Kind.RESTRICTED));
     }
 
-    // FL-07
     @RepeatedTest(100)
+    @DisplayName("A leader that fails fails every follower and none analyses again")
     void aLeaderThatFailsFailsEveryFollowerAndNoneAnalysesAgain() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 40, 5_000, 3));
@@ -366,8 +368,8 @@ class AgentDecisionFlightsTest {
         }
     }
 
-    // FL-08
     @RepeatedTest(100)
+    @DisplayName("Five sensitive resources are five analyses with at most three at once")
     void fiveSensitiveResourcesAreFiveAnalysesWithAtMostThreeAtOnce() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 10_000, 3));
@@ -384,8 +386,8 @@ class AgentDecisionFlightsTest {
         assertThat(answeredAllow(results)).isEqualTo(5);
     }
 
-    // FL-09
     @RepeatedTest(100)
+    @DisplayName("When the first analysis blocks the others are blocked without or at the final gate")
     void whenTheFirstAnalysisBlocksTheOthersAreBlockedWithoutOrAtTheFinalGate() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 10_000, 3));
@@ -420,9 +422,11 @@ class AgentDecisionFlightsTest {
         assertThat(answeredAllow(results)).isZero();
     }
 
-    // FL-23: the request read no restriction, then a restriction was stored and the only place was freed, all before the
-    // request took the place (the preemption that made FL-09 count four analyses once in 1900 under load)
+    // The request read no restriction, then a restriction was stored and the only place was freed, all before the
+    // request took the place (the preemption that once made the first-analysis-blocks test count four analyses in 1900
+    // runs under load)
     @RepeatedTest(50)
+    @DisplayName("A restriction stored between the look and the taking of a place stops the analysis")
     void aRestrictionStoredBetweenTheLookAndTheTakingOfAPlaceStopsTheAnalysis() throws Exception {
         ModelGround model = new ModelGround();
         AtomicInteger lateLooks = new AtomicInteger();
@@ -492,8 +496,8 @@ class AgentDecisionFlightsTest {
         }
     }
 
-    // FL-10, FL-11
     @Test
+    @DisplayName("What the queue and the wait cannot hold is busy and never passed")
     void whatTheQueueAndTheWaitCannotHoldIsBusyAndNeverPassed() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 400, 3));
@@ -515,8 +519,8 @@ class AgentDecisionFlightsTest {
                 .as("no request is answered without a verdict").isZero();
     }
 
-    // FL-12
     @Test
+    @DisplayName("A restriction stored while a follower waits answers it at once")
     void aRestrictionStoredWhileAFollowerWaitsAnswersItAtOnce() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 10_000, 3));
@@ -547,8 +551,8 @@ class AgentDecisionFlightsTest {
         }
     }
 
-    // FL-13
     @Test
+    @DisplayName("Two contexts of one subject are two flights under one limit")
     void twoContextsOfOneSubjectAreTwoFlightsUnderOneLimit() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 10_000, 3));
@@ -564,8 +568,8 @@ class AgentDecisionFlightsTest {
         assertThat(script.mostAtOnce.get()).as("the limit is the subject's, not the context's").isEqualTo(3);
     }
 
-    // FL-15
     @Test
+    @DisplayName("With the flights off every request is analysed as it was before")
     void withTheFlightsOffEveryRequestIsAnalysedAsItWasBefore() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(new Settings(false, 3, 20, Duration.ofSeconds(5), 3,
@@ -580,8 +584,8 @@ class AgentDecisionFlightsTest {
         assertThat(flights.tryPass(explicitlyNonSensitive("DOC-1"), ground)).isEqualTo(Pass.NONE);
     }
 
-    // FL-16
     @Test
+    @DisplayName("A flight machinery failure falls back to an analysis per request and passes nothing")
     void aFlightMachineryFailureFallsBackToAnAnalysisPerRequestAndPassesNothing() throws Exception {
         ModelGround healthy = new ModelGround();
         Ground broken = new Ground() {
@@ -624,8 +628,8 @@ class AgentDecisionFlightsTest {
         assertThat(healthy.reuse).isNotNull();
     }
 
-    // FL-17
     @Test
+    @DisplayName("A leader that is interrupted leaves the flight to a follower")
     void aLeaderThatIsInterruptedLeavesTheFlightToAFollower() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 10_000, 3));
@@ -657,8 +661,9 @@ class AgentDecisionFlightsTest {
         }
     }
 
-    // FL-19 (fan-out of a normal agent): eight parallel general reads of one project are one analysis
+    // Fan-out of a normal agent: eight parallel general reads of one project are one analysis
     @RepeatedTest(100)
+    @DisplayName("A normal fan out of one operation over few resources is not over blocked")
     void aNormalFanOutOfOneOperationOverFewResourcesIsNotOverBlocked() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -675,8 +680,9 @@ class AgentDecisionFlightsTest {
         assertThat(results).noneMatch(r -> r.kind() == Kind.BUSY || r.kind() == Kind.RESTRICTED);
     }
 
-    // FL-20: a synchronous request is decided on its own; only a restriction answers it early
+    // A synchronous request is decided on its own; only a restriction answers it early
     @RepeatedTest(50)
+    @DisplayName("Synchronous requests are each decided one after another under one limit")
     void synchronousRequestsAreEachDecidedOneAfterAnotherUnderOneLimit() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 20_000, 3));
@@ -693,8 +699,8 @@ class AgentDecisionFlightsTest {
         assertThat(results).allSatisfy(r -> assertThat(r.kind()).isEqualTo(Kind.LED));
     }
 
-    // FL-21
     @RepeatedTest(50)
+    @DisplayName("A block on a synchronous request blocks the others without analysing them")
     void aBlockOnASynchronousRequestBlocksTheOthersWithoutAnalysingThem() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 20_000, 3));
@@ -710,8 +716,8 @@ class AgentDecisionFlightsTest {
         assertThat(restricted(results)).isEqualTo(5);
     }
 
-    // PB-01
     @RepeatedTest(200)
+    @DisplayName("Within the budget non sensitive reads pass and the rest wait for the one analysis")
     void withinTheBudgetNonSensitiveReadsPassAndTheRestWaitForTheOneAnalysis() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -750,8 +756,8 @@ class AgentDecisionFlightsTest {
         }
     }
 
-    // PB-03, PB-04, PB-05, PB-06, PB-08
     @Test
+    @DisplayName("Only an explicit non sensitive read of an allowed family may pass")
     void onlyAnExplicitNonSensitiveReadOfAnAllowedFamilyMayPass() {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -766,8 +772,8 @@ class AgentDecisionFlightsTest {
         assertThat(noBudget.tryPass(explicitlyNonSensitive("DOC-1"), ground)).as("a budget of 0").isEqualTo(Pass.NONE);
     }
 
-    // PB-02
     @Test
+    @DisplayName("A verdict that lands ends the passes and a restriction is never passed over")
     void aVerdictThatLandsEndsThePassesAndARestrictionIsNeverPassedOver() {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -783,8 +789,8 @@ class AgentDecisionFlightsTest {
                 .isEqualTo(Pass.LEAD);
     }
 
-    // PB-07
     @Test
+    @DisplayName("While a sensitive analysis runs nothing passes")
     void whileASensitiveAnalysisRunsNothingPasses() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -809,8 +815,8 @@ class AgentDecisionFlightsTest {
         }
     }
 
-    // GT-01, GT-02
     @Test
+    @DisplayName("The final gate reads the restriction right before an allow is released")
     void theFinalGateReadsTheRestrictionRightBeforeAnAllowIsReleased() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));
@@ -834,6 +840,7 @@ class AgentDecisionFlightsTest {
 
     // The counters report what the flights did.
     @Test
+    @DisplayName("The counters count flights followers restrictions busy and passes")
     void theCountersCountFlightsFollowersRestrictionsBusyAndPasses() throws Exception {
         ModelGround ground = new ModelGround();
         AgentDecisionFlights flights = new AgentDecisionFlights(settings(3, 20, 5_000, 3));

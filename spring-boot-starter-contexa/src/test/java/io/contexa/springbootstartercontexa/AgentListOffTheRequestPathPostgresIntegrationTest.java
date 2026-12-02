@@ -5,7 +5,7 @@
  */
 package io.contexa.springbootstartercontexa;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.testsupport.TestStores;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
@@ -38,7 +38,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -59,6 +59,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -104,7 +105,7 @@ class AgentListOffTheRequestPathPostgresIntegrationTest {
     private static final String AGENT_CLIENT = "fx-agent-client";
     private static final String AGENT_SECRET = "fx-agent-secret";
     private static final Duration WITHIN_FIVE_SECONDS = Duration.ofSeconds(8);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     /** The statement of the registry that asks which agent a client or an identifier is (JdbcAgentRegistry.findByClientId). */
     private static final String CLIENT_LOOKUP = "select % from ctxa_agent_registration where tenant_key = $1 and (client_id = $2 or agent_id = $3)%";
@@ -373,7 +374,7 @@ class AgentListOffTheRequestPathPostgresIntegrationTest {
                 }
 
                 @Override
-                public ChatOptions getDefaultOptions() {
+                public ChatOptions getOptions() {
                     return ChatOptions.builder().build();
                 }
             };
@@ -437,7 +438,7 @@ class AgentListOffTheRequestPathPostgresIntegrationTest {
     static class HostOwnedApplication extends FixedModels {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http
                     .csrf(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())

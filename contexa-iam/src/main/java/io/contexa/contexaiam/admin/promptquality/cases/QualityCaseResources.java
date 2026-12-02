@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaiam.admin.promptquality.cases;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
 import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
 import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
@@ -26,7 +27,7 @@ import org.springframework.lang.Nullable;
 import java.util.List;
 
 /**
- * The resource and resource class of a labelled case (quality P46), worked out from its input as the decision rows of
+ * The resource and resource class of a labelled case, worked out from its input as the decision rows of
  * the operation are: the class is the one the decision row of the same input gets
  * ({@link DecisionConsoleColumns#resourceClass(String, Object)}: the class the canonical context gives the resource,
  * else SENSITIVE for a request that marks its resource sensitive), in the vocabulary of the resource classes
@@ -58,10 +59,11 @@ public final class QualityCaseResources {
         JsonNode facts = input.requestFacts();
         // The class as the context holds it, untrimmed: the decision row reads the same value.
         JsonNode declaredNode = input.canonicalContext().path("resource").path("resourceClass");
-        String declared = declaredNode.isValueNode() && !declaredNode.isNull() ? declaredNode.asText() : null;
+        String declared = declaredNode.isValueNode() && !declaredNode.isNull()
+                ? JsonNodeValues.asText(declaredNode) : null;
         JsonNode sensitive = facts.path("isSensitiveResource");
         Object flag = sensitive.isBoolean() ? Boolean.valueOf(sensitive.booleanValue())
-                : sensitive.isTextual() ? sensitive.textValue() : null;
+                : sensitive.isString() ? sensitive.stringValue() : null;
         String resourceClass = SecuritySemanticNormalizer.normalizeResourceClass(
                 DecisionConsoleColumns.resourceClass(declared, flag));
         String resource = first(facts, "resourceId", "protectableResourceId");
@@ -95,7 +97,7 @@ public final class QualityCaseResources {
         if (node == null || !node.isValueNode() || node.isNull()) {
             return null;
         }
-        String value = node.asText().trim();
+        String value = JsonNodeValues.asText(node).trim();
         return value.isEmpty() ? null : value;
     }
 }

@@ -12,16 +12,18 @@
  */
 package io.contexa.contexacore.std.pipeline.processor;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
 
 /**
- * The short answer of the output contract v5 (v1.0, K30) as the v21 response check reads an answer. A v5 answer names
+ * The short answer of the output contract v5 (v1.0) as the v21 response check reads an answer. A v5 answer names
  * only the explanation it judged most likely ({@code hypothesis}); the check reads the explanations of a v4 answer
  * ({@code hypotheses}), so the answer is handed to it with that one explanation as the list, with no fact lists. The
  * check's own code stays as v21 and the v1.0 variants hash it in their bundles (B6); the answer the decision records
@@ -29,7 +31,7 @@ import java.util.Locale;
  */
 public final class SecurityDecisionCompactAnswer {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = ContexaJsonMappers.mapper();
 
     private SecurityDecisionCompactAnswer() {
     }
@@ -53,11 +55,11 @@ public final class SecurityDecisionCompactAnswer {
                 return rawResponse;
             }
             JsonNode named = answer.get("hypothesis");
-            if (named == null || named.isNull() || named.asText().isBlank()) {
+            if (named == null || named.isNull() || JsonNodeValues.asText(named).isBlank()) {
                 return rawResponse;
             }
             ObjectNode explanation = MAPPER.createObjectNode();
-            explanation.put("id", named.asText().trim());
+            explanation.put("id", JsonNodeValues.asText(named).trim());
             explanation.putNull("name");
             explanation.put("assessment", "MOST_LIKELY");
             explanation.putArray("for");

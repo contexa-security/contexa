@@ -5,9 +5,8 @@
  */
 package io.contexa.springbootstartercontexa;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -35,11 +34,13 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -71,6 +72,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * a code asked for while the mail server is down, cuts the connection or keeps silent is answered as a service that is
  * unavailable, with what to do, and the flow stays where it was, so the same request sends the code once mail is back
  * and the sign-in ends. Given a throwaway PostgreSQL in CONTEXA_TEST_DB_URL (pgvector image).
+ * <p>
+ * A redirect's location is read against the application's address: Spring Boot 4 redirects with relative locations by
+ * default (server.tomcat.servlet.use-relative-redirects).
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 @ExtendWith(OutputCaptureExtension.class)
@@ -87,7 +91,7 @@ class MfaCodeMailOutageIntegrationTest {
     private static final Pattern CODE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?<![0-9])[0-9]{6}(?![0-9])");
     private static final Pattern CSRF_META = Pattern.compile("<meta name=\"_csrf\" content=\"([^\"]+)\"");
     private static final Pattern CSRF_INPUT = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private static String database;
     private static FakeSmtpServer mail;
@@ -156,7 +160,8 @@ class MfaCodeMailOutageIntegrationTest {
         HttpResponse<String> sent = signIn.sendCode();
 
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(302);
-        assertThat(sent.headers().firstValue("Location")).hasValue(base + CODE_PAGE);
+        assertThat(sent.headers().firstValue("Location").map(location -> URI.create(base + "/").resolve(location).toString()))
+                .hasValue(base + CODE_PAGE);
         assertThat(sent.body()).isEmpty();
         String code = codeOf(mail.messages(), mailed);
         HttpResponse<String> verified = signIn.verify(code);
@@ -199,7 +204,8 @@ class MfaCodeMailOutageIntegrationTest {
         mail.mode(FakeSmtpServer.Mode.ANSWERS);
         HttpResponse<String> sent = signIn.sendCode();
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(302);
-        assertThat(sent.headers().firstValue("Location")).hasValue(base + CODE_PAGE);
+        assertThat(sent.headers().firstValue("Location").map(location -> URI.create(base + "/").resolve(location).toString()))
+                .hasValue(base + CODE_PAGE);
         String code = codeOf(mail.messages(), mailedBefore);
         HttpResponse<String> verified = signIn.verify(code);
         assertThat(verified.statusCode()).as(verified.body()).isEqualTo(200);

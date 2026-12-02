@@ -15,21 +15,22 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 판정층 8절 7 (docs/showcase/판정층-수정계획.md): E-4 made the second pass ask its model, so a second pass states only
- * what it knows that the first did not (E-4b). After a first pass that retrieved its own past records the SECOND PASS
+ * The second pass asks its own model, so a second pass states only
+ * what it knows that the first did not. After a first pass that retrieved its own past records the SECOND PASS
  * block names none as new and adds no record; after one that could not retrieve any it gets what the second pass found.
  */
 class SecondPassFactsTest {
@@ -64,6 +65,7 @@ class SecondPassFactsTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A first pass that retrieved its records is asked again with none new")
     @ValueSource(strings = {"AVAILABLE", "ZERO_RESULTS"})
     void aFirstPassThatRetrievedItsRecordsIsAskedAgainWithNoneNew(String state) {
         String prompt = secondPassPrompt(state);
@@ -76,6 +78,7 @@ class SecondPassFactsTest {
     }
 
     @Test
+    @DisplayName("A first pass that could not retrieve gets what the second pass found")
     void aFirstPassThatCouldNotRetrieveGetsWhatTheSecondPassFound() {
         String block = secondPassBlock("TIMEOUT");
 

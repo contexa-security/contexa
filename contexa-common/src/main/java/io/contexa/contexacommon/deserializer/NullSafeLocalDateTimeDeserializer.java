@@ -15,23 +15,22 @@
  */
 package io.contexa.contexacommon.deserializer;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
 
-public class NullSafeLocalDateTimeDeserializer extends JsonDeserializer<LocalDateTime> {
+public class NullSafeLocalDateTimeDeserializer extends ValueDeserializer<LocalDateTime> {
 
     private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     @Override
-    public LocalDateTime deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-        String value = p.getText();
+    public LocalDateTime deserialize(JsonParser p, DeserializationContext ctxt) {
+        String value = p.getString();
 
         if (value == null || value.trim().isEmpty()) {
             return null;

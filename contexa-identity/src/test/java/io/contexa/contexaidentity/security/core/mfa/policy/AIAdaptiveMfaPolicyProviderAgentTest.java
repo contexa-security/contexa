@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** A1-13: the AI adaptation keeps an agent account's sign-in away from the factors made for people. */
+/** The AI adaptation keeps an agent account's sign-in away from the factors made for people. */
 class AIAdaptiveMfaPolicyProviderAgentTest {
 
     @Test

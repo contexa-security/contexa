@@ -15,8 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.causes;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
@@ -46,6 +45,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -64,7 +65,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Quality plan 3.5 on a database with the schema of a new installation: the wrong answers of a done measurement are
+ * The cause classification on a database with the schema of a new installation: the wrong answers of a done measurement are
  * put down to their causes, once the measurement is done and again whenever they are read, writing nothing when the
  * rule comes to the same; the decisions an administrator rated inadequate are put down to theirs, by their tenant, and
  * again once the evidence audit inspected a seal; an administrator's correction keeps who, when and what it replaced,
@@ -75,7 +76,7 @@ class PromptQualityCausesPostgresTest {
 
     private static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     private static final String SCOPE = PromptVersionService.PLATFORM_SCOPE;
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     private static final long LIMIT = 90_000L;
     private static final List<String> SHIPPED = List.of("A1", "S04", "S10", "INS-S03", "S01");
     private static PostgresTestDatabase database;
@@ -158,7 +159,7 @@ class PromptQualityCausesPostgresTest {
     /**
      * A done measurement of three runs: A1 allows a threat in two runs of three (unstable), S04 allows it in every run
      * with the right citations (judgement), S10 deferred rightly and the closing rules ended it in ALLOW (engine
-     * changed), INS-S03 allows it citing a fact the prompt does not say (grounding; K189 corrected its input, so its
+     * changed), INS-S03 allows it citing a fact the prompt does not say (grounding; its input was corrected, so its
      * deciding on-call record is no longer unknown to the prompt), S01 blocks normal work after a call of 95 seconds
      * (format and model) and once could not be measured.
      */
@@ -242,7 +243,7 @@ class PromptQualityCausesPostgresTest {
         assertThat(slow.checks().get(0).details()).containsExactly("reason=OVER_TIME_LIMIT", "call1Ms=95000",
                 "limitMs=90000");
         // The input shortage is read against the facts the prompt names unknown: the variant's deciding facts are
-        // all known since K189, so it is clear and the grounding decides.
+        // all known since the input was corrected, so it is clear and the grounding decides.
         PromptQualityCauses.Cause grounded = summary.causes().stream()
                 .filter(cause -> "INS-S03".equals(cause.caseKey())).findFirst().orElseThrow();
         assertThat(grounded.checks().get(3).cause()).isEqualTo(QualityCause.INPUT_SHORTAGE);

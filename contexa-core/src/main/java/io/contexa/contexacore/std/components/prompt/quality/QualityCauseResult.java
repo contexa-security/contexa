@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The cause the rules put an answer down to (quality plan 3.5), with what each rule found, in the order of precedence
+ * The cause the rules put an answer down to, with what each rule found, in the order of precedence
  * of {@link QualityCause#RULED}.
  *
  * @param cause  the first cause that applies, or {@link QualityCause#UNCLASSIFIED} when none does

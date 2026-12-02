@@ -29,7 +29,7 @@ import java.util.Map;
 /**
  * One decision of a session, kept in the order the session made its requests: when the request was observed, what it
  * asked for and how it ended (a Zero Trust action, or {@link #AUTHORIZATION_DENIED} for a refused authorization),
- * with the request's target and item count (W2-5) so the session's work under an approval can be counted. Stored as
+ * with the request's target and item count so the session's work under an approval can be counted. Stored as
  * one tab-separated line; a line of the six fields written before reads without them.
  *
  * @param target the URL template's variables bound to the path ({@code projectKey=GB-500}), null without a template
@@ -47,7 +47,7 @@ public record SessionDecisionRecord(
 
     public static final String AUTHORIZATION_DENIED = "AUTHORIZATION_DENIED";
 
-    /** The context metadata key under which the session's decisions travel as records (W2-5). */
+    /** The context metadata key under which the session's decisions travel as records. */
     public static final String METADATA_KEY = "sessionDecisionRecords";
 
     private static final int FIELDS_BEFORE_W25 = 6;

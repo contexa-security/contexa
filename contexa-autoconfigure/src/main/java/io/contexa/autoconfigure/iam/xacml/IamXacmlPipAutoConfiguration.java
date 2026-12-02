@@ -62,7 +62,7 @@ public class IamXacmlPipAutoConfiguration {
 
     /**
      * Takes the users' cached copies out of the store once the context is ready, on a background thread so that the start
-     * does not wait for it: a copy an earlier version wrote holds the password hash (PR-87). Every start does it, so the
+     * does not wait for it: a copy an earlier version wrote holds the password hash. Every start does it, so the
      * last node of a rolling upgrade also takes out what the old nodes wrote until then. A store that cannot be reached
      * leaves them to their TTL.
      */

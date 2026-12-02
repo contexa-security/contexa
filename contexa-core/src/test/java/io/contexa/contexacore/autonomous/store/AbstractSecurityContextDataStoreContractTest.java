@@ -40,19 +40,19 @@ abstract class AbstractSecurityContextDataStoreContractTest {
 
     protected abstract SecurityContextDataStore createStoreWithAllowValidity(Duration validity);
 
-    /** K-1: a store whose stopped requests wait for the given CHALLENGE validity. */
+    /** A store whose stopped requests wait for the given CHALLENGE validity. */
     protected abstract SecurityContextDataStore createStoreWithChallengeValidity(Duration validity);
 
-    /** BR-C14: a store keeping the given number of observations in each scope. */
+    /** A store keeping the given number of observations in each scope. */
     protected abstract SecurityContextDataStore createStoreWithObservationCapacity(int capacity);
 
     /**
-     * Z-16: lets {@code elapsed} pass for the records of {@link #store}, as the store's clock sees it: every key's
+     * Lets {@code elapsed} pass for the records of {@link #store}, as the store's clock sees it: every key's
      * expiry comes that much nearer, and a key whose expiry passes is gone.
      */
     protected abstract void passTime(Duration elapsed);
 
-    /** Z-16 D-8: whether {@link #store} still holds a risk score for the session (no read of it is offered). */
+    /** Whether {@link #store} still holds a risk score for the session (no read of it is offered). */
     protected abstract boolean holdsSessionRisk(String sessionId);
 
     /** The process of {@link #store} is gone and another took its place: what the store of the new process sees. */
@@ -62,6 +62,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     protected abstract long heldLoginFailureKeys();
 
     @Test
+    @DisplayName("The version of accounts moves on with each change")
     void q14_theVersionOfAccountsMovesOnWithEachChange() {
         SecurityContextDataStore store = createStore();
         long before = store.authoritiesVersion();
@@ -151,7 +152,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a user's failures are counted by the user, not by an address shared with other users (W1-9)")
+    @DisplayName("a user's failures are counted by the user, not by an address shared with other users")
     void loginFailures_areCountedByUser() {
         long now = System.currentTimeMillis();
         store.recordLoginFailure("alice", "203.0.113.10", now - 3_000);
@@ -163,7 +164,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("failures stay countable for the configured window, not only five minutes (W1-9)")
+    @DisplayName("failures stay countable for the configured window, not only five minutes")
     void loginFailures_stayForTheConfiguredWindow() {
         SecurityContextDataStore longWindow = createStoreWithLoginFailureRetention(Duration.ofMinutes(15));
         long first = System.currentTimeMillis() - Duration.ofMinutes(7).toMillis();
@@ -184,12 +185,12 @@ abstract class AbstractSecurityContextDataStoreContractTest {
         Instant before = Instant.now().minusSeconds(1);
         store.markMfaVerified("alice");
         assertThat(store.isMfaVerified("alice")).isTrue();
-        // The mark keeps when the MFA happened, so a request can say how long ago the user completed it (W1-5).
+        // The mark keeps when the MFA happened, so a request can say how long ago the user completed it.
         assertThat(store.getLastMfaVerifiedAt("alice")).isAfterOrEqualTo(before);
     }
 
     @Test
-    @DisplayName("MFA completion keeps the time of the request that completed it (W1-7)")
+    @DisplayName("MFA completion keeps the time of the request that completed it")
     void mfaCompletion_keepsTheRequestTime() {
         Instant requestTime = Instant.parse("2026-09-30T03:15:00Z");
 
@@ -200,7 +201,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a session's decisions are kept oldest first, repeats included, and the most recent are read (W1-11)")
+    @DisplayName("a session's decisions are kept oldest first, repeats included, and the most recent are read")
     void sessionDecisions_keepTheirOrder() {
         for (int number = 1; number <= 4; number++) {
             store.addSessionDecision("session-decisions", "decision-" + number);
@@ -213,7 +214,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a session's narrative is read in the order its requests were made, though decided out of it (N-SES-1)")
+    @DisplayName("a session's narrative is read in the order its requests were made, though decided out of it")
     void sessionNarrative_isReadInTheOrderTheRequestsWereMade() {
         store.addSessionNarrativeActionFamily("session-order", "READ", 1_000L);
         store.addSessionProtectableAccess("session-order", "/api/a", 1_000L);
@@ -234,7 +235,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("an entry kept without its request time keeps its place after the entry before it (N-SES-1)")
+    @DisplayName("an entry kept without its request time keeps its place after the entry before it")
     void sessionNarrative_entriesWithoutTheirRequestTimeKeepTheirPlace() {
         store.addSessionProtectableAccess("session-mixed", "/api/kept-before");
         store.addSessionProtectableAccess("session-mixed", "/api/late", 3_000L);
@@ -246,7 +247,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a session's last request is the latest one made, whichever was decided last (N-SES-1)")
+    @DisplayName("a session's last request is the latest one made, whichever was decided last")
     void sessionLastRequest_isTheLatestRequestMade() {
         store.recordSessionLastRequest("session-last", 2_005L, "/api/c");
         store.recordSessionLastRequest("session-last", 2_000L, "/api/b");
@@ -264,7 +265,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("how the verification of a stopped request ended is kept by its event, for a record stored after it (W5-4)")
+    @DisplayName("how the verification of a stopped request ended is kept by its event, for a record stored after it")
     void verificationOutcome_isKeptByTheEvent() {
         store.recordVerificationOutcome("event-held", "verified by step-up");
 
@@ -273,7 +274,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("the facts of a request a restriction stopped are kept until they are taken, once (W5-2)")
+    @DisplayName("the facts of a request a restriction stopped are kept until they are taken, once")
     void verificationLearning_isTakenOnce() {
         store.holdVerificationLearning("user-held", "request-1", "{\"requestPath\":\"/api/a\"}");
         store.holdVerificationLearning("user-held", "request-2", "{\"requestPath\":\"/api/b\"}");
@@ -289,7 +290,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a verified stopped request lasts as long as the ALLOW the step-up writes, the one left out too (Q-28)")
+    @DisplayName("a verified stopped request lasts as long as the ALLOW the step-up writes, the one left out too")
     void stoppedRequests_lastAsLongAsTheAllow() {
         SecurityContextDataStore store = createStoreWithAllowValidity(Duration.ofSeconds(40));
         store.holdStoppedRequest("user-window", "POST /api/a");
@@ -323,20 +324,20 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("K-1: 설정이 없으면 정지된 요청은 운영 CHALLENGE 시간(1800초) 동안 본인 확인을 기다린다")
+    @DisplayName("without a setting a stopped request waits for verification for the production CHALLENGE time (1800 s)")
     void stoppedRequests_waitTheProductionChallengeWithoutASetting() {
         assertAStoppedRequestWaits(store, "user-challenge-default", Duration.ofSeconds(1800));
     }
 
     @Test
-    @DisplayName("K-1: CHALLENGE 시간을 설정하면 정지된 요청은 그 시간 동안만 본인 확인을 기다린다")
+    @DisplayName("with a CHALLENGE time set a stopped request waits for verification for that time only")
     void stoppedRequests_waitTheChallengeSet() {
         assertAStoppedRequestWaits(createStoreWithChallengeValidity(Duration.ofSeconds(40)), "user-challenge-set",
                 Duration.ofSeconds(40));
     }
 
     @Test
-    @DisplayName("K-1: 0, 음수, 빈 CHALLENGE 설정은 기본값(1800초)으로 읽는다")
+    @DisplayName("a zero, negative or empty CHALLENGE setting reads as the default (1800 s)")
     void stoppedRequests_aChallengeValidityThatIsNotPositiveReadsAsTheDefault() {
         String[] names = {"zero", "negative", "empty"};
         Duration[] invalid = {Duration.ZERO, Duration.ofSeconds(-1), null};
@@ -347,7 +348,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a request a filter stopped under a challenge is taken once, after the step-up verified it (N-LRN-3)")
+    @DisplayName("a request a filter stopped under a challenge is taken once, after the step-up verified it")
     void stoppedRequests_areTakenOnceAfterTheStepUp() {
         store.holdStoppedRequest("user-stopped", "POST /api/projects/GB-500/exports");
         store.holdStoppedRequest("user-stopped", "GET /api/customers/CUS-0012");
@@ -364,7 +365,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("the step-up leaves out the request it learned, and a stop after it keeps the requests anew (N-LRN-3)")
+    @DisplayName("the step-up leaves out the request it learned, and a stop after it keeps the requests anew")
     void stoppedRequests_leaveOutTheLearnedRequestAndStartAnewAfterAStop() {
         store.holdStoppedRequest("user-stopped", "POST /api/a");
         store.verifyStoppedRequests("user-stopped", "POST /api/a");
@@ -381,7 +382,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("the first requests a challenge stopped are kept, and they go with the user (N-LRN-3)")
+    @DisplayName("the first requests a challenge stopped are kept, and they go with the user")
     void stoppedRequests_keepTheFirstOnesAndGoWithTheUser() {
         for (int index = 0; index < 25; index++) {
             store.holdStoppedRequest("user-stopped", "GET /api/items/" + index);
@@ -397,7 +398,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a held request waits, listed with the user's other held requests, until it is removed (W5-1)")
+    @DisplayName("a held request waits, listed with the user's other held requests, until it is removed")
     void promotionLearning_isListedUntilRemoved() {
         store.holdPromotionLearning("user-held", "request-1", "{\"day\":\"2026-09-29\"}");
         store.holdPromotionLearning("user-held", "request-2", "{\"day\":\"2026-09-30\"}");
@@ -414,7 +415,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("BR-C14: each scope keeps as many observations as the capacity says, the oldest leaving first")
+    @DisplayName("each scope keeps as many observations as the capacity says, the oldest leaving first")
     void observations_keepTheConfiguredCapacity() {
         SecurityContextDataStore small = createStoreWithObservationCapacity(3);
         for (int index = 1; index <= 5; index++) {
@@ -432,7 +433,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("QF-29: a user's held requests in every tenant, and its agents', go with the user")
+    @DisplayName("a user's held requests in every tenant, and its agents', go with the user")
     void promotionLearning_inEveryTenantGoesWithTheUser() {
         store.holdPromotionLearning("tenant-a::gail", "request-1", "{}");
         store.holdPromotionLearning("tenant-b::gail::agent::agt-1", "request-2", "{}");
@@ -446,7 +447,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("a session's records follow it to the id the container gives it; the old id keeps none (W1-11)")
+    @DisplayName("a session's records follow it to the id the container gives it; the old id keeps none")
     void moveSessionRecords_carriesTheSessionToItsNewId() {
         store.addSessionAction("session-old", "03:15 | MFA_LOGIN (multi-factor sign-in) | 10.0.0.1");
         store.addSessionDecision("session-old", "decision-1");
@@ -477,7 +478,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
         assertThat(store.getRecentSessionProtectableAccesses("session-old", 10)).isEmpty();
         assertThat(store.getSessionStartedAt("session-old")).isNull();
         assertThat(store.getSessionPreviousPath("session-old")).isNull();
-        // The new id remembers the ids the session had, newest first (P2 correction 5).
+        // The new id remembers the ids the session had, newest first.
         assertThat(store.getSessionPreviousIds("session-new")).containsExactly("session-old");
         store.moveSessionRecords("session-new", "session-newer");
         assertThat(store.getSessionPreviousIds("session-newer")).containsExactly("session-new", "session-old");
@@ -486,7 +487,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("the client a session first came from is kept once and follows the session to its new id (W2-14)")
+    @DisplayName("the client a session first came from is kept once and follows the session to its new id")
     void sessionFirstClient_isKeptOnceAndFollowsTheSession() {
         store.setSessionFirstClientIfAbsent("session-first", "UA|WINDOWS|Chrome/140|10.40.12.0/24|CORPORATE");
         store.setSessionFirstClientIfAbsent("session-first", "UA|MAC|Safari/17|203.0.113.0/24|");
@@ -501,7 +502,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("an account deletion is remembered for its retention, past the deletion of the user's data (Q-15)")
+    @DisplayName("an account deletion is remembered for its retention, past the deletion of the user's data")
     void accountDeletion_isRememberedForItsRetention() {
         Instant deletedAt = Instant.ofEpochMilli(System.currentTimeMillis());
         store.recordAccountDeletion("user-deleted", deletedAt, Duration.ofMillis(1500));
@@ -651,7 +652,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-1: deleting a user removes what the agents acting for it learned, in every tenant")
+    @DisplayName("deleting a user removes what the agents acting for it learned, in every tenant")
     void deleteUserData_removesTheLearningOfTheAgentsActingForTheUser() {
         store.addWorkProfileObservation(null, "erin::agent::agt-1", "{\"path\":\"/documents\"}");
         store.addWorkProfileObservation("tenant-a", "erin::agent::agt-2", "{\"path\":\"/exports\"}");
@@ -715,7 +716,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent F-6 (CF-27): deleting a user removes the authorization state of the agents acting for it")
+    @DisplayName("deleting a user removes the authorization state of the agents acting for it")
     void deleteUserData_removesTheAuthorizationStateOfTheAgentsActingForTheUser() {
         store.addPermissionChangeObservation(null, "erin::agent::agt-1", "{\"role\":\"SCOPE_READ\"}");
         store.addPermissionChangeObservation("tenant-a", "erin::agent::agt-2", "{\"role\":\"SCOPE_READ\"}");
@@ -731,7 +732,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-8: a learning quarantine is kept, listed and released per scope")
+    @DisplayName("a learning quarantine is kept, listed and released per scope")
     void learningQuarantine_isKeptListedAndReleased() {
         store.setLearningQuarantined("agent:agt-1", true);
         store.setLearningQuarantined("delegation:dlg-1", true);
@@ -758,7 +759,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-8: deleting an agent's learning removes its observations under every learning key only")
+    @DisplayName("deleting an agent's learning removes its observations under every learning key only")
     void deleteAgentLearning_removesOnlyThatAgentsObservations() {
         store.addWorkProfileObservation(null, "carol::agent::agt-1", "{\"path\":\"/documents\"}");
         store.addWorkProfileObservation("tenant-a", "dave::agent::agt-1", "{\"path\":\"/exports\"}");
@@ -774,7 +775,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-1: a value read past its TTL is gone at once, before any sweep")
+    @DisplayName("a value read past its TTL is gone at once, before any sweep")
     void z16_aValueReadPastItsTtlIsGone() {
         store.setSessionStartedAt("session-idle", 1_000L);
         store.recordSessionLastRequest("session-idle", 1_000L, "/api/a");
@@ -802,7 +803,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-1: a read that refreshes a value keeps it only while it lives")
+    @DisplayName("a read that refreshes a value keeps it only while it lives")
     void z16_aRefreshingReadKeepsAValueOnlyWhileItLives() {
         store.setSessionStartedAt("session-read", 1_000L);
 
@@ -817,7 +818,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-1: a write past the TTL starts anew; what expired is neither read nor taken")
+    @DisplayName("a write past the TTL starts anew; what expired is neither read nor taken")
     void z16_aWritePastTheTtlStartsAnew() {
         store.addSessionDecision("session-gone", "decision-old");
         store.addSessionNarrativeActionFamily("session-gone", "READ", 1_000L);
@@ -844,7 +845,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-2: keeping a session's first client again changes nothing, not even its TTL")
+    @DisplayName("keeping a session's first client again changes nothing, not even its TTL")
     void z16_keepingTheFirstClientAgainDoesNotExtendIt() {
         store.setSessionFirstClientIfAbsent("session-first-ttl", "UA|WINDOWS|Chrome/140|10.40.12.0/24|CORPORATE");
         passTime(Duration.ofMinutes(6));
@@ -855,7 +856,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-3: an earlier request recorded late changes nothing, not even the last request's TTL")
+    @DisplayName("an earlier request recorded late changes nothing, not even the last request's TTL")
     void z16_anEarlierRequestRecordedLateDoesNotExtendTheLastRequest() {
         store.recordSessionLastRequest("session-late", 2_000L, "/api/b");
         passTime(Duration.ofMinutes(6));
@@ -867,7 +868,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-4: a value the new id holds keeps its TTL when the session moves; one moved to it starts anew")
+    @DisplayName("a value the new id holds keeps its TTL when the session moves; one moved to it starts anew")
     void z16_aValueTheNewIdHoldsKeepsItsTtlWhenTheSessionMoves() {
         store.setSessionStartedAt("session-to", 5_000L);
         store.setSessionStartedAt("session-from", 1_000L);
@@ -882,7 +883,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-5: the outcome of a verification is kept for a day")
+    @DisplayName("the outcome of a verification is kept for a day")
     void z16_aVerificationOutcomeIsKeptForADay() {
         store.recordVerificationOutcome("event-outcome", "verified by step-up");
 
@@ -894,7 +895,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-6: a processing claim is a thirty-minute lease; past it the event can be claimed again")
+    @DisplayName("a processing claim is a thirty-minute lease; past it the event can be claimed again")
     void z16_aProcessingClaimLapsesAfterThirtyMinutes() {
         SecurityContextDataStore.EventProcessingLease first = store.claimEventProcessingLease("event-lease");
         assertThat(first.claim()).isEqualTo(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);
@@ -920,7 +921,7 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     @Test
-    @DisplayName("Z-16 D-7: a user's held records are not capped by count")
+    @DisplayName("a user's held records are not capped by count")
     void z16_aUsersHeldRecordsAreNotCappedByCount() {
         for (int request = 0; request < 60; request++) {
             store.holdVerificationLearning("user-many", "request-" + request, "{}");
@@ -935,12 +936,12 @@ abstract class AbstractSecurityContextDataStoreContractTest {
     }
 
     /**
-     * Z-16 D-8: a logout or a forced logout removes nothing of the context store in either store. The records of a
+     * A logout or a forced logout removes nothing of the context store in either store. The records of a
      * session that ended are read by that session only, and what the user's aggregates count (the session's decisions
      * and its place among the user's sessions) is not reduced by signing out: each record goes with its own TTL.
      */
     @Test
-    @DisplayName("Z-16 D-8: a session's records and the user's session list stay until their own TTL")
+    @DisplayName("a session's records and the user's session list stay until their own TTL")
     void z16_aSessionsRecordsAndTheUsersSessionListStayUntilTheirTtl() {
         store.trackUserSession("user-logout", "session-logout");
         store.addSessionDecision("session-logout", "decision-1");

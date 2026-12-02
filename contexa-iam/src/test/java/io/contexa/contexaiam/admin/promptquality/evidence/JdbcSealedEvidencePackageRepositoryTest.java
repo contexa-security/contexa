@@ -1,6 +1,7 @@
 package io.contexa.contexaiam.admin.promptquality.evidence;
 
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcOperations;
 import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
@@ -23,12 +24,13 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 
 /**
- * R4-C3: a sealed evidence package is only ever inserted. A package that already has a row is refused whatever its seal
+ * A sealed evidence package is only ever inserted. A package that already has a row is refused whatever its seal
  * flag says, so no update statement is left to run.
  */
 class JdbcSealedEvidencePackageRepositoryTest {
 
     @Test
+    @DisplayName("A package that already has a row is never updated")
     void aPackageThatAlreadyHasARowIsNeverUpdated() {
         JdbcOperations jdbc = mock(JdbcOperations.class);
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
@@ -46,8 +48,9 @@ class JdbcSealedEvidencePackageRepositoryTest {
         verify(jdbc, never()).update(anyString(), any(Object[].class));
     }
 
-    /** docs/agent A5-6: a schema 3 package is linked after the latest linked package and stored with its signature. */
+    /** A schema 3 package is linked after the latest linked package and stored with its signature. */
     @Test
+    @DisplayName("A schema 3 package is linked after the latest one and stored signed")
     void aSchemaThreePackageIsLinkedAfterTheLatestOneAndStoredSigned() {
         JdbcOperations jdbc = mock(JdbcOperations.class);
         when(jdbc.queryForList(anyString(), eq(String.class), any(Object[].class))).thenReturn(List.of("earlier-hash"));

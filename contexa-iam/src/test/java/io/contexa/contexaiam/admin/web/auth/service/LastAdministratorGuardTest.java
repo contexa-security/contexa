@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Collection;
@@ -90,7 +90,7 @@ class LastAdministratorGuardTest {
 
     @BeforeEach
     void aConsole() {
-        RoleHierarchyImpl hierarchy = new RoleHierarchyImpl();
+        ReloadableRoleHierarchy hierarchy = new ReloadableRoleHierarchy();
         hierarchy.setHierarchy("ROLE_SUPERVISOR > ROLE_ADMIN\nROLE_DEPUTY > ROLE_ADMIN");
         LastAdministratorGuard guard = new LastAdministratorGuard(users, roles, hierarchy,
                 I18nTestSupport.englishMessageSource());

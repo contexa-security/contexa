@@ -54,7 +54,7 @@ public class AuthorizedContextRetriever extends ContextRetriever {
 
     @Override
     public ContextRetrievalResult retrieveContext(AIRequest<? extends DomainContext> request) {
-        // 단축 경로 (Short-circuit): 이미 RAG로 검색된 문서가 Context에 존재하는 경우 중복 검색 방지
+        // Short-circuit: when documents already retrieved by RAG are in the context, skip a duplicate search.
         if (request.getContext() instanceof SecurityDecisionContext securityDecisionContext) {
             List<Document> preRetrieved = securityDecisionContext.getRelatedDocuments();
             if (preRetrieved != null) {

@@ -166,7 +166,7 @@ public final class PromptRuntimeTelemetrySupport {
             "technicalFallbackAction",
             "providerResponseId",
             "providerResponseModel",
-            // N-OUT-1 (G1-2): the model's first verdict and the re-call.
+            // The model's first verdict and the re-call.
             "securityDecisionInitialProposedAction",
             "securityDecisionInitialSemanticViolation",
             "securityDecisionInitialParseFailureCategory",
@@ -178,16 +178,16 @@ public final class PromptRuntimeTelemetrySupport {
             "securityDecisionRetryAction",
             "securityDecisionContractFallbackAction",
             "providerFinishReason",
-            // W4-6: the reasoning effort sent and the determinism settings, recorded with every decision.
+            // The reasoning effort sent and the determinism settings, recorded with every decision.
             "providerReasoningEffort",
             "platformDeterminismTemperature",
             "platformDeterminismSeed",
             "determinismNotApplied",
-            // K13: the context the model server was asked for, the prompt estimate and a cut the server made.
+            // The context the model server was asked for, the prompt estimate and a cut the server made.
             "providerContextLength",
             "estimatedPromptTokens",
             "promptTruncatedByProvider",
-            // Design 4.6: what the call sent for Anthropic thinking, recorded with every decision.
+            // What the call sent for Anthropic thinking, recorded with every decision.
             "providerThinkingRequested",
             "providerEffortRequested",
             "providerThinking",
@@ -277,7 +277,7 @@ public final class PromptRuntimeTelemetrySupport {
             .toList();
 
     /**
-     * N-OUT-1 (G1-2): the model's raw answers. They reach the event on a path of their own, like the prompt texts, and
+     * The model's raw answers. They reach the event on a path of their own, like the prompt texts, and
      * not through the record keys the forwarding mappers read.
      */
     private static final List<String> MODEL_OUTPUT_TEXT_KEYS = List.of(
@@ -287,7 +287,7 @@ public final class PromptRuntimeTelemetrySupport {
     );
 
     /**
-     * N-OUT-1 (G1-2, G2-8): the model output the seal keeps with the decision: the first verdict, the re-call, the raw
+     * The model output the seal keeps with the decision: the first verdict, the re-call, the raw
      * answers and the effective settings the call ran with.
      */
     private static final List<String> MODEL_OUTPUT_RECORD_KEYS = List.of(
@@ -311,7 +311,7 @@ public final class PromptRuntimeTelemetrySupport {
             "platformDeterminismTemperature",
             "platformDeterminismSeed",
             "determinismNotApplied",
-            // Design 4.6: what the call sent for Anthropic thinking, recorded with every decision.
+            // What the call sent for Anthropic thinking, recorded with every decision.
             "providerThinkingRequested",
             "providerEffortRequested",
             "providerThinking",
@@ -323,31 +323,31 @@ public final class PromptRuntimeTelemetrySupport {
     );
 
     /**
-     * N-L2-1: the event metadata key of the first user prompt drawn for the event; the Layer2 second pass reads it
-     * (W3-9), and the cold path drops it once the analysis ends.
+     * The event metadata key of the first user prompt drawn for the event; the Layer2 second pass reads it,
+     * and the cold path drops it once the analysis ends.
      */
     public static final String FIRST_PASS_USER_PROMPT = "firstPassUserPrompt";
 
     /**
-     * N-RSN-1: the event metadata key of the reason codes the first pass's model gave; a Layer2 second pass that keeps
-     * the first verdict without a model call keeps them (W3-9), and the cold path drops them once the analysis ends.
+     * The event metadata key of the reason codes the first pass's model gave; a Layer2 second pass that keeps
+     * the first verdict without a model call keeps them, and the cold path drops them once the analysis ends.
      */
     public static final String FIRST_PASS_REASON_CODES = "firstPassReasonCodes";
 
     /**
-     * V-3 of the v21 plan: the event metadata key of the explanations the first pass's v21 model weighed; kept with the
+     * The event metadata key of the explanations the first pass's v21 model weighed; kept with the
      * first verdict as its reason codes are, and dropped with them once the analysis ends.
      */
     public static final String FIRST_PASS_HYPOTHESES = "firstPassHypotheses";
 
     /**
-     * W6-6: the event metadata key of the model call stages of a decision: one entry per layer that called the model,
+     * The event metadata key of the model call stages of a decision: one entry per layer that called the model,
      * kept when the next layer clears its telemetry.
      */
     public static final String MODEL_CALL_STAGES = "modelCallStages";
 
     /**
-     * N-OUT-3: the key of a decision's output retries in the order they were asked: why each was asked, whether its
+     * The key of a decision's output retries in the order they were asked: why each was asked, whether its
      * answer kept the response contract and, when that answer did not, what it broke. A pipeline run lists its own; the
      * event lists those of every layer, each naming its layer, and keeps them when the next layer clears its telemetry,
      * as it keeps the model call stages, while the single retry fields still hold the last layer's retry only. The
@@ -357,7 +357,7 @@ public final class PromptRuntimeTelemetrySupport {
     public static final String OUTPUT_RETRIES = "securityDecisionOutputRetries";
 
     /**
-     * K17 (decision D11): the event metadata key of the decision rules a model answer still broke after its retry,
+     * The event metadata key of the decision rules a model answer still broke after its retry,
      * one entry per layer whose answer broke one ({@code layer}, {@code rule}). The pipeline keeps the rule a run's
      * answer broke under its own key; the event keeps every layer's, so the decision record and the review queue see
      * it. A layer that runs again replaces its entry, and a run of it without a broken rule removes it.
@@ -365,7 +365,7 @@ public final class PromptRuntimeTelemetrySupport {
     public static final String RULE_BREACHES = "securityDecisionRuleBreaches";
 
     /**
-     * W6-6: adds the stage the layer just ran to the event's model call stages: the layer, the prompt hashes it sent
+     * Adds the stage the layer just ran to the event's model call stages: the layer, the prompt hashes it sent
      * and the model output it got (the first answer, a corrective retry with its reason, the answer it kept). The texts
      * are not copied again; the seal keeps the applied stage's prompt once.
      */
@@ -396,7 +396,7 @@ public final class PromptRuntimeTelemetrySupport {
     }
 
     /**
-     * N-OUT-3: adds the retries of the run a layer just finished to the event's retries, after those of the layers
+     * Adds the retries of the run a layer just finished to the event's retries, after those of the layers
      * before it and in their order, each naming the layer; a run without a retry leaves them as they are.
      */
     public static void appendOutputRetries(Map<String, Object> eventMetadata, String layer, Object runRetries) {
@@ -419,7 +419,7 @@ public final class PromptRuntimeTelemetrySupport {
     }
 
     /**
-     * K17: keeps the decision rule the run of a layer broke on the event, in place of the layer's earlier entry; a run
+     * Keeps the decision rule the run of a layer broke on the event, in place of the layer's earlier entry; a run
      * that broke none removes the layer's entry, and the key goes when no layer's entry is left.
      */
     public static void recordRuleBreach(Map<String, Object> eventMetadata, String layer, Object runBreach) {
@@ -449,7 +449,7 @@ public final class PromptRuntimeTelemetrySupport {
     }
 
     /**
-     * Quality plan 3.3: the key of a run's model calls in the order they were made (the first answer, its corrective
+     * The key of a run's model calls in the order they were made (the first answer, its corrective
      * retry), each with how long the provider call took ({@code callMs}), how long it waited at the model server's
      * gate ({@code gateWaitMs}), its time limit ({@code timeoutMs}) and whether it ended without an answer
      * ({@code failed}). The single timing fields hold the last call only. The list travels on a path of its own to the
@@ -458,7 +458,7 @@ public final class PromptRuntimeTelemetrySupport {
     public static final String MODEL_CALLS = "securityDecisionModelCalls";
 
     /**
-     * Quality plan 3.3: the request parameter a replay sets so that the prompts drawn for its model call come back on
+     * The request parameter a replay sets so that the prompts drawn for its model call come back on
      * the pipeline response. A decision does not set it, so its response carries no prompt text.
      */
     public static final String KEEP_DRAWN_PROMPTS = "securityDecisionKeepDrawnPrompts";
@@ -470,7 +470,7 @@ public final class PromptRuntimeTelemetrySupport {
     public static final String DRAWN_USER_PROMPT = "securityDecisionDrawnUserPrompt";
 
     /**
-     * Quality plan 3.3: the run's model calls with one more at the end; a time that was not measured is left out.
+     * The run's model calls with one more at the end; a time that was not measured is left out.
      */
     public static List<Object> withModelCall(Object runCalls, Object callMs, Object gateWaitMs, Object timeoutMs,
                                              boolean failed) {
@@ -494,7 +494,7 @@ public final class PromptRuntimeTelemetrySupport {
     }
 
     /**
-     * N-OUT-3: the run's retries with one more at the end: why it was asked, whether its answer kept the contract and,
+     * The run's retries with one more at the end: why it was asked, whether its answer kept the contract and,
      * when that answer did not, what it broke (a retry whose call failed names nothing).
      */
     public static List<Object> withOutputRetry(Object runRetries, String reason, boolean succeeded,

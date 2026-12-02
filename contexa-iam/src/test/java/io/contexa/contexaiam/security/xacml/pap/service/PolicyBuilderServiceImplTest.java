@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.repository.PermissionRepository;
@@ -41,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.modelmapper.ModelMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Set;
@@ -89,11 +89,11 @@ class PolicyBuilderServiceImplTest {
     }
 
     @Nested
-    @DisplayName("비주얼 컴포넌트에서 정책 변환")
+    @DisplayName("Converting visual components into a policy")
     class VisualToPolicyTests {
 
         @Test
-        @DisplayName("주체와 권한이 포함된 비주얼 컴포넌트에서 정책을 생성함")
+        @DisplayName("Creates a policy from visual components holding subjects and permissions")
         void shouldBuildPolicyFromVisualComponents() {
             Permission perm = mock(Permission.class);
             when(perm.getName()).thenReturn("URL_READ_USERS");
@@ -155,7 +155,7 @@ class PolicyBuilderServiceImplTest {
         }
 
         @Test
-        @DisplayName("주체와 권한에 대한 SpEL expression이 포함된 규칙을 생성함")
+        @DisplayName("Creates a rule holding the SpEL expression for the subjects and permissions")
         void shouldCreateRuleWithSpelExpressions() {
             Permission perm = mock(Permission.class);
             when(perm.getName()).thenReturn("URL_WRITE");
@@ -182,11 +182,11 @@ class PolicyBuilderServiceImplTest {
     }
 
     @Nested
-    @DisplayName("충돌 감지 위임 검증")
+    @DisplayName("Conflict detection delegation")
     class ConflictDetectionTests {
 
         @Test
-        @DisplayName("detectConflicts 호출 시 PolicyConflictAnalyzer에 위임함")
+        @DisplayName("detectConflicts delegates to PolicyConflictAnalyzer")
         void shouldDelegateToAnalyzer() {
             Policy newPolicy = Policy.builder()
                     .id(2L).name("deny-policy").effect(Policy.Effect.DENY).build();

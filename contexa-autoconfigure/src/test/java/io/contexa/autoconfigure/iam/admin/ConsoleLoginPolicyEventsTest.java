@@ -46,7 +46,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * Exception test E-B7 (2026-11-03): twelve wrong passwords for the administrator at the HOST_OWNED console were all
+ * Once, twelve wrong passwords for the administrator at the HOST_OWNED console were all
  * answered the same way and the right one still signed in. The console chain's authentication manager had no event
  * publisher, and Contexa's login policy listens to those events only when Contexa owns sign-in (so that the
  * application's own sign-ins never count against Contexa's accounts). The console feeds the policy itself.
@@ -81,7 +81,7 @@ class ConsoleLoginPolicyEventsTest {
         verify(handler).onLoginFailure("admin", "203.0.113.7", "BadCredentialsException", "CONSOLE");
     }
 
-    /** PR-69: the console's count is no better than its address. */
+    /** The console's count is no better than its address. */
     @Test
     @DisplayName("a forged forwarded header does not change the address a failed console sign-in counts against")
     void aForgedHeaderDoesNotChangeTheAddress() {

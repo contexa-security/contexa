@@ -78,6 +78,7 @@ class BridgeResolutionFilterUserCopyTest {
     // ----- HOST_OWNED -----
 
     @Test
+    @DisplayName("The same user with the same facts is not synchronised again")
     void theSameUserWithTheSameFactsIsNotSynchronisedAgain() throws Exception {
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.HOST_OWNED);
         Authentication alice = hostUser("alice", "ROLE_USER");
@@ -96,7 +97,7 @@ class BridgeResolutionFilterUserCopyTest {
     }
 
     @Test
-    @DisplayName("저장하는 값이 바뀌면 요청 밖에서 다시 동기화하고, 요청 IP만 바뀌면 기억한 사본을 그대로 준다")
+    @DisplayName("Changed stored values are synchronised again outside the request, and only another request IP gives the kept copy as it is")
     void changedFactsAreSynchronisedAgainAwayFromTheRequest() throws Exception {
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.HOST_OWNED);
         signedInAt(filter, hostUser("alice", "ROLE_USER"));
@@ -114,12 +115,13 @@ class BridgeResolutionFilterUserCopyTest {
 
         MockHttpServletRequest otherAddress = request("/orders", "198.51.100.7");
         filter.doFilter(otherAddress, new MockHttpServletResponse(), new MockFilterChain());
-        assertThat(copyOf(otherAddress)).as("the request's address is no fact of the copy (bridge v2 B5-1, DB-4)")
+        assertThat(copyOf(otherAddress)).as("the request's address is no fact of the copy")
                 .isNotNull();
         assertThat(copies.calls("alice")).isEqualTo(2);
     }
 
     @Test
+    @DisplayName("One user's copy is never given to another")
     void oneUsersCopyIsNeverGivenToAnother() throws Exception {
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.HOST_OWNED);
         signedInAt(filter, hostUser("alice", "ROLE_USER"));
@@ -135,6 +137,7 @@ class BridgeResolutionFilterUserCopyTest {
     }
 
     @Test
+    @DisplayName("A user seen for the first time does not wait for a slow database")
     void aUserSeenForTheFirstTimeDoesNotWaitForASlowDatabase() throws Exception {
         copies.slow();
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.HOST_OWNED);
@@ -158,6 +161,7 @@ class BridgeResolutionFilterUserCopyTest {
     // ----- CONTEXA_OWNED -----
 
     @Test
+    @DisplayName("A session of Contexa's own account is looked up for no copy")
     void aSessionOfContexasOwnAccountIsLookedUpForNoCopy() throws Exception {
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.CONTEXA_OWNED);
         UnifiedCustomUserDetails admin = new UnifiedCustomUserDetails(UserDto.builder().id(1L).username("admin")
@@ -174,6 +178,7 @@ class BridgeResolutionFilterUserCopyTest {
     }
 
     @Test
+    @DisplayName("A token of Contexa's own account is looked up for no copy")
     void aTokenOfContexasOwnAccountIsLookedUpForNoCopy() throws Exception {
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.CONTEXA_OWNED);
         signIn(new JwtAuthenticationToken(jwt("admin", "default-client"), AuthorityUtils.createAuthorityList("ROLE_ADMIN")));
@@ -188,6 +193,7 @@ class BridgeResolutionFilterUserCopyTest {
 
     /** A client's own token stands for no account: it keeps the copy it always had, synchronised once. */
     @Test
+    @DisplayName("A client's own token keeps its copy without a lookup for each request")
     void aClientsOwnTokenKeepsItsCopyWithoutALookupForEachRequest() throws Exception {
         BridgeResolutionFilter filter = filter(SecurityOwnershipMode.CONTEXA_OWNED);
         signIn(new JwtAuthenticationToken(jwt("svc-client", "svc-client"), AuthorityUtils.createAuthorityList("SCOPE_read")));

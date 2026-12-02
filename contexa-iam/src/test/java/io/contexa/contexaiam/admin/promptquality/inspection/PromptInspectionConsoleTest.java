@@ -1,6 +1,6 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptBundles;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRepository;
@@ -42,13 +42,13 @@ class PromptInspectionConsoleTest {
     private final SealedEvidencePackageRepository packages = mock(SealedEvidencePackageRepository.class);
     private final PromptInspectionResultStore store = mock(PromptInspectionResultStore.class);
     /**
-     * The core checks read no line of the prompt since the inspection is the evidence audit (plan 2.1 of the prompt
-     * quality redesign), so a check of the test matches the lines that read as lines and points at the others.
+     * The core checks read no line of the prompt since the inspection is the evidence audit,
+     * so a check of the test matches the lines that read as lines and points at the others.
      */
     private static final String LINES = "LINES";
-    private final PromptInspector inspector = new PromptInspector(withLineCheck(), new ObjectMapper());
+    private final PromptInspector inspector = new PromptInspector(withLineCheck(), ContexaJsonMappers.mapper());
     private final PromptInspectionConsole console = new PromptInspectionConsole(packages, inspector, store,
-            new ObjectMapper());
+            ContexaJsonMappers.mapper());
 
     @Test
     void eachLineCarriesTheChecksThatMatchedItAndTheFindingsOnIt() {
@@ -100,7 +100,7 @@ class PromptInspectionConsoleTest {
 
     @Test
     void aStoredResultOfKindsIsTheInspectionAgainWhenItHasTheSameKindsOnAsManyLines() {
-        // W3-20: the store keeps a result's findings as kinds with their lines, not the lines' numbers and values.
+        // The store keeps a result's findings as kinds with their lines, not the lines' numbers and values.
         SealedEvidencePackage sealed = sealed();
         when(packages.findByPackageId("p1")).thenReturn(Optional.of(sealed));
         PromptInspectionResult current = inspector.inspect(sealed);

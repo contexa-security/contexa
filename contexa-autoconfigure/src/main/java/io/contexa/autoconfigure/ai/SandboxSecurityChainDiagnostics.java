@@ -42,8 +42,8 @@ import java.util.List;
 public class SandboxSecurityChainDiagnostics implements SmartInitializingSingleton {
 
     static final List<String> SPRING_BOOT_DEFAULT_CHAIN_SOURCES = List.of(
-            "org.springframework.boot.autoconfigure.security.servlet.SpringBootWebSecurityConfiguration",
-            "org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration");
+            "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration",
+            "org.springframework.boot.security.autoconfigure.actuate.web.servlet.ManagementWebSecurityAutoConfiguration");
 
     private final ConfigurableListableBeanFactory beanFactory;
 

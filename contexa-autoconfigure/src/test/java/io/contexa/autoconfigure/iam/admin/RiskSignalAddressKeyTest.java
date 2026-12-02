@@ -27,14 +27,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Bridge v2 B5-1: the user a risk signal names by an address is the decision key of that user, or no one. */
-@DisplayName("위험 신호가 메일로 가리킨 사용자의 판정 키")
+/** The user a risk signal names by an address is the decision key of that user, or no one. */
+@DisplayName("The decision key of the user a risk signal names by mail address")
 class RiskSignalAddressKeyTest {
 
     private final UserRepository users = mock(UserRepository.class);
 
     @Test
-    @DisplayName("Contexa 계정의 메일이면 그 계정 아이디가 판정 키다")
+    @DisplayName("The address of a Contexa account makes that account's id the decision key")
     void anAccountsAddressNamesTheAccount() {
         Users account = Users.builder().id(1L).username("admin").password("x").name("Admin").build();
         when(users.findFirstByEmailIgnoreCaseAndBridgeManagedFalse("admin@corp.example")).thenReturn(Optional.of(account));
@@ -44,7 +44,7 @@ class RiskSignalAddressKeyTest {
     }
 
     @Test
-    @DisplayName("레거시 사용자 사본 하나의 메일이면 사본 해시 이름이 아니라 그 사용자의 판정 키다")
+    @DisplayName("The address of one legacy user copy names that user's decision key, not the copy's hashed name")
     void oneCopysAddressNamesItsDecisionKey() {
         when(users.findByEmailIgnoreCase("kim@corp.example")).thenReturn(List.of(copy("kim01")));
 
@@ -53,7 +53,7 @@ class RiskSignalAddressKeyTest {
     }
 
     @Test
-    @DisplayName("여러 사본이 같이 쓰는 메일은 누구인지 정하지 않는다")
+    @DisplayName("An address several copies share names no one")
     void anAddressCopiesShareNamesNoOne() {
         when(users.findByEmailIgnoreCase("team@corp.example")).thenReturn(List.of(copy("kim01"), copy("lee02")));
 

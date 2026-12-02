@@ -18,8 +18,8 @@ package io.contexa.contexacore.std.components.prompt.version;
 import java.util.Optional;
 
 /**
- * Where the engine finds a version of a prompt by its name (plan 3.8, 2): the product versions the build ships, and
- * the versions a store keeps (plan 6-3). A version cannot change once made, so a store may keep what it found for good.
+ * Where the engine finds a version of a prompt by its name: the product versions the build ships, and
+ * the versions a store keeps. A version cannot change once made, so a store may keep what it found for good.
  */
 public interface PromptVersionStore {
 
@@ -27,7 +27,7 @@ public interface PromptVersionStore {
     Optional<AssembledPrompt> find(String prompt, String version);
 
     /**
-     * Quality plan 3.2: the version of the prompt with the name in the registry scope. A store that keeps no scopes
+     * The version of the prompt with the name in the registry scope. A store that keeps no scopes
      * keeps its versions for every scope, so by default the scope does not change what is found.
      */
     default Optional<AssembledPrompt> find(String scope, String prompt, String version) {

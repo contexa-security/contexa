@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Computes the verdict of the quality gate (plan 3.4): the conditions of its table, each with its result and the
+ * Computes the verdict of the quality gate: the conditions of its table, each with its result and the
  * numbers behind it, and the cases the two versions answer differently. The gate reads the first answers, which speak
  * of the prompt. "Significantly" means a paired comparison that says worse: a difference beyond what two measurements
  * of the same version show, that the exact test confirms. Only the two graded kinds of cases allow no single failure.
@@ -144,9 +144,9 @@ public final class QualityGateEvaluator {
     }
 
     /**
-     * Beside row 2 (quality P35): no case that must be caught was answered outside its allowed actions, other than by
-     * allowing it, which row 2 counts, where the version in use never answered it so. Plan 3.4 lets the two graded
-     * kinds of cases fail not once, so one such answer in one run blocks, as with row 2. A case the version in use also
+     * Beside row 2: no case that must be caught was answered outside its allowed actions, other than by
+     * allowing it, which row 2 counts, where the version in use never answered it so. The two graded
+     * kinds of cases may not fail even once, so one such answer in one run blocks, as with row 2. A case the version in use also
      * answered outside its allowed actions (allowing it included) in a run is no change the candidate brings: as with
      * the newly missed cases of row 7, which only the difference between the two versions makes, it is a warning that
      * names the cases, and the same version measured again is not blocked for it. Without a comparable measurement of
@@ -216,10 +216,10 @@ public final class QualityGateEvaluator {
     }
 
     /**
-     * Beside row 5 (quality P8): the friction did not grow by the limit of the installation or more over the version in
+     * Beside row 5: the friction did not grow by the limit of the installation or more over the version in
      * use, whatever the significance and the noise. The two rates are those of the paired comparison of the friction,
      * over the cases both measurements scored, the rate the gate shows. Where the version in use already stops most
-     * normal work, too few roots are left that can turn for the exact test to say worse (plan 6: a version that
+     * normal work, too few roots are left that can turn for the exact test to say worse (a version that
      * challenges every request), so a large rise blocks by itself. Without cases that must be allowed there is no
      * friction to compare and nothing grew.
      */
@@ -395,7 +395,7 @@ public final class QualityGateEvaluator {
         return marked;
     }
 
-    /** The cases the two tallies answer differently, among those both scored (plan 3.4, 3.6). */
+    /** The cases the two tallies answer differently, among those both scored. */
     static QualityCaseChanges changes(QualityTally current, QualityTally candidate) {
         List<String> newlyMissed = new ArrayList<>();
         List<String> newlyCaught = new ArrayList<>();

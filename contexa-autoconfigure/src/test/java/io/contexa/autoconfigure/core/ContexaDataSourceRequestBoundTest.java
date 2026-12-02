@@ -26,7 +26,7 @@ import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Q-7: Contexa's own pool waits about a second for a request, and it stays a pool to everything else. */
+/** Contexa's own pool waits about a second for a request, and it stays a pool to everything else. */
 class ContexaDataSourceRequestBoundTest {
 
     private static DataSource contexaDataSource() {
@@ -48,7 +48,7 @@ class ContexaDataSourceRequestBoundTest {
     }
 
     @Test
-    @DisplayName("a connection that rested is asked whether it lives for no longer than a request waits (PR-198)")
+    @DisplayName("a connection that rested is asked whether it lives for no longer than a request waits")
     void aRestedConnectionIsAskedForNoLongerThanARequestWaits() throws Exception {
         DataSource dataSource = contexaDataSource();
 

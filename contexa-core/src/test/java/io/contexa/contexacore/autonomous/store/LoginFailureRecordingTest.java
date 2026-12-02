@@ -18,7 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-/** W1-9: one failed sign-in is stored once, whichever paths see it in the request. */
+/** One failed sign-in is stored once, whichever paths see it in the request. */
 class LoginFailureRecordingTest {
 
     @AfterEach
@@ -40,9 +40,9 @@ class LoginFailureRecordingTest {
         verify(store).recordLoginFailure("alice", "203.0.113.10", 1_000L);
     }
 
-    /** bridge v2 B5-2, ContexaBridge.signInFailed: an application's filter may tell it before the request is bound. */
+    /** ContexaBridge.signInFailed: an application's filter may tell it before the request is bound. */
     @Test
-    @DisplayName("레거시가 넘긴 요청으로 실패를 기록하면 스레드에 요청이 없어도 요청당 한 번, 요청 시각으로 기록한다")
+    @DisplayName("A failure recorded with the request a legacy application hands over is stored once per request, at the request time, even without a request on the thread")
     void aFailureOnTheRequestPassedIsStoredOnceOnItsClock() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         Instant observedAt = Instant.parse("2026-09-30T03:14:00Z");

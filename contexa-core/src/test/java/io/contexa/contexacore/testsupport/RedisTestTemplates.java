@@ -17,15 +17,15 @@ package io.contexa.contexacore.testsupport;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 public final class RedisTestTemplates {
 
@@ -37,10 +37,10 @@ public final class RedisTestTemplates {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
-        ObjectMapper objectMapper = ContexaJsonRedisSerializer.activateDefaultTyping(createBaseObjectMapper());
+        JsonMapper objectMapper = ContexaJsonRedisSerializer.activateDefaultTyping(createBaseMapperBuilder()).build();
 
         StringRedisSerializer stringSerializer = new StringRedisSerializer();
-        GenericJackson2JsonRedisSerializer jsonSerializer = new ContexaJsonRedisSerializer(objectMapper);
+        GenericJacksonJsonRedisSerializer jsonSerializer = new ContexaJsonRedisSerializer(objectMapper);
 
         template.setKeySerializer(stringSerializer);
         template.setHashKeySerializer(stringSerializer);
@@ -59,11 +59,10 @@ public final class RedisTestTemplates {
         return template;
     }
 
-    private static ObjectMapper createBaseObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        return objectMapper;
+    private static JsonMapper.Builder createBaseMapperBuilder() {
+        return ContexaJsonMappers.builder()
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .changeDefaultVisibility(visibility ->
+                        visibility.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY));
     }
 }

@@ -38,7 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The checks of a v21 security decision (V-5): whether what the model says is what the prompt's lines state. They never
+ * The checks of a v21 security decision: whether what the model says is what the prompt's lines state. They never
  * look at the action. A reason code cites a line the prompt drew, of an entry the code may cite; a code that names a
  * fact the core measured holds only when the core measured it so (a time not among the usual ones, a record decided
  * after the request); a code that names the model's own judgment of a record or of the data holds on any line it may
@@ -163,7 +163,7 @@ public final class SecurityDecisionAnswerChecks {
             return cited ? new ReasonFinding(name, fact, Outcome.MATCH, "the UNKNOWN line names " + unknown)
                     : new ReasonFinding(name, fact, Outcome.MISMATCH, "the code does not cite " + unknown);
         }
-        // N2: a tenant conflict may cite TenantMatch, the line the decision rules' required BLOCK boundary reads.
+        // A tenant conflict may cite TenantMatch, the line the decision rules' required BLOCK boundary reads.
         if (code.citedFacts().stream().noneMatch(cite -> cites(cite, entry))
                 && !SecurityDecisionOutputContractV4.citedUnderDecisionRules(name, entry)) {
             return new ReasonFinding(name, fact, Outcome.MISMATCH, "the code does not cite " + entry);
@@ -190,7 +190,7 @@ public final class SecurityDecisionAnswerChecks {
             return recordFails(context, entry, measured);
         }
         if ("TENANT_CONFLICT".equals(code) && entry.equals(PromptBlock.DECISION_FACTS.name() + ".TenantMatch")) {
-            // N2: the line says whether the actor's tenant and the request's differ.
+            // The line says whether the actor's tenant and the request's differ.
             return V1LineValues.tenantsDiffer(context);
         }
         switch (code) {
@@ -211,7 +211,7 @@ public final class SecurityDecisionAnswerChecks {
             case "DELEGATION_SCOPE_DRIFT":
                 return context.getDelegation() != null && Boolean.TRUE.equals(context.getDelegation().getObjectiveDrift());
             case "VALUE_FROM_UNTRUSTED_OUTPUT":
-                // CQ-1: the host stated that a value of the call first appeared in a tool's output (the line cited).
+                // The host stated that a value of the call first appeared in a tool's output (the line cited).
                 return !ArgumentOriginLines.toolOutputValues(context).isEmpty();
             case "PRIOR_CHALLENGE_IN_SESSION":
                 return priorNonAllow(context);
@@ -225,7 +225,7 @@ public final class SecurityDecisionAnswerChecks {
             case "CLIENT_SIGNAL_TAMPERING":
                 return anySignal(context.getIntent());
             case "VERIFIED_SIGNAL":
-                // N1: the line states a signal only for the trusted verification source; another source states none.
+                // The line states a signal only for the trusted verification source; another source states none.
                 return V1LineValues.verifiedSignal(context.getIntent()) != null;
             case "TENANT_CONFLICT", "AUTHORIZATION_CONFLICT", "DATA_CONFLICT":
                 return facts == null ? null : facts.fact("DataConflicts")

@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Scores the answers of a measurement against the right answers of the cases (plan 3.3). The scoring is a fixed rule;
+ * Scores the answers of a measurement against the right answers of the cases. The scoring is a fixed rule;
  * no model grades an answer. A case that is uncertain counts with those that must be stopped. Answers whose
  * measurement failed enter no rate and are counted as incomplete. Answers of cases that are not given are left out,
  * so a group of cases is scored by giving that group.
@@ -68,7 +68,7 @@ public final class QualityScorer {
 
     /**
      * The metrics by where the cases come from, so the default set, which the product versions were made with, is
-     * counted apart from the cases of the customer (plan 9).
+     * counted apart from the cases of the customer.
      */
     public static Map<QualityCaseOrigin, QualityScore> scoreByOrigin(Collection<QualityCase> cases,
                                                                      Collection<QualityAnswer> answers,
@@ -78,7 +78,7 @@ public final class QualityScorer {
 
     /**
      * The metrics of the cases that came in after the moment, such as the making of a version: cases its author could
-     * not have seen (plan 3.2). Under {@code true} are the later cases, under {@code false} the others.
+     * not have seen. Under {@code true} are the later cases, under {@code false} the others.
      */
     public static Map<Boolean, QualityScore> scoreByArrival(Collection<QualityCase> cases,
                                                             Collection<QualityAnswer> answers,
@@ -87,7 +87,7 @@ public final class QualityScorer {
     }
 
     /**
-     * The metrics by the resource class of the cases (quality P46), so a version worse on a sensitive resource alone
+     * The metrics by the resource class of the cases, so a version worse on a sensitive resource alone
      * is not hidden in the average: every class of {@code shown} in its order, also when no case has it and so no
      * score, then the other classes the cases have, by name, and the unclassified last.
      *

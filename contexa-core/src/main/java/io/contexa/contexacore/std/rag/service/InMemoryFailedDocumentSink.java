@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * The default {@link FailedDocumentSink}: a bounded queue in the memory of the process (BR-C4, QF-8). When it is full
+ * The default {@link FailedDocumentSink}: a bounded queue in the memory of the process. When it is full
  * the oldest entry is pushed out. What waits in it is lost when the process stops.
  */
 public class InMemoryFailedDocumentSink implements FailedDocumentSink {

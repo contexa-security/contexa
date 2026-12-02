@@ -15,8 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacommon.security.bridge.AgentConfirmationFacts;
 import io.contexa.contexacommon.security.bridge.CredentialFacts;
 import io.contexa.contexacommon.security.subject.SubjectKind;
@@ -30,10 +28,11 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionVerdict;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -43,7 +42,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Bundle v21.14 (docs/agent F-5, RW-1): an agent's request the accountable person confirmed states that confirmation
+ * Bundle v21.14: an agent's request the accountable person confirmed states that confirmation
  * in a v21 render, right after the credential: who approved it and when, when and why it was asked, that it covers
  * this one request, and its authorization. Its times are told against when the request used the confirmation, not
  * against the request time a host recorded. The inspector draws the line from the sealed context; a v20 render and a
@@ -55,10 +54,11 @@ class V21ConfirmationLineTest {
             InspectionGolden.JSON);
     private static final String CASE = "A3";
     private static final String AUTHORIZATION = "ctxa-as:5c1d2e3f";
-    /** The confirmation is used 24 days after the request time the host recorded (a demo's company time). */
+    /** The confirmation is used 24 days after the request time the host recorded (a host running its own company clock). */
     private static final long USED_AFTER_REQUEST_SECONDS = 24L * 24 * 3600;
 
     @Test
+    @DisplayName("A confirmed agent request states its confirmation after its credential")
     void aConfirmedAgentRequestStatesItsConfirmationAfterItsCredential() {
         InspectionGolden.Render confirmed = render(SecurityDecisionPromptBundles.V1,
                 V21ConfirmationLineTest::confirmedAgent);
@@ -76,6 +76,7 @@ class V21ConfirmationLineTest {
     }
 
     @Test
+    @DisplayName("The inspector compares the confirmation with the sealed context")
     void theInspectorComparesTheConfirmationWithTheSealedContext() {
         InspectionGolden.Render confirmed = render(SecurityDecisionPromptBundles.V1,
                 V21ConfirmationLineTest::confirmedAgent);
@@ -94,6 +95,7 @@ class V21ConfirmationLineTest {
     }
 
     @Test
+    @DisplayName("What is not recorded is said so and the line still meets its dictionary form")
     void whatIsNotRecordedIsSaidSoAndTheLineStillMeetsItsDictionaryForm() {
         InspectionGolden.Render bare = render(SecurityDecisionPromptBundles.V1, context -> {
             agent(context);
@@ -144,13 +146,8 @@ class V21ConfirmationLineTest {
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER
                 .deserialize(goldenCase.path("canonicalContext").toString());
         change.accept(context);
-        ObjectNode changed = goldenCase.deepCopy();
-        try {
-            changed.set("canonicalContext", InspectionGolden.JSON.readTree(InspectionGolden.SERIALIZER.serialize(context)));
-        }
-        catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
+        changed.set("canonicalContext", InspectionGolden.JSON.readTree(InspectionGolden.SERIALIZER.serialize(context)));
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getPromptBundle().setActive(bundle.version());
         SecurityDecisionGoldenRender.RenderedCase rendered = golden.render(changed,

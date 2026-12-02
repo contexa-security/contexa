@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
@@ -41,15 +41,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: the URL policies' expressions on the application's requests read the
+ * The URL policies' expressions on the application's requests read the
  * user the bridge resolved for Contexa alone, and a refusal of that user is the one of a signed-in user (403).
  */
-@DisplayName("고객 경로의 URL 정책은 Contexa 신원으로 평가한다(R-10)")
+@DisplayName("URL policies on the application's paths are evaluated with the Contexa identity")
 class UrlPolicyEnforcementFilterContexaIdentityTest {
 
     private final CustomDynamicAuthorizationManager manager = mock(CustomDynamicAuthorizationManager.class);
     private final UrlPolicyEnforcementFilter filter = new UrlPolicyEnforcementFilter(manager, request -> true,
-            new ObjectMapper());
+            ContexaJsonMappers.mapper());
 
     @BeforeEach
     @AfterEach
@@ -58,7 +58,7 @@ class UrlPolicyEnforcementFilterContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("정책 식은 bridge 신원을 받고, 거부는 로그인한 사용자의 403이다")
+    @DisplayName("The policy expression receives the bridge identity, and a refusal is a signed-in user's 403")
     @SuppressWarnings("unchecked")
     void thePoliciesReadTheBridgedUser() throws Exception {
         TestingAuthenticationToken carol = new TestingAuthenticationToken("carol", null, "ROLE_USER");

@@ -15,17 +15,13 @@
  */
 package io.contexa.contexaiam.security.xacml.pip.context;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.cache.ContexaCacheProperties;
 import io.contexa.contexacommon.cache.ContexaCacheService;
 import io.contexa.contexacommon.cache.LocalContexaCacheService;
 import io.contexa.contexacommon.cache.RedisContexaCacheService;
 import io.contexa.contexacommon.domain.UserDto;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.repository.BusinessResourceActionRepository;
 import io.contexa.contexacommon.repository.UserRepository;
@@ -39,6 +35,10 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -56,7 +56,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-87: the users' copies the access decisions read, through the real caches: what the readers take from a copy works
+ * The users' copies the access decisions read, through the real caches: what the readers take from a copy works
  * without the password hash, and the copies written by an earlier version can be taken out of the store.
  */
 class SubjectCacheTest {
@@ -69,7 +69,7 @@ class SubjectCacheTest {
     private final UserRepository users = mock(UserRepository.class);
 
     @Test
-    @DisplayName("PR-87: a request read from the cached copy decides as the one read from the database, without the hash")
+    @DisplayName("A request read from the cached copy decides as the one read from the database, without the hash")
     void theContextHandlerWorksOnACopyWithoutTheHash() {
         LocalContexaCacheService cache = localCache();
         DefaultContextHandler handler = new DefaultContextHandler(users, cache);
@@ -91,7 +91,7 @@ class SubjectCacheTest {
     }
 
     @Test
-    @DisplayName("PR-87: the attributes of a user read from the cached copy are the ones read from the database")
+    @DisplayName("The attributes of a user read from the cached copy are the ones read from the database")
     void theAttributePointWorksOnACopyWithoutTheHash() {
         LocalContexaCacheService cache = localCache();
         DatabaseAttributePIP pip = new DatabaseAttributePIP(users, mock(AuditLogRepository.class),
@@ -111,7 +111,7 @@ class SubjectCacheTest {
     }
 
     @Test
-    @DisplayName("PR-87: clearing takes the copies out of the memory cache and leaves what else it holds")
+    @DisplayName("Clearing takes the copies out of the memory cache and leaves what else it holds")
     void clearingTakesTheCopiesOutOfTheMemoryCache() {
         LocalContexaCacheService cache = localCache();
         AtomicInteger loads = new AtomicInteger();
@@ -135,7 +135,7 @@ class SubjectCacheTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
-    @DisplayName("PR-87: clearing takes the copies an earlier version wrote out of Redis, and nothing else")
+    @DisplayName("Clearing takes the copies an earlier version wrote out of Redis, and nothing else")
     void clearingTakesTheOldCopiesOutOfRedis() {
         LettuceConnectionFactory factory = new LettuceConnectionFactory("127.0.0.1",
                 Integer.parseInt(System.getenv(REDIS_PORT)));
@@ -169,11 +169,10 @@ class SubjectCacheTest {
     }
 
     private static ObjectMapper mapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        return mapper;
+        return ContexaJsonMappers.builder()
+                .configure(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, false)
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+                .build();
     }
 
     private static Authentication signedIn() {

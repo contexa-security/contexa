@@ -15,16 +15,17 @@
  */
 package io.contexa.autoconfigure.core.infra;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.infra.kafka.KafkaConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,8 +38,8 @@ class ContexaKafkaHostCoexistenceTest {
     @Configuration(proxyBeanMethods = false)
     static class ContexaSide {
         @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-        ObjectMapper contexaObjectMapper() {
-            return new ObjectMapper();
+        JsonMapper contexaObjectMapper() {
+            return ContexaJsonMappers.mapper();
         }
     }
 

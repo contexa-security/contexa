@@ -28,7 +28,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Console plan 5-2: the AI monitor's pages became the Zero Trust console's screens and its code is gone. An old address
+ * The AI monitor's pages became the Zero Trust console's screens and its code is gone. An old address
  * or bookmark opens the screen that answers the same question: the overview, the decision trust (the AI decisions), the
  * operations (the analysis failures) and the adoption (the readiness), with its period when the console reads it.
  */

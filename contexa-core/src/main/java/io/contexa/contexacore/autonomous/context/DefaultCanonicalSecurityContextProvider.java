@@ -286,7 +286,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
     }
 
     /**
-     * A2-1: the evaluator that compares a delegation with its objective's contract, over the catalog holding the
+     * The evaluator that compares a delegation with its objective's contract, over the catalog holding the
      * application's declared objectives. Without one, Contexa's own security objectives only.
      */
     public void setObjectiveDriftEvaluator(ObjectiveDriftEvaluator objectiveDriftEvaluator) {
@@ -348,7 +348,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
     /** The event's metadata in a map of its own to enrich, set on the event. */
     static Map<String, Object> metadataForEnrichment(SecurityEvent event) {
         if (SecurityEvent.isGuardedMetadata(event.getMetadata())) {
-            // QF-55: an attempt's guarded map is enriched in place, with its lock, and not copied to a map without one.
+            // An attempt's guarded map is enriched in place, with its lock, and not copied to a map without one.
             return event.getMetadata();
         }
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -560,7 +560,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
             backfillMetadata(metadata, "normalReadWriteExportRatio", snapshot.getNormalReadWriteExportRatio());
             BaselineView view = snapshot.getBaselineView();
             if (view != null && view.observed()) {
-                // The usual session length, privileged share and rare legitimate tasks had no producer (W2-3, S-29).
+                // The usual session length, privileged share and rare legitimate tasks have no producer but this view.
                 backfillMetadata(metadata, "workProfileBaselineView", view);
                 backfillMetadata(metadata, "normalSessionLengthMinutes", view.usualSessionMinutes());
                 backfillMetadata(metadata, "normalPrivilegedActionFrequency",
@@ -568,7 +568,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
                 backfillMetadata(metadata, "longTailLegitimateTasks",
                         view.knownRareTasks().isEmpty() ? null : view.knownRareTasks());
             }
-            // docs/agent A4-1, A4-6: an agent's usual operation order and client, beside its usual behaviour.
+            // An agent's usual operation order and client, beside its usual behaviour.
             if (snapshot.getAgentBaseline() != null) {
                 backfillMetadata(metadata, "workProfileAgentBaseline", snapshot.getAgentBaseline());
             }
@@ -649,7 +649,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
                 .build();
     }
 
-    /** Q-11: the context feeds the model's input and the seal, so it names the session without opening it. */
+    /** The context feeds the model's input and the seal, so it names the session without opening it. */
     private String sessionReference(SecurityEvent event, Map<String, Object> metadata) {
         return RequestFactRedaction.sessionReference(firstText(event.getSessionId(), metadata.get("sessionId")));
     }
@@ -744,7 +744,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
         return hasLocationData(location) ? location : null;
     }
 
-    /** The host's move facts, whether or not it also states an impossible travel (W2-13). */
+    /** The host's move facts, whether or not it also states an impossible travel. */
     private CanonicalSecurityContext.Movement resolveMovement(Map<String, Object> metadata) {
         CanonicalSecurityContext.Movement movement = CanonicalSecurityContext.Movement.builder()
                 .latitude(resolveDouble(metadata.get("geoLatitude"), metadata.get("latitude")))
@@ -1018,7 +1018,7 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
     }
 
     private void enrichFromRegistry(CanonicalSecurityContext context) {
-        // The resource the request names first, else the protected method it went through (W2-11).
+        // The resource the request names first, else the protected method it went through.
         Object protectableResourceId = context.getAttributes() != null
                 ? context.getAttributes().get("protectableResourceId") : null;
         resourceContextRegistry.findByEvent(context)
@@ -1050,14 +1050,14 @@ public class DefaultCanonicalSecurityContextProvider implements CanonicalSecurit
                 resource.setExportSensitive(descriptor.exportSensitive());
             }
             // What a protected method allows is not a permission scope the requester holds: the scope tags stay the
-            // authorization's own (N-ID-1, Q-69).
+            // authorization's own.
         });
     }
 
     /**
      * The resource's two standard fields, once the registry and the providers have spoken: its class from the
      * classification values only, and its business category in the order the role scope collector reads it: the
-     * official field, the unprefixed hints, the protected method's descriptor, the registry, then the type (W2-11).
+     * official field, the unprefixed hints, the protected method's descriptor, the registry, then the type.
      * A class word is never a category, and a category never decides the class.
      */
     private void classifyResource(CanonicalSecurityContext context, Map<String, Object> metadata) {

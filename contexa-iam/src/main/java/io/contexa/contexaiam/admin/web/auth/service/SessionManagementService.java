@@ -59,10 +59,10 @@ public class SessionManagementService {
     private static final String FORCE_LOGOUT_REASON = "CONSOLE_SESSION_INVALIDATED";
 
     private final Supplier<IForceLogoutService> forceLogout;
-    /** K130: a session an administrator ends is audited; without the facade nothing is recorded. */
+    /** A session an administrator ends is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** K130: records the sessions an administrator ends. */
+    /** Records the sessions an administrator ends. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }
@@ -202,7 +202,7 @@ public class SessionManagementService {
     }
 
     /**
-     * K73: the session ended (its HTTP session was destroyed, by a logout, its idle limit or the application, or its id
+     * The session ended (its HTTP session was destroyed, by a logout, its idle limit or the application, or its id
      * was replaced): it is no longer active.
      */
     @Transactional(transactionManager = "contexaTransactionManager")
@@ -211,7 +211,7 @@ public class SessionManagementService {
     }
 
     /**
-     * bridge v2 B5-2, ContexaBridge.signedOut: the user signed out of the session, and its tracking ends. The row goes
+     * ContexaBridge.signedOut: the user signed out of the session, and its tracking ends. The row goes
      * rather than being marked expired, since an expired row of a living session forces it out, and a legacy application
      * that keeps the session at the next sign-in would see its user forced out of it.
      */
@@ -223,7 +223,7 @@ public class SessionManagementService {
     }
 
     /**
-     * K73: the sessions no request reached for longer than the idle limit are no longer active: they ended without a
+     * The sessions no request reached for longer than the idle limit are no longer active: they ended without a
      * word, as the sessions of a node that stopped do. A limit of zero or less (sessions that never time out) ends none.
      *
      * @return the sessions removed

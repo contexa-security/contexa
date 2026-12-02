@@ -10,7 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"/></a>
   <a href="https://central.sonatype.com/artifact/ai.ctxa/spring-boot-starter-contexa"><img src="https://img.shields.io/maven-central/v/ai.ctxa/spring-boot-starter-contexa" alt="Maven Central"/></a>
   <a href="https://openjdk.org/"><img src="https://img.shields.io/badge/Java-17%2B-orange.svg" alt="Java 17 or later"/></a>
-  <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-3.5-green.svg" alt="Spring Boot 3.5"/></a>
+  <a href="https://spring.io/projects/spring-boot"><img src="https://img.shields.io/badge/Spring%20Boot-4.x-green.svg" alt="Spring Boot 4.x"/></a>
 </p>
 
 ## What is Contexa?
@@ -66,7 +66,7 @@ The request path only reads the stored decision; it never calls the model. The a
 
 ## Get started
 
-**You need:** Java 17+, Spring Boot **3.5.x** (older versions do not start, and 4.x is not supported; neither are Spring AOT processing and native images), a PostgreSQL database with the pgvector extension that is dedicated to Contexa, and an AI model for chat and for embeddings: a local [Ollama](https://ollama.com), or OpenAI. Anthropic can serve chat, with OpenAI or Ollama for the embeddings.
+**You need:** Java 17+, Spring Boot **4.x** (any 4.x line; Spring Boot 3 does not start, and Spring Boot 5 is not supported yet; neither are Spring AOT processing and native images), a PostgreSQL database with the pgvector extension that is dedicated to Contexa, and an AI model for chat and for embeddings: a local [Ollama](https://ollama.com), or OpenAI. Anthropic can serve chat, with OpenAI or Ollama for the embeddings.
 
 ### Fastest: the CLI
 
@@ -85,9 +85,9 @@ contexa init
 
 ```gradle
 dependencies {
-    implementation 'ai.ctxa:spring-boot-starter-contexa:0.2.1'
+    implementation 'ai.ctxa:spring-boot-starter-contexa:0.3.0'
     implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation platform('org.springframework.ai:spring-ai-bom:1.1.8')
+    implementation platform('org.springframework.ai:spring-ai-bom:2.1.0')
     implementation 'org.springframework.ai:spring-ai-starter-model-ollama'
     implementation 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
 }
@@ -102,7 +102,7 @@ dependencies {
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-bom</artifactId>
-            <version>1.1.8</version>
+            <version>2.1.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -112,7 +112,7 @@ dependencies {
     <dependency>
         <groupId>ai.ctxa</groupId>
         <artifactId>spring-boot-starter-contexa</artifactId>
-        <version>0.2.1</version>
+        <version>0.3.0</version>
     </dependency>
     <dependency>
         <groupId>org.springframework.boot</groupId>

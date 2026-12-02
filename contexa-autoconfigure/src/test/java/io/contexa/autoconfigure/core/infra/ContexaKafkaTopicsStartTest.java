@@ -15,28 +15,30 @@
  */
 package io.contexa.autoconfigure.core.infra;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.event.SecurityEventTopics;
 import io.contexa.contexacore.config.KafkaTopicConfiguration;
 import io.contexa.contexacore.infra.kafka.KafkaConfiguration;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaAdmin;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-73, PR-79: Contexa's topics never stop the application's start. What cannot be checked or made is named at start,
+ * Contexa's topics never stop the application's start. What cannot be checked or made is named at start,
  * whatever the application asked of its own Kafka administration.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -45,8 +47,8 @@ class ContexaKafkaTopicsStartTest {
     @Configuration(proxyBeanMethods = false)
     static class ContexaSide {
         @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-        ObjectMapper contexaObjectMapper() {
-            return new ObjectMapper();
+        JsonMapper contexaObjectMapper() {
+            return ContexaJsonMappers.mapper();
         }
     }
 
@@ -58,6 +60,7 @@ class ContexaKafkaTopicsStartTest {
     }
 
     @Test
+    @DisplayName("A broker that cannot be reached stops no start, even when the application asks to fail fast")
     void aBrokerThatCannotBeReachedStopsNoStartEvenWhenTheApplicationAsksToFailFast(CapturedOutput output) {
         long began = System.nanoTime();
 
@@ -72,6 +75,7 @@ class ContexaKafkaTopicsStartTest {
     }
 
     @Test
+    @DisplayName("The application's Kafka admin is handed no topic of Contexa's")
     void theApplicationsKafkaAdminIsHandedNoTopicOfContexa() {
         runner().run(context -> {
             assertThat(context).hasNotFailed();

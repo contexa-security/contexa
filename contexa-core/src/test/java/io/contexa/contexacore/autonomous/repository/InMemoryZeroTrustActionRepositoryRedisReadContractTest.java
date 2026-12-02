@@ -33,6 +33,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -48,12 +49,12 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-47, QF-48 (DD-66): the in-memory decision store answers every read as ZeroTrustActionRedisRepository answers it
+ * The in-memory decision store answers every read as ZeroTrustActionRedisRepository answers it
  * for the same state. Both repositories receive the same writes; time passes for both alike (the in-memory clock moves
  * and every Redis key with a TTL loses as much of it, as Redis lets it expire). An analysis past its TTL is then absent
  * in both, as its Redis key is gone.
  *
- * <p>Z-16 (1-a): outside a request too, a decision past its TTL lapses in both, as {@link ZeroTrustActionPrecedence}
+ * <p>Outside a request too, a decision past its TTL lapses in both, as {@link ZeroTrustActionPrecedence}
  * and ZeroTrustActionStorageReproductionTest describe (an ALLOW or CHALLENGE lapses with its TTL; only an unresolved
  * ESCALATE stays). Inside a request both answer through the request's context binding.</p>
  */
@@ -103,11 +104,13 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A user without state reads the same")
     void aUserWithoutStateReadsTheSame() {
         assertSameReads("nobody");
     }
 
     @ParameterizedTest
+    @DisplayName("A decision in its TTL reads the same")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "ESCALATE", "BLOCK", "PENDING_ANALYSIS"})
     void aDecisionInItsTtlReadsTheSame(String action) {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.valueOf(action), fields(contextA)));
@@ -116,6 +119,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A block with its flag reads the same before and after its last verified day")
     void aBlockWithItsFlagReadsTheSameBeforeAndAfterItsLastVerifiedDay() {
         both(repository -> {
             repository.saveFinalAction("alice", ZeroTrustAction.BLOCK, fields(contextA));
@@ -129,6 +133,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("An allow past its TTL reads the same")
     void anAllowPastItsTtlReadsTheSame() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.ALLOW, fields(contextA)));
 
@@ -138,6 +143,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A challenge past its TTL reads the same")
     void aChallengePastItsTtlReadsTheSame() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA)));
 
@@ -147,6 +153,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("An escalate past its TTL still reads as escalate alike")
     void anEscalatePastItsTtlStillReadsAsEscalateAlike() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.ESCALATE, fields(contextA)));
 
@@ -156,6 +163,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A decision past its last verified day reads the same")
     void aDecisionPastItsLastVerifiedDayReadsTheSame() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA)));
 
@@ -165,6 +173,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A decision written after an expired one carries no previous action")
     void aDecisionWrittenAfterAnExpiredOneCarriesNoPreviousAction() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA)));
         elapse(Duration.ofMinutes(31));
@@ -175,6 +184,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A release without context keeps every field of the live analysis")
     void aReleaseWithoutContextKeepsEveryFieldOfTheLiveAnalysis() {
         both(repository -> {
             repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA));
@@ -185,6 +195,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A release in a context keeps the other fields of the live analysis")
     void aReleaseInAContextKeepsTheOtherFieldsOfTheLiveAnalysis() {
         both(repository -> {
             repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA));
@@ -195,6 +206,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A release with a null context keeps the context of the live analysis")
     void aReleaseWithANullContextKeepsTheContextOfTheLiveAnalysis() {
         both(repository -> {
             repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA));
@@ -205,6 +217,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A first release records pending analysis as the previous action")
     void aFirstReleaseRecordsPendingAnalysisAsThePreviousAction() {
         both(repository -> repository.saveActionWithPrevious("alice", ZeroTrustAction.ALLOW));
 
@@ -212,6 +225,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A release after an expired decision inherits nothing of it")
     void aReleaseAfterAnExpiredDecisionInheritsNothingOfIt() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.CHALLENGE, fields(contextA)));
         elapse(Duration.ofMinutes(31));
@@ -222,6 +236,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("An approved override keeps the previous action and the fields of the live analysis")
     void anApprovedOverrideKeepsThePreviousActionAndTheFieldsOfTheLiveAnalysis() {
         both(repository -> {
             repository.saveFinalAction("alice", ZeroTrustAction.ESCALATE, fields(contextA));
@@ -234,6 +249,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A logout of an unrestricted user leaves the retry and audit markers")
     void aLogoutOfAnUnrestrictedUserLeavesTheRetryAndAuditMarkers() {
         both(repository -> {
             repository.saveFinalAction("alice", ZeroTrustAction.ALLOW, fields(contextA));
@@ -246,8 +262,9 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
         assertSameReads("alice");
     }
 
-    /** Z-16 (1-b): an ESCALATE whose analysis expired unresolved still reads as ESCALATE, so a logout keeps it. */
+    /** An ESCALATE whose analysis expired unresolved still reads as ESCALATE, so a logout keeps it. */
     @Test
+    @DisplayName("A logout keeps an unresolved escalate alike")
     void aLogoutKeepsAnUnresolvedEscalateAlike() {
         both(repository -> repository.saveFinalAction("alice", ZeroTrustAction.ESCALATE, fields(contextA)));
         elapse(Duration.ofMinutes(6));
@@ -259,6 +276,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A logout keeps a live restriction")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void aLogoutKeepsALiveRestriction(String action) {
         both(repository -> {
@@ -271,6 +289,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A fail count keeps counting while failures continue")
     void aFailCountKeepsCountingWhileFailuresContinue() {
         both(repository -> repository.incrementBlockMfaFailCount("alice"));
         elapse(Duration.ofMillis(1_500));
@@ -281,6 +300,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("An expired escalate retry is set again")
     void anExpiredEscalateRetryIsSetAgain() throws InterruptedException {
         both(repository -> repository.setEscalateRetry("alice", Duration.ofMillis(200)));
         Thread.sleep(400);
@@ -291,6 +311,7 @@ class InMemoryZeroTrustActionRepositoryRedisReadContractTest {
     }
 
     @Test
+    @DisplayName("A blank user ID is neither stored nor read")
     void aBlankUserIdIsNeitherStoredNorRead() {
         both(repository -> {
             repository.saveFinalAction(" ", ZeroTrustAction.CHALLENGE, fields(contextA));

@@ -24,7 +24,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * The key a user's decisions and restrictions are stored under (Q-18). An application that treats names without regard
+ * The key a user's decisions and restrictions are stored under. An application that treats names without regard
  * to case, or to the width of their letters, signs the same person in under each spelling they type and hands Contexa
  * the name as typed, so a BLOCK of {@code plain-k9} would not reach {@code PLAIN-K9}: every spelling of a name reads and
  * writes one key, the Unicode compatibility form without the spaces around it and without case.

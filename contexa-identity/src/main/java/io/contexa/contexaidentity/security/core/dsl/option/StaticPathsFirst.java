@@ -69,14 +69,9 @@ final class StaticPathsFirst implements ObjectPostProcessor<AuthorizationManager
         private static final AuthorizationDecision GRANTED = new AuthorizationDecision(true);
 
         @Override
-        public AuthorizationResult authorize(Supplier<Authentication> authentication, HttpServletRequest request) {
+        public AuthorizationResult authorize(Supplier<? extends Authentication> authentication,
+                                             HttpServletRequest request) {
             return staticPaths.matches(request) ? GRANTED : rules.authorize(authentication, request);
-        }
-
-        @Override
-        @Deprecated
-        public AuthorizationDecision check(Supplier<Authentication> authentication, HttpServletRequest request) {
-            return staticPaths.matches(request) ? GRANTED : rules.check(authentication, request);
         }
     }
 }

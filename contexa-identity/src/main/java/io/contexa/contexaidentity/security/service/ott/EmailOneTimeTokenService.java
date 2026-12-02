@@ -88,7 +88,7 @@ public class EmailOneTimeTokenService implements OneTimeTokenService, Disposable
     private final StepUpOptionsStore claims;
     private final Duration resendInterval;
     private volatile Supplier<UserDetailsService> userStore = () -> null;
-    /** Console design 6.2: told the user a code was mailed to, so a challenge the code answers counts it. */
+    /** Told the user a code was mailed to, so a challenge the code answers counts it. */
     private volatile Consumer<String> codeMailed = username -> {
     };
     /** Development and tests: the code is written to the log too, and a sign-in does not wait on a mail server. */

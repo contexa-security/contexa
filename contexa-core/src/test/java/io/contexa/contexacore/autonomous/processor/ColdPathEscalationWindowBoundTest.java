@@ -23,7 +23,7 @@ import java.util.LinkedHashMap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the escalation protection windows are kept within a count bound on top of the day an idle window is kept;
+ * The escalation protection windows are kept within a count bound on top of the day an idle window is kept;
  * past it the windows idle the longest go first.
  */
 class ColdPathEscalationWindowBoundTest {

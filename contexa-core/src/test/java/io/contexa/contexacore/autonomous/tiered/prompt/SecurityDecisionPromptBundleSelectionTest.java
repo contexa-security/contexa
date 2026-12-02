@@ -15,7 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
@@ -28,6 +27,7 @@ import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelection
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelector;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,9 +38,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-16: one selector chooses the bundle a request runs; the bundle gives the descriptor, the manifest and the user
+ * One selector chooses the bundle a request runs; the bundle gives the descriptor, the manifest and the user
  * prompt layout, and the execution record states what chose it. A bundle the build cannot run falls back to the
- * build default. Plan 6-2: the build runs v1.0 alone, so what the selector chose shows in the source it gives; the
+ * build default. The build runs v1.0 alone, so what the selector chose shows in the source it gives; the
  * names of the earlier bundles are names the build cannot run.
  */
 class SecurityDecisionPromptBundleSelectionTest {
@@ -61,8 +61,8 @@ class SecurityDecisionPromptBundleSelectionTest {
 
     @Test
     void theBuildRunsV1AloneAsItsDefault() {
-        // Plan 1-9 and 6-2: v1.0 is the build default and the one bundle the build runs; it answers in the short output
-        // contract v5 (K30) and has no rollback target, since the product starts at v1.0.
+        // v1.0 is the build default and the one bundle the build runs; it answers in the short output
+        // contract v5 and has no rollback target, since the product starts at v1.0.
         assertThat(SecurityDecisionPromptBundles.DEFAULT).isSameAs(SecurityDecisionPromptBundles.V1);
         assertThat(V1).isEqualTo("2026.11.16-v1.0");
         assertThat(SecurityDecisionPromptBundles.ALL).containsExactly(SecurityDecisionPromptBundles.V1);
@@ -79,7 +79,7 @@ class SecurityDecisionPromptBundleSelectionTest {
 
     @Test
     void withoutASelectionTheBuildDefaultBundleRunsInTheV1Layout() {
-        // Plan 1-9: nothing chooses a bundle, so the build default v1.0 runs.
+        // Nothing chooses a bundle, so the build default v1.0 runs.
         SecurityDecisionGoldenRender.RenderedCase rendered = golden.render(goldenCase, L1, new TieredStrategyProperties());
         Map<String, Object> metadata = rendered.executionMetadata().toMetadataMap();
 
@@ -195,7 +195,7 @@ class SecurityDecisionPromptBundleSelectionTest {
     }
 
     /**
-     * W3-18: the strategy asks for the event's bundle before its past record search, since the version decides how the
+     * The strategy asks for the event's bundle before its past record search, since the version decides how the
      * past records are read; the prompt drawn later keeps that choice.
      */
     @Test

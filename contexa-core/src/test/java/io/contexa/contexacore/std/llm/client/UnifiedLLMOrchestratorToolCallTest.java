@@ -67,7 +67,7 @@ class UnifiedLLMOrchestratorToolCallTest {
             }
 
             @Override
-            public ChatOptions getDefaultOptions() {
+            public ChatOptions getOptions() {
                 return ToolCallingChatOptions.builder().build();
             }
         };

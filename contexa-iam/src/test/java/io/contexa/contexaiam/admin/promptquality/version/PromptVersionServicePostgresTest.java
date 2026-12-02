@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.version;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceResolutionContext;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelection;
@@ -74,7 +74,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * Plan 6-3 on a database with the schema of a new installation: the product versions are registered on a first
+ * Run on a database with the schema of a new installation: the product versions are registered on a first
  * installation and an upgrade, the numbers count up (two saves at once take two numbers), a version does not change,
  * the content hash names the prompt a version draws, the folder registers each document once, an import finds its base
  * by its content hash, a download imports back to the same content hash, an installation that ran bundles retires their
@@ -147,7 +147,7 @@ class PromptVersionServicePostgresTest {
         assertThat(versions.registerProducts(null)).as("a second start").isEmpty();
         PromptVersionRecord v1 = versions.find(null, PROMPT, 1).orElseThrow();
         assertThat(v1.provider()).isEqualTo(PromptVersionRecord.CONTEXA);
-        // K66 and K187: the build ships 2026.11.16-v1.0, 2026.11.18-v1.0 and v1.1.0; a first installation registers the
+        // The build ships 2026.11.16-v1.0, 2026.11.18-v1.0 and v1.1.0; a first installation registers the
         // newest alone.
         assertThat(v1.originName()).isEqualTo("v1.1.0");
         assertThat(v1.contentHash()).isEqualTo(SecurityDecisionPromptDocument.product().contentHash());
@@ -287,7 +287,7 @@ class PromptVersionServicePostgresTest {
     }
 
     /**
-     * K64 (plan 3.5, check 4): the screen, the folder and an import hold a block added to the user prompt to the length
+     * The screen, the folder and an import hold a block added to the user prompt to the length
      * limit alike, as the prompt draws it with its header: a long one does not fit, a short one does, and the size the
      * checks show counts it.
      */
@@ -359,7 +359,7 @@ class PromptVersionServicePostgresTest {
     }
 
     /**
-     * K67 (plan 3.5): a block added to the user prompt under the title of a standard block is refused on the screen, in
+     * A block added to the user prompt under the title of a standard block is refused on the screen, in
      * the folder and on an import alike, as is a title given anew to an added block; a version saved before this check
      * is assembled as it was and draws that title in quotes.
      */
@@ -418,7 +418,7 @@ class PromptVersionServicePostgresTest {
     }
 
     /**
-     * K70 (plan 3.5, check 4): the longest recent input is measured with the version each decision ran, its system
+     * The longest recent input is measured with the version each decision ran, its system
      * prompt and the blocks it drew taken out; a new version on a base that is not that version counts its blocks in
      * full, so a base that added blocks no decision drew no longer lets a version through that does not fit.
      */
@@ -526,7 +526,7 @@ class PromptVersionServicePostgresTest {
                 null, "admin", null);
         AtomicReference<String> setting = new AtomicReference<>();
         JdbcPromptGovernanceDescriptorResolver registry = new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper());
+                ContexaJsonMappers.mapper());
         PromptVersionResolver resolver = new PromptVersionResolver(registry.registrySelector(), versions, setting::get,
                 clock);
 
@@ -536,13 +536,13 @@ class PromptVersionServicePostgresTest {
         assertThat(resolver.select(context(null), "alice"))
                 .isEqualTo(new PromptBundleSelection("v3.0", PromptBundleSelectionSource.CONFIGURATION));
         label("v2.0", "ACTIVE");
-        assertThat(new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, new ObjectMapper())
+        assertThat(new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, ContexaJsonMappers.mapper())
                 .registrySelector(), versions, setting::get, clock)
                 .select(context(null), "alice"))
                 .isEqualTo(new PromptBundleSelection("v2.0", PromptBundleSelectionSource.REGISTRY));
     }
 
-    /** Plan 3.4: the label of the request's scope, else the label of the platform scope. */
+    /** The label of the request's scope, else the label of the platform scope. */
     @Test
     void theRequestScopeRunsItsOwnLabelAndAScopeWithoutOneThePlatforms() {
         versions.registerProducts(null);
@@ -552,7 +552,7 @@ class PromptVersionServicePostgresTest {
         label("v2.0", "ACTIVE");
         labelIn("TENANT-A", "v3.0", "ACTIVE");
         PromptVersionResolver resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, () -> null, clock);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, () -> null, clock);
 
         assertThat(resolver.select(context("TENANT-A"), "alice"))
                 .isEqualTo(new PromptBundleSelection("v3.0", PromptBundleSelectionSource.REGISTRY));
@@ -561,7 +561,7 @@ class PromptVersionServicePostgresTest {
     }
 
     /**
-     * Plan 3.4: a setting that names a version that does not exist (or is hidden) is said once and the newest Contexa
+     * A setting that names a version that does not exist (or is hidden) is said once and the newest Contexa
      * version runs until it exists; a version made later runs from then on; an earlier bundle's name is said once,
      * whatever runs.
      */
@@ -570,7 +570,7 @@ class PromptVersionServicePostgresTest {
         versions.registerProducts(null);
         AtomicReference<String> setting = new AtomicReference<>("v3.0");
         PromptVersionResolver resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, setting::get, clock);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, setting::get, clock);
 
         assertThat(resolver.select(context(null), "alice")).as("a version not made yet")
                 .isEqualTo(new PromptBundleSelection("v1.0", PromptBundleSelectionSource.BUILD_DEFAULT));
@@ -588,12 +588,12 @@ class PromptVersionServicePostgresTest {
         setting.set("2026.10.24-v19.21");
         label("v2.0", "ACTIVE");
         PromptVersionResolver labelled = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, setting::get, clock);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, setting::get, clock);
         assertThat(labelled.select(context(null), "alice").bundleVersion()).as("an earlier bundle beside a label")
                 .isEqualTo("v2.0");
         label("v2.0", "AVAILABLE");
         PromptVersionResolver unlabelled = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, setting::get, clock);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, setting::get, clock);
         unlabelled.select(context(null), "alice");
         assertThat(unlabelled.select(context(null), "alice").bundleVersion()).as("an earlier bundle").isEqualTo("v1.0");
 
@@ -603,7 +603,7 @@ class PromptVersionServicePostgresTest {
     }
 
     /**
-     * Plan 6-3: the start of a node registers the product versions, retires the rows of earlier bundles, reads the
+     * The start of a node registers the product versions, retires the rows of earlier bundles, reads the
      * document folder once and has it read every minute; another node starting after it registers nothing again.
      */
     @Test
@@ -661,9 +661,9 @@ class PromptVersionServicePostgresTest {
         versions.create(null, organization("v1.0", JUDGE), PromptVersionRecord.SCREEN, null, "admin", null);
         label("v1.0", "ACTIVE");
         PromptVersionResolver serverA = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, () -> null, clock);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, () -> null, clock);
         PromptVersionResolver serverB = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, () -> null, clock);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, () -> null, clock);
         assertThat(serverA.select(context(null), "a").bundleVersion()).isEqualTo("v1.0");
         assertThat(serverB.select(context(null), "a").bundleVersion()).isEqualTo("v1.0");
 

@@ -6,6 +6,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pdp.evaluation.method;
 
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyAuthorizationManagerFactories;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyFunctions;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.repository.AuditLogRepository;
@@ -27,6 +28,7 @@ import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.Expression;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.util.Assert;
 import org.springframework.util.CollectionUtils;
@@ -51,6 +53,11 @@ public class CustomMethodSecurityExpressionHandler extends DefaultMethodSecurity
     private final AuditLogRepository auditLogRepository;
     private final ZeroTrustActionRepository actionRedisRepository;
     private final PolicyCombiningProperties policyCombiningProperties;
+    /**
+     * What the roots of this handler decide {@code hasRole}, {@code isAuthenticated} and the like with: the trust
+     * resolver, the role hierarchy and the role prefix this handler holds.
+     */
+    private final DefaultAuthorizationManagerFactory<Object> rootAuthorizationManagerFactory;
     private final Set<String> reportedRejections = ConcurrentHashMap.newKeySet();
 
     public CustomMethodSecurityExpressionHandler(
@@ -84,11 +91,13 @@ public class CustomMethodSecurityExpressionHandler extends DefaultMethodSecurity
         this.policyCombiningProperties = policyCombiningProperties != null
                 ? policyCombiningProperties : new PolicyCombiningProperties();
         super.setPermissionEvaluator(compositePermissionEvaluator);
-        super.setRoleHierarchy(roleHierarchy);
+        super.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(roleHierarchy));
+        this.rootAuthorizationManagerFactory = PolicyAuthorizationManagerFactories.create(roleHierarchy);
     }
 
     @Override
-    public EvaluationContext createEvaluationContext(Supplier<Authentication> authentication, MethodInvocation mi) {
+    public EvaluationContext createEvaluationContext(Supplier<? extends Authentication> authentication,
+                                                     MethodInvocation mi) {
         Method method = resolveSpecificMethod(mi);
         String ownerField = extractOwnerFieldFromMethod(method);
         Authentication auth = authentication.get();
@@ -98,9 +107,7 @@ public class CustomMethodSecurityExpressionHandler extends DefaultMethodSecurity
                 auth, authorizationContext, auditLogRepository, actionRedisRepository);
         root.setOwnerField(ownerField);
         root.setPermissionEvaluator(getPermissionEvaluator());
-        root.setTrustResolver(getTrustResolver());
-        root.setRoleHierarchy(getRoleHierarchy());
-        root.setDefaultRolePrefix(getDefaultRolePrefix());
+        root.setAuthorizationManagerFactory(rootAuthorizationManagerFactory);
         root.setThis(mi.getThis());
 
         MethodBasedEvaluationContext ctx = new MethodBasedEvaluationContext(

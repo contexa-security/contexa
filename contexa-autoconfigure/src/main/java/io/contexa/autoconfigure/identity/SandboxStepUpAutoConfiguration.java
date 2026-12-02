@@ -53,7 +53,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -65,8 +65,8 @@ import org.springframework.security.web.webauthn.management.UserCredentialReposi
 import org.springframework.security.web.webauthn.management.WebAuthnRelyingPartyOperations;
 
 /**
- * The verification-only step-up where the application signs its users in itself (mode SANDBOX, ownership design S-2, R-16
- * of docs/agent/운영모드-정상화-구현계획.md): the service the enforcement filters behind the application's chain send a
+ * The verification-only step-up where the application signs its users in itself (mode SANDBOX): the service the
+ * enforcement filters behind the application's chain send a
  * CHALLENGE to, its pages under {@code /contexa/step-up}, the listeners that hand the application's sign-ins to the
  * decisions and the guard of the user paths. What a step-up hands out is kept in the store of
  * {@link StepUpOptionsStoreAutoConfiguration}. In mode FULL Contexa's main chain signs the application's users in and its
@@ -106,7 +106,7 @@ public class SandboxStepUpAutoConfiguration {
                 securityLearningService.getIfAvailable(), verificationLearningService::getIfAvailable,
                 securityContextDataStore::getIfAvailable, blockingSignalBroadcaster.getIfAvailable(),
                 blockedUserRecorder.getIfAvailable(), blockMfaStateStore.getIfAvailable());
-        // Console design 7.3: a passed challenge is recorded as the decision's outcome.
+        // A passed challenge is recorded as the decision's outcome.
         resolution.setDecisionOutcomes(decisionOutcomes.getIfAvailable());
 
         // Spring Security's one-time token engine over Contexa's ctxa_one_time_tokens; the service keys it short.
@@ -163,7 +163,7 @@ public class SandboxStepUpAutoConfiguration {
         return new SandboxSignInFailureListener(securityContextDataStore::getIfAvailable, contexaHostSignInEvents);
     }
 
-    /** bridge v2 B5-2: the application's Spring Security sign-out ends Contexa's tracking of it, as ContexaBridge tells. */
+    /** The application's Spring Security sign-out ends Contexa's tracking of it, as ContexaBridge tells. */
     @Bean(name = "contexaSandboxSignOutListener")
     @ConditionalOnMissingBean
     public SandboxSignOutListener sandboxSignOutListener() {
@@ -171,13 +171,13 @@ public class SandboxStepUpAutoConfiguration {
     }
 
     /**
-     * Contexa's pages for the signed-in user answer only a signed-in user (ownership design S-3): on their paths only, in
-     * Contexa's filter slot after the zero trust filters (R-10 of docs/agent/운영모드-정상화-구현계획.md).
+     * Contexa's pages for the signed-in user answer only a signed-in user: on their paths only, in
+     * Contexa's filter slot after the zero trust filters.
      */
     @Bean(name = "contexaSandboxUserPathGuardRegistration")
     @ConditionalOnMissingBean(name = "contexaSandboxUserPathGuardRegistration")
     public ContexaSlotFilterRegistration<SandboxUserPathGuard> sandboxUserPathGuardRegistration(
-            ObjectProvider<SecurityProperties> securityProperties) {
+            ObjectProvider<SecurityFilterProperties> securityProperties) {
         ContexaSlotFilterRegistration<SandboxUserPathGuard> registration = ContexaServletFilterOrder.member(
                 new SandboxUserPathGuard(), "contexaSandboxUserPathGuard",
                 ContexaServletFilterOrder.securityFilterOrder(securityProperties), ContexaServletFilterOrder.USER_PATH_GUARD);

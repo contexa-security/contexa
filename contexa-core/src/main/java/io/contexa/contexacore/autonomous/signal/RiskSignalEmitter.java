@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.signal;
 
 /**
- * Sends Contexa's decisions out as risk level changes (docs/agent A5-8, CAEP): a host declares a bean to push them to
+ * Sends Contexa's decisions out as risk level changes (CAEP): a host declares a bean to push them to
  * its identity provider or other receivers ({@link RiskSignal#caepClaims} gives the token's claims to sign). Every
  * declared emitter is called when a decision changes a subject's level; a failing one is logged and the others still
  * run. Without one nothing is sent.

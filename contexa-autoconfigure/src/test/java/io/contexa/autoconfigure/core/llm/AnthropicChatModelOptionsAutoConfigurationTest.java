@@ -9,51 +9,59 @@
  */
 package io.contexa.autoconfigure.core.llm;
 
-import io.contexa.contexacore.std.llm.client.ProviderAwareChatOptionsFactory;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
-import org.springframework.ai.anthropic.api.AnthropicCacheOptions;
-import org.springframework.ai.anthropic.api.AnthropicCacheStrategy;
+import org.springframework.ai.anthropic.AnthropicCacheOptions;
+import org.springframework.ai.anthropic.AnthropicCacheStrategy;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Claude Haiku 5.5: the defaults of the Anthropic chat model Contexa calls are made fit for the Claude model it runs.
- * Spring AI sets a default temperature of 0.8, which the newest Claude models refuse with a 400 error; and Anthropic
- * caches only the prompt a request marks, so the system prompt is marked unless a cache strategy is configured. R-9: this
- * is done on Contexa's own instance of the model; the model it is made from keeps its options.
+ * Spring AI 2.1 sends no sampling value to any Claude model, so Contexa's instance carries none; and Anthropic caches only
+ * the prompt a request marks, so the system prompt is marked unless a cache strategy is configured. This is done on
+ * Contexa's own instance of the model; the model it is made from keeps its options. The sampling values the tests set
+ * stand for an application that still sets them through Spring AI's deprecated option methods.
  */
+@SuppressWarnings("removal")
 class AnthropicChatModelOptionsAutoConfigurationTest {
 
     @Test
-    @DisplayName("기본 샘플링만 받는 Claude 모델의 Contexa 인스턴스는 Spring AI 온도를 빼고 시스템 프롬프트를 캐시하며 원본은 그대로다")
+    @DisplayName("A Contexa instance of a Claude model that takes only the default sampling drops the Spring AI temperature, caches its system prompt and leaves the original as it is")
     void aClaudeModelThatTakesOnlyTheDefaultSamplingLosesTheSpringAiTemperatureAndCachesItsSystemPrompt() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-5-5").temperature(0.8d)
                 .topK(5).maxTokens(500).build());
 
         ChatModel contexas = copies(new MockEnvironment()).of(model);
 
-        AnthropicChatOptions defaults = (AnthropicChatOptions) contexas.getDefaultOptions();
+        AnthropicChatOptions defaults = (AnthropicChatOptions) contexas.getOptions();
         assertThat(defaults.getTemperature()).isNull();
         assertThat(defaults.getTopK()).isNull();
         assertThat(defaults.getMaxTokens()).isEqualTo(500);
         assertThat(defaults.getCacheOptions().getStrategy()).isEqualTo(AnthropicCacheStrategy.SYSTEM_ONLY);
-        AnthropicChatOptions original = (AnthropicChatOptions) model.getDefaultOptions();
+        AnthropicChatOptions original = (AnthropicChatOptions) model.getOptions();
         assertThat(original.getTemperature()).isEqualTo(0.8d);
         assertThat(original.getTopK()).isEqualTo(5);
     }
 
     @Test
-    @DisplayName("같은 모델의 Contexa 인스턴스는 한 번만 만들어진다")
+    @DisplayName("A Contexa instance of the same model is made once")
     void aModelsInstanceIsMadeOnce() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-5-5").maxTokens(500).build());
         ContexaChatModelCopies copies = copies(new MockEnvironment());
@@ -62,82 +70,151 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("이전 Claude 모델은 샘플링을 유지하고 설정된 캐시 전략도 유지한다")
-    void anOlderClaudeModelKeepsItsSamplingAndAConfiguredCacheStrategyIsKept() {
+    @DisplayName("An older Claude model's instance carries no sampling value either, and a configured cache strategy is kept")
+    void anOlderClaudeModelCarriesNoSamplingValueAndAConfiguredCacheStrategyIsKept() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-4-5").temperature(0.8d)
                 .cacheOptions(AnthropicCacheOptions.builder().strategy(AnthropicCacheStrategy.TOOLS_ONLY).build())
                 .build());
 
-        AnthropicChatOptions defaults = (AnthropicChatOptions) copies(new MockEnvironment()).of(model).getDefaultOptions();
+        AnthropicChatOptions defaults = (AnthropicChatOptions) copies(new MockEnvironment()).of(model).getOptions();
 
-        assertThat(defaults.getTemperature()).isEqualTo(0.8d);
+        assertThat(defaults.getTemperature()).isNull();
         assertThat(defaults.getCacheOptions().getStrategy()).isEqualTo(AnthropicCacheStrategy.TOOLS_ONLY);
     }
 
     @Test
-    @DisplayName("시스템 프롬프트 캐시는 설정으로 끌 수 있다")
+    @DisplayName("An older Claude model's instance gets no temperature where the application set none")
+    void anOlderClaudeModelGetsNoTemperatureWhereTheApplicationSetNone() {
+        AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-4-5").build());
+
+        AnthropicChatOptions defaults = (AnthropicChatOptions) copies(new MockEnvironment()).of(model).getOptions();
+
+        assertThat(defaults.getTemperature()).isNull();
+        assertThat(defaults.getMaxTokens()).isEqualTo(ContexaChatModelCopies.SPRING_AI_1_ANTHROPIC_MAX_TOKENS);
+    }
+
+    @Test
+    @DisplayName("The system prompt cache can be turned off by configuration")
     void theSystemPromptCacheCanBeTurnedOff() {
         AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-5-5").build());
 
         ChatModel contexas = copies(new MockEnvironment()
                 .withProperty("contexa.llm.model-capabilities.anthropic.system-prompt-cache", "false")).of(model);
 
-        assertThat(((AnthropicChatOptions) contexas.getDefaultOptions()).getCacheOptions().getStrategy())
+        assertThat(((AnthropicChatOptions) contexas.getOptions()).getCacheOptions().getStrategy())
                 .isEqualTo(AnthropicCacheStrategy.NONE);
     }
 
-    @Test
-    void theConfiguredPatternsDecideWhichClaudeModelsTakeOnlyTheDefaultSampling() {
-        try {
-            AnthropicChatModelOptionsAutoConfiguration.CapabilitiesBridge bridge =
-                    AnthropicChatModelOptionsAutoConfiguration.anthropicModelCapabilitiesEnvironmentBridge();
-            bridge.setEnvironment(new MockEnvironment()
-                    .withProperty("contexa.llm.model-capabilities.anthropic.default-sampling-only-patterns",
-                            "claude-haiku-4-5"));
-            bridge.postProcessBeanFactory(new DefaultListableBeanFactory());
-
-            assertThat(ProviderAwareChatOptionsFactory.anthropicUsesDefaultSamplingOnly("claude-haiku-4-5")).isTrue();
-            assertThat(ProviderAwareChatOptionsFactory.anthropicUsesDefaultSamplingOnly("claude-haiku-5-5")).isFalse();
-        }
-        finally {
-            ProviderAwareChatOptionsFactory.configureAnthropicModelCapabilities(
-                    ProviderAwareChatOptionsFactory.ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS);
-        }
-    }
-
     /**
-     * Design 4.5-A: from Anthropic API version 2026-10-21 every model refuses every temperature, top-p and top-k value,
-     * default values included (Claude API migration guide), so no Claude model's defaults keep one.
+     * Spring AI 2.1's Anthropic chat model sends API version 2026-10-21 unless the application sets another one, and no
+     * temperature, top-p or top-k with any version: the version header an application sets no longer decides whether
+     * Contexa's options carry sampling.
      */
     @Test
-    void anApiVersionThatRefusesEverySamplingValueTakesSamplingOutOfEveryClaudeModel() {
+    @DisplayName("Whatever anthropic-version header the application sets, no Claude model's instance carries a sampling value")
+    void whateverTheVersionHeaderNoClaudeModelsInstanceCarriesASamplingValue() {
         AnthropicChatModelOptionsAutoConfiguration.CapabilitiesBridge bridge =
                 AnthropicChatModelOptionsAutoConfiguration.anthropicModelCapabilitiesEnvironmentBridge();
-        try {
-            bridge.setEnvironment(new MockEnvironment().withProperty("spring.ai.anthropic.version", "2026-10-21"));
+        for (String version : List.of("2026-10-21", "2023-06-01", "")) {
+            bridge.setEnvironment(new MockEnvironment()
+                    .withProperty("spring.ai.anthropic.custom-headers.anthropic-version", version));
             bridge.postProcessBeanFactory(new DefaultListableBeanFactory());
             AnthropicChatModel model = model(AnthropicChatOptions.builder().model("claude-haiku-4-5").temperature(0.8d)
                     .topP(0.9d).build());
 
             AnthropicChatOptions defaults =
-                    (AnthropicChatOptions) copies(new MockEnvironment()).of(model).getDefaultOptions();
-            assertThat(defaults.getTemperature()).isNull();
-            assertThat(defaults.getTopP()).isNull();
+                    (AnthropicChatOptions) copies(new MockEnvironment()).of(model).getOptions();
+            assertThat(defaults.getTemperature()).as(version).isNull();
+            assertThat(defaults.getTopP()).as(version).isNull();
+        }
+    }
+
+    /**
+     * What Spring AI 2.1 changes: without a header of the application's the Anthropic client sends API version
+     * 2026-10-21, and a request whose options still carry a temperature goes out without it.
+     */
+    @Test
+    @DisplayName("Without a version header the Anthropic client sends 2026-10-21 and no temperature")
+    void withoutAVersionHeaderTheClientSendsTheSamplingFreeVersionAndNoTemperature() throws Exception {
+        List<String> versions = new CopyOnWriteArrayList<>();
+        List<String> bodies = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            versions.addAll(exchange.getRequestHeaders().getOrDefault("anthropic-version", List.of()));
+            byte[] answer = ("{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\","
+                    + "\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],\"stop_reason\":\"end_turn\","
+                    + "\"stop_sequence\":null,\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, answer.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(answer);
+            }
+        });
+        server.start();
+        try {
+            AnthropicChatModel model = AnthropicChatModel.builder()
+                    .options(AnthropicChatOptions.builder().apiKey("test").maxRetries(0)
+                            .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
+                            .model("claude-haiku-4-5").temperature(0.3d).maxTokens(10).build())
+                    .build();
+            model.call(new Prompt("hello"));
+
+            assertThat(versions).containsExactly("2026-10-21");
+            assertThat(bodies).singleElement().satisfies(body -> assertThat(body).doesNotContain("temperature"));
         }
         finally {
-            bridge.setEnvironment(new MockEnvironment());
-            bridge.postProcessBeanFactory(new DefaultListableBeanFactory());
+            server.stop(0);
         }
-        assertThat(ProviderAwareChatOptionsFactory.anthropicUsesDefaultSamplingOnly("claude-haiku-4-5"))
-                .as("the default version 2023-06-01 keeps the older models' sampling").isFalse();
+    }
+
+    /**
+     * The anthropic-version header an application sets in Spring AI 2's custom headers
+     * is the version its Anthropic client sends, in place of the SDK's own.
+     */
+    @Test
+    @DisplayName("The anthropic-version header the application sets is the version the Anthropic client sends")
+    void theVersionHeaderTheApplicationSetsIsTheVersionTheClientSends() throws Exception {
+        List<String> versions = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            versions.addAll(exchange.getRequestHeaders().getOrDefault("anthropic-version", List.of()));
+            byte[] answer = ("{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"m\","
+                    + "\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],\"stop_reason\":\"end_turn\","
+                    + "\"stop_sequence\":null,\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, answer.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(answer);
+            }
+        });
+        server.start();
+        try {
+            AnthropicChatModel model = AnthropicChatModel.builder()
+                    .options(AnthropicChatOptions.builder().apiKey("test").maxRetries(0)
+                            .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
+                            .customHeaders(Map.of("anthropic-version", "2023-06-01"))
+                            .model("claude-haiku-4-5").maxTokens(10).build())
+                    .build();
+            model.call(new Prompt("hello"));
+
+            assertThat(versions).containsExactly("2023-06-01");
+        }
+        finally {
+            server.stop(0);
+        }
     }
 
     /**
      * The post-processor bean methods take nothing: a parameter resolved by type makes Spring create FactoryBeans and
-     * what they need while post-processors are registered, and those beans (the chat model on control D) then miss
+     * what they need while post-processors are registered, and those beans (the chat model among them) then miss
      * the post-processors.
      */
     @Test
+    @DisplayName("The post-processor bean methods take no parameters")
     void thePostProcessorBeanMethodsTakeNothing() {
         assertThat(Arrays.stream(AnthropicChatModelOptionsAutoConfiguration.class.getDeclaredMethods())
                 .filter(method -> method.isAnnotationPresent(Bean.class)))
@@ -154,7 +231,6 @@ class AnthropicChatModelOptionsAutoConfigurationTest {
     }
 
     private static AnthropicChatModel model(AnthropicChatOptions options) {
-        return AnthropicChatModel.builder().anthropicApi(AnthropicApi.builder().apiKey("test").build())
-                .defaultOptions(options).build();
+        return AnthropicChatModel.builder().options(options.mutate().apiKey("test").build()).build();
     }
 }

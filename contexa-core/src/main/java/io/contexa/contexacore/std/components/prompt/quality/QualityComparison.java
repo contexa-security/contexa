@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The paired comparison of one rate between the version in use and a candidate (plan 3.3), with the numbers behind
+ * The paired comparison of one rate between the version in use and a candidate, with the numbers behind
  * the verdict. Both rates are taken over the cases both measurements scored.
  *
  * @param metric            the rate

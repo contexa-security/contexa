@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.OAuth2ServerMode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.security.HeldBean;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
@@ -27,24 +27,25 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The decoder of a chain in the resource server mode, where Contexa's decoder is held (R-17 of
- * docs/agent/운영모드-정상화-구현계획.md): Spring Boot's authorization server configuration then makes a decoder of a key it
+ * The decoder of a chain in the resource server mode, where Contexa's decoder is held:
+ * Spring Boot's authorization server configuration then makes a decoder of a key it
  * generates at the start, which verifies the tokens of no issuer and is not the application's decoder.
  */
 class ResourceServerDecoderChoiceTest {
 
     private static final String BOOT_GENERATED_KEY_DECODERS =
-            "org.springframework.boot.autoconfigure.security.oauth2.server.servlet.OAuth2AuthorizationServerJwtAutoConfiguration$JwtDecoderConfiguration";
+            "org.springframework.boot.security.oauth2.server.authorization.autoconfigure.servlet.OAuth2AuthorizationServerJwtAutoConfiguration$JwtDecoderConfiguration";
 
     @Test
-    @DisplayName("리소스 서버 모드에서 Spring Boot가 생성 키로 만든 해독기는 앱의 해독기로 보지 않고 Contexa 해독기를 쓴다")
-    void springBootsDecoderOfAGeneratedKeyIsNotTakenForTheApplications() throws Exception {
+    @DisplayName("In the resource server mode, Spring Boot's decoder of a generated key is not taken for the application's, and Contexa's decoder is used")
+    void springBootsDecoderOfAGeneratedKeyIsNotTakenForTheApplications() {
         JwtDecoder contexas = mock(JwtDecoder.class);
         try (GenericApplicationContext context = context(contexas, true, mock(JwtDecoder.class))) {
             HttpSecurity http = mock(HttpSecurity.class);
@@ -56,8 +57,8 @@ class ResourceServerDecoderChoiceTest {
     }
 
     @Test
-    @DisplayName("리소스 서버 모드에서 앱이 둔 해독기 하나는 그대로 앱의 해독기로 쓴다")
-    void theApplicationsOnlyDecoderStillServes() throws Exception {
+    @DisplayName("In the resource server mode, the application's only decoder still serves as the application's")
+    void theApplicationsOnlyDecoderStillServes() {
         JwtDecoder applications = mock(JwtDecoder.class);
         try (GenericApplicationContext context = context(mock(JwtDecoder.class), false, applications)) {
             HttpSecurity http = mock(HttpSecurity.class);
@@ -74,7 +75,7 @@ class ResourceServerDecoderChoiceTest {
         properties.setOauth2ServerMode(OAuth2ServerMode.RESOURCE_SERVER);
         GenericApplicationContext context = new GenericApplicationContext();
         context.registerBean(AuthContextProperties.class, () -> properties);
-        context.registerBean("contexaObjectMapper", ObjectMapper.class, () -> new ObjectMapper());
+        context.registerBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper);
         context.registerBean(JsonAuthResponseWriter.class, () -> mock(JsonAuthResponseWriter.class));
         context.registerBean(OAuth2StateAdapter.CONTEXA_JWT_DECODER, HeldBean.class, () -> new HeldBean<>(contexas));
         String factory = bootsGeneratedKey ? BOOT_GENERATED_KEY_DECODERS : "applicationDecoders";

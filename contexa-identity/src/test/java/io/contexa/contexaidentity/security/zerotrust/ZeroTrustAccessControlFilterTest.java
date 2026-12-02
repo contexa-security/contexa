@@ -33,6 +33,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -106,6 +107,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("An anonymous visitor is nobody's user and passes without a decision lookup")
     void anAnonymousVisitorIsNobodysUserAndPassesWithoutADecisionLookup() throws Exception {
         SecurityContextHolder.getContext().setAuthentication(
                 new AnonymousAuthenticationToken("key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
@@ -123,6 +125,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should not filter the logout path")
     void shouldNotFilter_logoutPath() throws Exception {
         when(request.getRequestURI()).thenReturn("/logout");
 
@@ -133,6 +136,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should not filter the zero trust path")
     void shouldNotFilter_zeroTrustPath() throws Exception {
         when(request.getRequestURI()).thenReturn("/contexa/zero-trust/blocked");
 
@@ -143,6 +147,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should pass through when not authenticated")
     void shouldPassThrough_whenNotAuthenticated() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         // No authentication set in SecurityContext
@@ -153,6 +158,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should pass through when action is ALLOW")
     void shouldPassThrough_whenActionIsAllow() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         setUpAuthentication();
@@ -165,17 +171,18 @@ class ZeroTrustAccessControlFilterTest {
 
             filter.doFilter(request, response, filterChain);
 
-            // PR-63: it goes on as it always did, with a response a BLOCK that follows can cut.
+            // It goes on as it always did, with a response a BLOCK that follows can cut.
             verify(filterChain).doFilter(eq(request), any(BlockableResponseWrapper.class));
         }
     }
 
     /**
-     * Q-5 (ownership design, 2026-11-03): under SHADOW nothing is stopped, in either ownership. A restriction stored
+     * Under SHADOW nothing is stopped, in either ownership. A restriction stored
      * earlier (an ENFORCE period, an administrator's block) stays stored but is not enforced; the request goes on and
      * the decision store is not read.
      */
     @Test
+    @DisplayName("Should pass through when enforcement is off")
     void shouldPassThrough_whenEnforcementIsOff() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         setUpAuthentication();
@@ -189,10 +196,11 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     /**
-     * Ownership browser check 2026-11-03: a signed-in user under a BLOCK got the screen's own script answered with the
+     * A signed-in user under a BLOCK got the screen's own script answered with the
      * redirect to the screen, so the release request of the block screen never ran (FULL and SANDBOX alike).
      */
     @Test
+    @DisplayName("Should not filter the screen's own files")
     void shouldNotFilter_theScreensOwnFiles() throws Exception {
         setUpAuthentication();
         try (MockedStatic<SessionFingerprintUtil> fingerprintMock = mockStatic(SessionFingerprintUtil.class)) {
@@ -214,6 +222,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should not filter the step-up path")
     void shouldNotFilter_stepUpPath() throws Exception {
         when(request.getRequestURI()).thenReturn("/contexa/step-up");
 
@@ -223,8 +232,9 @@ class ZeroTrustAccessControlFilterTest {
         verifyNoInteractions(actionRedisRepository);
     }
 
-    /** PR-65: a path that only starts like one of Contexa's is the application's, and the decision reaches it. */
+    /** A path that only starts like one of Contexa's is the application's, and the decision reaches it. */
     @ParameterizedTest
+    @DisplayName("An application path that only starts like Contexa's meets the decision")
     @ValueSource(strings = {"/logout-report", "/logoutreport", "/logout.json", "/logout/report",
             "/contexa/zero-trust-export", "/contexa/step-up-history",
             "/contexa/api/aiam/zero-trustee", "/contexa/api/aiam/sse/zero-trustee",
@@ -236,8 +246,9 @@ class ZeroTrustAccessControlFilterTest {
         assertThat(filter.shouldNotFilter(request)).isFalse();
     }
 
-    /** PR-65: what the container resolves to another path never counts as Contexa's, whatever it starts with. */
+    /** What the container resolves to another path never counts as Contexa's, whatever it starts with. */
     @ParameterizedTest
+    @DisplayName("A way out of Contexa's paths meets the decision")
     @ValueSource(strings = {"/logout;x=1", "/logout/..;/owners/1", "/logout/../owners/1", "/logout/%2e%2e/owners/1",
             "/logout%2f..%2fowners%2f1", "/logout\\..\\owners\\1", "/logout//",
             "/contexa/zero-trust/..;/..;/owners/1", "/contexa/zero-trust/../../owners/1",
@@ -251,6 +262,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Contexa's own paths stay out of the decision")
     @ValueSource(strings = {"/logout", "/logout/", "/contexa/zero-trust", "/contexa/zero-trust/blocked",
             "/contexa/zero-trust/challenge-required", "/contexa/step-up", "/contexa/step-up/passkey/options",
             "/contexa/api/aiam/zero-trust/status", "/contexa/api/aiam/sse/zero-trust/stream",
@@ -265,6 +277,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("The context path does not change what is Contexa's")
     void theContextPathDoesNotChangeWhatIsContexas() {
         when(request.getContextPath()).thenReturn("/app");
         when(request.getRequestURI()).thenReturn("/app/logout");
@@ -274,8 +287,9 @@ class ZeroTrustAccessControlFilterTest {
         assertThat(filter.shouldNotFilter(request)).isFalse();
     }
 
-    /** PR-65, measured: a user under a BLOCK got the data of the application's /logout-report. */
+    /** A user under a BLOCK got the data of the application's /logout-report. */
     @Test
+    @DisplayName("A blocked user does not reach an application path named like logout")
     void aBlockedUserDoesNotReachAnApplicationPathNamedLikeLogout() throws Exception {
         when(request.getRequestURI()).thenReturn("/logout-report");
         setUpAuthentication();
@@ -293,8 +307,9 @@ class ZeroTrustAccessControlFilterTest {
         }
     }
 
-    /** PR-65: while a BLOCK waits for its MFA, the sign-in Contexa runs is open and the application's lookalikes are not. */
+    /** While a BLOCK waits for its MFA, the sign-in Contexa runs is open and the application's lookalikes are not. */
     @ParameterizedTest
+    @DisplayName("While a BLOCK waits for its MFA, an application path stays stopped")
     @ValueSource(strings = {"/mfa/reports", "/api/mfa/transfer", "/webauthn/devices", "/login/mfa-report",
             "/mfa/select-factor-audit", "/mfa/select-factor/..;/..;/owners/1"})
     void underAPendingBlockMfaAnApplicationPathStaysStopped(String path) throws Exception {
@@ -317,6 +332,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @ParameterizedTest
+    @DisplayName("While a BLOCK waits for its MFA, the sign-in Contexa runs stays open")
     @ValueSource(strings = {"/mfa/select-factor", "/webauthn/register", "/webauthn/register/credential-id", "/mfa/login",
             "/contexa/admin/api/mfa/config"})
     void underAPendingBlockMfaTheSignInContexaRunsStaysOpen(String path) throws Exception {
@@ -341,6 +357,7 @@ class ZeroTrustAccessControlFilterTest {
 
     /** "/api/mfa/" let a user under a BLOCK through to the application's own path of that name. */
     @Test
+    @DisplayName("A SANDBOX application path that looks like MFA stays blocked")
     void sandboxApplicationPathThatLooksLikeMfaStaysBlocked() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/mfa/transfer");
         setUpAuthentication();
@@ -361,10 +378,11 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     /**
-     * Ownership design S-1/S-2 (mode SANDBOX): a BLOCK an administrator let the user release by MFA goes to Contexa's
+     * Mode SANDBOX: a BLOCK an administrator let the user release by MFA goes to Contexa's
      * verification-only step-up; no Contexa MFA flow starts.
      */
     @Test
+    @DisplayName("A SANDBOX BLOCK released by MFA goes to the step-up")
     void sandboxBlockReleasedByMfaGoesToTheStepUp() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         setUpAuthentication();
@@ -387,6 +405,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should handle BLOCK when the action is BLOCK")
     void shouldHandleBlock_whenBlockAction() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         when(response.getWriter()).thenReturn(mock(PrintWriter.class));
@@ -407,8 +426,9 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("An agent acting for the user is stopped by its own block without the user's MFA")
     void anAgentActingForTheUserIsStoppedByItsOwnBlockWithoutTheUsersMfa() throws Exception {
-        // docs/agent A5-1: the agent's decision is read under its own key; its block asks no factor of anyone.
+        // The agent's decision is read under its own key; its block asks no factor of anyone.
         when(request.getRequestURI()).thenReturn("/api/projects/HX-310/exports");
         when(request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP)).thenReturn(delegatedAgentStamp());
         setUpAuthentication();
@@ -431,6 +451,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("An agent's escalation is promoted under its own key and records no blocked person")
     void anAgentsEscalationIsPromotedUnderItsOwnKeyAndRecordsNoBlockedPerson() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/projects/HX-310/exports");
         when(request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP)).thenReturn(delegatedAgentStamp());
@@ -460,6 +481,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should handle ESCALATE with hash action")
     void shouldHandleEscalate_withHashAction() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         when(request.getHeader("Accept")).thenReturn("text/html");
@@ -482,6 +504,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should promote ESCALATE to BLOCK when there is no hash and no retry")
     void shouldPromoteEscalateToBlock_whenNoHashAndNoRetry() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
@@ -505,6 +528,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should handle pending analysis with blockable wrapper")
     void shouldHandlePendingAnalysis_withBlockableWrapper() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         setUpAuthentication();
@@ -522,6 +546,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should pass through when the block MFA is pending")
     void shouldPassThrough_whenBlockMfaIsPending() throws Exception {
         when(authUrlProvider.getAllMfaRelatedUrls()).thenReturn(Set.of("/mfa/select-factor"));
         when(request.getRequestURI()).thenReturn("/mfa/select-factor");
@@ -542,12 +567,13 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("Should block immediately when the block retry limit is exceeded")
     void shouldBlockImmediately_whenBlockRetryLimitExceeded() throws Exception {
         when(request.getRequestURI()).thenReturn("/some/path");
         when(response.getWriter()).thenReturn(mock(PrintWriter.class));
         setUpAuthentication();
 
-        // 락 해제 재시도 횟수 초과 설정
+        // Set the retries of the block release past their limit
         ZeroTrustAccessControlFilter customFilter = new ZeroTrustAccessControlFilter(
                 actionRedisRepository,
                 responseWriter,
@@ -555,7 +581,7 @@ class ZeroTrustAccessControlFilterTest {
                 challengeMfaInitializer,
                 authUrlProvider,
                 blockingSignalBroadcaster,
-                0 // 시도 가능 횟수 0으로 제한
+                0 // no attempt allowed
         );
 
         try (MockedStatic<SessionFingerprintUtil> fingerprintMock = mockStatic(SessionFingerprintUtil.class)) {
@@ -572,6 +598,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("A request stopped by the block in force is kept in its session")
     void aRequestStoppedByTheBlockInForceIsKeptInItsSession() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -593,6 +620,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("A request stopped by the escalation in force is kept in its session")
     void aRequestStoppedByTheEscalationInForceIsKeptInItsSession() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -615,6 +643,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("A request stopped once the block step-up is exhausted is kept in its session")
     void aRequestStoppedOnceTheBlockStepUpIsExhaustedIsKeptInItsSession() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -637,6 +666,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("A request stopped while the block step-up opens is kept in its session")
     void aRequestStoppedWhileTheBlockStepUpOpensIsKeptInItsSession() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);
@@ -660,6 +690,7 @@ class ZeroTrustAccessControlFilterTest {
     }
 
     @Test
+    @DisplayName("A step-up request let through under a block is not recorded")
     void aStepUpRequestLetThroughUnderABlockIsNotRecorded() throws Exception {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         filter.setUnanalysedRequestRecorder(unanalysed);

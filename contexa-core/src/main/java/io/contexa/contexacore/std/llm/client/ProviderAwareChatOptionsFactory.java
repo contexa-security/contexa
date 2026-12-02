@@ -15,14 +15,8 @@
  */
 package io.contexa.contexacore.std.llm.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.config.TieredLLMProperties;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,26 +26,38 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.model.ModelOptionsUtils;
 import org.springframework.ai.model.tool.StructuredOutputChatOptions;
 import org.springframework.util.ClassUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
+/**
+ * The options of Contexa's model calls, by provider. Spring AI 2's chat options are immutable: a call's options are
+ * built through the provider's options builder ({@link ProviderChatModelSupport}), and a model's defaults are set once,
+ * when Contexa makes its instance of the model ({@link #normalizedDefaultOptions}). Spring AI's ChatClient merges a
+ * model's default options with the request's and a request cannot take a default out, so a field Contexa leaves out of
+ * its own instances' defaults for a call is named to {@link ContexaRequestOptionsAdvisor}, which takes it out of the
+ * merged options ({@link #applyOptions}).
+ */
 @Slf4j
 public final class ProviderAwareChatOptionsFactory {
 
     private static final String OPENAI_CHAT_OPTIONS_CLASS = "org.springframework.ai.openai.OpenAiChatOptions";
     private static final String ANTHROPIC_CHAT_OPTIONS_CLASS = "org.springframework.ai.anthropic.AnthropicChatOptions";
-    private static final ObjectMapper SCHEMA_MAPPER = new ObjectMapper();
+    private static final JsonMapper SCHEMA_MAPPER = ContexaJsonMappers.mapper();
     /** The JSON schema keywords Anthropic's structured outputs refuse (Claude API documentation, checked 2026-10-14). */
     private static final List<String> ANTHROPIC_REFUSED_KEYWORDS = List.of("maxItems", "minimum", "maximum",
             "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength");
@@ -61,19 +67,6 @@ public final class ProviderAwareChatOptionsFactory {
     private static final List<String> OTHER_PROVIDER_PACKAGES = List.of(".anthropic.", ".ollama.", ".azure.",
             ".vertexai.", ".google.", ".bedrock.", ".mistralai.", ".deepseek.", ".minimax.", ".zhipuai.",
             ".huggingface.", ".oci.");
-    private static final String ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS_PROPERTY =
-            "contexa.llm.model-capabilities.anthropic.default-sampling-only-patterns";
-    private static final String ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS_ENV =
-            "CONTEXA_LLM_MODEL_CAPABILITIES_ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS";
-    /**
-     * The Claude models that refuse any sampling value but the default with a 400 error, whether thinking is on or off
-     * (the Claude API thinking and migration documentation, read on 2026-10-30; D-7, QF-51): Claude Opus 4.7 and later,
-     * Claude Sonnet 5 and 5.5, Claude Haiku 5.5, Claude Fable 5 and 5.1, Claude Mythos 5, 5.1 and Preview.
-     */
-    public static final String ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS =
-            "claude-opus-4-[7-9](?:[.-].*)?,claude-opus-[5-9](?:[.-].*)?,claude-sonnet-5(?:[.-].*)?,"
-                    + "claude-haiku-5(?:[.-].*)?,claude-fable-5(?:[.-].*)?,claude-mythos-5(?:[.-].*)?,"
-                    + "claude-mythos-preview(?:[.-].*)?";
     private static final String PROMPT_CACHE_KEY = "promptCacheKey";
     private static final String PROMPT_CACHE_KEY_APPLIED = "promptCacheKeyApplied";
     private static final String OPENAI_MAX_COMPLETION_TOKEN_PATTERNS_PROPERTY =
@@ -88,36 +81,41 @@ public final class ProviderAwareChatOptionsFactory {
             "contexa.llm.model-capabilities.ollama.disable-thinking-patterns";
     private static final String OLLAMA_DISABLE_THINKING_PATTERNS_ENV =
             "CONTEXA_LLM_MODEL_CAPABILITIES_OLLAMA_DISABLE_THINKING_PATTERNS";
+    private static final String TEMPERATURE = "temperature";
+    private static final String TOP_P = "top_p";
+    private static final String TOP_K = "top_k";
+    private static final String MAX_TOKENS = "max_tokens";
+    private static final String THINKING = "thinking";
     private static final AtomicReference<String> CONFIGURED_OPENAI_MODEL = new AtomicReference<>();
     private static final AtomicReference<String> CONFIGURED_OPENAI_MAX_COMPLETION_TOKEN_PATTERNS = new AtomicReference<>();
     private static final AtomicReference<String> CONFIGURED_OPENAI_DEFAULT_SAMPLING_ONLY_PATTERNS = new AtomicReference<>();
     private static final AtomicReference<String> CONFIGURED_OLLAMA_DISABLE_THINKING_PATTERNS = new AtomicReference<>();
-    private static final AtomicReference<String> CONFIGURED_ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS =
-            new AtomicReference<>();
-    /** Set when the Anthropic API version refuses every sampling value on every model (2026-10-21 and later). */
-    private static final AtomicBoolean ANTHROPIC_SAMPLING_NEVER_SENT = new AtomicBoolean();
     /**
-     * K13: the context every Ollama call asks for unless its prompt needs more, so one model runner serves all calls:
+     * The context every Ollama call asks for unless its prompt needs more, so one model runner serves all calls:
      * Ollama reloads the model when a call asks for another context length (about 3 s on the measured GPU).
      */
     static final int DEFAULT_OLLAMA_CONTEXT_LENGTH = 16_384;
-    /** K13: the largest context an Ollama call asks for, unless configured otherwise. */
+    /** The largest context an Ollama call asks for, unless configured otherwise. */
     static final int DEFAULT_OLLAMA_MAX_CONTEXT_LENGTH = 32_768;
-    /** K13: the smallest context an Ollama call asks for (the server's own default). */
+    /** The smallest context an Ollama call asks for (the server's own default). */
     static final int OLLAMA_MIN_CONTEXT_LENGTH = 4_096;
-    /** K13: the room an Ollama call keeps for its answer when it sets no answer limit. */
+    /** The room an Ollama call keeps for its answer when it sets no answer limit. */
     static final int OLLAMA_DEFAULT_ANSWER_ROOM = 2_048;
-    /** K13: the room kept for the chat template's own tokens around the messages. */
+    /** The room kept for the chat template's own tokens around the messages. */
     static final int OLLAMA_TEMPLATE_ROOM = 256;
     private static final AtomicInteger CONFIGURED_OLLAMA_MAX_CONTEXT_LENGTH =
             new AtomicInteger(DEFAULT_OLLAMA_MAX_CONTEXT_LENGTH);
     private static final AtomicInteger CONFIGURED_OLLAMA_CONTEXT_LENGTH =
             new AtomicInteger(DEFAULT_OLLAMA_CONTEXT_LENGTH);
-    /** R-9: the application's chat models whose default options were checked at Contexa's first call on them. */
+    /** The application's chat models whose default options were checked at Contexa's first call on them. */
     private static final Map<ChatModel, Boolean> REPORTED_APPLICATION_MODELS =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private ProviderAwareChatOptionsFactory() {
+    }
+
+    /** The default options of a model as Contexa sets them, and the fields it took out of them. */
+    public record NormalizedDefaults(ChatOptions options, Set<String> takenOut) {
     }
 
     public static void configureModelCapabilities(
@@ -136,14 +134,14 @@ public final class ProviderAwareChatOptionsFactory {
         setIfText(CONFIGURED_OLLAMA_DISABLE_THINKING_PATTERNS, disableThinkingPatterns);
     }
 
-    /** K13: the largest context an Ollama call asks for (from the application configuration); none keeps the default. */
+    /** The largest context an Ollama call asks for (from the application configuration); none keeps the default. */
     public static void configureOllamaMaxContextLength(Integer maxContextLength) {
         CONFIGURED_OLLAMA_MAX_CONTEXT_LENGTH.set(maxContextLength != null && maxContextLength >= OLLAMA_MIN_CONTEXT_LENGTH
                 ? maxContextLength : DEFAULT_OLLAMA_MAX_CONTEXT_LENGTH);
     }
 
     /**
-     * Plan 3.5 (check 4): the largest context an Ollama call asks for, which a prompt version and the longest input
+     * The largest context an Ollama call asks for, which a prompt version and the longest input
      * must fit in.
      */
     public static int ollamaMaxContextLength() {
@@ -151,7 +149,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * K13: the context every Ollama call asks for unless its prompt needs more (from the application configuration);
+     * The context every Ollama call asks for unless its prompt needs more (from the application configuration);
      * none keeps the default. A num_ctx set on the Ollama options stands before it.
      */
     public static void configureOllamaContextLength(Integer contextLength) {
@@ -159,281 +157,245 @@ public final class ProviderAwareChatOptionsFactory {
                 ? contextLength : DEFAULT_OLLAMA_CONTEXT_LENGTH);
     }
 
-    /** The Claude models that take only the default sampling; without a configured list, the documented ones. */
-    public static void configureAnthropicModelCapabilities(String defaultSamplingOnlyPatterns) {
-        setIfText(CONFIGURED_ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS, defaultSamplingOnlyPatterns);
+    /**
+     * Hands a call's options to the request: Spring AI's ChatClient merges them over the model's default options, and
+     * the fields Contexa leaves out of its own instance's defaults for the call ({@link #leftOutOfDefaults}) are taken
+     * out of the merged options by {@link ContexaRequestOptionsAdvisor}.
+     */
+    public static ChatClient.ChatClientRequestSpec applyOptions(ChatClient.ChatClientRequestSpec promptSpec,
+                                                                ChatOptions options,
+                                                                ChatModel selectedModel) {
+        if (options == null) {
+            return promptSpec;
+        }
+        return leaveOutOfDefaults(promptSpec.options(options.mutate()), options, selectedModel);
     }
 
     /**
-     * Whether no Anthropic request carries a sampling value: from Anthropic API version 2026-10-21 every model refuses
-     * temperature, top-p and top-k, default values included (Claude API migration guide 2026-10-21).
+     * Names to {@link ContexaRequestOptionsAdvisor} the fields Contexa leaves out of its own instance's defaults for a
+     * call whose options are the given ones (none: the request carries the defaults as they are), without changing
+     * the request's options.
      */
-    public static void configureAnthropicSamplingNeverSent(boolean neverSent) {
-        ANTHROPIC_SAMPLING_NEVER_SENT.set(neverSent);
+    public static ChatClient.ChatClientRequestSpec leaveOutOfDefaults(ChatClient.ChatClientRequestSpec promptSpec,
+                                                                      ChatOptions requestOptions,
+                                                                      ChatModel selectedModel) {
+        Set<String> leftOut = leftOutOfDefaults(selectedModel,
+                requestOptions != null ? requestOptions : ChatOptions.builder().build());
+        if (leftOut.isEmpty()) {
+            return promptSpec;
+        }
+        Set<String> fields = Set.copyOf(leftOut);
+        return promptSpec.advisors(advisor -> advisor.param(ContexaRequestOptionsAdvisor.LEAVE_OUT, fields));
     }
 
+    /**
+     * The fields of a model instance Contexa made for its own calls ({@link ContexaChatModelInstances}) that its default
+     * options hold, the call's options leave out, and Contexa leaves out of the defaults for the call: a sampling value
+     * the model takes only by default, OpenAI's max_tokens beside the completion token field, a field the provider
+     * refused for the model, the sampling an older Claude model refuses with thinking on. Spring AI 1.1 let Contexa
+     * take them out of the defaults in place; the default options of Spring AI 2 are immutable. None for an
+     * application's chat model, whose defaults go out as the application set them.
+     */
+    public static Set<String> leftOutOfDefaults(ChatModel selectedModel, ChatOptions options) {
+        if (selectedModel == null || options == null || !ContexaChatModelInstances.isContexas(selectedModel)) {
+            return Set.of();
+        }
+        ChatOptions defaults = selectedModel.getOptions();
+        if (defaults == null) {
+            return Set.of();
+        }
+        String modelName = firstNonBlank(options.getModel(), defaults.getModel());
+        Set<String> candidates = new LinkedHashSet<>();
+        if (isAnthropicOptions(defaults)) {
+            candidates.addAll(List.of(TEMPERATURE, TOP_P, TOP_K));
+            candidates.addAll(AnthropicThinkingOptions.leftOutOfDefaults(selectedModel, modelName));
+        } else if (isOpenAiOptions(defaults)) {
+            String openAiModel = firstNonBlank(modelName, configuredOpenAiModel());
+            if (usesDefaultSamplingOnly(openAiModel)) {
+                candidates.addAll(List.of(TEMPERATURE, TOP_P));
+            }
+            if (requiresMaxCompletionTokens(openAiModel)) {
+                candidates.add(MAX_TOKENS);
+            }
+        }
+        Set<String> leftOut = new LinkedHashSet<>();
+        for (String field : candidates) {
+            if (fieldValue(defaults, field) != null && fieldValue(options, field) == null) {
+                leftOut.add(field);
+            }
+        }
+        return leftOut;
+    }
+
+    private static Object fieldValue(ChatOptions options, String field) {
+        return switch (field) {
+            case TEMPERATURE -> options.getTemperature();
+            case TOP_P -> options.getTopP();
+            case TOP_K -> options.getTopK();
+            case MAX_TOKENS -> options.getMaxTokens();
+            case THINKING -> read(options, ProviderOptionField.ANTHROPIC_THINKING);
+            default -> null;
+        };
+    }
+
+    /**
+     * Normalizes options a caller passed explicitly for the selected model. For a Claude model the options keep their
+     * type, since they may carry tool callbacks, and only the sampling values are taken out.
+     */
     public static ChatOptions normalizeExplicitOptions(ChatOptions options, ExecutionContext context, ChatModel selectedModel) {
         if (options == null) {
             return null;
         }
         String modelName = resolveModelName(context, selectedModel, options);
         if (isAnthropicModel(selectedModel, context) || isAnthropicOptions(options)) {
-            // Explicit options keep their type (they may carry tool callbacks); only refused sampling values are taken out.
-            return anthropicUsesDefaultSamplingOnly(modelName) && hasSamplingValues(options)
-                    ? withoutSamplingValues(options.copy()) : options;
+            return hasSamplingValues(options) ? withoutSamplingValues(options) : options;
         }
         boolean isOpenAi = isOpenAiOptions(options);
         boolean requiresMaxCompletion = requiresMaxCompletionTokens(modelName);
         boolean usesDefaultSamplingOnly = usesDefaultSamplingOnly(modelName);
+        ProviderChatModelSupport openAi = ProviderChatModelSupports.ofProvider("openai");
 
-        if (!isOpenAi && isOpenAiModel(selectedModel, context) && requiresMaxCompletion) {
-            try {
-                Class<?> openAiOptionsClass = loadOpenAiOptionsClass();
-                Object builder = openAiOptionsClass.getMethod("builder").invoke(null);
-                if (modelName != null && !modelName.isBlank()) {
-                    invokeBuilder(builder, "model", String.class, modelName);
-                }
-                if (!usesDefaultSamplingOnly && options.getTemperature() != null) {
-                    invokeBuilder(builder, "temperature", Double.class, options.getTemperature());
-                }
-                if (!usesDefaultSamplingOnly && options.getTopP() != null) {
-                    invokeBuilder(builder, "topP", Double.class, options.getTopP());
-                }
-                if (options.getMaxTokens() != null) {
-                    invokeBuilder(builder, "maxTokens", Integer.class, options.getMaxTokens());
-                }
-                options = (ChatOptions) invokeNoArg(builder, "build");
-                isOpenAi = true;
-            } catch (Exception ignored) {
+        if (!isOpenAi && isOpenAiModel(selectedModel, context) && requiresMaxCompletion && openAi != null) {
+            ChatOptions.Builder<?> builder = openAi.builder(null);
+            if (modelName != null && !modelName.isBlank()) {
+                builder.model(modelName);
             }
+            if (!usesDefaultSamplingOnly && options.getTemperature() != null) {
+                builder.temperature(options.getTemperature());
+            }
+            if (!usesDefaultSamplingOnly && options.getTopP() != null) {
+                builder.topP(options.getTopP());
+            }
+            if (options.getMaxTokens() != null) {
+                builder.maxTokens(options.getMaxTokens());
+            }
+            options = builder.build();
+            isOpenAi = true;
         }
 
-        if (!isOpenAi) {
+        if (!isOpenAi || openAi == null) {
             return withOutputSchema(options, context);
         }
         if (!requiresMaxCompletion) {
             return withOutputSchema(withPromptCacheKey(options, context), context);
         }
 
-        Object copy = copyOpenAiOptions(options);
+        ChatOptions.Builder<?> copy = openAi.builder(options);
         if (usesDefaultSamplingOnly) {
-            try {
-                invokeSetter(copy, "setTemperature", Double.class, null);
-            } catch (Exception ignored) {
-            }
-            try {
-                invokeSetter(copy, "setTopP", Double.class, null);
-            } catch (Exception ignored) {
-            }
+            copy.temperature(null);
+            copy.topP(null);
         }
-
-        Integer maxTokens = readInteger(options, "getMaxTokens");
-        Integer maxCompletionTokens = readInteger(options, "getMaxCompletionTokens");
+        Integer maxTokens = options.getMaxTokens();
+        Object maxCompletionTokens = openAi.read(options, ProviderOptionField.MAX_COMPLETION_TOKENS);
         if (maxTokens != null && maxCompletionTokens == null) {
-            try {
-                invokeSetter(copy, "setMaxCompletionTokens", Integer.class, maxTokens);
-                invokeSetter(copy, "setMaxTokens", Integer.class, null);
-            } catch (Exception ignored) {
-            }
+            openAi.write(copy, ProviderOptionField.MAX_COMPLETION_TOKENS, maxTokens);
+            copy.maxTokens(null);
         }
-        applyOpenAiRuntimeOptions(copy, context);
-        return withOutputSchema((ChatOptions) copy, context);
-    }
-
-    public static ChatOptions normalizeModelDefaultOptions(ChatOptions options) {
-        if (!isOpenAiOptions(options)) {
-            return options;
-        }
-        String modelName = firstNonBlank(
-                readString(options, "getModel"),
-                configuredOpenAiModel());
-        boolean requiresMaxCompletion = requiresMaxCompletionTokens(modelName);
-        boolean usesDefaultSamplingOnly = usesDefaultSamplingOnly(modelName);
-        if (!requiresMaxCompletion && !usesDefaultSamplingOnly) {
-            return options;
-        }
-        Object copy = copyOpenAiOptions(options);
-        if (modelName != null && !modelName.isBlank()) {
-            try {
-                invokeSetter(copy, "setModel", String.class, modelName);
-            } catch (Exception ignored) {
-            }
-        }
-        if (usesDefaultSamplingOnly) {
-            try {
-                invokeSetter(copy, "setTemperature", Double.class, null);
-            } catch (Exception ignored) {
-            }
-            try {
-                invokeSetter(copy, "setTopP", Double.class, null);
-            } catch (Exception ignored) {
-            }
-        }
-        if (requiresMaxCompletion) {
-            Integer maxTokens = readInteger(options, "getMaxTokens");
-            Integer maxCompletionTokens = readInteger(options, "getMaxCompletionTokens");
-            if (maxTokens != null && maxCompletionTokens == null) {
-                try {
-                    invokeSetter(copy, "setMaxCompletionTokens", Integer.class, maxTokens);
-                } catch (Exception ignored) {
-                }
-            }
-            try {
-                invokeSetter(copy, "setMaxTokens", Integer.class, null);
-            } catch (Exception ignored) {
-            }
-        }
-        return (ChatOptions) copy;
+        applyOpenAiRuntimeOptions(openAi, copy, context);
+        return withOutputSchema(copy.build(), context);
     }
 
     /**
-     * R-9: sets in the default options of a chat model Contexa made for its own calls ({@link ContexaChatModelInstances})
-     * what the model it runs takes. Spring AI merges a model's defaults into every request it sends, and a request cannot
-     * take a default out, so this is set in the defaults: no sampling value for a model that takes none but the default,
-     * the completion token field of an OpenAI reasoning model, no field the provider refused for the model. A chat model
-     * Contexa did not make is the application's and keeps the options the application gave it; Contexa's requests on it
-     * carry what Contexa asks for, and a default of the application's that Contexa would leave out is reported once.
+     * The default options of a chat model instance Contexa makes for its own calls ({@link ContexaChatModelInstances})
+     * as the model it runs takes them: no sampling value for a model that takes none but the default (Spring AI 1.1's
+     * own default temperature, 0.8, included), no field the provider refused for the model, and for an
+     * OpenAI model as its configured capabilities say, the model named, the completion token field in place of
+     * max_tokens, no sampling value. Set once when the instance is made; the options of Spring AI 2 are immutable.
      */
-    public static void normalizeModelDefaultOptionsInPlace(ChatModel selectedModel) {
-        if (selectedModel == null) {
-            return;
-        }
-        ChatOptions options = mutableDefaultOptions(selectedModel);
-        if (options != null) {
-            normalizeDefaults(options);
-            return;
-        }
-        reportApplicationDefaults(selectedModel);
-    }
-
-    /**
-     * Sets in the default options what the model they name takes, and returns the fields it took out. A Claude model:
-     * no sampling value when it refuses any but the default (Spring AI's own default temperature, 0.8, included), and
-     * none the provider refused for it (design 4.5-C). An OpenAI model, as its configured capabilities say: the model
-     * named, the completion token field in place of max_tokens, no sampling value.
-     */
-    private static Set<String> normalizeDefaults(ChatOptions options) {
+    public static NormalizedDefaults normalizedDefaultOptions(ChatOptions options) {
         Set<String> takenOut = new LinkedHashSet<>();
+        if (options == null) {
+            return new NormalizedDefaults(null, takenOut);
+        }
         if (isAnthropicOptions(options)) {
-            if (anthropicUsesDefaultSamplingOnly(readString(options, "getModel")) && hasSamplingValues(options)) {
+            ChatOptions result = options;
+            if (hasSamplingValues(options)) {
                 takenOut.addAll(samplingFieldNames(options));
-                withoutSamplingValues(options);
+                result = withoutSamplingValues(options);
             }
-            takenOut.addAll(AnthropicThinkingOptions.removeRefusedInPlace(options).keySet());
-            return takenOut;
+            AnthropicThinkingOptions.Removed removed = AnthropicThinkingOptions.withoutRefused(result);
+            takenOut.addAll(removed.fields());
+            return new NormalizedDefaults(removed.options(), takenOut);
         }
-        if (!isOpenAiOptions(options)) {
-            return takenOut;
+        ProviderChatModelSupport openAi = ProviderChatModelSupports.ofOptions(options);
+        if (!isOpenAiOptions(options) || openAi == null) {
+            return new NormalizedDefaults(options, takenOut);
         }
-        String modelName = firstNonBlank(
-                readString(options, "getModel"),
-                configuredOpenAiModel());
+        String modelName = firstNonBlank(options.getModel(), configuredOpenAiModel());
         boolean requiresMaxCompletion = requiresMaxCompletionTokens(modelName);
         boolean usesDefaultSamplingOnly = usesDefaultSamplingOnly(modelName);
         if (!requiresMaxCompletion && !usesDefaultSamplingOnly) {
-            return takenOut;
+            return new NormalizedDefaults(options, takenOut);
         }
+        ChatOptions.Builder<?> builder = openAi.builder(options);
         if (modelName != null && !modelName.isBlank()) {
-            try {
-                invokeSetter(options, "setModel", String.class, modelName);
-            } catch (Exception ignored) {
-            }
+            builder.model(modelName);
         }
         if (usesDefaultSamplingOnly) {
             if (options.getTemperature() != null) {
-                takenOut.add("temperature");
+                takenOut.add(TEMPERATURE);
             }
             if (options.getTopP() != null) {
-                takenOut.add("top_p");
+                takenOut.add(TOP_P);
             }
-            try {
-                invokeSetter(options, "setTemperature", Double.class, null);
-            } catch (Exception ignored) {
-            }
-            try {
-                invokeSetter(options, "setTopP", Double.class, null);
-            } catch (Exception ignored) {
-            }
+            builder.temperature(null);
+            builder.topP(null);
         }
         if (requiresMaxCompletion) {
-            Integer maxTokens = readInteger(options, "getMaxTokens");
-            Integer maxCompletionTokens = readInteger(options, "getMaxCompletionTokens");
+            Integer maxTokens = options.getMaxTokens();
+            Object maxCompletionTokens = openAi.read(options, ProviderOptionField.MAX_COMPLETION_TOKENS);
             if (maxTokens != null && maxCompletionTokens == null) {
-                try {
-                    invokeSetter(options, "setMaxCompletionTokens", Integer.class, maxTokens);
-                } catch (Exception ignored) {
-                }
+                openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, maxTokens);
             }
             if (maxTokens != null) {
-                takenOut.add("max_tokens");
+                takenOut.add(MAX_TOKENS);
             }
-            try {
-                invokeSetter(options, "setMaxTokens", Integer.class, null);
-            } catch (Exception ignored) {
-            }
+            builder.maxTokens(null);
         }
-        return takenOut;
+        return new NormalizedDefaults(builder.build(), takenOut);
     }
 
     /**
-     * The first Contexa call on an application's chat model: when its defaults hold what Contexa leaves out of the
+     * The first Contexa call on an application's chat model. When its defaults hold what Contexa leaves out of the
      * defaults of its own instances, Contexa's requests send that too (Spring AI merges it back), and the provider may
-     * refuse them. Logged once for the model; its options stay as the application set them.
+     * refuse them: logged once for the model, whose options stay as the application set them. A model Contexa made for
+     * its own calls had its defaults set when it was made, and what a call leaves out of them is taken out of its
+     * request ({@link #applyOptions}).
      */
-    private static void reportApplicationDefaults(ChatModel model) {
-        if (REPORTED_APPLICATION_MODELS.putIfAbsent(model, Boolean.TRUE) != null) {
+    public static void checkModelDefaultOptions(ChatModel selectedModel) {
+        if (selectedModel == null || ContexaChatModelInstances.isContexas(selectedModel)) {
             return;
         }
-        ChatOptions defaults = model.getDefaultOptions();
+        if (REPORTED_APPLICATION_MODELS.putIfAbsent(selectedModel, Boolean.TRUE) != null) {
+            return;
+        }
+        ChatOptions defaults = selectedModel.getOptions();
         if (!isAnthropicOptions(defaults) && !isOpenAiOptions(defaults)) {
             return;
         }
-        ChatOptions copy = defaults.copy();
-        Set<String> kept = normalizeDefaults(copy);
+        Set<String> kept = normalizedDefaultOptions(defaults).takenOut();
         if (!kept.isEmpty()) {
             log.error("[ProviderAwareChatOptionsFactory] The chat model {} is the application's and Contexa has no"
                             + " instance of its own of it, so its default options stay as the application set them:"
                             + " Contexa's requests to model {} send its default {} as well, which that model does not"
                             + " take or its provider refused. A bean of the provider's own chat model class gets an"
                             + " instance of Contexa's own.",
-                    model.getClass().getName(), readString(copy, "getModel"), kept);
+                    selectedModel.getClass().getName(), defaults.getModel(), kept);
         }
     }
 
     private static List<String> samplingFieldNames(ChatOptions options) {
         List<String> fields = new ArrayList<>();
         if (options.getTemperature() != null) {
-            fields.add("temperature");
+            fields.add(TEMPERATURE);
         }
         if (options.getTopP() != null) {
-            fields.add("top_p");
+            fields.add(TOP_P);
         }
         if (options.getTopK() != null) {
-            fields.add("top_k");
+            fields.add(TOP_K);
         }
         return fields;
-    }
-
-    /**
-     * The default options of a chat model Contexa made for its own calls, which Contexa sets in place (Spring AI keeps
-     * them in a field it hands out only as copies); null for any other chat model, whose options are the application's.
-     */
-    static ChatOptions mutableDefaultOptions(ChatModel selectedModel) {
-        if (selectedModel == null || !ContexaChatModelInstances.isContexas(selectedModel)) {
-            return null;
-        }
-        Field defaultOptionsField = findField(selectedModel.getClass(), "defaultOptions");
-        if (defaultOptionsField != null) {
-            try {
-                defaultOptionsField.setAccessible(true);
-                Object value = defaultOptionsField.get(selectedModel);
-                if (value instanceof ChatOptions chatOptions) {
-                    return chatOptions;
-                }
-            } catch (ReflectiveOperationException | RuntimeException ignored) {
-            }
-        }
-        return selectedModel.getDefaultOptions();
     }
 
     public static Prompt normalizePromptOptions(Prompt prompt, ExecutionContext context, ChatModel selectedModel) {
@@ -458,16 +420,16 @@ public final class ProviderAwareChatOptionsFactory {
         return options;
     }
 
-    /** W4-6: the reasoning effort the options carry to the provider, recorded on the call. */
+    /** The reasoning effort the options carry to the provider, recorded on the call. */
     private static void recordProviderReasoningEffort(ExecutionContext context, ChatOptions options) {
-        String reasoningEffort = readString(options, "getReasoningEffort");
+        String reasoningEffort = text(read(options, ProviderOptionField.REASONING_EFFORT));
         if (context != null && reasoningEffort != null) {
             context.addMetadata(ExecutionContext.PROVIDER_REASONING_EFFORT, reasoningEffort);
         }
     }
 
     /**
-     * W4-6: the determinism settings the call asked for (a security decision's platform values) that the options do not
+     * The determinism settings the call asked for (a security decision's platform values) that the options do not
      * carry because the provider or the model does not take them, recorded on the call.
      */
     private static void recordDeterminismNotApplied(ExecutionContext context, ChatOptions options) {
@@ -476,9 +438,9 @@ public final class ProviderAwareChatOptionsFactory {
         }
         List<String> notApplied = new ArrayList<>();
         if (context.getTemperature() != null && (options == null || options.getTemperature() == null)) {
-            notApplied.add("temperature");
+            notApplied.add(TEMPERATURE);
         }
-        if (context.getSeed() != null && readInteger(options, "getSeed") == null) {
+        if (context.getSeed() != null && !(read(options, ProviderOptionField.SEED) instanceof Integer)) {
             notApplied.add("seed");
         }
         if (!notApplied.isEmpty()) {
@@ -501,7 +463,7 @@ public final class ProviderAwareChatOptionsFactory {
             return withOutputSchema(buildOllamaOptions(context, selectedModel, tieredLLMProperties), context);
         }
         if (isOpenAiModel(selectedModel, context) && needsOpenAiOptions(context)) {
-            return withOutputSchema(buildOpenAiPromptCacheOptions(context, selectedModel), context);
+            return withOutputSchema(buildOpenAiPromptCacheOptions(context, selectedModel, modelName), context);
         }
         return withOutputSchema(buildGenericChatOptions(context), context);
     }
@@ -524,7 +486,7 @@ public final class ProviderAwareChatOptionsFactory {
 
     /**
      * An OpenAI model outside the completion token rule takes the provider options only for what the generic options
-     * cannot carry: the prompt cache key (W3-8) or the output schema (W4-2).
+     * cannot carry: the prompt cache key or the output schema.
      */
     private static boolean needsOpenAiOptions(ExecutionContext context) {
         return metadataText(context, PROMPT_CACHE_KEY) != null
@@ -532,29 +494,22 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * Puts the context's output schema on a copy of options that support structured output and records that it went
-     * out (W4-2); options that cannot carry a schema stay as they are, and the system text then states the schema.
+     * Puts the context's output schema on options that support structured output and records that it went out;
+     * options that cannot carry a schema stay as they are, and the system text then states the schema.
      */
     private static ChatOptions withOutputSchema(ChatOptions options, ExecutionContext context) {
         String schema = context != null ? metadataText(context, ExecutionContext.OUTPUT_SCHEMA) : null;
-        if (schema == null || !(options instanceof StructuredOutputChatOptions)) {
+        if (schema == null || !(options instanceof StructuredOutputChatOptions structured)) {
             return options;
         }
-        ChatOptions copy = options.copy();
-        ((StructuredOutputChatOptions) copy).setOutputSchema(isAnthropicOptions(copy) ? anthropicSchema(schema) : schema);
-        context.addMetadata(ExecutionContext.OUTPUT_SCHEMA_APPLIED, true);
-        return copy;
-    }
-
-    /** Whether a Claude model refuses any sampling value but the default (temperature, top-p, top-k). */
-    public static boolean anthropicUsesDefaultSamplingOnly(String modelName) {
-        if (ANTHROPIC_SAMPLING_NEVER_SENT.get()) {
-            return true;
+        StructuredOutputChatOptions.Builder<?> builder = structured.mutate();
+        builder.outputSchema(isAnthropicOptions(options) ? anthropicSchema(schema) : schema);
+        ProviderChatModelSupport support = ProviderChatModelSupports.ofOptions(options);
+        if (support != null) {
+            support.write(builder, ProviderOptionField.STRICT_OUTPUT_SCHEMA, schema);
         }
-        return matchesConfiguredModelPattern(
-                modelName,
-                ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS_PROPERTY,
-                ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS_ENV);
+        context.addMetadata(ExecutionContext.OUTPUT_SCHEMA_APPLIED, true);
+        return builder.build();
     }
 
     static boolean requiresMaxCompletionTokens(String modelName) {
@@ -572,24 +527,27 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     /**
-     * Anthropic options on a copy of the model's own defaults: Spring AI turns any other options into new Anthropic
-     * options whose prompt cache is off, and those override the cache the defaults configure. A Claude model that
-     * refuses any sampling value but the default gets none. The layer's thinking settings are applied as far as the
-     * model takes them and Spring AI 1.1 can send them, and the output limit adds the thinking budget or allowance.
+     * Anthropic options on the model's own defaults, as Contexa has them for the call ({@link
+     * AnthropicThinkingOptions#effectiveDefaults}): Spring AI turns any other options into new Anthropic options whose
+     * prompt cache is off, and those override the cache the defaults configure. No Claude model gets a sampling value:
+     * Spring AI 2.1's Anthropic chat model (Anthropic Java SDK 3.8, API version 2026-10-21) sends no temperature, top-p
+     * or top-k and discards those in the options (Spring AI 2.1 upgrade notes, "Sampling values in model defaults and
+     * request options are discarded"), so a call records the determinism temperature it asked for as not applied. The
+     * layer's thinking settings are applied as far as the model takes them and Contexa sends them, and the output limit
+     * adds the thinking budget or allowance.
      */
     private static ChatOptions buildAnthropicOptions(ExecutionContext context, ChatModel selectedModel, String modelName) {
         ChatOptions requested = buildGenericChatOptions(context);
-        ChatOptions defaults = selectedModel != null ? selectedModel.getDefaultOptions() : null;
+        ChatOptions defaults = selectedModel != null ? AnthropicThinkingOptions.effectiveDefaults(selectedModel) : null;
         ChatOptions options;
         if (isAnthropicOptions(defaults)) {
-            options = defaults.copy();
-            ModelOptionsUtils.mergeBeans(requested, options, ChatOptions.class, true);
-        }
-        else {
+            ChatOptions.Builder<?> merged = defaults.mutate();
+            merged.combineWith(requested.mutate());
+            options = merged.build();
+        } else {
             options = requested;
         }
-        ChatOptions sampled = anthropicUsesDefaultSamplingOnly(modelName) && hasSamplingValues(options)
-                ? withoutSamplingValues(options == requested ? options.copy() : options) : options;
+        ChatOptions sampled = hasSamplingValues(options) ? withoutSamplingValues(options) : options;
         try {
             return AnthropicThinkingOptions.apply(sampled, context, selectedModel, modelName);
         } catch (RuntimeException ex) {
@@ -609,7 +567,7 @@ public final class ProviderAwareChatOptionsFactory {
             JsonNode tree = SCHEMA_MAPPER.readTree(schema);
             withoutAnthropicRefusedKeywords(tree);
             return SCHEMA_MAPPER.writeValueAsString(tree);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return schema;
         }
     }
@@ -621,10 +579,10 @@ public final class ProviderAwareChatOptionsFactory {
             if (minItems != null && minItems.isInt() && minItems.intValue() > 1) {
                 object.remove("minItems");
             }
-            object.forEach(ProviderAwareChatOptionsFactory::withoutAnthropicRefusedKeywords);
+            object.values().forEach(ProviderAwareChatOptionsFactory::withoutAnthropicRefusedKeywords);
         }
         else if (node instanceof ArrayNode array) {
-            array.forEach(ProviderAwareChatOptionsFactory::withoutAnthropicRefusedKeywords);
+            array.values().forEach(ProviderAwareChatOptionsFactory::withoutAnthropicRefusedKeywords);
         }
     }
 
@@ -633,10 +591,11 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     private static ChatOptions withoutSamplingValues(ChatOptions options) {
-        invokeSetter(options, "setTemperature", Double.class, null);
-        invokeSetter(options, "setTopP", Double.class, null);
-        invokeSetter(options, "setTopK", Integer.class, null);
-        return options;
+        ChatOptions.Builder<?> builder = options.mutate();
+        builder.temperature(null);
+        builder.topP(null);
+        builder.topK(null);
+        return builder.build();
     }
 
     private static boolean isAnthropicModel(ChatModel selectedModel, ExecutionContext context) {
@@ -644,7 +603,7 @@ public final class ProviderAwareChatOptionsFactory {
                 && selectedModel.getClass().getName().toLowerCase(Locale.ROOT).contains(".anthropic.")) {
             return true;
         }
-        if (selectedModel != null && isAnthropicOptions(selectedModel.getDefaultOptions())) {
+        if (selectedModel != null && isAnthropicOptions(selectedModel.getOptions())) {
             return true;
         }
         Object provider = context != null ? context.getMetadata().get("selectedModelProvider") : null;
@@ -656,7 +615,7 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     private static ChatOptions buildGenericChatOptions(ExecutionContext context) {
-        ChatOptions.Builder optionsBuilder = ChatOptions.builder();
+        ChatOptions.Builder<?> optionsBuilder = ChatOptions.builder();
         if (context.getPreferredModel() != null && !context.getPreferredModel().isBlank()) {
             optionsBuilder.model(context.getPreferredModel());
         }
@@ -674,147 +633,131 @@ public final class ProviderAwareChatOptionsFactory {
 
     /**
      * OpenAI options for a model outside the completion token rule: what the generic options carry plus the prompt
-     * cache key (W3-8); the output schema is added after (W4-2). The reasoning model options are left out, since older
-     * models refuse them.
+     * cache key; the output schema is added after. The reasoning model options are left out, since older
+     * models refuse them. Spring AI 2's OpenAI options name a model of their own (gpt-5-mini) when built without one,
+     * and a request that names a model replaces the model's own, so options not made from the model's own name the
+     * model the call runs.
      */
-    private static ChatOptions buildOpenAiPromptCacheOptions(ExecutionContext context, ChatModel selectedModel) {
-        Object builder = openAiBuilderFromDefaultOptions(selectedModel);
+    private static ChatOptions buildOpenAiPromptCacheOptions(ExecutionContext context, ChatModel selectedModel,
+                                                            String modelName) {
+        ProviderChatModelSupport openAi = requiredOpenAiSupport();
+        ChatOptions defaults = openAiDefaults(selectedModel);
+        ChatOptions.Builder<?> builder = openAi.builder(defaults);
         if (context.getPreferredModel() != null && !context.getPreferredModel().isBlank()) {
-            invokeBuilder(builder, "model", String.class, context.getPreferredModel());
+            builder.model(context.getPreferredModel());
+        } else if (defaults == null && modelName != null && !modelName.isBlank()) {
+            builder.model(modelName);
         }
         if (context.getTemperature() != null) {
-            invokeBuilder(builder, "temperature", Double.class, context.getTemperature());
+            builder.temperature(context.getTemperature());
         }
         if (context.getTopP() != null) {
-            invokeBuilder(builder, "topP", Double.class, context.getTopP());
+            builder.topP(context.getTopP());
         }
         if (context.getMaxTokens() != null) {
-            invokeBuilder(builder, "maxTokens", Integer.class, context.getMaxTokens());
+            builder.maxTokens(context.getMaxTokens());
         }
-        ChatOptions options = (ChatOptions) invokeNoArg(builder, "build");
-        applyPromptCacheKey(options, context);
-        return options;
+        applyPromptCacheKey(openAi, builder, context);
+        return builder.build();
     }
 
     private static ChatOptions withPromptCacheKey(ChatOptions options, ExecutionContext context) {
-        if (metadataText(context, PROMPT_CACHE_KEY) == null) {
+        ProviderChatModelSupport openAi = ProviderChatModelSupports.ofOptions(options);
+        if (metadataText(context, PROMPT_CACHE_KEY) == null || openAi == null || !isOpenAiOptions(options)) {
             return options;
         }
-        Object copy = copyOpenAiOptions(options);
-        applyPromptCacheKey(copy, context);
-        return (ChatOptions) copy;
+        ChatOptions.Builder<?> builder = openAi.builder(options);
+        applyPromptCacheKey(openAi, builder, context);
+        return builder.build();
     }
 
-    /** Sends the request's provider prompt cache key (W3-8) and records that it was sent. */
-    private static void applyPromptCacheKey(Object options, ExecutionContext context) {
+    /** Sends the request's provider prompt cache key and records that it was sent. */
+    private static void applyPromptCacheKey(ProviderChatModelSupport openAi, ChatOptions.Builder<?> builder,
+                                            ExecutionContext context) {
         String promptCacheKey = metadataText(context, PROMPT_CACHE_KEY);
-        if (promptCacheKey == null || !isOpenAiOptions(options)) {
+        if (promptCacheKey == null) {
             return;
         }
-        invokeSetter(options, "setPromptCacheKey", String.class, promptCacheKey);
-        context.addMetadata(PROMPT_CACHE_KEY_APPLIED, true);
+        if (openAi.write(builder, ProviderOptionField.PROMPT_CACHE_KEY, promptCacheKey)) {
+            context.addMetadata(PROMPT_CACHE_KEY_APPLIED, true);
+        }
     }
 
     private static ChatOptions buildOpenAiCompletionTokenOptions(
             ExecutionContext context,
             ChatModel selectedModel,
             String modelName) {
-        Object builder = openAiBuilderFromDefaultOptions(selectedModel);
+        ProviderChatModelSupport openAi = requiredOpenAiSupport();
+        ChatOptions defaults = openAiDefaults(selectedModel);
+        ChatOptions.Builder<?> builder = openAi.builder(defaults);
         if (modelName != null && !modelName.isBlank()) {
-            invokeBuilder(builder, "model", String.class, modelName);
+            builder.model(modelName);
         }
         boolean usesDefaultSamplingOnly = usesDefaultSamplingOnly(modelName);
         if (usesDefaultSamplingOnly) {
-            invokeBuilder(builder, "temperature", Double.class, null);
-            invokeBuilder(builder, "topP", Double.class, null);
+            builder.temperature(null);
+            builder.topP(null);
         }
         if (!usesDefaultSamplingOnly && context.getTemperature() != null) {
-            invokeBuilder(builder, "temperature", Double.class, context.getTemperature());
+            builder.temperature(context.getTemperature());
         }
         if (!usesDefaultSamplingOnly && context.getTopP() != null) {
-            invokeBuilder(builder, "topP", Double.class, context.getTopP());
+            builder.topP(context.getTopP());
         }
         if (context.getSeed() != null) {
-            // W4-6: the OpenAI reasoning models take a seed though only the default sampling (checked on gpt-6-luna).
-            invokeBuilder(builder, "seed", Integer.class, context.getSeed());
+            // The OpenAI reasoning models take a seed though only the default sampling (checked on gpt-6-luna).
+            openAi.write(builder, ProviderOptionField.SEED, context.getSeed());
         }
         if (context.getMaxTokens() != null) {
-            invokeBuilder(builder, "maxCompletionTokens", Integer.class, context.getMaxTokens());
-            invokeBuilder(builder, "maxTokens", Integer.class, null);
+            openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, context.getMaxTokens());
+            builder.maxTokens(null);
         } else {
-            Integer defaultMaxTokens = selectedModel != null
-                    ? readInteger(selectedModel.getDefaultOptions(), "getMaxTokens")
-                    : null;
-            Integer defaultMaxCompletionTokens = selectedModel != null
-                    ? readInteger(selectedModel.getDefaultOptions(), "getMaxCompletionTokens")
-                    : null;
+            Integer defaultMaxTokens = defaults != null ? defaults.getMaxTokens() : null;
+            Object defaultMaxCompletionTokens = defaults != null
+                    ? openAi.read(defaults, ProviderOptionField.MAX_COMPLETION_TOKENS) : null;
             if (defaultMaxTokens != null && defaultMaxCompletionTokens == null) {
-                invokeBuilder(builder, "maxCompletionTokens", Integer.class, defaultMaxTokens);
+                openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, defaultMaxTokens);
             }
-            invokeBuilder(builder, "maxTokens", Integer.class, null);
+            builder.maxTokens(null);
         }
-        ChatOptions options = (ChatOptions) invokeNoArg(builder, "build");
-        applyOpenAiRuntimeOptions(options, context);
-        return options;
+        applyOpenAiRuntimeOptions(openAi, builder, context);
+        return builder.build();
     }
 
-    private static void applyOpenAiRuntimeOptions(Object options, ExecutionContext context) {
-        if (!isOpenAiOptions(options) || context == null) {
+    private static void applyOpenAiRuntimeOptions(ProviderChatModelSupport openAi, ChatOptions.Builder<?> builder,
+                                                  ExecutionContext context) {
+        if (context == null) {
             return;
         }
         String reasoningEffort = firstNonBlank(
                 metadataText(context, "openAiReasoningEffort"),
                 metadataText(context, "runtimeOpenAiReasoningEffort"));
         if (reasoningEffort != null) {
-            invokeSetter(options, "setReasoningEffort", String.class, reasoningEffort);
+            openAi.write(builder, ProviderOptionField.REASONING_EFFORT, reasoningEffort);
             context.addMetadata("openAiReasoningEffort", reasoningEffort);
         }
         String verbosity = firstNonBlank(
                 metadataText(context, "openAiVerbosity"),
                 metadataText(context, "runtimeOpenAiVerbosity"));
         if (verbosity != null) {
-            invokeSetter(options, "setVerbosity", String.class, verbosity);
+            openAi.write(builder, ProviderOptionField.VERBOSITY, verbosity);
             context.addMetadata("openAiVerbosity", verbosity);
         }
-        applyPromptCacheKey(options, context);
-    }
-    private static Object openAiBuilderFromDefaultOptions(ChatModel selectedModel) {
-        ChatOptions defaultOptions = selectedModel != null ? selectedModel.getDefaultOptions() : null;
-        if (isOpenAiOptions(defaultOptions)) {
-            Class<?> optionsClass = loadOpenAiOptionsClass();
-            try {
-                Method fromOptions = optionsClass.getMethod("fromOptions", optionsClass);
-                Object copied = fromOptions.invoke(null, defaultOptions);
-                return optionsClass.getMethod("builder").invoke(null).getClass()
-                        .getConstructor(optionsClass)
-                        .newInstance(copied);
-            } catch (ReflectiveOperationException ignored) {
-                Object copy = copyOpenAiOptions(defaultOptions);
-                try {
-                    return optionsClass.getMethod("builder").invoke(null).getClass()
-                            .getConstructor(optionsClass)
-                            .newInstance(copy);
-                } catch (ReflectiveOperationException nested) {
-                    throw new IllegalStateException("OpenAI chat options builder cannot copy default options", nested);
-                }
-            }
-        }
-        try {
-            return loadOpenAiOptionsClass().getMethod("builder").invoke(null);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("OpenAI chat options builder is unavailable", e);
-        }
+        applyPromptCacheKey(openAi, builder, context);
     }
 
-    private static Object copyOpenAiOptions(Object options) {
-        if (options == null) {
-            return null;
+    /** The default options of an OpenAI model to start a call's options from; none for any other model. */
+    private static ChatOptions openAiDefaults(ChatModel selectedModel) {
+        ChatOptions defaults = selectedModel != null ? selectedModel.getOptions() : null;
+        return isOpenAiOptions(defaults) ? defaults : null;
+    }
+
+    private static ProviderChatModelSupport requiredOpenAiSupport() {
+        ProviderChatModelSupport openAi = ProviderChatModelSupports.ofProvider("openai");
+        if (openAi == null) {
+            throw new IllegalStateException("OpenAI chat options are not on the runtime classpath");
         }
-        try {
-            return options.getClass().getMethod("copy").invoke(options);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("OpenAI chat options cannot be copied", e);
-        }
+        return openAi;
     }
 
     private static boolean isOpenAiModel(ChatModel selectedModel, ExecutionContext context) {
@@ -838,7 +781,7 @@ public final class ProviderAwareChatOptionsFactory {
         if (selectedModel == null) {
             return false;
         }
-        ChatOptions defaults = selectedModel.getDefaultOptions();
+        ChatOptions defaults = selectedModel.getOptions();
         String model = selectedModel.getClass().getName().toLowerCase(Locale.ROOT);
         String options = defaults != null ? defaults.getClass().getName().toLowerCase(Locale.ROOT) : "";
         return OTHER_PROVIDER_PACKAGES.stream().anyMatch(name -> model.contains(name) || options.contains(name));
@@ -851,7 +794,7 @@ public final class ProviderAwareChatOptionsFactory {
     private static String resolveModelName(ExecutionContext context, ChatModel selectedModel, ChatOptions explicitOptions) {
         String explicitRequest = null;
         String selectedModelHint = null;
-        ChatOptions defaultOptions = selectedModel != null ? selectedModel.getDefaultOptions() : null;
+        ChatOptions defaultOptions = selectedModel != null ? selectedModel.getOptions() : null;
         if (context != null) {
             explicitRequest = firstNonBlank(
                     context.getPreferredModel(),
@@ -864,22 +807,29 @@ public final class ProviderAwareChatOptionsFactory {
         }
         if (isOpenAiModel(selectedModel, context) || isOpenAiOptions(explicitOptions) || isOpenAiOptions(defaultOptions)) {
             return firstNonBlank(
-                    readString(explicitOptions, "getModel"),
-                    readString(defaultOptions, "getModel"),
+                    modelOf(explicitOptions),
+                    modelOf(defaultOptions),
                     configuredOpenAiModel(),
                     explicitRequest,
                     selectedModelHint);
         }
         return firstNonBlank(
                 explicitRequest,
-                readString(explicitOptions, "getModel"),
-                readString(defaultOptions, "getModel"),
+                modelOf(explicitOptions),
+                modelOf(defaultOptions),
                 configuredOpenAiModel(),
                 selectedModelHint);
     }
 
+    private static String modelOf(ChatOptions options) {
+        return options != null ? options.getModel() : null;
+    }
+
+    /** Spring AI 2's key first, then its deprecated alias with ".options", as a system property, then as a variable. */
     private static String configuredOpenAiModel() {
         return firstNonBlank(
+                System.getProperty("spring.ai.openai.chat.model"),
+                System.getenv("SPRING_AI_OPENAI_CHAT_MODEL"),
                 System.getProperty("spring.ai.openai.chat.options.model"),
                 System.getenv("SPRING_AI_OPENAI_CHAT_OPTIONS_MODEL"),
                 CONFIGURED_OPENAI_MODEL.get());
@@ -924,8 +874,6 @@ public final class ProviderAwareChatOptionsFactory {
             case OPENAI_MAX_COMPLETION_TOKEN_PATTERNS_PROPERTY -> CONFIGURED_OPENAI_MAX_COMPLETION_TOKEN_PATTERNS.get();
             case OPENAI_DEFAULT_SAMPLING_ONLY_PATTERNS_PROPERTY -> CONFIGURED_OPENAI_DEFAULT_SAMPLING_ONLY_PATTERNS.get();
             case OLLAMA_DISABLE_THINKING_PATTERNS_PROPERTY -> CONFIGURED_OLLAMA_DISABLE_THINKING_PATTERNS.get();
-            case ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS_PROPERTY -> firstNonBlank(
-                    CONFIGURED_ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS.get(), ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS);
             default -> null;
         };
     }
@@ -955,45 +903,7 @@ public final class ProviderAwareChatOptionsFactory {
         return null;
     }
 
-    private static Class<?> loadOpenAiOptionsClass() {
-        try {
-            return Class.forName(OPENAI_CHAT_OPTIONS_CLASS);
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException("OpenAI chat options are not on the runtime classpath", e);
-        }
-    }
-
-    private static Object invokeNoArg(Object target, String methodName) {
-        try {
-            return target.getClass().getMethod(methodName).invoke(target);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot invoke " + methodName + " on " + target.getClass().getName(), e);
-        }
-    }
-
-    private static void invokeBuilder(Object builder, String methodName, Class<?> parameterType, Object value) {
-        try {
-            builder.getClass().getMethod(methodName, parameterType).invoke(builder, value);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot set OpenAI option " + methodName, e);
-        }
-    }
-
-    private static void invokeSetter(Object target, String methodName, Class<?> parameterType, Object value) {
-        try {
-            target.getClass().getMethod(methodName, parameterType).invoke(target, value);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot set chat option " + methodName + " on " + target.getClass().getName(), e);
-        }
-    }
-
-    private static Integer readInteger(Object target, String methodName) {
-        Object value = invokeGetter(target, methodName);
-        return value instanceof Integer integer ? integer : null;
-    }
-
-    private static String readString(Object target, String methodName) {
-        Object value = invokeGetter(target, methodName);
+    private static String text(Object value) {
         if (value == null) {
             return null;
         }
@@ -1001,27 +911,10 @@ public final class ProviderAwareChatOptionsFactory {
         return text.isEmpty() ? null : text;
     }
 
-    private static Object invokeGetter(Object target, String methodName) {
-        if (target == null) {
-            return null;
-        }
-        try {
-            return target.getClass().getMethod(methodName).invoke(target);
-        } catch (ReflectiveOperationException ignored) {
-            return null;
-        }
-    }
-
-    private static Field findField(Class<?> type, String name) {
-        Class<?> current = type;
-        while (current != null && current != Object.class) {
-            try {
-                return current.getDeclaredField(name);
-            } catch (NoSuchFieldException ex) {
-                current = current.getSuperclass();
-            }
-        }
-        return null;
+    /** A provider field of the options through their provider's support; null for options no support reads. */
+    private static Object read(ChatOptions options, ProviderOptionField field) {
+        ProviderChatModelSupport support = ProviderChatModelSupports.ofOptions(options);
+        return support != null ? support.read(options, field) : null;
     }
 
     private static boolean isOllamaModel(ChatModel selectedModel, ExecutionContext context) {
@@ -1033,57 +926,53 @@ public final class ProviderAwareChatOptionsFactory {
     }
 
     private static ChatOptions buildOllamaOptions(ExecutionContext context, ChatModel selectedModel, TieredLLMProperties tieredLLMProperties) {
+        ChatOptions defaultOptions = selectedModel.getOptions();
         try {
-            String modelName = determineOllamaModelName(context, selectedModel, tieredLLMProperties);
-            ChatOptions defaultOptions = selectedModel.getDefaultOptions();
-            Class<?> optionsClass = Class.forName("org.springframework.ai.ollama.api.OllamaChatOptions");
-            Object optionsBuilder = optionsClass.getMethod("builder").invoke(null);
-            Object options = optionsBuilder.getClass().getMethod("build").invoke(optionsBuilder);
-
-            if (defaultOptions != null && optionsClass.isInstance(defaultOptions)) {
-                options = optionsClass.getMethod("fromOptions", optionsClass).invoke(null, defaultOptions);
+            ProviderChatModelSupport ollama = ProviderChatModelSupports.ofProvider("ollama");
+            if (ollama == null) {
+                throw new IllegalStateException("Ollama chat options are not on the runtime classpath");
             }
-
+            String modelName = determineOllamaModelName(context, selectedModel, tieredLLMProperties);
+            ChatOptions.Builder<?> builder = ollama.builder(ollama.supportsOptions(defaultOptions) ? defaultOptions : null);
             if (modelName != null && !modelName.isBlank()) {
-                optionsClass.getMethod("setModel", String.class).invoke(options, modelName);
+                builder.model(modelName);
             }
             if (context.getTemperature() != null) {
-                optionsClass.getMethod("setTemperature", Double.class).invoke(options, context.getTemperature());
+                builder.temperature(context.getTemperature());
             }
             if (context.getTopP() != null) {
-                optionsClass.getMethod("setTopP", Double.class).invoke(options, context.getTopP());
+                builder.topP(context.getTopP());
             }
             if (context.getSeed() != null) {
-                optionsClass.getMethod("setSeed", Integer.class).invoke(options, context.getSeed());
+                ollama.write(builder, ProviderOptionField.SEED, context.getSeed());
             }
             if (context.getMaxTokens() != null) {
-                optionsClass.getMethod("setNumPredict", Integer.class).invoke(options, context.getMaxTokens());
+                ollama.write(builder, ProviderOptionField.NUM_PREDICT, context.getMaxTokens());
             }
             if (shouldDisableOllamaThinking(context, modelName)) {
-                disableOllamaThinking(optionsClass, options);
+                ollama.write(builder, ProviderOptionField.THINKING_OFF, Boolean.TRUE);
             }
-            applyOllamaContextLength(context, defaultOptions, optionsClass, options);
-
-            return (ChatOptions) options;
-        } catch (Exception e) {
-            log.error("Failed to build Ollama options via reflection", e);
-            return selectedModel.getDefaultOptions();
+            applyOllamaContextLength(context, defaultOptions, ollama, builder);
+            return builder.build();
+        } catch (RuntimeException e) {
+            log.error("Failed to build Ollama options", e);
+            return defaultOptions;
         }
     }
 
     /**
-     * K13: an Ollama server reads a prompt within its context length (num_ctx), 4,096 tokens unless a call asks for more,
+     * An Ollama server reads a prompt within its context length (num_ctx), 4,096 tokens unless a call asks for more,
      * and cuts the front of a longer prompt in silence, the system text first. A call therefore asks for one context,
      * the num_ctx of the Ollama options or else the configured context (16,384 tokens by default), so one model runner
      * serves every call (Ollama reloads the model for another length), and doubles it only for a prompt and answer that
      * do not fit, up to the largest configured context. Ollama's own refusal of a cut (truncate false) is not sent:
-     * Spring AI 1.1 puts it among the model options, which Ollama ignores as an unknown option; a cut is found from the
+     * Spring AI puts it among the model options, which Ollama ignores as an unknown option; a cut is found from the
      * input tokens the server reports (UnifiedLLMOrchestrator).
      */
-    static void applyOllamaContextLength(ExecutionContext context, ChatOptions defaultOptions, Class<?> optionsClass,
-                                         Object options) throws ReflectiveOperationException {
-        Integer configured = defaultOptions != null && optionsClass.isInstance(defaultOptions)
-                ? (Integer) optionsClass.getMethod("getNumCtx").invoke(defaultOptions) : null;
+    static void applyOllamaContextLength(ExecutionContext context, ChatOptions defaultOptions,
+                                         ProviderChatModelSupport ollama, ChatOptions.Builder<?> builder) {
+        Object configuredValue = ollama.read(defaultOptions, ProviderOptionField.NUM_CTX);
+        Integer configured = configuredValue instanceof Integer number ? number : null;
         int estimated = estimatedPromptTokens(context.getPrompt());
         int answer = context.getMaxTokens() != null && context.getMaxTokens() > 0
                 ? context.getMaxTokens() : OLLAMA_DEFAULT_ANSWER_ROOM;
@@ -1100,13 +989,13 @@ public final class ProviderAwareChatOptionsFactory {
                     + " does not fit the largest context {} an Ollama call asks for; the server will cut it",
                     estimated, answer, length);
         }
-        optionsClass.getMethod("setNumCtx", Integer.class).invoke(options, length);
+        ollama.write(builder, ProviderOptionField.NUM_CTX, length);
         context.addMetadata(ExecutionContext.PROVIDER_CONTEXT_LENGTH, length);
         context.addMetadata(ExecutionContext.ESTIMATED_PROMPT_TOKENS, estimated);
     }
 
     /**
-     * K13: the input tokens of a prompt, estimated from above without the model's tokenizer: one token per three UTF-8
+     * The input tokens of a prompt, estimated from above without the model's tokenizer: one token per three UTF-8
      * bytes (English text runs near four bytes a token; a Korean syllable takes three bytes and about one token).
      */
     static int estimatedPromptTokens(Prompt prompt) {
@@ -1121,24 +1010,6 @@ public final class ProviderAwareChatOptionsFactory {
             }
         }
         return (int) Math.min(Integer.MAX_VALUE, (bytes + 2) / 3);
-    }
-
-    /**
-     * Turns the thinking of an Ollama model off with {@code ThinkOption.ThinkBoolean.DISABLED}. Spring AI's
-     * {@code ThinkBoolean} is a record whose {@code ENABLED} and {@code DISABLED} are static constants, not an enum, so the
-     * constant is read as a field. A thinking that cannot be turned off (a Spring AI without {@code ThinkOption}, for one)
-     * is logged and the call goes on with the rest of its runtime options: the model, the sampling and the answer limit
-     * must not be dropped with it.
-     */
-    private static void disableOllamaThinking(Class<?> optionsClass, Object options) {
-        try {
-            Class<?> thinkBoolean = Class.forName("org.springframework.ai.ollama.api.ThinkOption$ThinkBoolean");
-            Object disabled = thinkBoolean.getField("DISABLED").get(null);
-            Class<?> thinkOption = Class.forName("org.springframework.ai.ollama.api.ThinkOption");
-            optionsClass.getMethod("setThinkOption", thinkOption).invoke(options, disabled);
-        } catch (ReflectiveOperationException e) {
-            log.warn("Could not turn off the thinking of the Ollama model; the call goes on with it: {}", e.toString());
-        }
     }
 
     private static String determineOllamaModelName(ExecutionContext context, ChatModel selectedModel, TieredLLMProperties tieredLLMProperties) {

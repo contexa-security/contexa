@@ -8,6 +8,7 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptSec
 import io.contexa.contexacore.std.components.prompt.PromptGenerationResult;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelectionSource;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -33,6 +34,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Capture and consume lifecycle")
     void captureAndConsumeLifecycle() {
         SecurityEvent event = buildEvent("req-001", "evt-001");
         PromptGenerationResult promptResult = mockPromptResult();
@@ -48,8 +50,9 @@ class SealedEvidencePromptTraceStoreTest {
         assertThat(snapshot.metadata()).containsEntry("promptVersion", "v1");
     }
 
-    /** W6-6 (P6-CHANGE-4): a Layer2 that drew its own prompt replaces the Layer1 snapshot once it completed. */
+    /** A Layer2 that drew its own prompt replaces the Layer1 snapshot once it completed. */
     @Test
+    @DisplayName("The second analysis prompt is handed out once layer 2 completed")
     void theSecondAnalysisPromptIsHandedOutOnceLayer2Completed() {
         SecurityEvent event = buildEvent("req-l2", "evt-l2");
         store.capture(decisionContext(event), mockPromptResult());
@@ -61,8 +64,9 @@ class SealedEvidencePromptTraceStoreTest {
         assertThat(store.consume("req-l2").userPrompt()).endsWith("NewlyKnown: 1 found");
     }
 
-    /** W6-6: a Layer2 that asked no model leaves the Layer1 snapshot in place. */
+    /** A Layer2 that asked no model leaves the Layer1 snapshot in place. */
     @Test
+    @DisplayName("A second analysis without a prompt keeps the first")
     void aSecondAnalysisWithoutAPromptKeepsTheFirst() {
         SecurityEvent event = buildEvent("req-l2-skip", "evt-l2-skip");
         store.capture(decisionContext(event), mockPromptResult());
@@ -73,11 +77,13 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Consume return null for unknown request ID")
     void consumeReturnNullForUnknownRequestId() {
         assertThat(store.consume("nonexistent")).isNull();
     }
 
     @Test
+    @DisplayName("Consume removes snapshot from store")
     void consumeRemovesSnapshotFromStore() {
         SecurityEvent event = buildEvent("req-002", "evt-002");
         store.capture(decisionContext(event), mockPromptResult());
@@ -91,6 +97,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("A snapshot is not handed out before layer 1 completed")
     void aSnapshotIsNotHandedOutBeforeLayer1Completed() {
         SecurityEvent event = buildEvent("req-003", "evt-003");
         store.capture(decisionContext(event), mockPromptResult());
@@ -102,6 +109,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("No completed snapshot is handed out under another key")
     void noCompletedSnapshotIsHandedOutUnderAnotherKey() {
         SecurityEvent event = buildEvent("req-010", "evt-010");
         event.getMetadata().put(SecurityPlaneAgent.EVENT_PROCESSING_IDENTITY, "trace-010");
@@ -113,6 +121,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("A fault marked event is left as it came")
     void aFaultMarkedEventIsLeftAsItCame() {
         SecurityEvent event = buildEvent("req-011", "evt-011");
         event.getMetadata().put("pqaPromptFaultApplied", true);
@@ -124,6 +133,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("The snapshot metadata is the prompt metadata as it came")
     void theSnapshotMetadataIsThePromptMetadataAsItCame() {
         SecurityEvent event = buildEvent("req-012", "evt-012");
         PromptGenerationResult promptResult = mockPromptResult();
@@ -136,6 +146,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Find does not remove snapshot")
     void findDoesNotRemoveSnapshot() {
         SecurityEvent event = buildEvent("req-004", "evt-004");
         store.capture(decisionContext(event), mockPromptResult());
@@ -146,12 +157,14 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Capture ignores null context")
     void captureIgnoresNullContext() {
         store.capture(null, mockPromptResult());
         // No exception
     }
 
     @Test
+    @DisplayName("Capture ignores null prompt result")
     void captureIgnoresNullPromptResult() {
         SecurityEvent event = buildEvent("req-005", "evt-005");
         store.capture(decisionContext(event), null);
@@ -160,6 +173,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Complete ignores event without pending capture")
     void completeIgnoresEventWithoutPendingCapture() {
         SecurityEvent event = buildEvent("req-006", "evt-006");
         store.complete(event);
@@ -168,6 +182,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Capture aspect accepts security decision subclass without class name matching")
     @SuppressWarnings("unchecked")
     void captureAspectAcceptsSecurityDecisionSubclassWithoutClassNameMatching() {
         SecurityEvent event = buildEvent("req-aspect-subclass", "evt-aspect-subclass");
@@ -184,6 +199,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("TTL expires pending and completed snapshots")
     void ttlExpiresPendingAndCompletedSnapshots() {
         MutableClock clock = new MutableClock(Instant.parse("2026-07-15T00:00:00Z"));
         store = new SealedEvidencePromptTraceStore(new VerificationCaptureStoreOptions(Duration.ofSeconds(1), 2, 2), clock);
@@ -200,8 +216,9 @@ class SealedEvidencePromptTraceStoreTest {
         assertThat(store.consume("req-expired-pending")).isNull();
     }
 
-    /** PR-91: a snapshot holds its prompts, documents and event; a count alone lets them take hundreds of megabytes. */
+    /** A snapshot holds its prompts, documents and event; a count alone lets them take hundreds of megabytes. */
     @Test
+    @DisplayName("Snapshots never consumed stay within the budget the oldest going first and completed ones before pending ones")
     void snapshotsNeverConsumedStayWithinTheBudgetTheOldestGoingFirstAndCompletedOnesBeforePendingOnes() {
         MutableClock clock = new MutableClock(Instant.parse("2026-07-15T00:00:00Z"));
         long budget = 1L << 20;
@@ -230,6 +247,7 @@ class SealedEvidencePromptTraceStoreTest {
      * until they expired and pushed out the snapshot of a decision still waiting for its layer.
      */
     @Test
+    @DisplayName("A replay is not kept and pushes no decision out")
     void aReplayIsNotKeptAndPushesNoDecisionOut() {
         MutableClock clock = new MutableClock(Instant.parse("2026-07-15T00:00:00Z"));
         store = new SealedEvidencePromptTraceStore(new VerificationCaptureStoreOptions(Duration.ofHours(1), 2, 2), clock);
@@ -252,6 +270,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("The budget is a twentieth of the heap within its bounds")
     void theBudgetIsATwentiethOfTheHeapWithinItsBounds() {
         long mebibyte = 1024L * 1024;
         assertThat(SealedEvidencePromptTraceStore.defaultBudgetBytes(128 * mebibyte)).isEqualTo(16 * mebibyte);
@@ -260,6 +279,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Maximum counts evict oldest pending and completed snapshots")
     void maximumCountsEvictOldestPendingAndCompletedSnapshots() {
         MutableClock clock = new MutableClock(Instant.parse("2026-07-15T00:00:00Z"));
         store = new SealedEvidencePromptTraceStore(new VerificationCaptureStoreOptions(Duration.ofHours(1), 2, 2), clock);
@@ -289,6 +309,7 @@ class SealedEvidencePromptTraceStoreTest {
     }
 
     @Test
+    @DisplayName("Duplicate request ID replaces older completed snapshot without leak")
     void duplicateRequestIdReplacesOlderCompletedSnapshotWithoutLeak() {
         SecurityEvent first = buildEvent("req-duplicate", "evt-duplicate-1");
         PromptGenerationResult firstPrompt = mockPromptResult();

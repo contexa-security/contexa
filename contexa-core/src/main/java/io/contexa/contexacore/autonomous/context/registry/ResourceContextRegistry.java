@@ -25,7 +25,7 @@ public interface ResourceContextRegistry {
 
     /**
      * Records what the host declares about one resource; a registry that looks descriptors up elsewhere may ignore
-     * it. The startup scan registers every {@code @Protectable} method here (W2-11).
+     * it. The startup scan registers every {@code @Protectable} method here.
      */
     default void register(ResourceContextDescriptor descriptor) {
     }

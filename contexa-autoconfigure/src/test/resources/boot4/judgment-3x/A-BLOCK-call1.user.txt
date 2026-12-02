@@ -1,0 +1,46 @@
+[user]
+=== USER BASELINE ===
+Evidence: collector ROLE_SCOPE_PROFILE, provenance Scope tags READ | Scopes from scopeTags | Permissions from effectivePermissions | Allowed role-scope observations 0, warnings Role scope field roleScope.expectedResourceFamilies has thin or fallback-heavy evidence.; Role scope field roleScope.expectedActionFamilies has thin or fallback-heavy evidence.; Role scope field roleScope.recentPermissionChanges has thin or fallback-heavy evidence.; Role scope baseline is thin.
+[B1] BaselineSubject: agent agent-1 acting for customer-user, learned from this agent's own requests
+[B2] BaselineStatus: NONE (no learned requests, no observations, personal baseline NO_DATA)
+UsualHours: not learned
+UsualDays: not learned
+UsualNetworks: not learned
+UsualDevices: not learned
+UsualLoginMethods: not learned
+UsualTargets: not learned
+UsualActions: not learned
+UsualResourceClass: not learned
+UsualExportSize: not learned
+UsualRequestRate: not learned
+
+=== SESSION (computed) ===
+[S1] ChallengeVerified: none
+
+=== REQUEST (time zone UTC) ===
+Subject: customer-user (HUMAN_USER, account age not known, through agent agent-1, agent registration UNREGISTERED)
+[R1] Credential: delegated access token, grant token-exchange, actor chain depth 1, not bound to a key
+[R2] Permissions: SCOPE_read, read; source host (SECURITY_CONTEXT)
+[R3] Time: Tue 14:25
+[R4] Action: READ (inferred from method name) GET (template /api/orders, method OrderService.list)
+[R5] ResourceClass: NORMAL (sensitivity MEDIUM)
+[R6] Network: 127.0.0.1 (127.0.0.0/24)
+[R7] Device: unparsed user agent
+
+=== RECORDS AND COMPARISONS ===
+[F1] AuthorizationEffect: ALLOW (METHOD_AUTHORIZATION_BEFORE_EXECUTION)
+[F2] Delegation: agent agent-1 for customer-user, chain depth 1, objective not stated, allowed any operation on any resource, expires not stated, proof signed token claim, drift not compared (no comparable action or resource)
+
+=== PAST RECORDS (scope NO_COMPARABLE_EVIDENCE; time zone UTC) ===
+PastRecordsState: none found (ZERO_RESULTS)
+PastRecordsPermission: records filtered by the requester's permission: no
+[P1] PastRecordCounts: READ on this target 0; on other targets 0; entry point GET /api/orders first used now
+[P2] SimilarCase1: 12-01 Tue 14:24 (0 min before this request) / READ / /api/orders / no target / items not recorded / class NORMAL / 127.0.0.0/24 zone not recorded / device not recorded / login not recorded / allowed / same target: yes / learned: by the model alone / authorized as ALLOWED_USER_SCOPE (scope USER, purpose match)
+
+=== UNKNOWN ===
+Coverage: context coverage SCOPE_AWARE; missing Session identity is unavailable., Effective roles are unavailable., Session MFA state is unavailable., Delegated objective family is unavailable., Delegated objective comparison is incomplete., Bridge missing context: DELEGATION.; coverage warnings Resource business label is missing; business-purpose naming is partial, so rely more heavily on resource identity and sensitivity.; Device context is partial; client-environment comparisons remain limited.; Request intent signals are partial.; Observed work pattern is missing; comparisons against previously seen resources or action families remain limited.; Session narrative is incomplete; sequence-based reasoning is partial.; Personal work profile is missing.; Role scope profile exists but remains thin, fallback-heavy, or comparison-incomplete.; Peer cohort delta is missing.; Friction and approval history is missing.; Delegated objective family is missing.; Delegated objective comparison is incomplete.; Reasoning memory is missing.; bridge AUTHORIZATION_CONTEXT; hints If delegated agents are used, propagate agent identity, objective, and allowed scope metadata for the current request.
+Unknown: not-integrated: [U1] Assignment, [U2] ClientSignals, [U3] FailedLogins, [U4] LoginMethod, [U5] MfaFailures, [U6] OnCall, [U7] PeerCohort, [U8] Policy, [U9] RecentPermissionChanges, [U10] RepeatInSession, [U11] RequestsInSession, [U12] Roles, [U13] SessionAge, [U14] Target, [U15] TemporaryElevation, [U16] Ticket, [U17] Travel; unavailable-now: [U18] DeviationsFromBaseline (no learned baseline), [U19] RoleScope (no peers besides the user), [U20] SameAsBaseline (no learned baseline)
+
+=== UNTRUSTED TEXT (untrusted) ===
+UntrustedText1: source=user agent (requester); "Python-urllib/3.13"
+UntrustedText2: source=request path (requester); "/api/orders"

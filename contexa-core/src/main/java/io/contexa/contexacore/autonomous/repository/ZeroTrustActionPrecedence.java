@@ -27,9 +27,9 @@ import java.util.Map;
  * <p>Decisions are stored per user while analysis runs per user session. Only ALLOW is bound to
  * the analysed context. BLOCK, ESCALATE and CHALLENGE restrict the user in every session: no less
  * strict final result lifts an active one, whichever session or request it was analysed for, so
- * when several decisions come out for one user the restriction is the one in force (RL-13). A
- * CHALLENGE is lifted by the MFA its challenge started, for the session that answered it alone (Q-12),
- * an ESCALATE only by an approved override (a review, Q-87), a BLOCK only by the administrator's
+ * when several decisions come out for one user the restriction is the one in force. A
+ * CHALLENGE is lifted by the MFA its challenge started, for the session that answered it alone,
+ * an ESCALATE only by an approved override (a review), a BLOCK only by the administrator's
  * approval; all three by a stricter decision.
  * A CHALLENGE also lapses with its TTL; an ESCALATE whose TTL ends without resolution is promoted to
  * BLOCK by the access filter. That holds with allow-escalate-final-action on; off, an ESCALATE is
@@ -72,7 +72,7 @@ public final class ZeroTrustActionPrecedence {
     }
 
     /**
-     * The same with what is known of the two decisions (Q-5). A CHALLENGE no model decided holds until the model
+     * The same with what is known of the two decisions. A CHALLENGE no model decided holds until the model
      * decides: an ALLOW of the model replaces it, an action no model reached does not. A CHALLENGE no model decided
      * never replaces one the model decided, which it would shorten; it renews one like itself.
      *
@@ -97,8 +97,8 @@ public final class ZeroTrustActionPrecedence {
     }
 
     /**
-     * The TTL of the decision where every action with a time lasts what the installation set: an ALLOW (Q-28), a
-     * CHALLENGE, an ESCALATE, and a CHALLENGE no model decided its short time (Q-5, K-1). A BLOCK and PENDING_ANALYSIS
+     * The TTL of the decision where every action with a time lasts what the installation set: an ALLOW, a
+     * CHALLENGE, an ESCALATE, and a CHALLENGE no model decided its short time. A BLOCK and PENDING_ANALYSIS
      * have none.
      */
     static Duration ttlOf(ZeroTrustAction action, Map<String, Object> fields, Duration allowValidity,
@@ -114,28 +114,28 @@ public final class ZeroTrustActionPrecedence {
         };
     }
 
-    /** K-1: a time that is not positive would never expire, so it reads as the default. */
+    /** A time that is not positive would never expire, so it reads as the default. */
     public static Duration validity(Duration configured, Duration defaultValidity) {
         return configured == null || configured.isZero() || configured.isNegative() ? defaultValidity : configured;
     }
 
-    /** K-1: the validity an installation set for a CHALLENGE. */
+    /** The validity an installation set for a CHALLENGE. */
     static Duration challengeValidity(Duration configured) {
         return configuredValidity("challenge-validity", configured, ZeroTrustAction.CHALLENGE.getDefaultTtl());
     }
 
-    /** K-1: the validity an installation set for an ESCALATE. */
+    /** The validity an installation set for an ESCALATE. */
     static Duration escalateValidity(Duration configured) {
         return configuredValidity("escalate-validity", configured, ZeroTrustAction.ESCALATE.getDefaultTtl());
     }
 
-    /** K-1: the validity an installation set for a CHALLENGE no model decided. */
+    /** The validity an installation set for a CHALLENGE no model decided. */
     static Duration technicalChallengeValidity(Duration configured) {
         return configuredValidity("technical-challenge-validity", configured,
                 ZeroTrustActionRepository.TECHNICAL_CHALLENGE_TTL);
     }
 
-    /** K-1: the validity of the named setting, said once when it is not a positive time and the default is used. */
+    /** The validity of the named setting, said once when it is not a positive time and the default is used. */
     private static Duration configuredValidity(String setting, Duration configured, Duration defaultValidity) {
         Duration validity = validity(configured, defaultValidity);
         if (!validity.equals(configured)) {
@@ -146,7 +146,7 @@ public final class ZeroTrustActionPrecedence {
     }
 
     /**
-     * Q-28: the validity an installation set for an ALLOW. A repository reads a time that is not positive as no expiry,
+     * The validity an installation set for an ALLOW. A repository reads a time that is not positive as no expiry,
      * which would keep an ALLOW for ever, so it reads as the default. Outside the production range the time is kept
      * and said once: a test lowers it on purpose, and left in production it changes how often requests are decided.
      */

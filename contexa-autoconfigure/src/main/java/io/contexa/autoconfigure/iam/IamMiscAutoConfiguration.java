@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.iam;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.common.event.service.InMemoryEventBus;
 import io.contexa.contexaiam.common.event.service.IntegrationEventBus;
 import io.contexa.contexaiam.repository.PolicyRepository;

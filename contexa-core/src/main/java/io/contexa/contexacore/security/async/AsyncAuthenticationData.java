@@ -26,7 +26,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Z-16 (F7): read back through its builder, so the Redis provider reads what it wrote (without a creator Jackson could
+ * Read back through its builder, so the Redis provider reads what it wrote (without a creator Jackson could
  * not, and every Redis read came back empty where the in-memory provider answered).
  */
 @Data

@@ -15,9 +15,9 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
@@ -33,6 +33,7 @@ import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -57,7 +58,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Console plan stage 2 on a real database: the console's columns, tables and indexes on a new database and on one
+ * On a real database: the console's columns, tables and indexes on a new database and on one
  * installed before them, and the SQL of the writer, the hourly tables, the coverage counts, the retention, the review
  * sample and the outcomes.
  */
@@ -71,7 +72,7 @@ class ZeroTrustConsoleDataPostgresTest {
             "context_coverage_level",
             "baseline_status", "unknown_fact_count", "prompt_tokens", "cached_prompt_tokens", "output_tokens",
             "model_call_count", "user_wait_ms", "decision_summary_json",
-            // Quality plan 3.9: what the response check found of the citations of the answer a decision kept.
+            // What the response check found of the citations of the answer a decision kept.
             "citation_check_state", "citation_cited_count", "citation_present_count", "citation_flagged_count",
             "citation_undecided_count", "citation_unsupported");
     private static final List<String> CONSOLE_TABLES = List.of("ctxa_zt_decision_reason", "ctxa_zt_decision_outcome",
@@ -117,12 +118,14 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     @Test
+    @DisplayName("A new database has the console's columns, tables and indexes")
     void aNewDatabaseHasTheConsoleColumnsTablesAndIndexes() {
         assertConsoleSchema(jdbc);
     }
 
     /** A database installed before the console gains its columns, tables and indexes from the start's maintenance. */
     @Test
+    @DisplayName("A database installed before the console gains them from the maintenance")
     void aDatabaseInstalledBeforeTheConsoleGainsThemFromTheMaintenance() throws Exception {
         try (PostgresTestDatabase older = PostgresTestDatabase.empty()) {
             install(older.dataSource());
@@ -145,7 +148,7 @@ class ZeroTrustConsoleDataPostgresTest {
             assertConsoleSchema(olderJdbc);
             assertThat(olderJdbc.queryForObject("SELECT final_action FROM ctxa_ai_security_decision_observation "
                     + "WHERE observation_id = 'kept-row'", String.class)).as("the rows stay").isEqualTo("ALLOW");
-            // K17: a review queue of an earlier version gains the reason at the next start.
+            // A review queue of an earlier version gains the reason at the next start.
             olderJdbc.execute("ALTER TABLE ctxa_zt_review_queue DROP COLUMN review_reason");
             // A second start finds everything in place and changes nothing.
             IamSeedDataAutoConfiguration.applyCanonicalSchemaMaintenance(older.dataSource(), null, false);
@@ -164,16 +167,17 @@ class ZeroTrustConsoleDataPostgresTest {
         List<String> indexes = target.queryForList("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()",
                 String.class);
         assertThat(indexes).containsAll(CONSOLE_INDEXES);
-        // K17: why a decision waits for review
+        // Why a decision waits for review
         assertThat(target.queryForList("SELECT column_name FROM information_schema.columns WHERE table_schema = "
                 + "current_schema() AND table_name = 'ctxa_zt_review_queue'", String.class)).contains("review_reason");
     }
 
     /** The decision row and its reason rows are written by one statement, so a reason never lacks its decision. */
     @Test
+    @DisplayName("The writer keeps the console columns and the reason rows in one statement")
     void theWriterKeepsTheConsoleColumnsAndTheReasonRowsInOneStatement() {
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbc, new ObjectMapper(), "ollama", "qwen");
+                () -> jdbc, ContexaJsonMappers.mapper(),"ollama", "qwen");
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-1")
                 .userId("alice")
@@ -200,7 +204,7 @@ class ZeroTrustConsoleDataPostgresTest {
         assertThat(row).containsEntry("attempt_kind", "FIRST").containsEntry("decision_source", "MODEL")
                 .containsEntry("enforcement_timing", "BEFORE_RESPONSE").containsEntry("actor_kind", "HUMAN")
                 .containsEntry("prompt_bundle_version", "v2.0").containsEntry("model_call_count", 2)
-                // Plan 3.7: the version the decision ran is named v2.0, beside its content hash.
+                // The version the decision ran is named v2.0, beside its content hash.
                 .containsEntry("prompt_content_hash", "c".repeat(64));
         assertThat(String.valueOf(row.get("decision_summary_json"))).contains("DEVIATION_DEVICE");
         List<Map<String, Object>> reasons = jdbc.queryForList("SELECT reason_rank, reason_code, fact_id "
@@ -211,14 +215,15 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     /**
-     * Quality plan 3.6, 3.9: what the response check found of the citations of the answer a decision kept is in the
+     * What the response check found of the citations of the answer a decision kept is in the
      * row's columns, so that the citation accuracy is counted over every decision. A decision whose citations could
      * not be checked, and one no model answer stands behind, are told apart from one without a wrong citation.
      */
     @Test
+    @DisplayName("The writer keeps what the response check found of the citations")
     void theWriterKeepsWhatTheResponseCheckFoundOfTheCitations() {
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbc, new ObjectMapper(), "ollama", "qwen");
+                () -> jdbc, ContexaJsonMappers.mapper(),"ollama", "qwen");
 
         String named = writer.recordDecision(citing("named"), decided(new SecurityDecisionCitationCheck(
                 SecurityDecisionCitationCheck.State.CHECKED, 4, 3, 2, 1, true, List.of())), ZeroTrustAction.CHALLENGE);
@@ -271,13 +276,14 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     /**
-     * K21: the row's mode is the Zero Trust mode the enforcement handler states, not the LLM step's runtime-selection
+     * The row's mode is the Zero Trust mode the enforcement handler states, not the LLM step's runtime-selection
      * label kept under the same key (a real SHADOW run with a thinking-disabled model wrote that label).
      */
     @Test
+    @DisplayName("The row's mode is the Zero Trust mode, not the LLM step's label")
     void theRowsModeIsTheZeroTrustModeNotTheLlmStepsLabel() {
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbc, new ObjectMapper(), "ollama", "qwen3:8b");
+                () -> jdbc, ContexaJsonMappers.mapper(),"ollama", "qwen3:8b");
         ProcessingResult result = ProcessingResult.builder().success(true).action(ZeroTrustAction.ALLOW.name())
                 .llmDecisionPresent(true).build();
         String shadow = writer.recordDecision(SecurityEvent.builder().eventId("event-shadow").userId("alice")
@@ -300,8 +306,9 @@ class ZeroTrustConsoleDataPostgresTest {
         assertThat(mode(none)).as("no Zero Trust mode stated: no mode, not the LLM step's label").isNull();
     }
 
-    /** K21: a row written before the fix gets its Zero Trust mode from its metadata on the retention pass. */
+    /** A row written before the fix gets its Zero Trust mode from its metadata on the retention pass. */
     @Test
+    @DisplayName("The retention sets the mode of an older row from its metadata")
     void theRetentionSetsTheModeOfAnOlderRowFromItsMetadata() {
         decision("before-fix", clock.instant().minus(Duration.ofHours(3)), "FIRST", "ALLOW", null, null);
         decision("outside", clock.instant().minus(Duration.ofDays(200)), "FIRST", "ALLOW", null, null);
@@ -323,9 +330,10 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** A stricter action kept over the model's makes the engine the source of the action in force. */
     @Test
+    @DisplayName("The enforcement result reaches its row")
     void theEnforcementResultReachesItsRow() {
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbc, new ObjectMapper(), "ollama", "qwen");
+                () -> jdbc, ContexaJsonMappers.mapper(),"ollama", "qwen");
         decision("applied", Instant.now(), "FIRST", "CHALLENGE", null, null);
         decision("kept", Instant.now(), "FIRST", "ALLOW", null, null);
 
@@ -341,8 +349,9 @@ class ZeroTrustConsoleDataPostgresTest {
                 .containsEntry("decision_change_cause", "KEPT_STRICTER");
     }
 
-    /** A retry, a re-judgement, a timeout, a rejection and a test run are no decisions of their own (design 5, G28). */
+    /** A retry, a re-judgement, a timeout, a rejection and a test run are no decisions of their own. */
     @Test
+    @DisplayName("The hourly table counts first decisions only")
     void theHourlyTableCountsFirstDecisionsOnly() {
         Instant at = clock.instant().minus(Duration.ofMinutes(10));
         decision("first-allow", at, "FIRST", "ALLOW", null, null);
@@ -369,8 +378,9 @@ class ZeroTrustConsoleDataPostgresTest {
                 Long.class)).isEqualTo(2L);
     }
 
-    /** Console plan 5-2 ①②: the decisions by provider and model, and by what started their analysis. */
+    /** The decisions by provider and model, and by what started their analysis. */
     @Test
+    @DisplayName("The hourly items count the providers and the triggers of the decisions")
     void theHourlyItemsCountTheProvidersAndTheTriggersOfTheDecisions() {
         Instant at = clock.instant().minus(Duration.ofMinutes(10));
         decision("ollama-1", at, "FIRST", "ALLOW", null, null);
@@ -396,6 +406,7 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** A timeout whose request was decided on a later try is no failure: the request got its decision. */
     @Test
+    @DisplayName("A timeout whose request was decided is no failure")
     void aTimeoutWhoseRequestWasDecidedIsNoFailure() {
         Instant at = clock.instant().minus(Duration.ofMinutes(10));
         decision("timed-out", at, "TIMEOUT", "PENDING_ANALYSIS", "request-t", null);
@@ -412,6 +423,7 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** A release days after its block reaches the hour of the block, beyond the hours a run rebuilds by itself. */
     @Test
+    @DisplayName("A late outcome reaches the hour of its decision")
     void aLateOutcomeReachesTheHourOfItsDecision() {
         Instant blockedAt = clock.instant().minus(Duration.ofDays(3));
         decision("old-block", blockedAt, "FIRST", "BLOCK", "request-old", null);
@@ -430,10 +442,11 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     /**
-     * K88: the hours a database kept before the unreviewed blocks, the code requests and the release times were counted
+     * The hours a database kept before the unreviewed blocks, the code requests and the release times were counted
      * (their columns came in at zero) are rebuilt once by the first run after a start; an hour rebuilt is not again.
      */
     @Test
+    @DisplayName("The hours kept before the new columns are rebuilt once")
     void theHoursKeptBeforeTheNewColumnsAreRebuiltOnce() {
         Instant decidedAt = clock.instant().minus(Duration.ofDays(3));
         MovableClock then = new MovableClock(decidedAt.plus(Duration.ofMinutes(5)));
@@ -476,6 +489,7 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** An outcome recorded before its decision row was written meets the row once it is there. */
     @Test
+    @DisplayName("An outcome recorded before its decision row meets it later")
     void anOutcomeBeforeItsDecisionRowMeetsItLater() {
         ZeroTrustDecisionOutcomes outcomes = new ZeroTrustDecisionOutcomes(() -> jdbc, clock);
         outcomes.record("request-late-row", "bob", null, ZeroTrustDecisionOutcomes.Kind.UNBLOCK_REQUESTED, "bob", null);
@@ -492,6 +506,7 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** A challenge the request met and nobody answered in its time expired; a shadow one asked nobody. */
     @Test
+    @DisplayName("An unanswered challenge expires")
     void anUnansweredChallengeExpires() {
         Instant askedAt = clock.instant().minus(ZeroTrustAction.CHALLENGE.getDefaultTtl()).minus(Duration.ofMinutes(1));
         decision("unanswered", askedAt, "FIRST", "CHALLENGE", "request-u", null);
@@ -518,6 +533,7 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** Each node adds its own counts, so the counts of the nodes add up, and a second interval adds to the first. */
     @Test
+    @DisplayName("The coverage counts of the nodes add up")
     void theCoverageCountsOfTheNodesAddUp() {
         ZeroTrustCoverageCounter nodeA = new ZeroTrustCoverageCounter(() -> jdbc, "node-a", clock);
         ZeroTrustCoverageCounter nodeB = new ZeroTrustCoverageCounter(() -> jdbc, "node-b", clock);
@@ -540,6 +556,7 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     @Test
+    @DisplayName("The retention removes only what is past its days")
     void retentionRemovesOnlyWhatIsPastItsDays() {
         Instant now = clock.instant();
         decision("old", now.minus(Duration.ofDays(91)), "FIRST", "ALLOW", null, null);
@@ -563,10 +580,11 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     /**
-     * The day's sample is drawn from the stopped first decisions, once, up to the daily number; quality plan 3.6: an
+     * The day's sample is drawn from the stopped first decisions, once, up to the daily number; an
      * allowed decision without a sign of risk joins it in the random part of the allowed decisions.
      */
     @Test
+    @DisplayName("The review queue draws up to the daily sample once")
     void theReviewQueueDrawsUpToTheDailySampleOnce() {
         LocalDate day = LocalDate.now(clock.withZone(ZoneOffset.UTC)).minusDays(1);
         Instant noon = day.atTime(12, 0).toInstant(ZoneOffset.UTC);
@@ -588,6 +606,7 @@ class ZeroTrustConsoleDataPostgresTest {
 
     /** An outcome finds the request's latest successful decision; an evaluation keeps its reason. */
     @Test
+    @DisplayName("An outcome finds the latest decision of its request")
     void anOutcomeFindsTheLatestDecisionOfItsRequest() {
         decision("earlier", clock.instant().minus(Duration.ofMinutes(5)), "FIRST", "CHALLENGE", "request-x", null);
         decision("later", clock.instant().minus(Duration.ofMinutes(1)), "AGAIN", "CHALLENGE", "request-x", null);
@@ -605,14 +624,15 @@ class ZeroTrustConsoleDataPostgresTest {
     }
 
     /**
-     * K17 (decision D11), quality gate Q5: every decision whose model answer still broke a decision rule after its
+     * Every decision whose model answer still broke a decision rule after its
      * retry keeps the rule in its row and waits in the review queue for it; a decision without one does not, nor does
-     * a test run. K22: every row keeps the time it took to store.
+     * a test run. Every row keeps the time it took to store.
      */
     @Test
+    @DisplayName("Every decision whose answer broke a rule is kept and queued for review")
     void everyDecisionWhoseAnswerBrokeARuleIsKeptAndQueuedForReview() {
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbc, new ObjectMapper(), "ollama", "qwen3:8b");
+                () -> jdbc, ContexaJsonMappers.mapper(),"ollama", "qwen3:8b");
         List<Map<String, Object>> breaches = List.of(Map.of("layer", "Layer1", "rule",
                 "REQUIRED_BLOCK_BOUNDARY_ACTION_MISMATCH"));
         ProcessingResult result = ProcessingResult.builder().success(true).action(ZeroTrustAction.ALLOW.name())
@@ -646,11 +666,12 @@ class ZeroTrustConsoleDataPostgresTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_zt_decision_reason WHERE observation_id IN ("
                 + quoted(broken) + ")", Long.class)).as("the reason rows are written with them").isEqualTo(10L);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ctxa_ai_security_decision_observation "
-                + "WHERE persist_ms IS NOT NULL AND persist_ms >= 0", Long.class)).as("K22").isEqualTo(21L);
+                + "WHERE persist_ms IS NOT NULL AND persist_ms >= 0", Long.class)).as("every decision row records how long its persistence took").isEqualTo(21L);
     }
 
-    /** K17: a decision queued for the rule it broke is no part of its day's random sample. */
+    /** A decision queued for the rule it broke is no part of its day's random sample. */
     @Test
+    @DisplayName("The daily sample is drawn apart from the decisions queued for a broken rule")
     void theDailySampleIsDrawnApartFromTheDecisionsQueuedForABrokenRule() {
         LocalDate day = LocalDate.now(clock.withZone(ZoneOffset.UTC)).minusDays(1);
         Instant noon = day.atTime(12, 0).toInstant(ZoneOffset.UTC);

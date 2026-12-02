@@ -15,10 +15,11 @@
  */
 package io.contexa.contexacore.config;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.redisson.config.Config;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.ssl.SslBundle;
 
 import java.util.List;
@@ -33,8 +34,9 @@ import static org.mockito.Mockito.mock;
  */
 class RedissonConfigurationTest {
 
-    private static RedisConnectionDetails standalone(String user, String password, int database, boolean tls) {
-        return new RedisConnectionDetails() {
+    /** Spring Boot 4 names the TLS bundle once for the connection, no longer for each topology. */
+    private static DataRedisConnectionDetails standalone(String user, String password, int database, boolean tls) {
+        return new DataRedisConnectionDetails() {
             @Override
             public String getUsername() {
                 return user;
@@ -46,44 +48,59 @@ class RedissonConfigurationTest {
             }
 
             @Override
+            public SslBundle getSslBundle() {
+                return tls ? mock(SslBundle.class) : null;
+            }
+
+            @Override
             public Standalone getStandalone() {
-                return Standalone.of("redis.example", 6380, database, tls ? mock(SslBundle.class) : null);
+                return Standalone.of("redis.example", 6380, database);
             }
         };
     }
 
+    /**
+     * The credentials are read from the configuration itself: Redisson 4 writes its YAML with SnakeYAML in plain scalars,
+     * where Redisson 3 wrote it with Jackson and quoted every text, so the quoting is the library's, not Contexa's. They
+     * are set on the configuration, which Redisson 4 reads first for every topology; a server configuration's own
+     * credential setters are deprecated there and log a warning at each call.
+     */
     @Test
+    @DisplayName("the password, the database, the user and TLS of the application's Redis are used")
     void thePasswordTheDatabaseTheUserAndTlsOfTheApplicationsRedisAreUsed() throws Exception {
-        String yaml = RedissonConfiguration.configFor(standalone("svc", "s3cret", 4, true), new RedisProperties()).toYAML();
+        Config config = RedissonConfiguration.configFor(standalone("svc", "s3cret", 4, true), new DataRedisProperties());
 
-        assertThat(yaml).contains("rediss://redis.example:6380").contains("password: \"s3cret\"").contains("username: \"svc\"")
-                .contains("database: 4");
+        assertThat(config.toYAML()).contains("rediss://redis.example:6380").contains("database: 4");
+        assertThat(config.getPassword()).isEqualTo("s3cret");
+        assertThat(config.getUsername()).isEqualTo("svc");
     }
 
     @Test
     void aRedisWithoutPasswordOrTlsIsReachedAsBefore() throws Exception {
-        String yaml = RedissonConfiguration.configFor(standalone(null, null, 0, false), new RedisProperties()).toYAML();
+        String yaml = RedissonConfiguration.configFor(standalone(null, null, 0, false), new DataRedisProperties()).toYAML();
 
         assertThat(yaml).contains("redis://redis.example:6380").doesNotContain("rediss://").contains("database: 0");
     }
 
     @Test
+    @DisplayName("the properties are used when Spring Boot made no connection details")
     void thePropertiesAreUsedWhenSpringBootMadeNoConnectionDetails() throws Exception {
-        RedisProperties properties = new RedisProperties();
+        DataRedisProperties properties = new DataRedisProperties();
         properties.setHost("props.example");
         properties.setPort(6390);
         properties.setPassword("pw");
         properties.setDatabase(2);
         properties.getSsl().setEnabled(true);
 
-        String yaml = RedissonConfiguration.configFor(null, properties).toYAML();
+        Config config = RedissonConfiguration.configFor(null, properties);
 
-        assertThat(yaml).contains("rediss://props.example:6390").contains("password: \"pw\"").contains("database: 2");
+        assertThat(config.toYAML()).contains("rediss://props.example:6390").contains("database: 2");
+        assertThat(config.getPassword()).isEqualTo("pw");
     }
 
     @Test
     void sentinelAndClusterAreReadToo() throws Exception {
-        RedisConnectionDetails sentinel = new RedisConnectionDetails() {
+        DataRedisConnectionDetails sentinel = new DataRedisConnectionDetails() {
             @Override
             public Sentinel getSentinel() {
                 return new Sentinel() {
@@ -114,22 +131,22 @@ class RedissonConfigurationTest {
                 };
             }
         };
-        RedisConnectionDetails cluster = new RedisConnectionDetails() {
+        DataRedisConnectionDetails cluster = new DataRedisConnectionDetails() {
             @Override
             public Cluster getCluster() {
                 return () -> List.of(new Node("c1.example", 7000), new Node("c2.example", 7001));
             }
         };
 
-        assertThat(RedissonConfiguration.configFor(sentinel, new RedisProperties()).toYAML()).contains("mymaster")
+        assertThat(RedissonConfiguration.configFor(sentinel, new DataRedisProperties()).toYAML()).contains("mymaster")
                 .contains("redis://s1.example:26379").contains("redis://s2.example:26379").contains("database: 3");
-        assertThat(RedissonConfiguration.configFor(cluster, new RedisProperties()).toYAML()).contains("redis://c1.example:7000")
+        assertThat(RedissonConfiguration.configFor(cluster, new DataRedisProperties()).toYAML()).contains("redis://c1.example:7000")
                 .contains("redis://c2.example:7001");
     }
 
     @Test
     void itConnectsWhenFirstUsedNotWhenTheApplicationStarts() throws Exception {
-        Config config = RedissonConfiguration.configFor(standalone(null, null, 0, false), new RedisProperties());
+        Config config = RedissonConfiguration.configFor(standalone(null, null, 0, false), new DataRedisProperties());
 
         assertThat(config.isLazyInitialization()).as("a Redis that is down at start must not stop the application").isTrue();
     }
@@ -140,7 +157,7 @@ class RedissonConfigurationTest {
         try {
             Locale.setDefault(Locale.forLanguageTag("ar-EG"));
 
-            assertThat(RedissonConfiguration.configFor(standalone(null, null, 0, false), new RedisProperties()).toYAML())
+            assertThat(RedissonConfiguration.configFor(standalone(null, null, 0, false), new DataRedisProperties()).toYAML())
                     .contains("redis://redis.example:6380");
         } finally {
             Locale.setDefault(before);

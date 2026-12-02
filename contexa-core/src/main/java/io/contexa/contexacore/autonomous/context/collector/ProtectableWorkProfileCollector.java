@@ -25,7 +25,7 @@ public interface ProtectableWorkProfileCollector {
 
     /**
      * Records a request a restriction stopped as an observation of the user's work, at the given weight, once the
-     * user was verified (W5-2). A collector that keeps no observations records nothing.
+     * user was verified. A collector that keeps no observations records nothing.
      */
     default void recordVerified(SecurityEvent event, double weight) {
     }

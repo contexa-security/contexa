@@ -1,4 +1,4 @@
-# A test product prompt shipped in two releases (N3): the store finds each release by its own name.
+# A test product prompt shipped in two releases: the store finds each release by its own name.
 prompt: test.two-releases
 kind: product
 release: 2026.01.01-v1.0

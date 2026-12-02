@@ -106,10 +106,16 @@ public final class EmbeddingDimensionResolver {
         return policy.known() ? OptionalInt.of(policy.defaultDimensions()) : OptionalInt.empty();
     }
 
+    /**
+     * The vector size declared for the provider's embedding model: Spring AI 2's key before its deprecated alias with
+     * ".options". Spring AI 2 has no Ollama embedding dimensions property; spring.ai.ollama.embedding.options.dimensions
+     * no longer configures the application's Ollama model, and Contexa still reads it as the declared size.
+     */
     private static Optional<Integer> readProviderDimensions(Environment environment, String provider, boolean ignoreContexaDefaults) {
         String normalizedProvider = normalize(provider);
         if ("openai".equals(normalizedProvider)) {
-            return readInt(environment, ignoreContexaDefaults, "spring.ai.openai.embedding.options.dimensions");
+            return readInt(environment, ignoreContexaDefaults,
+                    "spring.ai.openai.embedding.dimensions", "spring.ai.openai.embedding.options.dimensions");
         }
         if ("ollama".equals(normalizedProvider)) {
             return readInt(environment,
@@ -186,11 +192,13 @@ public final class EmbeddingDimensionResolver {
     public static Optional<String> configuredModelForProvider(Environment environment, String provider) {
         String normalizedProvider = normalize(provider);
         if ("openai".equals(normalizedProvider)) {
-            return firstText(environment, "spring.ai.openai.embedding.options.model");
+            return firstText(environment,
+                    "spring.ai.openai.embedding.model", "spring.ai.openai.embedding.options.model");
         }
         if ("ollama".equals(normalizedProvider)) {
             return firstText(environment,
                     "contexa.llm.embedding.ollama.model",
+                    "spring.ai.ollama.embedding.model",
                     "spring.ai.ollama.embedding.options.model");
         }
         return Optional.empty();

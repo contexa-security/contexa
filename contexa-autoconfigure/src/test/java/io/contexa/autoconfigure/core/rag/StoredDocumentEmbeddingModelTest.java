@@ -34,7 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * BR-S2: a stored vector document names the embedding model its vector was made with, as the provider and the model the
+ * A stored vector document names the embedding model its vector was made with, as the provider and the model the
  * start-up dimension check resolves, so that documents of two embedding spaces in one table can be told apart.
  */
 class StoredDocumentEmbeddingModelTest {

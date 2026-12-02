@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.ai;
 
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
@@ -46,7 +47,7 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.FilteredClassLoader;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -78,8 +79,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Contract test of bridge v2 (G1 as section 1 of docs/agent/bridge-v2-연동표준-초안.md reads after the review of 2026-11-26,
- * docs/agent/bridge-v2-재감사.md W-1, W-2, R-3): Contexa's own code leaves the legacy application's answers as they were;
+ * Contract test of the bridge: Contexa's own code leaves the legacy application's answers as they were;
  * what Spring Security does as its standard, and Contexa's rules of security, are stated, not taken for harm.
  * <p>
  * A legacy application without Spring Security of its own (no chain, no user store) turns Contexa on in mode SANDBOX and
@@ -100,7 +100,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Timeout(600)
-@DisplayName("bridge v2 G1 계약: SANDBOX의 Spring Security 없는 레거시에 Contexa를 켜면 방화벽 밖 요청은 Contexa 없을 때와 같고, 방화벽은 Spring 표준대로 거부하며, SHADOW도 비로그인 보호 메서드를 401로 거부한다")
+@DisplayName("Bridge contract: with Contexa on in SANDBOX, a legacy application without Spring Security answers requests outside the firewall as without Contexa, the firewall refuses as Spring's standard, and SHADOW refuses a protected method without a user with 401")
 class SandboxLegacyHarmlessTomcatTest {
 
     private static final int DIMENSIONS = 1024;
@@ -122,7 +122,7 @@ class SandboxLegacyHarmlessTomcatTest {
         alone = new SpringApplicationBuilder(LegacyAlone.class)
                 .resourceLoader(new DefaultResourceLoader(new FilteredClassLoader(SPRING_SECURITY)))
                 .web(WebApplicationType.SERVLET)
-                .properties("spring.main.banner-mode=off", "server.port=0")
+                .properties("spring.main.banner-mode=off", "server.port=0", SpringAiModelAutoConfigurationsOff.PROPERTY)
                 .run();
         withContexa = new SpringApplicationBuilder(LegacyWithContexa.class)
                 .web(WebApplicationType.SERVLET)
@@ -132,7 +132,8 @@ class SandboxLegacyHarmlessTomcatTest {
                         "contexa.datasource.password=" + server.password(),
                         "contexa.llm.selection.chat.mode=spring-primary",
                         "contexa.llm.selection.embedding.mode=spring-primary",
-                        "contexa.security.zerotrust.mode=SHADOW")
+                        "contexa.security.zerotrust.mode=SHADOW",
+                        SpringAiModelAutoConfigurationsOff.PROPERTY)
                 .run();
     }
 
@@ -154,7 +155,7 @@ class SandboxLegacyHarmlessTomcatTest {
 
     /** What the comparison stands on: the two applications are the ones described, and a plain request is answered. */
     @Test
-    @DisplayName("비교의 전제: Contexa 쪽은 SANDBOX 격리 체인과 SHADOW, Contexa 없는 쪽은 Spring Security 필터 없음, 평범한 GET은 둘 다 200")
+    @DisplayName("The premise of the comparison: the Contexa side has the SANDBOX isolation chain and SHADOW, the other side no Spring Security filter, and a plain GET is 200 on both")
     void theTwoApplicationsAreTheOnesCompared() throws Exception {
         assertThat(withContexa.containsBean(SandboxIsolationAutoConfiguration.ISOLATION_CHAIN)).isTrue();
         assertThat(withContexa.getBean(SecurityZeroTrustProperties.class).getMode()).isEqualTo(EnforcementMode.SHADOW);
@@ -168,7 +169,7 @@ class SandboxLegacyHarmlessTomcatTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(value = LegacyRequest.class, names = {"PATH_SESSION_ID", "DOUBLE_SLASH", "WEBDAV_METHOD", "RAW_UTF8_HEADER"})
-    @DisplayName("Spring Security 표준 방화벽이 거부하는 원시 요청은 Contexa가 바꾸지 않고 방화벽의 기본 응답 400으로 답한다")
+    @DisplayName("A raw request the standard Spring Security firewall refuses is answered with the firewall's default 400, which Contexa does not change")
     void theFirewallRefusesAsSpringSecurityDoes(LegacyRequest request) throws Exception {
         CountingRejections rejections = withContexa.getBean(CountingRejections.class);
         int rejected = rejections.count();
@@ -176,7 +177,7 @@ class SandboxLegacyHarmlessTomcatTest {
 
         int without = status(alone, request);
         int with = status(withContexa, request);
-        System.out.println("G1 FIREWALL [" + request + "] without Contexa=" + without + ", with Contexa SANDBOX=" + with
+        System.out.println("FIREWALL [" + request + "] without Contexa=" + without + ", with Contexa SANDBOX=" + with
                 + ", refused requests=" + (rejections.count() - rejected)
                 + ", refused error pages=" + (rejections.errorPages() - errorPages));
 
@@ -185,14 +186,14 @@ class SandboxLegacyHarmlessTomcatTest {
     }
 
     @Test
-    @DisplayName("방화벽이 통과시키는 원시 요청(원시 UTF-8 경로)은 Contexa가 켜진 레거시도 Contexa 없는 레거시와 같은 상태 코드로 답한다")
+    @DisplayName("A raw request the firewall lets through (a raw UTF-8 path) gets the same status with Contexa on as without Contexa")
     void aRawRequestTheFirewallLetsThroughIsAnsweredAsWithoutContexa() throws Exception {
         CountingRejections rejections = withContexa.getBean(CountingRejections.class);
         int rejected = rejections.count();
 
         int without = status(alone, LegacyRequest.RAW_UTF8_PATH);
         int with = status(withContexa, LegacyRequest.RAW_UTF8_PATH);
-        System.out.println("G1 RAW REQUEST [" + LegacyRequest.RAW_UTF8_PATH + "] without Contexa=" + without
+        System.out.println("RAW REQUEST [" + LegacyRequest.RAW_UTF8_PATH + "] without Contexa=" + without
                 + ", with Contexa SANDBOX=" + with);
 
         assertThat(rejections.count() - rejected).as("not refused by Spring Security's firewall").isZero();
@@ -200,14 +201,14 @@ class SandboxLegacyHarmlessTomcatTest {
     }
 
     @Test
-    @DisplayName("SHADOW에서도 로그인 사용자 없이 @Protectable 메서드를 부르는 요청은 401로 거부되고 메서드는 실행되지 않는다")
+    @DisplayName("Even in SHADOW a request that calls a @Protectable method without a signed-in user is refused with 401 and the method does not run")
     void inShadowAProtectedMethodCalledWithoutAUserIsRefusedWith401() throws Exception {
         int runs = withContexa.getBean(Secured.class).runs();
 
         int without = status(alone, LegacyRequest.PROTECTED);
         int with = status(withContexa, LegacyRequest.PROTECTED);
         int ran = withContexa.getBean(Secured.class).runs() - runs;
-        System.out.println("G1 SHADOW PROTECTABLE without Contexa=" + without + ", with Contexa SANDBOX SHADOW=" + with
+        System.out.println("SHADOW PROTECTABLE without Contexa=" + without + ", with Contexa SANDBOX SHADOW=" + with
                 + ", method runs=" + ran);
 
         assertThat(without).as("without Contexa nothing protects the method").isEqualTo(200);

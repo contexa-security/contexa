@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.agent.AgentSighting;
 import io.contexa.contexacore.autonomous.agent.AgentStatus;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -46,7 +47,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A1-6: the database registry keeps the same facts as the in-memory one. It runs only against the isolated database
+ * The database registry keeps the same facts as the in-memory one. It runs only against the isolated database
  * named by {@code CONTEXA_TEST_DB_URL}, in a schema of its own that it drops afterwards.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
@@ -85,6 +86,7 @@ class JdbcAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Sightings register an observed agent and move only its last-seen time forward")
     void sightingsRegisterAnObservedAgentAndMoveOnlyItsLastSeenTimeForward() {
         registry.observe(new AgentSighting("tenant-acme", "agent-7", "DELEGATED_AGENT", null,
                 Instant.parse("2026-10-22T04:00:00Z")));
@@ -103,6 +105,7 @@ class JdbcAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("A client matches the agent its tokens are issued to, and a life-cycle change shows at once")
     void aClientMatchesTheAgentItsTokensAreIssuedToAndALifeCycleChangeShowsAtOnce() {
         registry.register(new AgentRegistrationRequest(null, "report-bot", "Report bot", null, "report-client", "carol", null));
         registry.register(new AgentRegistrationRequest(null, "worker", "Named like a client", null, null, "dave", null));
@@ -121,6 +124,7 @@ class JdbcAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Life-cycle changes follow the shared rules")
     void lifeCycleChangesFollowTheSharedRules() {
         registry.observe(new AgentSighting(null, "agent-7", "DELEGATED_AGENT", null, Instant.parse("2026-10-22T04:00:00Z")));
 
@@ -146,6 +150,7 @@ class JdbcAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Tenants are kept apart and the list shows the latest seen first")
     void tenantsAreKeptApartAndTheListShowsTheLatestSeenFirst() {
         registry.observe(new AgentSighting("tenant-a", "agent-1", "DELEGATED_AGENT", null, Instant.parse("2026-10-22T01:00:00Z")));
         registry.observe(new AgentSighting("tenant-a", "agent-2", "DELEGATED_AGENT", null, Instant.parse("2026-10-22T03:00:00Z")));
@@ -157,6 +162,7 @@ class JdbcAgentRegistryTest {
     }
 
     @Test
+    @DisplayName("Concurrent sightings of a new agent make one row")
     void concurrentSightingsOfANewAgentMakeOneRow() throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(4);
         JdbcTemplate shared = new JdbcTemplate(new SingleConnectionDataSource(DriverManager.getConnection(
@@ -186,10 +192,11 @@ class JdbcAgentRegistryTest {
     }
 
     /**
-     * docs/agent A5-3: a suspension keeps its reason and shows on the agent's client at once; a resumption ends only a
+     * A suspension keeps its reason and shows on the agent's client at once; a resumption ends only a
      * suspension, a deregistered agent is not suspended, and an unknown agent is neither.
      */
     @Test
+    @DisplayName("A suspension keeps its reason and only a resumption ends it")
     void aSuspensionKeepsItsReasonAndOnlyAResumptionEndsIt() {
         registry.register(new AgentRegistrationRequest("tenant-acme", "agent-7", "Report", null, "agent-client",
                 "carol", true));
@@ -220,8 +227,9 @@ class JdbcAgentRegistryTest {
     }
 
     /** The table and its indexes exactly as the canonical schema creates them. */
-    /** docs/agent OC-3: removal takes the agent and its history away; another agent and tenant stay. */
+    /** Removal takes the agent and its history away; another agent and tenant stay. */
     @Test
+    @DisplayName("A removed agent is gone with its history")
     void aRemovedAgentIsGoneWithItsHistory() {
         registry.register(new AgentRegistrationRequest("tenant-acme", "agent-7", "Report", null, "agent-client",
                 "carol", true));

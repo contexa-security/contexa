@@ -15,7 +15,8 @@
  */
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.admin.web.i18n.SeedTextResponseAdvice;
 import io.contexa.contexaiam.admin.web.i18n.SeedTexts;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,10 +28,10 @@ import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.io.support.ResourcePatternUtils;
 
 /**
- * The seed texts of the console in the language of the page (IAM-D31): the pages the server writes, through a
+ * The seed texts of the console in the language of the page: the pages the server writes, through a
  * Thymeleaf post-processor, and the lists the access center and the policy center draw from their answers. The
  * post-processor's dialect belongs to the template engine of Contexa's screens ({@code IamScreenTemplatesAutoConfiguration});
- * as a bean it was added to the application's own Thymeleaf (R-9).
+ * as a bean it was added to the application's own Thymeleaf.
  */
 @AutoConfiguration
 public class IamAdminSeedTextAutoConfiguration {
@@ -46,6 +47,6 @@ public class IamAdminSeedTextAutoConfiguration {
     public SeedTextResponseAdvice contexaSeedTextResponseAdvice(SeedTexts contexaSeedTexts,
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapper) {
         return new SeedTextResponseAdvice(contexaSeedTexts,
-                objectMapper.getIfAvailable(() -> new ObjectMapper().findAndRegisterModules()));
+                objectMapper.getIfAvailable(ContexaJsonMappers::mapperWithModules));
     }
 }

@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.context.support;
 
 import io.contexa.contexacommon.annotation.ResourceImportance;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -23,11 +24,12 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** RL-14: one reading of a resource's importance for every part of the engine that tells sensitive from the rest. */
+/** One reading of a resource's importance for every part of the engine that tells sensitive from the rest. */
 class ResourceImportanceResolverTest {
 
-    /** IM-02: a resource declared sensitive stays sensitive whatever the host states for the request. */
+    /** A resource declared sensitive stays sensitive whatever the host states for the request. */
     @Test
+    @DisplayName("A declared sensitive resource stays sensitive whatever the host states")
     void aDeclaredSensitiveResourceStaysSensitiveWhateverTheHostStates() {
         assertThat(ResourceImportanceResolver.resolve(ResourceImportance.SENSITIVE, "PUBLIC"))
                 .isEqualTo(ResourceImportance.SENSITIVE);
@@ -37,8 +39,9 @@ class ResourceImportanceResolverTest {
                 .isEqualTo(ResourceImportance.SENSITIVE);
     }
 
-    /** IM-03, IM-04: the host may raise a resource declared non-sensitive for one request, never lower it. */
+    /** The host may raise a resource declared non-sensitive for one request, never lower it. */
     @Test
+    @DisplayName("The host can raise a declared non sensitive resource but not lower a sensitive one")
     void theHostCanRaiseADeclaredNonSensitiveResourceButNotLowerASensitiveOne() {
         assertThat(ResourceImportanceResolver.resolve(ResourceImportance.NON_SENSITIVE, "RESTRICTED"))
                 .isEqualTo(ResourceImportance.SENSITIVE);
@@ -48,8 +51,9 @@ class ResourceImportanceResolverTest {
                 .isEqualTo(ResourceImportance.SENSITIVE);
     }
 
-    /** IM-05, IM-06: a declared non-sensitive resource with no or a lower host value is non-sensitive. */
+    /** A declared non-sensitive resource with no or a lower host value is non-sensitive. */
     @Test
+    @DisplayName("A declared non sensitive resource stays non sensitive with no or a lower host value")
     void aDeclaredNonSensitiveResourceStaysNonSensitiveWithNoOrALowerHostValue() {
         assertThat(ResourceImportanceResolver.resolve(ResourceImportance.NON_SENSITIVE))
                 .isEqualTo(ResourceImportance.NON_SENSITIVE);
@@ -62,10 +66,11 @@ class ResourceImportanceResolverTest {
     }
 
     /**
-     * IM-07, IM-08: a resource that declares nothing reads as before: sensitive when a word classifies as sensitive
+     * A resource that declares nothing reads as before: sensitive when a word classifies as sensitive
      * or critical, else unspecified. A word such as PUBLIC does not make it a declared non-sensitive resource.
      */
     @Test
+    @DisplayName("An undeclared resource reads as before from the words and never becomes non sensitive by a word")
     void anUndeclaredResourceReadsAsBeforeFromTheWordsAndNeverBecomesNonSensitiveByAWord() {
         assertThat(ResourceImportanceResolver.resolve(ResourceImportance.UNSPECIFIED))
                 .isEqualTo(ResourceImportance.UNSPECIFIED);
@@ -82,6 +87,7 @@ class ResourceImportanceResolverTest {
 
     /** The request's payload carries the declared importance under its own key beside the two sensitivity words. */
     @Test
+    @DisplayName("The payload form reads the declared importance and both sensitivity words")
     void thePayloadFormReadsTheDeclaredImportanceAndBothSensitivityWords() {
         assertThat(ResourceImportanceResolver.of(Map.of("resourceImportance", "SENSITIVE", "resourceSensitivity", "PUBLIC")))
                 .isEqualTo(ResourceImportance.SENSITIVE);
@@ -98,6 +104,7 @@ class ResourceImportanceResolverTest {
     }
 
     @Test
+    @DisplayName("An unknown declared value is read as unspecified and a lower case one is read")
     void anUnknownDeclaredValueIsReadAsUnspecifiedAndALowerCaseOneIsRead() {
         Map<String, Object> payload = new HashMap<>();
         payload.put("resourceImportance", "no-such-importance");
@@ -109,6 +116,7 @@ class ResourceImportanceResolverTest {
     }
 
     @Test
+    @DisplayName("Sensitive is the yes no form of the same reading")
     void sensitiveIsTheYesNoFormOfTheSameReading() {
         assertThat(ResourceImportanceResolver.sensitive(Map.of("resourceImportance", "SENSITIVE"))).isTrue();
         assertThat(ResourceImportanceResolver.sensitive(Map.of("resourceImportance", "NON_SENSITIVE"))).isFalse();
@@ -116,8 +124,9 @@ class ResourceImportanceResolverTest {
         assertThat(ResourceImportanceResolver.sensitive(null)).isFalse();
     }
 
-    /** Only a resource the host declared non-sensitive may be a candidate for a pass before the verdict (RL-12). */
+    /** Only a resource the host declared non-sensitive may be a candidate for a pass before the verdict. */
     @Test
+    @DisplayName("Only a declared non sensitive resource is an explicit non sensitive one")
     void onlyADeclaredNonSensitiveResourceIsAnExplicitNonSensitiveOne() {
         assertThat(ResourceImportanceResolver.explicitlyNonSensitive(Map.of("resourceImportance", "NON_SENSITIVE")))
                 .isTrue();

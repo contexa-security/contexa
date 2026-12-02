@@ -15,9 +15,9 @@
  */
 package io.contexa.contexacommon.bridge.sync;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.BridgeUserProfile;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.operating.ContexaOperatingProfile;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
@@ -46,18 +46,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * R-12 and R-17 of docs/agent/운영모드-정상화-구현계획.md: a user named as one of Contexa's accounts is that account only
+ * A user named as one of Contexa's accounts is that account only
  * where the application's users sign in as Contexa's accounts. Under FULL with HOST_OWNED, Contexa's main chain signs the
  * application's users in from the application's store, so a user of a Contexa account's name is another person there,
  * and keeps a copy of its own.
  */
-@DisplayName("미러의 Contexa 계정 판단은 앱 사용자가 Contexa 계정으로 로그인할 때뿐이다(R-12, R-17)")
+@DisplayName("The mirror takes a user for a Contexa account only where the application's users sign in as Contexa accounts")
 class ContexaAccountsOfTheApplicationsSignInTest {
 
     private final UserRepository users = mock(UserRepository.class);
 
     @Test
-    @DisplayName("FULL + HOST_OWNED: 앱 저장소로 로그인한 같은 이름의 사용자는 Contexa 계정이 아니라 사본을 가진다")
+    @DisplayName("FULL + HOST_OWNED: a user of the same name signed in from the application's store keeps a copy, not the Contexa account")
     void anApplicationsUserOfFullWithHostOwnedKeepsItsCopy() {
         DefaultBridgeUserMirrorSyncService service = service("FULL", SecurityOwnershipMode.HOST_OWNED);
         when(users.findOwnAccountId("USR001")).thenReturn(Optional.of(7L));
@@ -70,7 +70,7 @@ class ContexaAccountsOfTheApplicationsSignInTest {
     }
 
     @Test
-    @DisplayName("FULL + HOST_OWNED에서 앱 저장소가 없어 Contexa 저장소가 로그인시키면 같은 이름은 그 계정이다")
+    @DisplayName("FULL + HOST_OWNED: where there is no application store and Contexa's store signs the user in, the same name is that account")
     void anAccountOfFullWithHostOwnedWithoutAnApplicationsStoreIsTheAccount() {
         DefaultBridgeUserMirrorSyncService service = service("FULL", SecurityOwnershipMode.HOST_OWNED);
         service.setApplicationsUsersAreContexaAccounts(() -> true);
@@ -84,7 +84,7 @@ class ContexaAccountsOfTheApplicationsSignInTest {
     }
 
     @Test
-    @DisplayName("FULL + CONTEXA_OWNED: 같은 이름은 지금처럼 Contexa 계정이다")
+    @DisplayName("FULL + CONTEXA_OWNED: the same name is the Contexa account, as before")
     void anAccountOfFullWithContexaOwnedIsTheAccount() {
         DefaultBridgeUserMirrorSyncService service = service("FULL", SecurityOwnershipMode.CONTEXA_OWNED);
         when(users.findOwnAccountId("USR001")).thenReturn(Optional.of(7L));
@@ -105,7 +105,7 @@ class ContexaAccountsOfTheApplicationsSignInTest {
         properties.setEnvironment(new MockEnvironment()
                 .withProperty(ContexaOperatingProfile.PROP_MODE, mode)
                 .withProperty(ContexaOperatingProfile.PROP_OWNERSHIP, ownership.name()));
-        return new DefaultBridgeUserMirrorSyncService(users, profiles, properties, new ObjectMapper(), null);
+        return new DefaultBridgeUserMirrorSyncService(users, profiles, properties, ContexaJsonMappers.mapper(), null);
     }
 
     private void savesWhatItIsGiven() {

@@ -23,7 +23,7 @@ import org.springframework.http.client.ReactorClientHttpRequestFactory;
 import org.springframework.http.client.ReactorResourceFactory;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.http.client.ReactorClientHttpRequestFactoryBuilder;
 import io.contexa.contexacore.infra.ContexaReactorResources;
 import io.contexa.autoconfigure.properties.ContexaLlmSelectionProperties;
@@ -36,8 +36,10 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.properties.ModelServerGateProperties;
 import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
+import io.contexa.contexacore.std.llm.client.provider.OpenAiModelClients;
 import io.contexa.contexacore.std.llm.client.ThinkingGenerationAdvisor;
 import io.contexa.contexacore.std.llm.client.UnifiedLLMOrchestrator;
+import io.contexa.contexacore.std.llm.gate.ModelCallInterceptor;
 import io.contexa.contexacore.std.llm.config.LLMClient;
 import io.contexa.contexacore.std.llm.config.ToolCapableLLMClient;
 import io.contexa.contexacore.std.llm.handler.DefaultStreamingHandler;
@@ -50,15 +52,21 @@ import io.contexa.contexacore.std.llm.gate.ModelServerGates;
 import io.contexa.contexacore.std.llm.strategy.DynamicModelSelectionStrategy;
 import io.contexa.contexacore.std.llm.strategy.ModelSelectionStrategy;
 import io.contexa.contexacore.std.pipeline.streaming.JsonStreamingProcessor;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.annotation.PostConstruct;
 import java.util.Arrays;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
+import org.springframework.ai.anthropic.http.okhttp.AnthropicHttpClientBuilderCustomizer;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties;
+import org.springframework.ai.model.openai.autoconfigure.OpenAiConnectionDetails;
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.observation.EmbeddingModelObservationConvention;
 import org.springframework.ai.ollama.api.OllamaApi;
@@ -68,9 +76,12 @@ import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.OllamaEmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -78,7 +89,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.web.client.RestClientCustomizer;
+import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
@@ -108,7 +119,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 })
 @AutoConfigureBefore(name = {
         "org.springframework.ai.model.chat.client.autoconfigure.ChatClientAutoConfiguration",
-        "org.springframework.ai.autoconfigure.chat.client.ChatClientAutoConfiguration",
         "org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration"
 })
 @ConditionalOnProperty(prefix = "contexa.llm", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -135,29 +145,37 @@ public class CoreLLMTieredAutoConfiguration {
     private ObjectProvider<ObservationRegistry> observationRegistryProvider;
 
     /**
-     * K148: the application's RestClient builders, the ones Spring AI builds the application's model clients with (OpenAI,
-     * Anthropic), send Contexa's model calls over Reactor Netty on Contexa's event loop, with the application's settings
-     * ({@code spring.http.client.*}): a call cut at its time limit closes its connection, which a blocking client (Apache
+     * The application's RestClient builders, the ones Spring AI builds the application's RestClient-based model clients
+     * with (Ollama; the OpenAI and Anthropic clients of Spring AI 2 are their SDKs' OkHttp clients, which carry
+     * {@code ModelCallInterceptor} instead), send Contexa's model calls over Reactor Netty on Contexa's event loop, with the application's settings
+     * ({@code spring.http.clients.*}): a call cut at its time limit closes its connection, which a blocking client (Apache
      * HttpClient, Jetty) does not. Every other request keeps the application's request factory as it is. It runs first, so a
      * customizer of the application's that sets a factory of its own keeps that factory; an application whose factory is
-     * Reactor Netty's is left as it is.
+     * Reactor Netty's is left as it is. Spring Boot 4 keeps {@link RestClientCustomizer} in its RestClient module, which
+     * an application without RestClient builders does not have, so the customizer stands in a configuration of its own
+     * that only such an application loads (Spring Boot reference, "Class Conditions").
      */
-    @Bean(name = "contexaModelCallTransportCustomizer")
-    @Order(Ordered.HIGHEST_PRECEDENCE)
-    public RestClientCustomizer contexaModelCallTransportCustomizer(
-            ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
-            ObjectProvider<ClientHttpRequestFactorySettings> requestFactorySettingsProvider) {
-        return builder -> {
-            ClientHttpRequestFactoryBuilder<?> application =
-                    requestFactoryBuilderProvider.getIfAvailable(ClientHttpRequestFactoryBuilder::detect);
-            if (application instanceof ReactorClientHttpRequestFactoryBuilder) {
-                return;
-            }
-            ClientHttpRequestFactorySettings settings =
-                    requestFactorySettingsProvider.getIfAvailable(ClientHttpRequestFactorySettings::defaults);
-            builder.requestFactory(new ModelCallRequestFactory(application.build(settings),
-                    ContexaReactorResources.onContexaLoops(ClientHttpRequestFactoryBuilder.reactor()).build(settings)));
-        };
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.boot.restclient.RestClientCustomizer")
+    public static class ModelCallTransportConfiguration {
+
+        @Bean(name = "contexaModelCallTransportCustomizer")
+        @Order(Ordered.HIGHEST_PRECEDENCE)
+        public RestClientCustomizer contexaModelCallTransportCustomizer(
+                ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
+                ObjectProvider<HttpClientSettings> requestFactorySettingsProvider) {
+            return builder -> {
+                ClientHttpRequestFactoryBuilder<?> application =
+                        requestFactoryBuilderProvider.getIfAvailable(ClientHttpRequestFactoryBuilder::detect);
+                if (application instanceof ReactorClientHttpRequestFactoryBuilder) {
+                    return;
+                }
+                HttpClientSettings settings =
+                        requestFactorySettingsProvider.getIfAvailable(HttpClientSettings::defaults);
+                builder.requestFactory(new ModelCallRequestFactory(application.build(settings),
+                        ContexaReactorResources.onContexaLoops(ClientHttpRequestFactoryBuilder.reactor()).build(settings)));
+            };
+        }
     }
 
     @Bean(name = "contexaLlmRuntimeCatalog")
@@ -170,7 +188,7 @@ public class CoreLLMTieredAutoConfiguration {
                 contexaProperties, contexaLlmBindingProperties);
     }
 
-    /** O-1: which model server a chat or embedding model calls. */
+    /** Which model server a chat or embedding model calls. */
     @Bean(name = "contexaModelServerResolver")
     @ConditionalOnMissingBean
     public SpringModelServerResolver modelServerResolver(Environment environment) {
@@ -178,7 +196,7 @@ public class CoreLLMTieredAutoConfiguration {
     }
 
     /**
-     * O-1: one gate per model server that every chat and embedding call passes. A call waits at most until its event's
+     * One gate per model server that every chat and embedding call passes. A call waits at most until its event's
      * deadline, and without one at most the event budget.
      */
     @Bean(name = "contexaModelServerGates")
@@ -383,7 +401,7 @@ public class CoreLLMTieredAutoConfiguration {
     public void init() {
     }
 
-    /** O-1: Contexa's vector store embeds through the gate of the embedding model's server. */
+    /** Contexa's vector store embeds through the gate of the embedding model's server. */
     private static EmbeddingModel gated(EmbeddingModel model, ObjectProvider<ModelServerGates> modelServerGates) {
         ModelServerGates gates = modelServerGates.getIfAvailable();
         return gates != null && !(model instanceof GatedEmbeddingModel) ? new GatedEmbeddingModel(model, gates) : model;
@@ -447,9 +465,10 @@ public class CoreLLMTieredAutoConfiguration {
     /**
      * A model call of Contexa does not wait through the model client's retry for a server that cannot be reached: a
      * stopped model server ends the call in seconds instead of minutes. The retry settings themselves are not changed.
+     * Spring AI's Ollama model and its default retry template retry with Spring Framework's RetryTemplate.
      */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = {"org.springframework.retry.support.RetryTemplate", "org.springframework.ai.retry.RetryUtils"})
+    @ConditionalOnClass(name = {"org.springframework.core.retry.RetryTemplate", "org.springframework.ai.retry.RetryUtils"})
     public static class ModelCallRetryConfiguration {
 
         @Bean
@@ -458,12 +477,69 @@ public class CoreLLMTieredAutoConfiguration {
         }
     }
 
+    /**
+     * The Anthropic SDK retries a call itself and sends it over OkHttp, which no RestClient customizer reaches.
+     * Contexa's interceptor on its HTTP clients (the application's model, through Spring AI's auto-configuration, and
+     * Contexa's instance of it) ends the SDK's retry for a model call of Contexa whose server cannot be reached, and
+     * closes the connection of a call cut at Contexa's time limit; the application's own calls pass unchanged.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.ai.anthropic.http.okhttp.AnthropicHttpClientBuilderCustomizer")
+    public static class AnthropicModelCallConfiguration {
+
+        @Bean(name = "contexaAnthropicModelCallCustomizer")
+        public AnthropicHttpClientBuilderCustomizer contexaAnthropicModelCallCustomizer() {
+            return builder -> builder.interceptor(ModelCallInterceptor.INSTANCE);
+        }
+    }
+
+    /** The OpenAI SDK's HTTP clients, as {@link AnthropicModelCallConfiguration} does for Anthropic's. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer")
+    public static class OpenAiModelCallConfiguration {
+
+        @Bean(name = "contexaOpenAiModelCallCustomizer")
+        public OpenAiHttpClientBuilderCustomizer contexaOpenAiModelCallCustomizer() {
+            return builder -> builder.interceptor(ModelCallInterceptor.INSTANCE);
+        }
+    }
+
+    /**
+     * Contexa's own OpenAI SDK clients for the OpenAI chat model Spring AI's auto-configuration builds, from the
+     * same connection properties and the application's HTTP client customizers, so Contexa's calls on that model run on a
+     * connection pool and dispatcher of their own, as Spring AI 1.1's model, built on the application's RestClient
+     * builder, sent them over Contexa's connection.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = {"org.springframework.ai.model.openai.autoconfigure.OpenAiAutoConfigurationUtil",
+            "org.springframework.ai.openai.setup.OpenAiSetup"})
+    public static class OpenAiModelClientsConfiguration {
+
+        @Bean(name = "contexaOpenAiModelClients")
+        public OpenAiModelClients contexaOpenAiModelClients(ConfigurableListableBeanFactory beanFactory,
+                                                            ObjectProvider<OpenAiConnectionDetails> connectionDetails,
+                                                            ObjectProvider<OpenAiCommonProperties> commonProperties,
+                                                            ObjectProvider<OpenAiChatProperties> chatProperties,
+                                                            ObjectProvider<ObservationRegistry> observationRegistry,
+                                                            ObjectProvider<MeterRegistry> meterRegistry,
+                                                            ObjectProvider<OpenAiHttpClientBuilderCustomizer> customizers) {
+            return new ContexaOpenAiModelClients(beanFactory, connectionDetails, commonProperties, chatProperties,
+                    observationRegistry, meterRegistry, customizers);
+        }
+    }
+
     @Configuration
     @ConditionalOnClass(name = "org.springframework.ai.ollama.OllamaChatModel")
-    public static class OllamaConfiguration implements DisposableBean {
+    public static class OllamaConfiguration implements DisposableBean, BeanFactoryAware {
 
         private ConnectionProvider modelCallConnections;
         private ReactorClientHttpConnector modelCallConnector;
+        private ConfigurableListableBeanFactory beanFactory;
+
+        @Override
+        public void setBeanFactory(BeanFactory beanFactory) {
+            this.beanFactory = beanFactory instanceof ConfigurableListableBeanFactory listable ? listable : null;
+        }
 
         @Bean(name = "contexaOllamaChatApi", defaultCandidate = false)
         @ConditionalOnProperty(prefix = "contexa.llm.chat.ollama", name = "base-url")
@@ -473,7 +549,7 @@ public class CoreLLMTieredAutoConfiguration {
                 ObjectProvider<WebClient.Builder> webClientBuilderProvider,
                 ObjectProvider<ResponseErrorHandler> responseErrorHandlerProvider,
                 ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
-                ObjectProvider<ClientHttpRequestFactorySettings> requestFactorySettingsProvider,
+                ObjectProvider<HttpClientSettings> requestFactorySettingsProvider,
                 ContexaProperties contexaProperties) {
 
             return buildOllamaApi(
@@ -492,18 +568,19 @@ public class CoreLLMTieredAutoConfiguration {
                 ContexaProperties contexaProperties,
                 ObjectProvider<SpringModelServerResolver> modelServerResolver) {
 
-            OllamaChatOptions options = OllamaChatOptions.builder().build();
+            OllamaChatOptions.Builder builder = OllamaChatOptions.builder();
             if (StringUtils.hasText(contexaProperties.getLlm().getChat().getOllama().getModel())) {
-                options.setModel(contexaProperties.getLlm().getChat().getOllama().getModel().trim());
+                builder.model(contexaProperties.getLlm().getChat().getOllama().getModel().trim());
             } else {
-                options.setModel(DEFAULT_OLLAMA_CHAT_MODEL);
+                builder.model(DEFAULT_OLLAMA_CHAT_MODEL);
             }
             if (StringUtils.hasText(contexaProperties.getLlm().getChat().getOllama().getKeepAlive())) {
-                options.setKeepAlive(contexaProperties.getLlm().getChat().getOllama().getKeepAlive().trim());
+                builder.keepAlive(contexaProperties.getLlm().getChat().getOllama().getKeepAlive().trim());
             }
+            OllamaChatOptions options = builder.build();
             OllamaChatModel model = OllamaChatModel.builder()
                     .ollamaApi(ollamaApi)
-                    .defaultOptions(options)
+                    .options(options)
                     .build();
             modelServerResolver.ifAvailable(resolver -> resolver.register(model, "ollama",
                     resolveChatOllamaBaseUrl(contexaProperties), options.getModel()));
@@ -518,7 +595,7 @@ public class CoreLLMTieredAutoConfiguration {
                 ObjectProvider<WebClient.Builder> webClientBuilderProvider,
                 ObjectProvider<ResponseErrorHandler> responseErrorHandlerProvider,
                 ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
-                ObjectProvider<ClientHttpRequestFactorySettings> requestFactorySettingsProvider,
+                ObjectProvider<HttpClientSettings> requestFactorySettingsProvider,
                 ContexaProperties contexaProperties) {
 
             String baseUrl = resolveDedicatedEmbeddingOllamaBaseUrl(contexaProperties);
@@ -561,6 +638,10 @@ public class CoreLLMTieredAutoConfiguration {
             return model;
         }
 
+        /**
+         * The streams start from a copy of the application's WebClient builder ({@link ApplicationWebClientBuilder}) with the
+         * connector Contexa's model calls need; the application's own builder is left as it is.
+         */
         private OllamaApi buildOllamaApi(
                 String baseUrl,
                 RestClient.Builder restClientBuilder,
@@ -570,8 +651,7 @@ public class CoreLLMTieredAutoConfiguration {
             return OllamaApi.builder()
                     .baseUrl(baseUrl)
                     .restClientBuilder(restClientBuilder)
-                    // a copy of the application's builder, with the connector Contexa's model calls need; the application's own builder is left as it is
-                    .webClientBuilder(webClientBuilderProvider.getIfAvailable(WebClient::builder).clone()
+                    .webClientBuilder(ApplicationWebClientBuilder.of(beanFactory, webClientBuilderProvider)
                             .clientConnector(modelCallConnector()))
                     .responseErrorHandler(responseErrorHandler)
                     .build();
@@ -600,14 +680,14 @@ public class CoreLLMTieredAutoConfiguration {
         /**
          * The builder of Contexa's model calls that wait for their answer: a copy of the application's (its interceptors, default
          * headers and the rest kept), with a Reactor Netty request factory on Contexa's event loop made from the application's
-         * settings ({@code spring.http.client.*}: timeouts, redirects, SSL bundle), the application's own Reactor Netty factory
-         * builder with its customizers when it has one. K145: the application's other clients (Apache HttpClient, Jetty) are not
+         * settings ({@code spring.http.clients.*}: timeouts, redirects, SSL bundle), the application's own Reactor Netty factory
+         * builder with its customizers when it has one. The application's other clients (Apache HttpClient, Jetty) are not
          * used for model calls: a model call cut at its time limit must close its connection, which their blocking read ignores.
          */
         static RestClient.Builder modelCallRestClient(
                 ObjectProvider<RestClient.Builder> restClientBuilderProvider,
                 ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
-                ObjectProvider<ClientHttpRequestFactorySettings> requestFactorySettingsProvider) {
+                ObjectProvider<HttpClientSettings> requestFactorySettingsProvider) {
             RestClient.Builder application = restClientBuilderProvider.getIfAvailable();
             if (application == null) {
                 return defaultModelCallRestClient();
@@ -617,12 +697,12 @@ public class CoreLLMTieredAutoConfiguration {
             ClientHttpRequestFactoryBuilder<?> reactor = requestFactories instanceof ReactorClientHttpRequestFactoryBuilder
                     ? requestFactories : ClientHttpRequestFactoryBuilder.reactor();
             return application.clone().requestFactory(ContexaReactorResources.onContexaLoops(reactor)
-                    .build(requestFactorySettingsProvider.getIfAvailable(ClientHttpRequestFactorySettings::defaults)));
+                    .build(requestFactorySettingsProvider.getIfAvailable(HttpClientSettings::defaults)));
         }
 
         /**
          * RestClient.builder() as an application without Boot's builder has it, with Spring's Reactor Netty client and its defaults
-         * on the same connections, on Contexa's event loop. K145: an Apache HttpClient or a Jetty client on the class path is not
+         * on the same connections, on Contexa's event loop. An Apache HttpClient or a Jetty client on the class path is not
          * used for model calls (its blocking read does not end at the call's time limit).
          */
         private static RestClient.Builder defaultModelCallRestClient() {
@@ -649,7 +729,7 @@ public class CoreLLMTieredAutoConfiguration {
 
            OllamaEmbeddingModel embeddingModel = OllamaEmbeddingModel.builder()
                     .ollamaApi(ollamaApi)
-                    .defaultOptions(options)
+                    .options(options)
                     .observationRegistry(observationRegistry.getIfUnique(() -> ObservationRegistry.NOOP))
                     .build();
 

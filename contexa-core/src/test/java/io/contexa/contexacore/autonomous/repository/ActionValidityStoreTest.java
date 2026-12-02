@@ -39,12 +39,12 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K-1: how long a CHALLENGE, an ESCALATE and a CHALLENGE no model decided last comes from a setting, as the time of an
- * ALLOW does (Q-28). Without a setting the times are those of production; a setting that is not a positive time reads
+ * How long a CHALLENGE, an ESCALATE and a CHALLENGE no model decided last comes from a setting, as the time of an
+ * ALLOW does. Without a setting the times are those of production; a setting that is not a positive time reads
  * as the default. Every scenario runs on the in-memory repository and, when CONTEXA_TEST_REDIS_PORT names a throwaway
  * Redis, on the Redis repository under keys of its own.
  */
-@DisplayName("K-1 판정 유지 시간 설정: CHALLENGE, ESCALATE, 기술 대체 CHALLENGE")
+@DisplayName("Decision validity settings: CHALLENGE, ESCALATE and technical fallback CHALLENGE")
 class ActionValidityStoreTest {
 
     private static final String CONTEXT = "context-hash-a";
@@ -332,98 +332,98 @@ class ActionValidityStoreTest {
     }
 
     @Test
-    @DisplayName("메모리: 설정이 없으면 CHALLENGE 1800초, ESCALATE 300초, 기술 대체 CHALLENGE 60초 동안 남는다")
+    @DisplayName("In memory: without settings a CHALLENGE lasts 1800 s, an ESCALATE 300 s and a technical fallback CHALLENGE 60 s")
     void inMemoryWithoutSettings() {
         withoutSettingsTheProductionTimesHold(inMemory());
     }
 
     @Test
-    @DisplayName("메모리: 설정하면 모든 쓰기 경로가 설정한 시간 동안 남고 그 뒤에는 없다")
+    @DisplayName("In memory: with settings every write path lasts the time set and is gone after it")
     void inMemoryUnderSettings() {
         everyWriteLastsTheTimeSet(inMemory());
     }
 
     @Test
-    @DisplayName("메모리: 0, 음수, 빈 설정은 기본값으로 읽는다")
+    @DisplayName("In memory: a zero, negative or empty setting reads as the default")
     void inMemoryUnderInvalidSettings() {
         aSettingThatIsNotAPositiveTimeReadsAsTheDefault(inMemory());
     }
 
     @Test
-    @DisplayName("메모리: CHALLENGE 설정은 ESCALATE, 기술 대체 CHALLENGE, ALLOW의 시간을 바꾸지 않는다")
+    @DisplayName("In memory: the CHALLENGE setting does not change the time of ESCALATE, technical fallback CHALLENGE or ALLOW")
     void inMemoryChallengeSettingAlone() {
         theChallengeSettingLeavesTheOtherActionsAlone(inMemory());
     }
 
     @Test
-    @DisplayName("메모리: 기술 대체 CHALLENGE 설정은 모델이 정한 CHALLENGE의 시간을 바꾸지 않는다")
+    @DisplayName("In memory: the technical fallback CHALLENGE setting does not change the time of a CHALLENGE the model decided")
     void inMemoryTechnicalSettingAlone() {
         theTechnicalSettingLeavesTheModelsChallengeAlone(inMemory());
     }
 
     @Test
-    @DisplayName("Redis: 설정이 없으면 CHALLENGE 1800초, ESCALATE 300초, 기술 대체 CHALLENGE 60초 동안 남는다")
+    @DisplayName("Redis: without settings a CHALLENGE lasts 1800 s, an ESCALATE 300 s and a technical fallback CHALLENGE 60 s")
     void redisWithoutSettings() {
         withoutSettingsTheProductionTimesHold(redis());
     }
 
     @Test
-    @DisplayName("Redis: 설정하면 모든 쓰기 경로가 설정한 시간으로 저장된다")
+    @DisplayName("Redis: with settings every write path is stored with the time set")
     void redisUnderSettings() {
         everyWriteLastsTheTimeSet(redis());
     }
 
     @Test
-    @DisplayName("Redis: 0, 음수, 빈 설정은 기본값으로 읽는다")
+    @DisplayName("Redis: a zero, negative or empty setting reads as the default")
     void redisUnderInvalidSettings() {
         aSettingThatIsNotAPositiveTimeReadsAsTheDefault(redis());
     }
 
     @Test
-    @DisplayName("Redis: CHALLENGE 설정은 ESCALATE, 기술 대체 CHALLENGE, ALLOW의 시간을 바꾸지 않는다")
+    @DisplayName("Redis: the CHALLENGE setting does not change the time of ESCALATE, technical fallback CHALLENGE or ALLOW")
     void redisChallengeSettingAlone() {
         theChallengeSettingLeavesTheOtherActionsAlone(redis());
     }
 
     @Test
-    @DisplayName("Redis: 기술 대체 CHALLENGE 설정은 모델이 정한 CHALLENGE의 시간을 바꾸지 않는다")
+    @DisplayName("Redis: the technical fallback CHALLENGE setting does not change the time of a CHALLENGE the model decided")
     void redisTechnicalSettingAlone() {
         theTechnicalSettingLeavesTheModelsChallengeAlone(redis());
     }
 
     @Test
-    @DisplayName("Redis: 시간 없는 CHALLENGE에서 시작한 붙잡기는 설정이 없으면 1800초 동안 남는다(붙잡기 스크립트 인자)")
+    @DisplayName("Redis: without a setting, a hold started from a CHALLENGE without a time lasts 1800 s (hold script argument)")
     void redisHoldScriptArgumentWithoutASetting() {
         assertTheHoldOfAChallengeWithoutATimeLasts(redisRepository(), PRODUCTION_CHALLENGE);
     }
 
     @Test
-    @DisplayName("Redis: 시간 없는 CHALLENGE에서 시작한 붙잡기는 설정한 CHALLENGE 시간 동안 남는다(붙잡기 스크립트 인자)")
+    @DisplayName("Redis: a hold started from a CHALLENGE without a time lasts the CHALLENGE time set (hold script argument)")
     void redisHoldScriptArgumentUnderASetting() {
         assertTheHoldOfAChallengeWithoutATimeLasts(withTheSettings(redisRepository()), CHALLENGE_SET);
     }
 
     @Test
-    @DisplayName("Redis: 시간 없는 붙잡기를 읽은 서버는 설정이 없으면 1800초 동안 그것을 기억한다")
+    @DisplayName("Redis: without a setting, a server that read a hold without a time remembers it for 1800 s")
     void redisHoldWithoutATimeWithoutASetting() {
         assertAHoldWithoutATimeStands(redisRepository(), PRODUCTION_CHALLENGE);
     }
 
     @Test
-    @DisplayName("Redis: 시간 없는 붙잡기를 읽은 서버는 설정한 CHALLENGE 시간 동안 그것을 기억한다")
+    @DisplayName("Redis: a server that read a hold without a time remembers it for the CHALLENGE time set")
     void redisHoldWithoutATimeUnderASetting() {
         assertAHoldWithoutATimeStands(withTheSettings(redisRepository()), CHALLENGE_SET);
     }
 
     @Test
-    @DisplayName("Redis: 장애 때 쓰려고 기억한 제한은 설정이 없으면 지금 운영 시간 동안 선다")
+    @DisplayName("Redis: without settings, a restriction remembered for use during an outage stands for the current production time")
     void redisWhatAReadKeepsWithoutSettings() {
         assertWhatAReadKeepsLasts(redisRepository(), PRODUCTION_CHALLENGE, PRODUCTION_ESCALATE,
                 PRODUCTION_TECHNICAL_CHALLENGE);
     }
 
     @Test
-    @DisplayName("Redis: 장애 때 쓰려고 기억한 제한은 설정한 시간 동안 선다")
+    @DisplayName("Redis: a restriction remembered for use during an outage stands for the time set")
     void redisWhatAReadKeepsUnderSettings() {
         assertWhatAReadKeepsLasts(withTheSettings(redisRepository()), CHALLENGE_SET, ESCALATE_SET, TECHNICAL_SET);
     }

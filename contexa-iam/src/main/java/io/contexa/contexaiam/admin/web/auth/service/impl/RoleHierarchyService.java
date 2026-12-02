@@ -20,6 +20,7 @@ import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.admin.web.auth.service.AdminChangeAudit;
 import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexaiam.common.ConsoleInput;
@@ -36,7 +37,6 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import java.util.*;
@@ -50,13 +50,13 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
 
     private final RoleHierarchyRepository roleHierarchyRepository;
     private final RoleRepository roleRepository;
-    private final RoleHierarchyImpl roleHierarchy;
+    private final ReloadableRoleHierarchy roleHierarchy;
     private final MessageSource messageSource;
     private final LastAdministratorGuard lastAdministratorGuard;
-    /** K75: a change of a role hierarchy is audited; without the facade nothing is recorded. */
+    /** A change of a role hierarchy is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** The actions of the role hierarchy changes (K75). */
+    /** The actions of the role hierarchy changes. */
     static final String CREATED = "ROLE_HIERARCHY_CREATED";
     static final String UPDATED = "ROLE_HIERARCHY_UPDATED";
     static final String DELETED = "ROLE_HIERARCHY_DELETED";
@@ -70,7 +70,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
     }
 
-    /** K75: records the changes of the role hierarchies. */
+    /** Records the changes of the role hierarchies. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }

@@ -18,6 +18,7 @@ package io.contexa.contexaiam.admin.promptquality.screen;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNav.Tab;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens.Count;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens.Menu;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -37,13 +38,14 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.8: the menu bar of the prompt quality assurance group is defined in one place; a page's bar lists
+ * The menu bar of the prompt quality assurance group is defined in one place; a page's bar lists
  * its menus in that order with their counts in the reader's language, reads the counts once and only when drawn, and
  * keeps the scope of the page. Every word of the bar and of the menus is in both languages and translated.
  */
 class PromptQualityNavTest {
 
     @Test
+    @DisplayName("The bar has the five menus in their defined order")
     void theBarHasTheFiveMenusInThePlansOrder() {
         assertThat(PromptQualityScreens.MENUS).extracting(Menu::key)
                 .containsExactly("status", "cases", "measure", "versions", "evidence");
@@ -57,11 +59,12 @@ class PromptQualityNavTest {
         assertThat(PromptQualityScreens.STATUS).isEqualTo("/contexa/admin/prompt-quality/status");
         assertThat(PromptQualityScreens.CASES).isEqualTo("/contexa/admin/prompt-quality/cases");
         assertThat(PromptQualityScreens.MEASURE).isEqualTo("/contexa/admin/prompt-quality/measure");
-        // Quality plan 3.7: the two sealed prompt screens became the sealed evidence, under the group's addresses.
+        // The two sealed prompt screens became the sealed evidence, under the group's addresses.
         assertThat(PromptQualityScreens.EVIDENCE).isEqualTo("/contexa/admin/prompt-quality/evidence");
     }
 
     @Test
+    @DisplayName("The bar lists the menus with their counts in the reader's language")
     void theBarListsTheMenusWithTheirCountsInTheReadersLanguage() {
         EnumMap<Count, Long> counts = new EnumMap<>(Count.class);
         counts.put(Count.CASES, 76L);
@@ -86,6 +89,7 @@ class PromptQualityNavTest {
     }
 
     @Test
+    @DisplayName("The counts are read once and only when the bar is drawn for the scope of the page")
     void theCountsAreReadOnceAndOnlyWhenTheBarIsDrawnForTheScopeOfThePage() {
         AtomicInteger reads = new AtomicInteger();
         List<String> scopes = new ArrayList<>();
@@ -106,6 +110,7 @@ class PromptQualityNavTest {
     }
 
     @Test
+    @DisplayName("A menu without a count or a count not read has no badge")
     void aMenuWithoutACountOrACountNotReadHasNoBadge() {
         List<Menu> menus = List.of(PromptQualityScreens.MENUS.get(0), PromptQualityScreens.MENUS.get(1));
         AtomicInteger reads = new AtomicInteger();
@@ -126,6 +131,7 @@ class PromptQualityNavTest {
     }
 
     @Test
+    @DisplayName("Every word of the bar and the menus is in both languages and translated")
     void everyWordOfTheBarAndTheMenusIsInBothLanguagesAndTranslated() throws IOException {
         Set<String> keys = new LinkedHashSet<>();
         PromptQualityScreens.MENUS.forEach(menu -> keys.add(menu.label()));
@@ -143,7 +149,7 @@ class PromptQualityNavTest {
         assertThat(keys.stream().filter(key -> key.startsWith("pqa.nav.count."))
                 .filter(key -> !english.getProperty(key).contains("{0}") || !korean.getProperty(key).contains("{0}"))
                 .toList()).as("the count in its tooltip").isEmpty();
-        // Quality plan 3.8: the name of the group, on two lines in the side menu.
+        // The name of the group, on two lines in the side menu.
         assertThat(korean.getProperty("menu.nav.pqa")).isEqualTo("프롬프트\n품질 보증");
         assertThat(english.getProperty("menu.nav.pqa")).isEqualTo("Prompt Quality\nAssurance");
         // The bar names its menus as the side menu does.

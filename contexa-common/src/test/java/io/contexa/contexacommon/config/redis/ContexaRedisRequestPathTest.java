@@ -21,7 +21,7 @@ import io.lettuce.core.ClientOptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -43,14 +43,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * PR-84: Contexa's requests stop waiting a minute on Redis, and that is Contexa's own business: the application's
+ * Contexa's requests stop waiting a minute on Redis, and that is Contexa's own business: the application's
  * connection factory and its templates stay exactly as the application configured them.
  */
 class ContexaRedisRequestPathTest {
 
     private ApplicationContextRunner runner(String... properties) {
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(RedisAutoConfiguration.class, CommonRedisAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class, CommonRedisAutoConfiguration.class))
                 .withPropertyValues(properties);
     }
 

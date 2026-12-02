@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaidentity.security.core.context;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexaidentity.security.core.bootstrap.AdapterRegistry;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
@@ -32,7 +33,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.util.CollectionUtils;
-
+
 public class FlowContextFactory {
 
     private static final Logger log = LoggerFactory.getLogger(FlowContextFactory.class);
@@ -83,7 +84,7 @@ public class FlowContextFactory {
 
                 return appContext.getBean(MfaPolicyProvider.class);
             });
-            setSharedObjectIfAbsent(http, ObjectMapper.class, ObjectMapper::new);
+            setSharedObjectIfAbsent(http, ObjectMapper.class, ContexaJsonMappers::mapper);
         }
     }
 

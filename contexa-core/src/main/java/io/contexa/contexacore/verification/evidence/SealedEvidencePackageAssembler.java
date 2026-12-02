@@ -1,7 +1,7 @@
 package io.contexa.contexacore.verification.evidence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.baseline.DecisionBaselines;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.support.PastRecordRanking;
@@ -41,7 +41,7 @@ import java.util.UUID;
  *    sessionContext, behaviorAnalysis, relatedDocuments, promptExecutionMetadata)
  *    captured by SealedEvidencePromptCaptureAspect at PromptGenerator.generatePrompt() completion.
  *
- * 2. SecurityEventContext.metadata -- CanonicalSecurityContext (captured by P1-F01 hook),
+ * 2. SecurityEventContext.metadata -- CanonicalSecurityContext (captured by the build context hook),
  *    ProcessingResult (set by ProcessingExecutionHandler)
  *
  * 3. SecurityEvent.metadata -- HTTP request facts, authentication state,
@@ -53,7 +53,7 @@ import java.util.UUID;
 @Slf4j
 public class SealedEvidencePackageAssembler {
 
-    /** How long a sealed package is kept when the host sets no retention (R4-S4, D-C). */
+    /** How long a sealed package is kept when the host sets no retention. */
     public static final Duration DEFAULT_RETENTION = Duration.ofDays(90);
     private static final int SEALED_METADATA_TEXT_LIMIT = 512;
     private static final int SEALED_METADATA_GENERIC_LIST_LIMIT = 512;
@@ -125,7 +125,7 @@ public class SealedEvidencePackageAssembler {
         }
 
         // Source 2: SecurityEvent.metadata -- CanonicalSecurityContext
-        // (stored by P1-F01 hook in SecurityDecisionPromptSections.createBuildContext()
+        // (stored by the hook in SecurityDecisionPromptSections.createBuildContext()
         //  via event.addMetadata("sealedEvidence.canonicalContext", ctx))
         CanonicalSecurityContext canonicalContext = extractCanonicalContext(event.getMetadata());
         String requestFactsJson = buildRequestFacts(event, correlationId);
@@ -159,7 +159,7 @@ public class SealedEvidencePackageAssembler {
                 .authStateJson(authStateJson)
 
                 // Section 3: CanonicalSecurityContext -- from SecurityEvent.metadata
-                // (set by P1-F01 hook in SecurityDecisionPromptSections.createBuildContext())
+                // (set by the hook in SecurityDecisionPromptSections.createBuildContext())
                 .canonicalContextJson(canonicalContextJson)
 
                 // Section 4: Baseline -- from SecurityEvent.metadata (set by ZeroTrustEventPublisher), and the
@@ -194,7 +194,7 @@ public class SealedEvidencePackageAssembler {
                 .expiresAt(Instant.now().plus(retention))
                 .build();
 
-        // docs/agent A5-6: with a signer, sealed and signed here and linked by the store after the package it stored
+        // With a signer, sealed and signed here and linked by the store after the package it stored
         // before it; without one, hashed as before (schema 2).
         if (integrity.signs()) {
             integrity.seal(pkg, null);
@@ -370,7 +370,7 @@ public class SealedEvidencePackageAssembler {
         List<Map<String, Object>> documents = List.of();
         List<PastRecordRelevance.Subject> records = List.of();
         if (promptSnapshot != null && promptSnapshot.relatedDocuments() != null) {
-            // v1.0 (D3): the past records are the exact lookup's; the similar cases are sealed apart below.
+            // v1.0: the past records are the exact lookup's; the similar cases are sealed apart below.
             List<Document> pastRecords = SimilarCases.exact(promptSnapshot.relatedDocuments());
             documents = pastRecords.stream()
                     .map(SealedPastRecordSummary::of)
@@ -381,7 +381,7 @@ public class SealedEvidencePackageAssembler {
                             : PastRecordRelevance.Subject.ofRecord(document.getMetadata(), document.getText()))
                     .toList();
         }
-        // The same computation as the prompt and the canonical reasoning: the path template and the target (W2-8).
+        // The same computation as the prompt and the canonical reasoning: the path template and the target.
         PastRecordRelevance.Subject request = PastRecordRelevance.Subject.ofRequest(
                 event == null ? null : event.getMetadata(),
                 event == null ? null : event.getDescription());
@@ -395,7 +395,7 @@ public class SealedEvidencePackageAssembler {
         if (!documents.isEmpty()) {
             rag.put("relatedDocuments", documents);
         }
-        // v1.0 (D3): the similar cases a similar-case variant drew, apart from the past records the counts state, each
+        // v1.0: the similar cases a similar-case variant drew, apart from the past records the counts state, each
         // with its relation to the request as the render computed it.
         List<Map<String, Object>> similarCases = new ArrayList<>();
         for (Document document : promptSnapshot != null ? SimilarCases.similar(promptSnapshot.relatedDocuments())
@@ -417,7 +417,7 @@ public class SealedEvidencePackageAssembler {
     }
 
     /**
-     * W6-12: whether the past records reached the prompt, read from the IDs the render drew against the records the
+     * Whether the past records reached the prompt, read from the IDs the render drew against the records the
      * lookup returned and not from how many it returned; a drawn ID the lookup did not return is named apart. A render
      * that names no drawn IDs leaves the state the event gave.
      */
@@ -481,7 +481,7 @@ public class SealedEvidencePackageAssembler {
                 "runtimeModelId",
                 "requestedModelId",
                 "preferredModel"));
-        // Plan 3.8 (9): the version the decision ran and its content hash, as fixed on the event when it started.
+        // The version the decision ran and its content hash, as fixed on the event when it started.
         putIfAbsent(metadata, PromptExecutionMetadata.PROMPT_VERSION_NAME,
                 resolveText(runtimeMetadata, SecurityDecisionPromptSections.EVENT_BUNDLE_VERSION));
         putIfAbsent(metadata, PromptExecutionMetadata.PROMPT_CONTENT_HASH,
@@ -659,11 +659,11 @@ public class SealedEvidencePackageAssembler {
         decision.put("confidence", result.resolveAuditConfidence());
         decision.put("reasoning", result.getReasoning());
         decision.put("llmReasoning", result.getLlmReasoning());
-        // W4-3: the reason codes the model gave with the fact IDs they cite; a v19 decision has none.
+        // The reason codes the model gave with the fact IDs they cite; a v19 decision has none.
         if (result.getReasonCodes() != null && !result.getReasonCodes().isEmpty()) {
             decision.put("reasonCodes", result.getReasonCodes());
         }
-        // V-3: the explanations a v21 model weighed, with the fact IDs for and against each; none before v21.
+        // The explanations a v21 model weighed, with the fact IDs for and against each; none before v21.
         if (result.getHypotheses() != null && !result.getHypotheses().isEmpty()) {
             decision.put("hypotheses", result.getHypotheses());
         }
@@ -702,7 +702,7 @@ public class SealedEvidencePackageAssembler {
                 decision.put("decisionAppliedStage", decisionStage);
             }
         }
-        // N-OUT-1 (G1-2, G2-8): the model output the decision came from: the first verdict, the re-call, the raw
+        // The model output the decision came from: the first verdict, the re-call, the raw
         // answers and the effective settings, as the decision recorded them.
         Map<String, Object> modelOutput = new LinkedHashMap<>();
         if (eventMetadata != null) {
@@ -713,7 +713,7 @@ public class SealedEvidencePackageAssembler {
                 }
             }
         }
-        // N-OUT-3: every output retry of the decision, layer by layer; the single fields hold the last layer's.
+        // Every output retry of the decision, layer by layer; the single fields hold the last layer's.
         if (eventMetadata != null
                 && eventMetadata.get(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES) instanceof List<?> retries
                 && !retries.isEmpty()) {
@@ -722,12 +722,12 @@ public class SealedEvidencePackageAssembler {
         if (!modelOutput.isEmpty()) {
             decision.put("modelOutput", modelOutput);
         }
-        // N-SHD-1: a shadow run's seal names the request its copy was made from, the id the decision is sealed under.
+        // A shadow run's seal names the request its copy was made from, the id the decision is sealed under.
         if (eventMetadata != null && eventMetadata.get(PromptShadowRun.ORIGINAL_REQUEST_ID) instanceof String original
                 && !original.isBlank()) {
             decision.put(PromptShadowRun.ORIGINAL_REQUEST_ID, original);
         }
-        // W6-6: every model call of the decision, layer by layer, as the event recorded them.
+        // Every model call of the decision, layer by layer, as the event recorded them.
         if (eventMetadata != null
                 && eventMetadata.get(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES) instanceof List<?> stages
                 && !stages.isEmpty()) {
@@ -876,7 +876,7 @@ public class SealedEvidencePackageAssembler {
         }
         try {
             return objectMapper.writeValueAsString(map);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("[SealedEvidence] Failed to serialize to JSON", e);
             return null;
         }

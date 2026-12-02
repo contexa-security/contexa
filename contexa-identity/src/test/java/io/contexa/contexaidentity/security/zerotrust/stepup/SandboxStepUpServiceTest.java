@@ -53,7 +53,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** Ownership design S-2: the verification-only step-up of mode SANDBOX. */
+/** The verification-only step-up of mode SANDBOX. */
 class SandboxStepUpServiceTest {
 
     private final ZeroTrustActionRepository actions = mock(ZeroTrustActionRepository.class);
@@ -325,7 +325,7 @@ class SandboxStepUpServiceTest {
     }
 
     @Test
-    @DisplayName("Q-12: a session another session's answer left stopped answers with the application's re-authentication too")
+    @DisplayName("A session another session's answer left stopped answers with the application's re-authentication too")
     void theApplicationsReauthenticationOfASessionStillHeld() {
         Instant challengedAt = Instant.parse("2026-11-03T10:00:00Z");
         when(actions.challengeHeldSince("alice")).thenReturn(challengedAt);
@@ -338,7 +338,7 @@ class SandboxStepUpServiceTest {
     }
 
     /**
-     * Exception test E-S8 (2026-11-03): fifteen code requests in a row under a CHALLENGE sent fifteen mails, so a
+     * Fifteen code requests in a row under a CHALLENGE sent fifteen mails, so a
      * session under a CHALLENGE could flood the user's mailbox.
      */
     @Test
@@ -370,7 +370,7 @@ class SandboxStepUpServiceTest {
     }
 
     /**
-     * Exception test E-S14 (2026-11-03): eight requests at once with one valid code all passed, because the token
+     * Eight requests at once with one valid code all passed, because the token
      * service reads the code before it deletes it, so each of them found it. A code is spent once.
      */
     @Test

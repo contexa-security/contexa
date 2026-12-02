@@ -226,7 +226,7 @@ public class DynamicModelSelectionStrategy implements ModelSelectionStrategy {
 
     private String inferModelId(ChatModel model, String fallbackModelId) {
         if (model != null) {
-            ChatOptions options = model.getDefaultOptions();
+            ChatOptions options = model.getOptions();
             if (options != null && hasText(options.getModel())) {
                 return options.getModel().trim();
             }

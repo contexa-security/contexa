@@ -1,12 +1,13 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.components.prompt.PromptTokenEstimate;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -19,18 +20,19 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * TO-5 (plan 5.3.2): the sizes the budget profiles are set against. For every golden case and budget profile, the token
+ * The sizes the budget profiles are set against. For every golden case and budget profile, the token
  * estimate of the v19 and the v20 bundle's prompt as the model gets it (counted for the showcase model), with the profile's
  * budget and whether the prompt is over it, and the v20 bundle's Layer2 second passes, reported to
  * build/reports/prompt-bundle/budget-sizes.json.
  */
 class PromptBudgetSizeReportTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private static final ObjectMapper JSON = ContexaJsonMappers.builder().enable(SerializationFeature.INDENT_OUTPUT)
+            .build();
     private static final Map<String, String> MODEL = Map.of("runtimeModelId", "gpt-5-nano");
 
     /**
-     * TO-5: the budget profiles fit the prompts as the model gets them, first passes in L1 and L2 and Layer2 second
+     * The budget profiles fit the prompts as the model gets them, first passes in L1 and L2 and Layer2 second
      * passes in L2, so the observed budget is over only for a prompt larger than the golden ones.
      */
     @Test
@@ -60,7 +62,7 @@ class PromptBudgetSizeReportTest {
             }
         }
         assertThat(over).isEmpty();
-        // Trimming takes facts out, so the budget is observed unless a deployment turns enforcement on (TO-5).
+        // Trimming takes facts out, so the budget is observed unless a deployment turns enforcement on.
         assertThat(new TieredStrategyProperties().getPromptRuntime().getBudgetEnforcement())
                 .isEqualTo(TieredStrategyProperties.PromptRuntime.BudgetEnforcement.OBSERVE_ONLY);
     }
@@ -98,7 +100,7 @@ class PromptBudgetSizeReportTest {
                 assertThat(totals).hasSize(golden.cases().size()).allMatch(total -> total > 0);
             }
             {
-                // The Layer2 second pass over a first prompt whose past records were not retrieved (W3-9).
+                // The Layer2 second pass over a first prompt whose past records were not retrieved.
                 List<Integer> totals = new ArrayList<>();
                 for (JsonNode goldenCase : golden.cases()) {
                     if (goldenCase.path("ragResults").path("relatedDocuments").isEmpty()) {

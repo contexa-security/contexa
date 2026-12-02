@@ -999,7 +999,7 @@
 }
 
 /* ============================================================
-   ROLE CARD (Users 탭 직접 역할) — 역할명 위, CRUD 아래 분리 레이아웃
+   ROLE CARD (roles given directly on the Users tab): role name above, CRUD below, in separate rows
    ============================================================ */
 .ac-role-card {
     position: relative;
@@ -1022,7 +1022,7 @@
     background: linear-gradient(180deg, rgba(67, 56, 202, 0.18) 0%, rgba(15, 23, 42, 0.65) 100%);
 }
 
-/* 헤더: 마스터 토글 + 아이콘 + 역할명/설명 */
+/* Header: master toggle + icon + role name/description */
 .ac-role-card-head {
     display: flex;
     align-items: center;
@@ -1082,14 +1082,14 @@
     white-space: nowrap;
 }
 
-/* 구분선 */
+/* Divider */
 .ac-role-card-divider {
     height: 1px;
     background: linear-gradient(90deg, transparent 0%, rgba(99, 102, 241, 0.25) 30%, rgba(99, 102, 241, 0.25) 70%, transparent 100%);
     margin: 0.75rem 0 0.625rem;
 }
 
-/* CRUD 섹션 (역할명 아래) */
+/* CRUD section (below the role name) */
 .ac-role-card-section {
     display: flex;
     flex-direction: column;
@@ -1112,7 +1112,7 @@
     opacity: 0.8;
 }
 
-/* CRUD 칩 그룹 — 역할 비활성 시 흐림+잠금 */
+/* CRUD chip group: dimmed and locked while the role is off */
 .ac-role-card .ac-crud-group {
     display: flex;
     flex-wrap: wrap;
@@ -1125,7 +1125,7 @@
     pointer-events: none;
 }
 
-/* 칩 디자인 — Read/Write/Update/Delete 색상 강조 */
+/* Chip design: Read/Write/Update/Delete highlighted by colour */
 .ac-crud-chip {
     --crud-color: #94a3b8;
     cursor: pointer;
@@ -1193,7 +1193,7 @@
     letter-spacing: 0.04em;
 }
 
-/* 추가 권한 (비-CRUD) 칩 — 보라 계열로 CRUD 와 시각적 구분 */
+/* Additional permission (non-CRUD) chips: purple tones set them apart from CRUD */
 .ac-extra-group {
     display: flex;
     flex-wrap: wrap;
@@ -1260,7 +1260,7 @@
     opacity: 1;
 }
 
-/* 매핑 표시 — 역할에 매핑된 권한 (자동 체크된 상태 또는 체크 권장) */
+/* Mapping mark: a permission mapped to the role (checked automatically, or recommended to check) */
 .ac-crud-chip.mapped .ac-crud-chip-body,
 .ac-extra-chip.mapped .ac-extra-chip-body {
     border-style: solid;
@@ -1274,7 +1274,7 @@
     color: var(--crud-color, #a78bfa);
 }
 
-/* 권한 더보기 토글 — 접힘 상태 기본, 클릭 시 펼침 */
+/* "More permissions" toggle: collapsed by default, expands on click */
 .ac-extra-section {
     overflow: hidden;
 }
@@ -1322,7 +1322,7 @@
     transform: rotate(180deg);
 }
 
-/* 펼침/접힘 — 그룹 영역 */
+/* Expand/collapse: group area */
 .ac-extra-section .ac-extra-group {
     max-height: 0;
     margin-top: 0;
@@ -1336,7 +1336,7 @@
     opacity: 1;
 }
 
-/* 권한 할당 헤더 — 안내 문구 */
+/* Permission assignment header: guidance text */
 .ac-section-header-text {
     display: flex;
     flex-direction: column;
@@ -1361,7 +1361,7 @@
     opacity: 0.85;
 }
 
-/* 권한 그리드 — 필수 권한 (READ) 강조 + 비활성화 */
+/* Permission grid: the required permission (READ) highlighted and disabled */
 .ac-checkbox-item.required {
     background: rgba(99, 102, 241, 0.12) !important;
     border-color: rgba(99, 102, 241, 0.4) !important;

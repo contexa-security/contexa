@@ -26,8 +26,8 @@ import java.util.Random;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-2: listed values are ordered by the dictionary rules (dictionary 1.5, 2.2 and 7), so the prompt is the same
- * whatever order the inputs come in (plan 8.6).
+ * Listed values are ordered by the dictionary rules, so the prompt is the same
+ * whatever order the inputs come in.
  */
 class PromptListOrderTest {
 

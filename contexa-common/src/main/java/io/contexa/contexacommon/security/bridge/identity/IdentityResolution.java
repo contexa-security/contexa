@@ -39,7 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The one function that makes the identity of a request (bridge v2): the sources of {@link Settings#order()} are tried
+ * The one function that makes the identity of a request: the sources of {@link Settings#order()} are tried
  * in turn, and the first that names a user Contexa can identify gives the identity. A source with nothing for the request
  * is skipped. Nothing of it fails the application's request: a failure of the application's resolver or mapper is caught,
  * counted and reported, and the request goes on without a Contexa identity.
@@ -114,7 +114,7 @@ public final class IdentityResolution {
     }
 
     /**
-     * bridge v2 B5-2, ContexaBridge.signedIn: the identity of a user the application named for the request itself, by the
+     * ContexaBridge.signedIn: the identity of a user the application named for the request itself, by the
      * same rules as a user it puts in the request attribute ({@link ContexaSubject#REQUEST_ATTRIBUTE}), its mail address
      * from the mail address provider included.
      */

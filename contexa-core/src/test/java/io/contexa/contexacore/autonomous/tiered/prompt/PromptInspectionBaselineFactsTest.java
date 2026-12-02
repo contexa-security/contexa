@@ -10,6 +10,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -22,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The fact accuracy check on the USER BASELINE lines drawn from the sealed baseline view (the canonical context seals
- * the final view the decision used), on golden renders; the real v20 packages the showcase engine sealed are not read
- * again (decision D7).
+ * the final view the decision used), on golden renders; the real v20 packages a deployment's engine sealed are not
+ * read again.
  */
 class PromptInspectionBaselineFactsTest {
 
@@ -34,14 +35,16 @@ class PromptInspectionBaselineFactsTest {
             "UsualResourceClass", "UsualExportSize", "UsualRequestRate", "UsualSessionLength", "UsualPrivilegedActions",
             "KnownRareTasks");
 
-    /** Plan 6-2 (decision D7): the showcase engine's v20 packages are of a bundle this build no longer ships. */
+    /** The v20 packages a deployment's engine sealed are of a bundle this build no longer ships. */
     @Test
+    @DisplayName("Real packages a deployment sealed with the v20 bundle are not read again")
     void realShowcasePackagesOfTheV20BundleAreNotReadAgain() {
         assertThat(EarlierBundleInspection.assertNotReadAgain(INSPECTOR, InspectionGolden.showcaseSealed())).isPositive();
     }
 
     /** Every baseline view line a golden render draws is compared with the sealed view and found the same. */
     @Test
+    @DisplayName("Golden renders have their baseline view lines compared")
     void goldenRendersHaveTheirBaselineViewLinesCompared() {
         int compared = 0;
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
@@ -61,6 +64,7 @@ class PromptInspectionBaselineFactsTest {
     }
 
     @Test
+    @DisplayName("A baseline line saying other than the sealed view is pointed at")
     void aBaselineLineSayingOtherThanTheSealedViewIsPointedAt() {
         InspectionGolden.Render render = withLine("UsualHours: ");
         String line = lineStarting(render.userPrompt(), "UsualHours: ");
@@ -73,6 +77,7 @@ class PromptInspectionBaselineFactsTest {
     }
 
     @Test
+    @DisplayName("Without a sealed baseline view the view lines cannot be compared and say so")
     void withoutASealedBaselineViewTheViewLinesCannotBeComparedAndSaySo() {
         SealedEvidencePackage sealed = withLine("UsualHours: ").sealed();
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER.deserialize(sealed.getCanonicalContextJson());
@@ -87,12 +92,13 @@ class PromptInspectionBaselineFactsTest {
     }
 
     /**
-     * A user without any learning (P3-extra-41, as the showcase sealed it: package 5059): no baseline view is sealed and
+     * A user without any learning (as a deployment sealed it): no baseline view is sealed and
      * the sealed baseline state is NONE, so the render can only say "not learned" on the view lines and the devices;
      * they are compared with that state instead of being left unchecked. A line the dictionary leaves out without a
      * value is not drawn for such a user; a package that still states one is pointed at.
      */
     @Test
+    @DisplayName("Without any learning the view lines are compared with the sealed none state")
     void withoutAnyLearningTheViewLinesAreComparedWithTheSealedNoneState() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "UsualHours: ")
                 && InspectionGolden.hasLine(text, "UsualDevices: ") && InspectionGolden.hasLine(text, "BaselineStatus: ")
@@ -146,6 +152,7 @@ class PromptInspectionBaselineFactsTest {
     }
 
     @Test
+    @DisplayName("The seasonal pattern is compared with the sealed work profile")
     void theSeasonalPatternIsComparedWithTheSealedWorkProfile() {
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains("=== USER BASELINE"));
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER.deserialize(
@@ -167,10 +174,11 @@ class PromptInspectionBaselineFactsTest {
     }
 
     /**
-     * Q-79 A1: without an observed view the evidence line states the sealed trust profiles; a collector the sealed
+     * Without an observed view the evidence line states the sealed trust profiles; a collector the sealed
      * context does not hold is pointed at. The line holds no baseline state.
      */
     @Test
+    @DisplayName("The evidence line names the sealed trust profiles")
     void theEvidenceLineNamesTheSealedTrustProfiles() {
         // A render without an observed view: with one, the line's window and observations are what is compared.
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains(EVIDENCE_LINE)
@@ -187,10 +195,11 @@ class PromptInspectionBaselineFactsTest {
     }
 
     /**
-     * W3-19, Q-79 A1: a package sealed in the form before Q-79 names the baseline state on its evidence line; that state
+     * A package sealed in the earlier form names the baseline state on its evidence line; that state
      * is the state the render sealed, and without a sealed state it cannot be compared.
      */
     @Test
+    @DisplayName("The former evidence state is compared with the sealed baseline state")
     void theFormerEvidenceStateIsComparedWithTheSealedBaselineState() {
         InspectionGolden.Render render = InspectionGolden.render(text -> text.contains(EVIDENCE_LINE));
         Object sealedState = render.executionMetadata().get("promptBaselineStatus");
@@ -217,10 +226,11 @@ class PromptInspectionBaselineFactsTest {
     }
 
     /**
-     * R1b-1: the BaselineStatus line names the baseline state the render sealed ({@code promptBaselineStatus}); another
+     * The BaselineStatus line names the baseline state the render sealed ({@code promptBaselineStatus}); another
      * state is pointed at, and a package sealed before the state was kept cannot be compared.
      */
     @Test
+    @DisplayName("The baseline status is compared with the sealed baseline state")
     void theBaselineStatusIsComparedWithTheSealedBaselineState() {
         InspectionGolden.Render render = InspectionGolden.render(text -> InspectionGolden.hasLine(text, "BaselineStatus: "));
         Object sealedState = render.executionMetadata().get("promptBaselineStatus");

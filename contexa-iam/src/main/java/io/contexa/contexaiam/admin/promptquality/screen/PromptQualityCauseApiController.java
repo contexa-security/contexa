@@ -35,7 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Objects;
 
 /**
- * Quality plan 3.5, 3.8: the JSON of the view of the wrong cases and their causes under measure and compare: the
+ * The JSON of the view of the wrong cases and their causes under measure and compare: the
  * causes of the latest finished measurement of the scope or of one asked for, with the decisions rated inadequate when
  * asked, and the change of a cause an administrator makes, a POST the console's CSRF protection covers.
  */

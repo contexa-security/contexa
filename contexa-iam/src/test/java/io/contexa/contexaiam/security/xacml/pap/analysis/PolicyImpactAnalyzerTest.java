@@ -140,14 +140,14 @@ class PolicyImpactAnalyzerTest {
         return user;
     }
 
-    // ── 1. 기본 영향 분석 ───────────────────────────────────────
+    // ── 1. Basic impact analysis ────────────────────────────────
 
     @Nested
-    @DisplayName("기본 영향 분석")
+    @DisplayName("Basic impact analysis")
     class BasicImpact {
 
         @Test
-        @DisplayName("타겟이 없는 정책은 영향 없음")
+        @DisplayName("A policy without targets has no impact")
         void noTargetsNoImpact() {
             Policy candidate = Policy.builder().name("empty").effect(Policy.Effect.ALLOW).priority(100).build();
             when(policyRepository.findAllWithDetails()).thenReturn(List.of());
@@ -160,7 +160,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("기존 정책 없고 새 ALLOW 정책 추가 시 모든 사용자가 접근 획득")
+        @DisplayName("With no existing policy, adding a new ALLOW policy gives every user access")
         void newAllowPolicyGrantsAccess() {
             Policy candidate = buildPolicy(null, "allow-users", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_USER')");
@@ -194,7 +194,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("기존 ALLOW 정책이 있는 곳에 DENY 추가 시 접근 상실")
+        @DisplayName("Adding DENY where an ALLOW policy exists takes access away")
         void denyOverridesExistingAllow() {
             Policy existing = buildPolicy(1L, "allow-existing", Policy.Effect.ALLOW,
                     "/api/data", "GET", "hasAuthority('ROLE_USER')");
@@ -214,15 +214,15 @@ class PolicyImpactAnalyzerTest {
         }
     }
 
-    // ── 2. 역할 계층 반영 ───────────────────────────────────────
+    // ── 2. Role hierarchy ───────────────────────────────────────
 
     @Nested
-    @DisplayName("역할 계층 반영")
+    @DisplayName("Role hierarchy")
     class RoleHierarchyImpact {
 
         @Test
         @SuppressWarnings("unchecked")
-        @DisplayName("역할 계층에 의해 하위 역할 정책이 상위 역할 사용자에게도 영향")
+        @DisplayName("Through the role hierarchy, a lower role's policy also affects users of a higher role")
         void hierarchyExpandsImpact() {
             Policy candidate = buildPolicy(null, "deny-user", Policy.Effect.DENY,
                     "/api/reports", "GET", "hasAuthority('ROLE_USER')");
@@ -268,14 +268,14 @@ class PolicyImpactAnalyzerTest {
         }
     }
 
-    // ── 3. unchanged 카운트 정확성 ──────────────────────────────
+    // ── 3. Accurate unchanged count ─────────────────────────────
 
     @Nested
-    @DisplayName("unchanged 카운트 정확성")
+    @DisplayName("Accurate unchanged count")
     class UnchangedCount {
 
         @Test
-        @DisplayName("영향 없는 사용자는 unchanged에 포함됨")
+        @DisplayName("Unaffected users are counted as unchanged")
         void unchangedUserCounted() {
             Policy candidate = buildPolicy(null, "deny-admin", Policy.Effect.DENY,
                     "/api/admin", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -293,7 +293,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("여러 타겟 경로가 있어도 사용자별 unchanged는 1회만 카운트됨")
+        @DisplayName("With several target paths, each user is counted as unchanged only once")
         void unchangedNotDuplicatedForMultipleTargets() {
             Policy candidate = Policy.builder().name("multi-target").effect(Policy.Effect.DENY).priority(100).build();
             candidate.getTargets().add(PolicyTarget.builder()
@@ -317,14 +317,14 @@ class PolicyImpactAnalyzerTest {
         }
     }
 
-    // ── 4. 영향받는 리소스 분석 ─────────────────────────────────
+    // ── 4. Affected resource analysis ───────────────────────────
 
     @Nested
-    @DisplayName("영향받는 리소스 분석")
+    @DisplayName("Affected resource analysis")
     class AffectedResources {
 
         @Test
-        @DisplayName("기존 정책이 동일 타겟을 보호하면 matchedPolicyNames에 포함됨")
+        @DisplayName("An existing policy guarding the same target is in matchedPolicyNames")
         void existingPoliciesListed() {
             Policy existing1 = buildPolicy(1L, "policy-a", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_USER')");
@@ -345,7 +345,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("기존 정책이 없으면 빈 matchedPolicyNames")
+        @DisplayName("Empty matchedPolicyNames without existing policies")
         void noExistingPolicies() {
             Policy candidate = buildPolicy(null, "new", Policy.Effect.ALLOW,
                     "/api/new", "GET", "permitAll");
@@ -360,14 +360,14 @@ class PolicyImpactAnalyzerTest {
         }
     }
 
-    // ── 5. 조건 평가 ────────────────────────────────────────────
+    // ── 5. Condition evaluation ─────────────────────────────────
 
     @Nested
-    @DisplayName("SpEL 조건 평가")
+    @DisplayName("SpEL condition evaluation")
     class ConditionEvaluation {
 
         @Test
-        @DisplayName("사용자가 조건에 필요한 권한을 갖지 않으면 영향 없음")
+        @DisplayName("No impact when the user lacks the authority the condition needs")
         void userWithoutRequiredAuthority() {
             Policy candidate = buildPolicy(null, "admin-only", Policy.Effect.DENY,
                     "/api/admin", "GET", "hasAuthority('ROLE_ADMIN')");
@@ -383,7 +383,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("permitAll 조건은 모든 사용자에게 매칭됨")
+        @DisplayName("A permitAll condition matches every user")
         void permitAllMatchesEveryone() {
             Policy candidate = buildPolicy(null, "public-deny", Policy.Effect.DENY,
                     "/api/public", "GET", "permitAll");
@@ -398,7 +398,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("AI 조건(#ai.)은 영향 분석에서 매칭으로 간주됨")
+        @DisplayName("An AI condition (#ai.) counts as a match in the impact analysis")
         void aiConditionAssumedMatch() {
             Policy candidate = buildPolicy(null, "ai-policy", Policy.Effect.ALLOW,
                     "/api/secured", "GET", "#ai.isAllowed()");
@@ -413,7 +413,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("hasRole('ADMIN')은 hasAuthority('ROLE_ADMIN')과 동일하게 평가됨")
+        @DisplayName("hasRole('ADMIN') is evaluated the same as hasAuthority('ROLE_ADMIN')")
         void hasRoleEquivalent() {
             Policy candidate = buildPolicy(null, "role-deny", Policy.Effect.DENY,
                     "/api/admin", "GET", "hasRole('ADMIN')");
@@ -428,14 +428,14 @@ class PolicyImpactAnalyzerTest {
         }
     }
 
-    // ── 6. 엣지 케이스 ──────────────────────────────────────────
+    // ── 6. Edge cases ───────────────────────────────────────────
 
     @Nested
-    @DisplayName("엣지 케이스")
+    @DisplayName("Edge cases")
     class EdgeCases {
 
         @Test
-        @DisplayName("사용자가 없으면 영향 분석 결과도 비어 있음")
+        @DisplayName("Without users the impact analysis result is empty")
         void noUsers() {
             Policy candidate = buildPolicy(null, "policy", Policy.Effect.ALLOW,
                     "/api/test", "GET", "permitAll");
@@ -450,7 +450,7 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("METHOD 타겟은 영향 분석에서 무시됨 (URL만 분석)")
+        @DisplayName("METHOD targets are ignored by the impact analysis (only URLs are analysed)")
         void methodTargetIgnored() {
             Policy candidate = Policy.builder().name("method-policy").effect(Policy.Effect.ALLOW).priority(100).build();
             candidate.getTargets().add(PolicyTarget.builder()

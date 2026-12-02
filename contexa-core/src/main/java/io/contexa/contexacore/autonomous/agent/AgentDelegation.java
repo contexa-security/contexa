@@ -22,7 +22,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * A delegation Contexa keeps (docs/agent OC-1): a person delegated work to an agent, within operations and resources,
+ * A delegation Contexa keeps: a person delegated work to an agent, within operations and resources,
  * for a period. It ends when it expires or is revoked; an ended delegation is kept, since its end is a fact a decision
  * weighs.
  *
@@ -70,7 +70,7 @@ public record AgentDelegation(
         @Nullable Integer maxItemsPerRequest,
         @Nullable Integer maxItemsTotal) {
 
-    /** A delegation that states no quantity limit (the form before RL-6). */
+    /** A delegation that states no quantity limit (the form before delegations stated quantity limits). */
     public AgentDelegation(String delegationId, @Nullable String tenantId, String delegatorId, String agentId,
                            @Nullable String objectiveId, @Nullable String objectiveFamily,
                            @Nullable String objectiveSummary, List<String> allowedOperations,

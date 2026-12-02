@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Puts, deletes and lists the company records for the admin API and the console (docs/agent OC-2), and audits every
+ * Puts, deletes and lists the company records for the admin API and the console, and audits every
  * change with who made it.
  */
 public class CompanyRecordsAdminService {

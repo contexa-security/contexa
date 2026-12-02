@@ -36,7 +36,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** QF-57: the expiry of the access token behind any OAuth2 token authentication bounds how long its id is tracked. */
+/** The expiry of the access token behind any OAuth2 token authentication bounds how long its id is tracked. */
 class AISecurityContextTokenExpiryTest {
 
     private final Instant expiresAt = Instant.now().plus(10, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);

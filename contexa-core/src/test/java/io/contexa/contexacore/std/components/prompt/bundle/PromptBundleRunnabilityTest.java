@@ -27,9 +27,9 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.9: a version of the database (v2.0) runs when the version table of its scope has it and it is not hidden; it
+ * A version of the database (v2.0) runs when the version table of its scope has it and it is not hidden; it
  * need not be in the build and never reads a manifest. A bundle keeps its rule: its manifest is in the build, and a
- * security decision manifest no code of this build draws is a record only (K1).
+ * security decision manifest no code of this build draws is a record only.
  */
 class PromptBundleRunnabilityTest {
 

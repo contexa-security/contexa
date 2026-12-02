@@ -23,7 +23,7 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * A time limit on work that calls a model, counted from the work's start without the time it waits at a model server's
- * gate (O-1 (3)). The wait is bounded by the event's budget instead: the earliest deadline of the timer and its
+ * gate. The wait is bounded by the event's budget instead: the earliest deadline of the timer and its
  * parents, which the gate takes as the longest it lets a call wait.
  * <p>
  * The work runs with the timer bound to its thread ({@link #bind(Callable)}); a timer started there has it as its
@@ -74,19 +74,19 @@ public final class ModelCallTimer {
         return this;
     }
 
-    /** Q-23: marks the work as the first decision of a session, which goes before others at a model server's gate. */
+    /** Marks the work as the first decision of a session, which goes before others at a model server's gate. */
     public ModelCallTimer firstInLine(boolean firstInLine) {
         this.firstInLine = firstInLine;
         return this;
     }
 
-    /** Q-23: whether this timer or a parent marks the work as the first decision of a session. */
+    /** Whether this timer or a parent marks the work as the first decision of a session. */
     public boolean firstInLine() {
         return firstInLine || (parent != null && parent.firstInLine());
     }
 
     /**
-     * Plan 3.10 (4): marks the work as one that waits behind the decisions at a model server's gate (a trial of a prompt
+     * Marks the work as one that waits behind the decisions at a model server's gate (a trial of a prompt
      * version replaying sealed decisions): it shares the server's slots, but a decision waiting in line goes first.
      */
     public ModelCallTimer behindDecisions(boolean behind) {

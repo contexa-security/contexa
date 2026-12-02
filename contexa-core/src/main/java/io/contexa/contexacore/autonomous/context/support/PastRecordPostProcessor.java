@@ -23,7 +23,7 @@ import org.springframework.util.StringUtils;
 import java.util.List;
 
 /**
- * BR-S4: the post-retrieval step of the past records behind Spring AI's {@link DocumentPostProcessor} contract. It
+ * The post-retrieval step of the past records behind Spring AI's {@link DocumentPostProcessor} contract. It
  * ranks the retrieved records by {@link PastRecordRanking} (similarity, then the latest, then the stored ID; the copies
  * of one record take one place) and, with a limit, keeps the first of them. The query is not read: the ranking keys
  * are the records' own. The vector search of the past records, the PAST RECORDS lines of a prompt and the prompt

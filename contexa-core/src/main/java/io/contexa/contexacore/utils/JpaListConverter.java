@@ -15,17 +15,16 @@
  */
 package io.contexa.contexacore.utils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 
@@ -33,7 +32,7 @@ import java.util.List;
 public class JpaListConverter implements AttributeConverter<List<?>, String> {
 
     private static final Logger logger = LoggerFactory.getLogger(JpaListConverter.class);
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
 
     @Override
     public String convertToDatabaseColumn(List<?> attribute) {
@@ -42,7 +41,7 @@ public class JpaListConverter implements AttributeConverter<List<?>, String> {
         }
         try {
             return objectMapper.writeValueAsString(attribute);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.error("Error converting list to JSON string", e);
             throw new IllegalArgumentException("Could not convert list to JSON", e);
         }
@@ -55,7 +54,7 @@ public class JpaListConverter implements AttributeConverter<List<?>, String> {
         }
         try {
             return objectMapper.readValue(dbData, new TypeReference<List<?>>() {});
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             logger.error("Error converting JSON string to list", e);
             throw new IllegalArgumentException("Could not convert JSON to list", e);
         }

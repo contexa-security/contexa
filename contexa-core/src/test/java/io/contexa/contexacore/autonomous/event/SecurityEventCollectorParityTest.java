@@ -15,7 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.event;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
@@ -28,6 +27,7 @@ import io.contexa.contexacore.properties.SecurityKafkaProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 class SecurityEventCollectorParityTest {
 
     @Test
-    @DisplayName("standalone와 distributed 경로는 같은 ZeroTrust 입력에 대해 같은 SecurityEvent shape를 만들어야 한다")
+    @DisplayName("The standalone and distributed paths should build the same SecurityEvent shape for the same ZeroTrust input")
     void shouldProduceEquivalentSecurityEventsAcrossStandaloneAndDistributedPaths() throws Exception {
         ZeroTrustSpringEvent sourceEvent = ZeroTrustSpringEvent.builder("test")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
@@ -73,6 +73,7 @@ class SecurityEventCollectorParityTest {
     }
 
     @Test
+    @DisplayName("Listener action filters should use final autonomous action")
     void listenerActionFiltersShouldUseFinalAutonomousAction() {
         SecurityEvent event = SecurityEvent.builder().eventId("event-final-action").build();
         AtomicReference<SecurityEvent> sink = new AtomicReference<>();

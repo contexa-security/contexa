@@ -39,7 +39,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The delegation an OAuth2 access token states (A1-1, AG-11a), read from the authentication of the request, so it
+ * The delegation an OAuth2 access token states, read from the authentication of the request, so it
  * works the same whether Contexa's chain or the host's resource server validated the token. The token forms are those
  * of {@link AgentTokenClaims}; prior actors of an RFC 8693 chain are kept as facts and never as grounds for access.
  *
@@ -65,7 +65,7 @@ public class TokenDelegationStampResolver implements DelegationStampResolver {
         this(AgentClientDirectory.NONE);
     }
 
-    /** A resolver that also reads tokens of the clients the directory names as approved agents (A1-2). */
+    /** A resolver that also reads tokens of the clients the directory names as approved agents. */
     public TokenDelegationStampResolver(AgentClientDirectory agentClientDirectory) {
         this.agentClientDirectory = agentClientDirectory != null ? agentClientDirectory : AgentClientDirectory.NONE;
     }

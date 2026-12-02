@@ -15,9 +15,17 @@
  */
 package io.contexa.contexacore.std.llm.client;
 
+import com.anthropic.core.JsonValue;
+import com.anthropic.core.http.Headers;
+import com.anthropic.errors.BadRequestException;
+import com.anthropic.errors.InternalServerException;
+import com.anthropic.errors.RateLimitException;
+import com.anthropic.errors.UnauthorizedException;
+import com.anthropic.errors.UnexpectedStatusCodeException;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
@@ -28,6 +36,7 @@ import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketException;
 import java.net.UnknownHostException;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,7 +72,7 @@ class UnifiedLLMOrchestratorProviderFailureTest {
     }
 
     /**
-     * QF-52: an AnthropicApi built without the Boot retry configuration's error handler (RetryUtils' default) words the
+     * An AnthropicApi built without the Boot retry configuration's error handler (RetryUtils' default) words the
      * failure "429 - ..." instead of "HTTP 429 - ...", and the rate limit must be sent again all the same.
      */
     @Test
@@ -78,7 +87,7 @@ class UnifiedLLMOrchestratorProviderFailureTest {
         assertThat(retryable(new NonTransientAiException("429 requests were refused"))).isFalse();
     }
 
-    /** IAM-D62: a server that cannot be reached is not sent the call again; a failure after it was reached still is. */
+    /** A server that cannot be reached is not sent the call again; a failure after it was reached still is. */
     @Test
     void anUnreachableModelServerIsNotSentAgain() {
         assertThat(retryable(new ResourceAccessException("I/O error on POST", new ConnectException("Connection refused"))))
@@ -86,6 +95,29 @@ class UnifiedLLMOrchestratorProviderFailureTest {
         assertThat(retryable(new RuntimeException(new UnknownHostException("ollama")))).isFalse();
         assertThat(retryable(new ResourceAccessException("I/O error on POST", new SocketException("Connection reset"))))
                 .isTrue();
+    }
+
+    /**
+     * Spring AI 2's Anthropic and OpenAI models raise their SDK's errors as they are, not as Spring AI's transient and
+     * non-transient errors: the status is read from the SDK error and decides the same way.
+     */
+    @Test
+    @DisplayName("The status of a provider SDK error decides whether the call is sent again")
+    void theStatusOfAProviderSdkErrorDecidesWhetherTheCallIsSentAgain() {
+        Headers headers = Headers.builder().build();
+        JsonValue body = JsonValue.from(Map.of("type", "error"));
+
+        assertThat(retryable(RateLimitException.builder().headers(headers).body(body).build())).isTrue();
+        assertThat(retryable(UnexpectedStatusCodeException.builder().statusCode(408).headers(headers).body(body).build()))
+                .isTrue();
+        assertThat(retryable(UnexpectedStatusCodeException.builder().statusCode(409).headers(headers).body(body).build()))
+                .isTrue();
+        assertThat(retryable(InternalServerException.builder().statusCode(529).headers(headers).body(body).build()))
+                .isTrue();
+        assertThat(retryable(BadRequestException.builder().headers(headers).body(body).build())).isFalse();
+        assertThat(retryable(new RuntimeException(BadRequestException.builder().headers(headers).body(body).build())))
+                .isFalse();
+        assertThat(retryable(UnauthorizedException.builder().headers(headers).body(body).build())).isFalse();
     }
 
     private boolean retryable(Throwable failure) {

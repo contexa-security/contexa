@@ -27,8 +27,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent/bridge-v2-B5-2-B5-3-설계안.md 2: the optional calls of contract 6 never throw to the application. */
-@DisplayName("bridge v2 선택 API: 레거시가 부르는 로그인·실패·로그아웃·삭제 알림은 예외를 던지지 않고 결과로 알린다")
+/** The optional calls of the integration contract never throw to the application. */
+@DisplayName("Optional bridge API: the sign-in, failure, sign-out and delete calls of a legacy application answer with a result and never throw")
 class ContexaBridgeTest {
 
     private final MockHttpServletRequest request = new MockHttpServletRequest("POST", "/legacy/login");
@@ -40,12 +40,12 @@ class ContexaBridgeTest {
     }
 
     @Test
-    @DisplayName("Contexa가 시작되지 않았으면 네 알림 모두 NOT_INITIALIZED로 답한다")
+    @DisplayName("Before Contexa starts, all four calls answer NOT_INITIALIZED")
     void beforeContexaStartsEveryCallAnswersNotInitialized() {
         assertThat(ContexaBridge.isInitialized()).isFalse();
         assertThat(ContexaUsers.isInitialized()).isFalse();
 
-        assertThat(ContexaBridge.signedIn(request, ContexaSubject.of("kim01", "kim01@seum.example").build()).outcome())
+        assertThat(ContexaBridge.signedIn(request, ContexaSubject.of("kim01", "kim01@corp.example").build()).outcome())
                 .isEqualTo(Outcome.NOT_INITIALIZED);
         assertThat(ContexaBridge.signInFailed(request, "kim01").outcome()).isEqualTo(Outcome.NOT_INITIALIZED);
         assertThat(ContexaBridge.signedOut(request, "kim01").outcome()).isEqualTo(Outcome.NOT_INITIALIZED);
@@ -53,7 +53,7 @@ class ContexaBridgeTest {
     }
 
     @Test
-    @DisplayName("요청이나 주체가 없거나 아이디가 규칙을 어기면 처리기를 부르지 않고 INVALID로 답한다")
+    @DisplayName("Without a request or a subject, or with a user id that breaks the rule, no handler is called and the answer is INVALID")
     void whatBreaksTheContractIsInvalidAndReachesNoHandler() {
         Recording handler = new Recording();
         ContexaBridge.registerHandler(handler);
@@ -74,13 +74,13 @@ class ContexaBridgeTest {
     }
 
     @Test
-    @DisplayName("규칙을 지킨 알림은 등록된 처리기에 아이디를 앞뒤 공백 없이 넘기고 그 결과를 돌려준다")
+    @DisplayName("A call that keeps the contract hands the user id, trimmed, to the registered handler and returns its result")
     void aCallThatKeepsTheContractReachesTheHandler() {
         Recording handler = new Recording();
         ContexaBridge.registerHandler(handler);
         ContexaUsers.registerHandler(handler);
 
-        assertThat(ContexaBridge.signedIn(request, ContexaSubject.of("kim01", "kim01@seum.example").build()).isDone())
+        assertThat(ContexaBridge.signedIn(request, ContexaSubject.of("kim01", "kim01@corp.example").build()).isDone())
                 .isTrue();
         assertThat(ContexaBridge.signInFailed(request, " kim01 ").isDone()).isTrue();
         assertThat(ContexaBridge.signedOut(request, "kim01").isDone()).isTrue();
@@ -91,7 +91,7 @@ class ContexaBridgeTest {
     }
 
     @Test
-    @DisplayName("처리기가 예외를 던지거나 아무것도 돌려주지 않으면 레거시 요청에 번지지 않고 FAILED로 답한다")
+    @DisplayName("A handler that throws or returns nothing does not reach the legacy request and is answered FAILED")
     void aHandlerThatFailsIsAnsweredFailed() {
         ContexaBridge.registerHandler(new ContexaBridge.Handler() {
             @Override

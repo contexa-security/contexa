@@ -15,9 +15,10 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.BreachConfirmed;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.DecisionDetail;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.io.ClassPathResource;
@@ -55,7 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.6: in the decision detail, an allowed request later found a breach is kept as the outcome of its
+ * In the decision detail, an allowed request later found a breach is kept as the outcome of its
  * request's decision, once (a second record returns the first), with the administrator's note; a decision that did not
  * allow is refused, one that is not there is not found, and it is an administrator's alone. The detail carries the
  * words of the answer of a case and the parts of the confirmation its new buttons open.
@@ -78,7 +79,7 @@ class ZeroTrustDecisionCaseTest {
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
         mvc = MockMvcBuilders.standaloneSetup(new ZeroTrustConsoleController(service, records, messages,
-                new ObjectMapper())).build();
+                ContexaJsonMappers.mapper())).build();
     }
 
     private DecisionDetail detail(String requestId) {
@@ -88,6 +89,7 @@ class ZeroTrustDecisionCaseTest {
     }
 
     @Test
+    @DisplayName("An allowed request later found to be a breach is kept once with its note")
     void anAllowedRequestFoundABreachIsKeptOnceWithItsNote() throws Exception {
         DecisionDetail detail = detail("req-1");
         when(records.detail(eq("obs-1"), any())).thenReturn(detail);
@@ -107,6 +109,7 @@ class ZeroTrustDecisionCaseTest {
     }
 
     @Test
+    @DisplayName("A decision that did not allow is refused and one not there is not found")
     void aDecisionThatDidNotAllowIsRefusedAndOneNotThereIsNotFound() throws Exception {
         DecisionDetail detail = detail("req-2");
         when(records.detail(eq("obs-1"), any())).thenReturn(detail);
@@ -124,6 +127,7 @@ class ZeroTrustDecisionCaseTest {
     }
 
     @Test
+    @DisplayName("A breach is an administrator's alone")
     void aBreachIsAnAdministratorsAlone() throws Exception {
         mvc.perform(post(BREACH).principal(user).contentType("application/json").content("{}"))
                 .andExpect(status().isForbidden());
@@ -132,11 +136,12 @@ class ZeroTrustDecisionCaseTest {
 
     /** The detail's words carry the answer of a case; the other screens keep the console's own words. */
     @Test
+    @DisplayName("The detail carries the words and the parts of its new buttons")
     @SuppressWarnings("unchecked")
     void theDetailCarriesTheWordsAndThePartsOfItsNewButtons() throws Exception {
         MvcResult detailPage = mvc.perform(get("/contexa/admin/zero-trust/decisions/obs-1").principal(admin)
                 .locale(Locale.KOREAN)).andReturn();
-        Map<String, String> words = new ObjectMapper().readValue((String) detailPage.getModelAndView().getModel()
+        Map<String, String> words = ContexaJsonMappers.mapper().readValue((String) detailPage.getModelAndView().getModel()
                 .get("scriptMessagesJson"), Map.class);
         assertThat(words).containsEntry("pqa.answer.allowed", "정답(허용되는 조치)")
                 .containsEntry("zt.console.ui.decision.case.choice", "이 판정을 정답 사례로도 올리기")
@@ -158,6 +163,7 @@ class ZeroTrustDecisionCaseTest {
     }
 
     @Test
+    @DisplayName("The words of the new buttons are in both languages")
     void theWordsOfTheNewButtonsAreInBothLanguages() throws IOException {
         Properties english = new Properties();
         Properties korean = new Properties();

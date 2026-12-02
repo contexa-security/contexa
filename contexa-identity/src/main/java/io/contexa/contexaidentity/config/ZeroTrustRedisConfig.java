@@ -31,8 +31,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
@@ -48,9 +48,9 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * auto-configuration or its own {@code RedisConnectionFactory}), that connection is the one Contexa's templates use, with everything the
  * application says about it (url, database, TLS, sentinel, cluster, pool, timeouts). This configuration comes after Spring Boot's.
  */
-@AutoConfiguration(after = RedisAutoConfiguration.class)
+@AutoConfiguration(after = DataRedisAutoConfiguration.class)
 @RequiredArgsConstructor
-@EnableConfigurationProperties(RedisProperties.class)
+@EnableConfigurationProperties(DataRedisProperties.class)
 @ConditionalOnClass(name = {
         "org.springframework.data.redis.core.RedisTemplate",
         "io.lettuce.core.ClientOptions"
@@ -59,7 +59,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 public class ZeroTrustRedisConfig {
 
     private final SecurityZeroTrustProperties securityZeroTrustProperties;
-    private final RedisProperties redisProperties;
+    private final DataRedisProperties redisProperties;
 
     @Bean(name = "contexaClientResources")
     @ConditionalOnMissingBean(RedisConnectionFactory.class)

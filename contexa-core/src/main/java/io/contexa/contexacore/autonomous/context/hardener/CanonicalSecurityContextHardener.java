@@ -148,7 +148,7 @@ public class CanonicalSecurityContextHardener {
         location.setNetworkZone(NetworkZone.nameOf(location.getNetworkZone()));
         CanonicalSecurityContext.Movement movement = location.getMovement();
         if (movement != null) {
-            // A value outside what it can measure states nothing (W2-13).
+            // A value outside what it can measure states nothing.
             movement.setLatitude(within(movement.getLatitude(), -90, 90));
             movement.setLongitude(within(movement.getLongitude(), -180, 180));
             movement.setDistanceKm(movement.getDistanceKm() != null && movement.getDistanceKm() < 0
@@ -215,7 +215,7 @@ public class CanonicalSecurityContextHardener {
         sessionNarrativeProfile.setPreviousPath(normalizeText(sessionNarrativeProfile.getPreviousPath()));
         sessionNarrativeProfile.setPreviousActionFamily(ActionFamily.nameOrRaw(sessionNarrativeProfile.getPreviousActionFamily()));
         sessionNarrativeProfile.setLastRequestIntervalMs(normalizeLong(sessionNarrativeProfile.getLastRequestIntervalMs()));
-        // Sequences keep their order and repeats: the same request made five times is five entries (A-2).
+        // Sequences keep their order and repeats: the same request made five times is five entries.
         sessionNarrativeProfile.setSessionActionSequence(normalizeSequence(sessionNarrativeProfile.getSessionActionSequence()));
         sessionNarrativeProfile.setSessionProtectableSequence(
                 normalizeSequence(sessionNarrativeProfile.getSessionProtectableSequence()));
@@ -292,7 +292,7 @@ public class CanonicalSecurityContextHardener {
         frictionProfile.setRecentDeniedAccessCount(normalizeInteger(frictionProfile.getRecentDeniedAccessCount()));
         frictionProfile.setCheckedRecordKinds(new ArrayList<>(normalizeList(frictionProfile.getCheckedRecordKinds())
                 .stream().map(kind -> kind.toUpperCase(Locale.ROOT)).distinct().toList()));
-        // The words of the company records in one case, so the engine compares them as words (W2-6).
+        // The words of the company records in one case, so the engine compares them as words.
         if (frictionProfile.getApprovalRecords() != null) {
             for (CanonicalSecurityContext.ApprovalRecord record : frictionProfile.getApprovalRecords()) {
                 if (record != null) {

@@ -238,7 +238,7 @@ class SystemSettingsControllerTest {
 
             InOrder order = inOrder(systemSettingsService, runtimeApplier, authorizationManager, policyReloadBroadcaster);
             order.verify(systemSettingsService).updateSettings(form);
-            // console design 6.5: the reason the operator gave goes with the settings it applies
+            // The reason the operator gave goes with the settings it applies
             order.verify(runtimeApplier).apply("trial");
             order.verify(authorizationManager).reload();
             order.verify(policyReloadBroadcaster).broadcastReload();
@@ -262,7 +262,7 @@ class SystemSettingsControllerTest {
             verify(policyReloadBroadcaster, never()).broadcastReload();
         }
 
-        /** IAM-D69: a refusal is said in the administrator's language, with the label of the value it is about. */
+        /** A refusal is said in the administrator's language, with the label of the value it is about. */
         @Test
         @DisplayName("a refusal of the service is said with its message and the label of the value")
         void aRefusalIsSaidWithItsLabel() {

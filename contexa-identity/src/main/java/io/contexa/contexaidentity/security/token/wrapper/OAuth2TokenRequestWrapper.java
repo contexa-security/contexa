@@ -21,6 +21,8 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
+import org.springframework.web.util.ServletRequestPathUtils;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -39,7 +41,11 @@ public class OAuth2TokenRequestWrapper extends HttpServletRequestWrapper {
     public static final String INTERNAL_REQUEST_ATTRIBUTE = OAuth2TokenRequestWrapper.class.getName() + ".INTERNAL";
 
     private static final String TOKEN_ENDPOINT = "/oauth2/token";
+    /** The request attributes Spring caches a parsed request path under (ServletRequestPathUtils, UrlPathHelper). */
+    private static final Set<String> PATH_ATTRIBUTES =
+            Set.of(ServletRequestPathUtils.PATH_ATTRIBUTE, UrlPathHelper.PATH_ATTRIBUTE);
 
+    private final Map<String, Object> paths = new HashMap<>();
     private final String clientId;
     private final String clientSecret;
     private final Map<String, String[]> oauth2Parameters;
@@ -107,12 +113,43 @@ public class OAuth2TokenRequestWrapper extends HttpServletRequestWrapper {
         if (INTERNAL_REQUEST_ATTRIBUTE.equals(name)) {
             return Boolean.TRUE;
         }
+        if (PATH_ATTRIBUTES.contains(name)) {
+            return paths.get(name);
+        }
         return super.getAttribute(name);
     }
 
+    /**
+     * The parsed request path stays on this request: Spring Security 7 matches the token endpoint by a path pattern that
+     * reads the path a filter cached on the request, and the original request carries the path of the sign-in it served
+     * (and needs it back for the rest of its chain).
+     */
+    @Override
+    public void setAttribute(String name, Object value) {
+        if (PATH_ATTRIBUTES.contains(name)) {
+            if (value == null) {
+                paths.remove(name);
+            } else {
+                paths.put(name, value);
+            }
+            return;
+        }
+        super.setAttribute(name, value);
+    }
+
+    @Override
+    public void removeAttribute(String name) {
+        if (PATH_ATTRIBUTES.contains(name)) {
+            paths.remove(name);
+            return;
+        }
+        super.removeAttribute(name);
+    }
+
+    /** The token endpoint under the application's context path, as the servlet path and path info below make it. */
     @Override
     public String getRequestURI() {
-        return TOKEN_ENDPOINT;
+        return getContextPath() + TOKEN_ENDPOINT;
     }
 
     @Override
@@ -125,7 +162,7 @@ public class OAuth2TokenRequestWrapper extends HttpServletRequestWrapper {
         if (port != 80 && port != 443) {
             url.append(':').append(port);
         }
-        url.append(TOKEN_ENDPOINT);
+        url.append(getRequestURI());
         return url;
     }
 

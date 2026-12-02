@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.3: the final action the scoring computes from the server's settings: a first answer that does not defer is
+ * The final action the scoring computes from the server's settings: a first answer that does not defer is
  * the action; after an ESCALATE the second pass decides, an action it cannot use is CHALLENGE, and an ESCALATE left
  * after it ends in the action the server is set to, or stays when the server lets it.
  */

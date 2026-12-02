@@ -26,7 +26,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.config.annotation.web.configurers.OAuth2AuthorizationServerConfigurer;
+import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2TokenExchangeAuthenticationConverter;
@@ -49,7 +49,6 @@ import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import io.contexa.contexaidentity.security.token.service.TokenService;
-import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import io.contexa.contexaidentity.security.utils.JsonAuthResponseWriter;
@@ -80,7 +79,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
     }
 
     /**
-     * Which requests this flow's chain takes (A1-10). {@link OAuth2RequestScope#TOKEN_REQUESTS} lets a session flow
+     * Which requests this flow's chain takes. {@link OAuth2RequestScope#TOKEN_REQUESTS} lets a session flow
      * ordered after this one serve every other request; the default takes every request the flow covers.
      */
     public OAuth2StateConfigurer requestScope(OAuth2RequestScope requestScope) {
@@ -102,7 +101,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
     }
 
     @Override
-    public void init(HttpSecurity http) throws Exception {
+    public void init(HttpSecurity http) {
         AuthenticationFlowConfig signInFlow = http.getSharedObject(AuthenticationFlowConfig.class);
         if (!mode.includesAuthorizationServer() && signInFlow != null) {
             // Validate-only: no token can be issued, so the flow's sign-in started and answered 500 when it succeeded.
@@ -161,7 +160,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
         }
     }
 
-    private void configureResourceServer(HttpSecurity http) throws Exception {
+    private void configureResourceServer(HttpSecurity http) {
         ApplicationContext appContext = getBuilder().getSharedObject(ApplicationContext.class);
         OAuth2AuthenticationEntryPoint entryPoint = new OAuth2AuthenticationEntryPoint();
         OAuth2CookieTokenSupport cookieTokenSupport = resolveCookieTokenSupport(http, appContext);
@@ -179,19 +178,9 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
                     .authenticationEntryPoint(entryPoint)
                     .accessDeniedHandler(new OAuth2AccessDeniedHandler());
             if (cookieTokenSupport != null) {
-                // Only the filter reads the cookie. The configurer keeps its header resolver, which also
-                // defines the CSRF exemption, so cookie-authenticated requests remain CSRF protected.
-                OAuth2AccessTokenResolver tokenResolver = new OAuth2AccessTokenResolver(cookieTokenSupport.tokenService());
-                OAuth2CookieTokenFailureHandler failureHandler =
-                        new OAuth2CookieTokenFailureHandler(cookieTokenSupport, entryPoint);
-                oauth2.withObjectPostProcessor(new ObjectPostProcessor<BearerTokenAuthenticationFilter>() {
-                    @Override
-                    public <O extends BearerTokenAuthenticationFilter> O postProcess(O filter) {
-                        filter.setBearerTokenResolver(tokenResolver);
-                        filter.setAuthenticationFailureHandler(failureHandler);
-                        return filter;
-                    }
-                });
+                OAuth2CookieTokenWindow.install(http, oauth2,
+                        new OAuth2AccessTokenResolver(cookieTokenSupport.tokenService()),
+                        new OAuth2CookieTokenFailureHandler(cookieTokenSupport, entryPoint));
             }
         }).sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 
@@ -247,7 +236,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
         return new OAuth2CookieTokenSupport(tokenService);
     }
 
-    private void configureAuthorizationServer(HttpSecurity http) throws Exception {
+    private void configureAuthorizationServer(HttpSecurity http) {
         OAuth2AuthorizationService authorizationService = http.getSharedObject(OAuth2AuthorizationService.class);
         RegisteredClientRepository clientRepository = http.getSharedObject(RegisteredClientRepository.class);
         AuthorizationServerSettings serverSettings = http.getSharedObject(AuthorizationServerSettings.class);
@@ -282,7 +271,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
 
             if (!tokenExchangeEnabled(appContext)) {
                 // Off: Spring's token exchange grant is taken out, so every client's request is refused as an
-                // unsupported grant type (A1-12).
+                // unsupported grant type.
                 configurer.tokenEndpoint(endpoint -> endpoint
                         .accessTokenRequestConverters(converters ->
                                 converters.removeIf(OAuth2TokenExchangeAuthenticationConverter.class::isInstance))
@@ -323,7 +312,7 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
 
     /**
      * The generator the authenticated-user grant issues with: the application's own, or else the one the authorization
-     * server builds for this chain (Spring's default claims and Contexa's token customizer, CF-06), resolved on first
+     * server builds for this chain (Spring's default claims and Contexa's token customizer), resolved on first
      * use because the authorization server builds it after this configurer.
      */
     private static OAuth2TokenGenerator<?> chainTokenGenerator(HttpSecurity http, OAuth2TokenGenerator<?> applicationGenerator) {

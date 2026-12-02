@@ -72,7 +72,7 @@ import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -116,7 +116,7 @@ class ConsoleAdministratorsPostgresTest {
     private static LocalContainerEntityManagerFactoryBean entityManagers;
     private static TransactionTemplate transactions;
     private static JdbcTemplate jdbc;
-    private static RoleHierarchyImpl hierarchy;
+    private static ReloadableRoleHierarchy hierarchy;
     private static UserManagementServiceImpl userManagement;
     private static AccessCenterService accessCenter;
     private static RoleServiceImpl roleService;
@@ -157,7 +157,7 @@ class ConsoleAdministratorsPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         transactions = new TransactionTemplate(new JpaTransactionManager(entityManagers.getObject()));
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
@@ -173,7 +173,7 @@ class ConsoleAdministratorsPostgresTest {
         when(SETTINGS.getSettings()).thenReturn(SystemSettings.builder().build());
         UserRolePermissionRepository userRolePermissions = repositories.getRepository(UserRolePermissionRepository.class);
         GroupRolePermissionRepository groupRolePermissions = repositories.getRepository(GroupRolePermissionRepository.class);
-        hierarchy = new RoleHierarchyImpl();
+        hierarchy = new ReloadableRoleHierarchy();
         hierarchy.setHierarchy("");
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");

@@ -15,9 +15,9 @@
  */
 package io.contexa.contexacommon.bridge.sync;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.BridgeUserProfile;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
@@ -54,7 +54,7 @@ class AnAddressOnRecordWaitsForItsUserTest {
     private final AtomicReference<Users> copy = new AtomicReference<>();
     private final AtomicReference<BridgeUserProfile> profile = new AtomicReference<>();
     private final DefaultBridgeUserMirrorSyncService sync = new DefaultBridgeUserMirrorSyncService(users, profiles,
-            new BridgeProperties(), new ObjectMapper(), null);
+            new BridgeProperties(), ContexaJsonMappers.mapper(), null);
 
     @BeforeEach
     void wire() {
@@ -105,7 +105,7 @@ class AnAddressOnRecordWaitsForItsUserTest {
     }
 
     @Test
-    @DisplayName("메일이 없던 사본은 가짜 메일 없이 비어 있다가, 레거시가 처음 보여 주는 실제 메일을 바로 받는다")
+    @DisplayName("A copy without an address stays empty with no made-up address and takes the real address the legacy application first shows")
     void aMadeUpAddressGivesWay() {
         shows(null);
         assertThat(address()).isNull();
@@ -216,7 +216,7 @@ class AnAddressOnRecordWaitsForItsUserTest {
     }
 
     @Test
-    @DisplayName("Contexa 계정이 가진 메일은 사본 메일로 확정하지 않고 계속 기다린다")
+    @DisplayName("An address a Contexa account holds is not confirmed as the copy's address and keeps waiting")
     void anAddressAnotherUserHolds() {
         shows("alice@corp.example");
         shows("bob@corp.example");

@@ -28,9 +28,9 @@ public class JdbcPromptInspectionQueries {
 
     /**
      * The latest result of each package captured in the period (the two arguments every query on it starts with; the
-     * screens look at a period, so the results of other packages are not computed again for each query, W3-20-A6), and
-     * the finding lines of those results: the lines of each kind a result lists (W3-20), or a finding row each for a
-     * result stored before W3-20.
+     * screens look at a period, so the results of other packages are not computed again for each query), and
+     * the finding lines of those results: the lines of each kind a result lists, or a finding row each for a
+     * result stored before results listed their findings by kind.
      */
     private static final String LATEST = """
             with latest as (
@@ -106,15 +106,15 @@ public class JdbcPromptInspectionQueries {
         return new PackagePage(total == null ? 0L : total, safePage, safeSize, rows);
     }
 
-    /** W7-14: the stage of an applied decision's seal and of a shadow run's seal (decisionAppliedStage, W6-9). */
+    /** The stage of an applied decision's seal and of a shadow run's seal (decisionAppliedStage). */
     public static final String DECISION_STAGE = "DECISION";
     public static final String SHADOW_STAGE = "SHADOW";
 
     /**
-     * W7-14: the sealed decisions of a capture period per bundle version, stage and action, with the verdicts of their
+     * The sealed decisions of a capture period per bundle version, stage and action, with the verdicts of their
      * latest inspection result; the behaviour difference of the version comparison. The two stage words are
      * {@link #DECISION_STAGE} and {@link #SHADOW_STAGE}. The decision is read from the sealed column, which the package
-     * hash covers: the jsonb copy beside it is outside the hash (Q-21).
+     * hash covers: the jsonb copy beside it is outside the hash.
      */
     private static final String BUNDLE_OUTCOMES = """
             with latest as (
@@ -146,7 +146,7 @@ public class JdbcPromptInspectionQueries {
              order by 1, 2, 3
             """;
 
-    /** W7-14: how the sealed decisions of one bundle came out at one stage with one action. */
+    /** How the sealed decisions of one bundle came out at one stage with one action. */
     public record BundleOutcome(String bundleVersion, String stage, String action, long packages, long failed,
                                 long passed, long notInspected) {
     }
@@ -167,7 +167,7 @@ public class JdbcPromptInspectionQueries {
     }
 
     /**
-     * N-SHD-1: one shadow run with the sealed decision of the request it was copied from: the request (the decision's
+     * One shadow run with the sealed decision of the request it was copied from: the request (the decision's
      * correlation id), when the shadow was sealed, the shadow seal, bundle and action, and the decision seal, bundle and
      * action (none when the decision was not sealed, or the shadow seal names no request).
      */
@@ -176,7 +176,7 @@ public class JdbcPromptInspectionQueries {
                              String decisionAction) {
     }
 
-    /** N-SHD-1: the shadow seals of a period and bundles, each with the latest decision seal of its request. */
+    /** The shadow seals of a period and bundles, each with the latest decision seal of its request. */
     private static final String SHADOW_PAIRS = """
             with shadow_seals as (
                 select p.package_id, p.captured_at,
@@ -228,7 +228,7 @@ public class JdbcPromptInspectionQueries {
                 rs.getString("decision_action")), arguments.toArray());
     }
 
-    // ----- the sealed evidence (quality plan 3.7, 3.8) -----
+    // ----- the sealed evidence -----
 
     /** The result of one check of the evidence audit on a sealed decision, by its latest inspection. */
     public static final String RESULT_OK = "OK";

@@ -80,7 +80,7 @@ class SecurityPlaneAgentOrderingTest {
     }
 
     @Test
-    @DisplayName("같은 analysisKey 이벤트는 입력 순서를 유지한 채 순차 처리되어야 한다")
+    @DisplayName("Events with the same analysisKey should be processed one after another in their input order")
     void shouldPreserveOrderForSameAnalysisKey() throws Exception {
         SecurityMonitoringService.SecurityEventBatchProcessor batchProcessor = initializeAgent(4);
         when(dataStore.claimEventProcessing(anyString())).thenReturn(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);
@@ -110,7 +110,7 @@ class SecurityPlaneAgentOrderingTest {
     }
 
     @Test
-    @DisplayName("서로 다른 analysisKey 이벤트는 서로 다른 stripe에서 병렬 처리 가능해야 한다")
+    @DisplayName("Events with different analysisKeys should be able to run in parallel on different stripes")
     void shouldAllowParallelProcessingForDifferentAnalysisKeys() throws Exception {
         SecurityMonitoringService.SecurityEventBatchProcessor batchProcessor = initializeAgent(4);
         when(dataStore.claimEventProcessing(anyString())).thenReturn(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);
@@ -148,9 +148,9 @@ class SecurityPlaneAgentOrderingTest {
         assertThat(maxInFlight.get()).isGreaterThanOrEqualTo(2);
     }
 
-    /** RL-12 (QD-01): a queued event the stored decisions answer when its turn comes is not analysed. */
+    /** A queued event the stored decisions answer when its turn comes is not analysed. */
     @Test
-    @DisplayName("차례가 된 사건을 저장된 판정이 이미 답하면 분석하지 않는다 (RL-12)")
+    @DisplayName("An event whose turn has come is not analysed when a stored decision already answers it")
     void shouldNotAnalyseAQueuedEventTheStoredDecisionsNowAnswer() throws Exception {
         SecurityMonitoringService.SecurityEventBatchProcessor batchProcessor = initializeAgent(2);
         when(dataStore.claimEventProcessing(anyString())).thenReturn(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);
@@ -184,9 +184,9 @@ class SecurityPlaneAgentOrderingTest {
         assertThat(answered).containsExactly("evt-2", "evt-3");
     }
 
-    /** RL-12 (QD-03): nothing answers the event, so it is analysed as before; a check that fails answers nothing. */
+    /** Nothing answers the event, so it is analysed as before; a check that fails answers nothing. */
     @Test
-    @DisplayName("재확인이 답하지 못하거나 실패하면 사건은 이전처럼 분석된다 (RL-12)")
+    @DisplayName("When the second check cannot answer or fails, the event is analysed as before")
     void shouldAnalyseAQueuedEventWhenTheRecheckAnswersNothingOrFails() throws Exception {
         SecurityMonitoringService.SecurityEventBatchProcessor batchProcessor = initializeAgent(2);
         when(dataStore.claimEventProcessing(anyString())).thenReturn(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);

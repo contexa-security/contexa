@@ -85,7 +85,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("the vector executor runs the configured number of threads, sixteen by default (W2-15)")
+    @DisplayName("the vector executor runs the configured number of threads, sixteen by default")
     void theVectorExecutorRunsTheConfiguredNumberOfThreads() {
         contextRunner.run(context -> {
             ThreadPoolExecutor executor = context.getBean("contexaVectorOperationExecutor", ThreadPoolExecutor.class);
@@ -100,7 +100,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("the metadata index is set up at start only when Spring AI initialises the schema (W2-15)")
+    @DisplayName("the metadata index is set up at start only when Spring AI initialises the schema")
     void theMetadataIndexIsSetUpOnlyWhenTheSchemaIsInitialised() {
         contextRunner.withBean("contexaVectorStore", VectorStore.class, () -> mock(VectorStore.class))
                 .withPropertyValues("contexa.vectorstore.pgvector.initialize-schema=true")
@@ -111,7 +111,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("the vector service reads past records by the exact pgvector lookup on the configured table (W3-18)")
+    @DisplayName("the vector service reads past records by the exact pgvector lookup on the configured table")
     void theVectorServiceReadsPastRecordsByTheExactLookupOnTheConfiguredTable() {
         contextRunner.withBean("contexaVectorStore", VectorStore.class, () -> mock(VectorStore.class))
                 .run(context -> {
@@ -126,7 +126,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("the retry of failed vector stores is on by default, with a bounded in-memory queue (BR-C4)")
+    @DisplayName("the retry of failed vector stores is on by default, with a bounded in-memory queue")
     void theStoreRetryIsOnByDefault() {
         contextRunner.withBean("contexaVectorStore", VectorStore.class, () -> mock(VectorStore.class)).run(context -> {
             VectorStoreRetryProperties retry = context.getBean(VectorStoreRetryProperties.class);
@@ -141,7 +141,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("contexa.vectorstore.retry.* binds, and a failed store is queued only while the retry is on (BR-C4)")
+    @DisplayName("contexa.vectorstore.retry.* binds, and a failed store is queued only while the retry is on")
     void theStoreRetrySettingsBindAndSwitchTheRetry() {
         VectorStore failingStore = mock(VectorStore.class);
         doThrow(new IllegalStateException("Connection refused")).when(failingStore).add(any());
@@ -214,7 +214,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("the account purge also drops the documents of the account that wait for a retry (BR-C4)")
+    @DisplayName("the account purge also drops the documents of the account that wait for a retry")
     void thePurgeAlsoDropsTheWaitingDocumentsOfTheAccount() {
         VectorStore failingStore = mock(VectorStore.class);
         doThrow(new IllegalStateException("Connection refused")).when(failingStore).add(any());
@@ -243,7 +243,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("the behaviour advisor that retrieves the documents of every user is not created unless it is asked for (BR-S7)")
+    @DisplayName("the behaviour advisor that retrieves the documents of every user is not created unless it is asked for")
     void theUnfilteredBehaviourAdvisorIsOffByDefault() {
         contextRunner
                 .withBean("contexaVectorStore", VectorStore.class, () -> mock(VectorStore.class))
@@ -252,7 +252,7 @@ class CoreRAGAutoConfigurationGuardTest {
     }
 
     @Test
-    @DisplayName("asked for, the behaviour advisor exists but is never the primary advisor a host gets by type (BR-S7)")
+    @DisplayName("asked for, the behaviour advisor exists but is never the primary advisor a host gets by type")
     void theUnfilteredBehaviourAdvisorIsNeverPrimary() {
         contextRunner
                 .withBean("contexaVectorStore", VectorStore.class, () -> mock(VectorStore.class))

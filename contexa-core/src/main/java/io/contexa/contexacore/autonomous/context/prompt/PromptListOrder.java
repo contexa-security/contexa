@@ -39,7 +39,7 @@ public enum PromptListOrder {
     WEEKDAY,
     /** Time order of the requests. */
     TIME,
-    /** Past records: same target first, then latest time, then the stored ID (W3-18: a similarity decides nothing). */
+    /** Past records: same target first, then latest time, then the stored ID (a similarity decides nothing). */
     PAST_RECORD;
 
     /** The comparison dimensions in the order of the usual-behaviour lines. */

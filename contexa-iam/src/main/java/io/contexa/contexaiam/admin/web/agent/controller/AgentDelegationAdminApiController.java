@@ -36,7 +36,7 @@ import java.time.Clock;
 import java.util.List;
 
 /**
- * The admin API of delegations (docs/agent OC-1): administrators and the application's integrations list delegations,
+ * The admin API of delegations: administrators and the application's integrations list delegations,
  * record them for people as the application's own records state them (who wrote each and when), and revoke them with
  * a reason. Every change is audited. An agent is refused here as on the person's API, whatever account its token is
  * in: a delegation is a person's word, and an administrator's token does not make an agent's request a person's.

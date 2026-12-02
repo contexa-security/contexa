@@ -71,7 +71,7 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
     private static final String FIELD_SEPARATOR = Character.toString(0x1F);
     private static final String OBSERVATION_VERSION_V1 = "v1";
     private static final String OBSERVATION_VERSION_V2 = "v2";
-    /** v3 keeps the member of the scope group the observation is of (W5-10 D8). */
+    /** v3 keeps the member of the scope group the observation is of. */
     private static final String OBSERVATION_VERSION_V3 = "v3";
     private static final String PERMISSION_CHANGE_VERSION_V1 = "p1";
     private static final String AUTHORIZATION_STATE_VERSION_V1 = "a1";
@@ -95,7 +95,7 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
         return recorder;
     }
 
-    /** BR-C14: the role scope history is read from as many observations as the store keeps in a scope. */
+    /** The role scope history is read from as many observations as the store keeps in a scope. */
     private int historyScanLimit() {
         return dataStore.observationCapacity();
     }
@@ -124,7 +124,7 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
     /**
      * The scope group's facts before this request. The collector only reads; the request's observation joins the
      * scope group's history when an enforced decision allows it, or as a denied scope when its authorization was
-     * refused, while its permission change and authorization state are always recorded (W2-7, S-10). Resolving the
+     * refused, while its permission change and authorization state are always recorded. Resolving the
      * same request again records nothing more.
      */
     @Override
@@ -150,7 +150,7 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
 
         String tenantId = resolveTenantId(event);
         String userId = event.getUserId().trim();
-        // docs/agent F-6 (CF-27): the authorization state and its changes are kept under the learning key (A3-1), so an
+        // The authorization state and its changes are kept under the learning key, so an
         // agent's token is compared with the agent's own earlier one, never with the person's session it acts for,
         // and an agent's change is never the person's.
         LearningSubject subject = LearningSubject.of(event, userId);
@@ -211,7 +211,7 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
             AuthorizationScopeState authorizationScopeState,
             CurrentRoleScopeHints currentHints,
             long currentTimestampMs) {
-        // W5-10 D8: the group's usual scope is its other members'; the user's own allowed requests, and those of a
+        // The group's usual scope is its other members'; the user's own allowed requests, and those of a
         // member not known (stored before the member was kept), are left out. A refusal of the user's own stays in the
         // denied scope.
         String self = currentObservation.userId();
@@ -813,8 +813,8 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
 
     private RoleScopeObservation createObservation(SecurityEvent event, AuthorizationScopeState authorizationScopeState) {
         Map<String, Object> metadata = event.getMetadata() != null ? event.getMetadata() : Map.of();
-        // The scope compares business categories; a value made only of class words is a class and is passed over (W2-10).
-        // The official field first, the unprefixed hints, the protected method's descriptor, then the type (W2-11).
+        // The scope compares business categories; a value made only of class words is a class and is passed over.
+        // The official field first, the unprefixed hints, the protected method's descriptor, then the type.
         ResolvedSignal resourceFamily = resolveCategorySignal(
                 metadata,
                 "resourceCategory",
@@ -1372,7 +1372,7 @@ public class DefaultRoleScopeCollector implements RoleScopeCollector {
         return authorizationEffect;
     }
 
-    /** The v2 form: the v1 fields, then the vocabulary the families are in (W5-7). */
+    /** The v2 form: the v1 fields, then the vocabulary the families are in. */
     private String serializeObservation(RoleScopeObservation observation) {
         return OBSERVATION_VERSION_V3
                 + "|" + encodeNullable(observation.observationId())

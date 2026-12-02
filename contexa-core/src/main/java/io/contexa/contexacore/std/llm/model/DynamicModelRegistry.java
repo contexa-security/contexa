@@ -18,6 +18,7 @@ package io.contexa.contexacore.std.llm.model;
 import java.util.Locale;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.std.llm.client.ChatModelProviders;
+import io.contexa.contexacore.std.llm.client.ProviderCollaborators;
 import io.contexa.contexacore.std.llm.exception.ModelSelectionException;
 import io.contexa.contexacore.std.llm.runtime.LlmRuntimeBinding;
 import io.contexa.contexacore.std.llm.runtime.LlmRuntimeCatalog;
@@ -43,6 +44,8 @@ public class DynamicModelRegistry {
 
     private final TieredLLMProperties tieredLLMProperties;
     private final LlmRuntimeCatalog runtimeCatalog;
+    /** The beans of this registry's application the layer models it copies are built with. */
+    private final ProviderCollaborators collaborators;
 
     private final Map<String, ModelDescriptor> modelDescriptors = new ConcurrentHashMap<>();
     private final Map<String, ChatModel> modelInstances = new ConcurrentHashMap<>();
@@ -59,11 +62,12 @@ public class DynamicModelRegistry {
             LlmRuntimeCatalog runtimeCatalog) {
         this.tieredLLMProperties = tieredLLMProperties;
         this.runtimeCatalog = runtimeCatalog;
+        this.collaborators = ProviderCollaborators.of(applicationContext);
     }
 
     /**
      * The chat model a model id with no runtime binding is made from (the primary chat model): a layer model named in
-     * application.yml then runs on the same provider with that model id (docs/showcase/판정층-수정계획.md E-7).
+     * application.yml then runs on the same provider with that model id.
      */
     public void setVariantBase(Supplier<ChatModel> base) {
         this.variantBase = base;
@@ -265,7 +269,7 @@ public class DynamicModelRegistry {
             return null;
         }
         ChatModel variant = isAnotherProvidersModel(primary, canonicalId) ? null
-                : ChatModelVariants.withModel(primary, canonicalId).orElse(null);
+                : ChatModelVariants.withModel(primary, canonicalId, collaborators).orElse(null);
         if (variant != null) {
             String provider = ChatModelProviders.providerOf(variant);
             ModelDescriptor descriptor = modelDescriptors.get(canonicalId);

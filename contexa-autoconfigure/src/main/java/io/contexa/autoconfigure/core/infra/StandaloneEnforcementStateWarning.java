@@ -23,7 +23,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import java.util.function.Supplier;
 
 /**
- * Q-6: reports at startup what a restart ends. In standalone the decisions in force live in the memory of this server, so a
+ * Reports at startup what a restart ends. In standalone the decisions in force live in the memory of this server, so a
  * restart ends a CHALLENGE, an ESCALATE and the ALLOW held for a user, and the next request is analyzed again. A BLOCK
  * is in memory too, but the block record of contexa-iam (ctxa_blocked_user) holds every BLOCK in force and the start
  * writes it again ({@code RestrictionRestorer}): the user stays blocked. A BLOCK nothing recorded, and every BLOCK

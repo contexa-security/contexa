@@ -45,7 +45,7 @@
                 </a>
             </form>
 
-            <!-- K92: the users a number of the dashboard counts, by the rule that counts them; K100: one user by name -->
+            <!-- The users a number of the dashboard counts, by the rule that counts them, and one user by name -->
             <div th:if="${!#lists.isEmpty(filters)}" id="userFilters" class="flex flex-wrap gap-2 mb-6 items-center">
                 <a th:href="@{/contexa/admin/users}"
                    th:classappend="${filter == null and exactUser == null} ? 'filter-active' : 'filter-inactive'"
@@ -116,8 +116,8 @@
                 </table>
             </div>
 
-            <!-- S10: the policy list's pagination: the first, the previous, the pages near the current one, the next and
-                 the last, never a link to each of thousands of pages. The word, the filter or the name stays (K92, K100). -->
+            <!-- The policy list's pagination: the first, the previous, the pages near the current one, the next and
+                 the last, never a link to each of thousands of pages. The word, the filter or the name stays. -->
             <nav th:if="${page != null and page.totalPages > 1}" id="userPages" class="mt-6 flex justify-center"
                  th:with="currentPage=${page.number}, totalPages=${page.totalPages},
                           startPage=${T(java.lang.Math).max(0, currentPage - 2)},

@@ -58,7 +58,7 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
 /**
- * The versions of the prompts in the database (plan 3.3, 3.6, 3.7): the product documents a build ships registered as
+ * The versions of the prompts in the database: the product documents a build ships registered as
  * Contexa versions, an organization's documents from the screen, an import or the document folder registered as its
  * versions, every one checked before it is saved, numbered by a count per scope and prompt and never changed after.
  * A version is found by its number, assembled from its chain of bases once and kept for good.
@@ -105,7 +105,7 @@ public class PromptVersionService {
     }
 
     /**
-     * Registers the product documents (plan 3.3): a first installation registers the newest release of each prompt as
+     * Registers the product documents: a first installation registers the newest release of each prompt as
      * its first version; an upgrade registers each release newer than the newest one registered, in order. The
      * version a decision uses does not change: the label stays where it was. Returns the versions this call made.
      */
@@ -137,7 +137,7 @@ public class PromptVersionService {
     }
 
     /**
-     * The move of an installation that ran bundles (plan 6-3, 7): the registry rows of a prompt that name a bundle, not
+     * The move of an installation that ran bundles: the registry rows of a prompt that name a bundle, not
      * a version, are retired, so no label or canary names a bundle the build no longer runs. They are kept: the trace of
      * earlier sealed decisions reads them. Returns how many rows were retired; a second run retires none.
      */
@@ -172,7 +172,7 @@ public class PromptVersionService {
     }
 
     /**
-     * Saves an organization's document as the next version (plan 3.5, 3.6): its base is the version with the content
+     * Saves an organization's document as the next version: its base is the version with the content
      * hash it names, else the version its number names; it is checked against that base, and refused with every
      * problem when it has one. A document from the folder or an import that is already registered is found, not saved
      * again.
@@ -210,7 +210,7 @@ public class PromptVersionService {
     }
 
     /**
-     * What the checks before saving find in an organization's document (plan 3.5): every problem, none when it can be
+     * What the checks before saving find in an organization's document: every problem, none when it can be
      * saved, with the estimated system prompt tokens of its base and of the version it would make. A document that
      * cannot be read, a rendered copy or one whose base this server does not have is refused at once.
      *
@@ -226,7 +226,7 @@ public class PromptVersionService {
 
     /**
      * What a check found: the base version, the problems, and the tokens of the base and the version: their system
-     * prompts and the blocks an organization added to their user prompts, as the prompt draws them (K64).
+     * prompts and the blocks an organization added to their user prompts, as the prompt draws them.
      */
     public record Preview(PromptVersionRecord base, List<PromptVersionProblem> problems, int baseSystemTokens,
                           int systemTokens, int baseAddedUserTokens, int addedUserTokens) {
@@ -259,9 +259,9 @@ public class PromptVersionService {
         AssembledPrompt baseVersion = assembled(scopeName, base.get().prompt(), base.get().number())
                 .orElseThrow(() -> new IllegalStateException("The base version " + base.get().name()
                         + " cannot be assembled"));
-        // The length limit is the decision model's context with the longest recent decision input (plan 3.5, check 4);
-        // another prompt has no such limit to check against (plan 3.11). The blocks an organization added to the user
-        // prompt count as the prompt draws them (K64).
+        // The length limit is the decision model's context with the longest recent decision input;
+        // another prompt has no such limit to check against. The blocks an organization added to the user
+        // prompt count as the prompt draws them.
         boolean decision = SecurityDecisionPromptDocument.PROMPT.equals(base.get().prompt());
         PromptAssembler.Check check = assembler.check(baseVersion, document, decision ? limit : null,
                 addedUserTokens(base.get().prompt()));
@@ -273,7 +273,7 @@ public class PromptVersionService {
     }
 
     /**
-     * K67 (plan 3.5): the blocks an organization's document adds to the security decision's user prompt, or titles
+     * The blocks an organization's document adds to the security decision's user prompt, or titles
      * anew, under the title of a block of the engine, whose header would read as that block's. Only a save is refused:
      * a version saved before this check is assembled as it was and draws such a title in quotes.
      */
@@ -296,7 +296,7 @@ public class PromptVersionService {
     }
 
     /**
-     * K64, K69: how the blocks an organization added to the user prompt of a version of the prompt are counted, as the
+     * How the blocks an organization added to the user prompt of a version of the prompt are counted, as the
      * prompt draws them: the security decision's with their headers, another prompt's under their titles.
      */
     public static ToIntFunction<AssembledPrompt> addedUserTokens(String prompt) {
@@ -451,7 +451,7 @@ public class PromptVersionService {
                 prompt);
     }
 
-    /** Quality plan 3.8: how many versions the prompt has in the scope, the hidden ones left out. */
+    /** How many versions the prompt has in the scope, the hidden ones left out. */
     public long count(String scope, String prompt) {
         Long count = jdbc.get().queryForObject("select count(*) from ctxa_prompt_version where registry_scope = ?"
                 + " and prompt_key = ? and hidden = false", Long.class, scopeOf(scope), prompt);
@@ -498,7 +498,7 @@ public class PromptVersionService {
     }
 
     /**
-     * Hides a version from the lists (plan 3.3); its content stays. A version a decision uses, a canary or a shadow
+     * Hides a version from the lists; its content stays. A version a decision uses, a canary or a shadow
      * runs cannot be hidden.
      */
     public void hide(String scope, String prompt, int number, String actor) {
@@ -524,7 +524,7 @@ public class PromptVersionService {
     }
 
     /**
-     * The version as a document (plan 3.6): its changes, which can be imported on another server (its base named by
+     * The version as a document: its changes, which can be imported on another server (its base named by
      * number and content hash), or the whole version rendered for reading, which cannot be imported.
      */
     public Optional<String> export(String scope, String prompt, int number, boolean rendered) {
@@ -545,7 +545,7 @@ public class PromptVersionService {
                 document.user(), document.corrections())));
     }
 
-    /** A document imported on the screen (plan 3.6): its base found by its content hash, then saved as a version. */
+    /** A document imported on the screen: its base found by its content hash, then saved as a version. */
     public Saved importDocument(String scope, String yaml, String fileName, String actor,
                                 PromptAssembler.LengthLimit limit) {
         Saved saved = create(scope, yaml, PromptVersionRecord.IMPORT,

@@ -15,7 +15,8 @@
  */
 package io.contexa.autoconfigure.core.infra;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.json.JsonMapper;
 import io.contexa.contexacore.autonomous.event.SecurityEventTopics;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
@@ -30,11 +31,12 @@ import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.awaitility.Awaitility;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -57,7 +59,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-73, PR-79 on real brokers. CONTEXA_TEST_KAFKA_PORT: a broker of this test alone, with topic auto-creation off; the
+ * Contexa's Kafka topics on real brokers. CONTEXA_TEST_KAFKA_PORT: a broker of this test alone, with topic auto-creation off; the
  * test deletes the security event topics on it first. CONTEXA_TEST_KAFKA_REFUSING_PORT: one that refuses new topics.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -71,8 +73,8 @@ class ContexaKafkaTopicsBrokerTest {
     @Configuration(proxyBeanMethods = false)
     static class ContexaSide {
         @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-        ObjectMapper contexaObjectMapper() {
-            return new ObjectMapper().findAndRegisterModules();
+        JsonMapper contexaObjectMapper() {
+            return ContexaJsonMappers.mapperWithModules();
         }
     }
 
@@ -139,6 +141,7 @@ class ContexaKafkaTopicsBrokerTest {
     /** A first deployment on a broker that creates nothing itself: the first event is read in seconds, not minutes. */
     @Test
     @EnabledIfEnvironmentVariable(named = PORT, matches = "[0-9]+")
+    @DisplayName("On a broker without topic auto-creation the first event is read at once")
     void onABrokerWithoutAutoCreationTheFirstEventIsReadAtOnce(CapturedOutput output) throws Exception {
         String bootstrap = bootstrap(PORT);
         deleteSecurityEventTopics(bootstrap);
@@ -177,6 +180,7 @@ class ContexaKafkaTopicsBrokerTest {
     /** A topic that appears after the consumer joined, an application's own type, is found at the next look. */
     @Test
     @EnabledIfEnvironmentVariable(named = PORT, matches = "[0-9]+")
+    @DisplayName("A topic that appears later is read within the discovery interval")
     void aTopicThatAppearsLaterIsReadWithinTheDiscoveryInterval() throws Exception {
         String bootstrap = bootstrap(PORT);
         String type = "LATE-" + UUID.randomUUID();
@@ -204,6 +208,7 @@ class ContexaKafkaTopicsBrokerTest {
     /** spring.kafka.admin.auto-create=false is the application's word: nothing is made, what is missing is named. */
     @Test
     @EnabledIfEnvironmentVariable(named = PORT, matches = "[0-9]+")
+    @DisplayName("An application that forbids making topics is obeyed")
     void anApplicationThatForbidsMakingTopicsIsObeyed(CapturedOutput output) throws Exception {
         String bootstrap = bootstrap(PORT);
         deleteSecurityEventTopics(bootstrap);
@@ -223,6 +228,7 @@ class ContexaKafkaTopicsBrokerTest {
     /** A broker that refuses the topics: the application starts, the topics are named, and a request is not held. */
     @Test
     @EnabledIfEnvironmentVariable(named = REFUSING_PORT, matches = "[0-9]+")
+    @DisplayName("A broker that refuses the topics stops no start and holds no request")
     void aBrokerThatRefusesTheTopicsStopsNoStartAndHoldsNoRequest(CapturedOutput output) {
         runner(bootstrap(REFUSING_PORT)).run(context -> {
             assertThat(context).hasNotFailed();

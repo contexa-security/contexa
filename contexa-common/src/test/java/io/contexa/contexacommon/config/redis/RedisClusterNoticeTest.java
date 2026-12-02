@@ -19,7 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -27,7 +27,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-25: Redis Cluster is out of this release. Contexa's final decision writes use multi-key scripts without hash tags, so
+ * Redis Cluster is out of this release. Contexa's final decision writes use multi-key scripts without hash tags, so
  * a cluster may refuse them. The application starts all the same, and the start says so at ERROR.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -37,7 +37,7 @@ class RedisClusterNoticeTest {
 
     private ApplicationContextRunner runner(String... properties) {
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(RedisAutoConfiguration.class, CommonRedisAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class, CommonRedisAutoConfiguration.class))
                 .withPropertyValues(properties);
     }
 

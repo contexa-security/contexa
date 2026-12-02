@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -23,7 +24,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The agent's registration as a request in a tenant reads it (CF-13, CF-33): the tenant's own registration, else the
+ * The agent's registration as a request in a tenant reads it: the tenant's own registration, else the
  * single-tenant one; a row of the tenant that only observed the agent does not replace the registration, and a stricter
  * status recorded on either row stays.
  */
@@ -43,6 +44,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("The single tenant registration speaks for the agent when the tenant has no row of it")
     void theSingleTenantRegistrationSpeaksForTheAgentWhenTheTenantHasNoRowOfIt() {
         registerWithoutTenant();
 
@@ -55,6 +57,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("A row that only observed the agent in the tenant does not hide the registration")
     void aRowThatOnlyObservedTheAgentInTheTenantDoesNotHideTheRegistration() {
         registerWithoutTenant();
         sightInTenant();
@@ -72,6 +75,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("A suspension recorded in the tenant stays when the registration is active")
     void aSuspensionRecordedInTheTenantStaysWhenTheRegistrationIsActive() {
         registerWithoutTenant();
         sightInTenant();
@@ -85,6 +89,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("A deregistration of the registration stays when the tenant row is active")
     void aDeregistrationOfTheRegistrationStaysWhenTheTenantRowIsActive() {
         registerWithoutTenant();
         sightInTenant();
@@ -98,6 +103,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("The tenants own registration is the one read when the agent has one there")
     void theTenantsOwnRegistrationIsTheOneReadWhenTheAgentHasOneThere() {
         registerWithoutTenant();
         registry.register(new AgentRegistrationRequest(TENANT, AGENT, null, null, null, "dave", true));
@@ -109,6 +115,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("An observed row stands alone when no registration was made without a tenant")
     void anObservedRowStandsAloneWhenNoRegistrationWasMadeWithoutATenant() {
         sightInTenant();
 
@@ -119,6 +126,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("A request without a tenant reads the single tenant row")
     void aRequestWithoutATenantReadsTheSingleTenantRow() {
         registerWithoutTenant();
         sightInTenant();
@@ -128,6 +136,7 @@ class AgentRegistrationsFindTest {
     }
 
     @Test
+    @DisplayName("An unknown agent is not found")
     void anUnknownAgentIsNotFound() {
         assertThat(AgentRegistrations.find(registry, TENANT, "nobody")).isEmpty();
     }

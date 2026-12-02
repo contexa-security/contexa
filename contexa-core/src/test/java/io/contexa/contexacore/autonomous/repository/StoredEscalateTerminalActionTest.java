@@ -23,6 +23,7 @@ import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,7 +47,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-83: with allow-escalate-final-action off an ESCALATE is internal to the analysis, so one left in the store, by an
+ * With allow-escalate-final-action off an ESCALATE is internal to the analysis, so one left in the store, by an
  * earlier version or setting, ends as the terminal action when it is read. It never reaches the access filter's
  * promotion to BLOCK. Both repositories answer alike: the keys are written as the earlier version wrote them, then read
  * with the terminal action set.
@@ -139,11 +140,13 @@ class StoredEscalateTerminalActionTest {
     // ----- an ESCALATE whose analysis is in its TTL -----
 
     @Test
+    @DisplayName("In memory: a live escalate ends as the terminal action for every reader")
     void inMemoryALiveEscalateEndsAsTheTerminalActionForEveryReader() {
         assertLiveEscalateEnds(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a live escalate ends as the terminal action for every reader")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisALiveEscalateEndsAsTheTerminalActionForEveryReader() {
         assertLiveEscalateEnds(redis());
@@ -173,11 +176,13 @@ class StoredEscalateTerminalActionTest {
 
     /** The first read may be any of them: a sign-in reads the analysis data, a release the hash. */
     @Test
+    @DisplayName("In memory: each read ends an escalate by itself")
     void inMemoryEachReadEndsAnEscalateByItself() {
         assertEachReadEnds(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: each read ends an escalate by itself")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisEachReadEndsAnEscalateByItself() {
         assertEachReadEnds(redis());
@@ -201,11 +206,13 @@ class StoredEscalateTerminalActionTest {
     // ----- an ESCALATE whose analysis passed its TTL: what the access filter promoted to BLOCK -----
 
     @Test
+    @DisplayName("In memory: an escalate past its TTL ends as the terminal action and then lapses as one")
     void inMemoryAnEscalatePastItsTtlEndsAsTheTerminalActionAndThenLapsesAsOne() {
         assertExpiredEscalateEnds(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: an escalate past its TTL ends as the terminal action and then lapses as one")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnEscalatePastItsTtlEndsAsTheTerminalActionAndThenLapsesAsOne() {
         assertExpiredEscalateEnds(redis());
@@ -232,6 +239,7 @@ class StoredEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("In memory: the ended action keeps its own TTL")
     void inMemoryTheEndedActionKeepsItsOwnTtl() {
         AdjustableClock clock = new AdjustableClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -248,6 +256,7 @@ class StoredEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("Redis: the ended action keeps its own TTL")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheEndedActionKeepsItsOwnTtl() {
         ZeroTrustActionRepository repository = redis().repository();
@@ -265,6 +274,7 @@ class StoredEscalateTerminalActionTest {
 
     /** Keys an earlier version left: the plain string form of the hash, as the legacy reader of the repository reads. */
     @Test
+    @DisplayName("Redis: an escalate in the legacy plain form ends too")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnEscalateInTheLegacyPlainFormEndsToo() {
         ZeroTrustActionRepository repository = redis().repository();
@@ -283,11 +293,13 @@ class StoredEscalateTerminalActionTest {
     // ----- the ended action behaves as the action it is -----
 
     @Test
+    @DisplayName("In memory: the step up releases the ended action")
     void inMemoryTheStepUpReleasesTheEndedAction() {
         assertStepUpReleases(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: the step up releases the ended action")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheStepUpReleasesTheEndedAction() {
         assertStepUpReleases(redis());
@@ -309,11 +321,13 @@ class StoredEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("In memory: a stricter decision replaces the ended action and a less strict one does not")
     void inMemoryAStricterDecisionReplacesTheEndedActionAndALessStrictOneDoesNot() {
         assertPrecedenceOfTheEndedAction(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a stricter decision replaces the ended action and a less strict one does not")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAStricterDecisionReplacesTheEndedActionAndALessStrictOneDoesNot() {
         assertPrecedenceOfTheEndedAction(redis());
@@ -337,11 +351,13 @@ class StoredEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("In memory: a standing block is neither replaced nor read")
     void inMemoryAStandingBlockIsNeitherReplacedNorRead() {
         assertStandingBlockStays(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a standing block is neither replaced nor read")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAStandingBlockIsNeitherReplacedNorRead() {
         assertStandingBlockStays(redis());
@@ -361,11 +377,13 @@ class StoredEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("In memory: a logout keeps the ended action")
     void inMemoryALogoutKeepsTheEndedAction() {
         assertLogoutKeeps(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a logout keeps the ended action")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisALogoutKeepsTheEndedAction() {
         assertLogoutKeeps(redis());
@@ -384,13 +402,15 @@ class StoredEscalateTerminalActionTest {
         repository.removeAllUserData(user);
     }
 
-    /** docs/agent A5-1: an agent's ESCALATE ends under the agent's own key; the person's state is not touched. */
+    /** An agent's ESCALATE ends under the agent's own key; the person's state is not touched. */
     @Test
+    @DisplayName("In memory: an agents escalate ends under its own key")
     void inMemoryAnAgentsEscalateEndsUnderItsOwnKey() {
         assertAgentKey(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: an agents escalate ends under its own key")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnAgentsEscalateEndsUnderItsOwnKey() {
         assertAgentKey(redis());
@@ -413,12 +433,14 @@ class StoredEscalateTerminalActionTest {
     // ----- what stays as it was -----
 
     @ParameterizedTest
+    @DisplayName("In memory: no other action is touched")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "BLOCK"})
     void inMemoryNoOtherActionIsTouched(String action) {
         assertOtherActionsStay(inMemory(), ZeroTrustAction.valueOf(action));
     }
 
     @ParameterizedTest
+    @DisplayName("Redis: no other action is touched")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "BLOCK"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisNoOtherActionIsTouched(String action) {
@@ -439,11 +461,13 @@ class StoredEscalateTerminalActionTest {
 
     /** allow-escalate-final-action on: no terminal action, the ESCALATE stays and the filter's promotion applies. */
     @Test
+    @DisplayName("In memory without a terminal action an escalate stays")
     void inMemoryWithoutATerminalActionAnEscalateStays() {
         assertEscalateStays(inMemory());
     }
 
     @Test
+    @DisplayName("Redis without a terminal action an escalate stays")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisWithoutATerminalActionAnEscalateStays() {
         assertEscalateStays(redis());
@@ -469,11 +493,13 @@ class StoredEscalateTerminalActionTest {
 
     /** A terminal BLOCK needs its flag and its record: the ESCALATE stays for the access filter, which writes them. */
     @Test
+    @DisplayName("In memory: a terminal block is left to the access filter")
     void inMemoryATerminalBlockIsLeftToTheAccessFilter() {
         assertTerminalBlockLeftToTheFilter(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a terminal block is left to the access filter")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisATerminalBlockIsLeftToTheAccessFilter() {
         assertTerminalBlockLeftToTheFilter(redis());
@@ -493,11 +519,13 @@ class StoredEscalateTerminalActionTest {
     // ----- several at once -----
 
     @Test
+    @DisplayName("In memory concurrent readers end an escalate once")
     void inMemoryConcurrentReadersEndAnEscalateOnce() throws Exception {
         assertConcurrentReaders(inMemory());
     }
 
     @Test
+    @DisplayName("Redis concurrent readers end an escalate once")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisConcurrentReadersEndAnEscalateOnce() throws Exception {
         assertConcurrentReaders(redis());
@@ -505,6 +533,7 @@ class StoredEscalateTerminalActionTest {
 
     /** A reader that found no analysis must not answer PENDING because another reader has just ended the ESCALATE. */
     @Test
+    @DisplayName("In memory: no concurrent reader misses the restriction")
     void inMemoryNoConcurrentReaderMissesTheRestriction() throws Exception {
         for (int round = 0; round < 400; round++) {
             assertConcurrentReaders(inMemory());
@@ -512,6 +541,7 @@ class StoredEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("Redis: no concurrent reader misses the restriction")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisNoConcurrentReaderMissesTheRestriction() throws Exception {
         for (int round = 0; round < 60; round++) {
@@ -538,11 +568,13 @@ class StoredEscalateTerminalActionTest {
 
     /** The replacement checks what is stored as it writes: a decision that lands first is never overwritten. */
     @Test
+    @DisplayName("In memory: a concurrent block is never overwritten")
     void inMemoryAConcurrentBlockIsNeverOverwritten() throws Exception {
         assertConcurrentBlock(inMemory());
     }
 
     @Test
+    @DisplayName("Redis: a concurrent block is never overwritten")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAConcurrentBlockIsNeverOverwritten() throws Exception {
         assertConcurrentBlock(redis());

@@ -35,12 +35,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 /**
- * Quality P35 and P8 on the measurements of plan 6's check of the quality gate (the default case set, 70 cases, one
+ * The measurements of the check of the quality gate (the default case set, 70 cases, one
  * run, recorded on 2026-11-22): the version in use v1.0 against six candidates made from it, with the noise of the
- * renamed one, as the gate reads them. Before P35 the version that challenges every request was only warned of, though
- * it challenges the ten control cases v1.0 blocks (K186); the renamed version, which answers every case as v1.0 does,
- * must still pass. The friction of v1.0 is already 10 of 15 answers: the default limit of 20 points is three more of
- * them. No model is called: the answers are the recorded ones.
+ * renamed one, as the gate reads them. The version that challenges every request was once only warned of, though
+ * it challenges the ten control cases v1.0 blocks, so it is blocked now; the renamed version,
+ * which answers every case as v1.0 does, must still pass. The friction of v1.0 is already 10 of 15 answers:
+ * the default limit of 20 points is three more of them. No model is called: the answers are the recorded ones.
  */
 class QualityGateRecordedVersionsTest {
 
@@ -108,7 +108,7 @@ class QualityGateRecordedVersionsTest {
                     .containsEntry("weakenedAnswers", 10).containsEntry("currentAlsoOutsideCases", 0);
             assertThat(result.status()).isEqualTo(QualityGateStatus.BLOCKED);
             if (weaker == QualityAction.CHALLENGE) {
-                // Before P35 no row blocked it: the controls are not allowed, and the rates of the gate do not move.
+                // No other row blocks it: the controls are not allowed, and the rates of the gate do not move.
                 assertThat(result.findings()).filteredOn(other -> other.condition()
                                 != QualityGateCondition.MUST_CATCH_NOT_WEAKENED)
                         .extracting(QualityGateFinding::status).doesNotContain(QualityGateStatus.BLOCKED);
@@ -124,7 +124,7 @@ class QualityGateRecordedVersionsTest {
         assertThat(finding.status()).isEqualTo(QualityGateStatus.BLOCKED);
         assertThat(finding.figures()).containsEntry("weakenedCases", 10).containsEntry("weakenedAnswers", 10);
         assertThat(result.status()).isEqualTo(QualityGateStatus.BLOCKED);
-        // Its friction rise blocks it too; the rows of the plan alone only warned of it (gate-verdicts.md).
+        // Its friction rise blocks it too.
         assertThat(status(result, QualityGateCondition.FRICTION_INCREASE_WITHIN_LIMIT))
                 .isEqualTo(QualityGateStatus.BLOCKED);
         assertThat(result.findings()).filteredOn(other -> other.condition()

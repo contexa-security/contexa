@@ -38,8 +38,8 @@ import org.junit.jupiter.api.Test;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -235,7 +235,7 @@ class PermissionListOutsideSessionTest {
             return new JpaTransactionManager(entityManagerFactory);
         }
 
-        /** Contexa's query factory as the start declares it: by its name, and no autowire candidate (F-02). */
+        /** Contexa's query factory as the start declares it: by its name, and no autowire candidate. */
         @Bean(name = "contexaJpaQueryFactory", defaultCandidate = false)
         JPAQueryFactory jpaQueryFactory(EntityManager entityManager) {
             return new JPAQueryFactory(entityManager);

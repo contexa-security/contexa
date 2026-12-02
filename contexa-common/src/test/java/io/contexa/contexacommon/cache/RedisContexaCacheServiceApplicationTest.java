@@ -15,8 +15,7 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.store.ApplicationNamespace;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,6 +25,7 @@ import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -58,7 +58,7 @@ class RedisContexaCacheServiceApplicationTest {
     private RedisContexaCacheService cache() {
         when(redis.opsForValue()).thenReturn(values);
         properties.setType(ContexaCacheProperties.CacheType.HYBRID);
-        RedisContexaCacheService cache = new RedisContexaCacheService(properties, redis, new ObjectMapper());
+        RedisContexaCacheService cache = new RedisContexaCacheService(properties, redis, ContexaJsonMappers.mapper());
         cache.init();
         return cache;
     }

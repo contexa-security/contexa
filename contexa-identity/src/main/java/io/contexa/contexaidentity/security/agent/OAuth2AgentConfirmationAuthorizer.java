@@ -35,8 +35,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Records a person's approval of an agent's request as an authorization of Contexa's authorization server (docs/agent
- * A5-2, IETF AIMS 10.7): an authorization of the agent's registered client, granted by the person who approved,
+ * Records a person's approval of an agent's request as an authorization of Contexa's authorization server (IETF AIMS
+ * 10.7): an authorization of the agent's registered client, granted by the person who approved,
  * naming the approved request ({@value #REQUEST_HASH}) and spent once the request ran. An agent whose client this
  * server does not register (its tokens come from another authorization server) has its approval recorded by the
  * fallback, a keyed signature.

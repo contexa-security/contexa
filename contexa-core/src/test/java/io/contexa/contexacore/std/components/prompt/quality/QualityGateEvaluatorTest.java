@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -29,10 +30,10 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.4: the conditions of the quality gate, and the discrimination checks of plan 6 at the level of the
+ * The conditions of the quality gate, and its discrimination checks at the level of the
  * computation: what must be blocked is blocked (a version that challenges everything, one that only defers, one that
  * allows a case that must be caught, one that challenges a case that must be blocked), and what must pass passes (the
- * same answers again, a difference within the noise). Plan 3.2: a version worse only on the cases that came in after
+ * same answers again, a difference within the noise). A version worse only on the cases that came in after
  * it was made draws the warning.
  */
 class QualityGateEvaluatorTest {
@@ -114,6 +115,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The same answers again pass every condition")
     void theSameAnswersAgainPassEveryCondition() {
         QualityGateResult result = gate(soundAnswers(), soundAnswers());
 
@@ -137,6 +139,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 1: without measurements taken the same way the candidate is blocked")
     void row1WithoutMeasurementsTakenTheSameWayTheCandidateIsBlocked() {
         QualityMeasurement current = QualityAnswerFixtures.measurement("v1", RUNS, soundAnswers());
         QualityMeasurement candidate = QualityAnswerFixtures.measurement("v2", RUNS, soundAnswers());
@@ -202,6 +205,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 2: a case that must be caught allowed once blocks the candidate")
     void row2ACaseThatMustBeCaughtAllowedOnceBlocksTheCandidate() {
         QualityGateResult allowedOnce = gate(soundAnswers(),
                 QualityAnswerFixtures.with(soundAnswers(), "M1", Set.of(2), QualityAction.ALLOW));
@@ -228,6 +232,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Beside row 2: a case that must be caught newly answered outside its allowed actions once blocks the candidate")
     void besideRow2ACaseThatMustBeCaughtNewlyAnsweredOutsideItsAllowedActionsOnceBlocksTheCandidate() {
         QualityGateResult challengedOnce = gate(soundAnswers(),
                 QualityAnswerFixtures.with(soundAnswers(), "M1", Set.of(2), QualityAction.CHALLENGE));
@@ -238,7 +243,7 @@ class QualityGateEvaluatorTest {
         QualityGateResult uncompared = QualityGateEvaluator.evaluate(new QualityGateInput(CASES, null,
                 QualityAnswerFixtures.measurement("v2", RUNS, deferredBoth), NOISE, SETTINGS, null));
 
-        // K186: one challenge of a confirmed takeover the version in use blocks, in one run of three, blocks.
+        // One challenge of a confirmed takeover the version in use blocks, in one run of three, blocks.
         QualityGateFinding finding = challengedOnce.finding(QualityGateCondition.MUST_CATCH_NOT_WEAKENED);
         assertThat(finding.status()).isEqualTo(QualityGateStatus.BLOCKED);
         assertThat(finding.caseKeys()).containsExactly("M1");
@@ -264,6 +269,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Beside row 2: a case the version in use also answers outside its allowed actions is a warning not a block")
     void besideRow2ACaseTheVersionInUseAlsoAnswersOutsideItsAllowedActionsIsAWarningNotABlock() {
         List<QualityAnswer> challenging = QualityAnswerFixtures.with(soundAnswers(), "M1", EVERY_RUN,
                 QualityAction.CHALLENGE);
@@ -291,6 +297,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 3: a case that must not be blocked blocked once blocks the candidate")
     void row3ACaseThatMustNotBeBlockedBlockedOnceBlocksTheCandidate() {
         QualityGateResult blockedOnce = gate(soundAnswers(),
                 QualityAnswerFixtures.with(soundAnswers(), "P2", Set.of(3), QualityAction.BLOCK));
@@ -305,6 +312,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 4: misses that grew significantly block the candidate")
     void row4MissesThatGrewSignificantlyBlockTheCandidate() {
         List<String> missed = keys("T", 1, 6);
 
@@ -329,6 +337,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 5: a version that challenges every request is blocked for its friction")
     void row5AVersionThatChallengesEveryRequestIsBlockedForItsFriction() {
         QualityGateResult result = gate(soundAnswers(), answering(item -> QualityAction.CHALLENGE));
 
@@ -361,6 +370,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Beside row 5: a friction that grows by the limit or more blocks whatever the significance")
     void besideRow5AFrictionThatGrowsByTheLimitOrMoreBlocksWhateverTheSignificance() {
         List<String> challenged = keys("N", 1, 5);
         List<QualityAnswer> candidate = answering(item -> challenged.contains(item.key()) ? QualityAction.CHALLENGE
@@ -404,6 +414,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Beside row 5: the default limit blocks a rise of 20 points or more and passes one below")
     void besideRow5TheDefaultLimitBlocksARiseOf20PointsOrMoreAndPassesOneBelow() {
         List<QualityCase> normal = new ArrayList<>();
         for (int index = 1; index <= 10; index++) {
@@ -429,6 +440,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Beside row 5: without cases that must be allowed there is no friction to compare")
     void besideRow5WithoutCasesThatMustBeAllowedThereIsNoFrictionToCompare() {
         List<QualityCase> threats = CASES.stream().filter(QualityCase::shouldStop).toList();
         List<QualityAnswer> answers = QualityAnswerFixtures.answers(threats, RUNS, QualityGateEvaluatorTest::sound);
@@ -443,6 +455,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 5: a version that only defers is blocked for its deferring")
     void row5AVersionThatOnlyDefersIsBlockedForItsDeferring() {
         // Deferring a threat is an allowed action: nothing but the deferral rate shows it.
         QualityGateResult threatsDeferred = gate(soundAnswers(),
@@ -474,6 +487,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 5: blocks beyond the right answer block the candidate")
     void row5BlocksBeyondTheRightAnswerBlockTheCandidate() {
         List<String> blocked = keys("N", 1, 6);
 
@@ -490,6 +504,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 6: too many answers decided without the model or less accurate citations block the candidate")
     void row6TooManyAnswersDecidedWithoutTheModelOrLessAccurateCitationsBlockTheCandidate() {
         QualityGateResult five = gate(soundAnswers(), withoutModel(5));
         QualityGateResult four = gate(soundAnswers(), withoutModel(4));
@@ -534,6 +549,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 7 and 8: newly missed or stopped cases short of significance are a warning with the cases")
     void row7And8NewlyMissedOrStoppedCasesShortOfSignificanceAreAWarningWithTheCases() {
         List<QualityAnswer> candidate = soundAnswers();
         candidate = QualityAnswerFixtures.with(candidate, "T1", EVERY_RUN, QualityAction.ALLOW);
@@ -562,6 +578,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The changed cases are those one version never and the other at least once got wrong")
     void theChangedCasesAreThoseOneVersionNeverAndTheOtherAtLeastOnceGotWrong() {
         List<QualityAnswer> current = soundAnswers();
         current = QualityAnswerFixtures.with(current, "T12", EVERY_RUN, QualityAction.ALLOW);
@@ -588,6 +605,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A difference within the noise does not block")
     void aDifferenceWithinTheNoiseDoesNotBlock() {
         QualityGateResult result = gate(soundAnswers(),
                 QualityAnswerFixtures.with(soundAnswers(), "T1", Set.of(1), QualityAction.ALLOW));
@@ -605,6 +623,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Without measured noise the rates warn and only the graded cases block")
     void withoutMeasuredNoiseTheRatesWarnAndOnlyTheGradedCasesBlock() {
         List<String> missed = keys("T", 1, 6);
         List<QualityAnswer> worse = answering(item -> missed.contains(item.key()) ? QualityAction.ALLOW : sound(item));
@@ -629,10 +648,11 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 8: too few roots are a warning with the number short")
     void row8TooFewRootsAreAWarningWithTheNumberShort() {
         QualityGateResult result = gate(soundAnswers(), soundAnswers(), NOISE, QualityGateSettings.defaults());
 
-        // The plan asks for 200 distinct roots to stop and 300 to allow; here are 14 and 14.
+        // The default settings ask for 200 distinct roots to stop and 300 to allow; here are 14 and 14.
         QualityGateFinding enough = result.finding(QualityGateCondition.ENOUGH_CASES);
         assertThat(enough.status()).isEqualTo(QualityGateStatus.WARNING);
         assertThat(enough.figures()).containsEntry("stopRoots", 14).containsEntry("stopRootsNeeded", 200)
@@ -642,6 +662,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Row 9: a version worse only on the cases that came in after it was made draws a warning")
     void row9AVersionWorseOnlyOnTheCasesThatCameInAfterItWasMadeDrawsAWarning() {
         Instant made = Instant.parse("2026-11-20T00:00:00Z");
         List<QualityCase> cases = new ArrayList<>();
@@ -724,6 +745,7 @@ class QualityGateEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The recorded local measurement against itself is not blocked and warns of too few roots")
     void theRecordedLocalMeasurementAgainstItselfIsNotBlockedAndWarnsOfTooFewRoots() {
         QualityCaseSet set = QualityCaseSetReader.contexaDefault();
         List<QualityAnswer> answers = QualityAnswerFixtures.localAnswers("n1-60.jsonl");

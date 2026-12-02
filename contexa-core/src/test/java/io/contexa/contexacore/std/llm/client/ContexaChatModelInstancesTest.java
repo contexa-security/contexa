@@ -24,14 +24,14 @@ import org.springframework.ai.chat.prompt.Prompt;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-9: an instance counts as Contexa's only as itself. An application's chat model whose class says it equals one of
+ * An instance counts as Contexa's only as itself. An application's chat model whose class says it equals one of
  * Contexa's instances is still the application's, and Contexa sets nothing in its defaults.
  */
-@DisplayName("Contexa 채팅 모델 인스턴스 기록은 같은 객체만 인정한다")
+@DisplayName("The record of Contexa's chat model instances accepts only the same object")
 class ContexaChatModelInstancesTest {
 
     @Test
-    @DisplayName("Contexa 인스턴스와 equals로 같은 앱 모델은 Contexa 인스턴스가 아니다")
+    @DisplayName("An application model that equals a Contexa instance is not a Contexa instance")
     void aModelThatEqualsContexasInstanceIsNotContexas() {
         EqualToEveryOther contexas = ContexaChatModelInstances.add(new EqualToEveryOther());
         EqualToEveryOther applications = new EqualToEveryOther();

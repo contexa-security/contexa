@@ -16,6 +16,7 @@
 package io.contexa.contexacore.verification.inspection;
 
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -23,12 +24,13 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The sealed sources the checks read besides the canonical context are read once, when the subject is made (R1b-4):
+ * The sealed sources the checks read besides the canonical context are read once, when the subject is made:
  * the request facts, the authentication state and the past records; a source sealed but unreadable is named.
  */
 class PromptInspectionSourcesTest {
 
     @Test
+    @DisplayName("The sealed sources are read once when the subject is made")
     void theSealedSourcesAreReadOnceWhenTheSubjectIsMade() {
         SealedEvidencePackage sealed = SealedEvidencePackage.builder().packageId("p-1")
                 .requestFactsJson("{\"requestPath\":\"/api/documents/D-1\"}")
@@ -48,6 +50,7 @@ class PromptInspectionSourcesTest {
     }
 
     @Test
+    @DisplayName("A sealed source that does not read is named and left empty")
     void aSealedSourceThatDoesNotReadIsNamedAndLeftEmpty() {
         SealedEvidencePackage sealed = SealedEvidencePackage.builder().packageId("p-2")
                 .requestFactsJson("{not json").authStateJson(" ").ragResultsJson("[1,").build();

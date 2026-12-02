@@ -15,12 +15,13 @@
  */
 package io.contexa.contexacore.autonomous.event.listener;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.event.SecurityEventListener;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.properties.SecurityKafkaProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
 
@@ -32,11 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-/** Q-26 (PR-79): an event Kafka did not take reaches the listeners of this node as a consumed event does. */
+/** An event Kafka did not take reaches the listeners of this node as a consumed event does. */
 class KafkaSecurityEventCollectorLocalAnalysisTest {
 
     @SuppressWarnings("unchecked")
-    private final KafkaSecurityEventCollector collector = new KafkaSecurityEventCollector(new ObjectMapper(),
+    private final KafkaSecurityEventCollector collector = new KafkaSecurityEventCollector(ContexaJsonMappers.mapper(),
             mock(KafkaTemplate.class), new SecurityKafkaProperties());
     private final List<SecurityEvent> received = new CopyOnWriteArrayList<>();
 
@@ -47,6 +48,7 @@ class KafkaSecurityEventCollectorLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("It reaches the listeners with the facts a consumed event has")
     void itReachesTheListenersWithTheFactsAConsumedEventHas() {
         collector.registerListener(new SecurityEventListener() {
             @Override
@@ -75,6 +77,7 @@ class KafkaSecurityEventCollectorLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("A listener that fails is told to the caller")
     void aListenerThatFailsIsToldToTheCaller() {
         collector.registerListener(new SecurityEventListener() {
             @Override

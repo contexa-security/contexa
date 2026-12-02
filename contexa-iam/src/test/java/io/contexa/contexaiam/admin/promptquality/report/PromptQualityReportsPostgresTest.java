@@ -15,9 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.report;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
@@ -62,11 +60,15 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -100,7 +102,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * Quality plan 3.7, 3.2 on a database with the schema of a new installation: the quality report holds what its sources
+ * On a database with the schema of a new installation: the quality report holds what its sources
  * hold, section by section; a part without data says none and why instead of zero; the scope and the period bound
  * what it reads; and no value a case, a decision or an administrator's text holds of a person comes out as it is.
  */
@@ -113,7 +115,7 @@ class PromptQualityReportsPostgresTest {
     private static final Map<String, PromptVersionService.RegistryTarget> TARGETS = Map.of(PROMPT,
             new PromptVersionService.RegistryTarget("SecurityDecisionStandard", "CORTEX_PROMPT_CONTRACT_V5",
                     "SecurityDecisionStandardPromptTemplate", "contexa-cortex-core"));
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final Instant NOW = Instant.parse("2026-11-22T12:30:00Z");
     private static final Instant FROM = Instant.parse("2026-11-01T00:00:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -195,6 +197,7 @@ class PromptQualityReportsPostgresTest {
      * rollbacks of the period in the scope.
      */
     @Test
+    @DisplayName("Every section holds what its source holds")
     void everySectionHoldsWhatItsSourceHolds() throws Exception {
         PromptQualityMeasurements runner = measurements();
         Fixture fixture = everything();
@@ -355,6 +358,7 @@ class PromptQualityReportsPostgresTest {
 
     /** No value of a person comes out as it is: not in the JSON, not in either readable file. */
     @Test
+    @DisplayName("No value of a person leaves the prompt")
     void noValueOfAPersonLeavesThePrompt() throws Exception {
         PromptQualityMeasurements runner = measurements();
         everything();
@@ -383,6 +387,7 @@ class PromptQualityReportsPostgresTest {
 
     /** The scope bounds the versions, the cases and the history; its tenant bounds the decisions. */
     @Test
+    @DisplayName("The scope and its tenant bound what is read")
     void theScopeAndItsTenantBoundWhatIsRead() throws Exception {
         PromptQualityMeasurements runner = measurements();
         everything();
@@ -406,6 +411,7 @@ class PromptQualityReportsPostgresTest {
 
     /** The period bounds what happened; the version in use and its latest measurement are those of now. */
     @Test
+    @DisplayName("The period bounds what happened")
     void thePeriodBoundsWhatHappened() throws Exception {
         PromptQualityMeasurements runner = measurements();
         Fixture fixture = everything();
@@ -437,6 +443,7 @@ class PromptQualityReportsPostgresTest {
      * no reversals; and a rate without a denominator has no value. Without a runner nothing can be measured.
      */
     @Test
+    @DisplayName("Without data every part says none and why")
     void withoutDataEveryPartSaysNoneAndWhy() throws Exception {
         PromptQualityMeasurements runner = measurements();
 
@@ -482,6 +489,7 @@ class PromptQualityReportsPostgresTest {
      * the gate is named, as the paired comparisons list them all.
      */
     @Test
+    @DisplayName("The texts of the report are in both bundles")
     void theTextsOfTheReportAreInBothBundles() throws IOException {
         Set<String> english = reportKeys("contexa/i18n/messages.properties");
         Set<String> korean = reportKeys("contexa/i18n/messages_ko.properties");

@@ -21,8 +21,9 @@ import io.contexa.contexacore.autonomous.context.support.PastRecordCounts;
 import io.contexa.contexacommon.domain.TruthValues;
 import io.contexa.contexacommon.domain.EventTimeZone;
 import com.github.benmanes.caffeine.cache.Cache;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFactsResolver;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
@@ -169,10 +170,10 @@ public class SecurityDecisionPromptSections {
                     "Threat memory owns comparable cases and campaign memory; current request keeps only live request facts.")
     );
 
-    /** The threat section lines that hold the outside feed's own words (W3-6). */
+    /** The threat section lines that hold the outside feed's own words. */
     private static final List<String> OUTSIDE_TEXT_LABELS = List.of("SignalSummary", "CampaignSummary", "XaiSummary");
 
-    /** Fact values stay whole while the prompt is built: the dictionary forbids cutting them (W3-7). */
+    /** Fact values stay whole while the prompt is built: the dictionary forbids cutting them. */
     private static final boolean FACT_VALUES_STAY_WHOLE = factValuesStayWhole(SecurityDecisionPromptDictionary.ENTRIES);
 
     private final SecurityEventEnricher eventEnricher;
@@ -197,9 +198,9 @@ public class SecurityDecisionPromptSections {
     private final ObjectMapper canonicalContextSnapshotMapper;
     private final Cache<String, RenderedPromptSections> systemSectionsCache;
     private volatile MinimumActionRules.Settings minimumActionSettings = MinimumActionRules.Settings.DEFAULTS;
-    /** Whether the host enforces the minimum action floors (OBSERVE or ENFORCE, K32). */
+    /** Whether the host enforces the minimum action floors (OBSERVE or ENFORCE). */
     private volatile String minimumActionMode = "OBSERVE";
-    /** Where the version an event names is found (plan 6-2; the versions of a store from plan 6-3). */
+    /** Where the version an event names is found (the product versions, or the versions of a store). */
     private volatile PromptVersionStore promptVersionStore = SecurityDecisionPromptDocument.productStore();
     /** The v1.0 dictionary: its slot plans and its renderer, with the v21 block titles. */
     private final PromptDictionarySlotPlanProvider v1DictionarySlotPlans =
@@ -214,15 +215,15 @@ public class SecurityDecisionPromptSections {
             SecurityDecisionPromptDictionary.V1_RULES_ENTRIES, v1RulesDictionarySlotPlans,
             SecurityDecisionPromptDocument.blockTitles(SecurityDecisionPromptDocument.product()));
 
-    /** The user prompt layout a v20 render states in its execution metadata (W3-2). */
-    /** The v20 user prompt layout: the dictionary blocks (R1b-3: the one name the render, Layer2 and the inspector use). */
+    /** The user prompt layout a v20 render states in its execution metadata. */
+    /** The v20 user prompt layout: the dictionary blocks (the one name the render, Layer2 and the inspector use). */
     public static final String USER_PROMPT_LAYOUT_V20 = "v20-dictionary-blocks";
     /** The v21 user prompt layout: the v21 dictionary blocks (records and comparisons, no conclusions). */
     public static final String USER_PROMPT_LAYOUT_V21 = "v21-dictionary-blocks";
     /** The v1.0 user prompt layout: the v1.0 dictionary blocks (the v21 records and the facts v1.0 adds). */
     public static final String USER_PROMPT_LAYOUT_V1 = "v1.0-dictionary-blocks";
     /**
-     * The event metadata of the version a decision runs (plan 3.4), fixed when the decision starts: its name
+     * The event metadata of the version a decision runs, fixed when the decision starts: its name
      * ({@code v2.0}; the release of the product document when no version was chosen), what chose it and its content
      * hash. Every later prompt of the decision, a Layer2 prompt, a second pass, a correction or a judgement again, is
      * drawn with that version, wherever the label moved meanwhile.
@@ -231,21 +232,21 @@ public class SecurityDecisionPromptSections {
     public static final String EVENT_BUNDLE_SOURCE = "promptBundleSelection.source";
     public static final String EVENT_BUNDLE_CONTENT_HASH = "promptBundleSelection.contentHash";
     /**
-     * Quality plan 3.2: the registry scope the version fixed on the event is read in, when it is fixed with one (a
+     * The registry scope the version fixed on the event is read in, when it is fixed with one (a
      * replay of a labelled case reads the version of its measurement's scope); without it the store's own scope.
      */
     public static final String EVENT_BUNDLE_SCOPE = "promptBundleSelection.scope";
     private static final String SECOND_PASS_LAYOUT = "v20-second-pass";
-    /** PR-91: the canonical contexts kept may take a thirty-second of the maximum heap, within these bounds. */
+    /** The canonical contexts kept may take a thirty-second of the maximum heap, within these bounds. */
     private static final int CANONICAL_CONTEXT_HEAP_SHARE_DIVISOR = 32;
     private static final long MIN_CANONICAL_CONTEXT_BYTES = 8L * 1024 * 1024;
     private static final long MAX_CANONICAL_CONTEXT_BYTES = 128L * 1024 * 1024;
     private static final String PROMPT_CACHE_KEY_PREFIX = "contexa-";
-    /** The event metadata that says whether past records reached the user prompt the model gets (BR-C8, QF-16). */
+    /** The event metadata that says whether past records reached the user prompt the model gets. */
     static final String RAG_PROJECTED_TO_FINAL_PROMPT = "ragProjectedToFinalPrompt";
     /**
      * A past record line of a dictionary prompt: a PAST RECORDS line, a SECOND PASS line of a new record, or a similar
-     * case line of a v1.0 bundle with the similarity search (A13).
+     * case line of a v1.0 bundle with the similarity search.
      */
     private static final Pattern DICTIONARY_PAST_RECORD_LABEL = Pattern.compile("(New)?PastRecord\\d+|SimilarCase\\d+");
     public SecurityDecisionPromptSections(
@@ -263,7 +264,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * @param promptBundleSelector chooses the version each decision runs (plan 3.4, the version resolver of the
+     * @param promptBundleSelector chooses the version each decision runs (the version resolver of the
      *                             console); null for the name the configuration gives
      *                             ({@code contexa.security.tiered.prompt-bundle.active}), found in the version store
      */
@@ -291,8 +292,8 @@ public class SecurityDecisionPromptSections {
                 : PromptRuntimeGovernanceRuleProvider.none();
         this.promptRuntimeGovernanceRuleApplier = new PromptRuntimeGovernanceRuleApplier();
         this.learningContextEvidenceAssembler = new LearningContextEvidenceAssembler();
-        this.canonicalContextSnapshotMapper = new ObjectMapper().findAndRegisterModules();
-        // PR-91: its bytes, not its entries, are what a small heap has room for: a context takes tens of kilobytes.
+        this.canonicalContextSnapshotMapper = ContexaJsonMappers.mapperWithModules();
+        // Its bytes, not its entries, are what a small heap has room for: a context takes tens of kilobytes.
         this.canonicalSecurityContextCache = ContexaCaffeine.newBuilder()
                 .maximumWeight(defaultCanonicalContextBudgetBytes(Runtime.getRuntime().maxMemory()))
                 .weigher((String key, byte[] snapshot) -> snapshot.length + 2 * key.length())
@@ -360,7 +361,7 @@ public class SecurityDecisionPromptSections {
                 structuredOutputMode, null);
     }
 
-    /** As above, with the request's model hint the prompt budget is counted for (W3-7). */
+    /** As above, with the request's model hint the prompt budget is counted for. */
     public StructuredPrompt buildStructuredPrompt(SecurityEvent event,
                                                   SessionContext sessionContext,
                                                   BehaviorAnalysis behaviorAnalysis,
@@ -372,7 +373,7 @@ public class SecurityDecisionPromptSections {
                 structuredOutputMode, modelHint, null);
     }
 
-    /** As above, for a Layer2 second pass that adds to the first prompt (W3-9); null for any other prompt. */
+    /** As above, for a Layer2 second pass that adds to the first prompt; null for any other prompt. */
     public StructuredPrompt buildStructuredPrompt(SecurityEvent event,
                                                   SessionContext sessionContext,
                                                   BehaviorAnalysis behaviorAnalysis,
@@ -411,7 +412,7 @@ public class SecurityDecisionPromptSections {
             CanonicalSecurityContext canonical = buildContext.getCanonicalSecurityContext();
             canonical.setConclusionFacts(canonical.getDecisionFacts());
         }
-        // V-4: the prompt states the decision facts as records and comparisons; the sealed context keeps them.
+        // The prompt states the decision facts as records and comparisons; the sealed context keeps them.
         restateDecisionFactsAsRecords(buildContext);
         PromptGovernanceDescriptorResolution governanceResolution =
                 resolvePromptGovernanceDescriptor(selected.bundle().descriptor(), runtimeResolutionContext);
@@ -453,7 +454,7 @@ public class SecurityDecisionPromptSections {
         String systemText = systemSections.composedText();
         String userText = userSections.composedText();
         long runtimeGovernanceApplyStartedNanos = System.nanoTime();
-        // Plan 2.3 A10: a rule written for a label of the earlier section prompt is moved to the dictionary slot its
+        // A rule written for a label of the earlier section prompt is moved to the dictionary slot its
         // label went to, so it reaches the line of that fact.
         List<PromptRuntimeGovernanceRule> dictionaryRules = SectionRuleSlots.moved(runtimeGovernanceRules, kit.slotPlans(),
                 kit.entries(), promptContextComposer);
@@ -468,11 +469,11 @@ public class SecurityDecisionPromptSections {
         long runtimeGovernanceApplyMicros = elapsedMicros(runtimeGovernanceApplyStartedNanos);
         long renderTimeMs = elapsedMillis(renderStartedNanos);
         long renderTotalMicros = elapsedMicros(renderStartedNanos);
-        // BR-C8 (QF-16): whether past records reached the prompt is read from the prompt the model gets, after the list
+        // Whether past records reached the prompt is read from the prompt the model gets, after the list
         // cap, the budget, the runtime rules and a second pass's first prompt; the retrieval only knew they were allowed.
         markPastRecordProjection(event, drawsPastRecords(userText));
         long auditStartedNanos = System.nanoTime();
-        // Plan 2.3 A11: the render audits its system text and its own dictionary form.
+        // The render audits its system text and its own dictionary form.
         SecurityPromptContractAudit promptContractAudit = withDictionaryFormViolations(
                 SecurityPromptContractVerifier.audit(systemText, buildContext), userText, kit.entries());
         long promptContractAuditMicros = elapsedMicros(auditStartedNanos);
@@ -484,7 +485,7 @@ public class SecurityDecisionPromptSections {
         long metadataStartedNanos = System.nanoTime();
         Map<String, Object> supplementalMetadata = new LinkedHashMap<>();
         supplementalMetadata.put("promptBundleSelectionSource", selected.source().name());
-        // Plan 3.8 (9): the version the prompt was drawn with and its content hash, which the sealed package keeps.
+        // The version the prompt was drawn with and its content hash, which the sealed package keeps.
         supplementalMetadata.put(PromptExecutionMetadata.PROMPT_VERSION_NAME, selected.versionName());
         supplementalMetadata.put(PromptExecutionMetadata.PROMPT_CONTENT_HASH, selected.version().contentHash());
         // The layout says which user prompt was drawn, next to the bundle that drew it.
@@ -562,7 +563,7 @@ public class SecurityDecisionPromptSections {
         return structured.systemText() + structured.userText();
     }
 
-    /** W4-7 (inventory 6 bundle 30): prompt timings in microseconds; whole milliseconds were mostly 0. */
+    /** Prompt timings in microseconds; whole milliseconds were mostly 0. */
     private long elapsedMicros(long startedNanos) {
         return Math.max(0L, TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - startedNanos));
     }
@@ -599,7 +600,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The bundle the event runs, with its version fixed on the event when it is asked first (W3-18, plan 3.4): the
+     * The bundle the event runs, with its version fixed on the event when it is asked first: the
      * strategy asks before its past record search, since the version decides how the past records are read, and every
      * prompt of the decision keeps that version.
      */
@@ -608,10 +609,10 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The version this prompt is drawn with (plan 3.4, 3.8). A later prompt of a decision is drawn with the version
+     * The version this prompt is drawn with. A later prompt of a decision is drawn with the version
      * fixed on its event. Otherwise the selector chooses and the choice is fixed on the event: its name, what chose it
      * and its content hash. A choice the store cannot find, or no choice, runs the product version, and a name the store
-     * cannot find is reported as an error once (plan 3.8, 7).
+     * cannot find is reported as an error once.
      */
     private SelectedBundle selectBundle(SecurityEvent event, PromptGovernanceResolutionContext resolutionContext) {
         Optional<SelectedBundle> fixed = fixedOn(event);
@@ -732,7 +733,7 @@ public class SecurityDecisionPromptSections {
         return promptGovernanceResolutionContext(buildContext != null ? buildContext.getEvent() : null);
     }
 
-    /** The registry resolution context of a request, as the bundle selection reads it (W6-9 reads it too). */
+    /** The registry resolution context of a request, as the bundle selection reads it. */
     public PromptGovernanceResolutionContext promptGovernanceResolutionContext(SecurityEvent event) {
         Map<String, Object> metadata = event != null ? event.getMetadata() : null;
         Map<String, Object> attributes = new LinkedHashMap<>();
@@ -866,7 +867,7 @@ public class SecurityDecisionPromptSections {
 
     /**
      * The past record retrieval state of the request, computed once and written to the event metadata, where the
-     * sealed evidence and the post-processing read it. Both the v19 section and the v20 values read it (W3-2).
+     * sealed evidence and the post-processing read it. Both the v19 section and the v20 values read it.
      */
     RagState ragState(SecurityPromptBuildContext context) {
         SecurityEvent event = context.getEvent();
@@ -926,14 +927,14 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The past records of the request for the v20 PAST RECORDS block: one line of the dictionary 7 form per set of
-     * facts (W3-3), copies of one record counted once; the block orders them by the dictionary rule.
+     * The past records of the request for the v20 PAST RECORDS block: one line of the dictionary's past record form per
+     * set of facts, copies of one record counted once; the block orders them by the dictionary rule.
      */
     List<PromptListItem> pastRecordItems(SecurityPromptBuildContext context) {
         return pastRecordItems(context, null);
     }
 
-    /** The past record lines with the target field the marker writes (A3-5: a v21 line), or the target itself. */
+    /** The past record lines with the target field the marker writes (a v21 line), or the target itself. */
     List<PromptListItem> pastRecordItems(SecurityPromptBuildContext context, String targetMarker) {
         List<Document> relatedDocuments = context.getRelatedDocuments() != null
                 ? context.getRelatedDocuments()
@@ -941,15 +942,15 @@ public class SecurityDecisionPromptSections {
         if (relatedDocuments.isEmpty()) {
             return List.of();
         }
-        // BR-S4: the records reach the lines through the past record post-processing step (the same ranking).
+        // The records reach the lines through the past record post-processing step (the same ranking).
         return PastRecordLines.items(
                 PastRecordPostProcessor.ranked().process(PastRecordPostProcessor.PAST_RECORDS, relatedDocuments),
                 requestSubject(context.getEvent()), requestWallClock(context), targetMarker);
     }
 
     /**
-     * v1.0 (D3): the similar case lines of a bundle with the similarity search, in the past record form with the target
-     * apart (A3-5); none for any other bundle.
+     * v1.0: the similar case lines of a bundle with the similarity search, in the past record form with the target
+     * apart; none for any other bundle.
      */
     List<PromptListItem> similarCaseItems(SecurityPromptBuildContext context) {
         List<Document> similarCases = context.getSimilarCases() != null ? context.getSimilarCases() : List.of();
@@ -962,9 +963,9 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * W6-12: the stored IDs of the past records the PAST RECORDS block drew, one per drawn line in the block's order
-     * and within the entry's list cap, as the renderer draws them, by the PAST RECORDS entry of the given dictionary
-     * (K5); none when the budget took the entry out.
+     * The stored IDs of the past records the PAST RECORDS block drew, one per drawn line in the block's order
+     * and within the entry's list cap, as the renderer draws them, by the PAST RECORDS entry of the given dictionary;
+     * none when the budget took the entry out.
      */
     List<String> drawnPastRecordIds(SecurityPromptBuildContext context, Set<PromptDictionaryEntry> withheld,
                                     List<PromptDictionaryEntry> dictionary) {
@@ -980,12 +981,12 @@ public class SecurityDecisionPromptSections {
                 .map(PromptListItem::id).filter(StringUtils::hasText).toList();
     }
 
-    /** BR-C8 (QF-16): whether the user prompt draws a past record: a PAST RECORDS or new SECOND PASS record line. */
+    /** Whether the user prompt draws a past record: a PAST RECORDS or new SECOND PASS record line. */
     static boolean drawsPastRecords(String userText) {
         if (!StringUtils.hasText(userText)) {
             return false;
         }
-        // Plan 3.5: the lines under a header of no engine block are an organization's text, never a past record.
+        // The lines under a header of no engine block are an organization's text, never a past record.
         boolean engineBlock = true;
         for (String line : userText.split("\n")) {
             if (PromptBlock.isHeaderLine(line)) {
@@ -1003,7 +1004,7 @@ public class SecurityDecisionPromptSections {
         return false;
     }
 
-    /** Writes on the event whether its past records reached the prompt the model gets (BR-C8, QF-16). */
+    /** Writes on the event whether its past records reached the prompt the model gets. */
     private static void markPastRecordProjection(SecurityEvent event, boolean projected) {
         if (event == null) {
             return;
@@ -1016,17 +1017,17 @@ public class SecurityDecisionPromptSections {
         metadata.put(RAG_PROJECTED_TO_FINAL_PROMPT, projected);
     }
 
-    /** The user's recent decisions that did not allow as PastDeniedDecision lines (W5-4), the latest first. */
+    /** The user's recent decisions that did not allow as PastDeniedDecision lines, the latest first. */
     List<PromptListItem> pastDeniedItems(SecurityPromptBuildContext context) {
         return pastDeniedItems(context, false);
     }
 
-    /** The PastDeniedDecision lines; a v21 line writes its target apart (A3-5). */
+    /** The PastDeniedDecision lines; a v21 line writes its target apart. */
     List<PromptListItem> pastDeniedItems(SecurityPromptBuildContext context, boolean targetsApart) {
         return PastDeniedLines.items(pastDeniedDecisions(context), requestWallClock(context), targetsApart);
     }
 
-    /** The recent decisions that did not allow the lookup left on the event (W5-4), none without a lookup. */
+    /** The recent decisions that did not allow the lookup left on the event, none without a lookup. */
     PastDeniedDecisions pastDeniedDecisions(SecurityPromptBuildContext context) {
         SecurityEvent event = context.getEvent();
         return PastDeniedDecisions.fromMetadata(event != null && event.getMetadata() != null
@@ -1034,7 +1035,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The counted past record facts of the exact lookup (W3-18) as their dictionary line, times measured from the
+     * The counted past record facts of the exact lookup as their dictionary line, times measured from the
      * request; null when no lookup counted them.
      */
     String pastRecordCountsLine(SecurityPromptBuildContext context) {
@@ -1042,14 +1043,14 @@ public class SecurityDecisionPromptSections {
         return counts != null ? counts.line(requestWallClock(context)) : null;
     }
 
-    /** The counted past record facts of the exact lookup (W3-18), or null when no lookup counted them. */
+    /** The counted past record facts of the exact lookup, or null when no lookup counted them. */
     PastRecordCounts pastRecordCounts(SecurityPromptBuildContext context) {
         SecurityEvent event = context.getEvent();
         return PastRecordCounts.fromMetadata(event != null && event.getMetadata() != null
                 ? event.getMetadata().get(PastRecordCounts.EVENT_METADATA_KEY) : null);
     }
 
-    /** The request's time on the event clock (W3-13): the observed time, else the event's, null without either. */
+    /** The request's time on the event clock: the observed time, else the event's, null without either. */
     private static LocalDateTime requestWallClock(SecurityPromptBuildContext context) {
         CanonicalSecurityContext canonical = context.getCanonicalSecurityContext();
         Instant at = canonical != null && canonical.getRequestObservedAt() != null
@@ -1100,7 +1101,7 @@ public class SecurityDecisionPromptSections {
                                                           List<Document> retrievedDocuments,
                                                           PromptBudgetProfile budgetProfile,
                                                           StructuredOutputMode structuredOutputMode) {
-        // v1.0 (D3): the similar cases are drawn apart; everything else the past records give is the exact lookup's.
+        // v1.0: the similar cases are drawn apart; everything else the past records give is the exact lookup's.
         List<Document> relatedDocuments = SimilarCases.exact(retrievedDocuments);
         List<Document> similarCases = SimilarCases.similar(retrievedDocuments);
         String userId = extractUserId(sessionContext);
@@ -1121,12 +1122,12 @@ public class SecurityDecisionPromptSections {
             behaviorAnalysis.setLearningContextEvidence(learningContextEvidence);
         }
         // The sealed context states the usual-behaviour view the prompt used: the work profile's view with the personal
-        // baseline's state and dimensions, not the view before they were added (W2-3, P2 correction 9).
+        // baseline's state and dimensions, not the view before they were added.
         if (canonicalSecurityContext != null && canonicalSecurityContext.getWorkProfile() != null
                 && learningContextEvidence != null && learningContextEvidence.baselineView() != null) {
             canonicalSecurityContext.getWorkProfile().setBaselineView(learningContextEvidence.baselineView());
         }
-        // The changes of device and network within the session the narrative found (W2-14); a value already set stays.
+        // The changes of device and network within the session the narrative found; a value already set stays.
         CanonicalSecurityContext.SessionNarrativeProfile narrative = canonicalSecurityContext != null
                 ? canonicalSecurityContext.getSessionNarrativeProfile() : null;
         if (behaviorAnalysis != null && narrative != null) {
@@ -1142,7 +1143,7 @@ public class SecurityDecisionPromptSections {
                 && canonicalSecurityContext.getSession().getNewDevice() == null && learningContextEvidence != null) {
             canonicalSecurityContext.getSession().setNewDevice(learningContextEvidence.deviceOutsideObserved());
         }
-        // The decision facts are computed once, from the context and evidence this prompt is built from (W2-5).
+        // The decision facts are computed once, from the context and evidence this prompt is built from.
         if (canonicalSecurityContext != null) {
             canonicalSecurityContext.setDecisionFacts(DecisionFactsResolver.resolve(
                     canonicalSecurityContext, learningContextEvidence, EventTimeZone.of(event)));
@@ -1247,7 +1248,7 @@ public class SecurityDecisionPromptSections {
             String userText,
             long renderTimeMs) {
         // The in-process cache of the rendered system sections; the provider's prompt cache is recorded apart
-        // (promptCacheKey, promptCacheHit, cachedPromptTokens) so the two are not read as one (W3-8).
+        // (promptCacheKey, promptCacheHit, cachedPromptTokens) so the two are not read as one.
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("promptRenderCacheSystemStable", true);
         metadata.put("promptRenderCacheSystemHash", PromptGovernanceSupport.sha256(systemText != null ? systemText : ""));
@@ -1260,9 +1261,9 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The provider prompt cache key (W3-8): the hash of the system prompt as the model gets it, the long prefix every
+     * The provider prompt cache key: the hash of the system prompt as the model gets it, the long prefix every
      * request shares, so the requests that share it go to the same provider cache whoever sends them. A key per user
-     * split that cache on the real server (each user's first requests found nothing cached), and the user's baseline
+     * split that cache in a real deployment (each user's first requests found nothing cached), and the user's baseline
      * block changes with each learned request anyway. The key carries no user and no tenant.
      */
     private static String promptCacheKey(String modelSystemPrompt) {
@@ -1310,7 +1311,7 @@ public class SecurityDecisionPromptSections {
             PromptBudgetProfile budgetProfile,
             SecurityDecisionPromptBundles.Bundle bundle) {
         AssembledPrompt version = promptVersionOf(buildContext != null ? buildContext.getEvent() : null);
-        // Plan 6-2: the version's parts draw the v1.0 text, so its content hash keys the cache with the bundle.
+        // The version's parts draw the v1.0 text, so its content hash keys the cache with the bundle.
         String cacheKey = systemSectionsCacheKey(buildContext, budgetProfile, bundle.version())
                 + "|" + version.contentHash()
                 + (SecurityDecisionVersionFeatures.of(version).agentVariesSystemText() && agentRequest(buildContext)
@@ -1356,8 +1357,8 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * Whether the fact values stay whole while the prompt is built (W3-7): the dictionary forbids cutting every entry
-     * but untrusted text, which is cut by its own rule (W3-6). A length limit then cuts no fact.
+     * Whether the fact values stay whole while the prompt is built: the dictionary forbids cutting every entry
+     * but untrusted text, which is cut by its own rule. A length limit then cuts no fact.
      */
     static boolean factValuesStayWhole(List<PromptDictionaryEntry> entries) {
         return entries.stream()
@@ -1366,7 +1367,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The system prompt as the model gets it (W3-7): the composed system text, then its output format when the
+     * The system prompt as the model gets it: the composed system text, then its output format when the
      * structured output is not native, assembled as the template assembles it (the template adds no context).
      */
     static String modelSystemPrompt(String composedSystemPrompt, StructuredOutputMode structuredOutputMode) {
@@ -1377,7 +1378,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * V-4: the decision facts of a v21 prompt, computed again in the records notation from the same context and
+     * The decision facts of a v21 prompt, computed again in the records notation from the same context and
      * evidence. The comparisons and record checks are the same as before; only their lines leave the core's
      * conclusions out, so the sealed context keeps the facts the v21 prompt stated.
      */
@@ -1390,7 +1391,7 @@ public class SecurityDecisionPromptSections {
                 EventTimeZone.of(buildContext.getEvent()), DecisionFactsResolver.Notation.RECORDS));
     }
 
-    /** Whether a v20 prompt over its budget takes entries out (W3-7); by default the budget is only observed. */
+    /** Whether a v20 prompt over its budget takes entries out; by default the budget is only observed. */
     private boolean budgetEnforced() {
         return tieredStrategyProperties != null
                 && tieredStrategyProperties.getPromptRuntime().getBudgetEnforcement()
@@ -1409,7 +1410,7 @@ public class SecurityDecisionPromptSections {
         List<PromptDictionaryEntry> entries = kit.entries();
         PromptEntryValues values = SecurityDecisionPromptValues.of(this, context, renderer.values(),
                 EventTimeZone.of(context.getEvent()));
-        // Plan 3.5, 3.8 (4): the blocks the version's organization added stand at their places in every drawing, the
+        // The blocks the version's organization added stand at their places in every drawing, the
         // ones the budget counts as well; they are no entries, so the budget takes none of them out.
         Map<PromptBlock, List<String>> organizationBlocks = kit.firstPassOrganizationBlocks();
         Set<PromptDictionaryEntry> withheld = new LinkedHashSet<>();
@@ -1417,7 +1418,7 @@ public class SecurityDecisionPromptSections {
         List<PromptOmissionRecord> trimmed = new ArrayList<>();
         Integer trimmedTotal = null;
         if (budgetEnforced() && budgetProfile != null) {
-            // W3-7: over the budget, entries leave by dictionary priority; a required entry stays and no value is cut.
+            // Over the budget, entries leave by dictionary priority; a required entry stays and no value is cut.
             // The count is the one the reported budget uses: the system prompt as the model gets it, the request's
             // model hint.
             PromptTokenEstimator estimator = PromptTokenEstimatorRegistry.defaultRegistry().resolve(modelHint);
@@ -1442,7 +1443,7 @@ public class SecurityDecisionPromptSections {
             }
             trimmedTotal = taken.isEmpty() ? null : estimate.estimatedTotalTokens();
         }
-        // W3-13: the decision facts the sealed context keeps carry the fact IDs this prompt drew.
+        // The decision facts the sealed context keeps carry the fact IDs this prompt drew.
         CanonicalSecurityContext canonical = context.getCanonicalSecurityContext();
         if (canonical != null && canonical.getDecisionFacts() != null) {
             canonical.setDecisionFacts(canonical.getDecisionFacts().withPromptIds(rendering.factIds()));
@@ -1454,16 +1455,16 @@ public class SecurityDecisionPromptSections {
         }
         // What the prompt inspector compares the drawn lines with and the sealed package would not otherwise keep: the
         // clock the times were drawn on, the retrieval state of the block, the counted past record facts the counts line
-        // was drawn from (W3-18) and the baseline state the evidence and status lines state (W3-19). The fact ids are
-        // on the lines themselves; no check reads a separate map of them (R1b-10).
+        // was drawn from and the baseline state the evidence and status lines state. The fact ids are
+        // on the lines themselves; no check reads a separate map of them.
         metadata.put(PromptExecutionMetadata.EVENT_TIME_ZONE, EventTimeZone.of(context.getEvent()).getId());
         metadata.put(PromptExecutionMetadata.PROMPT_RAG_STATE, ragState(context).toMetadata());
         PastRecordCounts counts = pastRecordCounts(context);
         if (counts != null) {
             metadata.put(PromptExecutionMetadata.PROMPT_PAST_RECORD_COUNTS, counts.toMetadata());
         }
-        // W6-12: which stored records the model was given, so a seal names them and not only how many.
-        // K5: the render names its past records by its own dictionary's entry.
+        // Which stored records the model was given, so a seal names them and not only how many.
+        // The render names its past records by its own dictionary's entry.
         metadata.put(PromptExecutionMetadata.PROMPT_PAST_RECORD_IDS, drawnPastRecordIds(context, withheld, entries));
         PastDeniedDecisions denied = pastDeniedDecisions(context);
         if (!denied.entries().isEmpty()) {
@@ -1473,7 +1474,7 @@ public class SecurityDecisionPromptSections {
         if (baselineState != null) {
             metadata.put(PromptExecutionMetadata.PROMPT_BASELINE_STATUS, baselineState);
         }
-        // W4-7 (inventory 6 bundle 10): the facts the UNKNOWN block names are the completeness reasons.
+        // The facts the UNKNOWN block names are the completeness reasons.
         metadata.put(PROMPT_EVIDENCE_COMPLETENESS_REASONS, rendering.unknownFacts());
         return new RenderedPromptSections(rendering.text(), blockKeys, List.copyOf(trimmed),
                 Map.of(kit.layoutName(), elapsedMicros(startedNanos)),
@@ -1481,17 +1482,17 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The SECOND PASS block of a Layer2 second pass (W3-9): the first pass's verdict, the uncertain fact this pass
+     * The SECOND PASS block of a Layer2 second pass: the first pass's verdict, the uncertain fact this pass
      * gathered (by its dictionary name: the second pass block carries no fact IDs) and the past records only this pass found.
      */
     private RenderedPromptSections composeSecondPass(SecurityPromptBuildContext context, SecondPass secondPass,
                                                      DictionaryKit kit) {
         long startedNanos = System.nanoTime();
         PromptDictionaryRenderer renderer = kit.renderer();
-        // E-4b: a first pass that retrieved its own past records gets none as new (Layer2's rule); the past records of
+        // A first pass that retrieved its own past records gets none as new (Layer2's rule); the past records of
         // this pass's search are then not what the first pass lacked.
         boolean firstRetrieved = firstPassRetrieved(secondPass.firstPastRecordsState());
-        // A3-5: the second pass block has no untrusted text, so a record line does not show the requester's target.
+        // The second pass block has no untrusted text, so a record line does not show the requester's target.
         List<PromptListItem> records = firstRetrieved ? List.of()
                 : pastRecordItems(context, PastRecordLines.TARGET_WITHHELD);
         PromptEntryValues.Builder values = renderer.values();
@@ -1512,7 +1513,7 @@ public class SecurityDecisionPromptSections {
                 otherBlocks.add(entry);
             }
         }
-        // Plan 3.5: the first prompt keeps the organization's blocks before this one; those after it follow it here.
+        // The first prompt keeps the organization's blocks before this one; those after it follow it here.
         PromptDictionaryRendering rendering = renderer.render(values.build(), otherBlocks,
                 kit.secondPassOrganizationBlocks());
         return new RenderedPromptSections(rendering.text(), List.of(PromptBlock.SECOND_PASS.title()), List.of(),
@@ -1624,7 +1625,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * v1.0 (plan 2.3 A11): every drawn line of a dictionary block is of its entry's form, by the rule the prompt
+     * v1.0: every drawn line of a dictionary block is of its entry's form, by the rule the prompt
      * inspector's dictionary contract check reads (the entry's form, a list's overflow line, a missing value's text).
      */
     static SecurityPromptContractAudit withDictionaryFormViolations(SecurityPromptContractAudit audit, String userText,
@@ -1679,7 +1680,7 @@ public class SecurityDecisionPromptSections {
             return PromptEvidenceCompleteness.INCOMPLETE;
         }
         if (unknownFacts != null) {
-            // W4-7 (inventory 6 bundle 10): a v20 prompt is partial when its UNKNOWN block names a fact; a contract
+            // A v20 prompt is partial when its UNKNOWN block names a fact; a contract
             // violation makes it incomplete only when nothing is unknown, in the order of the rule before.
             if (!unknownFacts.isEmpty()) {
                 return PromptEvidenceCompleteness.PARTIAL;
@@ -1689,7 +1690,7 @@ public class SecurityDecisionPromptSections {
                         ? PromptEvidenceCompleteness.INCOMPLETE
                         : PromptEvidenceCompleteness.SUFFICIENT;
             }
-            // v1.0 (plan 2.3 A12): the UNKNOWN block and the canonical field criteria are read together.
+            // v1.0: the UNKNOWN block and the canonical field criteria are read together.
         }
         if (!CanonicalContextFieldPolicy.hasEffectiveRoles(context)
                 || !CanonicalContextFieldPolicy.hasAuthorizationScope(context)
@@ -1833,13 +1834,13 @@ public class SecurityDecisionPromptSections {
         return (sessionContext != null) ? sessionContext.getUserId() : null;
     }
 
-    /** Whether an agent sends the request (A1-3): the system text leaves the automation boundary out for it. */
+    /** Whether an agent sends the request: the system text leaves the automation boundary out for it. */
     static boolean agentRequest(SecurityPromptBuildContext context) {
         return context != null && AgentLineValues.agent(context.getCanonicalSecurityContext()) != null;
     }
 
     /**
-     * W4-4: the host's minimum action rule settings (dictionary 6) the system text states; defaults when null. A
+     * The host's minimum action rule settings the system text states; defaults when null. A
      * cached system text of other settings is not served (the settings are part of the cache key).
      */
     public void setMinimumActionSettings(MinimumActionRules.Settings settings) {
@@ -1848,8 +1849,8 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * Plan 6-2, 6-3: the store the version a selector chooses or an event names is read from (the database versions,
-     * plan 3.8 11); the product versions when null.
+     * The store the version a selector chooses or an event names is read from (the database versions); the product
+     * versions when null.
      */
     public void setPromptVersionStore(PromptVersionStore store) {
         this.promptVersionStore = store != null ? store : SecurityDecisionPromptDocument.productStore();
@@ -1857,7 +1858,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The version of the security decision prompt the event runs (plan 3.4): the one fixed on the event when its
+     * The version of the security decision prompt the event runs: the one fixed on the event when its
      * decision started; an event whose decision has not chosen one yet chooses it now and keeps it. The product version
      * without an event, or when the store cannot find the fixed one.
      */
@@ -1869,7 +1870,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * Plan 3.9: the version of the security decision prompt the name stands for in the store an event's version is
+     * The version of the security decision prompt the name stands for in the store an event's version is
      * read from; empty when the store has none, so a replay or a shadow run that names it is not drawn with another.
      */
     public Optional<AssembledPrompt> findPromptVersion(String name) {
@@ -1880,7 +1881,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * Quality plan 3.2: the version the name stands for in the registry scope, as a replay that fixes the scope on its
+     * The version the name stands for in the registry scope, as a replay that fixes the scope on its
      * event ({@link #EVENT_BUNDLE_SCOPE}) draws it; the store's own scope when none is given.
      */
     public Optional<AssembledPrompt> findPromptVersion(String scope, String name) {
@@ -1894,7 +1895,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * K32 (decision D10): the settings and whether the host enforces them; an enforced floor is stated by the system
+     * The settings and whether the host enforces them; an enforced floor is stated by the system
      * text, as the response check holds an answer to it.
      */
     public void setMinimumActionSettings(MinimumActionRules.Settings settings, String mode) {
@@ -1905,7 +1906,7 @@ public class SecurityDecisionPromptSections {
     /**
      * The v1.0 output block of the bundle's features, from the product prompt document: its output parts (the fields,
      * the meaning of every reason code with the lines it may cite, which line a difference code cites) for the short
-     * output contract v5 (v1.0, K30); the output contract v4 block for a measured variant.
+     * output contract v5 (v1.0); the output contract v4 block for a measured variant.
      */
     String buildDecisionSectionV1(SecurityPromptBuildContext context) {
         AssembledPrompt version = promptVersionOf(context != null ? context.getEvent() : null);
@@ -1920,7 +1921,7 @@ public class SecurityDecisionPromptSections {
 
     /**
      * The conditions the v1.0 system text of the request is drawn under: an agent's request, and the minimum action
-     * floors when the host enforces them (K32, decision D10) for a bundle that does not state them in its decision rules.
+     * floors when the host enforces them for a bundle that does not state them in its decision rules.
      */
     private Set<String> v1Conditions(SecurityPromptBuildContext context) {
         Set<String> conditions = new LinkedHashSet<>();
@@ -1941,8 +1942,8 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The v1.0 system text, from the version the event runs (plan 6-1, 6-2): its judgment parts in order, the parts it
-     * includes, and the minimum action floors when the host enforces them (K32).
+     * The v1.0 system text, from the version the event runs: its judgment parts in order, the parts it
+     * includes, and the minimum action floors when the host enforces them.
      */
     String buildSystemInstructionV1(SecurityPromptBuildContext context) {
         AssembledPrompt version = promptVersionOf(context != null ? context.getEvent() : null);
@@ -1961,7 +1962,7 @@ public class SecurityDecisionPromptSections {
 
     /**
      * The dictionary a version draws its user prompt with: its renderer, entries, slot plans and layout name, and the
-     * blocks the version's organization added, drawn, by the block of the engine they follow (plan 3.5, 3.8 (4)).
+     * blocks the version's organization added, drawn, by the block of the engine they follow.
      */
     record DictionaryKit(PromptDictionaryRenderer renderer, List<PromptDictionaryEntry> entries,
                          PromptDictionarySlotPlanProvider slotPlans, String layoutName,
@@ -1987,7 +1988,7 @@ public class SecurityDecisionPromptSections {
         }
     }
 
-    /** The dictionary of the bundle; a v1.0 version with the decision rules states their conclusion lines (D6). */
+    /** The dictionary of the bundle; a v1.0 version with the decision rules states their conclusion lines. */
     private DictionaryKit dictionaryKit(AssembledPrompt version) {
         Map<PromptBlock, List<String>> organizationBlocks = SecurityDecisionPromptDocument.organizationBlocks(version);
         return SecurityDecisionVersionFeatures.of(version).conclusionLines()
@@ -2172,7 +2173,7 @@ public class SecurityDecisionPromptSections {
         if (documents == null || documents.isEmpty()) {
             return PastRecordRelevance.NO_DOCUMENTS;
         }
-        // The path template and the target decide it, as for the canonical reasoning and the sealed evidence (W2-8).
+        // The path template and the target decide it, as for the canonical reasoning and the sealed evidence.
         return PastRecordRelevance.relevance(requestSubject(event), documents.stream()
                 .filter(Objects::nonNull)
                 .map(document -> PastRecordRelevance.Subject.ofRecord(document.getMetadata(), document.getText()))
@@ -2249,7 +2250,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The v20 threat match (W3-6): the threat learning section without the outside feed's own words (the signal
+     * The v20 threat match: the threat learning section without the outside feed's own words (the signal
      * summary, the knowledge case's campaign and explanation summaries), which the UNTRUSTED TEXT block carries instead.
      */
     String buildThreatLearningSectionWithoutOutsideText(BehaviorAnalysis behaviorAnalysis) {
@@ -2264,7 +2265,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The outside threat feed's own words for the match the threat learning section draws (W3-6): for a knowledge
+     * The outside threat feed's own words for the match the threat learning section draws: for a knowledge
      * pack, the first matched case's campaign summary (else its first two campaign facts) and explanation summary; for
      * the intelligence, the first matched signal's summary; else none. The texts are as written, cleaned only when
      * rendered as untrusted text.
@@ -2308,12 +2309,12 @@ public class SecurityDecisionPromptSections {
         return joined.isEmpty() ? null : joined;
     }
 
-    /** The limit an untrusted text entry is cut to (W3-6): the request payload limit. */
+    /** The limit an untrusted text entry is cut to: the request payload limit. */
     int untrustedTextLimit() {
         return tieredStrategyProperties.getTruncation().getLayer1().getPayload();
     }
 
-    /** The request body as decoded for the prompt (W3-6), or null. */
+    /** The request body as decoded for the prompt, or null. */
     String decodedPayload(SecurityEvent event) {
         return event != null ? eventEnricher.getDecodedPayload(event).orElse(null) : null;
     }
@@ -2741,12 +2742,12 @@ public class SecurityDecisionPromptSections {
                 SecuritySemanticNormalizer.normalizePathFamily(extractPathToken(doc.getText())));
         appendDocumentTraceValue(meta, "pathFamily", documentPathFamily, 120);
         if (request != null) {
-            // Whether the record acted on the request's target (W2-8): the path template's values, not the method.
+            // Whether the record acted on the request's target: the path template's values, not the method.
             appendDocumentTraceValue(meta, "sameTarget", PastRecordRelevance.sameTarget(
                     request, PastRecordRelevance.Subject.ofRecord(metadata, doc.getText())), 8);
         }
 
-        // A record's class is the class stored with it, else its sensitivity; never a family hint (W2-10).
+        // A record's class is the class stored with it, else its sensitivity; never a family hint.
         String documentResourceFamily = firstNonBlankText(
                 metadata.get("resourceFamily"),
                 SecuritySemanticNormalizer.normalizeResourceClass(
@@ -2804,7 +2805,7 @@ public class SecurityDecisionPromptSections {
             return fixed;
         }
         if (replayed(event)) {
-            // Quality plan 9 (K161): a replay is drawn with the context it fixed or not at all; the context the
+            // A replay is drawn with the context it fixed or not at all; the context the
             // provider resolves now is another decision's. A decision's own path below is as it was.
             throw new SealedReplayContextMissingException(event.getEventId());
         }
@@ -2833,7 +2834,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * PR-91: the limit of the canonical contexts kept for a maximum heap of {@code maxHeapBytes}: a thirty-second of it,
+     * The limit of the canonical contexts kept for a maximum heap of {@code maxHeapBytes}: a thirty-second of it,
      * between 8 MiB and 128 MiB. A 384 MiB heap gives 12 MiB, 512 MiB 16 MiB, 2 GiB 64 MiB, 4 GiB or more 128 MiB.
      */
     static long defaultCanonicalContextBudgetBytes(long maxHeapBytes) {
@@ -2841,7 +2842,7 @@ public class SecurityDecisionPromptSections {
                 Math.min(MAX_CANONICAL_CONTEXT_BYTES, maxHeapBytes / CANONICAL_CONTEXT_HEAP_SHARE_DIVISOR));
     }
 
-    /** The bytes of the canonical contexts kept (PR-91). */
+    /** The bytes of the canonical contexts kept. */
     long canonicalContextCacheBytes() {
         canonicalSecurityContextCache.cleanUp();
         return canonicalSecurityContextCache.asMap().values().stream().mapToLong(snapshot -> snapshot.length).sum();
@@ -2874,7 +2875,7 @@ public class SecurityDecisionPromptSections {
         try {
             inputText = canonicalContextSnapshotMapper.writeValueAsString(input);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             inputText = input.toString();
         }
         Map<String, Object> metadata = event.getMetadata() == null ? Map.of() : event.getMetadata();
@@ -2900,7 +2901,7 @@ public class SecurityDecisionPromptSections {
         try {
             return canonicalContextSnapshotMapper.writeValueAsBytes(context);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             return new byte[0];
         }
     }
@@ -3143,7 +3144,7 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The device as one dimension (W2-4): the browser on the operating system, compared by the rule of the learning
+     * The device as one dimension: the browser on the operating system, compared by the rule of the learning
      * evidence, so the line agrees with the device delta and with NewDevice.
      */
     private void appendDevicePresence(
@@ -3277,7 +3278,7 @@ public class SecurityDecisionPromptSections {
 
         Set<String> normalized = new LinkedHashSet<>();
         for (String ip : ipSet) {
-            // One network form (W2-4): an address and a learned prefix both read as their /24 band.
+            // One network form: an address and a learned prefix both read as their /24 band.
             normalized.add(SecuritySemanticNormalizer.normalizeNetwork(null, SecurityEventEnricher.normalizeIP(ip)));
         }
         return normalized;
@@ -3381,7 +3382,7 @@ public class SecurityDecisionPromptSections {
 
     /**
      * The request's class when no learning evidence carries it: the context's standard field, else the classification
-     * values of the request. A family hint names a business category and never decides it (W2-10).
+     * values of the request. A family hint names a business category and never decides it.
      */
     private static String currentResourceClass(CanonicalSecurityContext context, Map<String, Object> metadata) {
         if (context != null && context.getResource() != null) {
@@ -3596,8 +3597,8 @@ public class SecurityDecisionPromptSections {
     }
 
     /**
-     * The past record retrieval state of one request (W3-2), and the state of an earlier search on the same request
-     * that timed out before this one (N-MISS-1 D8), if there was one.
+     * The past record retrieval state of one request, and the state of an earlier search on the same request
+     * that timed out before this one, if there was one.
      */
     record RagState(boolean searchExecuted, String retrievalState, String absenceReason, String projectionState,
                     String applicability, String relevance, int relatedDocumentCount, boolean permissionFiltered,
@@ -3612,7 +3613,7 @@ public class SecurityDecisionPromptSections {
 
         /**
          * The state as the render keeps it with the prompt (execution metadata {@code promptRagState}), without the parts
-         * it does not have (R1b-3: the one form the render writes and the prompt inspector reads back).
+         * it does not have (the one form the render writes and the prompt inspector reads back).
          */
         Map<String, Object> toMetadata() {
             Map<String, Object> state = new LinkedHashMap<>();
@@ -3651,7 +3652,7 @@ public class SecurityDecisionPromptSections {
         }
     }
 
-    /** W4-7: the facts a v20 prompt does not know, as its UNKNOWN block names them: the completeness reasons. */
+    /** The facts a v20 prompt does not know, as its UNKNOWN block names them: the completeness reasons. */
     static final String PROMPT_EVIDENCE_COMPLETENESS_REASONS = "promptEvidenceCompletenessReasons";
 
     private record RenderedPromptSections(
@@ -3702,7 +3703,7 @@ public class SecurityDecisionPromptSections {
     private String resolveWorkProfileEvidenceState(
             BaselineStatus baselineStatus,
             LearningContextEvidence learningEvidence) {
-        // The same state the work profile section states, from the one usual-behaviour view (W2-3, B-2).
+        // The same state the work profile section states, from the one usual-behaviour view.
         if (learningEvidence != null && learningEvidence.baselineView() != null
                 && learningEvidence.baselineView().observed()) {
             return learningEvidence.baselineView().workProfileEvidenceState();

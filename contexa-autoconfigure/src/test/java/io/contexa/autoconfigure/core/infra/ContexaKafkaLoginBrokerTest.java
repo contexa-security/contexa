@@ -15,7 +15,8 @@
  */
 package io.contexa.autoconfigure.core.infra;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.json.JsonMapper;
 import io.contexa.contexacore.autonomous.event.SecurityEventTopics;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
@@ -30,11 +31,12 @@ import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.errors.SaslAuthenticationException;
 import org.awaitility.Awaitility;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -57,7 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * PR-88 (L14) on a real broker. CONTEXA_TEST_KAFKA_LOGIN_PORT: a SASL_PLAINTEXT broker of this test alone with the user
+ * A Kafka login the application configures, on a real broker. CONTEXA_TEST_KAFKA_LOGIN_PORT: a SASL_PLAINTEXT broker of this test alone with the user
  * {@code rc}, password {@code rc-secret}. The application sets the login only the way Spring Boot documents it; Contexa's
  * admin client, producer and consumer all have to come in with it.
  */
@@ -71,8 +73,8 @@ class ContexaKafkaLoginBrokerTest {
     @Configuration(proxyBeanMethods = false)
     static class ContexaSide {
         @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-        ObjectMapper contexaObjectMapper() {
-            return new ObjectMapper().findAndRegisterModules();
+        JsonMapper contexaObjectMapper() {
+            return ContexaJsonMappers.mapperWithModules();
         }
     }
 
@@ -111,6 +113,7 @@ class ContexaKafkaLoginBrokerTest {
     /** The control: this broker turns a wrong login away, so an event that goes through says the login was used. */
     @Test
     @EnabledIfEnvironmentVariable(named = PORT, matches = "[0-9]+")
+    @DisplayName("The broker refuses a wrong login")
     void theBrokerRefusesAWrongLogin() {
         try (Admin admin = Admin.create(login("wrong"))) {
             assertThatThrownBy(() -> admin.listTopics().names().get(20, TimeUnit.SECONDS))
@@ -120,6 +123,7 @@ class ContexaKafkaLoginBrokerTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = PORT, matches = "[0-9]+")
+    @DisplayName("Contexa's Kafka clients come in with the login Spring Boot was given")
     void contexasClientsComeInWithTheLoginSpringBootWasGiven(CapturedOutput output) throws Exception {
         runner().run(context -> {
             assertThat(context).hasNotFailed();

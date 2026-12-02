@@ -25,9 +25,8 @@ import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.config.TopicConfig;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.kafka.KafkaConnectionDetails;
-import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
-import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.TopicBuilder;
@@ -41,19 +40,22 @@ import java.util.Map;
 public class KafkaTopicConfiguration {
 
     @Bean(name = "contexaKafkaTopics", defaultCandidate = false)
-    public ContexaKafkaTopics contexaKafkaTopics(KafkaProperties kafkaProperties, ObjectProvider<SslBundles> sslBundles,
+    public ContexaKafkaTopics contexaKafkaTopics(KafkaProperties kafkaProperties,
                                                  ObjectProvider<SecurityKafkaProperties> securityKafkaProperties,
                                                  ObjectProvider<KafkaConnectionDetails> connectionDetails) {
         SecurityKafkaProperties.TopicSettings names =
                 securityKafkaProperties.getIfAvailable(SecurityKafkaProperties::new).getTopic();
-        return new ContexaKafkaTopics(() -> Admin.create(adminConfig(kafkaProperties, sslBundles, connectionDetails)),
+        return new ContexaKafkaTopics(() -> Admin.create(adminConfig(kafkaProperties, connectionDetails)),
                 topicsToMake(names), kafkaProperties.getAdmin().isAutoCreate());
     }
 
-    /** The application's admin settings, with waits that a start can afford. */
-    private Map<String, Object> adminConfig(KafkaProperties kafkaProperties, ObjectProvider<SslBundles> sslBundles,
+    /**
+     * The application's admin settings, with waits that a start can afford. As Spring Boot builds its own admin: the
+     * settings, then the connection details, which carry the SSL bundle.
+     */
+    private Map<String, Object> adminConfig(KafkaProperties kafkaProperties,
                                             ObjectProvider<KafkaConnectionDetails> connectionDetails) {
-        Map<String, Object> config = kafkaProperties.buildAdminProperties(sslBundles.getIfAvailable());
+        Map<String, Object> config = kafkaProperties.buildAdminProperties();
         KafkaConnectionDetails details = connectionDetails.getIfAvailable();
         KafkaConfiguration.applyConnection(config, details != null ? details.getAdmin() : null);
         int limit = (int) ContexaKafkaTopics.ANSWER_LIMIT.toMillis();

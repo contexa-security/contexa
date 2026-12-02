@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.agent.InMemoryAgentScopeStore;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -41,7 +42,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent A5-4: the narrowed scopes are kept in the Contexa database as the in-memory store keeps them: a
+ * The narrowed scopes are kept in the Contexa database as the in-memory store keeps them: a
  * narrowing only intersects, an ended one is replaced, and an account's deletion forgets them. It runs only against
  * the isolated database named by {@code CONTEXA_TEST_DB_URL}, in a schema of its own that it drops afterwards.
  */
@@ -80,6 +81,7 @@ class JdbcAgentScopeStoreTest {
     }
 
     @Test
+    @DisplayName("The database keeps the scopes as the in-memory store does")
     void theDatabaseKeepsTheScopesAsTheInMemoryStoreDoes() {
         assertKeepsScopes(new JdbcAgentScopeStore(jdbc));
         assertKeepsScopes(new InMemoryAgentScopeStore());

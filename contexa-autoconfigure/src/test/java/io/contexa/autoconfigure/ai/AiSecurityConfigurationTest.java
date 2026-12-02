@@ -44,10 +44,11 @@ class AiSecurityConfigurationTest {
     }
 
     /**
-     * Q-14: with a plain type lookup the chains got nothing and fell back to Spring's repository, so no open session was
+     * With a plain type lookup the chains got nothing and fell back to Spring's repository, so no open session was
      * ever checked: neither the forced logout nor the change of an account reached it, whatever the code around them did.
      */
     @Test
+    @DisplayName("The chains get the security context repository as it is declared, not a type lookup fallback")
     void q14_theChainsGetTheRepositoryAsItIsDeclared() {
         new ApplicationContextRunner()
                 .withUserConfiguration(AiSecurityConfiguration.class, ContexaAdminFlowBeans.class, DeclaredRepository.class)
@@ -64,6 +65,7 @@ class AiSecurityConfigurationTest {
     }
 
     @Test
+    @DisplayName("The session security context repository configurer is registered when the application provides its own PlatformConfig")
     void shouldRegisterSessionSecurityContextRepositoryConfigurerWhenUserProvidesPlatformConfig() {
         new ApplicationContextRunner()
                 .withUserConfiguration(AiSecurityConfiguration.class, ContexaAdminFlowBeans.class)
@@ -78,6 +80,7 @@ class AiSecurityConfigurationTest {
     }
 
     @Test
+    @DisplayName("The session security context repository configurer is registered even before the repository bean exists")
     void shouldStillRegisterSessionSecurityContextRepositoryConfigurerWhenRepositoryBeanIsNotYetPresent() {
         new ApplicationContextRunner()
                 .withUserConfiguration(AiSecurityConfiguration.class, ContexaAdminFlowBeans.class)
@@ -90,11 +93,11 @@ class AiSecurityConfigurationTest {
     }
 
     /**
-     * The diagnostics speak of the application's own chain, which stays the main one in SANDBOX whatever the ownership (R-1,
-     * R-15): the mode decides, an ownership set alone stands for the mode that goes with it, and nothing set is SANDBOX.
+     * The diagnostics speak of the application's own chain, which stays the main one in SANDBOX whatever the ownership:
+     * the mode decides, an ownership set alone stands for the mode that goes with it, and nothing set is SANDBOX.
      */
     @Test
-    @DisplayName("체인 진단은 SANDBOX에서만 있다: 소유권과 무관하게 모드가 정하고, 아무것도 적지 않으면 SANDBOX로 본다")
+    @DisplayName("The chain diagnostics exist in SANDBOX only: the mode decides whatever the ownership, and nothing set counts as SANDBOX")
     void shouldRegisterSandboxChainDiagnosticsOnlyInSandboxMode() {
         ApplicationContextRunner runner = new ApplicationContextRunner()
                 .withUserConfiguration(AiSecurityConfiguration.class, ContexaAdminFlowBeans.class)

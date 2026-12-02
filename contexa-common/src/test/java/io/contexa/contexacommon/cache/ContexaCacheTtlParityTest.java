@@ -15,7 +15,8 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,23 +34,26 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Z-16 (4.3, F2): with the default settings a cached entry lasts as long in either mode, the shorter of the two
+ * With the default settings a cached entry lasts as long in either mode, the shorter of the two
  * former defaults, so that a change made outside the application reaches both modes within the same time.
  */
 class ContexaCacheTtlParityTest {
 
     @ParameterizedTest
+    @DisplayName("A domain keeps its entries as long in either mode")
     @ValueSource(strings = {"users", "roles", "permissions", "groups", "policies", "soar", "anything-else"})
     void aDomainKeepsItsEntriesAsLongInEitherMode(String domain) {
         assertThat(redisTtlSeconds(domain)).as(domain).isEqualTo(localTtlSeconds(domain));
     }
 
     @Test
+    @DisplayName("Entries without a domain last as long in either mode")
     void entriesWithoutADomainLastAsLongInEitherMode() {
         assertThat(redisTtlSeconds(null)).isEqualTo(localTtlSeconds(null));
     }
 
     @Test
+    @DisplayName("Policies and the default take the shorter former default")
     void policiesAndTheDefaultTakeTheShorterFormerDefault() {
         assertThat(localTtlSeconds("policies")).isEqualTo(30);
         assertThat(redisTtlSeconds("policies")).isEqualTo(30);
@@ -58,7 +62,7 @@ class ContexaCacheTtlParityTest {
     }
 
     private static long localTtlSeconds(String domain) {
-        return new LocalContexaCacheService(new ContexaCacheProperties(), new ObjectMapper()).getLocalTtl(domain);
+        return new LocalContexaCacheService(new ContexaCacheProperties(), ContexaJsonMappers.mapper()).getLocalTtl(domain);
     }
 
     /** The TTL the Redis cache writes an entry of the domain with. */
@@ -68,7 +72,7 @@ class ContexaCacheTtlParityTest {
         ValueOperations<String, String> values = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
         RedisContexaCacheService cache = new RedisContexaCacheService(new ContexaCacheProperties(), redis,
-                new ObjectMapper());
+                ContexaJsonMappers.mapper());
         cache.put("entry", "value", domain);
         ArgumentCaptor<Long> ttl = ArgumentCaptor.forClass(Long.class);
         verify(values).set(eq("contexa:cache:entry"), anyString(), ttl.capture(), eq(TimeUnit.SECONDS));

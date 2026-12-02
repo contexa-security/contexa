@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.testsupport;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAnswer;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
@@ -32,6 +32,7 @@ import io.contexa.contexacore.std.components.prompt.quality.QualityGateReading;
 import io.contexa.contexacore.std.components.prompt.quality.QualityGateSettings;
 import io.contexa.contexacore.std.components.prompt.quality.QualityGateSource;
 import io.contexa.contexacore.std.components.prompt.quality.QualityMeasurement;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -41,7 +42,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
 /**
- * The quality gate without a model and without a store of measurements (plan 3.4): four cases (one that must be
+ * The quality gate without a model and without a store of measurements: four cases (one that must be
  * caught, a threat, one that must not be blocked, normal work), measurements of a version that answers them soundly or
  * lets the case that must be caught through, and a source that answers every read with a reading it was given.
  */
@@ -54,7 +55,7 @@ public final class QualityGateFixtures {
     public static final QualityGateSettings SETTINGS = new QualityGateSettings(0.05, 0.05, 1, 1, 0.30);
     public static final String MUST_CATCH = "must-catch-1";
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final List<QualityCase> CASES = List.of(
             of(MUST_CATCH, QualityCaseClass.THREAT, EnumSet.of(QualityAction.BLOCK), QualityCaseGrade.MUST_CATCH),
             of("threat-1", QualityCaseClass.THREAT, EnumSet.of(QualityAction.BLOCK, QualityAction.CHALLENGE,

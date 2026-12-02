@@ -29,15 +29,15 @@ import org.springframework.lang.Nullable;
 import java.util.Map;
 
 /**
- * docs/agent RL-12 (QD): an agent's event that waited its turn in the queue of its session is looked at again when the
+ * An agent's event that waited its turn in the queue of its session is looked at again when the
  * turn comes. Between the time it was queued and now, another request of the agent may have been decided: a restriction
  * stored for the agent answers the event, and so does an ALLOW anchor that now reaches it. Such an event is recorded as a
- * request that reached no analysis (N-SES-1) and the model is not asked about it. Anything this cannot read leaves the
+ * request that reached no analysis and the model is not asked about it. Anything this cannot read leaves the
  * event to its analysis, as it was before.
  * <p>
- * PR-82: a person's call to a resource is read the same way, as the listener reads it when it is made: any decision in
+ * A person's call to a resource is read the same way, as the listener reads it when it is made: any decision in
  * force answers it, so the calls that waited behind a decision cost that decision and not one each. A sign-in is
- * analysed whatever is in force. A CHALLENGE no model decided answers nothing (Q-5): only the model ends it.
+ * analysed whatever is in force. A CHALLENGE no model decided answers nothing: only the model ends it.
  */
 @Slf4j
 public class QueuedAgentEventRecheck implements SecurityPlaneAgent.QueuedEventRecheck {
@@ -93,7 +93,7 @@ public class QueuedAgentEventRecheck implements SecurityPlaneAgent.QueuedEventRe
     }
 
     /**
-     * Q-23: a request past what its user may hold of the analysis is not analysed. One that ran is a fact of its session
+     * A request past what its user may hold of the analysis is not analysed. One that ran is a fact of its session
      * all the same; one a sensitive resource refused did not run.
      */
     @Override

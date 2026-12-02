@@ -29,10 +29,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What an agent usually does that a person's baseline has no dimension for (docs/agent A4-1, A4-6): the order of its
+ * What an agent usually does that a person's baseline has no dimension for: the order of its
  * operations (which operation follows which in its sessions) and the client it calls from (its OAuth client and the
  * digest of its user agent; the user agent itself is text the requester writes). Learned from the agent's own allowed
- * requests before the current activity period, under the agent's learning key (A3-1); a person's request has none.
+ * requests before the current activity period, under the agent's learning key; a person's request has none.
  *
  * @param observations          the agent's learned requests that state an operation or a client
  * @param usualTransitions      operation pairs ({@code READ>EXPORT}) and how often each was seen, most frequent first

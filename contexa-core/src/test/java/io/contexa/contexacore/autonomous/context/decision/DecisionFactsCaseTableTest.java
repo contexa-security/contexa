@@ -15,8 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.context.decision;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.ApprovalRecord;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.CompanyPolicy;
@@ -27,6 +26,7 @@ import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,13 +35,14 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W2-5 case table: for every case of the showcase, the company facts of a real measured step (read back from the
- * records the host stated in that step's prompt, see the resource's {@code source}) give the policy satisfaction and
- * the explaining record the review expects (docs/showcase/프롬프트-전면재검토.md section 6).
+ * Case table: for every case of the reference scenario set, the company facts of a real measured step (read back from
+ * the records the host stated in that step's prompt, see the resource's {@code source}) give the policy satisfaction
+ * and the explaining record the review expects.
  */
 class DecisionFactsCaseTableTest {
 
@@ -49,7 +50,7 @@ class DecisionFactsCaseTableTest {
 
     static Stream<Arguments> rows() throws IOException {
         try (InputStream input = DecisionFactsCaseTableTest.class.getResourceAsStream(TABLE)) {
-            JsonNode table = new ObjectMapper().readTree(input);
+            JsonNode table = ContexaJsonMappers.mapper().readTree(input);
             List<Arguments> rows = new ArrayList<>();
             table.get("rows").forEach(row -> rows.add(Arguments.of(
                     row.get("case").asText() + " step " + row.get("step").asInt(), row)));
@@ -59,6 +60,7 @@ class DecisionFactsCaseTableTest {
     }
 
     @ParameterizedTest(name = "{0}")
+    @DisplayName("The case has the facts the review expects")
     @MethodSource("rows")
     void theCaseHasTheFactsTheReviewExpects(String label, JsonNode row) {
         FrictionProfile profile = profile(row.get("records"));
@@ -67,7 +69,7 @@ class DecisionFactsCaseTableTest {
 
         CompanyRecordsEvaluator.Evaluation evaluation = CompanyRecordsEvaluator.evaluate(profile, request, ZoneOffset.UTC);
 
-        // Null: a fact the policy needs is not known (P2 correction 3).
+        // Null: a fact the policy needs is not known.
         Boolean satisfied = expected.get("satisfied").isNull() ? null : expected.get("satisfied").asBoolean();
         assertThat(evaluation.policy().satisfied()).as(label + " policy satisfied").isEqualTo(satisfied);
         if (expected.has("unknown")) {

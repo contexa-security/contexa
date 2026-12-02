@@ -15,8 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.auth.controller;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPoliciesResponse;
 import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPolicyResponse;
 import io.contexa.contexaiam.admin.web.auth.service.PermissionService;
@@ -46,6 +45,7 @@ import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+import tools.jackson.core.type.TypeReference;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -302,7 +302,7 @@ class RoleControllerTest {
         }
 
         private Map<String, Object> toMap(Object body) {
-            return new ObjectMapper().convertValue(body, new TypeReference<>() {
+            return ContexaJsonMappers.mapper().convertValue(body, new TypeReference<>() {
             });
         }
     }

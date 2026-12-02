@@ -30,14 +30,14 @@ import org.springframework.validation.annotation.Validated;
  * <p>
  * The table, its index and its schema are a Spring AI {@code PgVectorStore} of Contexa's own, built by
  * {@code ContexaPgVectorStoreAutoConfiguration} from these same keys, so {@code index-type}, {@code distance-type},
- * {@code dimensions} and {@code initialize-schema} reach it; Spring AI's own keys belong to the application. BR-S8,
+ * {@code dimensions} and {@code initialize-schema} reach it; Spring AI's own keys belong to the application.
  * {@code initialize-schema}: Contexa's defaults set
  * {@code contexa.vectorstore.pgvector.initialize-schema=true}, against Spring AI's own default false, so that a first
  * start creates the extension, the table and its HNSW index, and the metadata index of the personal search is created
  * only then. A production database whose schema is managed by migrations should set it to false and create the
  * table, the vector index and the metadata index itself; with false, nothing is created or changed at start.
  * <p>
- * BR-S8: {@code hnsw.m}, {@code hnsw.ef-construction}, {@code ivfflat.*} and {@code document.*} are read by nothing
+ * {@code hnsw.m}, {@code hnsw.ef-construction}, {@code ivfflat.*} and {@code document.*} are read by nothing
  * (Spring AI creates its index with its own parameters and has no such keys); they still bind and validate as before
  * and are marked deprecated, with no effect, in the configuration metadata. {@code hnsw.ef-search} is applied to every
  * similarity search.
@@ -69,7 +69,7 @@ public class PgVectorStoreProperties {
 
     /**
      * Threads of the vector operation executor: searches, which wait on the embedding call before they read the
-     * database, and stores share it (W2-15). Sized for the engine's concurrent analyses.
+     * database, and stores share it. Sized for the engine's concurrent analyses.
      */
     @Min(1)
     @Max(32)
@@ -97,7 +97,7 @@ public class PgVectorStoreProperties {
 
     private DocumentConfig document = new DocumentConfig();
 
-    /** The reason the keys Contexa never reads give in the configuration metadata (BR-S8). */
+    /** The reason the keys Contexa never reads give in the configuration metadata. */
     static final String NO_EFFECT = "Read by nothing, so it has no effect: Spring AI's PgVectorStore creates the index"
             + " with its own parameters.";
 

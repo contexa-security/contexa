@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The minimum-action rules of the security decision (plan 7, dictionary 6, W4-4): the least action the structured
+ * The minimum-action rules of the security decision: the least action the structured
  * decision facts ask for. A rule is a floor, never a reason to go higher; the code decides no action itself. Only a
  * difference no record explains counts; a difference against a baseline not established, or not compared, is unknown.
  */
@@ -74,8 +74,8 @@ public final class MinimumActionRules {
         public static final Settings DEFAULTS = new Settings(true, 2, "SENSITIVE", true, true, "ESCALATE");
 
         /**
-         * N-CONF-1: the P3 floor is CHALLENGE or ESCALATE. A floor of BLOCK could never be met, as a BLOCK needs
-         * decisive block evidence the policy facts are not, so every decision P3 hits would end in the technical
+         * The P3 floor is CHALLENGE or ESCALATE. A floor of BLOCK could never be met, as a BLOCK needs
+         * decisive block evidence the policy facts are not, so every decision that P3 hits would end in the technical
          * fallback; it, and any other value, is refused here, when the host's settings are read at start-up.
          */
         public Settings {
@@ -112,7 +112,7 @@ public final class MinimumActionRules {
                 && !deviceOrNetwork.isEmpty()) {
             hits.add(new Hit(Rule.P2_NEW_DEVICE_OR_NETWORK_EXPORT, CHALLENGE, deviceOrNetwork));
         }
-        // Q-87 (N-P3-1): a review by default; a verification of the user does not supply a missing record.
+        // A review by default; a verification of the user does not supply a missing record.
         if (rules.policySatisfactionEnabled() && Boolean.FALSE.equals(facts.policy().satisfied())) {
             hits.add(new Hit(Rule.P3_POLICY_NOT_SATISFIED, rules.policySatisfactionAction(), List.of()));
         }

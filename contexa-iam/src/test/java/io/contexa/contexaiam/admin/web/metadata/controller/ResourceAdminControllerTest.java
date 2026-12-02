@@ -96,7 +96,7 @@ class ResourceAdminControllerTest {
     class PageWorkbench {
 
         @Test
-        @DisplayName("D03: the old workbench address sends the administrator to the resources tab of the policy center")
+        @DisplayName("The old workbench address sends the administrator to the resources tab of the policy center")
         void resourceWorkbenchPage() throws Exception {
             mockMvc.perform(get("/contexa/admin/workbench/resources"))
                     .andExpect(status().is3xxRedirection())
@@ -303,7 +303,7 @@ class ResourceAdminControllerTest {
         }
 
         @Test
-        @DisplayName("D58: restoring a resource that is not excluded is refused with the reason, its status kept")
+        @DisplayName("Restoring a resource that is not excluded is refused with the reason, its status kept")
         void restoreOfAConnectedResourceIsRefused() throws Exception {
             when(managedResourceRepository.findById(1L)).thenReturn(Optional.of(ManagedResource.builder()
                     .id(1L).status(ManagedResource.Status.POLICY_CONNECTED).build()));

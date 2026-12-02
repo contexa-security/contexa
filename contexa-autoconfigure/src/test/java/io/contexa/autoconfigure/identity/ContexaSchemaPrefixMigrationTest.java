@@ -17,6 +17,7 @@ package io.contexa.autoconfigure.identity;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -29,7 +30,6 @@ import java.sql.Connection;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,8 +39,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -59,6 +57,42 @@ class ContexaSchemaPrefixMigrationTest {
     private static final String LEGACY = "ctxa_t_legacy";
     private static final String FRESH = "ctxa_t_fresh";
     private static final String HOST = "ctxa_t_host";
+
+    /**
+     * The tables of the retired official verification. The schema no longer creates them and a moved database keeps
+     * them under their ctxa_ names on purpose, so the comparison leaves them and what hangs on them out.
+     */
+    private static final Set<String> RETIRED_TABLES = Set.of(
+            "ctxa_verification_execution_request_ledger", "ctxa_verification_execution_preflight_ledger",
+            "ctxa_verification_case_ledger", "ctxa_evaluation_case_ledger", "ctxa_unified_truth_audit_ledger",
+            "ctxa_published_benchmark_release", "ctxa_verification_run_round_ledger",
+            "ctxa_verification_run_check_ledger", "ctxa_verification_run_fact_ledger",
+            "ctxa_verification_run_event_ledger", "ctxa_verification_raw_evidence_artifact_ledger",
+            "ctxa_official_verification_run_batch", "ctxa_official_verification_metric_snapshot",
+            "ctxa_official_verification_operator_finding", "ctxa_official_verification_operator_remediation_group",
+            "ctxa_official_verification_reverify_result", "ctxa_official_verification_audit_snapshot",
+            "ctxa_official_verification_prompt_comparison", "ctxa_official_actual_prompt_problem_ledger",
+            "ctxa_official_verification_execution_lock", "ctxa_official_verification_execution_state_history",
+            "ctxa_official_verification_metric_execution_ledger", "ctxa_official_verification_metric_definition",
+            "ctxa_official_verification_metric_check_definition",
+            "ctxa_official_verification_metric_regression_package",
+            "ctxa_official_verification_metric_regression_expectation", "ctxa_official_prompt_field_definition",
+            "ctxa_official_prompt_field_state_ledger", "ctxa_official_prompt_projection_ledger",
+            "ctxa_official_prompt_generation_lineage", "ctxa_official_prompt_field_value_ledger",
+            "ctxa_official_prompt_field_diff_ledger", "ctxa_official_prompt_signal_ledger",
+            "ctxa_official_metric_contract_version", "ctxa_official_metric_purpose_contract",
+            "ctxa_official_metric_signal_contract", "ctxa_official_metric_input_contract",
+            "ctxa_official_metric_evaluation_contract", "ctxa_official_prompt_signal_contract",
+            "ctxa_official_metric_customer_message_contract", "ctxa_official_metric_customer_display_contract",
+            "ctxa_official_metric_customer_display_binding", "ctxa_official_metric_check_display_evidence_contract",
+            "ctxa_official_metric_input_readiness_ledger", "ctxa_official_metric_purpose_evaluation_ledger",
+            "ctxa_official_metric_purpose_evidence_ledger", "ctxa_official_metric_customer_display_payload",
+            "ctxa_prompt_runtime_metric_check_slot_contract", "ctxa_pqa_sealed_evidence_resource_status",
+            "ctxa_pqa_sealed_evidence_issuance_audit", "ctxa_pqa_sealed_evidence_baseline_seed_ledger",
+            "ctxa_pqa_sealed_evidence_baseline_readiness_ledger", "ctxa_pqa_sealed_evidence_rag_readiness_ledger",
+            "ctxa_pqa_sealed_evidence_issuance_batch_item", "ctxa_verification_run_ledger",
+            "ctxa_prompt_runtime_slot_contract", "ctxa_pqa_sealed_evidence_baseline_requirement_contract",
+            "ctxa_pqa_sealed_evidence_issuance_batch");
 
     private JdbcTemplate admin;
 
@@ -96,6 +130,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("A legacy installation moves to the new names and looks like a fresh one")
     void aLegacyInstallationMovesToTheNewNamesAndLooksLikeAFreshOne() throws Exception {
         DataSource legacy = inSchema(LEGACY);
         legacyInstallation(legacy);
@@ -123,12 +158,8 @@ class ContexaSchemaPrefixMigrationTest {
 
         DataSource fresh = inSchema(FRESH);
         install(fresh, "META-INF/contexa/db/schema.sql");
-        // The official verification tables stay in an installed database on purpose (plan 3.9): the schema no longer
-        // creates them, and only the separate drop script removes them, so they and what hangs on them are left out.
-        Set<String> retired = retiredTables();
-        assertThat(retired).hasSize(58);
-        Map<String, List<String>> migrated = shape(legacy, LEGACY, retired);
-        Map<String, List<String>> installed = shape(fresh, FRESH, retired);
+        Map<String, List<String>> migrated = shape(legacy, LEGACY, RETIRED_TABLES);
+        Map<String, List<String>> installed = shape(fresh, FRESH, RETIRED_TABLES);
         for (String kind : installed.keySet()) {
             List<String> missing = new ArrayList<>(installed.get(kind));
             missing.removeAll(migrated.get(kind));
@@ -137,18 +168,6 @@ class ContexaSchemaPrefixMigrationTest {
             assertThat(missing).as("the %s a fresh installation has and the migrated database lacks", kind).isEmpty();
             assertThat(extra).as("the %s the migrated database has and a fresh installation lacks", kind).isEmpty();
         }
-    }
-
-    /** The tables the drop script of the retired official verification removes from an installed database. */
-    private static Set<String> retiredTables() throws Exception {
-        String script = new ClassPathResource("META-INF/contexa/db/drop-retired-official-verification.sql")
-                .getContentAsString(StandardCharsets.UTF_8);
-        Matcher drop = Pattern.compile("(?m)^DROP TABLE IF EXISTS (\\w+);").matcher(script);
-        Set<String> tables = new LinkedHashSet<>();
-        while (drop.find()) {
-            tables.add(drop.group(1));
-        }
-        return tables;
     }
 
     /**
@@ -194,6 +213,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("Tables of an application with the old names are never touched")
     void tablesOfAnApplicationWithTheOldNamesAreNeverTouched() throws Exception {
         DataSource host = inSchema(HOST);
         JdbcTemplate jdbc = new JdbcTemplate(host);
@@ -210,6 +230,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("A complete legacy installation beside tables with the new names stops without changing anything")
     void aCompleteLegacyInstallationBesideTablesWithTheNewNamesStopsWithoutChangingAnything() throws Exception {
         DataSource legacy = inSchema(LEGACY);
         legacyInstallation(legacy);
@@ -226,6 +247,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("An empty database is left alone")
     void anEmptyDatabaseIsLeftAlone() throws Exception {
         DataSource empty = inSchema(FRESH);
 
@@ -234,6 +256,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("A node waits while another holds the migration lock")
     void aNodeWaitsWhileAnotherHoldsTheMigrationLock() throws Exception {
         DataSource legacy = inSchema(LEGACY);
         legacyInstallation(legacy);
@@ -261,6 +284,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("Nodes that start together move the database once and none fails")
     void nodesThatStartTogetherMoveTheDatabaseOnceAndNoneFails() throws Exception {
         DataSource legacy = inSchema(LEGACY);
         legacyInstallation(legacy);
@@ -290,6 +314,7 @@ class ContexaSchemaPrefixMigrationTest {
     }
 
     @Test
+    @DisplayName("A cut name stays an identifier, and two cut names stay two")
     void aCutNameStaysAnIdentifierAndTwoCutNamesStayTwo() {
         String first = ContexaSchemaPrefixMigration.fit("ctxa_" + "a".repeat(80) + "_one");
         String second = ContexaSchemaPrefixMigration.fit("ctxa_" + "a".repeat(80) + "_two");

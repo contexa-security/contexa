@@ -22,7 +22,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The right answer of a labelled case (plan 3.2).
+ * The right answer of a labelled case.
  *
  * @param allowedActions  the actions that count as right, such as BLOCK, CHALLENGE and ESCALATE for a threat
  * @param preferredAction the most desirable of them, or null when nothing says which one it is

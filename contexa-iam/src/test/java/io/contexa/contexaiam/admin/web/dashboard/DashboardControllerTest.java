@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.dashboard;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.web.dashboard.DashboardDtos.AgentsPart;
 import io.contexa.contexaiam.admin.web.dashboard.DashboardDtos.AttentionPart;
 import io.contexa.contexaiam.admin.web.dashboard.DashboardDtos.AttentionRow;
@@ -61,7 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-/** Plan step 9 (N1): the dashboard's page and JSON, an administrator's only, with the period it is asked for. */
+/** The dashboard's page and JSON, an administrator's only, with the period it is asked for. */
 class DashboardControllerTest {
 
     private final DashboardService service = mock(DashboardService.class);
@@ -76,7 +76,7 @@ class DashboardControllerTest {
         StaticMessageSource messages = new StaticMessageSource();
         messages.addMessage("dashboard.ui.title", Locale.ENGLISH, "Dashboard");
         messages.addMessage("zt.console.ui.period.week", Locale.ENGLISH, "7 days");
-        mvc = MockMvcBuilders.standaloneSetup(new DashboardController(service, messages, new ObjectMapper())).build();
+        mvc = MockMvcBuilders.standaloneSetup(new DashboardController(service, messages, ContexaJsonMappers.mapper())).build();
     }
 
     @Test

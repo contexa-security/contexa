@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
 class StoreFailureMetricsTest {
 
     @Test
-    @DisplayName("the registry shows the failed, pending, retried and dropped stores as they change (BR-C4)")
+    @DisplayName("the registry shows the failed, pending, retried and dropped stores as they change")
     void theRegistryShowsTheCountsAsTheyChange() {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {

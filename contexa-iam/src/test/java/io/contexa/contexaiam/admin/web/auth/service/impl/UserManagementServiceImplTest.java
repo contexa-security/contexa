@@ -240,7 +240,7 @@ class UserManagementServiceImplTest {
             verify(userRepository).findAllWithDetails();
         }
 
-        /** PR-27: a copy is named by a hash; the administrator reads the name the application knows the user by. */
+        /** A copy is named by a hash; the administrator reads the name the application knows the user by. */
         @Test
         @DisplayName("a copy of an application user is listed under the application's name for it")
         void aBridgeCopyIsListedUnderTheApplicationsName() {
@@ -324,7 +324,7 @@ class UserManagementServiceImplTest {
     }
 
     // =========================================================================
-    // modifyUser (Q-14: what reaches the sessions that are open)
+    // modifyUser (what reaches the sessions that are open)
     // =========================================================================
 
     @Nested
@@ -372,7 +372,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("레거시 사용자 사본만 쓰는 메일로는 Contexa 계정을 만들 수 있다")
+        @DisplayName("A Contexa account can be created with a mail that only a legacy user's copy uses")
         void anAddressOnlyCopiesHaveIsFree() {
             UserDto dto = buildUserDto(null, "frank", "Frank");
             dto.setEmail("team@example.com");
@@ -407,7 +407,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("레거시 사용자 사본의 메일은 다른 사용자와 같아도 고칠 수 있다")
+        @DisplayName("A legacy user copy's mail can be changed even when another user has the same mail")
         void aCopysAddressMayBeShared() {
             Users copy = buildUser(1L, "brg_alice", "Alice");
             copy.setBridgeManaged(true);
@@ -440,7 +440,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("Q-14: a disabled account's open sessions end")
+        @DisplayName("A disabled account's open sessions end")
         void disablingEndsTheSessions() {
             Users user = buildUser(1L, "alice", "Alice");
             user.setEnabled(true);
@@ -454,7 +454,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("Q-14: an account already disabled tells nobody again")
+        @DisplayName("An account already disabled tells nobody again")
         void savingADisabledAccountEndsNothing() {
             Users user = buildUser(1L, "alice", "Alice");
             user.setEnabled(false);
@@ -540,7 +540,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("Q-14: a group given or taken away reaches the open sessions")
+        @DisplayName("A group given or taken away reaches the open sessions")
         void groupsReachTheSessions() {
             Users user = buildUser(1L, "alice", "Alice");
             user.setEnabled(true);
@@ -556,7 +556,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("Q-14: a name changed reaches nobody")
+        @DisplayName("A name changed reaches nobody")
         void otherFieldsReachNobody() {
             Users user = buildUser(1L, "alice", "Alice");
             user.setEnabled(true);
@@ -710,11 +710,11 @@ class UserManagementServiceImplTest {
         }
 
         /**
-         * docs/agent/bridge-v2-B5-2-B5-3-설계안.md R-4: a copy of an application's user is named by a hash, but its engine
+         * A copy of an application's user is named by a hash, but its engine
          * state is kept under the application's user id, the copy's external subject id.
          */
         @Test
-        @DisplayName("레거시 사용자의 사본을 지우면 삭제 알림이 사본의 해시 이름이 아니라 그 사람의 판정 키를 담는다")
+        @DisplayName("Deleting a legacy user's copy sends a deletion notice that carries the person's decision key, not the copy's hash name")
         void deletingACopyAnnouncesTheApplicationsUserId() {
             Users copy = buildUser(2L, "brg_3f9a", "kim01");
             copy.setBridgeManaged(true);
@@ -728,7 +728,7 @@ class UserManagementServiceImplTest {
         }
 
         @Test
-        @DisplayName("판정 키가 비어 있는 사본은 지금처럼 계정 이름으로 삭제를 알린다")
+        @DisplayName("A copy without a decision key announces its deletion by its account name, as before")
         void aCopyWithoutAnExternalSubjectIdAnnouncesItsName() {
             Users copy = buildUser(3L, "brg_77c1", "kim02");
             copy.setBridgeManaged(true);

@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 /**
- * How many users could not answer a CHALLENGE (Q-1): neither a passkey nor an address a code can reach. An operator
+ * How many users could not answer a CHALLENGE: neither a passkey nor an address a code can reach. An operator
  * sees it before a user meets it, at the start and on the console's user list. The bridge's copies exist from a user's
  * first sign-in, so wherever the application's users are not Contexa's own accounts the number counts the users seen so
  * far.
@@ -58,7 +58,7 @@ public class VerificationCoverageService implements ApplicationListener<Applicat
                 syntheticMail(), "%" + OAuth2AgentProvisioning.ACCOUNT_EMAIL_DOMAIN);
     }
 
-    /** K92: a page of the IDs of the users {@link #usersWithoutFactor} counts, the newest first. */
+    /** A page of the IDs of the users {@link #usersWithoutFactor} counts, the newest first. */
     public Page<Long> usersWithoutFactorIds(int page, int size) {
         return users.findIdsWithoutVerificationFactor(mailDelivers.getAsBoolean(), passkeysWork.getAsBoolean(),
                 syntheticMail(), "%" + OAuth2AgentProvisioning.ACCOUNT_EMAIL_DOMAIN,

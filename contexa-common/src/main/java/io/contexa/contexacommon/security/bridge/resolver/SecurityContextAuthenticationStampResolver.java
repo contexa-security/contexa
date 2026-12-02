@@ -49,7 +49,7 @@ public class SecurityContextAuthenticationStampResolver implements Authenticatio
         this(AgentClientDirectory.NONE);
     }
 
-    /** A resolver that does not take an approved agent's own token for a service client (A1-2). */
+    /** A resolver that does not take an approved agent's own token for a service client. */
     public SecurityContextAuthenticationStampResolver(AgentClientDirectory agentClientDirectory) {
         this.agentClientDirectory = agentClientDirectory != null ? agentClientDirectory : AgentClientDirectory.NONE;
     }
@@ -111,7 +111,7 @@ public class SecurityContextAuthenticationStampResolver implements Authenticatio
         String principalType = SecurityContextStampSupport.extractString(authentication, config.getPrincipalTypeKeys());
         String principalTypeEvidenceState = BridgeSemanticBoundaryPolicy.EXPLICIT_CUSTOMER_SIGNAL;
         if (principalType == null && isClientsOwnToken(authentication, properties, agentClientDirectory)) {
-            // A1-3: a client's own token (client credentials) stands for no person, so it is not recorded as one. An
+            // A client's own token (client credentials) stands for no person, so it is not recorded as one. An
             // agent's own token is left to the delegation channel, which names the agent.
             principalType = SubjectKind.SERVICE_CLIENT.subjectType();
             principalTypeEvidenceState = BridgeSemanticBoundaryPolicy.SIGNED_TOKEN_CLAIM;

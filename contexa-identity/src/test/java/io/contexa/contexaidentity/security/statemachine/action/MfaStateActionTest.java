@@ -100,7 +100,7 @@ class MfaStateActionTest {
 
         action.execute(stateContext);
 
-        // 예외 없이 완료됨을 확인
+        // Completes without an exception
         verify(factorContext).getCompletedFactors();
     }
 

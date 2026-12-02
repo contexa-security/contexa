@@ -15,12 +15,13 @@
  */
 package io.contexa.contexaiam.agent.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.signal.RiskSignalReceiver;
 import io.contexa.contexacore.autonomous.signal.SecurityEventToken;
 import io.contexa.contexacore.autonomous.signal.SecurityEventTokenVerifier;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,10 +31,11 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A5-8 (RFC 8935): a verified token is acknowledged with 202 and acted on; another gets 400 and its error. */
+/** RFC 8935: a verified token is acknowledged with 202 and acted on; another gets 400 and its error. */
 class RiskSignalReceiverControllerTest {
 
     @Test
+    @DisplayName("A verified token is acknowledged and acted on and another is refused")
     void aVerifiedTokenIsAcknowledgedAndActedOnAndAnotherIsRefused() {
         InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();
         actions.saveAction("alice", ZeroTrustAction.ALLOW, Map.of());
@@ -51,7 +53,7 @@ class RiskSignalReceiverControllerTest {
         ResponseEntity<DeliveryError> refused = controller.receive("forged");
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         // the members of RFC 8935 push delivery, as the answer is written
-        assertThat(new ObjectMapper().convertValue(refused.getBody(), Map.class)).containsEntry("err", "invalid_key")
+        assertThat(ContexaJsonMappers.mapper().convertValue(refused.getBody(), Map.class)).containsEntry("err", "invalid_key")
                 .containsKey("description").hasSize(2);
         assertThat(actions.getCurrentAction("alice")).isEqualTo(ZeroTrustAction.ALLOW);
 

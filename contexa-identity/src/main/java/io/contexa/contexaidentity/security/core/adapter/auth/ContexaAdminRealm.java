@@ -26,8 +26,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import java.util.List;
 
 /**
- * The realm of Contexa's administrators where they sign in apart from the application's users (R-13 of
- * docs/agent/운영모드-정상화-구현계획.md): one MFA flow of Contexa's ({@link ContexaSignInRealm#ADMIN_FLOW_NAME}) under
+ * The realm of Contexa's administrators where they sign in apart from the application's users: one MFA flow of
+ * Contexa's ({@link ContexaSignInRealm#ADMIN_FLOW_NAME}) under
  * {@link #URL_PREFIX}, which takes the console and what it needs before sign-in, signs Contexa's accounts in from Contexa's
  * store, and keeps everything it stores in the HTTP session under keys of its own, so that an administrator and an
  * application user in one browser do not overwrite each other and its sign-out does not end the application's session.
@@ -86,7 +86,7 @@ public final class ContexaAdminRealm {
      * The look of the sign-in page, its scripts and the password change an expired account is sent to, open before
      * sign-in. The MFA sign-in pages load Contexa's scripts from /js/contexa-*.js (DefaultMfaPageGeneratingFilter), where
      * the files are; left to an application chain that asks every request for a sign-in, they came back as that chain's
-     * sign-in page and the console could not be signed in to (seumstone-poc D-31).
+     * sign-in page and the console could not be signed in to.
      */
     public static RequestMatcher beforeSignIn() {
         PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();

@@ -26,6 +26,7 @@ import io.contexa.contexacore.autonomous.service.SecurityLearningService;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter.PersistedFinalDecision;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -41,7 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-5 (PR-50): the enforcement marks the CHALLENGE no model decided, and only that one. A CHALLENGE the model decided, a
+ * The enforcement marks the CHALLENGE no model decided, and only that one. A CHALLENGE the model decided, a
  * response whose format broke but whose action was read among them, stands as it did.
  */
 class SecurityDecisionEnforcementTechnicalChallengeTest {
@@ -81,6 +82,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("A challenge no model decided is marked")
     void aChallengeNoModelDecidedIsMarked() {
         handle(event(), result("CHALLENGE", false));
 
@@ -89,6 +91,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("A challenge the model decided is not marked")
     void aChallengeTheModelDecidedIsNotMarked() {
         handle(event(), result("CHALLENGE", true));
 
@@ -97,6 +100,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("A result that does not say is not marked")
     void aResultThatDoesNotSayIsNotMarked() {
         handle(event(), result("CHALLENGE", null));
 
@@ -105,6 +109,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("No other action is marked")
     void noOtherActionIsMarked() {
         handle(event(), result("BLOCK", false));
 
@@ -113,6 +118,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("A restored challenge no model decided stays marked")
     void aRestoredChallengeNoModelDecidedStaysMarked() {
         SecurityEvent event = event();
 
@@ -125,6 +131,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("A restored challenge the model decided stays unmarked")
     void aRestoredChallengeTheModelDecidedStaysUnmarked() {
         handler.restoreFinalDecision(event(), new PersistedFinalDecision("observation-1", null, "alice", "CHALLENGE",
                 "context-a", "generation-1", "request-1", null, null, null, true));
@@ -135,6 +142,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("An applied challenge no model decided asks for another decision")
     void anAppliedChallengeNoModelDecidedAsksForAnotherDecision() {
         SecurityEvent event = event();
 
@@ -144,6 +152,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("One kept out by a stricter action does not")
     void oneKeptOutByAStricterActionDoesNot() {
         when(repository.writeFinalAction(anyString(), any(ZeroTrustAction.class), anyMap()))
                 .thenReturn(FinalActionWrite.KEPT_STRICTER);
@@ -155,6 +164,7 @@ class SecurityDecisionEnforcementTechnicalChallengeTest {
     }
 
     @Test
+    @DisplayName("A decision of the model does not")
     void aDecisionOfTheModelDoesNot() {
         SecurityEvent event = event();
 

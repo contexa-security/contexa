@@ -24,6 +24,7 @@ import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.IForceLogoutService;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.security.zerotrust.ZeroTrustSecurityService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.QueryTimeoutException;
@@ -43,7 +44,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * docs/agent A5-8: a revocation or risk signal invalidates the decision in force for the subject it names and its
+ * A revocation or risk signal invalidates the decision in force for the subject it names and its
  * cache, so the next request is decided again; a restriction stays; an event that ends sessions signs the subject out;
  * a token pushed again is not acted on twice.
  */
@@ -57,6 +58,7 @@ class RiskSignalReceiverTest {
                     email -> "carol@example.test".equals(email) ? "carol" : null), audit);
 
     @Test
+    @DisplayName("A token a store did not let be acted on asks for the logout and is acted on when sent again")
     void aTokenAStoreDidNotLetBeActedOnAsksForTheLogoutAndIsActedOnWhenSentAgain() {
         ZeroTrustActionRepository failing = mock(ZeroTrustActionRepository.class);
         doThrow(new QueryTimeoutException("no answer")).doNothing().when(failing).removeLogoutData("alice");
@@ -72,6 +74,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A failure that is no outage keeps the token as seen")
     void aFailureThatIsNoOutageKeepsTheTokenAsSeen() {
         ZeroTrustActionRepository failing = mock(ZeroTrustActionRepository.class);
         doThrow(new IllegalStateException("a bug")).when(failing).removeLogoutData("alice");
@@ -86,6 +89,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A risk signal has the subject decided again and a restriction stays")
     void aRiskSignalHasTheSubjectDecidedAgainAndARestrictionStays() {
         actions.saveAction("alice", ZeroTrustAction.ALLOW, Map.of());
         actions.saveAction("bob", ZeroTrustAction.BLOCK, Map.of());
@@ -103,6 +107,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A revoked session signs the subject out and a pushed again token is not acted on twice")
     void aRevokedSessionSignsTheSubjectOutAndAPushedAgainTokenIsNotActedOnTwice() {
         SecurityEventToken revoked = new SecurityEventToken("https://idp.test", "jti-2", Instant.now(),
                 Map.of("format", "email", "email", "carol@example.test"),
@@ -120,6 +125,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("An event that ends sessions ends what the forced logout reaches")
     void anEventThatEndsSessionsEndsWhatTheForcedLogoutReaches() {
         IForceLogoutService forceLogout = mock(IForceLogoutService.class);
 
@@ -130,6 +136,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("An event that only decides again ends nothing")
     void anEventThatOnlyDecidesAgainEndsNothing() {
         IForceLogoutService forceLogout = mock(IForceLogoutService.class);
 
@@ -140,6 +147,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A forced logout that fails costs neither the answer nor the audit")
     void aForcedLogoutThatFailsCostsNeitherTheAnswerNorTheAudit() {
         IForceLogoutService forceLogout = mock(IForceLogoutService.class);
         doThrow(new IllegalStateException("store down")).when(forceLogout).forceLogoutByUserId(anyString(), anyString());
@@ -152,6 +160,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A subject that names no user is recorded and nothing is invalidated")
     void aSubjectThatNamesNoUserIsRecordedAndNothingIsInvalidated() {
         actions.saveAction("alice", ZeroTrustAction.ALLOW, Map.of());
 
@@ -170,6 +179,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A signal naming a person in the form of an internal key stays off that key")
     void aSignalNamingAPersonInTheFormOfAnInternalKeyStaysOffThatKey() {
         String own = ZeroTrustUserKey.person("console::admin");
         actions.saveAction("console::admin", ZeroTrustAction.ALLOW, Map.of());
@@ -183,6 +193,7 @@ class RiskSignalReceiverTest {
     }
 
     @Test
+    @DisplayName("A risk signal of Contexa is a CAEP risk level change")
     void aRiskSignalOfContexaIsACaepRiskLevelChange() {
         RiskSignal signal = new RiskSignal(null, "alice", "report-agent", RiskSignal.LOW, RiskSignal.HIGH,
                 ZeroTrustAction.BLOCK, "Export outside the delegation", Instant.ofEpochSecond(1_800_000_000L));

@@ -46,7 +46,7 @@ public final class ChatModelProviders {
         if (provider != null) {
             return provider;
         }
-        ChatOptions defaults = model.getDefaultOptions();
+        ChatOptions defaults = model.getOptions();
         return defaults != null ? providerOfClass(defaults.getClass().getName()) : null;
     }
 

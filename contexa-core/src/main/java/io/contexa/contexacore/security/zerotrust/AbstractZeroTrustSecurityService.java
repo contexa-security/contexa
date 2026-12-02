@@ -96,7 +96,7 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
             ZeroTrustAction action;
             double threatScore;
 
-            // docs/agent A5-1: an agent acting for the user reads its own decision. On a token chain the bridge has
+            // An agent acting for the user reads its own decision. On a token chain the bridge has
             // stamped the request by now; a session's context loads before the bridge runs, so it reads the user's.
             ZeroTrustSubject subject = ZeroTrustSubject.of(userId, delegationStamp(request));
             String decisionKey = ZeroTrustUserKey.of(subject != null ? subject.storageKey() : userId);
@@ -116,7 +116,7 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
             }
 
             double trustScore = 1.0 - threatScore;
-            // docs/agent A5-2: an agent's request the accountable person confirms runs with its own authorities
+            // An agent's request the accountable person confirms runs with its own authorities
             // again; keep them before the CHALLENGE narrows them.
             if (action == ZeroTrustAction.CHALLENGE && subject != null && subject.agentId() != null) {
                 ConfirmedAgentAuthentication.keep(request, context.getAuthentication());
@@ -124,7 +124,7 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
             adjustAuthoritiesByAction(context, action, userId, trustScore, threatScore);
 
             if (sessionId != null) {
-                // QF-57: the authentication the request came with, not the one the action may have replaced it with
+                // The authentication the request came with, not the one the action may have replaced it with
                 // (a Zero Trust token no longer carries the access token, so its expiry would be lost).
                 trackSession(userId, sessionId, authentication, request);
             }
@@ -146,7 +146,7 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
     }
 
     /**
-     * QF-57: keeps the identifier among the user's tracked sessions, which a forced logout invalidates, until it is
+     * Keeps the identifier among the user's tracked sessions, which a forced logout invalidates, until it is
      * certainly dead. A request writes only when the identifier is new since the last sweep or the deadline recorded
      * for it no longer covers what the request shows.
      */
@@ -205,7 +205,7 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
     }
 
     /**
-     * QF-57: the most identifiers without a deadline tracked for one user; 0 or less tracks them all
+     * The most identifiers without a deadline tracked for one user; 0 or less tracks them all
      * ({@code contexa.security.zerotrust.session-tracking.max-untimed-sessions-per-user}).
      */
     protected int maxUntimedSessionsPerUser() {
@@ -318,7 +318,7 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
             }
             case ESCALATE -> {
                 adjustedAuthorities.add(new SimpleGrantedAuthority(action.getGrantedAuthority()));
-                // O-2: a decision outcome, not a failure.
+                // A decision outcome, not a failure.
                 log.warn("[ZeroTrust][AI Native] Security REVIEW required (ESCALATE): {}", userId);
             }
             case PENDING_ANALYSIS -> {

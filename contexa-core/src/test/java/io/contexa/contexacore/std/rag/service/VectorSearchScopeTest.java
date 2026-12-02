@@ -30,7 +30,7 @@ class VectorSearchScopeTest {
     private final FilterExpressionBuilder filter = new FilterExpressionBuilder();
 
     @Test
-    @DisplayName("a filter that names one user is a personal scope wherever the condition sits in the AND chain (W2-15)")
+    @DisplayName("a filter that names one user is a personal scope wherever the condition sits in the AND chain")
     void aUserConditionInTheAndChainMakesAPersonalScope() {
         Filter.Expression expression = filter.and(
                 filter.and(filter.eq("documentType", "behavior"), filter.eq("userId", "alice")),
@@ -44,7 +44,7 @@ class VectorSearchScopeTest {
     }
 
     @Test
-    @DisplayName("an organisation filter is not personal and names the organisation (W2-15)")
+    @DisplayName("an organisation filter is not personal and names the organisation")
     void anOrganizationConditionNamesTheOrganization() {
         VectorSearchScope scope = VectorSearchScope.of(
                 filter.and(filter.eq("documentType", "behavior"), filter.eq("organizationId", "org-1")).build());
@@ -54,7 +54,7 @@ class VectorSearchScopeTest {
     }
 
     @Test
-    @DisplayName("a user condition under an OR names no single user (W2-15)")
+    @DisplayName("a user condition under an OR names no single user")
     void aUserConditionUnderAnOrIsNoScope() {
         VectorSearchScope scope = VectorSearchScope.of(
                 filter.or(filter.eq("userId", "alice"), filter.eq("userId", "bob")).build());
@@ -65,13 +65,13 @@ class VectorSearchScopeTest {
     }
 
     @Test
-    @DisplayName("a search without a filter is unscoped (W2-15)")
+    @DisplayName("a search without a filter is unscoped")
     void noFilterIsUnscoped() {
         assertThat(VectorSearchScope.of(null).unscoped()).isTrue();
     }
 
     @Test
-    @DisplayName("a written document reaches its user's, its organisation's and unscoped searches only (W2-15)")
+    @DisplayName("a written document reaches its user's, its organisation's and unscoped searches only")
     void aWrittenDocumentReachesTheSearchesItCanChange() {
         VectorSearchScope written = VectorSearchScope.ofDocument(
                 new Document("record", Map.of("userId", "alice", "organizationId", "org-1")));
@@ -85,7 +85,7 @@ class VectorSearchScopeTest {
     }
 
     @Test
-    @DisplayName("a document without a user or an organisation reaches every search (W2-15)")
+    @DisplayName("a document without a user or an organisation reaches every search")
     void aDocumentWithoutAScopeReachesEverySearch() {
         VectorSearchScope written = VectorSearchScope.ofDocument(new Document("record", Map.of("documentType", "policy")));
 

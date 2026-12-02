@@ -46,7 +46,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.RememberMeAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
+import org.springframework.security.authentication.ott.OneTimeTokenAuthentication;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -112,7 +112,7 @@ import static org.junit.jupiter.api.Named.named;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /**
- * PR-80: what a distributed deployment keeps of an MFA flow, written by one node and read by another. The flow of every
+ * What a distributed deployment keeps of an MFA flow, written by one node and read by another. The flow of every
  * kind of sign-in has to come back, whatever the application's objects in the sign-in are made of.
  */
 public class MfaKryoFactorContextRoundTripTest {
@@ -134,9 +134,9 @@ public class MfaKryoFactorContextRoundTripTest {
                         UsernamePasswordAuthenticationToken.authenticated(contexaUser(), null, ROLES), "PASSWORD")),
                 named("REST login", withLoginFacts(RestAuthenticationToken.authenticated(contexaUser(), ROLES), "PASSWORD")),
                 named("one-time token", withLoginFacts(
-                        OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES), "ONE_TIME_CODE")),
+                        new OneTimeTokenAuthentication(contexaUser(), ROLES), "ONE_TIME_CODE")),
                 named("one-time token of Spring's User", withLoginFacts(
-                        OneTimeTokenAuthenticationToken.authenticated(springUser(), ROLES), "ONE_TIME_CODE")),
+                        new OneTimeTokenAuthentication(springUser(), ROLES), "ONE_TIME_CODE")),
                 named("passkey", withLoginFacts(new WebAuthnAuthentication(passkeyUser(), ROLES), "PASSKEY")),
                 named("OAuth2 login with OIDC", oidcLogin()),
                 named("OAuth2 login", oauth2Login()),
@@ -147,15 +147,16 @@ public class MfaKryoFactorContextRoundTripTest {
                 named("Zero Trust adjusted JWT", zeroTrustAdjusted(loginToken())),
                 named("remember-me", new RememberMeAuthenticationToken("key", contexaUser(), ROLES)),
                 named("pre-authenticated", new PreAuthenticatedAuthenticationToken(contexaUser(), "n/a", ROLES)),
-                named("a name that is not ASCII", OneTimeTokenAuthenticationToken.authenticated("김앨리스@예제.한국", ROLES)),
-                named("the application's user", OneTimeTokenAuthenticationToken.authenticated(new AppUser(), ROLES)),
+                named("a name that is not ASCII", new OneTimeTokenAuthentication("김앨리스@예제.한국", ROLES)),
+                named("the application's user", new OneTimeTokenAuthentication(new AppUser(), ROLES)),
                 named("the application's user that refers to itself",
-                        OneTimeTokenAuthenticationToken.authenticated(new CyclicAppUser(), ROLES)),
+                        new OneTimeTokenAuthentication(new CyclicAppUser(), ROLES)),
                 named("the application's own authentication", new AppAuthentication()),
                 named("an authentication that is not authenticated", new UnauthenticatedAppToken()));
     }
 
     @ParameterizedTest
+    @DisplayName("The flow of every kind of sign-in comes back")
     @MethodSource("everyKindOfSignIn")
     void theFlowOfEveryKindOfSignInComesBack(Authentication signIn) throws Exception {
         FactorContext written = aChallengeInProgress(signIn);
@@ -167,6 +168,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Every step writes the flow again and nothing is lost")
     @MethodSource("everyKindOfSignIn")
     void everyStepWritesTheFlowAgainAndNothingIsLost(Authentication signIn) throws Exception {
         FactorContext written = aChallengeInProgress(signIn);
@@ -178,6 +180,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("The login of an MFA flow stays the methods it was made of")
     void theLoginOfAnMfaFlowStaysTheMethodsItWasMadeOf() throws Exception {
         Authentication primary = withLoginFacts(RestAuthenticationToken.authenticated(contexaUser(), ROLES), "PASSWORD");
         FactorContext login = new FactorContext("login-flow", primary, MfaState.NONE, "mfa");
@@ -185,7 +188,7 @@ public class MfaKryoFactorContextRoundTripTest {
 
         FactorContext restored = roundTrip(login);
 
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(USERNAME, ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(USERNAME, ROLES);
         LoginFactsRecorder.recordFinal(last, null, restored);
         assertThat(((LoginFactsDetails) last.getDetails()).getAuthenticationType()).isEqualTo("PASSWORD+ONE_TIME_CODE");
     }
@@ -193,7 +196,7 @@ public class MfaKryoFactorContextRoundTripTest {
     @Test
     @DisplayName("the application's user class may be gone where the flow is read (another node, a redeploy, a dev reloader)")
     void aUserClassTheReadingNodeCannotLoadLeavesTheFlowIntact() throws Exception {
-        Authentication signIn = OneTimeTokenAuthenticationToken.authenticated(
+        Authentication signIn = new OneTimeTokenAuthentication(
                 instanceOfALostClass(AppUser.class, "LostAppUser"), ROLES);
         FactorContext written = aChallengeInProgress(signIn);
 
@@ -204,6 +207,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An authentication class the reading node cannot load leaves the flow intact")
     void anAuthenticationClassTheReadingNodeCannotLoadLeavesTheFlowIntact() throws Exception {
         Authentication signIn = instanceOfALostClass(AppAuthentication.class, "LostAppAuthentication");
         FactorContext written = aChallengeInProgress(signIn);
@@ -215,6 +219,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("No credential and no object of the application is stored")
     @MethodSource("everyKindOfSignIn")
     void noCredentialAndNoObjectOfTheApplicationIsStored(Authentication signIn) throws Exception {
         String stored = new String(write(aChallengeInProgress(signIn)), StandardCharsets.ISO_8859_1);
@@ -226,6 +231,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An authority without a text does not make the flow unreadable")
     void anAuthorityWithoutATextDoesNotMakeTheFlowUnreadable() throws Exception {
         List<GrantedAuthority> authorities = new ArrayList<>(ROLES);
         authorities.add(() -> null);
@@ -237,6 +243,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("Flows written and read at the same time stay apart")
     void flowsWrittenAndReadAtTheSameTimeStayApart() throws Exception {
         ExecutorService requests = Executors.newFixedThreadPool(8);
         try {
@@ -244,7 +251,7 @@ public class MfaKryoFactorContextRoundTripTest {
             for (int request = 0; request < 400; request++) {
                 String username = "user-" + request;
                 finished.add(requests.submit(() -> {
-                    Authentication signIn = OneTimeTokenAuthenticationToken.authenticated(username, ROLES);
+                    Authentication signIn = new OneTimeTokenAuthentication(username, ROLES);
                     FactorContext written = aChallengeInProgress(signIn);
                     written.setAttribute("owner", Set.of(username));
                     FactorContext restored = roundTrip(written);
@@ -308,6 +315,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @ParameterizedTest
+    @DisplayName("An attribute holding a JDK collection comes back")
     @MethodSource("everyCollectionAnAttributeCanHold")
     void anAttributeHoldingAJdkCollectionComesBack(Object value) throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
@@ -320,6 +328,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An attribute of a class the reading node cannot load is left out and the flow stays")
     void anAttributeOfAClassTheReadingNodeCannotLoadIsLeftOutAndTheFlowStays() throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
         written.setAttribute("appRisk", instanceOfALostClass(AppRisk.class, "LostAppRisk"));
@@ -343,18 +352,35 @@ public class MfaKryoFactorContextRoundTripTest {
                 value("Duration", Duration.ofMinutes(5)),
                 value("BigDecimal", new BigDecimal("0.85")),
                 value("Locale", Locale.KOREA),
-                value("an enum", AuthType.MFA_OTT),
-                value("a record", new BridgePrincipal(USERNAME, "ext-7", "Alice", "HUMAN_USER", null, null, null, null,
-                        7L, "bridge-key", true, false)));
+                value("an enum", AuthType.MFA_OTT));
     }
 
     @ParameterizedTest
+    @DisplayName("An attribute holding a plain value comes back")
     @MethodSource("plainValues")
     void anAttributeHoldingAPlainValueComesBack(Serializable value) throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
         written.setAttribute("value", value);
 
         assertThat(roundTrip(written).getAttribute("value")).isEqualTo(value);
+    }
+
+    /**
+     * An attribute holds only the values of the allowlist. A record is a class of its own, outside it, so it is left
+     * out where the flow is written, and the flow stays. Until 0.3.0 it was stored by its class name and came back.
+     */
+    @Test
+    @DisplayName("An attribute holding a record is left out of the stored flow and the flow stays")
+    void anAttributeHoldingARecordIsLeftOutAndTheFlowStays() throws Exception {
+        FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
+        written.setAttribute("value", new BridgePrincipal(USERNAME, "ext-7", "Alice", "HUMAN_USER", null, null, null, null,
+                7L, "bridge-key", true, false));
+
+        FactorContext restored = roundTrip(written);
+
+        assertThat(restored.getAttribute("value")).isNull();
+        written.removeAttribute("value");
+        assertSameFlow(restored, written);
     }
 
     static Stream<Named<Serializable>> valuesThatAreNotOurs() {
@@ -371,6 +397,7 @@ public class MfaKryoFactorContextRoundTripTest {
 
     /** Whether such a value comes back is its own affair; it never takes the flow with it. */
     @ParameterizedTest
+    @DisplayName("An attribute that cannot be rebuilt never takes the flow with it")
     @MethodSource("valuesThatAreNotOurs")
     void anAttributeThatCannotBeRebuiltNeverTakesTheFlowWithIt(Serializable value) throws Exception {
         FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
@@ -384,6 +411,7 @@ public class MfaKryoFactorContextRoundTripTest {
     }
 
     @Test
+    @DisplayName("An attribute that cannot be written is left out and the flow stays")
     void anAttributeThatCannotBeWrittenIsLeftOutAndTheFlowStays() throws Exception {
         ArrayList<Object> holdsItself = new ArrayList<>();
         holdsItself.add(holdsItself);
@@ -486,7 +514,7 @@ public class MfaKryoFactorContextRoundTripTest {
 
     /** What the session's facts say of the login once this flow's challenge is passed. */
     private static Map<String, String> loginAfterTheChallenge(FactorContext challenge) {
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(USERNAME, ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(USERNAME, ROLES);
         LoginFactsRecorder.recordFinal(last, null, challenge);
         Map<String, String> facts = new HashMap<>(LoginFactClaims.of(last));
         facts.remove("challengeVerifiedAt");

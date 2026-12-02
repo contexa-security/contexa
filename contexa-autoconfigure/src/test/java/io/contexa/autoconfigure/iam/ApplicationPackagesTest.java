@@ -22,7 +22,7 @@ import org.springframework.context.support.GenericApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** PR-49: the scan of the console's resources knows the application from Spring Boot, not from a setting. */
+/** The scan of the console's resources knows the application from Spring Boot, not from a setting. */
 class ApplicationPackagesTest {
 
     @Test

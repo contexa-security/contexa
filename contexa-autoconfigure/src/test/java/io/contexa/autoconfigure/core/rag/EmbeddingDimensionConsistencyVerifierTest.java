@@ -174,8 +174,8 @@ class EmbeddingDimensionConsistencyVerifierTest {
                 existingTable(1024)).afterSingletonsInstantiated())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("existingTableDimension=1024")
-                .hasMessageContaining("spring.ai.openai.embedding.options.model=text-embedding-3-small")
-                .hasMessageContaining("spring.ai.openai.embedding.options.dimensions=1024");
+                .hasMessageContaining("spring.ai.openai.embedding.model=text-embedding-3-small")
+                .hasMessageContaining("spring.ai.openai.embedding.dimensions=1024");
     }
 
     @Test

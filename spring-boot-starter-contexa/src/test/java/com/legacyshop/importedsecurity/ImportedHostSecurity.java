@@ -10,7 +10,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class ImportedHostSecurity {
 
     @Bean
-    SecurityFilterChain importedChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain importedChain(HttpSecurity http) {
         return http.securityMatcher("/api/**").authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
     }
 }

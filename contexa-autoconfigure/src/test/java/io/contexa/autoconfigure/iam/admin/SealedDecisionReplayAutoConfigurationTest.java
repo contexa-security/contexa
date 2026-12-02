@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRepository;
 import io.contexa.contexacore.verification.inspection.PromptInspectionScheduler;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
@@ -24,6 +24,7 @@ import io.contexa.contexaiam.admin.promptquality.inspection.SealedDecisionReplay
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionConsole;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionService;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionTrials;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -32,6 +33,7 @@ import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -49,7 +51,7 @@ class SealedDecisionReplayAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PromptInspectionAutoConfiguration.class,
                     SealedDecisionReplayAutoConfiguration.class, PromptVersionConsoleAutoConfiguration.class))
-            .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new)
+            .withBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper)
             .withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
             .withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> mock(JdbcTemplate.class))
             .withBean("contexaTransactionManager", PlatformTransactionManager.class,
@@ -58,20 +60,22 @@ class SealedDecisionReplayAutoConfigurationTest {
             .withBean(PromptVersionService.class, () -> mock(PromptVersionService.class));
 
     @Test
+    @DisplayName("The replay, its API and the trials are wired beside the inspection")
     void theReplayItsApiAndTheTrialsAreWiredBesideTheInspection() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(PromptInspector.class);
             assertThat(context).hasSingleBean(SealedDecisionReplays.class);
             assertThat(context).hasSingleBean(SealedDecisionReplayApiController.class);
-            // docs/agent OC-5: the operator's replay API, which says it is unavailable without the pipeline.
+            // The operator's replay API, which says it is unavailable without the pipeline.
             assertThat(context.getBean(SealedDecisionReplayApiController.class).bundles()).isNotEmpty();
             assertThat(context).hasSingleBean(PromptVersionTrials.class);
         });
     }
 
-    /** K154: the inspection's switch turns off the inspection alone. */
+    /** The inspection's switch turns off the inspection alone. */
     @Test
+    @DisplayName("With the inspection switched off the replay and the trials stay")
     void withTheInspectionSwitchedOffTheReplayAndTheTrialsStay() {
         runner.withPropertyValues("contexa.prompt-inspection.enabled=false")
                 .run(context -> {
@@ -87,6 +91,7 @@ class SealedDecisionReplayAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("With the enterprise edition enabled there is no replay and so no trials")
     void withEnterpriseEnabledThereIsNoReplayAndSoNoTrials() {
         runner.withPropertyValues("contexa.enterprise.enabled=true")
                 .run(context -> {
@@ -98,10 +103,11 @@ class SealedDecisionReplayAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the sealed package store there is no replay")
     void withoutTheSealedPackageStoreThereIsNoReplay() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SealedDecisionReplayAutoConfiguration.class))
-                .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new)
+                .withBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).doesNotHaveBean(SealedDecisionReplays.class);
@@ -111,6 +117,7 @@ class SealedDecisionReplayAutoConfigurationTest {
 
     /** The replay comes after the store it reads and before the version screens whose trials ask for it. */
     @Test
+    @DisplayName("The replay is registered after the store and before the version screens")
     void theReplayIsRegisteredAfterTheStoreAndBeforeTheVersionScreens() throws IOException {
         assertThat(new ClassPathResource("META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports")
                 .getContentAsString(StandardCharsets.UTF_8).lines().map(String::trim))

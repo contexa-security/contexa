@@ -28,20 +28,20 @@ import org.springframework.util.StringUtils;
 import java.util.Map;
 
 /**
- * Whose decision a request reads and writes (docs/agent A5-1): the tenant, the user, the kind of subject, the agent and
+ * Whose decision a request reads and writes: the tenant, the user, the kind of subject, the agent and
  * the delegation. A person, a service client and an agent acting on its own each act under an identity of their own,
  * so their decisions stay under the user ID as before. An agent acting for a person shares that person's user ID, so
  * its decisions are kept under a key of its own ({@code <user>::agent::<agent id>}, the shape of the agent's learning
- * key, A3-1): an agent's CHALLENGE or BLOCK never stops the person's own work, and the person's never answers the
+ * key): an agent's CHALLENGE or BLOCK never stops the person's own work, and the person's never answers the
  * agent's request. The delegation and the tenant are carried but not keyed: a token may name no delegation before its
  * record is looked up, and a person's key names no tenant either. A session of the console on the flow of Contexa's
  * administrators (every combination but FULL with CONTEXA_OWNED) is keyed apart as well ({@code console::<user>}): its
- * administrator and the application's user of that name are two people (Q-17). A
+ * administrator and the application's user of that name are two people. A
  * name spelled as one of these keys is kept off it by {@link ZeroTrustUserKey#person}.
  *
  * @param tenantId     the request's tenant, or null
  * @param userId       the request's user: the person a delegated agent acts for, or the subject's own identity
- * @param kind         the subject kind (A1-3)
+ * @param kind         the subject kind
  * @param agentId      the agent of an agent's request, or null
  * @param delegationId the delegation an agent's request names, or null
  */
@@ -50,7 +50,7 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
 
     private static final String EVENT_SUBJECT_KIND = "executionSubjectKind";
 
-    /** What starts the key of a console session's decisions (Q-17). */
+    /** What starts the key of a console session's decisions. */
     public static final String CONSOLE_KEY = "console::";
 
     public ZeroTrustSubject {
@@ -99,7 +99,7 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
                 delegationId != null ? delegationId.toString() : null);
     }
 
-    /** The subject of an event, as the publisher recorded it (A1-3); null without a user. */
+    /** The subject of an event, as the publisher recorded it; null without a user. */
     @Nullable
     public static ZeroTrustSubject of(@Nullable SecurityEvent event) {
         LearningSubject learning = LearningSubject.of(event);
@@ -133,7 +133,7 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
     /**
      * The action in effect for the subject, read under its own key with the context binding. An agent acting for a
      * person also reads the person's BLOCK: a blocked person's delegation stops with the account (as the delegator's
-     * authority does, A1-8); the person's other decisions never answer the agent's request. Only the user-keyed
+     * authority does); the person's other decisions never answer the agent's request. Only the user-keyed
      * methods of the repository are called, so a person's read is the call it was before.
      */
     public ZeroTrustAction currentAction(ZeroTrustActionRepository repository, @Nullable String contextBindingHash) {
@@ -158,7 +158,7 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
         return kind == SubjectKind.DELEGATED_AGENT && agentId != null;
     }
 
-    /** Whether a session of the console acts (Q-17). */
+    /** Whether a session of the console acts. */
     public boolean console() {
         return kind == SubjectKind.CONSOLE_ADMIN;
     }

@@ -1,10 +1,11 @@
 package io.contexa.contexacommon.bridge;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins.Origin;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins.Source;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,7 +14,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * CQ-1 (argument origin): what a host tells of where the values of a protected call came from, and the plain form the
+ * Argument origin: what a host tells of where the values of a protected call came from, and the plain form the
  * event carries it in. The form reads back the same from JSON, which is how the sealed context keeps it.
  */
 class ArgumentOriginsTest {
@@ -38,7 +39,7 @@ class ArgumentOriginsTest {
         // A field the host did not give is left out, not carried as an empty text.
         assertThat(payload.get(1)).containsExactly(Map.entry("argument", "amount"), Map.entry("value", "5"),
                 Map.entry("source", "USER_REQUEST"));
-        ObjectMapper json = new ObjectMapper();
+        ObjectMapper json = ContexaJsonMappers.mapper();
         Object fromJson = json.readValue(json.writeValueAsString(payload), Object.class);
         assertThat(ArgumentOrigins.fromPayload(fromJson)).isEqualTo(sample());
         assertThat(ArgumentOrigins.fromPayload(payload)).isEqualTo(sample());
@@ -84,7 +85,7 @@ class ArgumentOriginsTest {
                 .isEqualTo(ArgumentOrigins.of(new Origin(null, "x", null, null, null)));
     }
 
-    /** BR-C6 (QF-13): what a record keeps is the classification of the arguments, never a value, a sentence or a tool. */
+    /** What a record keeps is the classification of the arguments, never a value, a sentence or a tool. */
     @Test
     void aRecordKeepsTheClassificationOfTheArgumentsOnly() {
         ArgumentOrigins origins = ArgumentOrigins.of(
@@ -118,7 +119,7 @@ class ArgumentOriginsTest {
         assertThat(ArgumentOrigins.of(many).classification()).hasSize(20).containsKey("arg00").doesNotContainKey("arg20");
     }
 
-    /** BR-C6: a stored classification reads back as a classification, and a name or source that is none is dropped. */
+    /** A stored classification reads back as a classification, and a name or source that is none is dropped. */
     @Test
     void aStoredClassificationReadsBackAsAClassificationAndNothingMore() {
         Map<Object, Object> stored = new LinkedHashMap<>();

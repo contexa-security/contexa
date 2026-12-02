@@ -1,7 +1,8 @@
 package io.contexa.contexacore.verification.evidence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
 
 import java.util.LinkedHashMap;
@@ -10,11 +11,11 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The OSS capture sample (R4-S6, decision D-B): a stable share of the requests is sealed, and every decision of a window
+ * The OSS capture sample: a stable share of the requests is sealed, and every decision of a window
  * after a change. A window opens when the node starts, since the inspector and dictionary versions are build constants
  * that change only with a new start, and again whenever the version decisions run changes while the node runs: the
- * label moved, a rollback, the setting (K43). The version is the name and content hash fixed on the decision (plan 3.8
- * (9)), not the bundle every version shares; a package that records only its bundle (an earlier build's) is keyed by
+ * label moved, a rollback, the setting. The version is the name and content hash fixed on the decision,
+ * not the bundle every version shares; a package that records only its bundle (an earlier build's) is keyed by
  * the bundle. A version a canary's share or a shadow runs beside it has a window of its own, opened the first time the
  * node seals one of its decisions, so the turns of the share do not open the window of the version in use again.
  */
@@ -115,7 +116,7 @@ public class VersionChangeCaptureSampling implements SealedEvidenceCaptureSampli
     }
 
     private static String text(JsonNode node) {
-        String value = node.isValueNode() ? node.asText(null) : null;
+        String value = node.isValueNode() ? JsonNodeValues.asText(node, null) : null;
         return value != null && !value.isBlank() ? value.trim() : null;
     }
 }

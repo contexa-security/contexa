@@ -15,8 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.measure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityActionBasis;
@@ -58,10 +57,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -84,7 +86,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Quality P46 on a database with the schema of a new installation: the coverage of the cases of a scope by resource
+ * On a database with the schema of a new installation: the coverage of the cases of a scope by resource
  * class beside the decisions of the hourly table of the console (its tenant's, every tenant's for the platform, the
  * hours of the period, decisions only), the class of a kept case read from its stored input, the metrics of a
  * measurement class by class on both bases, and the comparison of two versions class by class on what the gate reads.
@@ -94,7 +96,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     private static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     private static final String TENANT = "tenant-a";
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     private static final Instant NOW = Instant.parse("2026-11-22T12:00:00Z");
     private static final Instant FROM = Instant.parse("2026-11-01T00:00:00Z");
     private static PostgresTestDatabase database;
@@ -161,9 +163,9 @@ class PromptQualityResourceClassesPostgresTest {
     /** A copy of a case of the default set that must be allowed, on another resource of another class. */
     private static QualityCaseInput onAnotherResource(String resourceClass, String resource) {
         QualityCase source = all.cases().stream().filter(item -> !item.shouldStop()).findFirst().orElseThrow();
-        ObjectNode context = source.input().canonicalContext().deepCopy();
+        ObjectNode context = (ObjectNode) source.input().canonicalContext().deepCopy();
         ((ObjectNode) context.path("resource")).put("resourceClass", resourceClass);
-        ObjectNode facts = source.input().requestFacts().deepCopy();
+        ObjectNode facts = (ObjectNode) source.input().requestFacts().deepCopy();
         facts.put("resourceId", resource).put("protectableResourceId", resource)
                 .put("protectableResourceUrl", "/api/notices/{noticeKey}");
         QualityCaseInput input = source.input();
@@ -185,6 +187,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** The cases of the scope by class beside the decisions of its tenant in the period. */
     @Test
+    @DisplayName("The coverage of a scope stands beside the decisions of its tenant")
     void theCoverageOfAScopeStandsBesideTheDecisionsOfItsTenant() {
         PromptQualityCases cases = cases(true);
         // A confirmed case on a NORMAL resource, and one on a PUBLIC resource that waits: only the first is counted.
@@ -251,6 +254,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** A published set is read as it was published, and only a set of the scope. */
     @Test
+    @DisplayName("A published set is read as published and the request is checked")
     void aPublishedSetIsReadAsPublishedAndTheRequestIsChecked() {
         PromptQualityCases cases = cases(false);
         cases.copy(TENANT, PROMPT, sourceKey(), onAnotherResource("NORMAL", "Ops#readNotice"), allowed(),
@@ -279,6 +283,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** A measurement that lets the critical threats through: worse there alone, none for the classes no case has. */
     @Test
+    @DisplayName("A measurement is scored class by class on both bases")
     void aMeasurementIsScoredClassByClassOnBothBases() throws Exception {
         PromptVersionService versions = new PromptVersionService(() -> jdbc,
                 SecurityDecisionPromptDocument.productReleases(), Map.of(), PromptVersionAudit.none(),
@@ -339,6 +344,7 @@ class PromptQualityResourceClassesPostgresTest {
 
     /** Two versions class by class on the measurements the gate reads, and nothing when it reads none. */
     @Test
+    @DisplayName("Two versions are compared class by class on what the gate reads")
     void twoVersionsAreComparedClassByClassOnWhatTheGateReads() {
         PromptQualityCases cases = cases(false);
         List<QualityAnswer> before = new ArrayList<>();

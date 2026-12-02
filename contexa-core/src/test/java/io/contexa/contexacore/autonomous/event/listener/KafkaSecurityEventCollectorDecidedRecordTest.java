@@ -15,8 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.event.listener;
 
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.event.SecurityEventListener;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
@@ -26,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.Acknowledgment;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -187,7 +187,7 @@ class KafkaSecurityEventCollectorDecidedRecordTest {
     void aRecordThatCannotBeReadHoldsNothingBack() throws Exception {
         collector.registerListener(analysis);
         when(reader.readValue(eq("{broken}"), eq(ZeroTrustSpringEvent.class)))
-                .thenThrow(new JsonParseException(null, "not an event"));
+                .thenThrow(new StreamReadException(null, "not an event"));
         doReturn(CompletableFuture.completedFuture(null)).when(template).send(anyString(), any());
         Acknowledgment next = mock(Acknowledgment.class);
 

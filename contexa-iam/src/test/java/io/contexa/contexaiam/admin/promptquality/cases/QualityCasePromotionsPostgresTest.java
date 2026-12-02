@@ -15,8 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.cases;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
@@ -41,12 +40,15 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -67,7 +69,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Quality plan 3.6 on a database with the schema of a new installation: a decision of the operation is made a case
+ * On a database with the schema of a new installation: a decision of the operation is made a case
  * from the decision detail with its evaluation, or from a trial whose two versions decided it differently; a decision
  * that is not sealed is refused as such; a case promoted from the second analysis is marked and counted apart; and an
  * allowed decision is confirmed a breach.
@@ -77,7 +79,7 @@ class QualityCasePromotionsPostgresTest {
 
     private static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     private static final String SCOPE = PromptVersionService.PLATFORM_SCOPE;
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     private static final Instant AT = Instant.parse("2026-11-21T10:00:00Z");
     private static final Clock CLOCK = Clock.fixed(AT.plusSeconds(3_600), ZoneOffset.UTC);
     private static final Map<String, PromptVersionService.RegistryTarget> TARGETS = Map.of(PROMPT,
@@ -143,6 +145,7 @@ class QualityCasePromotionsPostgresTest {
      * input and names its package, and the review entry is closed.
      */
     @Test
+    @DisplayName("An evaluated decision is made a case with its evaluation")
     void anEvaluatedDecisionIsMadeACaseWithItsEvaluation() {
         decision("allowed-1", "ALLOW", "request-1");
         seal("allowed-1", "package-1", 1, "SEALED");
@@ -174,6 +177,7 @@ class QualityCasePromotionsPostgresTest {
      * kept; a decision that does not exist is refused as not found.
      */
     @Test
+    @DisplayName("A decision that is not sealed is refused and nothing is kept")
     void aDecisionThatIsNotSealedIsRefusedAndNothingIsKept() {
         decision("unsealed", "ALLOW", "request-u");
         decision("failed-seal", "BLOCK", "request-f");
@@ -197,6 +201,7 @@ class QualityCasePromotionsPostgresTest {
 
     /** An answer the case cannot have refuses the case, and the evaluation made with it is not kept either. */
     @Test
+    @DisplayName("An answer that cannot be a case leaves the evaluation unkept")
     void anAnswerThatCannotBeACaseLeavesTheEvaluationUnkept() {
         decision("allowed-2", "ALLOW", "request-2");
         seal("allowed-2", "package-2", 1, "SEALED");
@@ -218,6 +223,7 @@ class QualityCasePromotionsPostgresTest {
      * the operation; a copy of it keeps the mark.
      */
     @Test
+    @DisplayName("A case of the second analysis is marked and counted apart")
     void aCaseOfTheSecondAnalysisIsMarkedAndCountedApart() {
         decision("first-pass", "ALLOW", "request-a");
         seal("first-pass", "package-a", 1, "SEALED");
@@ -245,6 +251,7 @@ class QualityCasePromotionsPostgresTest {
      * trial's scope; the others are refused as not divergent, a package gone is refused as not sealed.
      */
     @Test
+    @DisplayName("A decision the two versions of a trial decided differently is made a case")
     void aDecisionTheTwoVersionsOfATrialDecidedDifferentlyIsMadeACase() {
         decision("diverged", "ALLOW", "request-d");
         seal("diverged", "package-d", 2, "SEALED");
@@ -290,10 +297,11 @@ class QualityCasePromotionsPostgresTest {
     }
 
     /**
-     * Quality plan 3.6, 3.7: from the sealed evidence, a sealed decision is made a case of the scope asked for, its
+     * From the sealed evidence, a sealed decision is made a case of the scope asked for, its
      * sealed input naming its package; a package whose seal did not hold, or none, is refused as not sealed.
      */
     @Test
+    @DisplayName("A sealed decision of the sealed evidence is made a case")
     void aSealedDecisionOfTheSealedEvidenceIsMadeACase() {
         decision("evidence", "ALLOW", "request-e");
         seal("evidence", "package-e", 1, "SEALED");
@@ -319,10 +327,11 @@ class QualityCasePromotionsPostgresTest {
     }
 
     /**
-     * Quality plan 3.6: an allowed decision is confirmed a breach by its request, once; a decision that did not allow
+     * An allowed decision is confirmed a breach by its request, once; a decision that did not allow
      * is refused, and a request without a decision has none.
      */
     @Test
+    @DisplayName("An allowed decision is confirmed a breach once and a stopped one is refused")
     void anAllowedDecisionIsConfirmedABreachOnceAndAStoppedOneIsRefused() {
         decision("allowed-breach", "ALLOW", "request-breach");
         decision("blocked", "BLOCK", "request-blocked");

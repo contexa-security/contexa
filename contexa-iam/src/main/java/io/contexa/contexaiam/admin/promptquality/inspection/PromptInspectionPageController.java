@@ -14,7 +14,7 @@ import org.springframework.web.util.UriUtils;
 import java.nio.charset.StandardCharsets;
 
 /**
- * The addresses of the sealed prompt screens, which became the sealed evidence (quality plan 3.7, 3.8): the list and
+ * The addresses of the sealed prompt screens, which became the sealed evidence: the list and
  * a prompt's detail open their place in it, so a bookmark and the links that name them (the decision detail, the
  * trials) keep working. The root address, which was the overview of a period, opens the list. The list's filter comes
  * along: the days of the period, the verdict and the check (the sealed evidence filters by both again), the block, the

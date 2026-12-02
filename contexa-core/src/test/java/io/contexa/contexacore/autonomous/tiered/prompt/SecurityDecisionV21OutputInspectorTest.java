@@ -15,15 +15,16 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionRawOutputContractInspector.Inspection;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV21OutputInspector;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,7 +32,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The response check of the v21 answer form (V-5), which v1.0 keeps, on the product version's prompts of the golden
+ * The response check of the v21 answer form, which v1.0 keeps, on the product version's prompts of the golden
  * inputs: it asks again only for an answer without a usable form or one that says what the lines do not state, and never
  * for its action.
  */
@@ -59,6 +60,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @ParameterizedTest
+    @DisplayName("An answer that cites what the lines state is kept whatever its action")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "ESCALATE", "BLOCK"})
     void anAnswerThatCitesWhatTheLinesStateIsKeptWhateverItsAction(String action) {
         Inspection inspection = inspect("A3", answer(action, HYPOTHESES, "{\"code\":\"DEVIATION_TIME\",\"fact\":\"F1\"},"
@@ -69,6 +71,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @Test
+    @DisplayName("A citation of an ID the prompt does not give is asked again")
     void aCitationOfAnIdThePromptDoesNotGiveIsAskedAgain() {
         Inspection inspection = inspect("A3", answer("BLOCK", HYPOTHESES, "{\"code\":\"DEVIATION_TIME\",\"fact\":\"F99\"}"));
 
@@ -77,6 +80,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @Test
+    @DisplayName("A difference the comparison does not state is asked again")
     void aDifferenceTheComparisonDoesNotStateIsAskedAgain() {
         // A3's network is the usual one (SameAsBaseline); the differences line does not name it.
         Inspection inspection = inspect("A3", answer("CHALLENGE", HYPOTHESES,
@@ -87,6 +91,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @Test
+    @DisplayName("A decision time is read as the approval line states it")
     void aDecisionTimeIsReadAsTheApprovalLineStatesIt() {
         // A3T: the approval's decision time is not recorded; S12: it was decided 20 minutes after the request. v1.0
         // draws the records looked up before the approval line, so the line is cited by the ID the prompt gives it.
@@ -106,6 +111,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @Test
+    @DisplayName("An answer without explanations or with an explanation citing no fact is asked again")
     void anAnswerWithoutExplanationsOrWithAnExplanationCitingNoFactIsAskedAgain() {
         Inspection none = inspect("A3", "{\"action\":\"BLOCK\",\"reasonCodes\":[{\"code\":\"DEVIATION_TIME\","
                 + "\"fact\":\"F1\"}],\"reason\":\"r\",\"riskScore\":null,\"confidence\":null,\"mitre\":null}");
@@ -118,11 +124,12 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     /**
-     * RL-4: a code that cites a line that exists but that it may not cite, or whose measured fact does not state what the
+     * A code that cites a line that exists but that it may not cite, or whose measured fact does not state what the
      * code says, is the only fault of an answer the step keeps; a code or a line the answer made up, a missing code or
      * explanation, or a sound answer, is not.
      */
     @Test
+    @DisplayName("Only codes that cite an existing line they may not cite are faults to keep the answer with")
     void onlyCodesThatCiteAnExistingLineTheyMayNotCiteAreFaultsToKeepTheAnswerWith() {
         SecurityDecisionV21OutputInspector.V21Inspection unsupported = inspectFull("A3", answer("CHALLENGE", HYPOTHESES,
                 "{\"code\":\"DEVIATION_NETWORK\",\"fact\":\"F1\"}"));
@@ -150,12 +157,13 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     /**
-     * Quality plan 3.3, 3.6: what the check found of each reason code is kept with the inspection, so the citation
+     * What the check found of each reason code is kept with the inspection, so the citation
      * accuracy can be counted: the cited facts, those of them the prompt drew, those of these the check named, and
      * whether it named any. Without the canonical context the check is left out, which is told apart from an answer
      * without a wrong citation; an answer without a usable form has no reason codes to check.
      */
     @Test
+    @DisplayName("What the check found of each reason code is kept with the inspection")
     void whatTheCheckFoundOfEachReasonCodeIsKeptWithTheInspection() {
         // One code the lines state, one its line does not support, one on an ID the prompt does not give, and one
         // that is no code of the output contract on a line that exists.
@@ -210,6 +218,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @Test
+    @DisplayName("An answer without a usable form is a technical failure")
     void anAnswerWithoutAUsableFormIsATechnicalFailure() {
         Inspection inspection = inspect("A3", "the request looks risky");
 
@@ -218,6 +227,7 @@ class SecurityDecisionV21OutputInspectorTest {
     }
 
     @Test
+    @DisplayName("The explanations of the answer are kept for the record")
     void theExplanationsOfTheAnswerAreKeptForTheRecord() {
         SecurityDecisionGoldenRender.RenderedCase item = RENDERED.get("A3");
         SecurityDecisionV21OutputInspector.V21Inspection inspection = INSPECTOR.inspect(

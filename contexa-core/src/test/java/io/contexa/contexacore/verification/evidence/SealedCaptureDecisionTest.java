@@ -32,7 +32,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.6: what the capture knows of a decision when it chooses whether to seal it, read from the event and the
+ * What the capture knows of a decision when it chooses whether to seal it, read from the event and the
  * processing result as the decision record reads its columns.
  */
 class SealedCaptureDecisionTest {
@@ -63,7 +63,7 @@ class SealedCaptureDecisionTest {
         assertThat(decision.mostLikelyHypothesis()).isEqualTo(columns.mostLikelyHypothesis());
         assertThat(decision.unknownFactCount()).isEqualTo(columns.unknownFactCount());
         assertThat(decision.baselineStatus()).isEqualTo(columns.baselineStatus());
-        // Quality plan 3.6: the signs are the ones the review sample reads from the same columns of the decision row.
+        // The signs are the ones the review sample reads from the same columns of the decision row.
         assertThat(decision.secondAnalysis()).isEqualTo(DecisionRiskSignals.secondAnalysis(columns.analysisDepth()));
         assertThat(decision.askedAgain())
                 .isEqualTo(DecisionRiskSignals.askedAgain(columns.modelCallCount(), columns.decisionStage()));

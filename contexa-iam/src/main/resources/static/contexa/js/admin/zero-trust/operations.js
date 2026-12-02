@@ -1,5 +1,5 @@
 /*
- * Zero Trust console, operations (console design 6.6): "can we carry it?". Drawn as the admin dashboard draws: four
+ * Zero Trust console, operations: "can we carry it?". Drawn as the admin dashboard draws: four
  * key cards (the protected calls a minute, the time of a whole decision, the failures, the tokens of a decision), then
  * the parts a decision passes through and their state, the throughput by hour, why protected calls got no decision,
  * the latency of each stage, the failures by kind, the cost and the storage. A caption is a tooltip.
@@ -153,7 +153,7 @@
         const inLine = {key: 'inLine', label: t(P + 'throughput.inLine'), value: throughput.inLine, unit: 'COUNT',
             description: t(P + 'throughput.inLineDefinition'),
             noDataReason: throughput.inLine == null ? 'NOT_RECORDED' : null};
-        // Design 6.6: the headroom of the analysis line and its bound, beside what is in it now.
+        // The headroom of the analysis line and its bound, beside what is in it now.
         const bounded = throughput.lineBound != null && throughput.inLine != null;
         const headroom = {key: 'headroom', label: t(P + 'throughput.headroom'),
             value: bounded ? Math.max(0, throughput.lineBound - throughput.inLine) : null, unit: 'COUNT',
@@ -184,7 +184,7 @@
             hasData ? ZT.legend([{label: t(P + 'throughput.decisions'), color: ZT.COLORS.ACCENT}]) : null, box);
     }
 
-    /** What started the decisions (a protected method, an AuthZEN evaluation), as shares (console plan 5-2 ②). */
+    /** What started the decisions (a protected method, an AuthZEN evaluation), as shares. */
     function triggerLine(operations) {
         const triggers = (operations.triggers || []).filter(share => share.count > 0);
         if (!triggers.length) {
@@ -200,7 +200,7 @@
     function noDecisionCard(operations) {
         const shares = (operations.noDecisionReasons || []).filter(share => share.count > 0);
         const total = shares.reduce((sum, share) => sum + share.count, 0);
-        // K110: a phone reads the short title with the count shortened in place (1.3), the whole count in its tooltip
+        // A phone reads the short title with the count shortened in place, the whole count in its tooltip
         const title = [t(P + 'noDecision.title', ZT.count(total)), t(P + 'noDecision.title.short', ZT.shortCount(total))];
         if (total === 0) {
             const tenant = operations.header && operations.header.tenant;
@@ -396,7 +396,7 @@
         let body;
         if (usage.length) {
             // [key, number, wide]: the bundle and its model take the room the others leave; a phone keeps them, the
-            // decisions and the share set without the model (1.4 check 8).
+            // decisions and the share set without the model.
             const columns = [['bundleModel', false, false], ['span', false, true], ['decisions', true, false],
                 ['stopped', true, true], ['modelLess', true, false]];
             const rows = usage.map(row => {
@@ -408,7 +408,7 @@
                     el('td', {class: 'zt-num zt-wide', text: ZT.percent(row.stoppedRatio)}),
                     el('td', {class: 'zt-num', text: ZT.percent(row.modelLessRatio)}));
             });
-            // K121: the other columns are numbers and dates of a known width, so the version's head keeps its words whole
+            // The other columns are numbers and dates of a known width, so the version's head keeps its words whole
             body = el('div', {class: 'modern-table zt-table-wrap'}, el('table', {class: 'zt-table zt-whole-heads'},
                 el('thead', {}, el('tr', {}, columns.map(([key, number, wide]) => el('th', {scope: 'col',
                     class: [number ? 'zt-num' : '', wide ? 'zt-wide' : ''].join(' ').trim() || null,
@@ -421,7 +421,7 @@
             providersBlock(operations));
     }
 
-    /** The decisions by the provider that answered them, its models in the title (console plan 5-2 ①). */
+    /** The decisions by the provider that answered them, its models in the title. */
     function providersBlock(operations) {
         const providers = operations.providers || [];
         const whole = providers.reduce((sum, item) => sum + item.count, 0);
@@ -443,7 +443,7 @@
             ZT.valueRows([{label: t(P + 'storage.decisions'),
                 value: t(P + 'storage.days', ZT.count(storage.decisionRetentionDays))},
             {label: t(P + 'storage.aggregates'), value: t(P + 'storage.days', ZT.count(storage.aggregateRetentionDays))},
-            // Design 6.6: about how many decision rows are kept and when the retention removes the old ones next
+            // About how many decision rows are kept and when the retention removes the old ones next
             {label: t(P + 'storage.rows'), value: storage.decisionRows == null ? '—' : t(P + 'storage.rowsValue',
                 ZT.count(storage.decisionRows)), title: t(P + 'storage.rowsDefinition')},
             {label: t(P + 'storage.nextCleanup'), value: storage.nextCleanup ? ZT.time(storage.nextCleanup) : '—'}]),

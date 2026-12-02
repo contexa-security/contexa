@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What a Layer2 second pass is given (W3-9): the first pass's verdict and the prompt it sent, and the facts only
+ * What a Layer2 second pass is given: the first pass's verdict and the prompt it sent, and the facts only
  * the second pass gathered. A first pass without a model verdict (a technical fallback) gives nothing to build on.
  */
 final class Layer2SecondPass {
@@ -46,7 +46,7 @@ final class Layer2SecondPass {
     }
 
     /**
-     * The first pass as the cold path hands it over: the Layer1 assessment and what the first prompt left. N-RSN-1: and
+     * The first pass as the cold path hands it over: the Layer1 assessment and what the first prompt left, and
      * the first pass's model values (risk score, confidence, field provenance, reason codes), which a second pass that
      * keeps the first verdict without a model call keeps with it.
      */
@@ -68,7 +68,7 @@ final class Layer2SecondPass {
                 modelVerdict = verdict != null
                         && Boolean.TRUE.equals(assessment.get("llmDecisionPresent"))
                         && !Boolean.TRUE.equals(assessment.get("technicalFallbackApplied"));
-                // N-RSN-1: the assessment keeps the model's risk score and confidence as its audit values.
+                // The assessment keeps the model's risk score and confidence as its audit values.
                 riskScore = score(assessment.get("riskScore"));
                 confidence = score(assessment.get("llmAuditConfidence"));
                 fieldProvenance = provenance(assessment.get("fieldProvenance"));
@@ -81,7 +81,7 @@ final class Layer2SecondPass {
                     explanations(metadata.get(PromptRuntimeTelemetrySupport.FIRST_PASS_HYPOTHESES)));
         }
 
-        /** A model verdict on a dictionary prompt the second pass can add to (plan 6-2: both passes run one version). */
+        /** A model verdict on a dictionary prompt the second pass can add to (both passes run one version). */
         boolean givesASecondPass() {
             return modelVerdict && V1_LAYOUT.equals(layout) && userPrompt != null;
         }
@@ -100,7 +100,7 @@ final class Layer2SecondPass {
         return value != null && StringUtils.hasText(String.valueOf(value)) ? String.valueOf(value).trim() : null;
     }
 
-    /** V-3: the explanations the first pass's v21 model weighed, each as its fields; empty without any. */
+    /** The explanations the first pass's v21 model weighed, each as its fields; empty without any. */
     private static List<Map<String, Object>> explanations(Object value) {
         if (!(value instanceof List<?> given)) {
             return List.of();
@@ -116,12 +116,12 @@ final class Layer2SecondPass {
         return List.copyOf(hypotheses);
     }
 
-    /** N-RSN-1: a score of the first pass's assessment; null when it holds none. */
+    /** A score of the first pass's assessment; null when it holds none. */
     private static Double score(Object value) {
         return value instanceof Number number ? number.doubleValue() : null;
     }
 
-    /** N-RSN-1: the provenance of the first pass's fields, as its assessment recorded it; empty without any. */
+    /** The provenance of the first pass's fields, as its assessment recorded it; empty without any. */
     private static Map<String, String> provenance(Object value) {
         if (!(value instanceof Map<?, ?> recorded)) {
             return Map.of();
@@ -135,7 +135,7 @@ final class Layer2SecondPass {
         return Map.copyOf(provenance);
     }
 
-    /** N-RSN-1: the reason codes the first pass's model gave, as the cold path handed them over; empty without any. */
+    /** The reason codes the first pass's model gave, as the cold path handed them over; empty without any. */
     private static List<SecurityDecisionOutputContract.Citation> citations(Object value) {
         if (!(value instanceof List<?> handedOver)) {
             return List.of();

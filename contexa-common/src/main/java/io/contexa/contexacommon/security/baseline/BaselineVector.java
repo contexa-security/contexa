@@ -59,12 +59,12 @@ public class BaselineVector implements Serializable {
     /** The classification vocabulary the stored values are in; null for a baseline stored before it was stamped. */
     private String vocabularyVersion;
 
-    /** The company dates of the most recent learnings, newest last; null for a baseline stored before (W5-10 D4). */
+    /** The company dates of the most recent learnings, newest last; null for a baseline stored before this field was added. */
     private String[] learnedDates;
 
     /**
      * Whether each of the most recent learnings brought a value the baseline had not seen, oldest first, {@code 1} or
-     * {@code 0}; null for a baseline stored before (W5-10 D4).
+     * {@code 0}; null for a baseline stored before this field was added.
      */
     private String recentNovelty;
 
@@ -76,18 +76,18 @@ public class BaselineVector implements Serializable {
     private Map<String, Long> elementFrequencies = new HashMap<>();
 
     /**
-     * docs/agent A3-4: when each learned value was last seen, by its frequency key, in epoch milliseconds of the event
+     * When each learned value was last seen, by its frequency key, in epoch milliseconds of the event
      * clock; a value of a baseline stored before has none and reads as seen at {@link #lastUpdated}.
      */
     @Builder.Default
     private Map<String, Long> elementLastSeen = new HashMap<>();
 
-    /** docs/agent A3-4: the values (frequency keys) learned through a verification, which never expire. */
+    /** The values (frequency keys) learned through a verification, which never expire. */
     @Builder.Default
     private Set<String> verifiedElements = new HashSet<>();
 
     /**
-     * QF-21: the members whose learnings an organization baseline holds, each as a digest of the member's key, so that
+     * The members whose learnings an organization baseline holds, each as a digest of the member's key, so that
      * the organization knows how many people its usual behaviour comes from; empty for a personal baseline and for an
      * organization baseline stored before.
      */

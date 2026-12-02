@@ -1,6 +1,6 @@
 -- ============================================================
 -- Contexa IAM Seed Data
--- Schema source-of-truth: contexa_tables.sql (operational DB dump 2026-05-07).
+-- Schema source-of-truth: contexa_tables.sql.
 -- All INSERTs satisfy NOT NULL columns and are idempotent (ON CONFLICT DO NOTHING).
 -- ============================================================
 
@@ -8,21 +8,21 @@
 -- APP_GROUP — required NOT NULL: enabled, created_at, group_name.
 -- ----------------------------------------------------------------
 INSERT INTO CTXA_APP_GROUP (group_id, group_name, description, enabled, created_at) VALUES
-    (1, '시스템관리자',  '시스템 전체 관리 및 최고 권한 보유',  TRUE, CURRENT_TIMESTAMP),
-    (2, '개발본부',      '소프트웨어 개발 및 연구 부서',        TRUE, CURRENT_TIMESTAMP),
-    (3, '인프라보안팀',  '서버, 네트워크, 보안 인프라 관리팀',  TRUE, CURRENT_TIMESTAMP),
-    (4, '재무회계팀',    '회사의 재무 및 회계 업무 담당팀',     TRUE, CURRENT_TIMESTAMP)
+    (1, 'System administrators',  'Manages the whole system and holds the highest authority',  TRUE, CURRENT_TIMESTAMP),
+    (2, 'Development division',      'Software development and research department',        TRUE, CURRENT_TIMESTAMP),
+    (3, 'Infrastructure security team',  'Manages the servers, the network and the security infrastructure',  TRUE, CURRENT_TIMESTAMP),
+    (4, 'Finance and accounting team',    'Handles the company''s finance and accounting',     TRUE, CURRENT_TIMESTAMP)
 ON CONFLICT (group_id) DO NOTHING;
 
 -- ----------------------------------------------------------------
 -- ROLE — required NOT NULL: enabled, expression, created_at, role_name.
 -- ----------------------------------------------------------------
 INSERT INTO CTXA_ROLE (role_id, role_name, role_desc, enabled, expression, created_at) VALUES
-    (1, 'ROLE_ADMIN',     '시스템 전체 관리자 역할',                                   TRUE, FALSE, CURRENT_TIMESTAMP),
-    (2, 'ROLE_DEVELOPER', '개발팀 역할 - 소프트웨어 개발 및 고객 데이터 관리',         TRUE, FALSE, CURRENT_TIMESTAMP),
-    (3, 'ROLE_INFRA',     '인프라팀 역할 - 시스템 운영 및 보안 관리',                  TRUE, FALSE, CURRENT_TIMESTAMP),
-    (4, 'ROLE_FINANCE',   '재무팀 역할 - 회계 및 재무 데이터 관리',                    TRUE, FALSE, CURRENT_TIMESTAMP),
-    (5, 'ROLE_USER',      '일반 사용자 역할',                                          TRUE, FALSE, CURRENT_TIMESTAMP)
+    (1, 'ROLE_ADMIN',     'Administrator of the whole system',                                   TRUE, FALSE, CURRENT_TIMESTAMP),
+    (2, 'ROLE_DEVELOPER', 'Development team - software development and customer data',         TRUE, FALSE, CURRENT_TIMESTAMP),
+    (3, 'ROLE_INFRA',     'Infrastructure team - system operations and security',                  TRUE, FALSE, CURRENT_TIMESTAMP),
+    (4, 'ROLE_FINANCE',   'Finance team - accounting and financial data',                    TRUE, FALSE, CURRENT_TIMESTAMP),
+    (5, 'ROLE_USER',      'Regular user',                                          TRUE, FALSE, CURRENT_TIMESTAMP)
 ON CONFLICT (role_id) DO NOTHING;
 
 -- ----------------------------------------------------------------
@@ -39,7 +39,7 @@ ON CONFLICT (group_id, role_id) DO NOTHING;
 -- ROLE_HIERARCHY_CONFIG — required NOT NULL: is_active, hierarchy_string.
 -- ----------------------------------------------------------------
 INSERT INTO CTXA_ROLE_HIERARCHY_CONFIG (hierarchy_id, description, hierarchy_string, is_active) VALUES
-    (1, '표준 4단계 역할 계층', 'ROLE_ADMIN > ROLE_DEVELOPER\nROLE_DEVELOPER > ROLE_INFRA\nROLE_INFRA > ROLE_USER', TRUE)
+    (1, 'Standard four-level role hierarchy', 'ROLE_ADMIN > ROLE_DEVELOPER\nROLE_DEVELOPER > ROLE_INFRA\nROLE_INFRA > ROLE_USER', TRUE)
 ON CONFLICT (hierarchy_id) DO NOTHING;
 
 
@@ -57,25 +57,25 @@ INSERT INTO CTXA_POLICY (
     (
         1,
         'ALLOW_CONTEXA_ADMIN_LOGIN',
-        '/contexa/admin/login 로그인 화면은 인증 전에도 접근할 수 있습니다.',
+        'The /contexa/admin/login sign-in page can be reached before signing in.',
         'ALLOW',
         10,
         TRUE,
         'MANUAL',
         'NOT_REQUIRED',
-        '로그인 화면은 모든 사용자에게 공개됩니다.',
+        'The sign-in page is open to everyone.',
         CURRENT_TIMESTAMP
     ),
     (
         2,
         'ALLOW_CONTEXA_ADMIN_ADMINISTRATORS',
-        '/contexa/admin/** 관리자 영역은 관리자 역할(ROLE_ADMIN)이 있는 사용자만 접근할 수 있습니다.',
+        'Only users with the administrator role (ROLE_ADMIN) can reach the /contexa/admin/** administration area.',
         'ALLOW',
         100,
         TRUE,
         'MANUAL',
         'NOT_REQUIRED',
-        '관리자 역할이 있는 사용자만 관리자 보호 리소스에 접근할 수 있습니다.',
+        'Only users with the administrator role can reach the resources kept for administrators.',
         CURRENT_TIMESTAMP
     )
 ON CONFLICT (id) DO UPDATE SET
@@ -120,8 +120,8 @@ ON CONFLICT (id) DO UPDATE SET
 INSERT INTO CTXA_POLICY_RULE (id, policy_id, description)
 SELECT v.id, v.policy_id, v.description
 FROM (VALUES
-    (1, 1, '로그인 화면은 인증 전 접근을 허용합니다.'),
-    (2, 2, '관리자 역할이 있는 사용자만 관리자 영역에 접근할 수 있습니다.')
+    (1, 1, 'The sign-in page is open before signing in.'),
+    (2, 2, 'Only users with the administrator role can reach the administration area.')
 ) AS v(id, policy_id, description)
 WHERE NOT EXISTS (SELECT 1 FROM CTXA_POLICY_RULE r WHERE r.policy_id = v.policy_id AND r.id <> v.id)
   AND NOT EXISTS (SELECT 1 FROM CTXA_POLICY_RULE r WHERE r.id = v.id AND r.policy_id <> v.policy_id)
@@ -144,7 +144,7 @@ FROM (VALUES
         1,
         'permitAll',
         'PRE_AUTHORIZE',
-        '로그인 화면은 인증 없이 접근할 수 있습니다.'
+        'The sign-in page can be reached without signing in.'
     ),
     (
         2,
@@ -152,7 +152,7 @@ FROM (VALUES
         2,
         'hasRole(''ADMIN'')',
         'PRE_AUTHORIZE',
-        '요청 사용자에게 관리자 역할(ROLE_ADMIN)이 있어야 합니다.'
+        'The requesting user must hold the administrator role (ROLE_ADMIN).'
     )
 ) AS v(id, rule_id, policy_id, condition_expression, authorization_phase, description)
 JOIN CTXA_POLICY_RULE r ON r.id = v.rule_id AND r.policy_id = v.policy_id
@@ -168,8 +168,8 @@ ON CONFLICT (id) DO UPDATE SET
 -- CONDITION_TEMPLATE — required NOT NULL: spel_template, name.
 -- ----------------------------------------------------------------
 INSERT INTO CTXA_CONDITION_TEMPLATE (id, name, spel_template, category, parameter_count, description) VALUES
-    (1, '업무 시간 제약',     '#isBusinessHours()',                  '시간 기반', 0, '오전 9시부터 오후 6시 사이에만 접근을 허용합니다.'),
-    (2, '사내 IP 대역 접근',  'hasIpAddress(''192.168.1.0/24'')',    '위치 기반', 0, '사내 네트워크 IP 주소에서의 접근만 허용합니다.')
+    (1, 'Business hours only',     '#isBusinessHours()',                  'Time-based', 0, 'Allows access only between 9 a.m. and 6 p.m.'),
+    (2, 'Office IP range',  'hasIpAddress(''192.168.1.0/24'')',    'Location-based', 0, 'Allows access only from IP addresses of the office network.')
 ON CONFLICT (id) DO NOTHING;
 
 -- ----------------------------------------------------------------
@@ -184,11 +184,11 @@ INSERT INTO CTXA_SECURITY_SPEL (name, expression, description, category) VALUES
     ('DENY_ALL',             'denyAll',                'Deny all access',                        'AUTH'),
     ('POLICY_1_ADMIN_LOGIN_PERMIT_ALL',
      'permitAll',
-     'policy id=1: /contexa/admin/login 로그인 화면은 인증 없이 접근할 수 있습니다.',
+     'policy id=1: the /contexa/admin/login sign-in page can be reached without signing in.',
      'POLICY'),
     ('POLICY_2_ADMIN_AUTHENTICATED',
      'hasRole(''ADMIN'')',
-     'policy id=2: /contexa/admin/** 관리자 영역은 관리자 역할(ROLE_ADMIN)이 있는 사용자만 접근할 수 있습니다.',
+     'policy id=2: only users with the administrator role (ROLE_ADMIN) can reach the /contexa/admin/** administration area.',
      'POLICY')
 ON CONFLICT (name) DO UPDATE SET
                                   expression = EXCLUDED.expression,
@@ -203,10 +203,10 @@ ON CONFLICT (name) DO UPDATE SET
 INSERT INTO CTXA_PERMISSION (
     permission_name, friendly_name, description, target_type, action_type, auto_created, created_at
 ) VALUES
-    ('READ',   '조회', '리소스를 조회할 수 있습니다.', 'CRUD', 'READ',   FALSE, CURRENT_TIMESTAMP),
-    ('WRITE',  '생성', '리소스를 생성할 수 있습니다.', 'CRUD', 'WRITE',  FALSE, CURRENT_TIMESTAMP),
-    ('UPDATE', '수정', '리소스를 수정할 수 있습니다.', 'CRUD', 'UPDATE', FALSE, CURRENT_TIMESTAMP),
-    ('DELETE', '삭제', '리소스를 삭제할 수 있습니다.', 'CRUD', 'DELETE', FALSE, CURRENT_TIMESTAMP)
+    ('READ',   'Read', 'Can read the resource.', 'CRUD', 'READ',   FALSE, CURRENT_TIMESTAMP),
+    ('WRITE',  'Create', 'Can create the resource.', 'CRUD', 'WRITE',  FALSE, CURRENT_TIMESTAMP),
+    ('UPDATE', 'Update', 'Can update the resource.', 'CRUD', 'UPDATE', FALSE, CURRENT_TIMESTAMP),
+    ('DELETE', 'Delete', 'Can delete the resource.', 'CRUD', 'DELETE', FALSE, CURRENT_TIMESTAMP)
 ON CONFLICT (permission_name) DO NOTHING;
 
 -- ----------------------------------------------------------------
@@ -264,13 +264,13 @@ INSERT INTO CTXA_POLICY (
     source, approval_status, friendly_description, created_at
 ) VALUES (
     'ALLOW_CONTEXA_ZERO_TRUST_SELF_SERVICE',
-    '/contexa/admin/api/aiam/zero-trust/**, /contexa/admin/api/aiam/sse/zero-trust/** 는 인증된 사용자가 스스로 쓰는 경로입니다.',
+    '/contexa/admin/api/aiam/zero-trust/** and /contexa/admin/api/aiam/sse/zero-trust/** are the paths signed-in users use for themselves.',
     'ALLOW',
     20,
     TRUE,
     'MANUAL',
     'NOT_REQUIRED',
-    '차단 해제 요청과 분석 대기 알림은 인증된 사용자 누구나 쓸 수 있습니다.',
+    'Any signed-in user can ask for the release of a block and follow an analysis that is pending.',
     CURRENT_TIMESTAMP
 )
 ON CONFLICT (name) DO UPDATE SET
@@ -297,13 +297,13 @@ WHERE p.name = 'ALLOW_CONTEXA_ZERO_TRUST_SELF_SERVICE'
                   WHERE t.policy_id = p.id AND t.target_identifier = '/contexa/admin/api/aiam/sse/zero-trust/**');
 
 INSERT INTO CTXA_POLICY_RULE (policy_id, description)
-SELECT p.id, '인증된 사용자는 자신의 차단 해제 요청과 분석 대기 알림을 쓸 수 있습니다.'
+SELECT p.id, 'Signed-in users can ask for the release of their own block and follow their pending analysis.'
 FROM CTXA_POLICY p
 WHERE p.name = 'ALLOW_CONTEXA_ZERO_TRUST_SELF_SERVICE'
   AND NOT EXISTS (SELECT 1 FROM CTXA_POLICY_RULE r WHERE r.policy_id = p.id);
 
 INSERT INTO CTXA_POLICY_CONDITION (rule_id, condition_expression, authorization_phase, description)
-SELECT r.id, 'isAuthenticated()', 'PRE_AUTHORIZE', '요청 사용자가 인증되어 있어야 합니다.'
+SELECT r.id, 'isAuthenticated()', 'PRE_AUTHORIZE', 'The requesting user must be signed in.'
 FROM CTXA_POLICY_RULE r
 JOIN CTXA_POLICY p ON p.id = r.policy_id
 WHERE p.name = 'ALLOW_CONTEXA_ZERO_TRUST_SELF_SERVICE'

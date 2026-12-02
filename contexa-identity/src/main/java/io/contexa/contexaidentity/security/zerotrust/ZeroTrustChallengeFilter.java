@@ -66,7 +66,7 @@ import java.util.function.BooleanSupplier;
 @Slf4j
 public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements ZeroTrustChallengeFlowStarter {
 
-    /** The answer to an agent under CHALLENGE: its accountable party confirms, it never steps up like a person (A1-13). */
+    /** The answer to an agent under CHALLENGE: its accountable party confirms, it never steps up like a person. */
     public static final String AGENT_CONFIRMATION_REQUIRED = "AGENT_CONFIRMATION_REQUIRED";
 
     private static final String LOCK_KEY_PREFIX = "mfa:challenge:init:";
@@ -134,12 +134,12 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
         this.securityZeroTrustProperties = securityZeroTrustProperties;
     }
 
-    /** Keeps a request this filter stops under the decision in force in its session (N-SES-1). */
+    /** Keeps a request this filter stops under the decision in force in its session. */
     public void setUnanalysedRequestRecorder(UnanalysedRequestRecorder unanalysedRequestRecorder) {
         this.unanalysedRequestRecorder = unanalysedRequestRecorder;
     }
 
-    /** docs/agent A5-2: where agents' requests meet the confirmation of the person accountable for them. */
+    /** Where agents' requests meet the confirmation of the person accountable for them. */
     public void setAgentConfirmationGate(AgentConfirmationGate agentConfirmationGate) {
         this.agentConfirmationGate = agentConfirmationGate;
     }
@@ -163,7 +163,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
     }
 
     /**
-     * Whether each realm has an MFA flow to step up in (R-13 of docs/agent/운영모드-정상화-구현계획.md): the application's
+     * Whether each realm has an MFA flow to step up in: the application's
      * users in a flow of the application's, the console's administrators in the flow of Contexa's administrators, which
      * joins the application's own flows and is no procedure for the application's users.
      */
@@ -205,7 +205,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
             return true;
         }
 
-        // docs/agent A5-2: the agent polls its confirmation while its request waits for it.
+        // The agent polls its confirmation while its request waits for it.
         if (RequestPaths.isWithin(path, AGENT_CONFIRMATION_API)) {
             return true;
         }
@@ -247,7 +247,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
 
         Authentication auth = ContexaIdentity.of(request);
         if (sandboxStepUp != null) {
-            // Ownership design S-7: an application that signs the user in after these filters is reported once.
+            // An application that signs the user in after these filters is reported once.
             SandboxIdentityNotice.markWhenNoUser(request, auth);
         }
 
@@ -258,14 +258,14 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
 
         String userId = extractUserId(request);
         String contextBindingHash = SessionFingerprintUtil.generateContextBindingHash(request);
-        // docs/agent A5-1: an agent acting for the user reads its own decision, not the user's.
+        // An agent acting for the user reads its own decision, not the user's.
         ZeroTrustSubject subject = ZeroTrustSubject.of(userId, delegationStamp(request),
                 RequestInfoExtractor.extractTenantId(request));
         ZeroTrustAction currentAction = subject != null
                 ? subject.currentAction(actionRepository, contextBindingHash)
                 : actionRepository.getCurrentAction(userId, contextBindingHash);
 
-        // docs/agent A5-2, F-2: an agent's request meets its accountable person's confirmation, not a person's MFA.
+        // An agent's request meets its accountable person's confirmation, not a person's MFA.
         if (agentConfirmationGate != null && subject != null && isAgentRequest(request)) {
             boolean went = agentConfirmationGate.filter(request, response, filterChain, subject, currentAction);
             if (!went && currentAction == ZeroTrustAction.CHALLENGE && unanalysedRequestRecorder != null) {
@@ -274,7 +274,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
             return;
         }
 
-        // Ownership design Q-5: under SHADOW, OBSERVE or DISABLED a stored CHALLENGE stops nothing (the agent gate above
+        // Under SHADOW, OBSERVE or DISABLED a stored CHALLENGE stops nothing (the agent gate above
         // records and lets agents on by itself).
         if (currentAction != ZeroTrustAction.CHALLENGE || !enforcing.getAsBoolean()) {
             filterChain.doFilter(request, response);
@@ -289,7 +289,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
             return;
         }
 
-        // Every way on from here stops the request; the session keeps it under the CHALLENGE (N-SES-1).
+        // Every way on from here stops the request; the session keeps it under the CHALLENGE.
         if (unanalysedRequestRecorder != null) {
             unanalysedRequestRecorder.recordRequest(auth, ZeroTrustAction.CHALLENGE);
         }
@@ -344,7 +344,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
     }
 
     /**
-     * docs/agent A5-2: an agent's request a CHALLENGE decided in the request stopped meets the confirmation gate, as
+     * An agent's request a CHALLENGE decided in the request stopped meets the confirmation gate, as
      * a request under a CHALLENGE in force does: the gate asks the accountable person and writes the answer.
      */
     @Override
@@ -430,7 +430,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
             }
             return lockService.tryLockWithWait(lockKey, lockOwner, lockLeaseTime, lockWaitTime);
         } catch (DistributedLockService.LockAcquisitionException unavailable) {
-            // D-19: no flow can start while the store of the locks is away; the user stays stopped and is told to retry.
+            // No flow can start while the store of the locks is away; the user stays stopped and is told to retry.
             log.error("The lock of a challenge could not be taken: lockKey={}", lockKey, unavailable);
             return false;
         }
@@ -554,7 +554,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
 
     /**
      * An agent cannot answer the factors made for people, so a CHALLENGE stops its request until the agent's
-     * accountable party (its delegator, or its sponsor when it acts on its own) confirms it (A5-2).
+     * accountable party (its delegator, or its sponsor when it acts on its own) confirms it.
      */
     private void writeAgentConfirmationRequired(HttpServletResponse response, HttpServletRequest request)
             throws IOException {
@@ -718,8 +718,8 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
     }
 
     /**
-     * The subject the decision is keyed by: the user Contexa names the request for (bridge v2,
-     * {@link ContexaIdentity#userId}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the
+     * The subject the decision is keyed by: the user Contexa names the request for
+     * ({@link ContexaIdentity#userId}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the
      * one keyed, never the text of the application's own principal object.
      */
     private String extractUserId(HttpServletRequest request) {

@@ -15,11 +15,12 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,13 +34,13 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-14: the mapping table of the v19 labels to their v20 places, which the runtime governance rules, the rule
- * applier and the prompt quality fault injector move by, is the inventory (prompt-dictionary/v19-inventory-places.json,
- * inventory section 1) plus the two label aliases the applier accepted.
+ * The mapping table of the v19 labels to their v20 places, which the runtime governance rules and the rule
+ * applier move by, is the inventory (prompt-dictionary/v19-inventory-places.json) plus the two
+ * label aliases the applier accepted.
  */
 class SecurityDecisionPromptLabelPlacesTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final Pattern SPECIAL_PLACE = Pattern.compile(
             "(BLOCK_HEADER|BLOCK_LINES):[A-Z_]+|BLOCK_HEADERS|SOURCE_GRADE|SYSTEM_TEXT|NO_FACT|REMOVED:Q-\\d+");
 

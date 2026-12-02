@@ -1,8 +1,6 @@
 /* Copyright 2026 The Contexa Project */
 package io.contexa.contexaidentity.security.zerotrust;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.autonomous.blocking.InMemoryBlockingSignalBroadcaster;
@@ -24,11 +22,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
+import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -69,12 +67,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Q-9 (PR-47) on a real servlet container: the application here has what legacy applications have, a catch-all handler
+ * On a real servlet container: the application here has what legacy applications have, a catch-all handler
  * ahead of every other, a handler inside a controller, a resolver of its own at the top, an advice that rewrites bodies
  * and a global JSON naming. A decision made at a protected method is answered by Contexa all the same; every other
  * exception stays the application's.
@@ -150,11 +150,13 @@ class EnforcementAheadOfApplicationHandlersTomcatTest {
     }
 
     @Test
+    @DisplayName("A hold is answered by Contexa")
     void aHoldIsAnsweredByContexa() throws Exception {
         assertAnsweredByContexa(get("/decided?action=ESCALATE", "application/json"), 423, "ZERO_TRUST_ESCALATE", "ESCALATE");
     }
 
     @Test
+    @DisplayName("A browser is sent to the screen of the decision")
     void aBrowserIsSentToTheScreenOfTheDecision() throws Exception {
         HttpResponse<String> answer = get("/decided?action=BLOCK", "text/html");
 
@@ -163,11 +165,13 @@ class EnforcementAheadOfApplicationHandlersTomcatTest {
     }
 
     @Test
+    @DisplayName("An anomaly is answered by Contexa")
     void anAnomalyIsAnsweredByContexa() throws Exception {
         assertAnsweredByContexa(get("/anomaly", "application/json"), 403, "ZERO_TRUST_ANOMALY_DETECTED", "BLOCK");
     }
 
     @Test
+    @DisplayName("A rapid reentry is answered by Contexa")
     void aRapidReentryIsAnsweredByContexa() throws Exception {
         assertAnsweredByContexa(get("/reentry", "application/json"), 429, "RAPID_PROTECTABLE_REENTRY", "CHALLENGE");
     }
@@ -179,16 +183,19 @@ class EnforcementAheadOfApplicationHandlersTomcatTest {
     }
 
     @Test
+    @DisplayName("A handler inside the controller does not take the decision")
     void aHandlerInsideTheControllerDoesNotTakeTheDecision() throws Exception {
         assertAnsweredByContexa(get("/local", "application/json"), 401, "ZERO_TRUST_CHALLENGE", "CHALLENGE");
     }
 
     @Test
+    @DisplayName("A decision the application wrapped is found inside")
     void aDecisionTheApplicationWrappedIsFoundInside() throws Exception {
         assertAnsweredByContexa(get("/wrapped", "application/json"), 403, "ZERO_TRUST_BLOCK", "BLOCK");
     }
 
     @Test
+    @DisplayName("A controller that started writing characters does not lose the decision")
     void aControllerThatStartedWritingCharactersDoesNotLoseTheDecision() throws Exception {
         assertAnsweredByContexa(get("/writer", "application/json"), 403, "ZERO_TRUST_BLOCK", "BLOCK");
     }
@@ -203,6 +210,7 @@ class EnforcementAheadOfApplicationHandlersTomcatTest {
     }
 
     @Test
+    @DisplayName("A plain access denial of the application stays the application's")
     void aPlainAccessDenialOfTheApplicationStaysTheApplications() throws Exception {
         HttpResponse<String> answer = get("/denied", "application/json");
 
@@ -211,6 +219,7 @@ class EnforcementAheadOfApplicationHandlersTomcatTest {
     }
 
     @Test
+    @DisplayName("A call that fails nothing is not touched")
     void aCallThatFailsNothingIsNotTouched() throws Exception {
         HttpResponse<String> answer = get("/fine", "application/json");
 
@@ -359,7 +368,7 @@ class EnforcementAheadOfApplicationHandlersTomcatTest {
     }
 
     @SpringBootConfiguration
-    @ImportAutoConfiguration({ServletWebServerFactoryAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
+    @ImportAutoConfiguration({TomcatServletWebServerAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
             WebMvcAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class})
     static class Web {
 

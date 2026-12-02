@@ -16,48 +16,53 @@
 package io.contexa.contexacommon.config.redis;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
+import tools.jackson.databind.DefaultTyping;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Jackson Redis serializer whose polymorphic type resolution is always governed by
  * {@link ContexaRedisTypeValidator}.
  *
- * <p>{@link GenericJackson2JsonRedisSerializer} resolves a root-level {@code @class} hint with
+ * <p>{@link GenericJacksonJsonRedisSerializer} resolves a root-level {@code @class} hint with
  * {@code TypeFactory#constructFromCanonical} before Jackson runs, which loads the named class and
  * skips the configured validator when that class is final. This serializer always reads untyped
  * requests as {@link Object} so that every type id goes through Jackson default typing and the
  * validator. The wire format written by the configured {@link ObjectMapper} is unchanged.</p>
  */
-public class ContexaJsonRedisSerializer extends GenericJackson2JsonRedisSerializer {
+public class ContexaJsonRedisSerializer extends GenericJacksonJsonRedisSerializer {
+
+    private final ObjectMapper objectMapper;
 
     public ContexaJsonRedisSerializer(ObjectMapper objectMapper) {
         super(objectMapper);
+        this.objectMapper = objectMapper;
     }
 
     /**
      * Enables NON_FINAL default typing with the Contexa allowlist validator, keeping the
      * Jackson default WRAPPER_ARRAY inclusion used by existing Redis data.
      */
-    public static ObjectMapper activateDefaultTyping(ObjectMapper objectMapper) {
-        return objectMapper.activateDefaultTyping(
+    public static JsonMapper.Builder activateDefaultTyping(JsonMapper.Builder builder) {
+        return builder.activateDefaultTyping(
                 ContexaRedisTypeValidator.instance(),
-                ObjectMapper.DefaultTyping.NON_FINAL);
+                DefaultTyping.NON_FINAL);
     }
 
     /**
      * Enables NON_FINAL default typing with the Contexa allowlist validator and the given inclusion.
      */
-    public static ObjectMapper activateDefaultTyping(ObjectMapper objectMapper, JsonTypeInfo.As inclusion) {
-        return objectMapper.activateDefaultTyping(
+    public static JsonMapper.Builder activateDefaultTyping(JsonMapper.Builder builder, JsonTypeInfo.As inclusion) {
+        return builder.activateDefaultTyping(
                 ContexaRedisTypeValidator.instance(),
-                ObjectMapper.DefaultTyping.NON_FINAL,
+                DefaultTyping.NON_FINAL,
                 inclusion);
     }
 
     @Override
     protected JavaType resolveType(byte[] source, Class<?> type) {
-        return getObjectMapper().getTypeFactory().constructType(type);
+        return objectMapper.getTypeFactory().constructType(type);
     }
 }

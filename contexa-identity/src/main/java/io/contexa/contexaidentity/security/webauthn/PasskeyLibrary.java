@@ -32,7 +32,7 @@ public final class PasskeyLibrary {
     public static final String WEBAUTHN4J = "com.webauthn4j.WebAuthnManager";
 
     /** The CBOR codec webauthn4j cannot start without. */
-    public static final String CBOR = "com.fasterxml.jackson.dataformat.cbor.CBORFactory";
+    public static final String CBOR = "tools.jackson.dataformat.cbor.CBORFactory";
 
     private PasskeyLibrary() {
     }

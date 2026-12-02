@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-19: the in-memory store of the step-up never fails, so a step-up screen does not expect it to. While Redis is away a
+ * The in-memory store of the step-up never fails, so a step-up screen does not expect it to. While Redis is away a
  * step-up cannot be finished, and the screen says so instead of ending in a server error; the user stays stopped.
  */
 class RedisStepUpOptionsStoreOutageTest {

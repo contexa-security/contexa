@@ -1,6 +1,6 @@
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.handler.handler.SealedEvidenceCaptureHandler;
 import io.contexa.contexacore.autonomous.processor.PromptShadowRunner;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
@@ -44,7 +44,7 @@ import java.util.concurrent.ThreadPoolExecutor;
  *
  * Runtime capture is the OSS wiring of the real decision pipeline: the prompt capture aspects record
  * the final LLM prompt, and SealedEvidenceCaptureHandler seals it together with the enforced decision
- * on the capture executor, for the decisions the capture sample keeps (R4-S6, plan 3.6: the window after a change, a
+ * on the capture executor, for the decisions the capture sample keeps (the window after a change, a
  * share of the requests, and within a daily limit the stopped and the risky allowed decisions). Retention cleanup
  * deletes packages whose expiresAt has passed.
  *
@@ -139,9 +139,9 @@ public class PqaSealedEvidenceAutoConfiguration {
         }
 
         /**
-         * W6-9 (P6-CHANGE-6): the shadow run of the registry's shadow release. The shadow release is read from the
+         * The shadow run of the registry's shadow release. The shadow release is read from the
          * registry whichever selector chooses the decision's bundle, so a host that runs its configured bundle can try
-         * a candidate in the shadow without handing the decision to the registry. Plan 3.4: the version a screen runs
+         * a candidate in the shadow without handing the decision to the registry. The version a screen runs
          * alongside the decisions sets its sample share and daily limit on its registry row; a row that sets none runs
          * {@code contexa.security.tiered.prompt-bundle.shadow.sample-percent} (0 by default: no run) and
          * {@code .daily-call-cap}. So the runner is there whenever the sealed decisions are, and runs nothing until a
@@ -173,8 +173,8 @@ public class PqaSealedEvidenceAutoConfiguration {
         }
 
         /**
-         * R4-S6, decision D-B: a stable share of the requests, and every decision of the window after a change. Plan
-         * 3.6: beside them, every decision that stopped the request and every allowed decision with a sign of risk,
+         * A stable share of the requests, and every decision of the window after a change.
+         * Beside them, every decision that stopped the request and every allowed decision with a sign of risk,
          * up to the daily limit of sealed packages the store counts.
          */
         @Bean(name = "contexaPqaOssSealedEvidenceCaptureSampling")

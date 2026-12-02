@@ -161,7 +161,7 @@ public class CanonicalExecutionContextResolver {
     }
 
     /**
-     * A1-3: who the request acts as, decided by the same {@link SubjectClassifier} as the event publisher, from the
+     * Who the request acts as, decided by the same {@link SubjectClassifier} as the event publisher, from the
      * final delegation (after the providers ran). The mode and lineage the publisher recorded are declarations the
      * classifier weighs, so a delegation a provider stated afterwards is no longer hidden behind the DIRECT_USER
      * the publisher wrote before it.
@@ -205,7 +205,7 @@ public class CanonicalExecutionContextResolver {
                 firstText(text(attributes.get("permitId"))),
                 firstText(text(attributes.get("approvalId"))),
                 resolveDateTime(attributes.get("startedAt")),
-                // A2-3: the delegation's end as the context states it (the earlier of the token's and the record's),
+                // The delegation's end as the context states it (the earlier of the token's and the record's),
                 // else as the publisher wrote it, else the key earlier hosts used.
                 resolveDateTime(firstText(delegation != null ? delegation.getExpiresAt() : null,
                         text(attributes.get("delegationExpiresAt")), text(attributes.get("expiresAt")))),
@@ -286,7 +286,7 @@ public class CanonicalExecutionContextResolver {
             return LocalDateTime.parse(text);
         }
         catch (RuntimeException notLocal) {
-            // A2-3: an instant with a zone or an offset (the publisher writes Instant#toString) is read in UTC.
+            // An instant with a zone or an offset (the publisher writes Instant#toString) is read in UTC.
             try {
                 return LocalDateTime.ofInstant(OffsetDateTime.parse(text).toInstant(), ZoneOffset.UTC);
             }

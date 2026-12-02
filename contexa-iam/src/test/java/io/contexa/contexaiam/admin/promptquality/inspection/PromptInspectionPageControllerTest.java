@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.7, 3.8: the addresses of the sealed prompt screens open the sealed evidence that joined them: the
+ * The addresses of the sealed prompt screens open the sealed evidence that joined them: the
  * root and the list open its list, with the list's filter as it was; a prompt's detail opens the decision. A
  * bookmark and the links of the decision detail and of the trials keep working.
  */

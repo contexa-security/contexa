@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaiam.security.xacml.pep.interceptor;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.annotation.Protectable;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.identity.IdentityDiagnostics;
@@ -60,12 +60,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * bridge v2 (B4): a {@code @Protectable} call of a user the application signed in with a principal object of its own and
+ * A {@code @Protectable} call of a user the application signed in with a principal object of its own and
  * named with its {@code ContexaSubjectMapper}. The method policies are asked with the application's authentication as
  * it is; the keys the interceptor's own collaborators keep for the user (the rapid re-entry of the actor's session and
  * the record of an analysis skipped for it) carry the user the mapper named, never the text of the object.
  */
-@DisplayName("@Protectable 호출은 매퍼가 이름 지은 사용자로 재진입 열쇠와 분석 생략 기록을 남긴다(bridge v2)")
+@DisplayName("A @Protectable call keeps the re-entry key and the skipped-analysis record under the user the mapper named")
 class ProtectableCallOfAMappedUserTest {
 
     private final ProtectableMethodAuthorizationManager authorizationManager = mock(ProtectableMethodAuthorizationManager.class);
@@ -83,7 +83,7 @@ class ProtectableCallOfAMappedUserTest {
         interceptor = new AuthorizationManagerMethodInterceptor(mock(Pointcut.class), authorizationManager,
                 new ProtectableRapidReentryGuard(reentries));
         interceptor.setProtectableLlmSuppressionWriter(new ProtectableLlmSuppressionWriter(() -> jdbc,
-                new ObjectMapper(), null));
+                ContexaJsonMappers.mapper(), null));
         when(invocation.getMethod()).thenReturn(Orders.class.getMethod("export"));
         when(invocation.getThis()).thenReturn(new Orders());
         when(invocation.proceed()).thenReturn("exported");
@@ -99,7 +99,7 @@ class ProtectableCallOfAMappedUserTest {
     }
 
     @Test
-    @DisplayName("매퍼가 이름 지은 사용자의 호출은 그 ID로 빠른 재진입 열쇠를 잡고, 메서드 정책에는 앱의 인증을 그대로 준다")
+    @DisplayName("A call of a user the mapper named takes the rapid re-entry key by that ID and gives the method policies the application's authentication as it is")
     void theRapidReentryIsKeyedByTheMappedUser() throws Throwable {
         when(reentries.tryAcquire(anyString(), anyString(), anyString(), any())).thenReturn(true);
 
@@ -111,7 +111,7 @@ class ProtectableCallOfAMappedUserTest {
     }
 
     @Test
-    @DisplayName("빠른 재진입으로 분석을 건너뛴 호출의 기록도 매퍼가 이름 지은 ID로 남고 앱 객체의 값은 남지 않는다")
+    @DisplayName("The record of a call that skipped analysis through rapid re-entry also carries the ID the mapper named, not the value of the application's object")
     void theSkippedAnalysisIsRecordedForTheMappedUser() throws Throwable {
         when(reentries.tryAcquire(anyString(), anyString(), anyString(), any())).thenReturn(false);
 
@@ -127,7 +127,7 @@ class ProtectableCallOfAMappedUserTest {
     /** The identity the bridge filter makes for the request, with the application's mapper. */
     private void mapped() {
         ContexaSubjectMapper mapper = authentication -> authentication.getPrincipal() instanceof LegacyMember legacy
-                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@seum.example").build())
+                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@corp.example").build())
                 : Optional.empty();
         ContexaIdentity identity = new IdentityResolution(IdentityResolution.Settings.defaults(), null, mapper, null,
                 IdentityResolution.Accounts.NONE, new IdentityDiagnostics()).resolve(request, application);

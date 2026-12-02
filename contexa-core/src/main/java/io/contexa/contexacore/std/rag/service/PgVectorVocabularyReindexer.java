@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.std.rag.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.context.support.VocabularyMigration;
 import io.contexa.contexacore.autonomous.context.support.VocabularyVersion;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -30,7 +31,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Moves the past-record documents of another classification vocabulary into today's (W5-7 D5): the metadata of every
+ * Moves the past-record documents of another classification vocabulary into today's: the metadata of every
  * behaviour or decision document whose version is not today's is read through {@link VocabularyMigration} and written
  * back under the same ID. The content and the embedding stay as they are.
  */
@@ -43,7 +44,7 @@ public class PgVectorVocabularyReindexer {
 
     private final JdbcTemplate jdbcTemplate;
     private final String table;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
 
     public PgVectorVocabularyReindexer(VectorStore vectorStore, String schema, String table) {
         this.jdbcTemplate = PgVectorSearchSettings.pgVectorJdbcTemplate(vectorStore);
@@ -51,7 +52,7 @@ public class PgVectorVocabularyReindexer {
     }
 
     /**
-     * Rewrites the documents of another vocabulary batch by batch; the number rewritten. QF-26 (R11): only the keys the
+     * Rewrites the documents of another vocabulary batch by batch; the number rewritten. Only the keys the
      * migration moved or removed are written, merged into the row as it is when the update runs, so a JSONB merge that
      * reached the row after the batch was read (a quarantine, a release, a verification outcome) stays. A row that
      * meanwhile came to today's vocabulary is left as it is.

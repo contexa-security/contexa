@@ -161,14 +161,14 @@ class EmailOneTimeTokenServiceTest {
         // the digits are no key of the store: they alone find nothing
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM ctxa_one_time_tokens WHERE token_value = ?",
                 Integer.class, code.getTokenValue())).isZero();
-        assertThatThrownBy(() -> service.consume(OneTimeTokenAuthenticationToken.unauthenticated(code.getTokenValue())))
+        assertThatThrownBy(() -> service.consume(new OneTimeTokenAuthenticationToken(code.getTokenValue())))
                 .isInstanceOf(InvalidOneTimeTokenException.class);
-        assertThatThrownBy(() -> service.consume(OneTimeTokenAuthenticationToken.unauthenticated("other", code.getTokenValue())))
+        assertThatThrownBy(() -> service.consume(new MfaStepOneTimeTokenAuthenticationToken("other", code.getTokenValue())))
                 .isInstanceOf(InvalidOneTimeTokenException.class);
 
-        OneTimeToken spent = service.consume(OneTimeTokenAuthenticationToken.unauthenticated("testuser", code.getTokenValue()));
+        OneTimeToken spent = service.consume(new MfaStepOneTimeTokenAuthenticationToken("testuser", code.getTokenValue()));
         assertThat(spent.getUsername()).isEqualTo("testuser");
-        assertThatThrownBy(() -> service.consume(OneTimeTokenAuthenticationToken.unauthenticated("testuser", code.getTokenValue())))
+        assertThatThrownBy(() -> service.consume(new MfaStepOneTimeTokenAuthenticationToken("testuser", code.getTokenValue())))
                 .isInstanceOf(InvalidOneTimeTokenException.class);
     }
 
@@ -183,7 +183,7 @@ class EmailOneTimeTokenServiceTest {
         OneTimeToken code = service.generate(new GenerateOneTimeTokenRequest("testuser"));
 
         assertThat(code.getTokenValue()).hasSizeGreaterThan(MfaCodes.DIGITS).doesNotMatch("\\d{6}");
-        assertThatThrownBy(() -> service.consume(OneTimeTokenAuthenticationToken.unauthenticated("other", code.getTokenValue())))
+        assertThatThrownBy(() -> service.consume(new MfaStepOneTimeTokenAuthenticationToken("other", code.getTokenValue())))
                 .isInstanceOf(InvalidOneTimeTokenException.class);
     }
 
@@ -506,7 +506,7 @@ class EmailOneTimeTokenServiceTest {
                 emailService, jdbcTemplate, transactionTemplate, authContextProperties, true
         );
 
-        OneTimeTokenAuthenticationToken authToken = new OneTimeTokenAuthenticationToken("testuser", "token-123");
+        OneTimeTokenAuthenticationToken authToken = new MfaStepOneTimeTokenAuthenticationToken("testuser", "token-123");
         OneTimeToken consumed = service.consume(authToken);
 
         assertThat(consumed).isNotNull();
@@ -527,7 +527,7 @@ class EmailOneTimeTokenServiceTest {
                 emailService, jdbcTemplate, transactionTemplate, authContextProperties, true
         );
 
-        OneTimeTokenAuthenticationToken authToken = new OneTimeTokenAuthenticationToken("testuser", "non-existent-token");
+        OneTimeTokenAuthenticationToken authToken = new MfaStepOneTimeTokenAuthenticationToken("testuser", "non-existent-token");
 
         assertThatThrownBy(() -> service.consume(authToken))
                 .isInstanceOf(InvalidOneTimeTokenException.class)
@@ -555,7 +555,7 @@ class EmailOneTimeTokenServiceTest {
                 answers.add(executor.submit(() -> {
                     together.await();
                     try {
-                        service.consume(new OneTimeTokenAuthenticationToken("testuser", "token-shared"));
+                        service.consume(new MfaStepOneTimeTokenAuthenticationToken("testuser", "token-shared"));
                         accepted.incrementAndGet();
                     } catch (InvalidOneTimeTokenException taken) {
                         refused.incrementAndGet();
@@ -587,7 +587,7 @@ class EmailOneTimeTokenServiceTest {
                 emailService, jdbcTemplate, transactionTemplate, authContextProperties, true
         );
 
-        assertThatThrownBy(() -> service.consume(new OneTimeTokenAuthenticationToken("testuser", "token-old")))
+        assertThatThrownBy(() -> service.consume(new MfaStepOneTimeTokenAuthenticationToken("testuser", "token-old")))
                 .isInstanceOf(InvalidOneTimeTokenException.class);
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM ctxa_one_time_tokens WHERE token_value = ?", Integer.class, "token-old")).isZero();

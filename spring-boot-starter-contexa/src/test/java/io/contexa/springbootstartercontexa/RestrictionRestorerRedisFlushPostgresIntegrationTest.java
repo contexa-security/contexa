@@ -38,7 +38,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -353,7 +353,7 @@ class RestrictionRestorerRedisFlushPostgresIntegrationTest {
                 }
 
                 @Override
-                public ChatOptions getDefaultOptions() {
+                public ChatOptions getOptions() {
                     return ChatOptions.builder().build();
                 }
             };
@@ -399,7 +399,7 @@ class RestrictionRestorerRedisFlushPostgresIntegrationTest {
     static class HostOwnedApplication extends FixedModels {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http
                     .csrf(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())

@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.xacml;
 
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
@@ -27,7 +28,7 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -189,6 +190,7 @@ class NoMatchingUrlDecisionUnsetPostgresTest {
                 "contexa.auth.ott.fail-on-email-error=false",
                 "contexa.llm.selection.chat.mode=spring-primary",
                 "contexa.llm.selection.embedding.mode=spring-primary",
+                SpringAiModelAutoConfigurationsOff.PROPERTY,
                 "contexa.security.zerotrust.mode=DISABLED"));
         all.addAll(List.of(properties));
         context = new SpringApplicationBuilder(HostApplication.class)

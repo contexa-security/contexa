@@ -21,6 +21,7 @@ import io.contexa.contexacore.testsupport.AdjustableClock;
 import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -34,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-28 (PR-92): an ALLOW lasts the production time unless a setting says otherwise, and a setting that could keep it
+ * An ALLOW lasts the production time unless a setting says otherwise, and a setting that could keep it
  * for ever reads as the default. Both repositories answer alike: every scenario runs on the in-memory repository and
  * on a real Redis (set CONTEXA_BACKLOG_REDIS_PORT), under keys of their own.
  */
@@ -179,66 +180,78 @@ class AllowValidityStoreTest {
     }
 
     @Test
+    @DisplayName("In memory without a setting")
     void inMemoryWithoutASetting() {
         withoutASettingAnAllowLastsTheProductionTime(inMemory());
     }
 
     @Test
+    @DisplayName("In memory under a setting")
     void inMemoryUnderASetting() {
         aSettingDecidesHowLongAnAllowLasts(inMemory());
     }
 
     @Test
+    @DisplayName("In memory after a step up")
     void inMemoryAfterAStepUp() {
         theAllowAPassedStepUpWritesLastsTheSame(inMemory());
     }
 
     @Test
+    @DisplayName("In memory under an invalid setting")
     void inMemoryUnderAnInvalidSetting() {
         aSettingThatCouldKeepAnAllowForEverReadsAsTheDefault(inMemory());
     }
 
     @Test
+    @DisplayName("In memory other actions")
     void inMemoryOtherActions() {
         theSettingTouchesNoOtherAction(inMemory());
     }
 
     @Test
+    @DisplayName("In memory other context")
     void inMemoryOtherContext() {
         anAllowInForceAnswersNoOtherContext(inMemory());
     }
 
     @Test
+    @DisplayName("Redis without a setting")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisWithoutASetting() {
         withoutASettingAnAllowLastsTheProductionTime(redis());
     }
 
     @Test
+    @DisplayName("Redis under a setting")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisUnderASetting() {
         aSettingDecidesHowLongAnAllowLasts(redis());
     }
 
     @Test
+    @DisplayName("Redis after a step up")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAfterAStepUp() {
         theAllowAPassedStepUpWritesLastsTheSame(redis());
     }
 
     @Test
+    @DisplayName("Redis under an invalid setting")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisUnderAnInvalidSetting() {
         aSettingThatCouldKeepAnAllowForEverReadsAsTheDefault(redis());
     }
 
     @Test
+    @DisplayName("Redis other actions")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisOtherActions() {
         theSettingTouchesNoOtherAction(redis());
     }
 
     @Test
+    @DisplayName("Redis other context")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisOtherContext() {
         anAllowInForceAnswersNoOtherContext(redis());

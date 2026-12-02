@@ -27,12 +27,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The values of the lines v1.0 adds to the v21 dictionary (plan 2.8 F1 to F8, D5), each from its source as the render
+ * The values of the lines v1.0 adds to the v21 dictionary (F1 to F8), each from its source as the render
  * draws it: shared with the prompt inspector, which computes the same lines again from the sealed context.
  */
 public final class V1LineValues {
 
-    /** The source of an anomaly signal the server itself issued (v19 TRUSTED_VERIFICATION_INPUT; v1.0 D5). */
+    /** The source of an anomaly signal the server itself issued (v19 TRUSTED_VERIFICATION_INPUT). */
     public static final String TRUSTED_SIGNAL_SOURCE = "OFFICIAL_VERIFICATION_INTERNAL";
 
     private V1LineValues() {
@@ -214,7 +214,7 @@ public final class V1LineValues {
     }
 
     /**
-     * N2: whether the TenantMatch line says the tenants differ, the tenant conflict of the required BLOCK boundary; null
+     * Whether the TenantMatch line says the tenants differ, the tenant conflict of the required BLOCK boundary; null
      * when the line is not drawn because either tenant is not stated.
      */
     public static Boolean tenantsDiffer(CanonicalSecurityContext canonical) {
@@ -249,7 +249,7 @@ public final class V1LineValues {
     }
 
     /**
-     * v1.0 D5: the anomaly signal the server itself issued, with its source; null for a signal of any other source,
+     * The anomaly signal the server itself issued, with its source; null for a signal of any other source,
      * which a requester could have sent (that claim stays an untrusted text).
      */
     public static String verifiedSignal(CanonicalSecurityContext.Intent intent) {

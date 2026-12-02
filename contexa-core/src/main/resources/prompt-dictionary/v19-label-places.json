@@ -1,5 +1,5 @@
 {
- "source": "v19 labels of the security decision user prompt and their v20 places: inventory section 1 of docs/showcase/프롬프트-개선-전수표.md (the test resource prompt-dictionary/v19-inventory-places.json), plus the two label aliases the runtime governance rule applier accepted (Method, Resource ID). A place is a dictionary entry (BLOCK.Entry, block enum name) or NO_FACT, SYSTEM_TEXT, SOURCE_GRADE, BLOCK_HEADERS, BLOCK_HEADER:<block> or BLOCK_LINES:<block>.",
+ "source": "v19 labels of the security decision user prompt and their v20 places: the v19 label inventory (the test resource prompt-dictionary/v19-inventory-places.json), plus the two label aliases the runtime governance rule applier accepted (Method, Resource ID). A place is a dictionary entry (BLOCK.Entry, block enum name) or NO_FACT, SYSTEM_TEXT, SOURCE_GRADE, BLOCK_HEADERS, BLOCK_HEADER:<block> or BLOCK_LINES:<block>.",
  "labels": [
   {
    "label": "UserAgent",

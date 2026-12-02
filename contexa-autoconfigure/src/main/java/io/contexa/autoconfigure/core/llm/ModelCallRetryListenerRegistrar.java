@@ -15,35 +15,40 @@
  */
 package io.contexa.autoconfigure.core.llm;
 
-import io.contexa.contexacore.std.llm.gate.UnreachableModelServerRetryListener;
+import io.contexa.contexacore.std.llm.gate.UnreachableModelServerRetryPolicy;
 import org.springframework.ai.retry.RetryUtils;
 import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.retry.support.RetryTemplate;
+import org.springframework.core.retry.RetryTemplate;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Adds {@link UnreachableModelServerRetryListener} to the RetryTemplates the model clients use: each RetryTemplate bean
- * (spring.ai.retry, which Boot's model clients take) and Spring AI's default one (models built without their own). The
- * retry settings stay as they are; the listener ends the retry only for a model call of Contexa whose server cannot be
- * reached, so the application's own model calls are not changed.
+ * Wraps the retry policy of the Spring Framework RetryTemplates the model clients use in
+ * {@link UnreachableModelServerRetryPolicy}: each RetryTemplate bean (Spring AI's retry auto-configuration, which Boot's
+ * Ollama model takes) and Spring AI's default one (models built without their own). The retry settings stay as they
+ * are; the policy ends the retry only for a model call of Contexa whose server cannot be reached, so the application's
+ * own model calls are not changed. The Anthropic and OpenAI models retry inside their SDKs, where Contexa's OkHttp
+ * interceptor does the same ({@code ModelCallInterceptor}).
  */
 final class ModelCallRetryListenerRegistrar implements BeanPostProcessor {
 
-    private static final UnreachableModelServerRetryListener LISTENER = new UnreachableModelServerRetryListener();
-    private static final AtomicBoolean DEFAULT_TEMPLATE_LISTENED = new AtomicBoolean();
+    private static final AtomicBoolean DEFAULT_TEMPLATE_WRAPPED = new AtomicBoolean();
 
     ModelCallRetryListenerRegistrar() {
-        if (DEFAULT_TEMPLATE_LISTENED.compareAndSet(false, true)) {
-            RetryUtils.DEFAULT_RETRY_TEMPLATE.registerListener(LISTENER);
+        if (DEFAULT_TEMPLATE_WRAPPED.compareAndSet(false, true)) {
+            wrap(RetryUtils.DEFAULT_RETRY_TEMPLATE);
         }
     }
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
         if (bean instanceof RetryTemplate template) {
-            template.registerListener(LISTENER);
+            wrap(template);
         }
         return bean;
+    }
+
+    private static void wrap(RetryTemplate template) {
+        template.setRetryPolicy(UnreachableModelServerRetryPolicy.wrap(template.getRetryPolicy()));
     }
 }

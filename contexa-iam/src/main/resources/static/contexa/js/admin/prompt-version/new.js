@@ -1,8 +1,8 @@
 /*
- * Prompt versions, a new version (plan 3.10, screen 3): the base's parts, the fixed ones folded and the others open to
+ * Prompt versions, a new version: the base's parts, the fixed ones folded and the others open to
  * change or delete; parts and reference blocks to add; prepared parts to put in; the checks before saving as the text
  * changes; and the save, with the measurement of a security decision version at once or measure and compare after
- * it (quality plan 3.4), and another prompt's version used at once.
+ * it, and another prompt's version used at once.
  */
 (function (global) {
     'use strict';
@@ -62,7 +62,7 @@
         }
     }
 
-    // ----- quality plan 3.5: the wrong cases kept beside the editor -----
+    // ----- the wrong cases kept beside the editor -----
 
     /** The words of the reasons an answer cited: the reason codes in the reader's words, with their facts. */
     function reasonsOf(row) {
@@ -121,7 +121,7 @@
         content.replaceChildren(el('div', {class: 'zt-grid'}, left, card));
     }
 
-    /** Plan 3.3: the changes of the version in use, carried onto the newer base where it can take them. */
+    /** The changes of the version in use, carried onto the newer base where it can take them. */
     function carry(draft) {
         (draft.carried || []).filter(change => change.movable).forEach(change => {
             if (change.action === 'ADD') {
@@ -257,12 +257,12 @@
         return last;
     }
 
-    /** Plan 3.5: a prepared part the base put in stays in the next version unless it is taken out again. */
+    /** A prepared part the base put in stays in the next version unless it is taken out again. */
     function includedInBase(part, position) {
         const key = 'SYSTEM:' + part.key;
         const out = state.edits[key] && state.edits[key].action === 'DELETE';
         const details = el('details', {class: 'pv-part', 'data-pv-part': part.key, 'data-pv-mark': out ? 'DELETED' : 'INCLUDED'},
-            // K106: the title and the summary lead the head, so the marks of the parts share one column
+            // The title and the summary lead the head, so the marks of the parts share one column
             el('summary', {class: 'pv-part-head'}, el('span', {class: 'pv-part-lead'},
                 el('span', {class: 'pv-part-title pv-cut', text: position + ' ' + PV.partName(part)}),
                 el('span', {class: 'zt-muted pv-part-summary', text: t(out ? 'pv.new.takenOut' : 'pv.new.includedInBase')})),
@@ -419,7 +419,7 @@
         return (kind === 'SYSTEM' ? 'org-part-' : 'org-block-') + index;
     }
 
-    /** Plan 3.5 (decision D6): the parts Contexa prepared and leaves out, with what their measurement found. */
+    /** The parts Contexa prepared and leaves out, with what their measurement found. */
     function preparedBox(draft) {
         if (!draft.prepared || !draft.prepared.length) {
             return null;
@@ -565,7 +565,7 @@
                 el('span', {class: 'status-badge zt-chip', 'data-status': unknown ? 'WARN' : row.passed ? 'GOOD' : 'BAD',
                     text: t(unknown ? 'pv.check.unknown' : row.passed ? 'pv.check.passed' : 'pv.check.failed')}));
         });
-        // K64: the size counts the blocks added to the user prompt with the system prompt.
+        // The size counts the blocks added to the user prompt with the system prompt.
         const delta = view.systemTokens + (view.addedUserTokens || 0)
             - view.baseSystemTokens - (view.baseAddedUserTokens || 0);
         rows.push(el('div', {class: 'zt-result-row', 'data-pv-check': 'SIZE'},
@@ -586,7 +586,7 @@
     // ----- the save -----
 
     /**
-     * Quality plan 3.4: a version of the security decision is not used at once any more; it is saved and measured at
+     * A version of the security decision is not used at once any more; it is saved and measured at
      * once, or saved and taken to measure and compare. A measurement takes no reason. A version of another prompt, which
      * has no means of measurement, is still used at once with the reason given.
      */

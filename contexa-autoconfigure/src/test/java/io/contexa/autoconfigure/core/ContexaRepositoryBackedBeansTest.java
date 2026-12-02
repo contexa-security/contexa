@@ -26,7 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
+import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
@@ -126,7 +126,7 @@ class ContexaRepositoryBackedBeansTest {
                 .withUserConfiguration(HostApplicationPackage.class)
                 .withConfiguration(AutoConfigurations.of(
                         CoreDataAutoConfiguration.class,
-                        JpaRepositoriesAutoConfiguration.class))
+                        DataJpaRepositoriesAutoConfiguration.class))
                 .withBean(PlatformConfig.class, () -> PlatformConfig.builder().build())
                 .withBean(DataSource.class, () -> mock(DataSource.class))
                 .withPropertyValues(CONTEXA_DATASOURCE_PROPERTIES)

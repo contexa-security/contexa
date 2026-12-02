@@ -25,6 +25,7 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.AssignmentRecord;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.FrictionProfile;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.OnCallRecord;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -37,14 +38,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent OC-4: with Contexa's own records as its source, a value the sealed decision collected that says otherwise
- * is a mismatch (plan 2.1 of the prompt quality redesign: the collected values, not the prompt's lines).
+ * With Contexa's own records as its source, a value the sealed decision collected that says otherwise is a mismatch
+ * (the values it collected are compared, not the prompt's lines).
  */
 class CompanyRecordsFactSourceVerifierTest {
 
     private static final Instant AT = Instant.parse("2026-09-30T05:30:00Z");
 
     @Test
+    @DisplayName("A collected value that says otherwise than Contexa's records is a mismatch")
     void aCollectedValueThatSaysOtherwiseThanContexasRecordsIsAMismatch() {
         InMemoryCompanyRecordStore store = new InMemoryCompanyRecordStore();
         store.put(null, new CompanyRecordSet(List.of(new Person("alice", "eng-k", null)), null,

@@ -31,7 +31,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-13: an approved agent's own account signs in by Contexa's zero trust action alone and is never asked for the
+ * An approved agent's own account signs in by Contexa's zero trust action alone and is never asked for the
  * factors made for people; a person's account keeps the people's policy.
  */
 class AgentAccountMfaPolicyEvaluatorTest {

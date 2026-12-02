@@ -24,6 +24,7 @@ import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelection
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelector;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptShadowRelease;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptShadowRun;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -38,7 +39,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W6-9 (P6-CHANGE-6): a shadow run draws the scope's shadow bundle on a sampled request, apart from the decision: on a
+ * A shadow run draws the scope's shadow bundle on a sampled request, apart from the decision: on a
  * copy of the event as it came (its own event and request ids, the candidate bundle chosen, marked as a shadow run)
  * after the decision, within a daily call cap, and sealed as the SHADOW stage. A shadow run never makes another one.
  */
@@ -51,6 +52,7 @@ class PromptShadowRunnerTest {
     private final List<SecurityEvent> sealed = new ArrayList<>();
 
     @Test
+    @DisplayName("A sampled request with a shadow release gets a marked copy and the original stays as it was")
     void aSampledRequestWithAShadowReleaseGetsAMarkedCopyAndTheOriginalStaysAsItWas() {
         SecurityEvent event = event("evt-1");
 
@@ -73,6 +75,7 @@ class PromptShadowRunnerTest {
     }
 
     @Test
+    @DisplayName("The copy keeps no map or list of the original")
     @SuppressWarnings("unchecked")
     void theCopyKeepsNoMapOrListOfTheOriginal() {
         SecurityEvent event = event("evt-7");
@@ -90,6 +93,7 @@ class PromptShadowRunnerTest {
     }
 
     @Test
+    @DisplayName("The copy has none of the decisions identities so its trace and seal stay apart")
     void theCopyHasNoneOfTheDecisionsIdentitiesSoItsTraceAndSealStayApart() {
         SecurityEvent event = event("evt-9");
         event.addMetadata(SecurityPlaneAgent.EVENT_PROCESSING_IDENTITY, "identity-of-the-decision");
@@ -103,12 +107,14 @@ class PromptShadowRunnerTest {
     }
 
     @Test
+    @DisplayName("Without a shadow release or outside the sample there is no copy")
     void withoutAShadowReleaseOrOutsideTheSampleThereIsNoCopy() {
         assertThat(runner(100, 10, PromptBundleSelection.none()).prepare(event("evt-2"))).isNull();
         assertThat(runner(0, 10, candidate()).prepare(event("evt-3"))).isNull();
     }
 
     @Test
+    @DisplayName("A shadow release of a bundle outside the build is not run")
     void aShadowReleaseOfABundleOutsideTheBuildIsNotRun() {
         PromptBundleSelection elsewhere = new PromptBundleSelection("2026.01.01-v99.1", PromptBundleSelectionSource.SHADOW);
 
@@ -116,6 +122,7 @@ class PromptShadowRunnerTest {
     }
 
     @Test
+    @DisplayName("A shadow run makes no other shadow run")
     void aShadowRunMakesNoOtherShadowRun() {
         PromptShadowRunner runner = runner(100, 10, candidate());
         SecurityEvent copy = runner.prepare(event("evt-4"));
@@ -124,6 +131,7 @@ class PromptShadowRunnerTest {
     }
 
     @Test
+    @DisplayName("The copy is analysed apart and sealed as the shadow stage within the daily cap")
     void theCopyIsAnalysedApartAndSealedAsTheShadowStageWithinTheDailyCap() {
         PromptShadowRunner runner = runner(100, 1, candidate());
         SecurityEvent first = runner.prepare(event("evt-5"));
@@ -145,8 +153,9 @@ class PromptShadowRunnerTest {
         assertThat(sealed).containsExactly(first);
     }
 
-    /** N-SHD-1: the copy names the request its decision is sealed under and still has a request id of its own. */
+    /** The copy names the request its decision is sealed under and still has a request id of its own. */
     @Test
+    @DisplayName("The copy keeps the request of its decision and still has its own request ID")
     void theCopyKeepsTheRequestOfItsDecisionAndStillHasItsOwnRequestId() {
         SecurityEvent event = event("evt-10");
 
@@ -158,8 +167,9 @@ class PromptShadowRunnerTest {
                 .containsEntry("requestId", "req-1");
     }
 
-    /** N-SHD-1: without a request id the copy names the correlation id, else the event id, its decision is sealed under. */
+    /** Without a request id the copy names the correlation id, else the event id, its decision is sealed under. */
     @Test
+    @DisplayName("Without a request ID the copy names the correlation or the event of its decision")
     void withoutARequestIdTheCopyNamesTheCorrelationOrTheEventOfItsDecision() {
         SecurityEvent byCorrelation = SecurityEvent.builder().eventId("evt-11").userId("user-1").build();
         byCorrelation.addMetadata("correlationId", "corr-11");
@@ -172,10 +182,11 @@ class PromptShadowRunnerTest {
         assertThat(runner.prepare(byEvent).getMetadata()).containsEntry(PromptShadowRun.ORIGINAL_REQUEST_ID, "evt-12");
     }
 
-    // ----- plan 3.9: the versions of the database -----
+    // ----- the versions of the database -----
 
     /** The copy of a version of the database is drawn with that version, fixed on it as a decision's version is. */
     @Test
+    @DisplayName("A version of the database is fixed on the copy and the decisions content hash is not")
     void aVersionOfTheDatabaseIsFixedOnTheCopyAndTheDecisionsContentHashIsNot() {
         SecurityEvent event = event("evt-20");
         event.addMetadata("promptBundleSelection.contentHash", "hash-of-another-version");
@@ -189,6 +200,7 @@ class PromptShadowRunnerTest {
 
     /** A shadow release that is the version the request's decision runs is not run a second time. */
     @Test
+    @DisplayName("The version the decision runs is not run again alongside it")
     void theVersionTheDecisionRunsIsNotRunAgainAlongsideIt() {
         assertThat(runner(100, 10, "v2.0", new PromptShadowRelease("v2.0", null, null)).prepare(event("evt-21")))
                 .isNull();
@@ -202,6 +214,7 @@ class PromptShadowRunnerTest {
 
     /** The registry row's sample share runs in place of the configured one; an empty one keeps the configured share. */
     @Test
+    @DisplayName("The rows sample share runs in place of the configured one")
     void theRowsSampleShareRunsInPlaceOfTheConfiguredOne() {
         assertThat(runner(0, 10, "v1.0", new PromptShadowRelease("v2.0", 100, null)).prepare(event("evt-24")))
                 .isNotNull();
@@ -219,6 +232,7 @@ class PromptShadowRunnerTest {
 
     /** The registry row's daily limit runs in place of the configured cap; each release counts its own calls. */
     @Test
+    @DisplayName("The rows daily limit runs in place of the configured cap")
     void theRowsDailyLimitRunsInPlaceOfTheConfiguredCap() {
         PromptShadowRunner runner = runner(100, 10, "v1.0", new PromptShadowRelease("v2.0", null, 1));
         SecurityEvent first = runner.prepare(event("evt-27"));
@@ -240,6 +254,7 @@ class PromptShadowRunnerTest {
 
     /** A row's limit above the configured cap runs as many shadow runs a day as it sets. */
     @Test
+    @DisplayName("A rows limit above the configured cap runs as many as it sets")
     void aRowsLimitAboveTheConfiguredCapRunsAsManyAsItSets() {
         PromptShadowRunner runner = runner(100, 1, "v1.0", new PromptShadowRelease("v2.0", null, 3));
         int taken = 0;

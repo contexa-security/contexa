@@ -7,7 +7,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W2-2: a path family names a kind of request, not one instance. The host's URL template is the family when it gave
+ * A path family names a kind of request, not one instance. The host's URL template is the family when it gave
  * one; otherwise identifier segments of the request path become {id}, so reading another document is not a new path.
  */
 class SecuritySemanticNormalizerPathFamilyTest {

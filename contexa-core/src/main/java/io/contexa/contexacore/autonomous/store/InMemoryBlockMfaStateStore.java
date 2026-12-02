@@ -26,10 +26,10 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * In-memory BLOCK MFA state. Z-16 (1-d): with the in-memory decision repository the verification is kept there, as the
+ * In-memory BLOCK MFA state. With the in-memory decision repository the verification is kept there, as the
  * Redis keys sit side by side, so a logout of a user nothing restricts and the removal of the user's or agents' data
  * clear it with the pending flag and the failure count; with another repository it is kept here, in an
- * {@link ExpiringKeySpace} (N-1).
+ * {@link ExpiringKeySpace}.
  */
 public class InMemoryBlockMfaStateStore implements BlockMfaStateStore, ExpiringStateStore {
 

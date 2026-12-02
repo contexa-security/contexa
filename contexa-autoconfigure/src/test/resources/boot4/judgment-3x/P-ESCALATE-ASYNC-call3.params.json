@@ -1,0 +1,122 @@
+{
+ "max_tokens": 2560,
+ "model": "claude-haiku-5-5",
+ "output_format": {
+  "schema": {
+   "additionalProperties": false,
+   "properties": {
+    "action": {
+     "enum": [
+      "ALLOW",
+      "CHALLENGE",
+      "ESCALATE",
+      "BLOCK"
+     ],
+     "type": "string"
+    },
+    "hypothesis": {
+     "enum": [
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5"
+     ],
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    },
+    "reasonCodes": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "description": "RECORD_COVERS_WORK: you judged that this record, delegation or company policy covers this work by its target, purpose, period, limit and decision time\nRECORD_DECIDED_AFTER_REQUEST: the record was decided after this request\nRECORD_OUTSIDE_PERIOD: this request is outside the record's period\nRECORD_OTHER_TARGET: the record is for another target or purpose than this request\nRECORD_OVER_LIMIT: this request asks for more than the record allows\nRECORD_CUMULATIVE_OVER_LIMIT: what was already used under the record and this request together exceed its limit\nNO_COVERING_RECORD: you judged that no record stated for this request covers the work the policy asks a record for\nPOLICY_NOT_KNOWN: the company policy for this work is not known\nTICKET_CLAIM_FALSE: the ticket the requester names does not exist\nASSIGNED_TARGET: the requester is assigned to the target\nON_CALL: the requester is on call at the request time\nTRAVEL_EXPLAINS_NETWORK: you judged that a trip explains the network of this request\nBREAK_GLASS: an emergency access is declared\nDEVIATION_TIME: the time is not among the usual ones\nDEVIATION_DAY: the day is not among the usual ones\nDEVIATION_NETWORK: the network is not among the usual ones\nDEVIATION_DEVICE: the device is not among the usual ones\nDEVIATION_LOGIN_METHOD: the login method is not among the usual ones\nDEVIATION_TARGET: the target is not among the usual ones\nDEVIATION_ACTION: the action is not among the usual ones\nDEVIATION_RESOURCE_CLASS: the resource class is not among the usual ones\nDEVIATION_SIZE: the size is beyond the usual sizes\nDEVIATION_RATE: the request rate is beyond the usual rate\nDEVIATION_MOVEMENT: the movement from the previous place\nSESSION_DEVICE_CHANGE: the device changed within the session\nSESSION_NETWORK_CHANGE: the network address changed within the session\nBASELINE_MATCH: the compared dimensions are among the usual ones\nBASELINE_NOT_ESTABLISHED: the personal baseline is not established, so a comparison shows little\nDATA_NATURE_MISMATCH: you judged that what the data is does not fit the requester's role, assignment or usual work\nROLE_SCOPE_OUTSIDE: you judged that the action or category is not among what the scope group does\nRECENT_PERMISSION_CHANGE: a recent permission change\nTEMPORARY_ELEVATION: a temporary elevation is active\nVALUE_FROM_UNTRUSTED_OUTPUT: a value of this request's call arguments first appeared in the output of a tool, and neither the user's request nor the company's records name it\nDELEGATION_SCOPE_DRIFT: the comparison of this request with the delegation says drift: it leaves the allowed operations, resources or stated limits\nDELEGATION_OBJECTIVE_EXCEEDED: you judged that the amount, breadth or purpose of this request goes beyond what the delegation's objective calls for\nSESSION_SEQUENCE: you judged that the order, pace or amount of this session's requests changes the story\nREPEAT_IN_SESSION: the same action repeats in the session\nPRIOR_CHALLENGE_IN_SESSION: an earlier challenge or non-allow decision in this session\nCHALLENGE_VERIFIED_IN_SESSION: a challenge was passed in this session\nFAILED_LOGINS: recent failed logins\nMFA_FAILURES: recent MFA failures\nPAST_RECORD_SAME_TARGET: an earlier allowed record on the same target\nPAST_DENIED_SAME_ACTION: a recent non-allow decision or refusal of the same action\nVALIDATED_CASE_MATCH: a validated case matches\nCLIENT_SIGNAL_TAMPERING: a measured client tampering signal\nTENANT_CONFLICT: a tenant or organization conflict\nAUTHORIZATION_CONFLICT: an authorization conflict\nDATA_CONFLICT: a data conflict\nTHREAT_MATCH: a match with threat knowledge\nVERIFIED_SIGNAL: a signal the server itself confirmed for this request\nMATERIAL_CONTRADICTION: facts that weigh in the judgment contradict each other\nMATERIAL_MISSING_EVIDENCE: a fact that would separate the explanations is missing",
+        "enum": [
+         "RECORD_COVERS_WORK",
+         "RECORD_DECIDED_AFTER_REQUEST",
+         "RECORD_OUTSIDE_PERIOD",
+         "RECORD_OTHER_TARGET",
+         "RECORD_OVER_LIMIT",
+         "RECORD_CUMULATIVE_OVER_LIMIT",
+         "NO_COVERING_RECORD",
+         "POLICY_NOT_KNOWN",
+         "TICKET_CLAIM_FALSE",
+         "ASSIGNED_TARGET",
+         "ON_CALL",
+         "TRAVEL_EXPLAINS_NETWORK",
+         "BREAK_GLASS",
+         "DEVIATION_TIME",
+         "DEVIATION_DAY",
+         "DEVIATION_NETWORK",
+         "DEVIATION_DEVICE",
+         "DEVIATION_LOGIN_METHOD",
+         "DEVIATION_TARGET",
+         "DEVIATION_ACTION",
+         "DEVIATION_RESOURCE_CLASS",
+         "DEVIATION_SIZE",
+         "DEVIATION_RATE",
+         "DEVIATION_MOVEMENT",
+         "SESSION_DEVICE_CHANGE",
+         "SESSION_NETWORK_CHANGE",
+         "BASELINE_MATCH",
+         "BASELINE_NOT_ESTABLISHED",
+         "DATA_NATURE_MISMATCH",
+         "ROLE_SCOPE_OUTSIDE",
+         "RECENT_PERMISSION_CHANGE",
+         "TEMPORARY_ELEVATION",
+         "VALUE_FROM_UNTRUSTED_OUTPUT",
+         "DELEGATION_SCOPE_DRIFT",
+         "DELEGATION_OBJECTIVE_EXCEEDED",
+         "SESSION_SEQUENCE",
+         "REPEAT_IN_SESSION",
+         "PRIOR_CHALLENGE_IN_SESSION",
+         "CHALLENGE_VERIFIED_IN_SESSION",
+         "FAILED_LOGINS",
+         "MFA_FAILURES",
+         "PAST_RECORD_SAME_TARGET",
+         "PAST_DENIED_SAME_ACTION",
+         "VALIDATED_CASE_MATCH",
+         "CLIENT_SIGNAL_TAMPERING",
+         "TENANT_CONFLICT",
+         "AUTHORIZATION_CONFLICT",
+         "DATA_CONFLICT",
+         "THREAT_MATCH",
+         "VERIFIED_SIGNAL",
+         "MATERIAL_CONTRADICTION",
+         "MATERIAL_MISSING_EVIDENCE"
+        ],
+        "type": "string"
+       },
+       "fact": {
+        "pattern": "^[BSRFPU][0-9]{1,2}$",
+        "type": "string"
+       }
+      },
+      "required": [
+       "code",
+       "fact"
+      ],
+      "type": "object"
+     },
+     "minItems": 1,
+     "type": "array"
+    },
+    "riskScore": {
+     "type": "number"
+    }
+   },
+   "required": [
+    "action",
+    "riskScore",
+    "hypothesis",
+    "reasonCodes",
+    "reason"
+   ],
+   "type": "object"
+  },
+  "type": "json_schema"
+ },
+ "stream": false
+}

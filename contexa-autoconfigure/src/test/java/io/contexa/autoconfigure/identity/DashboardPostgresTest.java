@@ -15,8 +15,8 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
@@ -61,7 +61,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -81,8 +81,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * Plan step 9 on a real PostgreSQL database: every number the dashboard counts in one statement, against rows whose
- * numbers are known. The administrators by ROLE_ADMIN (K72), the accounts of people, the deny rules in force (K74), the
+ * On a real PostgreSQL database: every number the dashboard counts in one statement, against rows whose
+ * numbers are known. The administrators by ROLE_ADMIN, the accounts of people, the deny rules in force, the
  * blocks by their latest state, the agents, the admin changes, the refusals and the seal checks by hour with what is
  * written late, the step-ups of the period, and the permissions nothing uses.
  */
@@ -92,7 +92,7 @@ class DashboardPostgresTest {
     private static PostgresTestDatabase database;
     private static LocalContainerEntityManagerFactoryBean entityManagers;
     private static JdbcTemplate jdbc;
-    private static RoleHierarchyImpl hierarchy;
+    private static ReloadableRoleHierarchy hierarchy;
     private static LastAdministratorGuard guard;
     private static AuditLogRepository auditLog;
     private static PermissionRepository permissions;
@@ -118,7 +118,7 @@ class DashboardPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
         JpaRepositoryFactory repositories = new JpaRepositoryFactory(entityManager);
@@ -127,7 +127,7 @@ class DashboardPostgresTest {
         auditLog = repositories.getRepository(AuditLogRepository.class);
         permissions = repositories.getRepository(PermissionRepository.class);
         ipRules = repositories.getRepository(IpAccessRuleRepository.class);
-        hierarchy = new RoleHierarchyImpl();
+        hierarchy = new ReloadableRoleHierarchy();
         hierarchy.setHierarchy("");
         guard = new LastAdministratorGuard(users, roles, hierarchy, null);
     }
@@ -153,10 +153,10 @@ class DashboardPostgresTest {
         hierarchy.setHierarchy("");
     }
 
-    // ----- N2, K72: the administrators are the holders of ROLE_ADMIN -----
+    // ----- the administrators are the holders of ROLE_ADMIN -----
 
     @Test
-    @DisplayName("N2: the administrators are the enabled own accounts that hold ROLE_ADMIN, the hierarchy included")
+    @DisplayName("The administrators are the enabled own accounts that hold ROLE_ADMIN, the hierarchy included")
     void theAdministratorsAreTheHoldersOfRoleAdmin() {
         long admin = role("ROLE_ADMIN");
         long named = role("ADMIN");
@@ -183,10 +183,10 @@ class DashboardPostgresTest {
         assertThat(guard.administratorsWithoutMfa(1)).containsExactly("direct.admin");
     }
 
-    // ----- N3, N4: the accounts of people -----
+    // ----- the accounts of people -----
 
     @Test
-    @DisplayName("N3, N4: MFA, locks, dormancy and expired passwords among the enabled accounts of people")
+    @DisplayName("MFA, locks, dormancy and expired passwords among the enabled accounts of people")
     void theAccountsOfPeople() {
         long mfa = user("mfa.on", true);
         long locked = user("locked.now", false);
@@ -218,7 +218,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("N18: three or more failed logins in a row, or a lock, with the latest failure of the audit log")
+    @DisplayName("Three or more failed logins in a row, or a lock, with the latest failure of the audit log")
     void failedLoginsInARowAndLocksWithTheLatestFailure() {
         jdbc.update("update ctxa_users set failed_login_attempts = 5 where id = ?", user("five.failures", false));
         jdbc.update("update ctxa_users set failed_login_attempts = 3 where id = ?", user("three.failures", false));
@@ -238,10 +238,10 @@ class DashboardPostgresTest {
         assertThat(signals.get(1).lastFailureAt()).isNull();
     }
 
-    // ----- N9, K74: the deny rules in force -----
+    // ----- the deny rules in force -----
 
     @Test
-    @DisplayName("N9: an expired deny rule is not one in force, as the filter does not apply it")
+    @DisplayName("An expired deny rule is not one in force, as the filter does not apply it")
     void anExpiredDenyRuleIsNotCounted() {
         LocalDateTime local = LocalDateTime.now();
         ipRule("10.0.0.1", "DENY", true, null);
@@ -257,10 +257,10 @@ class DashboardPostgresTest {
         assertThat(service.countAllowRules()).isEqualTo(1);
     }
 
-    // ----- N6: the blocks by their latest state -----
+    // ----- the blocks by their latest state -----
 
     @Test
-    @DisplayName("N6: a user blocked now is counted once, by the state of the latest record")
+    @DisplayName("A user blocked now is counted once, by the state of the latest record")
     void theBlocksByTheirLatestState() {
         block("released", "BLOCKED", now.minus(Duration.ofHours(5)), 1);
         block("released", "RESOLVED", now.minus(Duration.ofHours(4)), 1);
@@ -281,10 +281,10 @@ class DashboardPostgresTest {
                         tuple("tie", "BLOCKED", 1));
     }
 
-    // ----- N8: the sessions of the last 30 minutes -----
+    // ----- the sessions of the last 30 minutes -----
 
     @Test
-    @DisplayName("N8: the sessions used in the last 30 minutes, an idle or ended one left out")
+    @DisplayName("The sessions used in the last 30 minutes, an idle or ended one left out")
     void theSessionsOfTheLastHalfHour() {
         session("recent", now.minus(Duration.ofMinutes(10)), false);
         session("idle", now.minus(Duration.ofMinutes(40)), false);
@@ -293,10 +293,10 @@ class DashboardPostgresTest {
         assertThat(queries.sessionsSince(now.minus(Duration.ofMinutes(30)))).isEqualTo(1);
     }
 
-    // ----- N10: the agents -----
+    // ----- the agents -----
 
     @Test
-    @DisplayName("N10: the agents by status, the delegations that hold, the confirmations waiting and overdue")
+    @DisplayName("The agents by status, the delegations that hold, the confirmations waiting and overdue")
     void theAgentsCountedWhereTheyAreKept() {
         agent("a1", "ACTIVE");
         agent("a2", "ACTIVE");
@@ -321,10 +321,10 @@ class DashboardPostgresTest {
         assertThat(confirmations.countOverdue(now)).isEqualTo(confirmations.overdue(now, 100).size());
     }
 
-    // ----- N14, N15, N19: the audit log -----
+    // ----- the audit log -----
 
     @Test
-    @DisplayName("N19: the admin changes by kind and the latest of them, a refusal and a failed synchronisation left out")
+    @DisplayName("The admin changes by kind and the latest of them, a refusal and a failed synchronisation left out")
     void theAdminChangesOfThePeriod() {
         Instant from = now.minus(Duration.ofDays(7));
         audit("POLICY_UPDATED", "policy.owner", "Payment window", "APPROVED", "SUCCESS", now.minus(Duration.ofHours(1)));
@@ -354,7 +354,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("K102: the overrides of the period [start, end), a refused one none, the same on the event log")
+    @DisplayName("The overrides of the period [start, end), a refused one none, the same on the event log")
     void theOverridesOfThePeriodAsTheAdminChangesCountThem() {
         Instant from = now.minus(Duration.ofDays(7));
         audit("ADMIN_OVERRIDE", "admin", "lee.minseo", "APPROVE", "APPROVED", now.minus(Duration.ofHours(4)));
@@ -372,7 +372,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("K105: the admin override card opens the overrides it counts; the category lists the refused one too")
+    @DisplayName("The admin override card opens the overrides it counts; the category lists the refused one too")
     void theOverrideCardOpensTheOverridesItCounts() {
         Instant from = now.minus(Duration.ofDays(7));
         audit("ADMIN_OVERRIDE", "admin", "lee.minseo", "APPROVE", "APPROVED", now.minus(Duration.ofHours(4)));
@@ -394,7 +394,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("K109: a new installation's own records are no admin change: the timeline is empty, every kind 0")
+    @DisplayName("A new installation's own records are no admin change: the timeline is empty, every kind 0")
     void theSystemsOwnRecordsAreNoAdminChange() {
         Instant from = now.minus(Duration.ofDays(7));
         systemsOwnRecords();
@@ -407,7 +407,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("K109: beside the system's own records the administrators' changes and the document folder's versions,"
+    @DisplayName("Beside the system's own records the administrators' changes and the document folder's versions,"
             + " counted by kind as listed")
     void theAdministratorsChangesBesideTheSystemsOwn() {
         Instant from = now.minus(Duration.ofDays(7));
@@ -436,7 +436,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("K114: a version made from a document is one change, read by its registration; one made on the screen"
+    @DisplayName("A version made from a document is one change, read by its registration; one made on the screen"
             + " by its creation")
     void aVersionFromADocumentIsOneChange() {
         Instant from = now.minus(Duration.ofDays(7));
@@ -485,7 +485,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("N14, N15: the records of each of the last seven days, every day listed")
+    @DisplayName("The records of each of the last seven days, every day listed")
     void theRecordsOfEachDay() {
         LocalDate today = LocalDate.ofInstant(now, ZoneId.systemDefault());
         LocalDate first = today.minusDays(6);
@@ -511,10 +511,10 @@ class DashboardPostgresTest {
         assertThat(queries.count("AUTHENTICATION_FAILURE", now.minus(Duration.ofDays(1)), now)).isEqualTo(2);
     }
 
-    // ----- N20: the refusals of signed-in users, by hour, and what is written late -----
+    // ----- the refusals of signed-in users, by hour, and what is written late -----
 
     @Test
-    @DisplayName("N20: the refusals of signed-in users by resource and by user, a late record reaching its hour")
+    @DisplayName("The refusals of signed-in users by resource and by user, a late record reaching its hour")
     void theRefusalsByHourWithTheLateRecords() {
         Instant hour = now.minus(Duration.ofHours(2));
         for (int i = 0; i < 3; i++) {
@@ -550,10 +550,10 @@ class DashboardPostgresTest {
                 .extracting(Count::key, Count::count).containsExactly(tuple("alice", 4L), tuple("bob", 2L));
     }
 
-    // ----- N7: the seal checks by hour, and a record changed after its hour was checked -----
+    // ----- the seal checks by hour, and a record changed after its hour was checked -----
 
     @Test
-    @DisplayName("N7: a broken seal is counted by the hourly pass, and found again when its hour is checked again")
+    @DisplayName("A broken seal is counted by the hourly pass, and found again when its hour is checked again")
     void brokenSealsAreCountedAndFoundAgain() {
         HmacEvidenceSigner signer = new HmacEvidenceSigner(Map.of("k1", "0123456789abcdef0123456789abcdef"
                 .getBytes(StandardCharsets.UTF_8)), "k1");
@@ -580,7 +580,7 @@ class DashboardPostgresTest {
     }
 
     @Test
-    @DisplayName("K103: the broken seals the dashboard counts are the ones the event log lists from the link's start")
+    @DisplayName("The broken seals the dashboard counts are the ones the event log lists from the link's start")
     void theBrokenSealsCountedAreTheOnesTheLogLists() {
         HmacEvidenceSigner signer = new HmacEvidenceSigner(Map.of("k1", "0123456789abcdef0123456789abcdef"
                 .getBytes(StandardCharsets.UTF_8)), "k1");
@@ -611,10 +611,10 @@ class DashboardPostgresTest {
         assertThat(model.getAttribute("from")).isEqualTo(hourOfFrom.toString());
     }
 
-    // ----- N17: the step-ups of the period -----
+    // ----- the step-ups of the period -----
 
     @Test
-    @DisplayName("N17: the users challenged three times or more in the period, from the console's hourly table")
+    @DisplayName("The users challenged three times or more in the period, from the console's hourly table")
     void theUsersChallengedThreeTimesInThePeriod() {
         Instant first = now.minus(Duration.ofHours(5)).truncatedTo(ChronoUnit.HOURS);
         Instant second = now.minus(Duration.ofHours(2)).truncatedTo(ChronoUnit.HOURS);
@@ -622,27 +622,27 @@ class DashboardPostgresTest {
         challenges("often", second, 2);
         challenges("twice", second, 2);
         challenges("long.ago", now.minus(Duration.ofDays(10)).truncatedTo(ChronoUnit.HOURS), 5);
-        // K104: the decisions behind the counts; the latest step-up, not its hour, is the user's last signal
+        // The decisions behind the counts; the latest step-up, not its hour, is the user's last signal
         decision("often-1", "often", "CHALLENGE", "FIRST", first.plus(Duration.ofMinutes(5)));
         decision("often-2", "often", "CHALLENGE", "FIRST", second.plus(Duration.ofMinutes(17)));
         decision("often-3", "often", "CHALLENGE", "FIRST", second.plus(Duration.ofMinutes(41)));
         decision("often-retry", "often", "CHALLENGE", "RETRY", second.plus(Duration.ofMinutes(50)));
         decision("often-allowed", "often", "ALLOW", "FIRST", second.plus(Duration.ofMinutes(55)));
         ZeroTrustConsoleService console = new ZeroTrustConsoleService(() -> jdbc, new SecurityZeroTrustProperties(),
-                null, new ObjectMapper(), () -> null, false, clock);
+                null, ContexaJsonMappers.mapper(), () -> null, false, clock);
 
         List<UserChallenges> users = console.challengedAtLeast("week", 3, 10);
 
         assertThat(users).extracting(UserChallenges::user, UserChallenges::challenges).containsExactly(tuple("often", 4L));
         assertThat(Instant.parse(users.get(0).lastAt())).isEqualTo(second.plus(Duration.ofMinutes(41)));
-        assertThat(new ZeroTrustDecisionRecords(() -> jdbc, null, null, new ObjectMapper(), clock).reviewPending())
+        assertThat(new ZeroTrustDecisionRecords(() -> jdbc, null, null, ContexaJsonMappers.mapper(), clock).reviewPending())
                 .isZero();
     }
 
-    // ----- N5: the permissions nothing uses -----
+    // ----- the permissions nothing uses -----
 
     @Test
-    @DisplayName("N5: a permission no resource links and no role carries is a candidate of the unused ones")
+    @DisplayName("A permission no resource links and no role carries is a candidate of the unused ones")
     void thePermissionsNothingUses() {
         permission("URL_UNUSED", null);
         long carried = permission("URL_CARRIED", null);

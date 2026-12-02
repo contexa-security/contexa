@@ -27,6 +27,7 @@ import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccess
 import io.contexa.contexaidentity.security.handler.login.LoginFactsAuthenticationProvider;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.ott.ContexaOneTimeTokens;
+import io.contexa.contexaidentity.security.service.ott.MfaStepOneTimeTokenAuthenticationToken;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
@@ -112,8 +113,8 @@ public abstract class BaseOttAuthenticationAdapter extends AbstractAuthenticatio
                         FactorContext step = flows != null ? flows.loadFactorContextFromRequest(request) : null;
                         return step != null && MfaFlowTypeUtils.isMfaFlow(step.getFlowTypeName())
                                 && step.getUsername() != null && !step.getUsername().isBlank()
-                                ? OneTimeTokenAuthenticationToken.unauthenticated(step.getUsername(), code.trim())
-                                : OneTimeTokenAuthenticationToken.unauthenticated(code.trim());
+                                ? new MfaStepOneTimeTokenAuthenticationToken(step.getUsername(), code.trim())
+                                : new OneTimeTokenAuthenticationToken(code.trim());
                     })
                     // Spring's provider takes the account the code names as it is: the store refuses a locked or disabled one
                     .authenticationProvider(new LoginFactsAuthenticationProvider(new OneTimeTokenAuthenticationProvider(

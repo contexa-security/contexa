@@ -18,7 +18,7 @@ package io.contexa.contexacore.autonomous.context.decision;
 import java.util.List;
 
 /**
- * One company record checked at the time of the request (W2-5).
+ * One company record checked at the time of the request.
  *
  * @param recordId   the record's ID ({@code APR-...}, {@code TCK-...})
  * @param kind       APPROVAL or TICKET
@@ -30,7 +30,7 @@ import java.util.List;
  *                   record sets no limit or the count cannot be made
  * @param claimFalse whether the requester named the record and it does not exist
  * @param unknowns   what the engine could not check, in words; a record that nothing fails but with an unknown is
- *                   neither valid nor failed (P2 correction 3)
+ *                   neither valid nor failed
  */
 public record RecordCheck(
         String recordId,

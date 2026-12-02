@@ -17,6 +17,7 @@ package io.contexa.contexacommon.bridge;
 
 import io.contexa.contexacommon.security.network.ClientIpResolutionPolicy;
 import io.contexa.contexacommon.security.network.ClientIpResolver;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClientIpResolverTest {
 
     @Test
+    @DisplayName("Trusted proxy policy should ignore forwarded header when trusted proxy list is empty")
     void trustedProxyPolicyShouldIgnoreForwardedHeaderWhenTrustedProxyListIsEmpty() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -38,6 +40,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Trusted proxy policy should resolve forwarded header from trusted CIDR")
     void trustedProxyPolicyShouldResolveForwardedHeaderFromTrustedCidr() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -51,6 +54,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Legacy policy should preserve existing forwarded header compatibility")
     void legacyPolicyShouldPreserveExistingForwardedHeaderCompatibility() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -62,8 +66,9 @@ class ClientIpResolverTest {
         assertThat(clientIp).isEqualTo("203.0.113.20");
     }
 
-    /** PR-69: a proxy appends the address it saw, so what the client wrote stays on the left of it. */
+    /** A proxy appends the address it saw, so what the client wrote stays on the left of it. */
     @Test
+    @DisplayName("Trusted proxy policy should not take the address a client wrote before the proxy")
     void trustedProxyPolicyShouldNotTakeTheAddressAClientWroteBeforeTheProxy() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -76,6 +81,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Trusted proxy policy should walk back through every trusted proxy")
     void trustedProxyPolicyShouldWalkBackThroughEveryTrustedProxy() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -88,6 +94,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Trusted proxy policy should read the header lines as one list")
     void trustedProxyPolicyShouldReadTheHeaderLinesAsOneList() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -101,6 +108,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Trusted proxy policy should stop at what is not an address")
     void trustedProxyPolicyShouldStopAtWhatIsNotAnAddress() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -113,6 +121,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Trusted proxy policy should keep only the address of a hop with a port")
     void trustedProxyPolicyShouldKeepOnlyTheAddressOfAHopWithAPort() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");
@@ -125,6 +134,7 @@ class ClientIpResolverTest {
     }
 
     @Test
+    @DisplayName("Trusted proxy policy should fall back when the header names no address")
     void trustedProxyPolicyShouldFallBackWhenTheHeaderNamesNoAddress() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setRemoteAddr("10.0.0.10");

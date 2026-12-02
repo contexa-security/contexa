@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.version;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptBundles;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceResolutionContext;
@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Plan 3.9: the version table read by the release machinery. The catalog reads it on every call (a version saved after
+ * The version table read by the release machinery. The catalog reads it on every call (a version saved after
  * the start is seen at once), a version runs when it is there and not hidden, the version a scope decides with is the
  * one the resolver chooses (its label, else the newest Contexa version), a finished trial is evidence of a version, the
  * shadow release of a version carries its row's share and limit, and the replay targets are the shown versions.
@@ -102,7 +102,7 @@ class JdbcPromptVersionCatalogPostgresTest {
         versions = new PromptVersionService(() -> jdbc, SecurityDecisionPromptDocument.productReleases(), TARGETS, null,
                 CLOCK);
         versions.registerProducts(null);
-        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, new ObjectMapper())
+        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, ContexaJsonMappers.mapper())
                 .registrySelector(), versions, () -> null, CLOCK);
         catalog = new JdbcPromptVersionCatalog(versions, () -> jdbc, () -> resolver);
     }
@@ -152,14 +152,14 @@ class JdbcPromptVersionCatalogPostgresTest {
         assertThat(catalog.deciding(SCOPE, PROMPT)).contains("v1.0");
 
         registry("v2.0", "ACTIVE");
-        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, new ObjectMapper())
+        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, ContexaJsonMappers.mapper())
                 .registrySelector(), versions, () -> null, CLOCK);
         assertThat(catalog.deciding(SCOPE, PROMPT)).contains("v2.0");
 
         // A canary of part of the users is not what the scope decides with.
         registry("v1.0", "CANARY");
         jdbc.update("update ctxa_prompt_governance_registry set canary_percent = 50 where prompt_version = 'v1.0'");
-        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, new ObjectMapper())
+        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, ContexaJsonMappers.mapper())
                 .registrySelector(), versions, () -> null, CLOCK);
         assertThat(catalog.deciding(SCOPE, PROMPT)).contains("v2.0");
         assertThat(new JdbcPromptVersionCatalog(versions, () -> jdbc, () -> null).deciding(SCOPE, PROMPT)).isEmpty();
@@ -178,7 +178,7 @@ class JdbcPromptVersionCatalogPostgresTest {
         assertThat(catalog.trialFinished("TENANT_A", PROMPT, "v2.0")).isFalse();
     }
 
-    /** Plan 3.4: the version run alongside the decisions carries its row's share and limit; a hidden one is none. */
+    /** The version run alongside the decisions carries its row's share and limit; a hidden one is none. */
     @Test
     void theShadowReleaseOfAVersionCarriesItsRowsShareAndLimit() {
         organization("Finance closing");
@@ -193,18 +193,18 @@ class JdbcPromptVersionCatalogPostgresTest {
 
         jdbc.update("update ctxa_prompt_version set hidden = true where version_number = 2");
         PromptVersionResolver later = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc,
-                new ObjectMapper()).registrySelector(), versions, () -> null, CLOCK);
+                ContexaJsonMappers.mapper()).registrySelector(), versions, () -> null, CLOCK);
         assertThat(later.shadowRelease(context, "user-1")).isEqualTo(PromptShadowRelease.none());
     }
 
-    /** Plan 3.8 (10): the replay targets are the shown versions of the database, newest first. */
+    /** The replay targets are the shown versions of the database, newest first. */
     @Test
     void theReplayTargetsAreTheShownVersionsOfTheDatabase() {
         organization("Finance closing");
         organization("Payroll");
         versions.hide(null, PROMPT, 2, "admin");
         SealedDecisionReplays replays = new SealedDecisionReplays(mock(SealedEvidencePackageRepository.class),
-                () -> null, null, null, new ObjectMapper(), new SealedEvidencePackageIntegrity(), () -> catalog);
+                () -> null, null, null, ContexaJsonMappers.mapper(), new SealedEvidencePackageIntegrity(), () -> catalog);
 
         assertThat(replays.bundles()).containsExactly("v3.0", "v1.0");
     }

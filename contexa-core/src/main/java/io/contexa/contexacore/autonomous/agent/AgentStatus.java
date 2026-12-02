@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
-/** Where an agent stands in its life cycle (A1-6, AG-11f). */
+/** Where an agent stands in its life cycle. */
 public enum AgentStatus {
 
     /** In service. */

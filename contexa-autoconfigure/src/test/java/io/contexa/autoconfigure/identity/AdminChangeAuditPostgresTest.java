@@ -73,7 +73,7 @@ import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -98,7 +98,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
 /**
- * K75 and K76 on a real PostgreSQL database, through the console's services in transactions: a change of a group, a
+ * On a real PostgreSQL database, through the console's services in transactions: a change of a group, a
  * permission, a role hierarchy, a role assignment of the access center, the password policy and the system settings
  * is audited once it is committed, with its category, action, actor and target, and the dashboard's recent admin
  * changes count it by its kind; a change the last administrator's guard refuses records nothing, nor does a save that
@@ -111,7 +111,7 @@ class AdminChangeAuditPostgresTest {
     private static LocalContainerEntityManagerFactoryBean entityManagers;
     private static TransactionTemplate transactions;
     private static JdbcTemplate jdbc;
-    private static RoleHierarchyImpl hierarchy;
+    private static ReloadableRoleHierarchy hierarchy;
     private static GroupServiceImpl groupService;
     private static PermissionServiceImpl permissionService;
     private static RoleHierarchyService hierarchyService;
@@ -144,7 +144,7 @@ class AdminChangeAuditPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         transactions = new TransactionTemplate(new JpaTransactionManager(entityManagers.getObject()));
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
@@ -154,7 +154,7 @@ class AdminChangeAuditPostgresTest {
         RoleRepository roles = repositories.getRepository(RoleRepository.class);
         RoleHierarchyRepository hierarchies = repositories.getRepository(RoleHierarchyRepository.class);
         PermissionRepository permissions = repositories.getRepository(PermissionRepository.class);
-        hierarchy = new RoleHierarchyImpl();
+        hierarchy = new ReloadableRoleHierarchy();
         hierarchy.setHierarchy("");
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
@@ -297,7 +297,7 @@ class AdminChangeAuditPostgresTest {
                 .isEqualTo(tuple("SYSTEM_SETTINGS_CHANGED", "SYSTEM_SETTINGS_CHANGED"));
     }
 
-    /** K130: the IP access rules and the sessions an administrator ends are audited and counted by their kinds. */
+    /** The IP access rules and the sessions an administrator ends are audited and counted by their kinds. */
     @Test
     void theIpRulesAndTheEndedSessionsAreAuditedAndCounted() {
         Instant from = Instant.now().minus(Duration.ofHours(1));

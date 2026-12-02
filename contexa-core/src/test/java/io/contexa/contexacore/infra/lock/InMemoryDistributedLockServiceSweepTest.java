@@ -17,6 +17,7 @@ package io.contexa.contexacore.infra.lock;
 
 import io.contexa.contexacore.autonomous.store.InMemoryStateSweeper;
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -25,7 +26,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (F4, item 6): a lock past its timeout no longer stays in memory until its key is used again; the shared sweep releases
+ * A lock past its timeout no longer stays in memory until its key is used again; the shared sweep releases
  * it, as Redis expires the lock's key, and leaves a lock in force.
  */
 class InMemoryDistributedLockServiceSweepTest {
@@ -34,6 +35,7 @@ class InMemoryDistributedLockServiceSweepTest {
     private final InMemoryDistributedLockService locks = new InMemoryDistributedLockService(clock);
 
     @Test
+    @DisplayName("The sweep releases a lock past its timeout and keeps a lock in force")
     void theSweepReleasesALockPastItsTimeoutAndKeepsALockInForce() {
         assertThat(locks.tryLock("lapsed", "first", Duration.ofSeconds(1))).isTrue();
         assertThat(locks.tryLock("held", "second", Duration.ofMinutes(10))).isTrue();

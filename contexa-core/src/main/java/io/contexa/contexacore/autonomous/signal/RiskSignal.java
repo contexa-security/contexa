@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A change of a subject's risk level that a Contexa decision made (docs/agent A5-8, CAEP risk-level-change): the
+ * A change of a subject's risk level that a Contexa decision made (CAEP risk-level-change): the
  * subject, the level before and after, and the decision's reason.
  *
  * @param tenantId      the tenant, or null

@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
 /**
- * Quality plan 9 (K161): the canonical context a replay fixed for its event was not there when its prompt was drawn
+ * The canonical context a replay fixed for its event was not there when its prompt was drawn
  * (the contexts a replay fixes are kept for a while and up to a number). The prompt of a replay is not drawn with the
  * context the provider resolves now instead: that would be another decision's inputs under the sealed decision's name.
  */

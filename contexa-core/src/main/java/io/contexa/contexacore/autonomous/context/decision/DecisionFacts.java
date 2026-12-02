@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The decision facts of one request (W2-5), in the order the prompt states them. Every reader of the facts (the
+ * The decision facts of one request, in the order the prompt states them. Every reader of the facts (the
  * prompt, the sealed record, the response inspector, the verification) reads this one computation.
  *
  * @param facts      the known facts, each with its ID ({@code F1}, ...)
@@ -52,7 +52,7 @@ public record DecisionFacts(List<DecisionFact> facts, List<Deviation> deviations
     }
 
     /**
-     * The facts with the IDs the prompt drew for them, by fact name (W3-13); a fact the prompt did not draw has none.
+     * The facts with the IDs the prompt drew for them, by fact name; a fact the prompt did not draw has none.
      */
     public DecisionFacts withPromptIds(Map<String, String> ids) {
         Map<String, String> drawn = ids == null ? Map.of() : ids;

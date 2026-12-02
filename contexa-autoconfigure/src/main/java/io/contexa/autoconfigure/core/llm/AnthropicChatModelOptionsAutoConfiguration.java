@@ -18,7 +18,6 @@ package io.contexa.autoconfigure.core.llm;
 import io.contexa.autoconfigure.properties.AnthropicModelCapabilitiesProperties;
 import io.contexa.contexacore.std.llm.client.AnthropicThinkingRules;
 import io.contexa.contexacore.std.llm.client.ProviderAwareChatOptionsFactory;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -34,7 +33,7 @@ import org.springframework.core.env.Environment;
  * The Anthropic chat model options for the Claude models Contexa runs. Its post-processors take nothing and read the
  * environment through EnvironmentAware: a post-processor bean method that takes a bean by type makes Spring create
  * FactoryBeans and what they need while post-processors are being registered, and those beans then miss the
- * post-processors (the chat model among them). R-9: the default options of the chat models are set on Contexa's own
+ * post-processors (the chat model among them). The default options of the chat models are set on Contexa's own
  * instances ({@link ContexaChatModelCopies}), not on the application's beans.
  */
 @AutoConfiguration(beforeName = "org.springframework.ai.model.anthropic.autoconfigure.AnthropicChatAutoConfiguration")
@@ -46,7 +45,7 @@ public class AnthropicChatModelOptionsAutoConfiguration {
         return new CapabilitiesBridge();
     }
 
-    /** Design 4.5-A: the start refuses the Anthropic thinking settings a layer model or Spring AI 1.1 contradicts. */
+    /** The start refuses the Anthropic thinking settings a layer model contradicts or Contexa does not send. */
     @Bean(name = "contexaAnthropicThinkingSettingsVerifier")
     public static AnthropicThinkingSettingsVerifier anthropicThinkingSettingsVerifier() {
         return new AnthropicThinkingSettingsVerifier();
@@ -59,14 +58,11 @@ public class AnthropicChatModelOptionsAutoConfiguration {
     }
 
     /**
-     * Hands the configured Claude models that take only the default sampling and the thinking capability table to the
-     * options factory, and takes every sampling value out when the Anthropic API version refuses them all.
+     * Hands the thinking capability table to the options factory. No Anthropic request carries a sampling value whatever
+     * anthropic-version header the application sets: Spring AI 2.1 discards every one, and Contexa's options leave them
+     * out for every Claude model ({@link ProviderAwareChatOptionsFactory}).
      */
-    @Slf4j
     public static final class CapabilitiesBridge implements BeanFactoryPostProcessor, EnvironmentAware {
-
-        /** The first Anthropic API version that refuses every sampling value (Claude API migration guide). */
-        static final String SAMPLING_FREE_API_VERSION = "2026-10-21";
 
         private Environment environment;
 
@@ -79,19 +75,7 @@ public class AnthropicChatModelOptionsAutoConfiguration {
         public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) throws BeansException {
             if (environment != null) {
                 AnthropicModelCapabilitiesProperties capabilities = capabilities(environment);
-                ProviderAwareChatOptionsFactory.configureAnthropicModelCapabilities(
-                        capabilities.getDefaultSamplingOnlyPatterns());
                 AnthropicThinkingRules.configureCapabilities(capabilities.getThinking());
-                String version = environment.getProperty("spring.ai.anthropic.version", "").trim();
-                boolean samplingFree = version.matches("\\d{4}-\\d{2}-\\d{2}")
-                        && version.compareTo(SAMPLING_FREE_API_VERSION) >= 0;
-                ProviderAwareChatOptionsFactory.configureAnthropicSamplingNeverSent(samplingFree);
-                if (samplingFree) {
-                    log.warn("[AnthropicThinking] spring.ai.anthropic.version {} refuses every temperature, top_p and"
-                            + " top_k value on every model (Claude API migration guide 2026-10-21); Anthropic requests"
-                            + " carry none, and the platform's determinism temperature is recorded as not applied.",
-                            version);
-                }
             }
         }
     }

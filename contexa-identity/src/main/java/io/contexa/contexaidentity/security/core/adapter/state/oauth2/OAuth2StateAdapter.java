@@ -9,7 +9,7 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.OAuth2ServerMode;
 import io.contexa.contexacommon.enums.TokenTransportType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
@@ -75,7 +75,7 @@ public final class OAuth2StateAdapter implements StateAdapter {
      * no bean of those types is offered by type.
      */
     private static final String BOOT_GENERATED_KEYS =
-            "org.springframework.boot.autoconfigure.security.oauth2.server.servlet.OAuth2AuthorizationServerJwtAutoConfiguration";
+            "org.springframework.boot.security.oauth2.server.authorization.autoconfigure.servlet.OAuth2AuthorizationServerJwtAutoConfiguration";
 
     private static final String ID = "oauth2";
     private static final String OAUTH2_LOGOUT_SUCCESS_HANDLER = "contexaOauth2LogoutSuccessHandler";
@@ -88,13 +88,13 @@ public final class OAuth2StateAdapter implements StateAdapter {
     }
 
     @Override
-    public void apply(HttpSecurity http, PlatformContext platformCtx) throws Exception {
+    public void apply(HttpSecurity http, PlatformContext platformCtx) {
         apply(http, platformCtx, http != null ? http.getSharedObject(AuthenticationFlowConfig.class) : null);
     }
 
     /** Applies the state to the flow's chain, with the customizer the flow's {@code .oauth2(customizer)} gave. */
     @Override
-    public void apply(HttpSecurity http, PlatformContext platformCtx, AuthenticationFlowConfig flowConfig) throws Exception {
+    public void apply(HttpSecurity http, PlatformContext platformCtx, AuthenticationFlowConfig flowConfig) {
         Objects.requireNonNull(http, "HttpSecurity cannot be null for OAuth2StateAdapter.apply");
         Objects.requireNonNull(platformCtx, "PlatformContext cannot be null for OAuth2StateAdapter.apply");
         ApplicationContext appContext = Objects.requireNonNull(
@@ -143,7 +143,7 @@ public final class OAuth2StateAdapter implements StateAdapter {
                     && properties.getTokenTransportType() != TokenTransportType.COOKIE
                     && TOKEN_PERSISTENCE_MEMORY.equalsIgnoreCase(properties.getTokenPersistence())
                     && PAGE_NAVIGATION_LIMIT_REPORTED.compareAndSet(false, true)) {
-                // O-2: valid for an SPA, so a warning rather than an error.
+                // Valid for an SPA, so a warning rather than an error.
                 log.warn("OAuth2 state with the {} token transport and memory token persistence: browser page "
                                 + "navigations carry no access token, so server-rendered pages stay unauthenticated "
                                 + "after login. Use the COOKIE transport for server-rendered pages.",
@@ -173,7 +173,7 @@ public final class OAuth2StateAdapter implements StateAdapter {
     }
 
     /**
-     * What Contexa issues it checks with its own keys, taken by its name (R-17 of docs/agent/운영모드-정상화-구현계획.md: it is a
+     * What Contexa issues it checks with its own keys, taken by its name (it is a
      * held bean wherever the application could take it). A resource server only checks another issuer's tokens, so there the
      * application's decoder (Boot's for an issuer-uri, or its own) serves when it has exactly one.
      */
@@ -215,7 +215,7 @@ public final class OAuth2StateAdapter implements StateAdapter {
 
     /**
      * Gives the authorization server of this chain Contexa's own encoder, keys, stores and settings, each by its name: wherever
-     * the application could take them they are held beans (R-17 of docs/agent/운영모드-정상화-구현계획.md), and asked for by type
+     * the application could take them they are held beans, and asked for by type
      * the server would find the application's or Spring Boot's.
      */
     private void configureAuthorizationServer(HttpSecurity http, ApplicationContext appContext) {
@@ -268,8 +268,8 @@ public final class OAuth2StateAdapter implements StateAdapter {
 
     /**
      * The keys of Contexa's authorization server, by their name. The chain publishes them in its JWK set: asked for by type,
-     * the authorization server would publish Spring Boot's generated key wherever Contexa's keys are held (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md), and no token the chain signs would verify against it.
+     * the authorization server would publish Spring Boot's generated key wherever Contexa's keys are held,
+     * and no token the chain signs would verify against it.
      */
     @SuppressWarnings("unchecked")
     private static JWKSource<SecurityContext> contexaKeys(ApplicationContext appContext) {
@@ -325,7 +325,7 @@ public final class OAuth2StateAdapter implements StateAdapter {
         return appContext.getBean(AuthContextProperties.class).getUrls().getPrimary().getFormLoginPage();
     }
 
-    private void configureLogout(HttpSecurity http, ApplicationContext appContext) throws Exception {
+    private void configureLogout(HttpSecurity http, ApplicationContext appContext) {
         try {
             LogoutHandler logoutHandler = appContext.getBean("contexaCompositeLogoutHandler", LogoutHandler.class);
             LogoutSuccessHandler logoutSuccessHandler = resolveLogoutSuccessHandler(http, appContext);

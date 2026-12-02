@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * What the response check found of the reason codes of the answer a decision kept (quality plan 3.3, 3.6): how many
+ * What the response check found of the reason codes of the answer a decision kept: how many
  * facts the codes cite, how many of those are lines the prompt drew, how many of these the check named, and each code's
  * finding. The decision path works the findings out to decide whether to ask the model again and reduced them to one
  * text; this keeps them, so that the citation accuracy can be counted on every decision and on every replay:
@@ -52,7 +52,7 @@ public record SecurityDecisionCitationCheck(State state, int cited, Integer pres
         /** The citations were checked against the facts the prompt was drawn from. */
         CHECKED,
         /**
-         * The check was left out, because the canonical context the prompt was drawn from was not there (plan 6-2).
+         * The check was left out, because the canonical context the prompt was drawn from was not there.
          * Such an answer is no answer without a wrong citation: only the number of cited facts is known.
          */
         SKIPPED

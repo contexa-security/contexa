@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.core;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -66,8 +67,8 @@ class ContexaOperatingProfileContractTest {
         return path.getFileName().toString().equals("ContexaOperatingProfile.java");
     }
 
-    /** G-21. */
     @Test
+    @DisplayName("Nothing but the operating profile reads the mode and ownership settings")
     void nothingButTheProfileReadsTheSettings() throws IOException {
         List<String> readers = new ArrayList<>();
         for (Path source : mainSources()) {
@@ -79,8 +80,8 @@ class ContexaOperatingProfileContractTest {
         assertThat(readers).isEmpty();
     }
 
-    /** G-22. */
     @Test
+    @DisplayName("The ownership is never compared by a property condition")
     void theOwnershipIsNeverComparedByAPropertyCondition() throws IOException {
         List<String> conditions = new ArrayList<>();
         for (Path source : mainSources()) {
@@ -91,8 +92,8 @@ class ContexaOperatingProfileContractTest {
         assertThat(conditions).isEmpty();
     }
 
-    /** G-23. */
     @Test
+    @DisplayName("The ownership condition sits on a configuration class of a plane, never on one bean")
     void theOwnershipConditionSitsOnAPlaneClassNeverOnOneBean() throws IOException {
         List<String> beanLevel = new ArrayList<>();
         for (Path source : mainSources()) {
@@ -120,6 +121,7 @@ class ContexaOperatingProfileContractTest {
 
     /** An application may have several of these: asked for by type alone, Contexa would stop its start. */
     @Test
+    @DisplayName("The sign-in finds its user store and its JWT decoder in one way, never by type alone")
     void theSignInFindsItsStoreAndItsDecoderInOneWay() throws IOException {
         List<String> byType = new ArrayList<>();
         for (Path source : mainSources()) {
@@ -133,6 +135,7 @@ class ContexaOperatingProfileContractTest {
 
     /** These pools belong to the JVM: a call to a slow model held a thread of the application's own parallel streams. */
     @Test
+    @DisplayName("Contexa's blocking work stays off the JVM's shared pools")
     void contexasBlockingWorkStaysOffThePoolsOfTheJvm() throws IOException {
         List<String> shared = new ArrayList<>();
         for (Path source : mainSources()) {
@@ -173,6 +176,7 @@ class ContexaOperatingProfileContractTest {
 
     /** Without the name they run on the application's scheduler when it turns scheduling on, which Boot sizes at one thread. */
     @Test
+    @DisplayName("Every schedule of Contexa's names Contexa's scheduler")
     void everyScheduleOfContexaNamesContexasScheduler() throws IOException {
         List<String> unnamed = new ArrayList<>();
         for (Path source : mainSources()) {
@@ -185,8 +189,8 @@ class ContexaOperatingProfileContractTest {
         assertThat(unnamed).isEmpty();
     }
 
-    /** G-24. */
     @Test
+    @DisplayName("At run time the code asks the operating behaviour, not who owns the sign-in")
     void atRunTimeCodeAsksTheStrategyNotWhoOwnsTheSignIn() throws IOException {
         List<String> askers = new ArrayList<>();
         for (Path source : mainSources()) {

@@ -15,10 +15,12 @@
  */
 package io.contexa.contexaiam.admin.promptquality.cases;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.baseline.DecisionBaselines;
 import io.contexa.contexacore.monitoring.ai.DecisionRiskSignals;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
@@ -28,11 +30,10 @@ import io.contexa.contexacore.verification.evidence.SealedDecisionBaselines;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import org.springframework.lang.Nullable;
 
-import java.io.IOException;
 import java.util.Optional;
 
 /**
- * A labelled case and the sealed form the replay of a sealed decision reads (quality plan 3.2). A case is kept apart
+ * A labelled case and the sealed form the replay of a sealed decision reads. A case is kept apart
  * from the sealed decisions: it is made from a sealed package once, and for each replay a package of its input is
  * built in memory, never stored. The two ways read the same sections: the canonical context, the request facts, the
  * authentication state, the baseline snapshot, the retrieval results and the past decisions that did not allow, with
@@ -81,7 +82,7 @@ public final class QualityCaseSealedForm {
     }
 
     /**
-     * Quality plan 3.6: whether the sealed decision was decided by the second analysis, as its seal keeps the analysis
+     * Whether the sealed decision was decided by the second analysis, as its seal keeps the analysis
      * depth ({@link DecisionRiskSignals#secondAnalysis}, the sign the review sample reads from the decision row). Its
      * package holds the second analysis's input, which the first pass of a replay reads. A seal without a readable
      * decision says nothing of it.
@@ -94,7 +95,7 @@ public final class QualityCaseSealedForm {
         catch (IllegalArgumentException unreadable) {
             return false;
         }
-        return (level.isNumber() || level.isTextual()) && DecisionRiskSignals.secondAnalysis(level.asText());
+        return (level.isNumber() || level.isString()) && DecisionRiskSignals.secondAnalysis(JsonNodeValues.asText(level));
     }
 
     /**
@@ -124,7 +125,7 @@ public final class QualityCaseSealedForm {
 
     /**
      * Whose decision the input is: the user of its request facts, else the actor of its canonical context. A case
-     * holds that person's data (plan 3.2), so the deletion of the person reaches it.
+     * holds that person's data, so the deletion of the person reaches it.
      */
     @Nullable
     public static String subject(QualityCaseInput input) {
@@ -152,7 +153,7 @@ public final class QualityCaseSealedForm {
         try {
             return json.readTree(text);
         }
-        catch (IOException exception) {
+        catch (JacksonException exception) {
             throw new IllegalArgumentException("The " + section + " of the sealed package is no JSON: "
                     + exception.getMessage(), exception);
         }
@@ -161,7 +162,7 @@ public final class QualityCaseSealedForm {
     @Nullable
     private static String text(JsonNode node, String field) {
         JsonNode value = node != null ? node.path(field) : null;
-        return value == null || value.isMissingNode() || value.isNull() || value.asText().isBlank() ? null
-                : value.asText().trim();
+        return value == null || value.isMissingNode() || value.isNull() || JsonNodeValues.asText(value).isBlank()
+                ? null : JsonNodeValues.asText(value).trim();
     }
 }

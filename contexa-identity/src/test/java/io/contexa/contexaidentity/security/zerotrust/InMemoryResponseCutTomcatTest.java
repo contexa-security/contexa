@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
-/** RT-6 in standalone mode: the in-memory decision store and broadcaster of one JVM. */
+/** The response cut in standalone mode: the in-memory decision store and broadcaster of one JVM. */
 @SpringBootTest(classes = {ResponseCutTomcatTestSupport.Web.class, InMemoryResponseCutTomcatTest.Stores.class},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class InMemoryResponseCutTomcatTest extends ResponseCutTomcatTestSupport {

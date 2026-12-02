@@ -71,7 +71,7 @@ public class BlockableResponseWrapper extends HttpServletResponseWrapper {
     /** Whether this response was cut by a BLOCK. */
     /**
      * Marks the engine's own deny response of a decision made before the response (a synchronous BLOCK answered by
-     * ZeroTrustExceptionHandler): it carries no protected data, so it is written whole and not cut (R-12). The access
+     * ZeroTrustExceptionHandler): it carries no protected data, so it is written whole and not cut. The access
      * filter's wrapper is found through any wrapper laid over it; false when the response has none.
      */
     public static boolean permitOwnDenyResponse(ServletResponse response) {

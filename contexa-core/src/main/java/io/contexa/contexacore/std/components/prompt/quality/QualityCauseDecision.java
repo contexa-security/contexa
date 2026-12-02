@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A decision an administrator rated inadequate, as the cause classification reads its record (quality plan 3.5, 3.6):
+ * A decision an administrator rated inadequate, as the cause classification reads its record:
  * who set the action, what the model proposed and what the decision ended in, how the model call ended, the context
  * the prompt was drawn at, the citations, and what the evidence audit found of its facts.
  *

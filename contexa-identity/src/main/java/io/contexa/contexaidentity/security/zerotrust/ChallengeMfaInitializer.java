@@ -242,8 +242,8 @@ public class ChallengeMfaInitializer {
 
     /**
      * The MFA flow the request's step-up runs in: one whose prefix the path lies under, else one without a prefix, else
-     * the first one. The flow of Contexa's administrators is a choice for a request of the console only (R-13 of
-     * docs/agent/운영모드-정상화-구현계획.md): it joins the application's own flows, and its prefix also holds paths of the
+     * the first one. The flow of Contexa's administrators is a choice for a request of the console only:
+     * it joins the application's own flows, and its prefix also holds paths of the
      * application's users.
      */
     private String resolveFlowTypeName(HttpServletRequest request, boolean console) {

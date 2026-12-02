@@ -15,23 +15,25 @@
  */
 package io.contexa.contexacore.std.llm.client;
 
+import com.openai.models.completions.CompletionUsage;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.metadata.DefaultUsage;
-import org.springframework.ai.openai.api.OpenAiApi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Token counts that mean the same for every provider: Anthropic counts its prompt cache reads and writes apart from
- * its input tokens (Spring AI's prompt tokens), OpenAI includes its cached tokens and reports its reasoning tokens
- * inside the completion tokens.
+ * Token counts that mean the same for every provider. Spring AI 2 reports an Anthropic usage's prompt
+ * tokens as its input tokens with its prompt cache reads and writes, and every usage's cache reads and writes on the
+ * usage itself; OpenAI includes its cached tokens and reports its reasoning tokens inside the completion tokens. The
+ * usages here are built as Spring AI 2's Anthropic and OpenAI models build them.
  */
 class ProviderUsageTest {
 
     @Test
-    void anAnthropicUsageCountsItsCacheReadsAndWritesAsPromptTokens() {
-        DefaultUsage usage = new DefaultUsage(3329, 838, 4167, new AnthropicApi.Usage(3329, 838, 12, 4372));
+    @DisplayName("An Anthropic usage counts its cache reads and writes in the prompt tokens once")
+    void anAnthropicUsageCountsItsCacheReadsAndWritesInThePromptTokensOnce() {
+        DefaultUsage usage = new DefaultUsage(3329 + 12 + 4372, 838, 3329 + 12 + 4372 + 838, null, 4372L, 12L);
 
         assertThat(ProviderUsage.promptTokens(usage)).isEqualTo(7713);
         assertThat(ProviderUsage.totalTokens(usage)).isEqualTo(8551);
@@ -40,12 +42,11 @@ class ProviderUsageTest {
     }
 
     @Test
+    @DisplayName("The cached prompt tokens are the ones the provider served from its prompt cache")
     void theCachedPromptTokensAreTheOnesTheProviderServedFromItsPromptCache() {
-        DefaultUsage anthropic = new DefaultUsage(3329, 838, 4167, new AnthropicApi.Usage(3329, 838, 12, 4372));
-        DefaultUsage openAi = new DefaultUsage(4337, 212, 4549, new OpenAiApi.Usage(212, 4337, 4549,
-                new OpenAiApi.Usage.PromptTokensDetails(null, 3840), null));
-        DefaultUsage openAiWithoutDetails = new DefaultUsage(4337, 212, 4549,
-                new OpenAiApi.Usage(212, 4337, 4549, null, null));
+        DefaultUsage anthropic = new DefaultUsage(7713, 838, 8551, null, 4372L, 12L);
+        DefaultUsage openAi = new DefaultUsage(4337, 212, 4549, null, 3840L, null);
+        DefaultUsage openAiWithoutDetails = new DefaultUsage(4337, 212, 4549, null, null, null);
 
         assertThat(ProviderUsage.cachedPromptTokens(anthropic)).isEqualTo(4372);
         assertThat(ProviderUsage.cachedPromptTokens(openAi)).isEqualTo(3840);
@@ -54,13 +55,26 @@ class ProviderUsageTest {
     }
 
     @Test
+    @DisplayName("An OpenAI usage keeps its counts and names its reasoning tokens")
     void anOpenAiUsageKeepsItsCountsAndNamesItsReasoningTokens() {
-        DefaultUsage usage = new DefaultUsage(4337, 212, 4549, new OpenAiApi.Usage(212, 4337, 4549, null,
-                new OpenAiApi.Usage.CompletionTokenDetails(157, null, null, null)));
+        CompletionUsage completionUsage = CompletionUsage.builder()
+                .completionTokens(212)
+                .promptTokens(4337)
+                .totalTokens(4549)
+                .completionTokensDetails(CompletionUsage.CompletionTokensDetails.builder().reasoningTokens(157).build())
+                .build();
+        DefaultUsage usage = new DefaultUsage(4337, 212, 4549, completionUsage, null, null);
 
         assertThat(ProviderUsage.promptTokens(usage)).isEqualTo(4337);
         assertThat(ProviderUsage.totalTokens(usage)).isEqualTo(4549);
         assertThat(ProviderUsage.cacheWriteTokens(usage)).isNull();
         assertThat(ProviderUsage.reasoningTokens(usage)).isEqualTo(157);
+    }
+
+    @Test
+    @DisplayName("A usage without the provider's own usage names no reasoning tokens")
+    void aUsageWithoutTheProvidersOwnUsageNamesNoReasoningTokens() {
+        assertThat(ProviderUsage.reasoningTokens(new DefaultUsage(10, 5, 15, null, null, null))).isNull();
+        assertThat(ProviderUsage.reasoningTokens(null)).isNull();
     }
 }

@@ -140,7 +140,7 @@ public class LastAdministratorGuard {
     }
 
     /**
-     * K92: a page of the active administrators by user name, in the order of the names, of all of them or of the ones
+     * A page of the active administrators by user name, in the order of the names, of all of them or of the ones
      * that have not turned MFA on; its total is what {@link #administratorCount} or
      * {@link #administratorsWithoutMfaCount} counts.
      */

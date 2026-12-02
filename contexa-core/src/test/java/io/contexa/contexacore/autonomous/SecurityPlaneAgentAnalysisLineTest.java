@@ -126,7 +126,7 @@ class SecurityPlaneAgentAnalysisLineTest {
         return events;
     }
 
-    /** Console design 7.5: a protected call past the line is a skip; a sign-in past it is no protected call. */
+    /** A protected call past the line is a skip; a sign-in past it is no protected call. */
     @Test
     void theProtectedCallsPastTheLineAreCountedAsSkipsAndASignInIsNot() {
         ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);

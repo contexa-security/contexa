@@ -15,9 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
@@ -34,6 +32,9 @@ import io.contexa.contexacore.std.llm.client.StructuredOutputMode;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSerializer;
 import org.springframework.ai.document.Document;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -52,15 +53,15 @@ import java.util.Optional;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Renders the security decision prompt from the golden inputs: real sealed evidence of the showcase measurement
- * cases and of one engine template relearn step (N-K5-2), turned back into renderer inputs. The canonical context is
+ * Renders the security decision prompt from the golden inputs: real sealed evidence of measurement
+ * cases and of one engine template relearn step, turned back into renderer inputs. The canonical context is
  * deserialized as sealed; the request facts,
  * authentication state, baseline summary and retrieval counts go back into the event metadata under the keys the
  * sealed evidence assembler read them from; the retrieval summaries become documents; the past denied decisions the
  * sealed render drew, which its execution metadata keeps and its retrieval results do not, go back under the event
- * key the render read them from (N-K5-2). The behaviour analysis is not
+ * key the render read them from. The behaviour analysis is not
  * sealed; unless a caller gives one, it is built from the case's learning evidence (the baselines its source run held)
- * the way the decision layers build it (N-GOLD-1). The prompts come from the template the way the decision request
+ * the way the decision layers build it. The prompts come from the template the way the decision request
  * sends them.
  */
 final class SecurityDecisionGoldenRender {
@@ -78,9 +79,9 @@ final class SecurityDecisionGoldenRender {
             "purpose", VectorDocumentMetadata.PURPOSE_MATCH,
             "retrievalPolicy", VectorDocumentMetadata.RETRIEVAL_POLICY_SUMMARY);
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
+    private static final ObjectMapper OBJECT_MAPPER = ContexaJsonMappers.builderWithModules()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-            .findAndRegisterModules();
+            .build();
 
     private final byte[] content;
     private final JsonNode document;
@@ -112,7 +113,7 @@ final class SecurityDecisionGoldenRender {
 
     Map<String, String> excludedCases() {
         Map<String, String> excluded = new LinkedHashMap<>();
-        document.path("excludedCases").fields().forEachRemaining(entry -> excluded.put(entry.getKey(), entry.getValue().asText()));
+        document.path("excludedCases").properties().forEach(entry -> excluded.put(entry.getKey(), entry.getValue().asText()));
         return excluded;
     }
 
@@ -124,30 +125,30 @@ final class SecurityDecisionGoldenRender {
     }
 
     /**
-     * Renders the product version in UTC, the time zone of the showcase engine the inputs were sealed on, so that times
+     * Renders the product version in UTC, the time zone of the engine the inputs were sealed on, so that times
      * in the prompt do not depend on the machine that runs the build.
      */
     RenderedCase render(JsonNode goldenCase, PromptBudgetProfile profile) {
         return render(goldenCase, profile, new TieredStrategyProperties());
     }
 
-    /** Renders with the given settings (the bundle the configuration chooses, W3-16, for example). */
+    /** Renders with the given settings (the bundle the configuration chooses, for example). */
     RenderedCase render(JsonNode goldenCase, PromptBudgetProfile profile, TieredStrategyProperties properties) {
         return render(goldenCase, profile, properties, null);
     }
 
-    /** Renders the bundle the given selector chooses (W3-16). */
+    /** Renders the bundle the given selector chooses. */
     RenderedCase render(JsonNode goldenCase, PromptBudgetProfile profile, PromptBundleSelector selector) {
         return renderInZone(goldenCase, profile, new TieredStrategyProperties(), null, Map.of(), selector, null, null);
     }
 
-    /** Renders with the given settings and a behaviour analysis (the threat matches of W3-6, for example). */
+    /** Renders with the given settings and a behaviour analysis (threat matches, for example). */
     RenderedCase render(JsonNode goldenCase, PromptBudgetProfile profile, TieredStrategyProperties properties,
                         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis behaviorAnalysis) {
         return render(goldenCase, profile, properties, behaviorAnalysis, Map.of());
     }
 
-    /** Renders with request parameters as well (W3-7: the model a request names). */
+    /** Renders with request parameters as well (the model a request names, for example). */
     RenderedCase render(JsonNode goldenCase, PromptBudgetProfile profile, TieredStrategyProperties properties,
                         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis behaviorAnalysis,
                         Map<String, String> requestParameters) {
@@ -155,7 +156,7 @@ final class SecurityDecisionGoldenRender {
     }
 
     /**
-     * Plan 6-2: renders the version the store holds under the name, as an event that names it runs it, with request
+     * Renders the version the store holds under the name, as an event that names it runs it, with request
      * parameters as well.
      */
     RenderedCase renderVersion(JsonNode goldenCase, PromptBudgetProfile profile, TieredStrategyProperties properties,
@@ -248,14 +249,14 @@ final class SecurityDecisionGoldenRender {
         putAll(event, facts);
         putAll(event, goldenCase.path("authState"));
         putAll(event, goldenCase.path("baselineSnapshot"));
-        Iterator<Map.Entry<String, JsonNode>> retrieval = goldenCase.path("ragResults").fields();
+        Iterator<Map.Entry<String, JsonNode>> retrieval = goldenCase.path("ragResults").properties().iterator();
         while (retrieval.hasNext()) {
             Map.Entry<String, JsonNode> entry = retrieval.next();
             if (!"relatedDocuments".equals(entry.getKey())) {
                 event.addMetadata(entry.getKey(), OBJECT_MAPPER.convertValue(entry.getValue(), Object.class));
             }
         }
-        // N-K5-2: the decisions that did not allow, as the sealed render drew them, under the key the render reads.
+        // The decisions that did not allow, as the sealed render drew them, under the key the render reads.
         JsonNode denied = goldenCase.path("pastDeniedDecisions");
         if (denied.isArray()) {
             event.addMetadata(PastDeniedDecisions.EVENT_METADATA_KEY, OBJECT_MAPPER.convertValue(denied, Object.class));
@@ -275,7 +276,7 @@ final class SecurityDecisionGoldenRender {
         List<Document> documents = new ArrayList<>();
         for (JsonNode summary : goldenCase.path("ragResults").path("relatedDocuments")) {
             Map<String, Object> metadata = new LinkedHashMap<>();
-            summary.fields().forEachRemaining(entry -> {
+            summary.properties().forEach(entry -> {
                 if (!"textPreview".equals(entry.getKey()) && !"textLength".equals(entry.getKey())) {
                     metadata.put(DOCUMENT_METADATA_KEYS.getOrDefault(entry.getKey(), entry.getKey()),
                             OBJECT_MAPPER.convertValue(entry.getValue(), Object.class));
@@ -291,7 +292,7 @@ final class SecurityDecisionGoldenRender {
     /**
      * The hour and day of week of a past record, which its sealed summary does not keep: the engine wrote them with the
      * record's timestamp from the same local time of the event (SecurityDecisionPostProcessor), so the timestamp
-     * gives them back. The closest past record of the baseline comparison is read on the hour (N-GOLD-1).
+     * gives them back. The closest past record of the baseline comparison is read on the hour.
      */
     private static void putClock(Map<String, Object> metadata) {
         if (metadata.containsKey("hour") || !(metadata.get("timestamp") instanceof String timestamp)) {
@@ -308,7 +309,7 @@ final class SecurityDecisionGoldenRender {
     }
 
     private static void putAll(SecurityEvent event, JsonNode node) {
-        node.fields().forEachRemaining(entry ->
+        node.properties().forEach(entry ->
                 event.addMetadata(entry.getKey(), OBJECT_MAPPER.convertValue(entry.getValue(), Object.class)));
     }
 

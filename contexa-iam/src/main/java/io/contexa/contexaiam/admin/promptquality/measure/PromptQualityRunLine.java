@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The line the work that decides sealed decisions or labelled cases again waits in on this server (quality plan 3.3):
+ * The line the work that decides sealed decisions or labelled cases again waits in on this server:
  * the trials of prompt versions and the measurements of the prompt quality run one after the other on one thread, and
  * their model calls wait behind the decisions at the model server's gate.
  */

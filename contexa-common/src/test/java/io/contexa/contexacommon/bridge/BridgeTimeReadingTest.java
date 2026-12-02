@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * One reading of a time the application gives the bridge, whichever way it came: an instant, seconds or milliseconds since
  * the epoch (as a number or as digits), ISO-8601 text. An authentication time ahead of this server's clock is no fact of
- * the past: the stamp does not use it, and keeps what it ignored. It refuses nothing of the request. bridge v2 B6: the
+ * the past: the stamp does not use it, and keeps what it ignored. It refuses nothing of the request. The
  * times are read from the signed-in Spring Security user, the one place of the application's that the stamps still read;
  * the old handoff, session and request attribute channels are gone.
  */
@@ -58,7 +58,7 @@ class BridgeTimeReadingTest {
     }
 
     @Test
-    @DisplayName("보안 문맥의 인증 시각이 epoch 초이면 1970년이 아니라 그 시각으로 읽는다")
+    @DisplayName("An authentication time of the security context in epoch seconds reads as that time, not as 1970")
     void aSecurityContextSignInInSecondsSinceTheEpochIsThatTime() {
         signIn(Map.of("authenticationTime", EPOCH_SECONDS));
 
@@ -67,7 +67,7 @@ class BridgeTimeReadingTest {
     }
 
     @Test
-    @DisplayName("보안 문맥의 로그인 시각이 레거시 형식 숫자로 서버 시계보다 미래이면 판정에 쓰지 않고 무시한 값을 기록하며 요청은 막지 않는다")
+    @DisplayName("A sign-in time of the security context in legacy digits ahead of the server clock is not used for decisions, the ignored value is recorded and the request is not stopped")
     void aSecurityContextSignInInLegacyDigitsAheadOfTheClockIsNotUsedAndIsKept() {
         signIn(Map.of("loginTime", LEGACY_DIGITS));
 
@@ -80,7 +80,7 @@ class BridgeTimeReadingTest {
     }
 
     @Test
-    @DisplayName("보안 문맥의 인증 시각이 미래이면 판정에 쓰지 않는다")
+    @DisplayName("An authentication time of the security context in the future is not used for decisions")
     void aSecurityContextSignInAheadOfTheClockIsNotUsed() {
         signIn(Map.of("authenticationTime", "2612-11-25T10:30:00Z"));
 
@@ -93,7 +93,7 @@ class BridgeTimeReadingTest {
     }
 
     @Test
-    @DisplayName("시계 차이 안쪽의 인증 시각은 그대로 쓴다")
+    @DisplayName("An authentication time within the clock skew is used as it is")
     void aSignInWithinTheClockSkewIsUsed() {
         Instant justAhead = Instant.now().plusSeconds(5);
         signIn(Map.of("authenticationTime", justAhead));

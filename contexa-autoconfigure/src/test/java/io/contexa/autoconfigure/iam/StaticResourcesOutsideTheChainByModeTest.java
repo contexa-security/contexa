@@ -25,11 +25,11 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-11 of docs/agent/운영모드-정상화-구현계획.md: leaving the static resources outside every security chain is a setting of the
+ * Leaving the static resources outside every security chain is a setting of the
  * whole application's security, which is Contexa's where Contexa is the main security configuration (mode FULL) and the
  * application's own in mode SANDBOX, whoever owns the sign-in.
  */
-@DisplayName("정적 자원을 보안 체인 밖에 두는 설정은 FULL에서만 둔다(R-11)")
+@DisplayName("The setting that leaves static resources outside the security chains is made in FULL only")
 class StaticResourcesOutsideTheChainByModeTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -37,7 +37,7 @@ class StaticResourcesOutsideTheChainByModeTest {
 
     @ParameterizedTest(name = "{0} + {1}: {2}")
     @CsvSource({"SANDBOX, HOST_OWNED, false", "SANDBOX, CONTEXA_OWNED, false", "FULL, HOST_OWNED, true", "FULL, CONTEXA_OWNED, true"})
-    @DisplayName("모드가 FULL일 때만 Contexa의 WebSecurityCustomizer가 있다")
+    @DisplayName("Contexa's WebSecurityCustomizer exists only when the mode is FULL")
     void theStaticResourcesAreLeftOutsideTheChainsInModeFullOnly(String mode, String ownership, boolean expected) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=" + mode, ContexaOperatingProfile.PROP_OWNERSHIP + "=" + ownership)
                 .run(context -> {
@@ -47,7 +47,7 @@ class StaticResourcesOutsideTheChainByModeTest {
     }
 
     @Test
-    @DisplayName("운영 방식을 선언하지 않은 앱에는 두지 않는다")
+    @DisplayName("An application that declares no way of running gets none")
     void anApplicationThatDeclaresNoWayOfRunningKeepsItsStaticResourcesInItsChains() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();

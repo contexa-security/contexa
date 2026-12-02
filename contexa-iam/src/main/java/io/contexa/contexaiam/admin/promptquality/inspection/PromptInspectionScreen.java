@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * The inspection screens' lists and defaults, kept in one place for the page controller, the API and the screen
  * scripts: the verdicts and the checks the screens offer, the tone of each verdict's chip, the default capture period
- * and the page size (R1b-3).
+ * and the page size.
  */
 public final class PromptInspectionScreen {
 
@@ -27,9 +27,9 @@ public final class PromptInspectionScreen {
             SourceTruthCheck.CODE);
 
     /**
-     * The codes of the checks the inspector ran before it was narrowed to the evidence audit (plan 2.1 of the prompt
-     * quality redesign): the renderer's checks went to the build and the reason codes to the decision path. Results
-     * stored before then still name them, so the screens keep their names; the filter no longer offers them.
+     * The codes of the checks the inspector ran before it was narrowed to the evidence audit: the renderer's checks
+     * went to the build and the reason codes to the decision path. Results stored before then still name them, so
+     * the screens keep their names; the filter no longer offers them.
      */
     public static final List<String> RETIRED_CHECKS = List.of("DICTIONARY_CONTRACT", "DECISION_FACT_MATCH",
             "FACT_ACCURACY", "UNKNOWN_DECLARED", "PAST_RECORD_NOTATION", "SAME_FACT", "REASON_MATCH");

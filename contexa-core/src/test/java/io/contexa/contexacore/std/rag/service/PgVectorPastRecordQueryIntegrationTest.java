@@ -20,6 +20,7 @@ import io.contexa.contexacore.autonomous.context.support.PastRecordQuery;
 import io.contexa.contexacore.autonomous.context.support.PastRecordScope;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.ai.document.Document;
@@ -42,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * W3-18 on a real pgvector table: the past records of a request are read by an exact metadata lookup, not a similarity
+ * On a real pgvector table: the past records of a request are read by an exact metadata lookup, not a similarity
  * search: the user's own allowed records of the action family, outside the request's session and not held back.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_PGVECTOR_URL", matches = ".+")
@@ -88,7 +89,7 @@ class PgVectorPastRecordQueryIntegrationTest {
                         Map.of("documentType", "threat")),
                 with(record("00000000-0000-0000-0000-000000000010", "/api/projects/GB-500/exports", "2026-10-12T12:00:00", "s-old"),
                         Map.of("retrievalPurpose", "other")),
-                // docs/agent A3-1, A3-2: a tenant's records, an agent's record and a quarantined one.
+                // A tenant's records, an agent's record and a quarantined one.
                 with(record("00000000-0000-0000-0000-000000000011", "/api/projects/GB-500/exports", "2026-10-12T09:00:00", "s-old"),
                         Map.of("tenantId", "t-1")),
                 with(record("00000000-0000-0000-0000-000000000012", "/api/projects/GB-500/exports", "2026-10-12T08:00:00", "s-old"),
@@ -106,6 +107,7 @@ class PgVectorPastRecordQueryIntegrationTest {
     }
 
     @Test
+    @DisplayName("The records are counted by path within the users action family outside the session and not held back")
     void theRecordsAreCountedByPathWithinTheUsersActionFamilyOutsideTheSessionAndNotHeldBack() {
         List<PastRecordGroup> groups = query.groups(scope());
 
@@ -117,6 +119,7 @@ class PgVectorPastRecordQueryIntegrationTest {
     }
 
     @Test
+    @DisplayName("The records of the first paths come first then the latest then the stored ID")
     void theRecordsOfTheFirstPathsComeFirstThenTheLatestThenTheStoredId() {
         List<Document> records = query.records(scope(), List.of("/api/projects/GB-500/exports"), 10);
 
@@ -137,11 +140,12 @@ class PgVectorPastRecordQueryIntegrationTest {
     }
 
     /**
-     * docs/agent A3-1, A3-2: a person's lookup reads no agent's records, its tenant's records and the records bound to
+     * A person's lookup reads no agent's records, its tenant's records and the records bound to
      * no tenant, as the document authorization reads a tenant; a request of no tenant reads no tenant's records. A
      * quarantined record is never read.
      */
     @Test
+    @DisplayName("A persons lookup reads its tenants records and no agents and no quarantined ones")
     void aPersonsLookupReadsItsTenantsRecordsAndNoAgentsAndNoQuarantinedOnes() {
         PastRecordScope tenant = new PastRecordScope(USER, PURPOSE, "EXPORT", List.of("s-now"), "t-1", null, null);
 
@@ -158,8 +162,9 @@ class PgVectorPastRecordQueryIntegrationTest {
                         "00000000-0000-0000-0000-000000000013", "00000000-0000-0000-0000-000000000014");
     }
 
-    /** docs/agent A3-1: an agent's lookup reads that agent's records only. */
+    /** An agent's lookup reads that agent's records only. */
     @Test
+    @DisplayName("An agents lookup reads that agents records only")
     void anAgentsLookupReadsThatAgentsRecordsOnly() {
         PastRecordScope agent = new PastRecordScope(USER, PURPOSE, "EXPORT", List.of("s-now"), null, null, "agt-1");
 
@@ -170,11 +175,12 @@ class PgVectorPastRecordQueryIntegrationTest {
     }
 
     /**
-     * docs/agent A3-8: the records of an agent, or of one of its delegations, are quarantined and so never read; a
+     * The records of an agent, or of one of its delegations, are quarantined and so never read; a
      * release gives them back the learning state they had (a held record stays held) but keeps the records of a
      * delegation still quarantined; a removal deletes them. The records of people and other agents stay.
      */
     @Test
+    @DisplayName("An agents records are quarantined released and removed alone")
     void anAgentsRecordsAreQuarantinedReleasedAndRemovedAlone() {
         store.add(List.of(
                 with(record("00000000-0000-0000-0000-000000000015", "/api/projects/GB-500/exports", "2026-10-12T05:00:00", "s-old"),
@@ -215,6 +221,7 @@ class PgVectorPastRecordQueryIntegrationTest {
     }
 
     @Test
+    @DisplayName("A store that is not pgvector cannot answer")
     void aStoreThatIsNotPgvectorCannotAnswer() {
         PastRecordQuery other = new PgVectorPastRecordQuery(mock(VectorStore.class), "public", TABLE);
 

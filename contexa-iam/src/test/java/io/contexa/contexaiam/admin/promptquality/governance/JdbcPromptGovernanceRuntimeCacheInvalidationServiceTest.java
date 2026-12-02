@@ -1,6 +1,6 @@
 package io.contexa.contexaiam.admin.promptquality.governance;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceResolutionContext;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelector;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
@@ -14,7 +14,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** PV-23: an invalidation published by the service names the release's template key and contract version. */
+/** An invalidation published by the service names the release's template key and contract version. */
 class JdbcPromptGovernanceRuntimeCacheInvalidationServiceTest {
 
     private static final String PROMPT_KEY = "cortex.security-decision";
@@ -73,7 +73,7 @@ class JdbcPromptGovernanceRuntimeCacheInvalidationServiceTest {
         insertRelease("2026.10.11-v19.8", "CORTEX_PROMPT_CONTRACT_V2", "ACTIVE", "2026-10-11 10:00:00");
         insertRelease("2026.10.12-v20", "CORTEX_PROMPT_CONTRACT_V3", "AVAILABLE", "2026-10-12 10:00:00");
         PromptBundleSelector selector =
-                new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate, new ObjectMapper(), 60_000L, 0L).registrySelector();
+                new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate, ContexaJsonMappers.mapper(), 60_000L, 0L).registrySelector();
         PromptGovernanceResolutionContext context = new PromptGovernanceResolutionContext("PLATFORM_GLOBAL", PROMPT_KEY,
                 TEMPLATE_KEY, null, null, null, null, Map.of());
         assertThat(selector.select(context, "alice").bundleVersion()).isEqualTo("2026.10.11-v19.8");

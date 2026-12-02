@@ -25,6 +25,7 @@ class BridgeMirrorUserStatePurgeContributorTest {
     private final List<Integer> propagations = new ArrayList<>();
 
     @Test
+    @DisplayName("The mirrors of the deleted principal are removed profile and permissions first in one transaction")
     void theMirrorsOfTheDeletedPrincipalAreRemovedProfileAndPermissionsFirstInOneTransaction() {
         Users first = mirror(41L);
         Users second = mirror(42L);
@@ -40,10 +41,11 @@ class BridgeMirrorUserStatePurgeContributorTest {
     }
 
     /**
-     * CF-21: the purge runs after the account deletion committed, so the deletes take a new transaction instead of
-     * joining the finished one (which ran them without a transaction: TransactionRequiredException on D).
+     * The purge runs after the account deletion committed, so the deletes take a new transaction instead of
+     * joining the finished one (which ran them without a transaction: TransactionRequiredException in a deployment).
      */
     @Test
+    @DisplayName("The mirrors are removed in a new transaction after the deletion committed")
     void theMirrorsAreRemovedInANewTransactionAfterTheDeletionCommitted() {
         BridgeMirrorUserStatePurgeContributor contributor = contributor(Map.of("agt-report", List.of(mirror(5L))));
 
@@ -54,6 +56,7 @@ class BridgeMirrorUserStatePurgeContributorTest {
     }
 
     @Test
+    @DisplayName("A principal without mirrors leaves every other user alone")
     void aPrincipalWithoutMirrorsLeavesEveryOtherUserAlone() {
         BridgeMirrorUserStatePurgeContributor contributor = contributor(Map.of("someone-else", List.of(mirror(7L))));
 
@@ -64,7 +67,7 @@ class BridgeMirrorUserStatePurgeContributorTest {
     }
 
     @Test
-    @DisplayName("대문자로 들어온 아이디의 정리는 판정 키 사본과 옛 원래 아이디 사본을 함께 지운다")
+    @DisplayName("Purging an ID that came in upper case removes both the copy under the decision key and the earlier copy under the ID as given")
     void theCopiesUnderTheDecisionKeyAndUnderTheIdAsGivenAreRemoved() {
         BridgeMirrorUserStatePurgeContributor contributor = contributor(Map.of("kim01", List.of(mirror(8L)),
                 "Kim01", List.of(mirror(9L), mirror(8L))));

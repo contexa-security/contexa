@@ -119,7 +119,7 @@ class RoleHierarchyControllerTest {
     class ListHierarchies {
 
         @Test
-        @DisplayName("계층 목록이 있을 때 목록 뷰를 반환해야 한다")
+        @DisplayName("Should return the list view when there are hierarchies")
         void shouldReturnListView() {
             RoleHierarchyEntity entity = buildEntity(1L, "ROLE_ADMIN > ROLE_USER", "H1", true);
             Page<RoleHierarchyEntity> entityPage = new PageImpl<>(List.of(entity));
@@ -139,7 +139,7 @@ class RoleHierarchyControllerTest {
         }
 
         @Test
-        @DisplayName("계층이 없을 때 빈 목록을 반환해야 한다")
+        @DisplayName("Should return an empty list when there are no hierarchies")
         void shouldReturnEmptyList() {
             Page<RoleHierarchyEntity> emptyPage = new PageImpl<>(Collections.emptyList());
             when(roleHierarchyService.searchRoleHierarchies(eq(null), any(Pageable.class))).thenReturn(emptyPage);

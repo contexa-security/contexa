@@ -36,14 +36,14 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * The model setting of a measurement (quality plan 3.3): the server settings that change an answer, before the
+ * The model setting of a measurement: the server settings that change an answer, before the
  * measurement runs, and the models that answered, after it. Two measurements are compared only when the two are the
  * same. The settings are the models each layer asks (its own, else the primary chat model's), the options of each
  * layer's request (output limit, reasoning effort, verbosity, thinking, budget profile), the determinism of the call,
  * the structured output, the prompt's truncation and argument excerpts, the minimum-action rules and their mode, what
  * an ESCALATE left after the second pass ends in and the context format the cases are read in. Timeouts, caches and the
  * gate change whether an answer comes, not which, so they are not in it; nor is the time zone of the server, since a
- * case is drawn in the time zone it fixes (quality plan 3.2) and that time zone is part of the case's content.
+ * case is drawn in the time zone it fixes and that time zone is part of the case's content.
  */
 public final class QualityModelSetting {
 
@@ -65,7 +65,7 @@ public final class QualityModelSetting {
     /**
      * The settings of the server that change an answer, by a stable name.
      *
-     * @param defaultModel the model of the primary chat model, which a layer with no model of its own asks (K196: the
+     * @param defaultModel the model of the primary chat model, which a layer with no model of its own asks (the
      *                     model that answers is named, not the absence of a layer's own); null when it names none
      */
     public static Map<String, String> settings(@Nullable TieredStrategyProperties tiered,
@@ -136,7 +136,7 @@ public final class QualityModelSetting {
     }
 
     /**
-     * Quality plan 3.6: the settings that differ between two, by name, each with its value before and after (null
+     * The settings that differ between two, by name, each with its value before and after (null
      * where one has none), in the order of the names.
      */
     public static Map<String, List<String>> changed(Map<String, String> before, Map<String, String> after) {

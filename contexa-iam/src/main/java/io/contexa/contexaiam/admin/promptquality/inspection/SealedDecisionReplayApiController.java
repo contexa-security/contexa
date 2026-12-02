@@ -35,7 +35,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The admin API of sealed decision replays (docs/agent OC-5): a sealed decision, named by its request or by its sealed
+ * The admin API of sealed decision replays: a sealed decision, named by its request or by its sealed
  * package, drawn again with a chosen bundle and asked once, with the second pass when it answers ESCALATE. Nothing is
  * applied, learned or sealed; every replay calls the model and is audited.
  */

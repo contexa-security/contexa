@@ -15,10 +15,7 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -35,6 +32,9 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 
 /**
@@ -42,7 +42,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
  * auto-configuration and Contexa's own; before that the template does not exist yet and the service would silently not be made.
  */
 @AutoConfiguration(afterName = {
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
         "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration"})
 @EnableConfigurationProperties(ContexaCacheProperties.class)
 @ConditionalOnProperty(name = "contexa.cache.enabled", havingValue = "true", matchIfMissing = true)
@@ -140,10 +140,9 @@ public class ContexaCacheAutoConfiguration {
      * application's mapper: what the cache stores must not depend on how the application configured its JSON.
      */
     static ObjectMapper ownObjectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-        return mapper;
+        return ContexaJsonMappers.builder()
+                .configure(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, false)
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+                .build();
     }
 }

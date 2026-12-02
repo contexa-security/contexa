@@ -15,7 +15,8 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,7 +27,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * The content hashes of labelled cases and of a set of them (plan 3.2). The hash reads the structured values, not
+ * The content hashes of labelled cases and of a set of them. The hash reads the structured values, not
  * their text: object fields in the order of their names, whole numbers by their digits and fractional numbers by the
  * bits of their double value, so the same content has the same hash whatever wrote the text and on whichever Java.
  */
@@ -88,8 +89,7 @@ final class QualityCaseHashes {
             mark(digest, 'N');
         }
         else if (node.isObject()) {
-            List<String> names = new ArrayList<>();
-            node.fieldNames().forEachRemaining(names::add);
+            List<String> names = new ArrayList<>(node.propertyNames());
             names.sort(Comparator.naturalOrder());
             mark(digest, '{');
             for (String name : names) {
@@ -113,11 +113,11 @@ final class QualityCaseHashes {
         }
         else if (node.isNumber()) {
             mark(digest, 'D');
-            digest.update(HexFormat.of().toHexDigits(Double.doubleToLongBits(node.doubleValue()))
+            digest.update(HexFormat.of().toHexDigits(Double.doubleToLongBits(JsonNodeValues.doubleValue(node)))
                     .getBytes(StandardCharsets.US_ASCII));
         }
         else {
-            text(digest, node.asText());
+            text(digest, JsonNodeValues.asText(node));
         }
     }
 

@@ -11,9 +11,7 @@ import lombok.extern.slf4j.Slf4j;
  * Captures PromptGenerationResult, through {@link SealedEvidenceAdvisors}, at the exact moment
  * PromptGenerator.generatePrompt() completes, along with the full SecurityDecisionContext.
  *
- * This is the production-grade equivalent of the TDD's OfficialVerificationPromptTraceTestConfiguration
- * which overrides PromptGenerator via @Primary. Instead of subclassing, this aspect observes
- * the original PromptGenerator without modifying it.
+ * This aspect observes the original PromptGenerator without modifying it.
  *
  * Capture occurs only for security decision requests (SecurityDecisionContext).
  * Non-security requests are ignored.

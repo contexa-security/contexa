@@ -61,15 +61,15 @@ public class ResourceAdminService {
     private final ManagedResourceRepository managedResourceRepository;
     private final MessageSource messageSource;
 
-    /** K130: a change of the resources' management is audited; without the facade nothing is recorded. */
+    /** A change of the resources' management is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** K130: records the changes of the resources' management. */
+    /** Records the changes of the resources' management. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }
 
-    /** K130: the resource's management changed: its action, the resource and what it is now. */
+    /** The resource's management changed: its action, the resource and what it is now. */
     private void auditResourceChange(String action, Long id, ManagedResource.Status before, Permission permission) {
         ManagedResource resource = managedResourceRepository.findById(id).orElse(null);
         Map<String, Object> details = new LinkedHashMap<>();
@@ -163,7 +163,7 @@ public class ResourceAdminService {
 
     @Transactional(transactionManager = "contexaTransactionManager")
     public ResourceStatusResponse restoreResource(Long id) {
-        // D58: restoring takes an excluded resource back into management, as excluding is refused for a resource that
+        // Restoring takes an excluded resource back into management, as excluding is refused for a resource that
         // has a permission or a policy. Run on any other, it reset a defined or connected resource to "needs
         // definition" while its permission and policies stayed.
         ManagedResource resource = managedResourceRepository.findById(id)

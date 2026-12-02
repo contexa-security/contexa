@@ -31,7 +31,7 @@ import java.util.Set;
  * values that tell an allowed decision worth keeping from an ordinary one. The values are the decision record's own
  * columns ({@link DecisionConsoleColumns}), read from the same event and processing result, and the signs are those
  * of {@link DecisionRiskSignals}, so a decision the capture calls risky is one the review sample finds by the same
- * columns (quality plan 3.6: the allowed decisions are sealed and sampled for review by the same signs).
+ * columns (the allowed decisions are sealed and sampled for review by the same signs).
  *
  * @param action               the action the decision ended in, upper case; null when the result names none
  * @param mostLikelyHypothesis the explanation the model marked most likely ({@code H1} is legitimate work), or null

@@ -58,7 +58,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
@@ -78,7 +78,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class AiBridgeConfiguration {
 
     /**
-     * bridge v2 B6: the settings of the bridge's old channels, which no code reads any more: a session attribute, the
+     * The settings of the bridge's old channels, which no code reads any more: a session attribute, the
      * flat request attributes and the headers, for the user, for its authorization and for its delegation, and the hint
      * {@code @EnableAISecurity} once published for where the legacy object lay. The {@code security-context} keys and
      * {@code contexa.bridge.delegation.token.*} are still read and are not among them.
@@ -130,8 +130,8 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * A1-1: the delegation an access token states comes first, since the authorization server signed it; a token that
-     * names no agent yields no stamp, and an approved agent's own account is asked last. A1-2: a client the agent
+     * The delegation an access token states comes first, since the authorization server signed it; a token that
+     * names no agent yields no stamp, and an approved agent's own account is asked last. A client the agent
      * registry approves is read as that agent even when its token carries no agent claim.
      */
     @Bean(name = "contexaTokenDelegationStampResolver")
@@ -141,7 +141,7 @@ public class AiBridgeConfiguration {
         return new TokenDelegationStampResolver(agentClientDirectory.getIfAvailable(() -> AgentClientDirectory.NONE));
     }
 
-    /** A1-11: the token claim names the agent session key reads, registered for every filter of a request. */
+    /** The token claim names the agent session key reads, registered for every filter of a request. */
     @Bean(name = "contexaAgentSessionKeyRegistrar")
     @ConditionalOnMissingBean
     public AgentSessionKeyRegistrar agentSessionKeyRegistrar(BridgeProperties bridgeProperties) {
@@ -149,7 +149,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * A1-13: last, an approved agent signed in with its own account (a session login) is that agent; no other channel
+     * Last, an approved agent signed in with its own account (a session login) is that agent; no other channel
      * stated an agent by then, and a person's account yields nothing.
      */
     @Bean(name = "contexaAgentAccountDelegationStampResolver")
@@ -185,7 +185,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * bridge v2 B5-2: the optional calls of a legacy application ({@link ContexaBridge}, {@link ContexaUsers}), bound to
+     * The optional calls of a legacy application ({@link ContexaBridge}, {@link ContexaUsers}), bound to
      * what Contexa does for its own sign-ins, sign-outs and deleted accounts, and unbound when the context closes.
      */
     @Bean("contexaBridgeApiBinding")
@@ -212,7 +212,7 @@ public class AiBridgeConfiguration {
         };
     }
 
-    /** bridge v2: what resolving the identities of requests came to, counted for the console and the start report. */
+    /** What resolving the identities of requests came to, counted for the console and the start report. */
     @Bean(name = "contexaIdentityDiagnostics")
     @ConditionalOnMissingBean
     public IdentityDiagnostics identityDiagnostics() {
@@ -220,7 +220,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * bridge v2: the one function that makes the identity of a request, from the application's declarations: its
+     * The one function that makes the identity of a request, from the application's declarations: its
      * {@link ContexaSubjectResolver}, its {@link ContexaSubjectMapper} and its {@link BridgeUserEmailProvider}, each at
      * most one. Two resolvers or two mappers stop the start, since Contexa would not know which one names the user.
      */
@@ -255,7 +255,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * bridge v2 B6 (plan 3.5, upgrade path): an installation that still sets one of the {@link #REMOVED_SETTINGS} is told
+     * Upgrade path: an installation that still sets one of the {@link #REMOVED_SETTINGS} is told
      * once at start which keys are no longer read and what names the user of a request instead. The start goes on, and
      * only the names of the keys are written, never their values.
      */
@@ -324,7 +324,7 @@ public class AiBridgeConfiguration {
     }
 
     /**
-     * The bridge's place in Contexa's filter slot (R-10 of docs/agent/운영모드-정상화-구현계획.md), whatever the mode: first,
+     * The bridge's place in Contexa's filter slot, whatever the mode: first,
      * right after the Spring Security filter chain, before Contexa's other filters, which read what it stamps. Under mode
      * FULL it also runs first inside Contexa's own chain; being a once-per-request filter under one name, it resolves a
      * request that chain took once.
@@ -333,7 +333,7 @@ public class AiBridgeConfiguration {
     @ConditionalOnMissingBean(name = "contexaBridgeResolutionFilterRegistration")
     public ContexaSlotFilterRegistration<BridgeResolutionFilter> bridgeResolutionFilterRegistration(
             BridgeResolutionFilter contexaBridgeResolutionFilter,
-            ObjectProvider<SecurityProperties> securityProperties) {
+            ObjectProvider<SecurityFilterProperties> securityProperties) {
         return ContexaServletFilterOrder.member(contexaBridgeResolutionFilter, "contexaBridgeResolutionFilter",
                 ContexaServletFilterOrder.securityFilterOrder(securityProperties), ContexaServletFilterOrder.BRIDGE);
     }

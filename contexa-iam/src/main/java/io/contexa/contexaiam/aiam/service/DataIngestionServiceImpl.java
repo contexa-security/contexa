@@ -17,8 +17,8 @@ package io.contexa.contexaiam.aiam.service;
 
 import java.util.Objects;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.common.event.dto.DomainEvent;
 import io.contexa.contexaiam.common.event.dto.PolicyChangedEvent;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
@@ -56,7 +56,7 @@ public class DataIngestionServiceImpl implements DataIngestionService {
                         Map<String, Object> metadata = createMetadata(policy);
                         Document document = new Document(content, metadata);
                         vectorStore.add(List.of(document));
-                    } catch (JsonProcessingException e) {
+                    } catch (JacksonException e) {
                         log.error("Failed to serialize policy #{}", policy.getId(), e);
                     }
                 });
@@ -76,7 +76,7 @@ public class DataIngestionServiceImpl implements DataIngestionService {
                         String content = objectMapper.writeValueAsString(policy);
                         Map<String, Object> metadata = createMetadata(policy);
                         return new Document(content, metadata);
-                    } catch (JsonProcessingException e) {
+                    } catch (JacksonException e) {
                         log.error("Failed to serialize policy #{}", policy.getId(), e);
                         return null;
                     }

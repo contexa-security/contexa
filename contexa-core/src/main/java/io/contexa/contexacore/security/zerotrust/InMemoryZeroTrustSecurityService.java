@@ -35,10 +35,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * In-memory Zero Trust service. Z-16 (2-a to 2-f), as the Redis service: an invalidation lasts
+ * In-memory Zero Trust service. As in the Redis service, an invalidation lasts
  * {@code contexa.security.zerotrust.cache.ttl-hours} unless a TTL is given, and only its TTL ends it; a forced logout
  * reaches every tracked id and every id of the context store's list of the user's sessions, which neither a logout nor
- * a forced logout changes; the container's end of a session leaves the id to its deadline. Z-16 (N-1): the
+ * a forced logout changes; the container's end of a session leaves the id to its deadline. The
  * invalidations, the deadlines and each user's ids without one are {@link ExpiringKeySpace}s.
  */
 public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityService {
@@ -56,7 +56,7 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
     /** Each identifier registered with a deadline, until it is certainly dead. */
     private final ExpiringKeySpace<Boolean> trackUntil;
     /**
-     * QF-57: each user's identifiers registered without a deadline. Changed and read only while the user's entry of
+     * Each user's identifiers registered without a deadline. Changed and read only while the user's entry of
      * {@link #userSessions} is being computed.
      */
     private final Map<String, UntimedSessions> untimedSessions = new ConcurrentHashMap<>();
@@ -95,7 +95,7 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
     }
 
     /**
-     * Z-16 (2-a, 2-c): an invalidation lasts {@code contexa.security.zerotrust.cache.ttl-hours}, and a forced logout
+     * An invalidation lasts {@code contexa.security.zerotrust.cache.ttl-hours}, and a forced logout
      * also reaches the ids of the context store's list of the user's sessions (none without a store).
      */
     public InMemoryZeroTrustSecurityService(
@@ -157,7 +157,7 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
     /**
      * Tracks the identifier for the user. With a deadline it is kept until the latest deadline given for it; without
      * one it becomes the user's most recently registered identifier without a deadline, and the least recently
-     * registered past the per-user limit are released (QF-57).
+     * registered past the per-user limit are released.
      */
     @Override
     protected void doRegisterSession(String userId, String sessionId, Instant deadline) {
@@ -222,8 +222,8 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
     }
 
     /**
-     * Stops tracking the session that logs out. Its invalidation, if any, stays until its TTL (Z-16, 2-b), and the
-     * context store's records stay until theirs (D-8), as in the Redis service.
+     * Stops tracking the session that logs out. Its invalidation, if any, stays until its TTL, and the
+     * context store's records stay until theirs, as in the Redis service.
      */
     @Override
     protected void doCleanupSessionData(String userId, String sessionId) {
@@ -238,7 +238,7 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
 
     /**
      * Invalidates every tracked id of the user and every id of the context store's list of the user's sessions, then
-     * stops tracking the user. The list itself stays until its TTL, its recent requests still counted (Z-16, 2-c, D-8).
+     * stops tracking the user. The list itself stays until its TTL, its recent requests still counted.
      */
     @Override
     public void invalidateAllUserSessions(String userId, String reason) {

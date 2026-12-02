@@ -42,7 +42,7 @@ public final class PromptEntryValues {
     private final Set<PromptDictionaryEntry> clocked;
 
     /**
-     * Why an entry is not known this time (dictionary 1.4).
+     * Why an entry is not known this time.
      *
      * @param kind   not integrated, or unavailable now
      * @param reason why it is unavailable now, null when there is nothing to add
@@ -168,13 +168,13 @@ public final class PromptEntryValues {
             return this;
         }
 
-        /** The time zone of the event clock the values are on (W3-13). */
+        /** The time zone of the event clock the values are on. */
         public Builder timeZone(ZoneId zone) {
             this.timeZone = zone;
             return this;
         }
 
-        /** The entry's value is on the event clock: a time, an hour or a day of the week (W3-13). */
+        /** The entry's value is on the event clock: a time, an hour or a day of the week. */
         public Builder clocked(PromptBlock block, String name) {
             clocked.add(entry(block, name));
             return this;

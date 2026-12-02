@@ -17,9 +17,7 @@ package io.contexa.contexacommon.config.redis;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.store.ContexaStores;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -30,23 +28,25 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Fallback;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.lang.Nullable;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 
 @Slf4j
 @AutoConfiguration
 @ConditionalOnClass(name = "org.springframework.data.redis.core.RedisTemplate")
 @ConditionalOnBean(type = "org.springframework.data.redis.connection.RedisConnectionFactory")
-@AutoConfigureAfter(RedisAutoConfiguration.class)
+@AutoConfigureAfter(DataRedisAutoConfiguration.class)
 public class CommonRedisAutoConfiguration {
 
     
@@ -70,10 +70,10 @@ public class CommonRedisAutoConfiguration {
         
         RedisTemplate<String, Object> template = newTemplate(connectionFactory);
 
-        ObjectMapper objectMapper = ContexaJsonRedisSerializer.activateDefaultTyping(createBaseObjectMapper());
+        JsonMapper objectMapper = ContexaJsonRedisSerializer.activateDefaultTyping(createBaseMapperBuilder()).build();
 
         StringRedisSerializer stringSerializer = new StringRedisSerializer();
-        GenericJackson2JsonRedisSerializer jsonSerializer = new ContexaJsonRedisSerializer(objectMapper);
+        GenericJacksonJsonRedisSerializer jsonSerializer = new ContexaJsonRedisSerializer(objectMapper);
 
         template.setKeySerializer(stringSerializer);
         template.setHashKeySerializer(stringSerializer);
@@ -93,11 +93,11 @@ public class CommonRedisAutoConfiguration {
         
         RedisTemplate<String, Object> template = newTemplate(connectionFactory);
 
-        ObjectMapper objectMapper = createBaseObjectMapper();
+        JsonMapper objectMapper = createBaseMapperBuilder().build();
 
         StringRedisSerializer stringSerializer = new StringRedisSerializer();
-        GenericJackson2JsonRedisSerializer jsonSerializer =
-            new GenericJackson2JsonRedisSerializer(objectMapper);
+        GenericJacksonJsonRedisSerializer jsonSerializer =
+            new GenericJacksonJsonRedisSerializer(objectMapper);
 
         template.setKeySerializer(stringSerializer);
         template.setHashKeySerializer(stringSerializer);
@@ -145,7 +145,7 @@ public class CommonRedisAutoConfiguration {
     
     /**
      * The strings of Contexa's own code. The {@link StringRedisTemplate} an application has is the application's, with its
-     * client and its waits; a request must not wait as long on what Contexa reads for it (PR-84).
+     * client and its waits; a request must not wait as long on what Contexa reads for it.
      */
     @Bean(name = "contexaStringRedisTemplate", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaStringRedisTemplate")
@@ -165,11 +165,11 @@ public class CommonRedisAutoConfiguration {
         return new ContexaRedisRequestPath(connectionFactory, stores.getIfAvailable(ContexaStores::new).redis());
     }
 
-    /** Q-25: a Redis Cluster is named at the start; only the distributed mode keeps Contexa's state in Redis. */
+    /** A Redis Cluster is named at the start; only the distributed mode keeps Contexa's state in Redis. */
     @Bean(name = "contexaRedisClusterNotice", defaultCandidate = false)
     @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "distributed")
     RedisClusterNotice redisClusterNotice(RedisConnectionFactory connectionFactory,
-                                          ObjectProvider<RedisConnectionDetails> connectionDetails) {
+                                          ObjectProvider<DataRedisConnectionDetails> connectionDetails) {
         return new RedisClusterNotice(connectionFactory, connectionDetails.getIfAvailable());
     }
 
@@ -192,11 +192,10 @@ public class CommonRedisAutoConfiguration {
         return requestPaths != null ? requestPaths.getIfAvailable() : null;
     }
 
-    private ObjectMapper createBaseObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        return objectMapper;
+    private JsonMapper.Builder createBaseMapperBuilder() {
+        return ContexaJsonMappers.builder()
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .changeDefaultVisibility(visibility ->
+                        visibility.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY));
     }
 }

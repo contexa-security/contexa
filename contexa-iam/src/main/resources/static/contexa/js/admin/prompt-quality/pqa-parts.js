@@ -1,5 +1,5 @@
 /*
- * Prompt quality assurance: the parts the quality status and the sealed evidence share (quality plan 3.6 to 3.8), made
+ * Prompt quality assurance: the parts the quality status and the sealed evidence share, made
  * of the admin console's own components (window.ZT of console-common.js, the policy center's buttons, filter box,
  * pager and confirmation); the screens have no stylesheet of their own. Load after console-common.js.
  */
@@ -109,7 +109,7 @@
     const HOURS = {day: 24, week: 24 * 7, month: 24 * 30, quarter: 24 * 90};
 
     /**
-     * The console's period buttons, the chosen one kept in the address (design 6.0): the last 24 hours, 7, 30 or 90
+     * The console's period buttons, the chosen one kept in the address: the last 24 hours, 7, 30 or 90
      * days and, when the screen reads any days (options.custom), the days an operator chooses.
      */
     function periods(container, onChange, options) {

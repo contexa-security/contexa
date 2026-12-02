@@ -1,8 +1,8 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.verification.inspection.PromptInspectionCheckResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
@@ -27,11 +27,11 @@ import java.util.Objects;
 
 /**
  * The inspection results in the {@code ctxa_prompt_inspection_result} and {@code ctxa_prompt_inspection_finding_kind} tables of
- * the OSS schema (W3-20, storage design A). A finding kind is the inspector version, check, outcome, block, entry and
+ * the OSS schema. A finding kind is the inspector version, check, outcome, block, entry and
  * reason; the packages that show it share one row that counts them and keeps its latest examples. A result row lists
  * its kinds with the lines each showed. A result is written in one transaction, in place of the package's earlier
  * result of the same inspector version, and a package keeps the results of its latest and previous inspector versions.
- * Results stored before W3-20 keep their findings in {@code ctxa_prompt_inspection_finding} and read from there.
+ * Results stored before this layout keep their findings in {@code ctxa_prompt_inspection_finding} and read from there.
  */
 public class JdbcPromptInspectionResultStore implements PromptInspectionResultStore {
 
@@ -139,7 +139,7 @@ public class JdbcPromptInspectionResultStore implements PromptInspectionResultSt
                     result.matchedCount() + result.mismatchCount() + result.unverifiableCount(),
                     result.mismatchCount(), result.unverifiableCount(), checkCounts, kinds, trigger.name(),
                     Timestamp.from(inspectedAt), result.errorReason());
-            // W3-20 (A5): a package keeps the results of its latest and previous inspector versions.
+            // A package keeps the results of its latest and previous inspector versions.
             remove(jdbc.query("""
                     select id, finding_kinds_json from ctxa_prompt_inspection_result
                      where package_id = ?
@@ -224,7 +224,7 @@ public class JdbcPromptInspectionResultStore implements PromptInspectionResultSt
         Map<Long, List<PromptInspectionFinding>> findings = new LinkedHashMap<>();
         List<Long> earlier = stored.stream().filter(result -> result.kinds() == null).map(StoredResult::id).toList();
         if (!earlier.isEmpty()) {
-            // Results stored before W3-20 keep a row for each finding.
+            // Results stored before this layout keep a row for each finding.
             String placeholders = String.join(", ", Collections.nCopies(earlier.size(), "?"));
             jdbc.query("select result_id, check_code, outcome, block_name, entry_name, fact_id, line_number, "
                     + "expected_value, actual_value, source_ref, reason from ctxa_prompt_inspection_finding "
@@ -314,7 +314,7 @@ public class JdbcPromptInspectionResultStore implements PromptInspectionResultSt
         try {
             return objectMapper.writeValueAsString(value);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             throw new IllegalStateException("An inspection result could not be written", exception);
         }
     }
@@ -323,7 +323,7 @@ public class JdbcPromptInspectionResultStore implements PromptInspectionResultSt
         try {
             return objectMapper.readValue(json, type);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             throw new IllegalStateException("A stored inspection result does not read", exception);
         }
     }

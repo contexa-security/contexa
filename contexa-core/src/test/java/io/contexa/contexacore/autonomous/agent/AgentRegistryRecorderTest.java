@@ -33,7 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** A1-6: every agent request reaches the registry, so an agent is known before anyone registers it. */
+/** Every agent request reaches the registry, so an agent is known before anyone registers it. */
 class AgentRegistryRecorderTest {
 
     private static final Instant AT = Instant.parse("2026-10-22T05:00:00Z");

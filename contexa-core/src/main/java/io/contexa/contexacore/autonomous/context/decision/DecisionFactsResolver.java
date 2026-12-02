@@ -57,7 +57,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
- * Computes the decision facts of a request (W2-5): how the request compares with the usual behaviour on each
+ * Computes the decision facts of a request: how the request compares with the usual behaviour on each
  * dimension, how often each value was seen and whether a record explains a difference; the company's policy and
  * whether it is satisfied at the request time; the approval, assignment, ticket, on-call and trip records; the
  * request's repeats in the session; the scope group comparison, the data conflicts and the cohort comparison. A fact
@@ -82,7 +82,7 @@ public final class DecisionFactsResolver {
     public static final String MOVEMENT = "Movement";
     public static final String SESSION_DEVICE_CHANGE = "SessionDeviceChange";
     public static final String SESSION_NETWORK_CHANGE = "SessionNetworkChange";
-    /** CQ-1: the fact that an argument value of the request first appeared in a tool's output (a v21 fact only). */
+    /** The fact that an argument value of the request first appeared in a tool's output (a v21 fact only). */
     public static final String ARGUMENT_ORIGIN = "ArgumentOrigin";
 
     private static final long HOUR_MS = 60L * 60L * 1_000L;
@@ -145,7 +145,7 @@ public final class DecisionFactsResolver {
     }
 
     /**
-     * CQ-1: where an argument value of the request first appeared, when the host says it was in a tool's output. A fact
+     * Where an argument value of the request first appeared, when the host says it was in a tool's output. A fact
      * the host states and the model reads (the code {@code VALUE_FROM_UNTRUSTED_OUTPUT} cites it); what it means for the
      * verdict is the model's. Only the records notation of a v21 prompt states it, and only when there is such a value:
      * a request without one has no such fact and no unknown fact, so its facts are the ones it had.
@@ -191,7 +191,7 @@ public final class DecisionFactsResolver {
                 seenOf(view, "DAY", dayName))
                 : Deviation.notCompared(DeviationDimension.DAY, dayName, notComparedReason(windowObserved, day, true)));
 
-        // W5-9 (deep investigation R2): the network, device and login are compared with the view, as the time and the
+        // The network, device and login are compared with the view, as the time and the
         // target are, so the activity period being judged is left out of all of them by one rule; they are read
         // against the window's observations that hold them.
         BaselineView.Counts counts = view != null ? view.counts() : BaselineView.Counts.NONE;
@@ -215,7 +215,7 @@ public final class DecisionFactsResolver {
                 notComparedReason(windowObserved, device, !counts.devices().isEmpty())));
 
         String login = current != null ? current.authenticationType() : null;
-        // W5-10 D6 (P5-변경-17): a login that holds every method of a usual login, as PASSWORD with a one-time code
+        // A login that holds every method of a usual login, as PASSWORD with a one-time code
         // against the usual PASSWORD, is no departure; it is stated with the usual login it holds and that login's
         // count. A login missing a method of every usual login stays a difference.
         String usualHeld = login != null ? usualLoginHeld(login, counts.logins()) : null;
@@ -235,7 +235,7 @@ public final class DecisionFactsResolver {
         deviations.add(loginDeviation);
 
         String target = request.target();
-        // The prompt names the target's variables; their values are the requester's text (N-INJ-1).
+        // The prompt names the target's variables; their values are the requester's text.
         String targetNames = target != null && context.getResource() != null
                 ? BaselineViewCalculator.variables(context.getResource().getPathFamily()) : null;
         // A target is compared only where the usual behaviour has usual targets of the same kind (projectKey=…):
@@ -285,7 +285,7 @@ public final class DecisionFactsResolver {
 
         BaselineView.Rate rate = view != null && view.counts() != null ? view.counts().rate() : null;
         if (windowObserved && request.at() != null && rate != null) {
-            // W5-10 D5, N-RATE-1: one definition of the rate: the user's requests in the last 60 minutes of the event
+            // One definition of the rate: the user's requests in the last 60 minutes of the event
             // clock, this one included, against the same count taken at each request of the window; different above
             // its 95th percentile. Without the user's session list the count is the session's and says so.
             Integer userLastHour = context.getSessionNarrativeProfile() != null
@@ -317,8 +317,8 @@ public final class DecisionFactsResolver {
     }
 
     /**
-     * The comparison with how the request's value was seen (W5-10 D1~D3): when the view counted it, its count is read
-     * against the observations that hold the dimension (D2).
+     * The comparison with how the request's value was seen: when the view counted it, its count is read
+     * against the observations that hold the dimension.
      */
     private static Deviation compare(DeviationDimension dimension, String current, boolean different, Integer seen,
                                      Integer of, Explainers explainers, BaselineView.Seen observed) {
@@ -329,13 +329,13 @@ public final class DecisionFactsResolver {
                 different ? explainers.by(dimension) : null, observed, null);
     }
 
-    /** How the request's value was seen, when the view counted that same value (W5-10 D1~D3). */
+    /** How the request's value was seen, when the view counted that same value. */
     private static BaselineView.Seen seenOf(BaselineView view, String dimension, String value) {
         BaselineView.Seen seen = view != null && view.counts() != null ? view.counts().request().get(dimension) : null;
         return seen != null && value != null && value.equals(seen.value()) ? seen : null;
     }
 
-    /** Why a dimension was not compared (W5-10 D1). */
+    /** Why a dimension was not compared. */
     private static String notComparedReason(boolean windowObserved, Object value, boolean usualHeld) {
         return !windowObserved ? "no observations in the window"
                 : value == null ? "the request does not state it"
@@ -351,9 +351,9 @@ public final class DecisionFactsResolver {
 
     /**
      * What may explain a difference: the record covering the work, the item limit a satisfied assigned exception
-     * holds the request within (N-FRIC-2), and the trip holding the request address. A difference nothing explains is
+     * holds the request within, and the trip holding the request address. A difference nothing explains is
      * unexplained only against an established personal baseline, the one BaselineStatus calls ESTABLISHED; while the
-     * baseline is learned it is stated as such (LU-1).
+     * baseline is learned it is stated as such.
      */
     private record Explainers(String coveringRecord, String itemLimit, String trip, boolean established) {
 
@@ -385,8 +385,7 @@ public final class DecisionFactsResolver {
 
     /**
      * Whether the registered trip's network holds the request address, IPv4 or IPv6. Null when the trip states no
-     * network, the request has no address, or the two are not comparable: then it is not known, not held
-     * (P2 correction 3).
+     * network, the request has no address, or the two are not comparable: then it is not known, not held.
      */
     static Boolean tripHoldsAddress(TravelRecord travel, String address) {
         if (travel == null) {
@@ -399,7 +398,7 @@ public final class DecisionFactsResolver {
                                        Instant requestAt, ZoneId zone, boolean asRecords) {
         List<Deviation> compared = deviations.stream().filter(Deviation::compared).toList();
         if (compared.isEmpty()) {
-            // The baseline learning exists but has nothing to compare with yet (dictionary 1.4 unavailable-now).
+            // The baseline learning exists but has nothing to compare with yet, so the facts are unavailable for now.
             String reason = evidence == null || evidence.baselineView() == null || !evidence.baselineView().observed()
                     ? "no learned baseline" : "no dimension compared";
             facts.unavailable(DEVIATIONS_FROM_BASELINE, reason);
@@ -414,7 +413,7 @@ public final class DecisionFactsResolver {
                             ? deviation.describeRecord(requestAt, zone) : deviation.describe(requestAt, zone))
                     .collect(Collectors.joining("; ")));
         }
-        // W5-10 D1: a dimension not compared says why.
+        // A dimension not compared says why.
         List<Deviation> notCompared = deviations.stream()
                 .filter(deviation -> !deviation.compared() && deviation.notComparedReason() != null).toList();
         if (!notCompared.isEmpty()) {
@@ -422,9 +421,9 @@ public final class DecisionFactsResolver {
                     .map(deviation -> deviation.dimension().label() + " (" + deviation.notComparedReason() + ")")
                     .collect(Collectors.joining(", ")));
         }
-        // The past records are read within the request's action family (W3-18), its target's first, and the counts
+        // The past records are read within the request's action family, its target's first, and the counts
         // state how many are on its target; the closest one read is compared on the hour, the login method and the
-        // browser (P2 correction 3).
+        // browser.
         String overlap = evidence != null ? evidence.currentRequestClosestOverlapOutsideRetrievalScope() : null;
         if (overlap != null && overlap.contains("/")) {
             value.append("; closest of the past records read for this action matches ")
@@ -527,7 +526,7 @@ public final class DecisionFactsResolver {
                 TicketRecord record = friction.getTicketRecords().stream()
                         .filter(ticket -> ticket != null && check.recordId().equals(ticket.getTicketId()))
                         .findFirst().orElse(null);
-                // A record the host states twice (found and named by the requester) is one line (LU-3).
+                // A record the host states twice (found and named by the requester) is one line.
                 String line = describeTicket(record, check, request.at(), zone, asRecords);
                 if (!lines.contains(line)) {
                     lines.add(line);
@@ -543,7 +542,7 @@ public final class DecisionFactsResolver {
                     records.tickets().stream().map(RecordCheck::recordId).distinct().toList(), DecisionFact.HOST);
         }
         else {
-            // A ticket the host did not look up is not known, not absent (P2 correction 3).
+            // A ticket the host did not look up is not known, not absent.
             facts.add(TICKET, CompanyRecordsEvaluator.checked(friction, FrictionProfile.RECORD_TICKET)
                     ? "no ticket found" : null, DecisionFact.HOST);
         }
@@ -569,7 +568,7 @@ public final class DecisionFactsResolver {
                     StringUtils.hasText(travel.getPlanId()) ? List.of(travel.getPlanId()) : List.of(), DecisionFact.HOST);
         }
         else {
-            // Only a host that looked up trips can say none holds the address (P2 correction 3).
+            // Only a host that looked up trips can say none holds the address.
             facts.add(TRAVEL, CompanyRecordsEvaluator.checked(friction, FrictionProfile.RECORD_TRAVEL)
                     ? "no registered trip holds the request address" : null, DecisionFact.HOST);
         }
@@ -597,7 +596,7 @@ public final class DecisionFactsResolver {
                 appendPart(text, "up to " + CompanyRecordsEvaluator.number(record.getMaxItems()) + " items");
             }
             if (check.usedBefore() != null) {
-                // Without the host's count the core counted this session only (LU-2).
+                // Without the host's count the core counted this session only.
                 appendPart(text, "used " + CompanyRecordsEvaluator.number(check.usedBefore())
                         + (record.getUsedItems() != null ? " before this request" : " in this session before this request"));
             }
@@ -634,7 +633,7 @@ public final class DecisionFactsResolver {
 
     /** The ticket line; as a record (v21) without whether it covers this request, with what the host says differs. */
     static String describeTicket(TicketRecord record, RecordCheck check, Instant at, ZoneId zone, boolean asRecord) {
-        // A ticket the requester names is the requester's text: it is drawn once, as an untrusted text (N-INJ-1).
+        // A ticket the requester names is the requester's text: it is drawn once, as an untrusted text.
         if (check.claimFalse()) {
             return "the ticket named by the requester does not exist";
         }
@@ -744,7 +743,7 @@ public final class DecisionFactsResolver {
                 .filter(decision -> decision != null && action != null && action.equals(decision.actionFamily()))
                 .toList();
         if (sameAction.isEmpty()) {
-            // The target's values are the requester's text (N-INJ-1): the repeat says 'this target'.
+            // The target's values are the requester's text: the repeat says 'this target'.
             return "first " + what + (request.target() != null ? " of this target" : "") + " in this session";
         }
         StringBuilder text = new StringBuilder(ordinal(sameAction.size() + 1)).append(' ').append(what)
@@ -775,7 +774,7 @@ public final class DecisionFactsResolver {
         }
         if (scope.getExpectedActionFamilies().isEmpty() && scope.getExpectedResourceFamilies().isEmpty()
                 && scope.getActionFamilyDrift() == null && scope.getResourceFamilyDrift() == null) {
-            // W5-10 D8: the lists are the other members'; without any the group has none to give.
+            // The lists are the other members'; without any the group has none to give.
             facts.unavailable(ROLE_SCOPE, Integer.valueOf(0).equals(scope.getPeerCount())
                     ? "no peers besides the user" : "no scope group lists yet");
             return;
@@ -784,7 +783,7 @@ public final class DecisionFactsResolver {
         String action = StringUtils.hasText(scope.getCurrentActionFamily()) ? scope.getCurrentActionFamily()
                 : action(context, null);
         // A drift the host stated stands; without one the facts compare the request with the scope group's lists the way
-        // the role scope collector does (ignoring case), since the core states no drift of its own (P2 correction 8).
+        // the role scope collector does (ignoring case), since the core states no drift of its own.
         Boolean actionOutside = scope.getActionFamilyDrift() != null ? scope.getActionFamilyDrift()
                 : action != null && !scope.getExpectedActionFamilies().isEmpty()
                 ? scope.getExpectedActionFamilies().stream().noneMatch(expected -> action.trim().equalsIgnoreCase(
@@ -801,7 +800,7 @@ public final class DecisionFactsResolver {
                     : Boolean.TRUE.equals(actionOutside) ? " outside" : " within")
                     + " the scope group's actions (" + String.join(", ", scope.getExpectedActionFamilies()) + ")");
         }
-        // The role scope compares business categories, not the resource's class (W2-10).
+        // The role scope compares business categories, not the resource's class.
         if (StringUtils.hasText(category) && !scope.getExpectedResourceFamilies().isEmpty()) {
             parts.add("category " + category + (asRecords ? " against"
                     : Boolean.TRUE.equals(categoryOutside) ? " outside" : " within")
@@ -821,12 +820,12 @@ public final class DecisionFactsResolver {
             facts.unavailable(ROLE_SCOPE, "nothing to compare in this request");
             return;
         }
-        // W5-10 D8: how many other members the group's lists come from.
+        // How many other members the group's lists come from.
         if (scope.getPeerCount() != null && scope.getPeerCount() > 0) {
             parts.add("scope group of " + scope.getPeerCount()
                     + (scope.getPeerCount() == 1 ? " other user" : " other users"));
         }
-        // The evidence state the dictionary entry names (LU-1): lists of thin or inferred evidence are provisional.
+        // The evidence state the dictionary entry names: lists of thin or inferred evidence are provisional.
         if (CanonicalContextFieldPolicy.hasProvisionalRoleScopeProfile(context)) {
             parts.add("evidence PROVISIONAL");
         }
@@ -860,8 +859,7 @@ public final class DecisionFactsResolver {
 
     private static void peerCohort(Facts facts, CanonicalSecurityContext context, boolean asRecords) {
         PeerCohortProfile cohort = context.getPeerCohortProfile();
-        // A profile without any cohort fact (only a summary anchored to the department name) is no cohort source
-        // (N-MISS-1 D4).
+        // A profile without any cohort fact (only a summary anchored to the department name) is no cohort source.
         if (cohort == null || !hasCohortFact(cohort)) {
             facts.unknown(PEER_COHORT);
             return;
@@ -883,7 +881,7 @@ public final class DecisionFactsResolver {
         String resource = context.getResource() != null ? context.getResource().getResourceId() : null;
         if (resource != null && !cohort.getPreferredResources().isEmpty()) {
             boolean usual = cohort.getPreferredResources().stream().anyMatch(resource::equalsIgnoreCase);
-            // The resources are not named: a resource id may hold the requester's text (N-INJ-1).
+            // The resources are not named: a resource id may hold the requester's text.
             parts.add(asRecords ? "resource in the cohort's usual resources: " + (usual ? "yes" : "no")
                     : "resource " + (usual ? "within" : "outside") + " the cohort's usual resources");
         }
@@ -905,7 +903,7 @@ public final class DecisionFactsResolver {
     }
 
     /**
-     * The move the host measured, beside its own impossible-travel yes or no (W2-13). Stated only when the host gives a
+     * The move the host measured, beside its own impossible-travel yes or no. Stated only when the host gives a
      * move; the parts it leaves out are named unknown.
      */
     private static void movement(Facts facts, CanonicalSecurityContext context) {
@@ -927,12 +925,12 @@ public final class DecisionFactsResolver {
         if (impossible != null) {
             value.append(impossible ? "; the host states an impossible travel" : "; the host states no impossible travel");
         }
-        // W4-8 (5): the contract's code for a stated move (dictionary 5: valid when the move fact is there).
+        // The contract's code for a stated move, valid when the move fact is there.
         facts.add(MOVEMENT, value.toString(), List.of("DEVIATION_MOVEMENT"), List.of(), DecisionFact.HOST);
     }
 
     /**
-     * A change of device or of network within the session, against the client the session first came from (W2-14).
+     * A change of device or of network within the session, against the client the session first came from.
      * Stated only when the session narrative found one.
      */
     private static void sessionClientChanges(Facts facts, CanonicalSecurityContext context) {
@@ -1019,7 +1017,7 @@ public final class DecisionFactsResolver {
 
     /**
      * The usual login whose every method the request's login holds: the same login when it was seen, else the most
-     * seen such usual login, the first by name among equals (W5-10 D6, P5-변경-17); null when there is none.
+     * seen such usual login, the first by name among equals; null when there is none.
      */
     private static String usualLoginHeld(String login, Map<String, Integer> usualLogins) {
         if (usualLogins == null || usualLogins.isEmpty()) {
@@ -1125,7 +1123,7 @@ public final class DecisionFactsResolver {
                 unknown(name);
                 return;
             }
-            // The fact ID is the one the prompt draws (W3-13, DecisionFacts.withPromptIds).
+            // The fact ID is the one the prompt draws (DecisionFacts.withPromptIds).
             known.add(new DecisionFact(null, name, value, codes, recordIds, source));
         }
 
@@ -1135,7 +1133,7 @@ public final class DecisionFactsResolver {
             }
         }
 
-        /** An unknown fact whose source could not give it for this request (dictionary 1.4 unavailable-now). */
+        /** An unknown fact whose source could not give it for this request (the unavailable-now kind). */
         void unavailable(String name, String reason) {
             unknown(name);
             unavailable.put(name, reason);

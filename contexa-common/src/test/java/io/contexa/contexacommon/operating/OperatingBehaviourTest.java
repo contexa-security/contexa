@@ -27,11 +27,11 @@ import org.springframework.mock.env.MockEnvironment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-12 of the operating-mode plan (docs/agent/운영모드-정상화-구현계획.md): who signs the application's users in, and so
+ * Who signs the application's users in, and so
  * who builds the main chain, writes their security context and enforces on their requests, follows the mode; how Contexa
  * gives way to the application's components and whether its administrators sign in apart follows the ownership.
  */
-@DisplayName("운영 동작은 모드와 소유권을 각자 맡은 만큼만 따른다(R-12)")
+@DisplayName("The operating behaviour follows the mode and the ownership each only as far as it is theirs")
 class OperatingBehaviourTest {
 
     @ParameterizedTest(name = "{0} + {1}")
@@ -40,7 +40,7 @@ class OperatingBehaviourTest {
             "SANDBOX, CONTEXA_OWNED, false, false, true,  true,  false",
             "FULL,    HOST_OWNED,    true,  true,  false, true,  true",
             "FULL,    CONTEXA_OWNED, true,  true,  false, false, false"})
-    @DisplayName("네 조합의 동작표")
+    @DisplayName("The behaviour table of the four combinations")
     void everyCombinationAnswersWhatItDecides(SecurityMode mode, SecurityOwnershipMode ownership, boolean mainChain,
                                               boolean writesContext, boolean servletFilters, boolean adminRealmApart,
                                               boolean hostComponentsWin) {
@@ -55,7 +55,7 @@ class OperatingBehaviourTest {
     }
 
     @Test
-    @DisplayName("환경이 없는 bridge 설정은 소유권에 맞는 모드로 답한다")
+    @DisplayName("The bridge properties without an environment answer with the mode that goes with their ownership")
     void theBridgePropertiesWithoutAnEnvironmentTakeTheModeThatGoesWithTheirOwnership() {
         BridgeProperties properties = new BridgeProperties();
 
@@ -67,7 +67,7 @@ class OperatingBehaviourTest {
     }
 
     @Test
-    @DisplayName("bridge 설정은 @EnableAISecurity가 알린 모드와 자기 소유권으로 답한다")
+    @DisplayName("The bridge properties answer with the mode @EnableAISecurity published and their own ownership")
     void theBridgePropertiesAnswerForThePublishedModeAndTheirOwnership() {
         BridgeProperties properties = new BridgeProperties();
         properties.setEnvironment(new MockEnvironment().withProperty(ContexaOperatingProfile.PROP_MODE, "FULL"));

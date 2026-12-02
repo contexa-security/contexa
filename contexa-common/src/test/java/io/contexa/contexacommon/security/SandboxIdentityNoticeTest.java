@@ -24,7 +24,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Ownership design S-7: a user the application signs in only after Contexa's request filters is reported. */
+/** A user the application signs in only after Contexa's request filters is reported. */
 class SandboxIdentityNoticeTest {
 
     @Test

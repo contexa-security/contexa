@@ -22,6 +22,7 @@ import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.event.publisher.CanonicalExecutionEventMetadataSupport;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -34,7 +35,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A5-1: whose decision a request reads and writes. */
+/** Whose decision a request reads and writes. */
 class ZeroTrustSubjectTest {
 
     @AfterEach
@@ -43,6 +44,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A console session is kept apart from the person of its name")
     void q17_aConsoleSessionIsKeptApartFromThePersonOfItsName() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/contexa/admin/users");
         ConsoleSession.mark(request);
@@ -55,6 +57,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A request of the application is the persons")
     void q17_aRequestOfTheApplicationIsThePersons() {
         RequestContextHolder.setRequestAttributes(
                 new ServletRequestAttributes(new MockHttpServletRequest("GET", "/contexa/admin/users")));
@@ -63,6 +66,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("An event of the console names its subject")
     void q17_anEventOfTheConsoleNamesItsSubject() {
         Map<String, Object> facts = CanonicalExecutionEventMetadataSupport.enrich(Map.of("consoleSession", true));
 
@@ -71,6 +75,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("What a console session decides is written under its own key")
     void q17_whatAConsoleSessionDecidesIsWrittenUnderItsOwnKey() {
         assertThat(ZeroTrustSubject.of(event("rcboss", Map.of("executionSubjectKind", "CONSOLE_ADMIN"))).storageKey())
                 .isEqualTo("console::rcboss");
@@ -79,6 +84,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A person a service client and an agent on its own keep their user ID")
     void aPersonAServiceClientAndAnAgentOnItsOwnKeepTheirUserId() {
         assertThat(ZeroTrustSubject.of("alice", (DelegationStamp) null).storageKey()).isEqualTo("alice");
         assertThat(ZeroTrustSubject.of(event("alice", Map.of("executionSubjectKind", "HUMAN_USER"))).storageKey())
@@ -93,6 +99,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("An agent acting for a person is keyed apart from the person the same way on the request and on the event")
     void anAgentActingForAPersonIsKeyedApartFromThePersonTheSameWayOnTheRequestAndOnTheEvent() {
         ZeroTrustSubject onRequest = ZeroTrustSubject.of("alice", stamp(true, "report-agent", "DLG-7"));
         ZeroTrustSubject onEvent = ZeroTrustSubject.of(event("alice", Map.of("executionSubjectKind", "DELEGATED_AGENT",
@@ -114,6 +121,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A delegation that names no agent and no user are no agent key")
     void aDelegationThatNamesNoAgentAndNoUserAreNoAgentKey() {
         assertThat(ZeroTrustSubject.of("alice", stamp(true, null, "DLG-7")).storageKey()).isEqualTo("alice");
         assertThat(ZeroTrustSubject.of(" ", (DelegationStamp) null)).isNull();
@@ -121,6 +129,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A person named as the consoles key is not the console")
     void aPersonNamedAsTheConsolesKeyIsNotTheConsole() {
         String console = consoleKeyOf("admin");
         RequestContextHolder.resetRequestAttributes();
@@ -134,6 +143,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A person named as an agents key is not the agent")
     void aPersonNamedAsAnAgentsKeyIsNotTheAgent() {
         String agent = ZeroTrustSubject.of("alice", stamp(true, "report-agent", null)).storageKey();
 
@@ -143,6 +153,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("A service client and an agent on its own are kept off the internal keys as a person is")
     void aServiceClientAndAnAgentOnItsOwnAreKeptOffTheInternalKeysAsAPersonIs() {
         assertThat(ZeroTrustSubject.of(event("console::batch", Map.of("executionSubjectKind", "SERVICE_CLIENT")))
                 .storageKey()).doesNotStartWith("console::");
@@ -151,6 +162,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("An administrator and an agent are kept apart whatever they are named")
     void anAdministratorAndAnAgentAreKeptApartWhateverTheyAreNamed() {
         String console = consoleKeyOf("agent::bot");
         RequestContextHolder.resetRequestAttributes();
@@ -160,6 +172,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("The agent of a person named as a key is no agent of another person")
     void theAgentOfAPersonNamedAsAKeyIsNoAgentOfAnotherPerson() {
         String agent = ZeroTrustSubject.of("alice::agent::x", stamp(true, "bot", null)).storageKey();
 
@@ -168,6 +181,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("An ordinary name keeps the keys it had")
     void anOrdinaryNameKeepsTheKeysItHad() {
         assertThat(ZeroTrustSubject.of("alice", stamp(true, "report-agent", null)).storageKey())
                 .isEqualTo("alice::agent::report-agent");
@@ -177,6 +191,7 @@ class ZeroTrustSubjectTest {
     }
 
     @Test
+    @DisplayName("An agent reads the block of the person it acts for and not the consoles of that form")
     void anAgentReadsTheBlockOfThePersonItActsForAndNotTheConsolesOfThatForm() {
         InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();
         actions.saveAction(consoleKeyOf("admin"), ZeroTrustAction.BLOCK, Map.of());

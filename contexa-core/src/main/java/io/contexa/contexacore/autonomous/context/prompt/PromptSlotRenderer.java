@@ -42,12 +42,12 @@ public class PromptSlotRenderer {
     }
 
     /**
-     * The value of an untrusted text entry (W3-6): its source, then the text in double quotes, trimmed, its backslashes
+     * The value of an untrusted text entry: its source, then the text in double quotes, trimmed, its backslashes
      * and quotes escaped so that it cannot close its quotes. A text longer than the limit keeps its first code points
      * and says how many were cut. Line breaks and control characters are escaped when the line is rendered. Null when
      * the text is blank.
      */
-    /** An UNTRUSTED TEXT line's value: its source and the quoted text (R1b-3: shared with the prompt inspector). */
+    /** An UNTRUSTED TEXT line's value: its source and the quoted text (shared with the prompt inspector). */
     public static final Pattern UNTRUSTED_LINE = Pattern.compile("^source=(.+?); \"(.*)\"$");
     /** The dictionary format of that value. */
     public static final String UNTRUSTED_FORMAT = "source=.+; \".*\"";
@@ -72,7 +72,7 @@ public class PromptSlotRenderer {
 
     /**
      * The line form of a value: line breaks, separators and control characters escaped, so that a value stays on its
-     * line (R1b-2: shared with the prompt inspector). Null stays null.
+     * line (shared with the prompt inspector). Null stays null.
      */
     public static String encodeValue(String value) {
         if (value == null) {

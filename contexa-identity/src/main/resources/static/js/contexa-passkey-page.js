@@ -69,7 +69,7 @@
             authButton.disabled = false;
             authButton.textContent = 'Authenticate with Passkey';
         } catch (error) {
-            // CL-2: the browser's own sentence is no message for the person and does not belong in the address.
+            // The browser's own sentence is no message for the person and does not belong in the address.
             console.error('[Contexa] Passkey verification failed', error);
             var errorText = 'The passkey could not be used. Try again, or choose another way to sign in.';
             errorMessage.style.display = 'block';

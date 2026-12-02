@@ -2,6 +2,7 @@ package io.contexa.contexacommon.bridge;
 
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.CredentialFacts;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -15,7 +16,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A2-11 (AG-12f): what an access token says about how the request was authorised, read from the token itself: the
+ * What an access token says about how the request was authorised, read from the token itself: the
  * kind of credential, the grant its form shows, the client, when it was issued and until when it holds, the actors
  * before the one sending it, and whether it is bound to a key. A session's request carries none of these.
  */
@@ -25,6 +26,7 @@ class CredentialFactsTest {
     private final BridgeProperties.Delegation.Token config = new BridgeProperties.Delegation.Token();
 
     @Test
+    @DisplayName("A person's token is a user token")
     void aPersonsTokenIsAUserToken() {
         CredentialFacts facts = CredentialFacts.of(token(claims -> claims
                 .subject("alice").claim("client_id", "web-app")), config).orElseThrow();
@@ -39,6 +41,7 @@ class CredentialFactsTest {
     }
 
     @Test
+    @DisplayName("An exchanged token names its actors and its grant")
     void anExchangedTokenNamesItsActorsAndItsGrant() {
         CredentialFacts facts = CredentialFacts.of(token(claims -> claims
                 .subject("alice").claim("client_id", "report-agent")
@@ -51,6 +54,7 @@ class CredentialFactsTest {
     }
 
     @Test
+    @DisplayName("A client's own token is a client credentials token and a DPoP token is bound")
     void aClientsOwnTokenIsAClientCredentialsTokenAndADpopTokenIsBound() {
         CredentialFacts facts = CredentialFacts.of(token(claims -> claims
                 .subject("report-agent").claim("client_id", "report-agent")
@@ -69,6 +73,7 @@ class CredentialFactsTest {
     }
 
     @Test
+    @DisplayName("A grant the token states is kept and an mTLS token is bound")
     void aGrantTheTokenStatesIsKeptAndAnMtlsTokenIsBound() {
         CredentialFacts facts = CredentialFacts.of(token(claims -> claims
                 .subject("alice").claim("azp", "mobile").claim("gty", "password")
@@ -81,6 +86,7 @@ class CredentialFactsTest {
 
     /** The token's times are on the issuer's clock: they travel with when the resource server read the token. */
     @Test
+    @DisplayName("The facts carry when the resource server read the token")
     void theFactsCarryWhenTheResourceServerReadTheToken() {
         Instant read = ISSUED.plusSeconds(120);
         CredentialFacts facts = CredentialFacts.of(token(claims -> claims.subject("alice")), config, read)
@@ -91,6 +97,7 @@ class CredentialFactsTest {
     }
 
     @Test
+    @DisplayName("A session's request has no credential facts")
     void aSessionsRequestHasNoCredentialFacts() {
         assertThat(CredentialFacts.of(UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of()),
                 config)).isEmpty();

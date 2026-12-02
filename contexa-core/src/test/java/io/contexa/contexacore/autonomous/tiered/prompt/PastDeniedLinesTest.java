@@ -25,7 +25,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W5-4: a decision that did not allow reads as the dictionary's PastDeniedDecision line. */
+/** A decision that did not allow reads as the dictionary's PastDeniedDecision line. */
 class PastDeniedLinesTest {
 
     private static final LocalDateTime REQUEST = LocalDateTime.of(2026, 10, 14, 3, 17);

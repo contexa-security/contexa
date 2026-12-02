@@ -49,7 +49,7 @@ public final class SystemSettingsDtos {
         private String missingMethodPolicyDecision = SystemRuntimeSettingsService.DEFAULT_MISSING_METHOD_POLICY_DECISION.name();
         private String securityZeroTrustMode = SystemRuntimeSettingsService.DEFAULT_SECURITY_ZEROTRUST_MODE.name();
         /**
-         * Console design 6.5: why the operator changes the mode, kept with the mode change in the audit record; not
+         * Why the operator changes the mode, kept with the mode change in the audit record; not
          * stored with the settings.
          */
         private String modeChangeReason;
@@ -117,7 +117,7 @@ public final class SystemSettingsDtos {
         }
 
         /**
-         * K28: the options of the roles in their order, each labelled by its description alone. Only roles that share
+         * The options of the roles in their order, each labelled by its description alone. Only roles that share
          * a description also name their role, since nothing else tells them apart in the drop-down.
          *
          * @param roles the role names with their descriptions, in the order the drop-down lists them

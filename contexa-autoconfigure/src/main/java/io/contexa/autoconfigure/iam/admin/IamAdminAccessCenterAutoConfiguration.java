@@ -49,7 +49,7 @@ public class IamAdminAccessCenterAutoConfiguration {
                 userRepository, userRoleRepository, groupRepository,
                 roleRepository, permissionRepository, contexaRoleService,
                 userRolePermissionRepository, groupRolePermissionRepository, contexaLastAdministratorGuard);
-        // K75: a role assignment of the access center is audited
+        // A role assignment of the access center is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }

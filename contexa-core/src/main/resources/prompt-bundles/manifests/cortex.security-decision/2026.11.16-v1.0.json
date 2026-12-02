@@ -1,7 +1,7 @@
 {
   "promptKey" : "cortex.security-decision",
   "bundleVersion" : "2026.11.16-v1.0",
-  "bundleHash" : "8d58989d8480afa4a9e6e347dae5ef8ee39cd7fad2f28d1cc49b4be10d173af0",
+  "bundleHash" : "8391f298bb2c624ae656ebf6074891cf3ec6b36fee5e90e3bc80c4c176cb2da0",
   "elements" : [ {
     "id" : "B1",
     "state" : "PRESENT",
@@ -11,7 +11,7 @@
     "id" : "B2",
     "state" : "PRESENT",
     "hash" : "828464acb4b9d15419beed8c8a3d69dd2e8b3df6d901fbdf0ae46fcf28aa3d47",
-    "detail" : "prompt dictionary v1.0: every entry with all its fields, the block header labels and the block titles (plan 2.9)"
+    "detail" : "prompt dictionary v1.0: every entry with all its fields, the block header labels and the block titles"
   }, {
     "id" : "B3",
     "state" : "PRESENT",
@@ -21,17 +21,17 @@
     "id" : "B4",
     "state" : "PRESENT",
     "hash" : "da5b8eeb02538dca1a5ece6c538d81e743a81dd2370154150109416f01d4ee0e",
-    "detail" : "format instructions, the output contract v5 schema and the response fields (K30)"
+    "detail" : "format instructions, the output contract v5 schema and the response fields"
   }, {
     "id" : "B5",
     "state" : "PRESENT",
-    "hash" : "adaf1bd80ed2e6b24a974c941a25bf0cade8ce7f7e4aacca296a1bce81f9ee99",
-    "detail" : "minimum action rules P1-P3 (D2): the rule source and the default settings"
+    "hash" : "072316b3a1a9c2b801bfa06eeb3a12b913fafa2bdff6c33847dbd7b5c5e1385e",
+    "detail" : "minimum action rules P1-P3: the rule source and the default settings"
   }, {
     "id" : "B6",
     "state" : "PRESENT",
-    "hash" : "b5aa1a5b0a2630934f062d6bcb4357bee0d56fe0117db68a5ecd710c80dc6d80",
-    "detail" : "v1.0 response check sources: the v21 check, the past record claim, the boundaries and the floors, and the fallback actions, read through the short answer's adapter (K30)"
+    "hash" : "204025f7950a326a5b48e20be51329ccbe63e91db2636825d8efed438e93a8b9",
+    "detail" : "v1.0 response check sources: the v21 check, the past record claim, the boundaries and the floors, and the fallback actions, read through the short answer's adapter"
   }, {
     "id" : "B7",
     "state" : "PRESENT",
@@ -46,17 +46,17 @@
     "id" : "B9",
     "state" : "ABSENT",
     "hash" : "1379a7d2d6d698507038376bf6921a76478d01e4c174367987899cf6ec724b9d",
-    "detail" : "no verifier contracts: the former quality assurance contracts are not part of the prompt (R4-B9, Q-78)"
+    "detail" : "no verifier contracts: the former quality assurance contracts are not part of the prompt"
   }, {
     "id" : "B10",
     "state" : "PRESENT",
-    "hash" : "faa19253b1ca0b87fb3023b7bf0584dcd65e99bf1640887b0faa7dbc2f5fa14a",
-    "detail" : "vocabulary vocab-2026.10.15.2: the version and the classifier sources it was given for (W5-7)"
+    "hash" : "9adf3c305ea556c3e92437e2af6cb58fd42bbee09018c7412e8d4d3400fdc53f",
+    "detail" : "vocabulary vocab-2026.10.15.2: the version and the classifier sources it was given for"
   }, {
     "id" : "B11",
     "state" : "INCLUDED",
     "hash" : "1a98d74ecdb729d53725bcc87b95a86c2198b9c559a7623efb31f4d909e15ac4",
-    "detail" : "the second analysis renders inside B3: the L2 budget profile and the second-pass layout (W3-9)"
+    "detail" : "the second analysis renders inside B3: the L2 budget profile and the second-pass layout"
   } ],
   "goldenInputs" : {
     "resource" : "prompt-bundles/golden/cortex.security-decision/case-inputs.json.gz",
@@ -69,7 +69,7 @@
   },
   "parentVersion" : null,
   "changeSummary" : "Zero Trust decision prompt v1.0: one bundle with every function of v19, v20 and v21 on the v21 records layout. User prompt: the v21 dictionary blocks with the facts of v19 and v20 the v21 blocks did not state, as records (whether the approvals were looked up, the scope group's denied families and the host's drift, the delegation's approval, export and containment fields, the host's failure count, the actor and request tenants, the burst pattern and the seen combination, the trusted verification signal's source and trust). System text: the v21 judgment with the evidence reading and honesty sentences of v19 and v20. Output contract v4. Minimum action rules recorded (OBSERVE) or enforced (ENFORCE) as the host configures. Promoted from the variant record-similar: no decision rule in the system text; a response that breaks a boundary stays the model's and the breach is recorded for a person's review; the similar cases join the exact past record lookup; a difference code cites the comparison line, not the line with the current value; another person's similar work does not explain a difference of this account's device, network, time or login method. The answer is the short output contract v5 in place of v4: the action, the risk score, the explanation judged most likely, one to three reason codes each citing one fact and one sentence of at most 25 words.",
-  "problemIds" : [ "K30", "K13" ],
+  "problemIds" : [ ],
   "author" : "contexa-cortex-core",
   "frozenOn" : "2026-11-16",
   "vocabularyVersion" : "vocab-2026.10.15.2",

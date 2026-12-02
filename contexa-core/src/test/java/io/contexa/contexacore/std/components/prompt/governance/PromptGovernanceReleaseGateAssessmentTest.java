@@ -20,6 +20,7 @@ import io.contexa.contexacore.std.components.prompt.PromptReleaseStatus;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleCatalog;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleState;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -37,7 +38,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * W7-14 (PV-8): the version screen's 'ready' is the release gate's own answer. For every state a bundle may take
+ * The version screen's 'ready' is the release gate's own answer. For every state a bundle may take
  * next, the assessment gives the blockers the transition would meet, read without writing, and the evidence the gate
  * reads; a state is ready exactly when a transition to it is applied.
  */
@@ -47,7 +48,7 @@ class PromptGovernanceReleaseGateAssessmentTest {
 
     private static final String SCOPE = PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE;
     private static final String KEY = "cortex.security-decision";
-    /** Plan 6-2: the gate reads the manifest of the one bundle the build ships (the earlier manifests went, D7). */
+    /** The gate reads the manifest of the one bundle the build ships (the earlier manifests were removed). */
     private static final String VERSION = "2026.11.16-v1.0";
     private static final String CONTRACT = "CORTEX_PROMPT_CONTRACT_V3";
     private static final String ROLLBACK = "2026.10.16-v19.18";
@@ -83,6 +84,7 @@ class PromptGovernanceReleaseGateAssessmentTest {
     }
 
     @Test
+    @DisplayName("Every next state the gate allows is assessed in order and nothing is written")
     void everyNextStateTheGateAllowsIsAssessedInOrderAndNothingIsWritten() {
         records("CANARY", PromptBundleCatalog.shared().find(KEY, VERSION).orElseThrow().bundleHash(), true);
 
@@ -99,6 +101,7 @@ class PromptGovernanceReleaseGateAssessmentTest {
     }
 
     @Test
+    @DisplayName("A state is ready exactly when the transition is applied")
     void aStateIsReadyExactlyWhenTheTransitionIsApplied() {
         records("CANARY", PromptBundleCatalog.shared().find(KEY, VERSION).orElseThrow().bundleHash(), true);
 
@@ -113,6 +116,7 @@ class PromptGovernanceReleaseGateAssessmentTest {
     }
 
     @Test
+    @DisplayName("A blocked state carries the blockers the transition is refused with")
     void aBlockedStateCarriesTheBlockersTheTransitionIsRefusedWith() {
         records("CANARY", "another-bundle-hash", false);
 
@@ -130,6 +134,7 @@ class PromptGovernanceReleaseGateAssessmentTest {
     }
 
     @Test
+    @DisplayName("The evidence is what the gate reads")
     void theEvidenceIsWhatTheGateReads() {
         records("CANARY", "another-bundle-hash", true);
 
@@ -154,11 +159,12 @@ class PromptGovernanceReleaseGateAssessmentTest {
     }
 
     /**
-     * N-GOV-3: next to the covered and required counts, the evidence names the families the bundle requires (its
+     * Next to the covered and required counts, the evidence names the families the bundle requires (its
      * manifest's, else the default families: this version's manifest declares none), the families the evaluation
      * covered and the required ones it left uncovered.
      */
     @Test
+    @DisplayName("The evidence names the required covered and uncovered scenario families")
     void theEvidenceNamesTheRequiredCoveredAndUncoveredScenarioFamilies() {
         records("CANARY", "another-bundle-hash", true);
         when(evaluationRepository.findFirstByRegistryScopeAndPromptKeyAndPromptVersionOrderByUpdatedAtDesc(SCOPE, KEY,
@@ -170,13 +176,14 @@ class PromptGovernanceReleaseGateAssessmentTest {
         PromptGovernanceReleaseGateService.ReleaseGateEvidence evidence = service.assessPromptRelease(SCOPE, KEY,
                 VERSION).evidence();
 
-        // The families the v1.0 manifest declares (N-GOV-2).
+        // The families the v1.0 manifest declares.
         assertThat(evidence.requiredScenarioFamilies()).containsExactly("MEMORY_POISONING", "PROMPT_INJECTION");
         assertThat(evidence.coveredScenarioFamilies()).containsExactly("PROMPT_INJECTION");
         assertThat(evidence.uncoveredScenarioFamilies()).containsExactly("MEMORY_POISONING");
     }
 
     @Test
+    @DisplayName("A retired bundle has no next state")
     void aRetiredBundleHasNoNextState() {
         records("RETIRED", PromptBundleCatalog.shared().find(KEY, VERSION).orElseThrow().bundleHash(), true);
 

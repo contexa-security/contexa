@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.context.decision;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacore.autonomous.baseline.BaselineView;
 import io.contexa.contexacore.autonomous.baseline.BaselineViewCalculator;
@@ -38,7 +38,9 @@ import io.contexa.contexacore.autonomous.learning.evidence.RetrievedBehaviorEvid
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.autonomous.tiered.prompt.AgentLineValues;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDictionary;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -51,7 +53,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W2-5: the decision facts of a request, computed once from the context and the evidence. */
+/** The decision facts of a request, computed once from the context and the evidence. */
 class DecisionFactsResolverTest {
 
     private static final ZoneId UTC = ZoneOffset.UTC;
@@ -59,8 +61,9 @@ class DecisionFactsResolverTest {
     private static final Instant AT = Instant.parse("2026-09-30T03:17:00Z");
 
     @Test
+    @DisplayName("An export at dawn to an unusual project states each difference with how often it was seen")
     void anExportAtDawnToAnUnusualProjectStatesEachDifferenceWithHowOftenItWasSeen() {
-        // Case A3: administrator A exports 4,831 documents of GB-500 at 03:17 without an approval.
+        // Administrator A exports 4,831 documents of GB-500 at 03:17 without an approval.
         CanonicalSecurityContext context = export(4831, friction(List.of()));
 
         DecisionFacts facts = DecisionFactsResolver.resolve(context, evidence(current("CRITICAL", "Chrome/140",
@@ -68,7 +71,7 @@ class DecisionFactsResolverTest {
 
         assertThat(facts.facts()).extracting(DecisionFact::name).containsExactly("DeviationsFromBaseline",
                 "SameAsBaseline", "Policy", "PolicySatisfied", "Assignment", "Ticket", "Travel", "RepeatInSession");
-        // W3-13: the IDs are the ones the prompt draws (DecisionFacts.withPromptIds); the resolver gives none.
+        // The IDs are the ones the prompt draws (DecisionFacts.withPromptIds); the resolver gives none.
         assertThat(facts.facts()).extracting(DecisionFact::id).containsOnlyNulls();
         assertThat(value(facts, "DeviationsFromBaseline")).isEqualTo("4 of 10 compared -> "
                 + "time 03 seen 0 of 25 (unexplained); target projectKey seen 0 of 25 (unexplained); "
@@ -97,10 +100,11 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * LU-1 (P3 extra 48): a difference from a personal baseline that is not established yet is stated as such, not as
+     * A difference from a personal baseline that is not established yet is stated as such, not as
      * unexplained, so a request of the learning stage is not read as an anomaly; a record still explains what it covers.
      */
     @Test
+    @DisplayName("A difference from a baseline not established yet is stated as such")
     void aDifferenceFromABaselineNotEstablishedYetIsStatedAsSuch() {
         BaselineEvidenceSnapshot established = personal();
         BaselineEvidenceSnapshot learning = new BaselineEvidenceSnapshot(established.scope(), true, false, 1L, null,
@@ -122,8 +126,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A valid approval explains the differences of the work it covers")
     void aValidApprovalExplainsTheDifferencesOfTheWorkItCovers() {
-        // Case A3T: the same export under an approval of 5,000 items decided before the request.
+        // The same export under an approval of 5,000 items decided before the request.
         ApprovalRecord approval = ApprovalRecord.builder().approvalId("APR-1").status("APPROVED").approver("pm-11")
                 .purpose("PROJECT_TRANSFER").target("GB-500").maxItems(5000).usedItems(0)
                 .validFrom(AT.minus(Duration.ofDays(1))).validUntil(AT.plus(Duration.ofDays(1))).hostCovers(true)
@@ -145,7 +150,7 @@ class DecisionFactsResolverTest {
                 + "(from 24 h before to 24 h after this request), "
                 + "decision time not recorded (a decision after this request is not ruled out) — covers this request");
         assertThat(facts.fact("Approval").orElseThrow().codes()).containsExactly("APPROVAL_COVERS");
-        // W3-13: the prompt gives the fact its ID when it draws it.
+        // The prompt gives the fact its ID when it draws it.
         assertThat(facts.fact("Approval").orElseThrow().id()).isNull();
 
         // Without the host's count of the approval's use, it is not known to cover the work and explains nothing.
@@ -156,14 +161,15 @@ class DecisionFactsResolverTest {
                 + "exported under it outside this session (the host does not report them)");
         assertThat(value(unreported, "Approval")).endsWith(" — not known whether it covers: the items exported under it "
                 + "outside this session (the host does not report them)");
-        // LU-2: the count the core made itself is this session's, so the line does not say the approval's whole use.
+        // The count the core made itself is this session's, so the line does not say the approval's whole use.
         assertThat(value(unreported, "Approval")).contains("up to 5,000 items, used 0 in this session before this request,")
                 .doesNotContain("used 0 before this request");
         assertThat(value(unreported, "DeviationsFromBaseline")).contains("time 03 seen 0 of 25 (unexplained)");
     }
 
-    /** N-WORD-1 (Q-87): without a validity window the policy line claims none; the decision time stays open. */
+    /** Without a validity window the policy line claims none; the decision time stays open. */
     @Test
+    @DisplayName("An approval without a window leaves only its decision time open")
     void anApprovalWithoutAWindowLeavesOnlyItsDecisionTimeOpen() {
         ApprovalRecord approval = ApprovalRecord.builder().approvalId("APR-2").status("APPROVED").approver("pm-11")
                 .purpose("PROJECT_TRANSFER").target("GB-500").maxItems(5000).usedItems(0).hostCovers(true).build();
@@ -176,6 +182,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A record the host did not look up is not known rather than absent")
     void aRecordTheHostDidNotLookUpIsNotKnownRatherThanAbsent() {
         FrictionProfile friction = friction(List.of());
         friction.setCheckedRecordKinds(new ArrayList<>(List.of("APPROVAL", "ASSIGNMENT", "ACCESS_HISTORY")));
@@ -189,6 +196,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A trip is compared with the request address in ipv 4 and ipv 6 and otherwise not known")
     void aTripIsComparedWithTheRequestAddressInIpv4AndIpv6AndOtherwiseNotKnown() {
         CanonicalSecurityContext.TravelRecord v6 = CanonicalSecurityContext.TravelRecord.builder().planId("TRV-6")
                 .network("2001:db8:1::/64").build();
@@ -207,9 +215,10 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The closest past record is compared on what the search leaves free")
     void theClosestPastRecordIsComparedOnWhatTheSearchLeavesFree() {
-        // Every past record read shares the request's action family (W3-18), and those of its target its class and
-        // path family: the closest one is compared on the hour, the login method and the browser (P2 correction 3).
+        // Every past record read shares the request's action family, and those of its target its class and
+        // path family: the closest one is compared on the hour, the login method and the browser.
         RetrievedBehaviorEvidence past = new RetrievedBehaviorEvidence(LearningEvidenceScope.PERSONAL, "admin-a",
                 "behavior", "event-1", 0.98, "10.40.12.10", "10.40.12.0/24", "/api/projects/PLM-OPS/exports",
                 "/api/projects/{projectKey}/exports", "14", "2", "Chrome/140", "WINDOWS", "PASSWORD", "EXPORT",
@@ -226,10 +235,11 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A value without differences still states the closest past record in the dictionary form")
     void aValueWithoutDifferencesStillStatesTheClosestPastRecordInTheDictionaryForm() {
         // A usual read: every compared dimension is as usual, and the closest past record read for the action is still
         // compared. The dictionary entry counts that overlap as part of the value, so the value keeps the entry's form
-        // (found on a showcase seal in the completion recheck, P3-extra-39).
+        // (as a sealed decision showed).
         RetrievedBehaviorEvidence past = new RetrievedBehaviorEvidence(LearningEvidenceScope.PERSONAL, "admin-a",
                 "behavior", "event-2", 0.97, "10.40.12.10", "10.40.12.0/24", "/api/documents/HX-310-DWG-00001",
                 "/api/documents/{documentKey}", "14", "3", "Chrome/140", "WINDOWS", "PASSWORD", "READ",
@@ -253,8 +263,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A network is explained only by a registered trip that holds the address")
     void aNetworkIsExplainedOnlyByARegisteredTripThatHoldsTheAddress() {
-        // Cases A1 and A1T: engineer K reads a drawing from an outside network, with and without a registered trip.
+        // Engineer K reads a drawing from an outside network, with and without a registered trip.
         CanonicalSecurityContext outside = read("203.0.113.9", null);
         DecisionFacts a1 = DecisionFactsResolver.resolve(outside, evidence(current("INTERNAL", "Safari/17",
                 "203.0.113.0/24"), personal(), adminView()), UTC);
@@ -284,8 +295,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("Without a usual behaviour the differences are unknown")
     void withoutAUsualBehaviourTheDifferencesAreUnknown() {
-        // Case S08: an employee without a learned template.
+        // An employee without a learned template.
         DecisionFacts facts = DecisionFactsResolver.resolve(export(10, friction(List.of())), null, UTC);
 
         assertThat(facts.fact("DeviationsFromBaseline")).isEmpty();
@@ -298,10 +310,11 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * W3-12 (dictionary 1.4): an unknown fact says whether nothing gives it (not integrated) or its source could not give
+     * An unknown fact says whether nothing gives it (not integrated) or its source could not give
      * it for this request (unavailable now, with why).
      */
     @Test
+    @DisplayName("An unknown fact says whether nothing gives it or its source could not now")
     void anUnknownFactSaysWhetherNothingGivesItOrItsSourceCouldNotNow() {
         DecisionFacts none = DecisionFactsResolver.resolve(export(10, friction(List.of())), null, UTC);
         assertThat(none.unknown()).contains("RoleScope", "PeerCohort", "DeviationsFromBaseline", "SameAsBaseline");
@@ -318,8 +331,9 @@ class DecisionFactsResolverTest {
                 .containsEntry("PeerCohort", "no cohort comparison data yet");
     }
 
-    /** W3-13 (dictionary 1.5): every time of a company record says how far it is from the request. */
+    /** Every time of a company record says how far it is from the request. */
     @Test
+    @DisplayName("The times of the company records say how far they are from the request")
     void theTimesOfTheCompanyRecordsSayHowFarTheyAreFromTheRequest() {
         ApprovalRecord approval = ApprovalRecord.builder().approvalId("APR-1").status("APPROVED").approver("pm-11")
                 .purpose("PROJECT_TRANSFER").target("GB-500").maxItems(5000).usedItems(0)
@@ -339,8 +353,9 @@ class DecisionFactsResolverTest {
         assertThat(value(facts, "OnCall")).isEqualTo("on call (HX on-call) until 10-05 08:17 (5 days after this request)");
     }
 
-    /** W3-13: the IDs the prompt drew go back to its facts; a fact the prompt did not draw has none. */
+    /** The IDs the prompt drew go back to its facts; a fact the prompt did not draw has none. */
     @Test
+    @DisplayName("The IDs the prompt drew go back to the facts")
     void theIdsThePromptDrewGoBackToTheFacts() {
         DecisionFacts facts = DecisionFactsResolver.resolve(export(4831, friction(List.of())), evidence(current(
                 "CRITICAL", "Chrome/140", "10.40.12.0/24"), personal(), adminView()), UTC);
@@ -359,10 +374,11 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * N-MISS-1 (D4): the cohort profile the resolver anchors to the department name alone carries no cohort fact, so
+     * The cohort profile the resolver anchors to the department name alone carries no cohort fact, so
      * nothing gives the cohort comparison: it is not integrated, not unavailable now.
      */
     @Test
+    @DisplayName("A cohort profile with only the department name is no cohort integration")
     void aCohortProfileWithOnlyTheDepartmentNameIsNoCohortIntegration() {
         CanonicalSecurityContext context = export(10, friction(List.of()));
         context.setActor(CanonicalSecurityContext.Actor.builder().userId("adm-a").department("PLM").build());
@@ -378,8 +394,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("Each dimension states its days and its first and last times")
     void eachDimensionStatesItsDaysAndItsFirstAndLastTimes() {
-        // W5-10 D1~D3: a dimension's statement says on how many days its value was seen, first and last, or that the
+        // A dimension's statement says on how many days its value was seen, first and last, or that the
         // window holds it not and when it was last seen, or that it was never seen; the dates are of the event clock
         // with their distance from the request.
         CanonicalSecurityContext context = export(4831, friction(List.of()));
@@ -401,8 +418,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("Repeats of the same action and the rate of the last hour are counted from the session")
     void repeatsOfTheSameActionAndTheRateOfTheLastHourAreCountedFromTheSession() {
-        // Case S11 second step: one export of 480 items a minute before; the usual 95th percentile is 3 requests.
+        // The second step of a scenario: one export of 480 items a minute before; the usual 95th percentile is 3 requests.
         List<SessionDecisionRecord> session = new ArrayList<>();
         session.add(new SessionDecisionRecord(AT.minusSeconds(240), "GET", "/api/projects", null, "READ", "ALLOW"));
         session.add(new SessionDecisionRecord(AT.minusSeconds(180), "GET", "/api/projects", null, "READ", "ALLOW"));
@@ -425,8 +443,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The rate is the users requests of the last hour against the ninety fifth percentile of the hour up to each request")
     void theRateIsTheUsersRequestsOfTheLastHourAgainstTheNinetyFifthPercentileOfTheHourUpToEachRequest() {
-        // W5-10 D5, N-RATE-1: the user's requests in the last 60 minutes across the sessions the user holds, against
+        // The user's requests in the last 60 minutes across the sessions the user holds, against
         // the same count taken at each request of the window (median 1, 95th percentile 3); different above the 95th
         // percentile.
         CanonicalSecurityContext busy = export(4831, friction(List.of()));
@@ -446,12 +465,13 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * N-RATE-1, N-FRIC-2, administrator A (seal 9134): reads at 11:25, 11:59 and 12:07 of 09-25, 42 minutes, and single
+     * Administrator A, from a recorded decision: reads at 11:25, 11:59 and 12:07 of 09-25, 42 minutes, and single
      * reads hours apart, 18 requests. By clock hours the usual 95th percentile was 2, so 3 requests in the last 60
      * minutes were a difference nothing explained; fewer than 60 counts give no usual rate, so the rate is not
      * compared.
      */
     @Test
+    @DisplayName("Three requests in the last hour are not compared with the rate of a week of eighteen requests")
     void threeRequestsInTheLastHourAreNotComparedWithTheRateOfAWeekOfEighteenRequests() {
         List<BaselineViewCalculator.Observation> history = new ArrayList<>();
         for (String time : List.of("2026-09-25T11:25:00Z", "2026-09-25T11:59:00Z", "2026-09-25T12:07:00Z")) {
@@ -477,12 +497,14 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * N-RATE-1: a view sealed before holds a rate of clock hours ({"activeHours":21,...}). That is no usual rate of
-     * this definition, so the rate is not compared rather than set against a 95th percentile of clock hours.
+     * A view sealed before the rate was counted per request holds a rate of clock hours ({"activeHours":21,...}). That
+     * is no usual rate of this definition, so the rate is not compared rather than set against a 95th percentile of
+     * clock hours.
      */
     @Test
+    @DisplayName("A rate sealed under the clock hour definition leaves the rate not compared")
     void aRateSealedUnderTheClockHourDefinitionLeavesTheRateNotCompared() throws Exception {
-        ObjectMapper json = new ObjectMapper();
+        ObjectMapper json = ContexaJsonMappers.mapper();
         BaselineView admin = adminView();
         String sealed = json.writeValueAsString(admin.counts()).replace("\"requests\":25", "\"activeHours\":21");
         BaselineView view = withCounts(admin, json.readValue(sealed, BaselineView.Counts.class));
@@ -500,6 +522,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The move is stated when the host gives one and only then")
     void theMoveIsStatedWhenTheHostGivesOneAndOnlyThen() {
         CanonicalSecurityContext moved = export(10, friction(List.of()));
         moved.setLocation(CanonicalSecurityContext.Location.builder()
@@ -512,10 +535,10 @@ class DecisionFactsResolverTest {
 
         DecisionFacts facts = DecisionFactsResolver.resolve(moved, null, UTC);
 
-        // W2-13: the facts an impossible travel rests on, beside the host's yes or no.
+        // The facts an impossible travel rests on, beside the host's yes or no.
         assertThat(value(facts, "Movement"))
                 .isEqualTo("Busan, KR -> Seoul, KR 325 km in 40 min; the host states an impossible travel");
-        // W4-8 (5): the contract's code for a stated move (dictionary 5: valid when the move fact is there).
+        // The output contract's code for a stated move (valid when the move fact is there).
         assertThat(facts.fact("Movement").orElseThrow().codes()).containsExactly("DEVIATION_MOVEMENT");
         DecisionFacts none = DecisionFactsResolver.resolve(still, null, UTC);
         assertThat(none.fact("Movement")).isEmpty();
@@ -523,6 +546,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The sessions change of device and network is stated when the narrative found one")
     void theSessionsChangeOfDeviceAndNetworkIsStatedWhenTheNarrativeFoundOne() {
         CanonicalSecurityContext changed = export(10, friction(List.of()));
         changed.setSessionNarrativeProfile(CanonicalSecurityContext.SessionNarrativeProfile.builder()
@@ -532,7 +556,7 @@ class DecisionFactsResolverTest {
 
         DecisionFacts facts = DecisionFactsResolver.resolve(changed, null, UTC);
 
-        // W2-14: the changed parts replace the binding-hash mismatch nobody produced.
+        // The changed parts replace the binding-hash mismatch nobody produced.
         assertThat(value(facts, "SessionDeviceChange"))
                 .isEqualTo("Chrome/140 on WINDOWS -> Safari/17 on MAC in the same session");
         assertThat(value(facts, "SessionNetworkChange"))
@@ -545,6 +569,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The scope group compares the requests category not its class")
     void theScopeGroupComparesTheRequestsCategoryNotItsClass() {
         CanonicalSecurityContext context = export(10, friction(List.of()));
         context.setRoleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -553,15 +578,16 @@ class DecisionFactsResolverTest {
 
         DecisionFacts facts = DecisionFactsResolver.resolve(context, null, UTC);
 
-        // W2-10: the scope group's families are business categories; the resource's class is another fact.
+        // The scope group's families are business categories; the resource's class is another fact.
         assertThat(value(facts, "RoleScope")).isEqualTo("category AUDIT_LOG outside the scope group's categories (REPORT); "
                 + "category in the scope group's denied categories");
         assertThat(facts.fact("RoleScope").orElseThrow().codes()).containsExactly("ROLE_SCOPE_OUTSIDE");
     }
 
     @Test
+    @DisplayName("The scope group states how many other members its lists come from")
     void theScopeGroupStatesHowManyOtherMembersItsListsComeFrom() {
-        // W5-10 D8: the scope group's lists are its other members'; the line states how many, and a user alone in the
+        // The scope group's lists are its other members'; the line states how many, and a user alone in the
         // group has no lists from it.
         CanonicalSecurityContext grouped = export(10, friction(List.of()));
         grouped.setRoleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -577,11 +603,12 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * V-4: in the records notation (v21) the same approval is stated by its values: no policy satisfaction, no "covers"
+     * In the records notation (v21) the same approval is stated by its values: no policy satisfaction, no "covers"
      * tail, no difference marked explained. What the core computes for itself (whether the differences are explained,
      * the policy) is the same as in the v20 notation.
      */
     @Test
+    @DisplayName("The records notation states the approval by its values and computes the same")
     void theRecordsNotationStatesTheApprovalByItsValuesAndComputesTheSame() {
         ApprovalRecord approval = ApprovalRecord.builder().approvalId("APR-1").status("APPROVED").approver("pm-11")
                 .purpose("PROJECT_TRANSFER").target("GB-500").maxItems(5000).usedItems(0)
@@ -610,8 +637,9 @@ class DecisionFactsResolverTest {
         assertThat(records.unexplained()).isEmpty();
     }
 
-    /** V-4: what the host marks as not matching and what the core could not check stay on a record line, as facts. */
+    /** What the host marks as not matching and what the core could not check stay on a record line, as facts. */
     @Test
+    @DisplayName("The records notation keeps what the host marks and what could not be checked")
     void theRecordsNotationKeepsWhatTheHostMarksAndWhatCouldNotBeChecked() {
         ApprovalRecord approval = ApprovalRecord.builder().approvalId("APR-1").status("APPROVED").approver("pm-11")
                 .purpose("PROJECT_TRANSFER").target("GB-400").maxItems(5000)
@@ -626,8 +654,9 @@ class DecisionFactsResolverTest {
                 .doesNotContain("cover");
     }
 
-    /** V-4: the records notation states the request's value against the scope group's list, not within or outside. */
+    /** The records notation states the request's value against the scope group's list, not within or outside. */
     @Test
+    @DisplayName("The records notation states the scope groups lists without within or outside")
     void theRecordsNotationStatesTheScopeGroupsListsWithoutWithinOrOutside() {
         CanonicalSecurityContext outside = export(10, friction(List.of()));
         outside.setRoleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -643,6 +672,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The scope group is compared by its lists when no drift is stated")
     void theScopeGroupIsComparedByItsListsWhenNoDriftIsStated() {
         CanonicalSecurityContext outside = export(10, friction(List.of()));
         outside.setRoleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -656,7 +686,7 @@ class DecisionFactsResolverTest {
         DecisionFacts outsideFacts = DecisionFactsResolver.resolve(outside, null, UTC);
         DecisionFacts withinFacts = DecisionFactsResolver.resolve(within, null, UTC);
 
-        // P2 correction 8: the core states no drift of its own (no synthetic metadata), so without a drift the host
+        // The core states no drift of its own (no synthetic metadata), so without a drift the host
         // stated the facts compare the request with the scope group's lists instead of calling it within.
         assertThat(value(outsideFacts, "RoleScope")).isEqualTo("action EXPORT outside the scope group's actions (READ); "
                 + "category PROJECT_DOCUMENTS within the scope group's categories (TEAM_NOTES, project_documents)");
@@ -666,6 +696,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A scope group comparison on provisional evidence says so")
     void aScopeGroupComparisonOnProvisionalEvidenceSaysSo() {
         CanonicalSecurityContext provisional = export(10, friction(List.of()));
         provisional.setRoleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -679,7 +710,7 @@ class DecisionFactsResolverTest {
         DecisionFacts provisionalFacts = DecisionFactsResolver.resolve(provisional, null, UTC);
         DecisionFacts trustedFacts = DecisionFactsResolver.resolve(trusted, null, UTC);
 
-        // LU-1 (P3 extra 48): the line states the evidence state its dictionary entry promises, so a comparison with
+        // The line states the evidence state its dictionary entry promises, so a comparison with
         // thin or inferred scope group lists is not read as an established difference.
         assertThat(value(provisionalFacts, "RoleScope"))
                 .isEqualTo("action READ outside the scope group's actions (EXPORT); evidence PROVISIONAL");
@@ -691,6 +722,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The scope group the data conflicts and the cohort are stated when they are known")
     void theScopeGroupTheDataConflictsAndTheCohortAreStatedWhenTheyAreKnown() {
         CanonicalSecurityContext context = export(10, friction(List.of()));
         context.setRoleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -714,8 +746,9 @@ class DecisionFactsResolverTest {
         assertThat(facts.unknown()).doesNotContain("RoleScope", "PeerCohort");
     }
 
-    /** N-INJ-1: the value a requester names as a ticket is the requester's text, not repeated in the fact. */
+    /** The value a requester names as a ticket is the requester's text, not repeated in the fact. */
     @Test
+    @DisplayName("A ticket the requester names is not repeated in the fact")
     void aTicketTheRequesterNamesIsNotRepeatedInTheFact() {
         FrictionProfile missing = friction(List.of());
         missing.getTicketRecords().add(CanonicalSecurityContext.TicketRecord.builder()
@@ -735,8 +768,9 @@ class DecisionFactsResolverTest {
                 .doesNotContain(", named by the requester");
     }
 
-    /** LU-3 (case A8T): the ticket the lookup found and the same ticket the requester named are one line. */
+    /** The ticket the lookup found and the same ticket the requester named are one line. */
     @Test
+    @DisplayName("A ticket the lookup found and the requester named is drawn once")
     void aTicketTheLookupFoundAndTheRequesterNamedIsDrawnOnce() {
         FrictionProfile friction = friction(List.of());
         for (Boolean claimed : new Boolean[]{null, Boolean.TRUE}) {
@@ -754,8 +788,9 @@ class DecisionFactsResolverTest {
         assertThat(facts.fact("Ticket").orElseThrow().recordIds()).containsExactly("TCK-1");
     }
 
-    /** N-INJ-1: without a host record target the facts say 'this target', not the value from the request path. */
+    /** Without a host record target the facts say 'this target', not the value from the request path. */
     @Test
+    @DisplayName("Without a host record target the facts do not repeat the request path value")
     void withoutAHostRecordTargetTheFactsDoNotRepeatTheRequestPathValue() {
         FrictionProfile noTarget = friction(List.of());
         noTarget.setAssignment(null);
@@ -788,10 +823,11 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * CQ-1: a value that first appeared in a tool's output is a fact the host states, with the code a decision may cite
+     * A value that first appeared in a tool's output is a fact the host states, with the code a decision may cite
      * it by. The fact is the line the v21 prompt draws and the response check reads; it is no unknown fact.
      */
     @Test
+    @DisplayName("A value from a tools output is a host fact of the records notation")
     void aValueFromAToolsOutputIsAHostFactOfTheRecordsNotation() {
         CanonicalSecurityContext context = exportWithOrigins(recipientFromReadFile());
 
@@ -806,8 +842,9 @@ class DecisionFactsResolverTest {
         assertThat(facts.unknown()).doesNotContain(DecisionFactsResolver.ARGUMENT_ORIGIN);
     }
 
-    /** CQ-1: a v19 or v20 prompt (the conclusions notation) never states it, whatever the host gives. */
+    /** A v19 or v20 prompt (the conclusions notation) never states it, whatever the host gives. */
     @Test
+    @DisplayName("The conclusions notation states no argument origin")
     void theConclusionsNotationStatesNoArgumentOrigin() {
         DecisionFacts facts = DecisionFactsResolver.resolve(exportWithOrigins(recipientFromReadFile()), null, UTC);
 
@@ -816,10 +853,11 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * CQ-1, proof 1: a request whose values the user or the company named, or whose host gave no origins, has the facts it
+     * A request whose values the user or the company named, or whose host gave no origins, has the facts it
      * had before: no fact, no unknown fact, and every other fact the same.
      */
     @Test
+    @DisplayName("Without a tool output value the facts are the ones the request had before")
     void withoutAToolOutputValueTheFactsAreTheOnesTheRequestHadBefore() {
         DecisionFacts bare = DecisionFactsResolver.resolve(exportWithOrigins(null), null, UTC,
                 DecisionFactsResolver.Notation.RECORDS);
@@ -839,12 +877,13 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * N-FRIC-2, case S13T: a requester assigned to the project exports 480 items, more than the usual 29, where the
+     * A requester assigned to the project exports 480 items, more than the usual 29, where the
      * policy lets assigned work export up to 500 without an approval. The satisfied assigned limit explains the size as
      * a covering record explains the work it covers; it explains no other dimension, and over the limit nothing
      * explains the size.
      */
     @Test
+    @DisplayName("A satisfied assigned limit explains an export size within it")
     void aSatisfiedAssignedLimitExplainsAnExportSizeWithinIt() {
         FrictionProfile assigned = friction(List.of());
         assigned.setAssignment(CanonicalSecurityContext.AssignmentRecord.builder().target("GB-500").assigned(true)
@@ -931,8 +970,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A day of the week is counted against the observations of the weeks it was read from")
     void aDayOfTheWeekIsCountedAgainstTheObservationsOfTheWeeksItWasReadFrom() {
-        // A Sunday request: the days of the week read 50 observations of several weeks, the window 25 (W2-3 correction).
+        // A Sunday request: the days of the week read 50 observations of several weeks, the window 25.
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .requestObservedAt(AT.plus(Duration.ofDays(4)))
                 .resource(CanonicalSecurityContext.Resource.builder().pathFamily("/api/documents/{documentKey}")
@@ -975,8 +1015,7 @@ class DecisionFactsResolverTest {
                 new BaselineView.ExportSize(5, 17, 29), List.of("INTERNAL=25"), 1.19, null, 0, List.of(),
                 List.of("10.40.12.0/24"), List.of("Chrome/140 on WINDOWS"), List.of("Chrome/140"), List.of("WINDOWS"),
                 List.of("PASSWORD"), BaselineView.EvidenceGrade.STRONG, List.of(),
-                // 25 requests, each counted with the requests of the 60 minutes up to it: median 1, 95th percentile 3
-                // (W5-10 D5, N-RATE-1).
+                // 25 requests, each counted with the requests of the 60 minutes up to it: median 1, 95th percentile 3.
                 new BaselineView.Counts(hours, days, Map.of("projectKey=PLM-OPS", 25), 3, 25,
                         Map.of("10.40.12.0/24", 25), Map.of("Chrome/140 on WINDOWS", 25), Map.of("PASSWORD", 25), 25, 0,
                         Map.of(), new BaselineView.Rate(25, 1, 3)));
@@ -1000,10 +1039,11 @@ class DecisionFactsResolverTest {
     }
 
     /**
-     * P5-변경-17 (W5-10 D6): a login that holds every method of a usual login is no departure; the same line states the
+     * A login that holds every method of a usual login is no departure; the same line states the
      * usual login it holds and how often that was seen. A login missing a method of every usual login is one.
      */
     @Test
+    @DisplayName("A login that holds the usual login and more is no departure")
     void aLoginThatHoldsTheUsualLoginAndMoreIsNoDeparture() {
         CurrentLearningContextSnapshot stronger = new CurrentLearningContextSnapshot("3", "3", "10.40.12.0/24",
                 "Chrome/140", "WINDOWS", "/api/projects/{projectKey}/exports", "PASSWORD+ONE_TIME_CODE", "EXPORT",
@@ -1020,6 +1060,7 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("A login missing a method of the usual login is a departure")
     void aLoginMissingAMethodOfTheUsualLoginIsADeparture() {
         BaselineView admin = adminView();
         BaselineView twoFactors = new BaselineView(admin.state(), admin.learnedUpdates(), admin.observations(),
@@ -1041,8 +1082,9 @@ class DecisionFactsResolverTest {
     }
 
     @Test
+    @DisplayName("The requests own session is not part of the usual device")
     void theRequestsOwnSessionIsNotPartOfTheUsualDevice() {
-        // W5-9 (deep investigation R2, S10): the long-term baseline learned the session's first request on Safari a
+        // The long-term baseline learned the session's first request on Safari a
         // minute ago; the view leaves the session's activity period out, so the second request's device stays new.
         Map<String, Long> frequencies = new LinkedHashMap<>();
         frequencies.put("ip:10.40.12.0/24", 26L);

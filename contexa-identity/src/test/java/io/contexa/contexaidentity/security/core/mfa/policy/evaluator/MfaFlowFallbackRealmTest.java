@@ -34,11 +34,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * R-13 of docs/agent/운영모드-정상화-구현계획.md: the flow a policy reads when the context names no flow of the configuration
+ * The flow a policy reads when the context names no flow of the configuration
  * is the first MFA flow, and the flow of Contexa's administrators, which joins an application's own flows, is that first
  * one for the console's requests only.
  */
-@DisplayName("MFA 정책의 '첫 MFA 흐름' 대체는 콘솔 요청이 아니면 관리 흐름을 고르지 않는다(R-13)")
+@DisplayName("The MFA policy's fallback to the first MFA flow never picks the administrators' flow outside a console request")
 class MfaFlowFallbackRealmTest {
 
     private final AuthenticationFlowConfig form = flow("form_flow");
@@ -51,7 +51,7 @@ class MfaFlowFallbackRealmTest {
     }
 
     @Test
-    @DisplayName("콘솔 요청이 아니면 이름 없는 흐름의 대체가 관리 흐름이 되지 않는다")
+    @DisplayName("Outside a console request the fallback for an unnamed flow is not the administrators' flow")
     void outsideTheConsoleTheFallbackIsNotTheAdministratorsFlow() {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest("GET", "/h/reports")));
 
@@ -59,7 +59,7 @@ class MfaFlowFallbackRealmTest {
     }
 
     @Test
-    @DisplayName("콘솔 요청이면 대체는 지금처럼 관리 흐름이다")
+    @DisplayName("On a console request the fallback is the administrators' flow, as before")
     void onTheConsoleTheFallbackIsTheAdministratorsFlow() {
         MockHttpServletRequest console = new MockHttpServletRequest("GET", "/contexa/admin/users");
         ConsoleSession.mark(console);
@@ -69,7 +69,7 @@ class MfaFlowFallbackRealmTest {
     }
 
     @Test
-    @DisplayName("흐름 이름이 관리 흐름이면 대체가 아니라 그 흐름이다")
+    @DisplayName("A flow named as the administrators' flow is that flow, not a fallback")
     void aFlowNamedIsThatFlow() {
         assertThat(probe.flowOf(ContexaSignInRealm.adminFlowTypeName())).isSameAs(admin);
     }

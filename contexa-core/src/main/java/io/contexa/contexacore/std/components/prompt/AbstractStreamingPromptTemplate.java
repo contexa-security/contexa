@@ -26,7 +26,7 @@ import org.springframework.ai.converter.BeanOutputConverter;
  * <p>
  * This class extends {@link AbstractBasePromptTemplate} and enforces the streaming protocol: the JSON result of the
  * answer is put between the {@code ===JSON_START===} and {@code ===JSON_END===} markers the streaming parser reads.
- * The sentences of the prompt are the subclass's (plan 3.11: they come from the prompt's version); this class puts the
+ * The sentences of the prompt are the subclass's (they come from the prompt's version); this class puts the
  * schema between the markers and assembles the system prompt in its fixed order.
  * </p>
  *

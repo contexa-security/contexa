@@ -21,8 +21,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 
 /**
- * An approval recorded as a keyed signature over the approval's facts (docs/agent A5-2), with the evidence signing
- * keys (A5-6): the authorization when no authorization server of Contexa records it. Its identifier is
+ * An approval recorded as a keyed signature over the approval's facts, with the evidence signing
+ * keys: the authorization when no authorization server of Contexa records it. Its identifier is
  * {@code ctxa-sig:<key id>:<signature>}; a change of any approved fact, or a signature of another key, fails the
  * verification. Its single use is kept by the confirmation store.
  */

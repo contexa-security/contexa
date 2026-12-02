@@ -57,6 +57,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -73,7 +74,7 @@ import org.springframework.data.redis.core.mapping.RedisMappingContext;
 import org.springframework.data.redis.repository.support.RedisRepositoryFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
+import org.springframework.security.authentication.ott.OneTimeTokenAuthentication;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -110,7 +111,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-80: an MFA flow on real Redis, with the distributed service, its Kryo persist, its Redisson lock and the real
+ * An MFA flow on real Redis, with the distributed service, its Kryo persist, its Redisson lock and the real
  * actions and guards, one read of Redis per request as the filters read it. Nothing here keeps a flow between requests
  * except Redis.
  */
@@ -187,19 +188,20 @@ class MfaFlowOnRedisTest {
 
     static Stream<Named<Authentication>> signIns() {
         return Stream.of(
-                named("one-time token (the sign-in of the measurement)", OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES)),
-                named("one-time token of Spring's User", OneTimeTokenAuthenticationToken.authenticated(
+                named("one-time token (the sign-in of the measurement)", new OneTimeTokenAuthentication(contexaUser(), ROLES)),
+                named("one-time token of Spring's User", new OneTimeTokenAuthentication(
                         User.withUsername(USERNAME).password("hash").authorities(ROLES).build(), ROLES)),
                 named("passkey", new WebAuthnAuthentication(ImmutablePublicKeyCredentialUserEntity.builder()
                         .name(USERNAME).id(new Bytes(new byte[] {1, 2, 3})).displayName("Alice").build(), ROLES)),
                 named("JWT", new JwtAuthenticationToken(Jwt.withTokenValue("token").header("alg", "RS256")
                         .subject(USERNAME).claim("amr", List.of("pwd")).claim("auth_time", 1_760_000_000L).build(), ROLES)),
-                named("the application's user", OneTimeTokenAuthenticationToken.authenticated(
+                named("the application's user", new OneTimeTokenAuthentication(
                         new MfaKryoFactorContextRoundTripTest.AppUser(), ROLES)),
                 named("password", UsernamePasswordAuthenticationToken.authenticated(contexaUser(), null, ROLES)));
     }
 
     @ParameterizedTest
+    @DisplayName("A challenged user answers the challenge through Redis")
     @MethodSource("signIns")
     void aChallengedUserAnswersTheChallengeThroughRedis(Authentication signIn) {
         String flow = startedChallenge(signIn);
@@ -235,14 +237,15 @@ class MfaFlowOnRedisTest {
         assertThat(finished.getCurrentState()).isEqualTo(MfaState.MFA_SUCCESSFUL);
         assertThat(finished.isCompleted()).isTrue();
 
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(USERNAME, ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(USERNAME, ROLES);
         LoginFactsRecorder.recordFinal(last, request, finished);
         assertThat(((LoginFactsDetails) last.getDetails()).getChallengeVerifiedAt()).isNotNull();
     }
 
     @Test
+    @DisplayName("The attempts of a challenge are counted across requests until it ends")
     void theAttemptsOfAChallengeAreCountedAcrossRequestsUntilItEnds() {
-        String flow = startedChallenge(OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES));
+        String flow = startedChallenge(new OneTimeTokenAuthentication(contexaUser(), ROLES));
         FactorContext selecting = loaded(flow);
         selecting.setCurrentStepId(OTT_STEP);
         integrator.sendEvent(MfaEvent.FACTOR_SELECTED, selecting, request, Map.of("selectedFactor", AuthType.MFA_OTT.name()));
@@ -270,6 +273,7 @@ class MfaFlowOnRedisTest {
      * another version). The stored flow may have ended; the copy must not take its place.
      */
     @Test
+    @DisplayName("A flow that cannot be read is not replaced by the copy a request holds")
     void aFlowThatCannotBeReadIsNotReplacedByTheCopyARequestHolds() {
         String flow = newFlowId();
         store(flow, MfaState.MFA_RETRY_LIMIT_EXCEEDED, UNREADABLE);
@@ -284,6 +288,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("The filters see a flow that cannot be read as no flow and a refused event")
     void theFiltersSeeAFlowThatCannotBeReadAsNoFlowAndARefusedEvent() {
         String flow = newFlowId();
         store(flow, MfaState.FACTOR_VERIFICATION_PENDING, UNREADABLE);
@@ -295,6 +300,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("Saving over a flow that cannot be read is refused")
     void savingOverAFlowThatCannotBeReadIsRefused() {
         String flow = newFlowId();
         store(flow, MfaState.MFA_RETRY_LIMIT_EXCEEDED, UNREADABLE);
@@ -312,8 +318,9 @@ class MfaFlowOnRedisTest {
      * must still find the flow.
      */
     @Test
+    @DisplayName("A read beside a write finds the flow")
     void aReadBesideAWriteFindsTheFlow() throws Exception {
-        String flow = startedChallenge(OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES));
+        String flow = startedChallenge(new OneTimeTokenAuthentication(contexaUser(), ROLES));
         long end = System.currentTimeMillis() + 3_000;
         Thread writes = new Thread(() -> {
             while (System.currentTimeMillis() < end) {
@@ -340,6 +347,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("A flow that is gone gives a request nothing to continue")
     void aFlowThatIsGoneGivesARequestNothingToContinue() {
         String flow = newFlowId();
         FactorContext copy = copyHeldByARequest(flow);
@@ -352,6 +360,7 @@ class MfaFlowOnRedisTest {
     }
 
     @Test
+    @DisplayName("A flow that never existed reads as no flow")
     void aFlowThatNeverExistedReadsAsNoFlow() {
         assertThat(integrator.loadFactorContext(newFlowId())).isNull();
     }
@@ -383,7 +392,7 @@ class MfaFlowOnRedisTest {
     }
 
     private FactorContext copyHeldByARequest(String flow) {
-        FactorContext copy = new FactorContext(flow, OneTimeTokenAuthenticationToken.authenticated(contexaUser(), ROLES),
+        FactorContext copy = new FactorContext(flow, new OneTimeTokenAuthentication(contexaUser(), ROLES),
                 MfaState.FACTOR_VERIFICATION_PENDING, FLOW);
         copy.setCurrentProcessingFactor(AuthType.MFA_OTT);
         copy.setCurrentStepId(OTT_STEP);

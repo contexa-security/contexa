@@ -59,7 +59,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 3.9: the release gate of the versions of the database ({@code v2.0}). Each of the 14 blockers of a bundle reads
+ * The release gate of the versions of the database ({@code v2.0}). Each of the 14 blockers of a bundle reads
  * as the version table says: the state rules of the labels keep blocking, the change record and the product policy
  * are always there, the evaluation is a trial the gate recommends with a warning instead of requiring, the injection
  * guard is read from the version, and the rollback target is the version deciding now. A version used for decisions

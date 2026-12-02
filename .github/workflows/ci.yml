@@ -9,6 +9,20 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - test-java: '17'
+            spring-boot: ''
+          - test-java: '21'
+            spring-boot: ''
+          # Contexa is compiled against Spring Boot 4.2 and runs on every Spring Boot 4 line, so the tests also run on the
+          # libraries of the other lines (-PcontexaTestSpringBoot) with the lowest supported Java. Add a line when it is released.
+          - test-java: '17'
+            spring-boot: '4.1.3'
+          - test-java: '17'
+            spring-boot: '4.0.10'
 
     services:
       postgres:
@@ -59,13 +73,13 @@ jobs:
           CONTEXA_TEST_REDIS_HOST: 127.0.0.1
           CONTEXA_TEST_REDIS_PORT: 16379
           CONTEXA_BACKLOG_REDIS_PORT: 16379
-        run: ./gradlew test jacocoTestReport
+        run: ./gradlew test jacocoTestReport -PcontexaTestJava=${{ matrix.test-java }} ${{ matrix.spring-boot && format('-PcontexaTestSpringBoot={0}', matrix.spring-boot) || '' }}
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
+          name: test-reports-java${{ matrix.test-java }}${{ matrix.spring-boot && format('-boot{0}', matrix.spring-boot) || '' }}
           path: '**/build/reports/tests/'
           retention-days: 14
 
@@ -73,6 +87,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-reports
+          name: coverage-reports-java${{ matrix.test-java }}${{ matrix.spring-boot && format('-boot{0}', matrix.spring-boot) || '' }}
           path: '**/build/reports/jacoco/'
           retention-days: 14

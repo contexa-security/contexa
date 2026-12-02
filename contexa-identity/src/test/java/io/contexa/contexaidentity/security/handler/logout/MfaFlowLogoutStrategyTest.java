@@ -33,7 +33,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** PR-89: a sign-in waiting for its code ends with the session that logged out. */
+/** A sign-in waiting for its code ends with the session that logged out. */
 class MfaFlowLogoutStrategyTest {
 
     private final MfaSessionRepository repository = mock(MfaSessionRepository.class);

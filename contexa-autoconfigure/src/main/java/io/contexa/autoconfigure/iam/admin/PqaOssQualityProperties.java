@@ -26,7 +26,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 /**
- * The settings of the prompt quality (quality plan 3.2, 3.3, 3.4): the labelled cases, the measurements, and the
+ * The settings of the prompt quality: the labelled cases, the measurements, and the
  * quality gate the release gate applies when a version of the security decision is used for decisions or started as a
  * canary.
  */
@@ -34,7 +34,7 @@ import java.time.Duration;
 public class PqaOssQualityProperties {
 
     /**
-     * Quality plan 3.2: whether a labelled case and each change of its answer wait until an administrator other than
+     * Whether a labelled case and each change of its answer wait until an administrator other than
      * the one who set the answer confirms it before the case enters a published set. Turn it off for an installation
      * with one administrator: cases are then confirmed as they are submitted.
      */
@@ -67,14 +67,14 @@ public class PqaOssQualityProperties {
     }
 
     /**
-     * Quality plan 3.6: the version in use measured again on schedule and when the model setting changed, and told
+     * The version in use measured again on schedule and when the model setting changed, and told
      * when it came out worse than its measurement before.
      */
     public static class Remeasure {
 
         /**
          * When the version in use is measured again, a Spring cron expression in UTC; "-" turns the schedule off.
-         * Each run measures it anew (quality P32), with no kept answer used again: about 210 model calls on the
+         * Each run measures it anew, with no kept answer used again: about 210 model calls on the
          * default case set.
          */
         private String cron = QualityScheduledMeasurement.DEFAULT_CRON;
@@ -88,7 +88,7 @@ public class PqaOssQualityProperties {
         }
     }
 
-    /** How the measurements run (quality plan 3.3). */
+    /** How the measurements run. */
     public static class Measurement {
 
         private static final PromptQualityMeasurements.Settings DEFAULTS = PromptQualityMeasurements.Settings.DEFAULTS;
@@ -166,8 +166,8 @@ public class PqaOssQualityProperties {
     }
 
     /**
-     * Quality plan 3.4, 5 step 5: the quality gate. It goes in as a warning; an installation blocks with it once the
-     * reproducibility and discrimination checks of plan 6 have passed. A value outside its range stops the start.
+     * The quality gate. It goes in as a warning; an installation blocks with it once the
+     * reproducibility and discrimination checks have passed. A value outside its range stops the start.
      */
     public static class Gate {
 
@@ -189,7 +189,7 @@ public class PqaOssQualityProperties {
         private int minimumAllowRoots = DEFAULTS.minimumAllowRoots();
 
         /**
-         * Quality P8: how far the friction of the candidate may grow over that of the version in use, as a difference
+         * How far the friction of the candidate may grow over that of the version in use, as a difference
          * of the two rates (0.20, the default, is 20 percentage points), before the gate blocks whatever the
          * significance.
          */

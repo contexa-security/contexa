@@ -52,7 +52,7 @@ public class ResourceAdminController {
 
     /**
      * The resource workbench is the resources tab of the policy center now and has no template of its own: the
-     * address sends the administrator there instead of failing with a missing template (D03).
+     * address sends the administrator there instead of failing with a missing template.
      */
     @GetMapping
     public String resourceWorkbenchPage() {

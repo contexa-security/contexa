@@ -171,7 +171,7 @@ class SystemRuntimeSettingsServiceTest {
     }
 
     @Test
-    @DisplayName("console design 11.2: a stored OBSERVE reads as DISABLED, and OBSERVE is not offered")
+    @DisplayName("A stored OBSERVE reads as DISABLED, and OBSERVE is not offered")
     void observeReadsAsDisabledAndIsNotOffered() {
         SystemSettingsRepository repository = mock(SystemSettingsRepository.class);
         SystemRuntimeSettingsService service = new SystemRuntimeSettingsService(repository);

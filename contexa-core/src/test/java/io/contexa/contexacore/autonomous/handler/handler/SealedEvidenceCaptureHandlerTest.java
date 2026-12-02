@@ -15,8 +15,8 @@
  */
 package io.contexa.contexacore.autonomous.handler.handler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
@@ -32,9 +32,11 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackageAssembl
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegrity;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRepository;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -56,7 +58,7 @@ import static org.mockito.Mockito.when;
 
 class SealedEvidenceCaptureHandlerTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
     private final SealedEvidencePackageIntegrity integrity = new SealedEvidencePackageIntegrity();
     private SealedEvidencePromptTraceStore traceStore;
     private SealedEvidencePackageAssembler assembler;
@@ -80,12 +82,14 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Handler runs right after decision enforcement")
     void handlerRunsRightAfterDecisionEnforcement() {
         assertThat(handler.getOrder()).isEqualTo(56);
         assertThat(handler.getOrder()).isGreaterThan(55).isLessThan(60);
     }
 
     @Test
+    @DisplayName("Handle consumes the captured prompt trace and stores a sealed package off the decision thread")
     void handleConsumesTheCapturedPromptTraceAndStoresASealedPackageOffTheDecisionThread() {
         SecurityEvent event = event("req-100", "/api/orders");
         capture(event);
@@ -116,6 +120,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Capture uses the event state observed at enforcement time")
     void captureUsesTheEventStateObservedAtEnforcementTime() {
         SecurityEvent event = event("req-101", "/api/orders");
         capture(event);
@@ -134,6 +139,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Missing prompt trace stores nothing")
     void missingPromptTraceStoresNothing() {
         SecurityEvent event = event("req-102", "/api/orders");
 
@@ -144,10 +150,11 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     /**
-     * R4-C1b: the prompt trace is handed out once, so a second capture of the same decision has nothing to assemble.
+     * The prompt trace is handed out once, so a second capture of the same decision has nothing to assemble.
      * No lookup runs before the assembly; the database's unique key stays the last guard (duplicateInsertRaceIsAbsorbed).
      */
     @Test
+    @DisplayName("A second capture of the same decision finds its trace consumed and stores nothing")
     void aSecondCaptureOfTheSameDecisionFindsItsTraceConsumedAndStoresNothing() {
         SecurityEvent event = event("req-103", "/api/orders");
         capture(event);
@@ -165,10 +172,11 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     /**
-     * R4-C1b: the processing owner is asked once, on the capture executor right before the package is stored, never on
+     * The processing owner is asked once, on the capture executor right before the package is stored, never on
      * the thread that enforces the decision.
      */
     @Test
+    @DisplayName("The processing owner is asked once off the decision thread right before storing")
     void theProcessingOwnerIsAskedOnceOffTheDecisionThreadRightBeforeStoring() {
         SecurityContextDataStore dataStore = mock(SecurityContextDataStore.class);
         when(dataStore.isEventProcessingOwner("identity-119", "token-119")).thenReturn(true);
@@ -189,8 +197,9 @@ class SealedEvidenceCaptureHandlerTest {
         verify(repository).save(any());
     }
 
-    /** R4-S6: a package the sampling leaves out is assembled, which consumes its trace, but not stored. */
+    /** A package the sampling leaves out is assembled, which consumes its trace, but not stored. */
     @Test
+    @DisplayName("A package the sampling leaves out is not stored")
     void aPackageTheSamplingLeavesOutIsNotStored() {
         SealedEvidenceCaptureHandler sampled = new SealedEvidenceCaptureHandler(assembler, repository,
                 captureExecutor, null, evidencePackage -> false);
@@ -206,10 +215,11 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     /**
-     * Plan 3.6: the sampling is asked with what the handler knows of the decision right after its enforcement, the
+     * The sampling is asked with what the handler knows of the decision right after its enforcement, the
      * action it ended in and the signs of a risky allow, and its answer decides what is stored.
      */
     @Test
+    @DisplayName("The sampling is asked with the decisions action and its signs")
     void theSamplingIsAskedWithTheDecisionsActionAndItsSigns() {
         List<SealedCaptureDecision> asked = new ArrayList<>();
         SealedEvidenceCaptureSampling stopsOnly = new SealedEvidenceCaptureSampling() {
@@ -248,6 +258,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Duplicate insert race is absorbed")
     void duplicateInsertRaceIsAbsorbed() {
         SecurityEvent event = event("req-104", "/api/orders");
         capture(event);
@@ -267,6 +278,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Assembly failure never blocks enforcement")
     void assemblyFailureNeverBlocksEnforcement() {
         SealedEvidencePackageAssembler failingAssembler = mock(SealedEvidencePackageAssembler.class);
         when(failingAssembler.assemble(any())).thenThrow(new IllegalStateException("assembly failed"));
@@ -281,6 +293,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Rejected capture is dropped without touching storage and a later capture still seals")
     void rejectedCaptureIsDroppedWithoutTouchingStorageAndALaterCaptureStillSeals() {
         AtomicBoolean saturated = new AtomicBoolean(true);
         Executor executor = command -> {
@@ -308,6 +321,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Handle error never marks the decision as failed")
     void handleErrorNeverMarksTheDecisionAsFailed() {
         SecurityEventContext context = decisionContext(event("req-107", "/api/orders"), "ALLOW");
 
@@ -317,6 +331,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Stale processing owner does not store evidence")
     void staleProcessingOwnerDoesNotStoreEvidence() {
         SecurityContextDataStore dataStore = mock(SecurityContextDataStore.class);
         when(dataStore.isEventProcessingOwner("identity-108", "token-108")).thenReturn(false);
@@ -334,6 +349,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("Can handle only successful authenticated protected decisions")
     void canHandleOnlySuccessfulAuthenticatedProtectedDecisions() {
         SecurityEvent anonymous = event("req-109", "/api/orders");
         anonymous.setUserId(null);
@@ -356,6 +372,7 @@ class SealedEvidenceCaptureHandlerTest {
     }
 
     @Test
+    @DisplayName("A protected decision is sealed whatever its path")
     void aProtectedDecisionIsSealedWhateverItsPath() {
         SecurityEvent streamedExport = event("req-115", "/api/projects/GB-500/exports/stream");
         streamedExport.getMetadata().put("protectableDeclared", true);
@@ -364,7 +381,7 @@ class SealedEvidenceCaptureHandlerTest {
         SecurityEvent protectedOnAnInfrastructurePath = event("req-118", "/actuator/custom-report");
         protectedOnAnInfrastructurePath.getMetadata().put("protectableDeclared", true);
 
-        // A streamed export is a protected decision like any other export (V-14, W1-15).
+        // A streamed export is a protected decision like any other export.
         assertThat(handler.canHandle(decisionContext(streamedExport, "ALLOW"))).isTrue();
         // Only infrastructure paths are skipped; a path that merely contains "stream" is not one.
         assertThat(handler.canHandle(decisionContext(pathWithStream, "ALLOW"))).isTrue();

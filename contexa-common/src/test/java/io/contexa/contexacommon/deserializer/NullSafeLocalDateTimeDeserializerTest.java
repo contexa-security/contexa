@@ -15,10 +15,7 @@
  */
 package io.contexa.contexacommon.deserializer;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,8 +24,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,8 +52,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize null text returns null")
-    void deserialize_shouldReturnNullForNullText() throws IOException {
-        when(jsonParser.getText()).thenReturn(null);
+    void deserialize_shouldReturnNullForNullText() {
+        when(jsonParser.getString()).thenReturn(null);
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -62,8 +62,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize empty string returns null")
-    void deserialize_shouldReturnNullForEmptyString() throws IOException {
-        when(jsonParser.getText()).thenReturn("");
+    void deserialize_shouldReturnNullForEmptyString() {
+        when(jsonParser.getString()).thenReturn("");
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -72,8 +72,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize whitespace-only string returns null")
-    void deserialize_shouldReturnNullForWhitespaceString() throws IOException {
-        when(jsonParser.getText()).thenReturn("   ");
+    void deserialize_shouldReturnNullForWhitespaceString() {
+        when(jsonParser.getString()).thenReturn("   ");
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -83,8 +83,8 @@ class NullSafeLocalDateTimeDeserializerTest {
     @ParameterizedTest
     @ValueSource(strings = {"None", "NONE", "none", "NoNe"})
     @DisplayName("Deserialize 'None' variants returns null (case-insensitive)")
-    void deserialize_shouldReturnNullForNoneVariants(String value) throws IOException {
-        when(jsonParser.getText()).thenReturn(value);
+    void deserialize_shouldReturnNullForNoneVariants(String value) {
+        when(jsonParser.getString()).thenReturn(value);
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -94,8 +94,8 @@ class NullSafeLocalDateTimeDeserializerTest {
     @ParameterizedTest
     @ValueSource(strings = {"null", "NULL", "Null"})
     @DisplayName("Deserialize 'null' variants returns null (case-insensitive)")
-    void deserialize_shouldReturnNullForNullVariants(String value) throws IOException {
-        when(jsonParser.getText()).thenReturn(value);
+    void deserialize_shouldReturnNullForNullVariants(String value) {
+        when(jsonParser.getString()).thenReturn(value);
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -105,8 +105,8 @@ class NullSafeLocalDateTimeDeserializerTest {
     @ParameterizedTest
     @ValueSource(strings = {"undefined", "UNDEFINED", "Undefined"})
     @DisplayName("Deserialize 'undefined' variants returns null (case-insensitive)")
-    void deserialize_shouldReturnNullForUndefinedVariants(String value) throws IOException {
-        when(jsonParser.getText()).thenReturn(value);
+    void deserialize_shouldReturnNullForUndefinedVariants(String value) {
+        when(jsonParser.getString()).thenReturn(value);
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -115,8 +115,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize valid ISO date-time string returns correct LocalDateTime")
-    void deserialize_shouldParseValidIsoDateTime() throws IOException {
-        when(jsonParser.getText()).thenReturn("2025-01-01T00:00:00");
+    void deserialize_shouldParseValidIsoDateTime() {
+        when(jsonParser.getString()).thenReturn("2025-01-01T00:00:00");
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -125,8 +125,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize valid ISO date-time with fractional seconds")
-    void deserialize_shouldParseIsoDateTimeWithFractionalSeconds() throws IOException {
-        when(jsonParser.getText()).thenReturn("2025-06-15T14:30:45.123");
+    void deserialize_shouldParseIsoDateTimeWithFractionalSeconds() {
+        when(jsonParser.getString()).thenReturn("2025-06-15T14:30:45.123");
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -135,8 +135,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize invalid date format returns null")
-    void deserialize_shouldReturnNullForInvalidDateFormat() throws IOException {
-        when(jsonParser.getText()).thenReturn("invalid-date");
+    void deserialize_shouldReturnNullForInvalidDateFormat() {
+        when(jsonParser.getString()).thenReturn("invalid-date");
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -145,8 +145,8 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Deserialize partially valid date returns null")
-    void deserialize_shouldReturnNullForPartiallyValidDate() throws IOException {
-        when(jsonParser.getText()).thenReturn("2025-13-01T00:00:00");
+    void deserialize_shouldReturnNullForPartiallyValidDate() {
+        when(jsonParser.getString()).thenReturn("2025-13-01T00:00:00");
 
         LocalDateTime result = deserializer.deserialize(jsonParser, deserializationContext);
 
@@ -155,11 +155,10 @@ class NullSafeLocalDateTimeDeserializerTest {
 
     @Test
     @DisplayName("Integration: ObjectMapper with registered deserializer handles null-like values")
-    void integration_shouldWorkWithObjectMapper() throws IOException {
-        ObjectMapper mapper = new ObjectMapper();
+    void integration_shouldWorkWithObjectMapper() {
         SimpleModule module = new SimpleModule();
         module.addDeserializer(LocalDateTime.class, new NullSafeLocalDateTimeDeserializer());
-        mapper.registerModule(module);
+        ObjectMapper mapper = ContexaJsonMappers.builder().addModule(module).build();
 
         // Valid date
         String validJson = "{\"time\":\"2025-03-15T10:30:00\"}";

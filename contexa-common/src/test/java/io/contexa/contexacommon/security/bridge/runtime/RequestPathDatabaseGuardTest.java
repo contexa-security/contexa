@@ -17,6 +17,7 @@ package io.contexa.contexacommon.security.bridge.runtime;
 
 import io.contexa.contexacommon.store.ContexaStores;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -62,8 +63,9 @@ class RequestPathDatabaseGuardTest {
         return Duration.ofNanos(System.nanoTime() - started).toMillis();
     }
 
-    /** Q-7: one request pays for the outage; while the gate is down nothing reaches the database. */
+    /** One request pays for the outage; while the gate is down nothing reaches the database. */
     @Test
+    @DisplayName("A wait that ends lowers the gate and the next request does not wait")
     void aWaitThatEndsLowersTheGateAndTheNextRequestDoesNotWait() {
         ContexaStores stores = new ContexaStores();
         stores.database().watchWith(() -> {
@@ -89,11 +91,13 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("A database that answers gives the request its answer")
     void aDatabaseThatAnswersGivesTheRequestItsAnswer() {
         assertThat(guard.call(() -> "answer", "unavailable")).isEqualTo("answer");
     }
 
     @Test
+    @DisplayName("A database that does not answer costs the request the wait and no more")
     void aDatabaseThatDoesNotAnswerCostsTheRequestTheWaitAndNoMore() {
         AtomicReference<String> answer = new AtomicReference<>();
 
@@ -104,6 +108,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("When every worker is held, the next request does not wait at all")
     void whenEveryWorkerIsHeldTheNextRequestDoesNotWaitAtAll() {
         guard.call(this::hanging, "unavailable");
         guard.call(this::hanging, "unavailable");
@@ -116,6 +121,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("A failure of the work is the caller's to handle, as before")
     void aFailureOfTheWorkIsTheCallersToHandleAsBefore() {
         assertThatThrownBy(() -> guard.call(() -> {
             throw new IllegalArgumentException("no such table");
@@ -123,6 +129,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("When the database is back, the requests get answers again")
     void whenTheDatabaseIsBackTheRequestsGetAnswersAgain() throws Exception {
         guard.call(this::hanging, "unavailable");
         guard.call(this::hanging, "unavailable");
@@ -135,6 +142,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("A worker never keeps the JVM alive")
     void aWorkerNeverKeepsTheJvmAlive() {
         AtomicBoolean daemon = new AtomicBoolean();
         AtomicReference<String> name = new AtomicReference<>();
@@ -150,6 +158,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("An interrupted request goes on and keeps its interrupt")
     void anInterruptedRequestGoesOnAndKeepsItsInterrupt() {
         Thread.currentThread().interrupt();
         try {
@@ -161,6 +170,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("After the context is closed, a request still goes on")
     void afterTheContextIsClosedARequestStillGoesOn() {
         guard.destroy();
 
@@ -168,6 +178,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("A crowd of requests at once on a database that answers is not an outage")
     void aCrowdOfRequestsAtOnceOnADatabaseThatAnswersIsNotAnOutage() throws Exception {
         // 60 requests at the same moment, 4 workers (a line of 64 places), each answer takes a moment: every request gets its answer, none is told "unavailable"
         RequestPathDatabaseGuard crowded = new RequestPathDatabaseGuard(Duration.ofSeconds(5), 4);
@@ -202,6 +213,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("Work that waited for a worker and whose request gave up never runs later")
     void workThatWaitedForAWorkerAndWhoseRequestGaveUpNeverRunsLater() throws Exception {
         RequestPathDatabaseGuard single = new RequestPathDatabaseGuard(WAIT, 1);
         AtomicInteger ran = new AtomicInteger();
@@ -226,6 +238,7 @@ class RequestPathDatabaseGuardTest {
     }
 
     @Test
+    @DisplayName("After the held work ends, the workers are free again and answer at once")
     void afterTheHeldWorkEndsTheWorkersAreFreeAgainAndAnswerAtOnce() throws Exception {
         guard.call(this::hanging, "unavailable");
         guard.call(this::hanging, "unavailable");

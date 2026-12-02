@@ -15,8 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFactsResolver;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
@@ -30,7 +29,10 @@ import io.contexa.contexacore.verification.inspection.DictionaryContractCheck;
 import io.contexa.contexacore.verification.inspection.PromptInspectionCheckResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -48,18 +50,18 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-1: the v20 prompt dictionary in code equals the dictionary document (docs/showcase/프롬프트-v20-사전.md, read
- * into prompt-dictionary/v20-dictionary-doc.json) and keeps a place for every fact the v19 prompt and the canonical
- * context carry (prompt-dictionary/v19-inventory-places.json from the inventory and the removal list).
+ * The v20 prompt dictionary in code equals the dictionary document (read into prompt-dictionary/v20-dictionary-doc.json)
+ * and keeps a place for every fact the v19 prompt and the canonical context carry
+ * (prompt-dictionary/v19-inventory-places.json from the label inventory and the removal list).
  */
 class PromptDictionaryContractTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final Set<String> PRIORITIES = Set.of(PromptDictionaryEntry.PRIORITY_REQUIRED,
             PromptDictionaryEntry.PRIORITY_HIGH_VALUE, PromptDictionaryEntry.PRIORITY_SUPPORTING);
     /**
-     * The places that are not an entry. {@code REMOVED:Q-n}: the user removed the fact under principle 14 (W3-5, the
-     * prompt-quality verification mark, Q-73 T1).
+     * The places that are not an entry. {@code REMOVED:Q-n}: a fact taken out of the prompt on purpose (for example the
+     * prompt-quality verification mark); the suffix is the identifier of the removal record.
      */
     private static final Pattern PLACE_KIND = Pattern.compile(
             "(BLOCK_HEADER|BLOCK_LINES):[A-Z_]+|BLOCK_HEADERS|SOURCE_GRADE|SYSTEM_TEXT|NO_FACT|REMOVED:Q-\\d+");
@@ -78,8 +80,9 @@ class PromptDictionaryContractTest {
         }
     }
 
-    /** The seven user blocks, and the SECOND PASS block a Layer2 second pass adds after them (W3-9). */
+    /** The seven user blocks, and the SECOND PASS block a Layer2 second pass adds after them. */
     @Test
+    @DisplayName("The blocks are the user blocks in rendering order")
     void theBlocksAreTheUserBlocksInRenderingOrder() {
         assertThat(Arrays.stream(PromptBlock.values()).map(PromptBlock::title)).containsExactly(
                 "USER BASELINE", "SESSION", "REQUEST", "DECISION FACTS", "PAST RECORDS", "UNKNOWN", "UNTRUSTED TEXT",
@@ -93,8 +96,9 @@ class PromptDictionaryContractTest {
         assertThat(PromptBlock.fromSectionKey("CURRENT REQUEST AND EVENT")).isEmpty();
     }
 
-    /** P3-EXTRA-18: the DeviationsFromBaseline examples use the form the resolver writes ('seen 0 of n'). */
+    /** The DeviationsFromBaseline examples use the form the resolver writes ('seen 0 of n'). */
     @Test
+    @DisplayName("The deviation examples use the form the resolver writes")
     void theDeviationExamplesUseTheFormTheResolverWrites() {
         PromptDictionaryEntry deviations = SecurityDecisionPromptDictionary.ENTRIES.stream()
                 .filter(entry -> "DeviationsFromBaseline".equals(entry.name())).findFirst().orElseThrow();
@@ -105,6 +109,7 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("The entries are the dictionary rows in block order")
     void theEntriesAreTheDictionaryRowsInBlockOrder() {
         List<String> documented = new ArrayList<>();
         document.path("entries").forEach(row -> documented.add(row.path("block").asText() + "." + row.path("name").asText()));
@@ -119,10 +124,11 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * N-INJ-3: the target form takes the path template's variables and the category, and of the business label only
+     * The target form takes the path template's variables and the category, and of the business label only
      * where it is; the label's text, the host's free text, is an UNTRUSTED TEXT line.
      */
     @Test
+    @DisplayName("The target form holds no business label text")
     void theTargetFormHoldsNoBusinessLabelText() {
         PromptDictionaryEntry target = entries.get("REQUEST.Target");
 
@@ -137,10 +143,11 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * N-INJ-4: the target form takes the category as a token, or where a category that is not a token is; the host's
+     * The target form takes the category as a token, or where a category that is not a token is; the host's
      * other text in that place is an UNTRUSTED TEXT line.
      */
     @Test
+    @DisplayName("The target form takes a category token or where the category is")
     void theTargetFormTakesACategoryTokenOrWhereTheCategoryIs() {
         PromptDictionaryEntry target = entries.get("REQUEST.Target");
 
@@ -158,11 +165,13 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * N-DIC-2: the resolver joins the tickets of a request with "; " and draws a ticket whose cover is not known as
+     * The resolver joins the tickets of a request with "; " and draws a ticket whose cover is not known as
      * "not known whether it covers: ..." (DecisionFactsResolver), so the Ticket form takes a covering ticket followed by
-     * a ticket the requester named that does not exist (the P8 lab seal's line), the other way round, and that branch.
+     * a ticket the requester named that does not exist (as a sealed lab decision drew it), the other way round, and
+     * that branch.
      */
     @Test
+    @DisplayName("The ticket form holds every value the resolver writes")
     void theTicketFormHoldsEveryValueTheResolverWrites() {
         PromptDictionaryEntry ticket = entries.get("DECISION_FACTS.Ticket");
 
@@ -183,12 +192,14 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("Every name is used once")
     void everyNameIsUsedOnce() {
         List<String> names = SecurityDecisionPromptDictionary.ENTRIES.stream().map(PromptDictionaryEntry::name).toList();
         assertThat(new HashSet<>(names)).hasSameSizeAs(names);
     }
 
     @Test
+    @DisplayName("Every entry carries its columns")
     void everyEntryCarriesItsColumns() {
         for (PromptDictionaryEntry entry : SecurityDecisionPromptDictionary.ENTRIES) {
             String where = key(entry);
@@ -206,6 +217,7 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("Grades conditions and missing notations follow the dictionary")
     void gradesConditionsAndMissingNotationsFollowTheDictionary() {
         for (JsonNode row : document.path("entries")) {
             PromptDictionaryEntry entry = entries.get(row.path("block").asText() + "." + row.path("name").asText());
@@ -222,13 +234,14 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * N-DIC-1: an entry without a value has the missing notation the render draws for it (dictionary 1.4). The
+     * An entry without a value has the missing notation the render draws for it, as the dictionary's rules say. The
      * permissions a host does not hand over and every decision fact the resolver may leave unknown (the comparisons
      * with a baseline not learned or not compared, the role scope and the peer cohort without data) are named unknown,
      * not drawn with a text that would state a fact; a numbered entry draws no line without items (its state entry says
      * why), so its line or its block is left out.
      */
     @Test
+    @DisplayName("An entry without a value has the missing notation the render draws for it")
     void anEntryWithoutAValueHasTheMissingNotationTheRenderDrawsForIt() {
         assertThat(entries.get("REQUEST.Permissions").missing()).isEqualTo(PromptMissingNotation.UNKNOWN_BLOCK);
         List<String> mayBeUnknown = List.of(DecisionFactsResolver.DEVIATIONS_FROM_BASELINE,
@@ -249,6 +262,7 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("Only untrusted text may be cut")
     void onlyUntrustedTextMayBeCut() {
         for (PromptDictionaryEntry entry : SecurityDecisionPromptDictionary.ENTRIES) {
             assertThat(entry.truncationAllowed()).as(key(entry))
@@ -260,6 +274,7 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("List caps are the ones the dictionary states")
     void listCapsAreTheOnesTheDictionaryStates() {
         for (PromptDictionaryEntry entry : SecurityDecisionPromptDictionary.ENTRIES) {
             Integer expected = "PastRecord{i}".equals(entry.name()) || "NewPastRecord{i}".equals(entry.name()) ? 5 : null;
@@ -267,8 +282,9 @@ class PromptDictionaryContractTest {
         }
     }
 
-    /** Dictionary 1.5 (list orders), 2.2 (requests in time order) and 7 (past records); other entries are not lists. */
+    /** The dictionary's list orders, its requests in time order and its past records; other entries are not lists. */
     @Test
+    @DisplayName("Lists are ordered by the dictionary rules")
     void listsAreOrderedByTheDictionaryRules() {
         Map<String, PromptListOrder> expected = Map.ofEntries(
                 Map.entry("DeviationsFromBaseline", PromptListOrder.DIMENSION_ORDER),
@@ -296,6 +312,7 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("Priority follows what the decision uses the fact for")
     void priorityFollowsWhatTheDecisionUsesTheFactFor() {
         for (JsonNode row : document.path("entries")) {
             PromptDictionaryEntry entry = entries.get(row.path("block").asText() + "." + row.path("name").asText());
@@ -312,10 +329,11 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * W5-10 D6: the usual login methods take every recorded method name and a login of two methods joined by '+', as
+     * The usual login methods take every recorded method name and a login of two methods joined by '+', as
      * the normalizer records them.
      */
     @Test
+    @DisplayName("The usual login methods take the recorded names and a login of two methods")
     void theUsualLoginMethodsTakeTheRecordedNamesAndALoginOfTwoMethods() {
         PromptDictionaryEntry entry = SecurityDecisionPromptDictionary.ENTRIES.stream()
                 .filter(candidate -> candidate.block() == PromptBlock.USER_BASELINE
@@ -329,11 +347,12 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * N-RATE-1: the usual rate is each request's count of the 60 minutes up to it, the count the decision facts take
+     * The usual rate is each request's count of the 60 minutes up to it, the count the decision facts take
      * of the request being judged; the clock-hour forms it had before are no forms of this build's, and a view without
      * a usual rate of this definition leaves the line to the missing notation.
      */
     @Test
+    @DisplayName("The usual rate form is the count of the hour up to each request")
     void theUsualRateFormIsTheCountOfTheHourUpToEachRequest() {
         PromptDictionaryEntry rate = entries.get("USER_BASELINE.UsualRequestRate");
         PromptDictionaryEntry deviations = entries.get("DECISION_FACTS.DeviationsFromBaseline");
@@ -352,6 +371,7 @@ class PromptDictionaryContractTest {
 
     /** Examples with angle-bracket placeholders or an ellipsis stand for values the measured run did not have. */
     @Test
+    @DisplayName("Every measured example has the entry form")
     void everyMeasuredExampleHasTheEntryForm() {
         for (PromptDictionaryEntry entry : SecurityDecisionPromptDictionary.ENTRIES) {
             for (String example : entry.formatExamples()) {
@@ -367,15 +387,16 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * W3-12 (one form per fact, P3 change 3): the values real v20 prompts wrote in the single vocabulary of their source
-     * (the W2-4 device and band, the view's class, enum names, the resolver's wording) have their entry's form, as does an
+     * One form per fact: the values real v20 prompts wrote in the single vocabulary of their source (the normalized
+     * device and network band, the view's class, enum names, the resolver's wording) have their entry's form, as does an
      * entry's own missing text.
      */
     @Test
+    @DisplayName("The real values of the source vocabulary have the entry form")
     void theRealValuesOfTheSourceVocabularyHaveTheEntryForm() throws IOException {
         JsonNode real = read("/prompt-dictionary/v20-real-values.json").path("values");
         assertThat(real.size()).isPositive();
-        real.fieldNames().forEachRemaining(key -> {
+        real.propertyNames().forEach(key -> {
             PromptDictionaryEntry entry = entries.get(key);
             assertThat(entry).as(key).isNotNull();
             for (JsonNode value : real.path(key)) {
@@ -386,35 +407,39 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("The dictionary keeps every label it preserves")
     void theDictionaryKeepsEveryLabelItPreserves() {
         for (JsonNode row : document.path("entries")) {
             PromptDictionaryEntry entry = entries.get(row.path("block").asText() + "." + row.path("name").asText());
             row.path("preservedLabels").forEach(label ->
                     assertThat(entry.preservedLabels()).as(key(entry)).contains(label.asText()));
         }
-        document.path("blockHeaders").fields().forEachRemaining(header -> header.getValue().forEach(label ->
+        document.path("blockHeaders").properties().forEach(header -> header.getValue().forEach(label ->
                 assertThat(SecurityDecisionPromptDictionary.BLOCK_HEADER_PRESERVED_LABELS
                         .get(PromptBlock.valueOf(header.getKey()))).as(header.getKey()).contains(label.asText())));
     }
 
     @Test
+    @DisplayName("Every fact of the preservation table keeps a place")
     void everyFactOfThePreservationTableKeepsAPlace() {
         assertThat(document.path("preservedFacts")).hasSize(52);
         document.path("preservedFacts").forEach(fact -> assertPlaces(fact.path("label").asText(), fact.path("places")));
     }
 
     @Test
+    @DisplayName("Every pending standard context label keeps a place")
     void everyPendingStandardContextLabelKeepsAPlace() {
         assertThat(document.path("pendingFacts")).hasSize(50);
         document.path("pendingFacts").forEach(fact -> assertPlaces(fact.path("label").asText(), fact.path("places")));
     }
 
     /**
-     * Inventory sections 1 (labels of the recorded prompts), 2 (lines without a label), 7 and 8 (labels only the
-     * canonical context assembler or a supporting section can write); sections 3 to 6 belong to the system prompt,
-     * past record fields, response fields and event metadata (W4-1, W3-3, W4-2).
+     * The inventory's parts 1 (labels of the recorded prompts), 2 (lines without a label), 7 and 8 (labels only the
+     * canonical context assembler or a supporting section can write); parts 3 to 6 belong to the system prompt, past
+     * record fields, response fields and event metadata.
      */
     @Test
+    @DisplayName("Every label of the inventory has a place")
     void everyLabelOfTheInventoryHasAPlace() {
         assertThat(inventory.path("labels")).hasSize(398);
         Map<String, Long> perPart = new LinkedHashMap<>();
@@ -425,6 +450,7 @@ class PromptDictionaryContractTest {
     }
 
     @Test
+    @DisplayName("The provider gives a v20 line its entry and leaves v19 lines as before")
     void theProviderGivesAV20LineItsEntryAndLeavesV19LinesAsBefore() {
         PromptDictionarySlotPlanProvider provider = new PromptDictionarySlotPlanProvider(SecurityDecisionPromptDictionary.ENTRIES,
                 SecurityDecisionPromptDictionary.VERSION);
@@ -453,10 +479,11 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * W3-14: a runtime governance rule names its slot by the slot key, and a v20 rule's slot key is the dictionary
+     * A runtime governance rule names its slot by the slot key, and a v20 rule's slot key is the dictionary
      * slot key ({@code DECISION FACTS.PolicySatisfied}). A v19 slot key (lower case, no dot) names no entry.
      */
     @Test
+    @DisplayName("The provider finds the entry of a dictionary slot key")
     void theProviderFindsTheEntryOfADictionarySlotKey() {
         PromptDictionarySlotPlanProvider provider = new PromptDictionarySlotPlanProvider(SecurityDecisionPromptDictionary.ENTRIES,
                 SecurityDecisionPromptDictionary.VERSION);
@@ -478,10 +505,11 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * Carried from W3-1 (P3-CHANGE-2): every line a v20 render draws is an entry of its block, once, with line feeds. The
-     * prompt inspector's dictionary contract check is the one reading of this contract (redesign R1).
+     * Every line a v20 render draws is an entry of its block, once, with line feeds. The prompt inspector's dictionary
+     * contract check is the one reading of this contract.
      */
     @Test
+    @DisplayName("Every line of the v20 prompt is an entry of its block")
     void everyLineOfTheV20PromptIsAnEntryOfItsBlock() {
         PromptInspector inspector = new PromptInspector(List.of(new DictionaryContractCheck()), InspectionGolden.JSON);
         int drawn = 0;
@@ -508,15 +536,16 @@ class PromptDictionaryContractTest {
     }
 
     /**
-     * P3 extra 37: the Unknown form takes the words the renderer writes (PromptUnknownKind) and not not-applicable, which
-     * dictionary 1.4 says is not written.
+     * The Unknown form takes the words the renderer writes (PromptUnknownKind) and not not-applicable, which the
+     * dictionary's missing rules say is not written.
      */
     @Test
+    @DisplayName("The unknown form takes only the words the renderer writes")
     void theUnknownFormTakesOnlyTheWordsTheRendererWrites() {
         Pattern form = Pattern.compile(entries.get("UNKNOWN.Unknown").formatPattern());
         assertThat(form.matcher("not-integrated: [U1] ClientSignals, [U2] PeerCohort; unavailable-now: [U3] PastRecord "
                 + "(not retrieved, TIMEOUT)").matches()).isTrue();
-        // N-UID-1: a name without its ID is not the form.
+        // A name without its ID is not the form.
         assertThat(form.matcher("not-integrated: ClientSignals, PeerCohort; unavailable-now: PastRecord (not retrieved, "
                 + "TIMEOUT)").matches()).isFalse();
         assertThat(form.matcher("not-integrated: [U1] ClientSignals, PeerCohort").matches()).isFalse();

@@ -5,8 +5,8 @@
 package io.contexa.contexaiam.resource.scanner;
 
 import org.springframework.util.ClassUtils;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService;
@@ -94,7 +94,7 @@ public class MethodResourceScanner implements ResourceScanner {
                         if (!names.isEmpty()) {
                             parameterTypesJson = objectMapper.writeValueAsString(names);
                         }
-                    } catch (JsonProcessingException ex) {
+                    } catch (JacksonException ex) {
                         log.error("Failed to convert method parameter types to JSON.", ex);
                     }
                     String params = Arrays.stream(method.getParameterTypes())

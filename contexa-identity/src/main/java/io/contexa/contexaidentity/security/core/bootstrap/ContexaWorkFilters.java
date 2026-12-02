@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The filters of one of Contexa's own chains run as Contexa's work (PR-201). What such a chain reads on the request's
+ * The filters of one of Contexa's own chains run as Contexa's work. What such a chain reads on the request's
  * thread is Contexa's: the client of a token request, the authorization behind a bearer token, the account and the
  * policy of a sign-in. None of it was marked, so a database that took the statement and never answered held the
  * request for as long as the caller would wait: a token request went unanswered for minutes while the database was

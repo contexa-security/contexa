@@ -61,7 +61,7 @@ class VectorStoreCacheLayerTest {
         cacheLayer.init();
     }
 
-    /** PR-91: a search keeps whole documents, so ten thousand of them are more than a common heap. */
+    /** A search keeps whole documents, so ten thousand of them are more than a common heap. */
     @Test
     @DisplayName("the searches kept stay within a share of the heap whatever their number")
     void theSearchesKeptStayWithinTheBudgetWhateverTheirNumber() {
@@ -103,7 +103,7 @@ class VectorStoreCacheLayerTest {
     }
 
     @Test
-    @DisplayName("a write clears the searches it can change: the writer's, its organisation's and unscoped ones (W2-15)")
+    @DisplayName("a write clears the searches it can change: the writer's, its organisation's and unscoped ones")
     void aWriteClearsOnlyTheSearchesItCanChange() {
         FilterExpressionBuilder filter = new FilterExpressionBuilder();
         SearchRequest alice = SearchRequest.builder().query("query").topK(3)
@@ -127,7 +127,7 @@ class VectorStoreCacheLayerTest {
     }
 
     @Test
-    @DisplayName("a purge of one user clears that user's searches and unscoped ones (W2-15)")
+    @DisplayName("a purge of one user clears that user's searches and unscoped ones")
     void aPurgeOfOneUserClearsThatUsersSearches() {
         FilterExpressionBuilder filter = new FilterExpressionBuilder();
         SearchRequest alice = SearchRequest.builder().query("query").topK(3)
@@ -145,7 +145,7 @@ class VectorStoreCacheLayerTest {
     }
 
     @Test
-    @DisplayName("with invalidation on write turned off a write keeps the cache (W2-15)")
+    @DisplayName("with invalidation on write turned off a write keeps the cache")
     void invalidationOnWriteCanBeTurnedOff() {
         properties.getVectorCache().setInvalidateOnWrite(false);
         SearchRequest request = SearchRequest.builder().query("query").topK(3).build();

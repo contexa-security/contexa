@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pdp.evaluation.url;
 
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyAuthorizationManagerFactories;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyFunctions;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
@@ -27,7 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
-import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.expression.DefaultHttpSecurityExpressionHandler;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
@@ -45,7 +46,11 @@ public class CustomWebSecurityExpressionHandler extends DefaultHttpSecurityExpre
     private final ContextHandler contextHandler;
     private final AuditLogRepository auditLogRepository;
     private final ZeroTrustActionRepository actionRedisRepository;
-    private final RoleHierarchy roleHierarchy;
+    /**
+     * What the roots of this handler decide {@code hasRole}, {@code isAuthenticated} and the like with: an
+     * {@code AuthenticationTrustResolverImpl}, the given role hierarchy and the {@code ROLE_} prefix.
+     */
+    private final DefaultAuthorizationManagerFactory<Object> rootAuthorizationManagerFactory;
 
     public CustomWebSecurityExpressionHandler(ContextHandler contextHandler,
                                               AuditLogRepository auditLogRepository,
@@ -54,12 +59,13 @@ public class CustomWebSecurityExpressionHandler extends DefaultHttpSecurityExpre
         this.contextHandler = contextHandler;
         this.auditLogRepository = auditLogRepository;
         this.actionRedisRepository = actionRedisRepository;
-        this.roleHierarchy = roleHierarchy;
-        super.setRoleHierarchy(roleHierarchy);
+        this.rootAuthorizationManagerFactory = PolicyAuthorizationManagerFactories.create(roleHierarchy);
+        super.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(roleHierarchy));
     }
 
     @Override
-    public EvaluationContext createEvaluationContext(Supplier<Authentication> authentication, RequestAuthorizationContext requestContext) {
+    public EvaluationContext createEvaluationContext(Supplier<? extends Authentication> authentication,
+                                                     RequestAuthorizationContext requestContext) {
 
         Authentication auth = authentication.get();
         HttpServletRequest request = requestContext.getRequest();
@@ -69,9 +75,7 @@ public class CustomWebSecurityExpressionHandler extends DefaultHttpSecurityExpre
         CustomWebSecurityExpressionRoot root = new CustomWebSecurityExpressionRoot(auth, request, authorizationContext, auditLogRepository, actionRedisRepository);
 
         root.setPermissionEvaluator(getPermissionEvaluator());
-        root.setTrustResolver(new AuthenticationTrustResolverImpl());
-        root.setRoleHierarchy(roleHierarchy);
-        root.setDefaultRolePrefix("ROLE_");
+        root.setAuthorizationManagerFactory(rootAuthorizationManagerFactory);
 
         StandardEvaluationContext ctx = new StandardEvaluationContext(root);
         PolicyExpressionSandbox.apply(ctx);

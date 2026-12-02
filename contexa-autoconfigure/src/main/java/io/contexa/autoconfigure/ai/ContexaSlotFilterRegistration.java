@@ -19,8 +19,8 @@ import jakarta.servlet.Filter;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 
 /**
- * The registration of a filter of Contexa's that runs behind the Spring Security filter chain (R-10 of
- * docs/agent/운영모드-정상화-구현계획.md). The servlet container never maps it on its own: {@link ContexaFilterSlot} runs it
+ * The registration of a filter of Contexa's that runs behind the Spring Security filter chain. The servlet container
+ * never maps it on its own: {@link ContexaFilterSlot} runs it
  * among Contexa's other such filters, by {@link #getOrder()}, on the requests its URL patterns and dispatcher types name,
  * under its name and with its init parameters, as the container would. Being a {@link FilterRegistrationBean}, it also
  * keeps Spring Boot from registering the filter bean it holds on its own. As with any registration, {@code setEnabled(false)}

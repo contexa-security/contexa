@@ -63,6 +63,7 @@ import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
 import io.contexa.contexaiam.agent.JdbcCompanyRecordStore;
 import io.contexa.contexaiam.agent.JdbcDelegationRegistry;
 import io.contexa.contexacommon.repository.AuditLogRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -87,11 +88,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** A1-6: the registry is the database one when the Contexa database is there, and every agent request reaches it. */
+/** The registry is the database one when the Contexa database is there, and every agent request reaches it. */
 class AgentRegistryWiringTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("The agent registry is kept in the Contexa database when it is there")
     void theRegistryIsKeptInTheContexaDatabaseWhenItIsThere() {
         ObjectProvider<JdbcOperations> withDatabase = mock(ObjectProvider.class);
         when(withDatabase.getIfAvailable()).thenReturn(mock(JdbcOperations.class));
@@ -105,7 +107,7 @@ class AgentRegistryWiringTest {
         ObjectProvider<CentralAuditFacade> noAudit = mock(ObjectProvider.class);
         AgentLearningAdminService learning = configuration.agentLearningAdminService(noControl, noAudit);
         assertThat(learning.available()).isFalse();
-        // docs/agent OC-1: the delegations kept in the Contexa database when it is there, else in memory.
+        // The delegations kept in the Contexa database when it is there, else in memory.
         ObjectProvider<SecurityZeroTrustProperties> properties = mock(ObjectProvider.class);
         when(properties.getIfAvailable(any())).thenReturn(new SecurityZeroTrustProperties());
         assertThat(configuration.delegationRegistry(withDatabase, properties)).isInstanceOf(JdbcDelegationRegistry.class);
@@ -119,16 +121,16 @@ class AgentRegistryWiringTest {
                 .isInstanceOf(AgentDelegationAdminApiController.class);
         ObjectProvider<AgentProvisioning> noProvisioning = mock(ObjectProvider.class);
         when(noProvisioning.getIfAvailable(any())).thenReturn(AgentProvisioning.unavailable());
-        // docs/agent A5-5: without an audit store the agent screens show no decisions.
+        // Without an audit store the agent screens show no decisions.
         ObjectProvider<AuditLogRepository> noAuditLog = mock(ObjectProvider.class);
         assertThat(configuration.agentAdminController(new InMemoryAgentRegistry(), new StaticMessageSource(), learning,
                 delegations, noProvisioning, noAuditLog)).isInstanceOf(AgentAdminController.class);
-        // docs/agent OC-3: the admin API of agent registration answers without the authorization server too.
+        // The admin API of agent registration answers without the authorization server too.
         assertThat(configuration.agentRegistrationApiController(noProvisioning, new InMemoryAgentRegistry()))
                 .isInstanceOf(AgentRegistrationApiController.class);
-        // docs/agent A3-8: the admin API of what an agent learned.
+        // The admin API of what an agent learned.
         assertThat(configuration.agentLearningApiController(learning)).isInstanceOf(AgentLearningApiController.class);
-        // docs/agent OC-2: the company records kept in the Contexa database when it is there, else in memory.
+        // The company records kept in the Contexa database when it is there, else in memory.
         assertThat(configuration.companyRecordStore(withDatabase)).isInstanceOf(JdbcCompanyRecordStore.class);
         CompanyRecordStore records = configuration.companyRecordStore(withoutDatabase);
         assertThat(records).isInstanceOf(InMemoryCompanyRecordStore.class);
@@ -139,9 +141,10 @@ class AgentRegistryWiringTest {
                 .isInstanceOf(CompanyRecordsAdminController.class);
     }
 
-    /** docs/agent A5-2: the confirmations, kept in the Contexa database when it is there, and their pages and API. */
+    /** The confirmations, kept in the Contexa database when it is there, and their pages and API. */
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("The confirmations are kept in the Contexa database when it is there and work without the security plane")
     void theConfirmationsAreKeptInTheContexaDatabaseWhenItIsThereAndWorkWithoutTheSecurityPlane() {
         ObjectProvider<JdbcOperations> withDatabase = mock(ObjectProvider.class);
         when(withDatabase.getIfAvailable()).thenReturn(mock(JdbcOperations.class));
@@ -183,6 +186,7 @@ class AgentRegistryWiringTest {
     }
 
     @Test
+    @DisplayName("The database registry comes before the core default")
     void theDatabaseRegistryComesBeforeTheCoreDefault() throws Exception {
         assertThat(IamAgentRegistryAutoConfiguration.class.getAnnotation(AutoConfiguration.class).before())
                 .containsExactly(CoreAutonomousAutoConfiguration.class);
@@ -196,6 +200,7 @@ class AgentRegistryWiringTest {
     }
 
     @Test
+    @DisplayName("The registry recorder takes the configured write interval")
     void theRecorderTakesTheConfiguredWriteInterval() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         properties.getAgent().setRegistryWriteInterval(Duration.ofSeconds(30));
@@ -209,6 +214,7 @@ class AgentRegistryWiringTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("The registry's approved agents reach the token delegation stamp")
     void theRegistrysApprovedAgentsReachTheTokenDelegationStamp() {
         InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
         registry.register(new AgentRegistrationRequest(null, "report-bot", "Report bot", null, "report-client", "carol", null));
@@ -231,6 +237,7 @@ class AgentRegistryWiringTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    @DisplayName("An approved agent's session login is read as that agent")
     void anApprovedAgentsSessionLoginIsReadAsThatAgent() {
         InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
         registry.register(new AgentRegistrationRequest(null, "report-bot", "Report bot", null, "report-client", "carol", null));

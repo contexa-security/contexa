@@ -15,9 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.policy.CanonicalContextFieldPolicy;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
@@ -28,6 +25,9 @@ import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.components.prompt.PromptEvidenceCompleteness;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.3 B7, D3): a variant with the similarity search draws the similar cases apart as SimilarCase lines, and
+ * A variant with the similarity search draws the similar cases apart as SimilarCase lines, and
  * every other line, count and state stays the exact lookup's, so the measurement compares the similar cases alone.
  */
 class SecurityDecisionV1SimilarCasesTest {
@@ -106,7 +106,7 @@ class SecurityDecisionV1SimilarCasesTest {
     }
 
     /**
-     * Plan 2.3 A11 (and the 1-2 condition moved to 1-5): every golden case drawn by every v1.0 variant at both budget
+     * Every golden case drawn by every v1.0 variant at both budget
      * profiles keeps the v1.0 dictionary's form, by the render's own audit; a line out of its form is named.
      */
     @Test
@@ -135,7 +135,7 @@ class SecurityDecisionV1SimilarCasesTest {
     }
 
     /**
-     * Plan 2.3 A12: a v1.0 render reads its completeness on the UNKNOWN block and the canonical fields together, so a
+     * A v1.0 render reads its completeness on the UNKNOWN block and the canonical fields together, so a
      * render whose context misses a canonical field the v19 completeness reads is never sufficient.
      */
     @Test
@@ -144,7 +144,7 @@ class SecurityDecisionV1SimilarCasesTest {
         MeasuredVariant variant = MeasuredVariant.FALLBACK_EXACT;
         int missingFields = 0;
         for (JsonNode goldenCase : golden.cases()) {
-            ObjectNode changed = goldenCase.deepCopy();
+            ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
             // The authorization's roles and scope taken out: a field the v19 completeness requires.
             ObjectNode context = (ObjectNode) changed.path("canonicalContext");
             context.remove("authorization");
@@ -163,10 +163,10 @@ class SecurityDecisionV1SimilarCasesTest {
         assertThat(missingFields).isPositive();
     }
 
-    /** Plan 2.3 A13: a prompt that draws similar cases alone still states that past records reached it. */
+    /** A prompt that draws similar cases alone still states that past records reached it. */
     @Test
     void similarCaseLinesCountAsPastRecordsThatReachedThePrompt() {
-        ObjectNode onlySimilar = withSimilarCases(goldenCase("A1"), 2, null).deepCopy();
+        ObjectNode onlySimilar = (ObjectNode) withSimilarCases(goldenCase("A1"), 2, null).deepCopy();
         ArrayNode documents = (ArrayNode) onlySimilar.path("ragResults").path("relatedDocuments");
         for (int index = documents.size() - 1; index >= 0; index--) {
             if (!documents.get(index).path(SimilarCases.MARK).asBoolean()) {
@@ -197,11 +197,11 @@ class SecurityDecisionV1SimilarCasesTest {
 
     /** The golden case with copies of its first records as similar cases, at another target when a path is given. */
     private static JsonNode withSimilarCases(JsonNode goldenCase, int count, String requestPath) {
-        ObjectNode changed = goldenCase.deepCopy();
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
         ArrayNode documents = (ArrayNode) changed.path("ragResults").path("relatedDocuments");
         List<ObjectNode> copies = new ArrayList<>();
         for (int index = 0; index < count; index++) {
-            ObjectNode copy = documents.get(index).deepCopy();
+            ObjectNode copy = (ObjectNode) documents.get(index).deepCopy();
             copy.put("id", "similar-case-" + index);
             copy.put("eventId", "similar-event-" + index);
             copy.put(SimilarCases.MARK, true);

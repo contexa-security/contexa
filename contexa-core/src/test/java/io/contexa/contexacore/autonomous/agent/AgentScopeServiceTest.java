@@ -23,6 +23,7 @@ import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -36,7 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * docs/agent A5-4: a risky decision on an agent's request narrows its later requests to reading for a period; a
+ * A risky decision on an agent's request narrows its later requests to reading for a period; a
  * request outside the narrowed scope is refused; a later narrowing never widens it; the narrowing is an SPI.
  */
 class AgentScopeServiceTest {
@@ -52,6 +53,7 @@ class AgentScopeServiceTest {
             new ReadOnlyAgentScopeNarrower(Duration.ofHours(1), 0.7), audit, clock);
 
     @Test
+    @DisplayName("A risky decision narrows the agent to reading for the period")
     void aRiskyDecisionNarrowsTheAgentToReadingForThePeriod() {
         assertThat(service.onDecision(agentEvent(), decision("CHALLENGE", 0.6)))
                 .hasValueSatisfying(step -> assertThat(step).startsWith("SCOPE_NARROWED(READ until"));
@@ -75,6 +77,7 @@ class AgentScopeServiceTest {
     }
 
     @Test
+    @DisplayName("A calm decision or a persons decision narrows nothing")
     void aCalmDecisionOrAPersonsDecisionNarrowsNothing() {
         assertThat(service.onDecision(agentEvent(), decision("ALLOW", 0.2))).isEmpty();
         assertThat(service.onDecision(SecurityEvent.builder().userId("alice").build(), decision("BLOCK", 0.9)))
@@ -85,6 +88,7 @@ class AgentScopeServiceTest {
     }
 
     @Test
+    @DisplayName("A later narrowing never widens the scope and keeps the later end")
     void aLaterNarrowingNeverWidensTheScopeAndKeepsTheLaterEnd() {
         AgentScopeService wide = new AgentScopeService(store, (subject, event, result) -> Optional.of(
                 new AgentScopeNarrower.Narrowing(EnumSet.of(ActionFamily.READ, ActionFamily.WRITE, ActionFamily.EXPORT),
@@ -101,6 +105,7 @@ class AgentScopeServiceTest {
     }
 
     @Test
+    @DisplayName("An applications own narrowing is used")
     void anApplicationsOwnNarrowingIsUsed() {
         // Only the exports are taken from the agent, for ten minutes, after any decision.
         AgentScopeService own = new AgentScopeService(store, (subject, event, result) -> Optional.of(
@@ -117,6 +122,7 @@ class AgentScopeServiceTest {
 
     /** The words of a path may name a graver operation than its method, never a lighter one. */
     @Test
+    @DisplayName("The words of a path never make a writing method a read")
     void theWordsOfAPathNeverMakeAWritingMethodARead() {
         service.onDecision(agentEvent(), decision("CHALLENGE", 0.6));
 
@@ -143,6 +149,7 @@ class AgentScopeServiceTest {
 
     /** What routing serves is what is read: an encoded word is its word, a path parameter is no word of the path. */
     @Test
+    @DisplayName("A path is read as the routing of the application reads it")
     void aPathIsReadAsTheRoutingOfTheApplicationReadsIt() {
         service.onDecision(agentEvent(), decision("CHALLENGE", 0.6));
 
@@ -159,6 +166,7 @@ class AgentScopeServiceTest {
     }
 
     @Test
+    @DisplayName("An accounts deletion forgets what agents did for the person")
     void anAccountsDeletionForgetsWhatAgentsDidForThePerson() {
         service.onDecision(agentEvent(), decision("CHALLENGE", 0.6));
         InMemoryAgentConfirmationStore confirmations = new InMemoryAgentConfirmationStore();

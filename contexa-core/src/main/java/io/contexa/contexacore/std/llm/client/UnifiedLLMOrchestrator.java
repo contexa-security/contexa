@@ -24,6 +24,7 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties.LlmProviderThro
 import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
 import io.contexa.contexacore.std.llm.config.ToolCapableLLMClient;
 import io.contexa.contexacore.std.llm.gate.CallKind;
+import io.contexa.contexacore.std.llm.gate.ModelCall;
 import io.contexa.contexacore.std.llm.gate.ModelCallScope;
 import io.contexa.contexacore.std.llm.gate.ModelCallTimer;
 import io.contexa.contexacore.std.llm.gate.ModelServerBusyException;
@@ -88,32 +89,33 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     private static final String NON_TRANSIENT_AI_EXCEPTION = "org.springframework.ai.retry.NonTransientAiException";
     private static final String TRANSIENT_AI_EXCEPTION = "org.springframework.ai.retry.TransientAiException";
     /**
-     * Spring AI's message of a provider's HTTP error: "HTTP 400 - {body}" from the Boot retry configuration's error
-     * handler, "400 - {body}" from RetryUtils' default one, which an AnthropicApi built without it uses (QF-52).
+     * Spring AI's message of a provider's HTTP error on a model on Spring's HTTP client (Ollama): "HTTP 400 - {body}"
+     * from the Boot retry configuration's error handler, "400 - {body}" from RetryUtils' default one. The
+     * Anthropic and OpenAI SDKs report their own errors with the status ({@link ProviderChatModelSupports#providerStatus}).
      */
     private static final Pattern HTTP_STATUS = Pattern.compile("^(?:HTTP (\\d{3})\\b|(\\d{3}) - )");
     /** The 4xx statuses that may pass when the same request is sent again: a timeout, a conflict, a rate limit. */
     private static final Set<Integer> RETRYABLE_CLIENT_STATUSES = Set.of(408, 409, 429);
     private static final int PROVIDER_OVERLOADED_STATUS = 529;
-    /** Q-38: a provider's rate limit; retried, and when the retries run out it is the limit, not an outage. */
+    /** A provider's rate limit; retried, and when the retries run out it is the limit, not an outage. */
     private static final int PROVIDER_RATE_LIMITED_STATUS = 429;
-    /** The failure message of an answer without text; LLMExecutionStep reads it to tell a cut answer (N-OUT-2). */
+    /** The failure message of an answer without text; LLMExecutionStep reads it to tell a cut answer. */
     public static final String EMPTY_RESPONSE_MESSAGE = "LLM response is null or empty";
     /** Anthropic's finish reason of a generation that reached the model's context window (Claude 4.5 and later). */
     public static final String CONTEXT_WINDOW_EXCEEDED_FINISH_REASON = "model_context_window_exceeded";
-    /** D-8: the failure category of a call ended at the context window; a cut answer is OUTPUT_TRUNCATED. */
+    /** The failure category of a call ended at the context window; a cut answer is OUTPUT_TRUNCATED. */
     public static final String MODEL_CONTEXT_WINDOW_EXCEEDED = "MODEL_CONTEXT_WINDOW_EXCEEDED";
     /**
      * The status of a provider's HTTP error in Spring AI's messages: "HTTP 400 - {body}" from its retry
      * auto-configuration, "400 - {body}" from its default error handler.
      */
     private static final Pattern PROVIDER_STATUS = Pattern.compile("^(?:HTTP )?(\\d{3}) - ");
-    /** Set on a call once its request was sent again without the fields the provider refused (design 4.5-C). */
+    /** Set on a call once its request was sent again without the fields the provider refused. */
     private static final String REFUSAL_RESENT = "providerRefusalResent";
     private static final int PROVIDER_RETRY_ATTEMPTS = 4;
     private static final Duration PROVIDER_RETRY_FIRST_BACKOFF = Duration.ofSeconds(2);
     private static final Duration PROVIDER_RETRY_MAX_BACKOFF = Duration.ofSeconds(12);
-    /** O-1: the model server the call went to, and how long it waited at its gate over all attempts. */
+    /** The model server the call went to, and how long it waited at its gate over all attempts. */
     public static final String MODEL_SERVER = "modelServer";
     public static final String MODEL_SERVER_WAIT_MS = "modelServerWaitMs";
 
@@ -203,7 +205,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                             "LLM model not configured. " +
                                     "Add at least one Spring AI chat provider starter to the application dependencies, configure the matching provider under spring.ai.*, and ensure a ChatModel bean is available to CONTEXA."));
                 }
-                ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(selectedModel);
+                ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
 
                 ChatClient chatClient = buildChatClient(selectedModel, context.getAdvisorEnabled());
 
@@ -220,7 +222,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * O-1: a stream holds a slot of its model server's gate from its start to its end. The wait for the slot runs on a
+     * A stream holds a slot of its model server's gate from its start to its end. The wait for the slot runs on a
      * thread that may block; the stream's own time limit starts when it is in.
      */
     private Flux<String> throughModelServerGate(ExecutionContext context, ChatModel selectedModel, Flux<String> stream) {
@@ -319,7 +321,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
 
     /**
      * Why a call that did not time out gave no decision: the provider stopped at the output limit (its reasoning or
-     * thinking may use it up), refused, sent an empty answer, was overloaded, limited the rate (Q-38) or refused the
+     * thinking may use it up), refused, sent an empty answer, was overloaded, limited the rate or refused the
      * request itself; otherwise the model was unavailable.
      */
     private String providerFailureCategory(ExecutionContext context, Throwable error) {
@@ -343,14 +345,14 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
             if (message.startsWith(EMPTY_RESPONSE_MESSAGE)) {
                 return "EMPTY_RESPONSE";
             }
-            Integer status = httpStatus(message);
+            Integer status = providerHttpStatus(current);
             if ((status != null && status == PROVIDER_OVERLOADED_STATUS) || message.contains("overloaded_error")) {
                 return "PROVIDER_OVERLOADED";
             }
             if (status != null && status == PROVIDER_RATE_LIMITED_STATUS) {
                 return "PROVIDER_RATE_LIMITED";
             }
-            if (isA(current, NON_TRANSIENT_AI_EXCEPTION)
+            if ((isA(current, NON_TRANSIENT_AI_EXCEPTION) || providerClientError(current))
                     && (status == null || !RETRYABLE_CLIENT_STATUSES.contains(status))) {
                 return "PROVIDER_REQUEST_REJECTED";
             }
@@ -371,7 +373,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     /**
      * A blocking provider call as a Mono, run on the subscribing thread as Mono.fromCallable runs it. When the
      * subscriber has gone before the call ends (its time limit cut it), a failure of the call is no longer anyone's to
-     * handle: it is left out instead of being reported as a dropped error (O-2).
+     * handle: it is left out instead of being reported as a dropped error.
      */
     private static <T> Mono<T> blockingCall(ExecutionContext context, Callable<T> call) {
         return Mono.create(sink -> {
@@ -395,7 +397,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         });
     }
 
-    /** O-1: the timer of the work the call belongs to, taken from the calling thread when the context has none. */
+    /** The timer of the work the call belongs to, taken from the calling thread when the context has none. */
     private static void rememberCallTimer(ExecutionContext context) {
         if (context != null && context.getModelCallTimer() == null) {
             context.setModelCallTimer(ModelCallTimer.current());
@@ -421,13 +423,13 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * Q-38, F-7: whether a failure is the provider's rate limit, the 429 of the provider's own message anywhere in the
+     * Whether a failure is the provider's rate limit, the 429 of the provider's own message anywhere in the
      * chain (a retries-exhausted failure keeps the last attempt as its cause), so that a step that names the failure
      * itself names the limit as this orchestrator does instead of an unavailable model.
      */
     public static boolean providerRateLimited(Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause() != current ? current.getCause() : null) {
-            Integer status = httpStatus(current.getMessage());
+            Integer status = providerHttpStatus(current);
             if (status != null && status == PROVIDER_RATE_LIMITED_STATUS) {
                 return true;
             }
@@ -509,26 +511,36 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         }
     }
 
+    /**
+     * The call's options: Spring AI's ChatClient merges them over the model's default options, and what Contexa leaves
+     * out of its own instance's defaults for the call is taken out of the merged options (ContexaRequestOptionsAdvisor).
+     * A call without options of its own carries the prompt's options, else the defaults, with the same fields left out.
+     */
     private ChatClient.ChatClientRequestSpec applyExecutionOptions(ChatClient.ChatClientRequestSpec promptSpec,
                                                                    ExecutionContext context,
-                                                                   ChatModel selectedModel) {
+                                                                   ChatModel selectedModel,
+                                                                   Prompt prompt) {
 
         if (context.getChatOptions() != null) {
-            return promptSpec.options(ProviderAwareChatOptionsFactory.normalizeExplicitOptions(
-                    context.getChatOptions(),
-                    context,
-                    selectedModel));
+            return ProviderAwareChatOptionsFactory.applyOptions(promptSpec,
+                    ProviderAwareChatOptionsFactory.normalizeExplicitOptions(context.getChatOptions(), context, selectedModel),
+                    selectedModel);
         }
 
         if (ProviderAwareChatOptionsFactory.requiresProviderSpecificOptions(context, selectedModel)) {
-            return promptSpec.options(ProviderAwareChatOptionsFactory.buildRuntimeOptions(context, selectedModel, tieredLLMProperties));
+            return ProviderAwareChatOptionsFactory.applyOptions(promptSpec,
+                    ProviderAwareChatOptionsFactory.buildRuntimeOptions(context, selectedModel, tieredLLMProperties),
+                    selectedModel);
         }
 
         if (!hasRuntimeOptions(context)) {
-            return promptSpec;
+            return ProviderAwareChatOptionsFactory.leaveOutOfDefaults(promptSpec,
+                    prompt != null ? prompt.getOptions() : null, selectedModel);
         }
 
-        return promptSpec.options(ProviderAwareChatOptionsFactory.buildRuntimeOptions(context, selectedModel, tieredLLMProperties));
+        return ProviderAwareChatOptionsFactory.applyOptions(promptSpec,
+                ProviderAwareChatOptionsFactory.buildRuntimeOptions(context, selectedModel, tieredLLMProperties),
+                selectedModel);
     }
 
     private ChatResponse executeForChatResponse(ExecutionContext context) {
@@ -551,7 +563,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         long providerThrottleWaitMs = throttleProviderCall(context, selectedModel);
         ChatResponse chatResponse;
         long providerCallMs;
-        // O-1: the call waits for its turn at the model server's gate; the provider call limit counts from here on.
+        // The call waits for its turn at the model server's gate; the provider call limit counts from here on.
         try (ModelServerGate.Permit permit = enterModelServer(context, selectedModel)) {
             long providerCallStart = System.currentTimeMillis();
             try {
@@ -603,7 +615,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         long providerThrottleWaitMs = throttleProviderCall(context, selectedModel);
         ResponseEntity<ChatResponse, T> responseEntity;
         long providerCallMs;
-        // O-1: the call waits for its turn at the model server's gate; the provider call limit counts from here on.
+        // The call waits for its turn at the model server's gate; the provider call limit counts from here on.
         try (ModelServerGate.Permit permit = enterModelServer(context, selectedModel)) {
             long providerCallStart = System.currentTimeMillis();
             try {
@@ -637,7 +649,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * Design 4.5-C: a request the provider refused (an HTTP 4xx other than a timeout, a conflict or a rate limit) for a
+     * A request the provider refused (an HTTP 4xx other than a timeout, a conflict or a rate limit) for a
      * thinking or sampling field it carried is sent once more without that field, within what is left of the call's
      * time limit, and the field is left out of the model's later requests. A refusal of anything else, a second refusal
      * on the same call or no time left fails as before; a resend that fails keeps nothing.
@@ -663,20 +675,23 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         context.addMetadata(REFUSAL_RESENT, true);
         log.warn("[UnifiedLLMOrchestrator] The provider refused the {} field(s) of the request; sending it once more"
                 + " without them - RequestId: {}", groups, context.getRequestId());
-        AnthropicThinkingOptions.Resend resend = AnthropicThinkingOptions.beginResend(context, selectedModel, groups);
+        AnthropicThinkingOptions.Resend resend = AnthropicThinkingOptions.beginResend(context, groups);
         try {
             ChatClient.ChatClientRequestSpec promptSpec = preparePromptSpec(chatClient, context, selectedModel);
             T result = callProviderWithin(selectedModel, inSlot(permit, () -> call.apply(promptSpec)), remainingMs);
             AnthropicThinkingOptions.confirmResend(resend, SensitiveValueSanitizer.sanitizeText(failure.getMessage()));
             return result;
         } catch (RuntimeException resendFailure) {
-            AnthropicThinkingOptions.abandonResend(selectedModel, resend);
+            AnthropicThinkingOptions.abandonResend(resend);
             recordProviderFailure(context, selectedModel, System.currentTimeMillis() - providerCallStart, resendFailure);
             throw resendFailure;
         }
     }
 
-    /** Whether the provider refused the request itself: a non-transient HTTP 4xx other than 408, 409 or 429. */
+    /**
+     * Whether the provider refused the request itself: a non-transient HTTP 4xx other than 408, 409 or 429, as Spring AI
+     * reports it for a model on its own HTTP client (Ollama) or as the provider's SDK does (Anthropic, OpenAI).
+     */
     private static boolean refusedRequest(Throwable error) {
         Throwable current = error;
         while (current != null) {
@@ -685,9 +700,25 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                 Integer status = matcher.find() ? Integer.valueOf(matcher.group(1)) : null;
                 return status == null || (status >= 400 && status < 500 && !RETRYABLE_CLIENT_STATUSES.contains(status));
             }
+            Integer providerStatus = ProviderChatModelSupports.providerStatus(current);
+            if (providerStatus != null) {
+                return providerStatus >= 400 && providerStatus < 500 && !RETRYABLE_CLIENT_STATUSES.contains(providerStatus);
+            }
             current = current.getCause() != current ? current.getCause() : null;
         }
         return false;
+    }
+
+    /** Whether the failure is the provider SDK's own error for a refused request (an HTTP 4xx). */
+    private static boolean providerClientError(Throwable error) {
+        Integer status = ProviderChatModelSupports.providerStatus(error);
+        return status != null && status >= 400 && status < 500;
+    }
+
+    /** The HTTP status of a provider failure: the provider SDK's own error's, else the one its message names. */
+    private static Integer providerHttpStatus(Throwable error) {
+        Integer status = ProviderChatModelSupports.providerStatus(error);
+        return status != null ? status : httpStatus(error.getMessage());
     }
 
     private static String providerMessages(Throwable error) {
@@ -713,20 +744,28 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         return callProviderWithin(selectedModel, providerCall, timeoutMs);
     }
 
-    /** The provider call, on its own executor and bounded by the time limit when there is one. */
+    /**
+     * The provider call, on its own executor and bounded by the time limit when there is one. At the limit the call is
+     * cut: its thread is interrupted, which closes a Reactor Netty connection, and its HTTP calls are cancelled, which
+     * closes the OkHttp connection an SDK (Anthropic's, OpenAI's) sends over, so the provider stops writing an
+     * answer nobody waits for.
+     */
     private <T> T callProviderWithin(ChatModel selectedModel, Callable<T> providerCall, long timeoutMs) {
         if (timeoutMs <= 0L) {
             return callProviderDirectly(providerCall);
         }
         // The call runs as a model call of Contexa: a model client's own retry stops at once for an unreachable server.
-        Future<T> future = PROVIDER_CALL_EXECUTOR.submit(() -> ModelCallScope.call(providerCall));
+        ModelCall modelCall = new ModelCall();
+        Future<T> future = PROVIDER_CALL_EXECUTOR.submit(() -> ModelCallScope.call(modelCall, providerCall));
         try {
             return future.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {
+            modelCall.cut();
             future.cancel(true);
             throw new ProviderCallTimeoutException(providerTimeoutMessage(selectedModel, timeoutMs), ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            modelCall.cut();
             future.cancel(true);
             throw new ProviderCallTimeoutException("LLM provider call interrupted: model=" + providerModelName(selectedModel), ex);
         } catch (ExecutionException ex) {
@@ -776,7 +815,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * O-1: waits for the call's turn at the gate of the model's server, without counting the wait against the limits
+     * Waits for the call's turn at the gate of the model's server, without counting the wait against the limits
      * of the work's timer and at most until its deadline; null when the call passes no gate.
      */
     private ModelServerGate.Permit enterModelServer(ExecutionContext context, ChatModel selectedModel) {
@@ -806,14 +845,14 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * O-1: the provider call with the call's slot held on the thread that runs it, so that a tool or an advisor calling
+     * The provider call with the call's slot held on the thread that runs it, so that a tool or an advisor calling
      * the same server inside it goes in under that slot instead of waiting for one.
      */
     private static <T> Callable<T> inSlot(ModelServerGate.Permit permit, Callable<T> providerCall) {
         return permit != null ? permit.scope(providerCall) : providerCall;
     }
 
-    /** A failure that may pass when sent again closes the server for a while: the retry waits in line (O-1 (4)). */
+    /** A failure that may pass when sent again closes the server for a while: the retry waits in line. */
     private void signalServerLoad(ModelServerGate.Permit permit, Throwable failure) {
         if (permit != null && isRetryableProviderFailure(failure)) {
             permit.overloaded();
@@ -826,7 +865,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         if (selected != null && !selected.isBlank()) {
             return selected;
         }
-        ChatOptions defaults = selectedModel != null ? selectedModel.getDefaultOptions() : null;
+        ChatOptions defaults = selectedModel != null ? selectedModel.getOptions() : null;
         if (defaults != null && defaults.getModel() != null && !defaults.getModel().isBlank()) {
             return defaults.getModel();
         }
@@ -1161,22 +1200,22 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                     "No LLM model configured. " +
                             "Add at least one Spring AI chat provider starter to the application dependencies, configure the matching provider under spring.ai.*, and ensure a ChatModel bean is available to CONTEXA.");
         }
-        ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(selectedModel);
+        ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
         return selectedModel;
     }
 
     private ChatClient.ChatClientRequestSpec preparePromptSpec(ChatClient chatClient,
                                                                ExecutionContext context,
                                                                ChatModel selectedModel) {
-        ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(selectedModel);
+        ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
         Prompt prompt = ProviderAwareChatOptionsFactory.normalizePromptOptions(context.getPrompt(), context, selectedModel);
         ChatClient.ChatClientRequestSpec promptSpec = chatClient.prompt(prompt);
         promptSpec = applyAdvisorConfiguration(promptSpec, context);
-        promptSpec = applyExecutionOptions(promptSpec, context, selectedModel);
+        promptSpec = applyExecutionOptions(promptSpec, context, selectedModel, prompt);
 
         if (Boolean.TRUE.equals(context.getToolExecutionEnabled())) {
             if (context.getToolCallbacks() != null && !context.getToolCallbacks().isEmpty()) {
-                promptSpec = promptSpec.toolCallbacks(context.getToolCallbacks());
+                promptSpec = promptSpec.tools(context.getToolCallbacks());
             } else if (context.getToolProviders() != null && !context.getToolProviders().isEmpty()) {
                 promptSpec = promptSpec.tools(context.getToolProviders().toArray());
             }
@@ -1188,6 +1227,9 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                                                                       ExecutionContext context) {
         if (context == null) {
             return promptSpec;
+        }
+        if (Boolean.TRUE.equals(context.getToolCallsLeftToCaller())) {
+            promptSpec = promptSpec.advisors(AdvisorParams.toolCallingAdvisorAutoRegister(false));
         }
 
         boolean advisorEnabled = isAdvisorEnabled(context);
@@ -1336,7 +1378,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * K13: a model server that read its whole context as input cut the prompt to fit it (Ollama keeps the last tokens
+     * A model server that read its whole context as input cut the prompt to fit it (Ollama keeps the last tokens
      * and drops the front, the system text first): the answer was given on part of the prompt. It is recorded on the
      * call so the decision's record shows it.
      */
@@ -1350,7 +1392,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     private Integer extractCachedPromptTokens(ChatResponseMetadata metadata, Usage usage) {
-        Integer fromUsage = extractCachedPromptTokensFromNativeUsage(usage != null ? usage.getNativeUsage() : null);
+        Integer fromUsage = ProviderUsage.cachedPromptTokens(usage);
         if (fromUsage != null) {
             return fromUsage;
         }
@@ -1372,13 +1414,6 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
             }
         }
         return null;
-    }
-
-    private Integer extractCachedPromptTokensFromNativeUsage(Object nativeUsage) {
-        if (nativeUsage == null) {
-            return null;
-        }
-        return extractCachedPromptTokensFromUnknown(nativeUsage);
     }
 
     @SuppressWarnings("unchecked")
@@ -1513,20 +1548,32 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
 
     @Override
     public Mono<ChatResponse> callToolsResponse(Prompt prompt, List<Object> toolProviders) {
+        return callToolsResponse(prompt, toolProviders, true);
+    }
+
+    @Override
+    public Mono<ChatResponse> callToolsResponse(Prompt prompt, List<Object> toolProviders, boolean runTools) {
         ExecutionContext context = ExecutionContext.builder()
                 .prompt(prompt)
                 .toolProviders(toolProviders)
                 .toolExecutionEnabled(true)
+                .toolCallsLeftToCaller(!runTools)
                 .build();
         return executeChatResponse(context);
     }
 
     @Override
     public Mono<ChatResponse> callToolCallbacksResponse(Prompt prompt, ToolCallback[] toolCallbacks) {
+        return callToolCallbacksResponse(prompt, toolCallbacks, true);
+    }
+
+    @Override
+    public Mono<ChatResponse> callToolCallbacksResponse(Prompt prompt, ToolCallback[] toolCallbacks, boolean runTools) {
         ExecutionContext context = ExecutionContext.builder()
                 .prompt(prompt)
                 .toolCallbacks(List.of(toolCallbacks))
                 .toolExecutionEnabled(true)
+                .toolCallsLeftToCaller(!runTools)
                 .build();
         return executeChatResponse(context);
     }
@@ -1568,7 +1615,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         return stream(context);
     }
 
-    /** O-1: the gates of the model servers the chat calls pass. */
+    /** The gates of the model servers the chat calls pass. */
     public void setModelServerGates(ModelServerGates modelServerGates) {
         this.modelServerGates = modelServerGates;
     }
@@ -1581,10 +1628,9 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     private ChatClient buildChatClient(ChatModel model, Boolean advisorEnabled) {
-        ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(model);
+        ProviderAwareChatOptionsFactory.checkModelDefaultOptions(model);
         if (!isAdvisorEnabled(advisorEnabled)) {
-            return chatClientNoAdvisorCache.computeIfAbsent(model,
-                    m -> chatClientBuilder(m).defaultAdvisors(ThinkingGenerationAdvisor.INSTANCE).build());
+            return chatClientNoAdvisorCache.computeIfAbsent(model, m -> chatClientBuilder(m).build());
         }
 
         List<Advisor> currentAdvisors = advisorRegistry.getEnabled();
@@ -1595,7 +1641,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         }
 
         return chatClientCache.computeIfAbsent(model, m -> {
-            ChatClient.Builder builder = chatClientBuilder(m).defaultAdvisors(ThinkingGenerationAdvisor.INSTANCE);
+            ChatClient.Builder builder = chatClientBuilder(m);
             if (!currentAdvisors.isEmpty()) {
                 builder = builder.defaultAdvisors(currentAdvisors.toArray(new Advisor[0]));
             }
@@ -1603,8 +1649,14 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         });
     }
 
+    /**
+     * A ChatClient of the model with the advisors next to every Contexa call: the one that takes out of the merged
+     * options what Contexa leaves out of its own instance's defaults, and the one that leaves the provider's thinking
+     * generations out of the answer.
+     */
     private ChatClient.Builder chatClientBuilder(ChatModel model) {
-        return ChatClient.builder(model, observationRegistry, null, null);
+        return ChatClient.builder(model, observationRegistry, null, null)
+                .defaultAdvisors(ContexaRequestOptionsAdvisor.INSTANCE, ThinkingGenerationAdvisor.INSTANCE);
     }
 
     private boolean isAdvisorEnabled(ExecutionContext context) {
@@ -1631,7 +1683,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
 
     /**
      * A failure that may pass is sent again up to four times. Through a model server's gate, the server backs off
-     * after a rate limit or an overload and the retry waits in line for it (O-1 (4)), so it is sent again at once;
+     * after a rate limit or an overload and the retry waits in line for it, so it is sent again at once;
      * any other failure is sent again after 2 s, 4 s, 8 s and 12 s, as without a gate. The attempt after a back-off
      * runs on the thread the back-off ends on, and it blocks for the model: both back-offs end on Contexa's blocking
      * scheduler, not on Reactor's parallel one, which the whole JVM shares.
@@ -1701,6 +1753,10 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                 // the status is a timeout, a conflict or a rate limit.
                 Integer status = httpStatus(current.getMessage());
                 return status != null && RETRYABLE_CLIENT_STATUSES.contains(status);
+            }
+            Integer providerStatus = ProviderChatModelSupports.providerStatus(current);
+            if (providerStatus != null) {
+                return providerStatus >= 500 || RETRYABLE_CLIENT_STATUSES.contains(providerStatus);
             }
             if (isA(current, TRANSIENT_AI_EXCEPTION) || current instanceof IOException) {
                 return true;

@@ -15,11 +15,13 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,7 +46,7 @@ class ContexaCacheObjectMapperTest {
 
     @Test
     void neverTakesTheApplicationsMapper() {
-        ObjectMapper applications = new ObjectMapper();
+        ObjectMapper applications = ContexaJsonMappers.mapper();
 
         runner.withBean("objectMapper", ObjectMapper.class, () -> applications).run(context -> {
             assertThat(context).hasNotFailed();
@@ -56,10 +58,10 @@ class ContexaCacheObjectMapperTest {
 
     @Test
     void takesContexasMapperWhenTheCoreProvidesIt() {
-        ObjectMapper contexas = new ObjectMapper();
-        ObjectMapper applications = new ObjectMapper();
+        JsonMapper contexas = ContexaJsonMappers.mapper();
+        ObjectMapper applications = ContexaJsonMappers.mapper();
 
-        runner.withBean("contexaObjectMapper", ObjectMapper.class, () -> contexas)
+        runner.withBean("contexaObjectMapper", JsonMapper.class, () -> contexas)
                 .withBean("objectMapper", ObjectMapper.class, () -> applications)
                 .run(context -> {
                     assertThat(context).hasNotFailed();

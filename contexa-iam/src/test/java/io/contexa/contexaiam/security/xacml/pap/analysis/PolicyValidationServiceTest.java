@@ -79,11 +79,11 @@ class PolicyValidationServiceTest {
     }
 
     @Nested
-    @DisplayName("단일 정책 검증 (validate)")
+    @DisplayName("Single policy validation (validate)")
     class SingleValidation {
 
         @Test
-        @DisplayName("충돌/중복 없으면 canCreate=true")
+        @DisplayName("canCreate=true without conflicts or duplicates")
         void noIssues() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of());
             when(duplicateDetector.detect(any(Policy.class))).thenReturn(List.of());
@@ -97,7 +97,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("CRITICAL 충돌 시 canCreate=false")
+        @DisplayName("canCreate=false on a CRITICAL conflict")
         void criticalConflictBlocks() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of(
                     new PolicyConflictDto(null, "new", 1L, "existing",
@@ -111,7 +111,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("HIGH 충돌만 있으면 canCreate=true (경고만)")
+        @DisplayName("canCreate=true with only HIGH conflicts (warning only)")
         void highConflictAllows() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of(
                     new PolicyConflictDto(null, "new", 1L, "existing",
@@ -125,7 +125,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("EXACT 중복 시 canCreate=false")
+        @DisplayName("canCreate=false on an EXACT duplicate")
         void exactDuplicateBlocks() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of());
             when(duplicateDetector.detect(any())).thenReturn(List.of(
@@ -139,7 +139,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("SEMANTIC 중복은 canCreate=true (경고만)")
+        @DisplayName("canCreate=true on a SEMANTIC duplicate (warning only)")
         void semanticDuplicateAllows() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of());
             when(duplicateDetector.detect(any())).thenReturn(List.of(
@@ -154,11 +154,11 @@ class PolicyValidationServiceTest {
     }
 
     @Nested
-    @DisplayName("전체 정책 검증 (validateAll)")
+    @DisplayName("Validation of every policy (validateAll)")
     class FullValidation {
 
         @Test
-        @DisplayName("정책 없으면 HEALTHY")
+        @DisplayName("HEALTHY without policies")
         void emptyPolicies() {
             when(policyRepository.findAllWithDetails()).thenReturn(List.of());
 
@@ -169,7 +169,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("충돌 없으면 HEALTHY")
+        @DisplayName("HEALTHY without conflicts")
         void noConflicts() {
             Policy p = buildPolicy(1L, "safe");
             when(policyRepository.findAllWithDetails()).thenReturn(List.of(p));
@@ -182,7 +182,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("CRITICAL 충돌 존재 시 CRITICAL")
+        @DisplayName("CRITICAL when a CRITICAL conflict exists")
         void criticalHealth() {
             Policy p = buildPolicy(1L, "conflict");
             when(policyRepository.findAllWithDetails()).thenReturn(List.of(p));
@@ -197,7 +197,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("HIGH 충돌만 존재 시 WARNING")
+        @DisplayName("WARNING when only HIGH conflicts exist")
         void warningHealth() {
             Policy p = buildPolicy(1L, "warn");
             when(policyRepository.findAllWithDetails()).thenReturn(List.of(p));
@@ -212,13 +212,13 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("대칭 충돌은 중복 제거됨 (A vs B == B vs A)")
+        @DisplayName("A symmetric conflict is counted once (A vs B == B vs A)")
         void deduplicateSymmetricConflicts() {
             Policy p1 = buildPolicy(1L, "p1");
             Policy p2 = buildPolicy(2L, "p2");
             when(policyRepository.findAllWithDetails()).thenReturn(List.of(p1, p2));
 
-            // p1 분석 시 p2와 충돌, p2 분석 시 p1과 충돌 (대칭)
+            // Analysing p1 finds a conflict with p2, and analysing p2 finds one with p1 (symmetric)
             when(conflictAnalyzer.analyzeAll(List.of(p1, p2))).thenReturn(List.of(
                     new PolicyConflictDto(1L, "p1", 2L, "p2", "conflict", Severity.HIGH),
                     new PolicyConflictDto(2L, "p2", 1L, "p1", "conflict", Severity.HIGH)));
@@ -230,7 +230,7 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("비활성 정책은 검증에서 제외됨")
+        @DisplayName("Inactive policies are left out of the validation")
         void skipInactive() {
             Policy inactive = buildPolicy(1L, "inactive");
             inactive.setIsActive(false);
@@ -243,7 +243,7 @@ class PolicyValidationServiceTest {
     }
 
     @Nested
-    @DisplayName("D26: what creating a policy needs")
+    @DisplayName("What creating a policy needs")
     class RequiredFields {
 
         @Test
@@ -282,7 +282,7 @@ class PolicyValidationServiceTest {
     }
 
     @Nested
-    @DisplayName("D65: the dashboard report")
+    @DisplayName("The dashboard report")
     class DashboardReport {
 
         @Test

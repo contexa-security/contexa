@@ -15,9 +15,10 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.promptquality.inspection.PromptInspectionPageController;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionConsoleController;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,7 +48,7 @@ class PromptQualityPageControllerTest {
     private final PromptQualityNavCounts counts = new PromptQualityNavCounts(() -> null, () -> null, () -> null,
             () -> null, () -> null, null);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new PromptQualityPageController(messages(),
-                    new ObjectMapper())).setControllerAdvice(new PromptQualityNavAdvice(counts)).build();
+                    ContexaJsonMappers.mapper())).setControllerAdvice(new PromptQualityNavAdvice(counts)).build();
 
     PromptQualityPageControllerTest() {
         admin.setAuthenticated(true);
@@ -61,6 +62,7 @@ class PromptQualityPageControllerTest {
     }
 
     @Test
+    @DisplayName("The two screens open for an administrator with the menu bar")
     void theTwoScreensOpenForAnAdministratorWithTheMenuBar() throws Exception {
         for (String[] screen : List.of(new String[]{PromptQualityScreens.CASES, "cases", "list"},
                 new String[]{PromptQualityScreens.MEASURE, "measure", "runs"})) {
@@ -86,6 +88,7 @@ class PromptQualityPageControllerTest {
 
     /** Each view of a screen has its address, its JSON and the words of its script in the reader's language. */
     @Test
+    @DisplayName("Every view has its address, its JSON and its words")
     void everyViewHasItsAddressItsJsonAndItsWords() throws Exception {
         MvcResult list = mvc.perform(get(PromptQualityScreens.CASES).principal(admin).locale(Locale.KOREAN))
                 .andExpect(model().attribute("apiBase", "/contexa/admin/api/prompt-quality/cases")).andReturn();
@@ -138,6 +141,7 @@ class PromptQualityPageControllerTest {
     }
 
     @Test
+    @DisplayName("The screens are an administrator's alone")
     void theScreensAreAnAdministratorsAlone() throws Exception {
         for (String address : List.of(PromptQualityScreens.CASES, PromptQualityScreens.CASES + "/A1",
                 PromptQualityScreens.MEASURE, PromptQualityScreens.MEASURE + "/3", PromptQualityScreens.MEASURE
@@ -152,6 +156,7 @@ class PromptQualityPageControllerTest {
 
     /** The prompt version screens and the sealed prompt screens get the bar too, without a change of theirs. */
     @Test
+    @DisplayName("The bar comes with every page of the group")
     void theBarComesWithEveryPageOfTheGroup() {
         String[] packages = PromptQualityNavAdvice.class.getAnnotation(ControllerAdvice.class).basePackages();
 

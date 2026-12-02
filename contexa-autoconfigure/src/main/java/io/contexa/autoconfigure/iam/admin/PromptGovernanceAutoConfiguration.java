@@ -7,7 +7,7 @@ import io.contexa.contexacore.std.components.prompt.version.PromptVersionCatalog
 import io.contexa.contexacore.std.components.prompt.version.VersionedPrompts;
 import io.contexa.contexaiam.admin.promptquality.governance.PromptPolicySetLookup;
 import io.contexa.contexaiam.admin.promptquality.governance.PromptBundleRollbackService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.core.CoreDataAutoConfiguration;
 import io.contexa.contexacore.repository.prompt.PromptGovernanceBudgetProfileRepository;
 import io.contexa.contexacore.repository.prompt.PromptGovernanceChangeRecordRepository;
@@ -47,12 +47,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Prompt version management: the registry, its lifecycle ledger, release gate, evaluation and model compatibility
  * services, the startup registration, the ledger writer, the descriptor resolver, the runtime cache invalidation, the
  * release query and the bundle rollback. The prompt version screens and their API, which took the place of the release
- * screens, are PromptVersionConsoleAutoConfiguration's (plan 6-6).
+ * screens, are PromptVersionConsoleAutoConfiguration's.
  *
- * <p>One property, {@code contexa.prompt.governance.enabled} (default on, version management decision 11), turns all
+ * <p>One property, {@code contexa.prompt.governance.enabled} (default on), turns all
  * of them on or off together, in an OSS-only installation as well as with the enterprise modules. The beans that
  * depend on other beans of this class are declared after them, because {@code @ConditionalOnBean} only sees the beans
- * registered before it (PV-24).
+ * registered before it.
  */
 @AutoConfiguration(after = CoreDataAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "contexa.prompt.governance", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -77,7 +77,7 @@ public class PromptGovernanceAutoConfiguration {
     }
 
     /**
-     * The registry implementation of the bundle selector (W3-16): the security decision runs the release of the
+     * The registry implementation of the bundle selector: the security decision runs the release of the
      * request's scope by its state and canary share when {@code contexa.security.tiered.prompt-bundle.selector} is
      * {@code registry}; otherwise it runs the configured bundle. It shares the resolver's cached releases when the
      * resolver is the JDBC resolver.
@@ -126,7 +126,7 @@ public class PromptGovernanceAutoConfiguration {
     }
 
     /**
-     * W6-10: the rollback, on the versions of the database (plan 3.9) and on this build's bundles; a host with policy
+     * The rollback, on the versions of the database and on this build's bundles; a host with policy
      * sets gives a {@link PromptPolicySetLookup}.
      */
     @Bean(name = "contexaPromptBundleRollbackService")
@@ -200,8 +200,8 @@ public class PromptGovernanceAutoConfiguration {
             ObjectProvider<VersionedPrompts> versionedPrompts,
             ObjectProvider<QualityGateSource> qualityGateSource,
             PqaOssQualityProperties qualityProperties) {
-        // Plan 3.9: a release named as a version (v2.0) is read from the version table and its product policy, which
-        // the product of each prompt declares: the security decision and the other prompts (plan 3.11). Plan 3.4: the
+        // A release named as a version (v2.0) is read from the version table and its product policy, which
+        // the product of each prompt declares: the security decision and the other prompts. The
         // quality gate of the security decision reads the store of measurements; without one no version can be
         // measured, which is a warning only.
         return new PromptGovernanceReleaseGateService(
@@ -233,7 +233,7 @@ public class PromptGovernanceAutoConfiguration {
     }
 
     /**
-     * Plan 6-3: before the start of the prompt versions ({@link PromptVersionAutoConfiguration}, the last runner), which
+     * Before the start of the prompt versions ({@link PromptVersionAutoConfiguration}, the last runner), which
      * retires the bundle rows this registration writes.
      */
     @Bean(name = "contexaPromptGovernanceRegistryBootstrapRunner")
@@ -245,7 +245,7 @@ public class PromptGovernanceAutoConfiguration {
             ObjectProvider<PromptGovernanceLifecycleLedgerService> promptGovernanceLifecycleLedgerService,
             ObjectProvider<PromptGovernanceModelCompatibilityRegistryService> promptGovernanceModelCompatibilityRegistryService) {
         // Registration of the platform prompts happens here only; the read paths no longer write. Each sync creates
-        // missing rows and refreshes code-owned content, never the operational fields (version management PV-4).
+        // missing rows and refreshes code-owned content, never the operational fields.
         return args -> {
             contexaPromptGovernanceRegistryService.syncPlatformRegistry();
             promptGovernanceLifecycleLedgerService.ifAvailable(PromptGovernanceLifecycleLedgerService::syncPlatformLifecycleLedgers);

@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.zerotrust;
 
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
@@ -32,7 +33,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K81, K84: the values of the decision list's outcome filter are every outcome kind, "no outcome yet" and "no
+ * The values of the decision list's outcome filter are every outcome kind, "no outcome yet" and "no
  * administrator's review"; the screen offers the same values, and each has its words in both languages, as each
  * outcome kind has its sentence.
  */
@@ -41,6 +42,7 @@ class ZeroTrustOutcomeFilterTest {
     private static final Pattern QUOTED = Pattern.compile("'([A-Z_]+)'");
 
     @Test
+    @DisplayName("Every outcome kind is a value of the filter and the screen")
     void everyOutcomeKindIsAValueOfTheFilterAndTheScreen() throws IOException {
         Set<String> kinds = new LinkedHashSet<>();
         for (ZeroTrustDecisionOutcomes.Kind kind : ZeroTrustDecisionOutcomes.Kind.values()) {
@@ -54,6 +56,7 @@ class ZeroTrustOutcomeFilterTest {
     }
 
     @Test
+    @DisplayName("Every value has its words in both languages")
     void everyValueHasItsWordsInBothLanguages() throws IOException {
         Properties english = bundle("contexa/i18n/messages.properties");
         Properties korean = bundle("contexa/i18n/messages_ko.properties");

@@ -19,6 +19,7 @@ import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 import io.contexa.contexacore.autonomous.agent.AgentDelegationRequest;
 import io.contexa.contexacore.autonomous.agent.InMemoryDelegationRegistry;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -41,7 +42,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent OC-1: a token an agent gets by token exchange for a person names the person's delegation that holds now,
+ * A token an agent gets by token exchange for a person names the person's delegation that holds now,
  * so the decision reads it; without one the token is issued the same.
  */
 class DelegationClaimTest {
@@ -51,6 +52,7 @@ class DelegationClaimTest {
             ? Optional.of("report-agent") : Optional.empty();
 
     @Test
+    @DisplayName("An exchanged token names the person's delegation to the agent that holds now")
     void anExchangedTokenNamesThePersonsHoldingDelegationToTheAgent() {
         registry.record(request("alice", "report-agent", Instant.now().minus(Duration.ofDays(3)),
                 Instant.now().minus(Duration.ofDays(2))));
@@ -65,6 +67,7 @@ class DelegationClaimTest {
     }
 
     @Test
+    @DisplayName("Without a holding delegation or an approved agent the token is left as it is")
     void noHoldingDelegationOrNoApprovedAgentLeavesTheTokenAsItIs() {
         AgentDelegation ended = registry.record(request("alice", "report-agent", Instant.now().minusSeconds(3600),
                 Instant.now().plusSeconds(3600)));

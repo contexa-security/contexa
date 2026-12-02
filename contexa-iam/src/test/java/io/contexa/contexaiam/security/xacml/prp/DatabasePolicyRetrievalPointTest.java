@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.prp;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import io.contexa.contexacommon.cache.ContexaCacheService;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.repository.PolicyRepository;
@@ -29,6 +28,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.List;
 import java.util.function.Supplier;

@@ -15,6 +15,7 @@
  */
 package io.contexa.springbootstartercontexa;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,7 +24,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -43,7 +44,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-5, measured on a real application: with Spring Security and only the starter added, Boot's generated password was gone
+ * Measured on a real application: with Spring Security and only the starter added, Boot's generated password was gone
  * and nobody could sign in. This starts a real application on a real port and signs in with the password Boot wrote.
  */
 @ExtendWith(OutputCaptureExtension.class)
@@ -53,6 +54,7 @@ class BootDefaultUserIntegrationTest {
     private static final Pattern GENERATED_PASSWORD = Pattern.compile("Using generated security password: (\\S+)");
 
     @Test
+    @DisplayName("An application on Boot's user signs in with only the starter added")
     void anApplicationOnBootsUserSignsInWithOnlyTheStarterAdded(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(ApplicationOnBootsUser.class)
                 .web(WebApplicationType.SERVLET)

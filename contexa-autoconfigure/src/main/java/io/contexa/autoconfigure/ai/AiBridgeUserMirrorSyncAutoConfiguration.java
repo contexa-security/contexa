@@ -15,7 +15,8 @@
  */
 package io.contexa.autoconfigure.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.core.CoreDataAutoConfiguration;
 import io.contexa.contexacommon.operating.OperatingBehaviour;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
@@ -70,7 +71,7 @@ public class AiBridgeUserMirrorSyncAutoConfiguration {
                 userRepository,
                 bridgeUserProfileRepository,
                 properties,
-                objectMapperProvider.getIfAvailable(ObjectMapper::new),
+                objectMapperProvider.getIfAvailable(ContexaJsonMappers::mapper),
                 beanFactory.containsBean("contexaCacheManager") ? beanFactory.getBean("contexaCacheManager", CacheManager.class) : null
         );
         service.setEmailProvider(emailProvider.getIfUnique());
@@ -82,7 +83,7 @@ public class AiBridgeUserMirrorSyncAutoConfiguration {
     }
 
     /**
-     * Whether the application's users sign in as Contexa's own accounts (R-12, R-17): Contexa's main chain signs them in
+     * Whether the application's users sign in as Contexa's own accounts: Contexa's main chain signs them in
      * (FULL), with CONTEXA_OWNED from Contexa's own store, and with HOST_OWNED from the application's store, which is
      * Contexa's own only while the application declares none. Asked when a copy is made, once the stores exist.
      */

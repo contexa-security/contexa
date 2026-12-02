@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.repository.UserRolePermissionRepository;
@@ -88,14 +88,14 @@ class BridgeUserCopyKeyPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         transactions = new TransactionTemplate(new JpaTransactionManager(entityManagers.getObject()));
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
         JpaRepositoryFactory repositories = new JpaRepositoryFactory(entityManager);
         users = repositories.getRepository(UserRepository.class);
         sync = new DefaultBridgeUserMirrorSyncService(users,
-                repositories.getRepository(BridgeUserProfileRepository.class), new BridgeProperties(), new ObjectMapper(),
+                repositories.getRepository(BridgeUserProfileRepository.class), new BridgeProperties(), ContexaJsonMappers.mapper(),
                 null);
         sync.setRolePermissions(repositories.getRepository(UserRolePermissionRepository.class));
         sync.setMergeContributors(List.of(contributor));
@@ -113,7 +113,7 @@ class BridgeUserCopyKeyPostgresTest {
     }
 
     @Test
-    @DisplayName("새 사람은 보안 문맥, 직접 전달, 세션 어느 길로 읽혀도 행이 하나다")
+    @DisplayName("A new person is one row whichever way it is read: security context, direct handoff or session")
     void aNewPersonIsOneRowWhicheverWayReadThem() {
         read("alice", "SECURITY_CONTEXT");
         read("alice", "EXPLICIT_HANDOFF");
@@ -125,7 +125,7 @@ class BridgeUserCopyKeyPostgresTest {
     }
 
     @Test
-    @DisplayName("옛 키로 저장된 행은 다른 길로 읽혀도 그 행이 되고 id와 사용자 이름을 그대로 둔다")
+    @DisplayName("A row stored under the old key stays the person's row when read another way, keeping its id and user name")
     void aRowUnderTheOldKeyStaysThePersonsRow() {
         long kept = oldRow("alice", "SECURITY_CONTEXT");
 
@@ -142,11 +142,11 @@ class BridgeUserCopyKeyPostgresTest {
     }
 
     /**
-     * bridge v2 B5-3 (decision Q3): this test kept the other rows as they were until a merge existed; the synchronisation
+     * This test kept the other rows as they were until a merge existed; the synchronisation
      * that moves the oldest row to the new key now merges the others into it.
      */
     @Test
-    @DisplayName("이미 길마다 갈라진 행은 가장 먼저 만든 행으로 합쳐 한 행이 된다")
+    @DisplayName("Rows already split by way are merged into the oldest one")
     void rowsAlreadySplitAreMergedIntoTheOldest() {
         long first = oldRow("alice", "SECURITY_CONTEXT");
         long second = oldRow("alice", "EXPLICIT_HANDOFF");
@@ -163,7 +163,7 @@ class BridgeUserCopyKeyPostgresTest {
     }
 
     @Test
-    @DisplayName("합친 행의 그룹·역할·권한은 남는 행으로 옮겨지고 겹치는 것은 하나만 남으며, 프로필은 사라지고, 관리자가 끈 쪽을 따른다")
+    @DisplayName("A merged row's groups, roles and grants move to the kept row with duplicates kept once, its profile goes, and an administrator's switch-off is followed")
     void aMergedRowsGroupsRolesAndGrantsBecomeTheKeptRowsAndItsOffStateStays() {
         long first = oldRow("alice", "SECURITY_CONTEXT");
         long second = oldRow("alice", "EXPLICIT_HANDOFF");
@@ -199,7 +199,7 @@ class BridgeUserCopyKeyPostgresTest {
     }
 
     @Test
-    @DisplayName("합치기를 거부한 행은 남고 남는 행도 옛 키를 지켜, 거부 사유가 풀린 다음 동기화가 합친다")
+    @DisplayName("A row whose merge is refused stays, the kept row keeps the old key, and a later synchronisation merges them once the reason is gone")
     void aRefusedMergeKeepsBothRowsAndTheOldKeyUntilALaterSynchronisationMerges() {
         long first = oldRow("alice", "SECURITY_CONTEXT");
         oldRow("alice", "EXPLICIT_HANDOFF");
@@ -226,7 +226,7 @@ class BridgeUserCopyKeyPostgresTest {
     }
 
     @Test
-    @DisplayName("미래로 읽힌 레거시 로그인 시각은 사본의 마지막 로그인 시각이 되지 않고, 레거시 속성 전체는 저장하지 않는다")
+    @DisplayName("A legacy sign-in time read ahead of the clock does not become the copy's last sign-in, and the legacy attributes are not stored whole")
     void aSignInTimeReadAheadOfTheClockIsNotTheCopysLastSignIn() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(

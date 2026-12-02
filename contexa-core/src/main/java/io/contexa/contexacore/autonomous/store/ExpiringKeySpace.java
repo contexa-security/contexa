@@ -36,7 +36,7 @@ import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
 
 /**
- * Z-16 (N-1): one kind of in-memory state whose keys expire as the keys of a Redis store do, so that an in-memory store
+ * One kind of in-memory state whose keys expire as the keys of a Redis store do, so that an in-memory store
  * and its Redis twin keep, read and forget the same things.
  * <ul>
  * <li>Every key has its own expiry. A read checks it: an expired value reads as absent and is removed there and then,

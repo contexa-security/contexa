@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.context;
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
 import io.contexa.contexacore.autonomous.context.inference.ContextCoverageEvaluator;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ import io.contexa.contexacore.autonomous.context.model.ContextTrustProfile;
 class PromptContextComposerTest {
 
     @Test
+    @DisplayName("Bridge remediation is not misclassified as an available fact")
     void bridgeRemediationIsNotMisclassifiedAsAnAvailableFact() {
         String remediation = "Propagate a verified authorization effect.";
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
@@ -52,6 +54,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should keep resolved authorization effect separate from missing broader scope")
     void composeShouldKeepResolvedAuthorizationEffectSeparateFromMissingBroaderScope() {
         CanonicalSecurityContext seed = CanonicalSecurityContext.builder()
                 .authorization(CanonicalSecurityContext.Authorization.builder()
@@ -80,6 +83,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose identity marks request and actor tenant conflict without mutating context")
     void composeIdentityMarksRequestAndActorTenantConflictWithoutMutatingContext() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .actor(CanonicalSecurityContext.Actor.builder()
@@ -96,6 +100,7 @@ class PromptContextComposerTest {
         assertThat(context.getAttributes()).containsEntry("tenantId", "default");
     }
     @Test
+    @DisplayName("Compose should render coverage identity resource and delegation sections")
     void composeShouldRenderCoverageIdentityResourceAndDelegationSections() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .actor(CanonicalSecurityContext.Actor.builder()
@@ -421,6 +426,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose observed scope should render history presence as inverse of rare flags")
     void composeObservedScopeShouldRenderHistoryPresenceAsInverseOfRareFlags() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -454,6 +460,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should render direct user delegation as not applicable")
     void composeShouldRenderDirectUserDelegationAsNotApplicable() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .delegation(CanonicalSecurityContext.Delegation.builder()
@@ -475,6 +482,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should mark thin work profile as provisional")
     void composeShouldMarkThinWorkProfileAsProvisional() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .workProfile(CanonicalSecurityContext.WorkProfile.builder()
@@ -497,6 +505,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose bridge section should render explicit unavailable state")
     void composeBridgeSectionShouldRenderExplicitUnavailableState() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder().build();
 
@@ -508,6 +517,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose coverage section should not repeat bridge owned facts and hints")
     void composeCoverageSectionShouldNotRepeatBridgeOwnedFactsAndHints() {
         String bridgeHint = "Populate an explicit authorization effect.";
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
@@ -532,6 +542,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose missing knowledge section should keep critical gaps without compaction markers")
     void composeMissingKnowledgeSectionShouldKeepCriticalGapsWithoutCompactionMarkers() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .coverage(new ContextCoverageReport(
@@ -605,6 +616,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose missing knowledge section should state each trust profile fact once")
     void composeMissingKnowledgeSectionShouldStateEachTrustProfileFactOnce() {
         ContextTrustProfile workProfile = ContextTrustProfile.builder()
                 .profileKey("PERSONAL_WORK_PROFILE")
@@ -649,6 +661,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should preserve critical unknowns with decision limitations")
     void composeShouldPreserveCriticalUnknownsWithDecisionLimitations() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .session(CanonicalSecurityContext.Session.builder()
@@ -674,6 +687,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should classify the resource from its sensitivity not from the business label")
     void composeShouldClassifyTheResourceFromItsSensitivityNotFromTheBusinessLabel() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -692,6 +706,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should keep unmeasured intent signals unknown and show an untrusted claim as untrusted")
     void composeShouldKeepUnmeasuredIntentSignalsUnknownAndShowAnUntrustedClaimAsUntrusted() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .intent(CanonicalSecurityContext.Intent.builder()
@@ -715,6 +730,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should explain role approval and delegation unknowns")
     void composeShouldExplainRoleApprovalAndDelegationUnknowns() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .roleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -744,8 +760,9 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("A missing approval status is not called a missing lineage when the lineage is there")
     void aMissingApprovalStatusIsNotCalledAMissingLineageWhenTheLineageIsThere() {
-        // B-1 (W2-5): an assigned engineer's document read needs no approval; the provider states what it checked.
+        // An assigned engineer's document read needs no approval; the provider states what it checked.
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .frictionProfile(CanonicalSecurityContext.FrictionProfile.builder()
                         .approvalRequired(false)
@@ -764,6 +781,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should take denied scope from the pair comparison when the collector made it")
     void composeShouldTakeDeniedScopeFromThePairComparisonWhenTheCollectorMadeIt() {
         CanonicalSecurityContext unknownPair = CanonicalSecurityContext.builder()
                 .roleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -796,6 +814,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should compare declared forbidden families when no pair comparison was made")
     void composeShouldCompareDeclaredForbiddenFamiliesWhenNoPairComparisonWasMade() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .roleScopeProfile(CanonicalSecurityContext.RoleScopeProfile.builder()
@@ -811,6 +830,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Compose should say what the session age counts from")
     void composeShouldSayWhatTheSessionAgeCountsFrom() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .sessionNarrativeProfile(CanonicalSecurityContext.SessionNarrativeProfile.builder()
@@ -835,6 +855,7 @@ class PromptContextComposerTest {
     }
 
     @Test
+    @DisplayName("Without host access history the observed work pattern section says so")
     void withoutHostAccessHistoryTheObservedWorkPatternSectionSaysSo() {
         CanonicalSecurityContext context = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder()
@@ -846,8 +867,8 @@ class PromptContextComposerTest {
 
         String promptSection = new PromptContextComposer().compose(context);
 
-        // Q-70 (keep the lines): without the host's access history the section stays and states that the history is
-        // missing; no list repeats the work profile (W2-12).
+        // Without the host's access history the section stays and states that the history is missing; no list repeats
+        // the work profile.
         assertThat(promptSection).contains("=== OBSERVED WORK PATTERN CONTEXT ===\n"
                 + "ProfileSource: NONE - the host gave no access history\n"
                 + "ObservedScopeSummary: No host access history; the resources and action families used before are unknown.\n"

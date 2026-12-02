@@ -15,15 +15,15 @@
  */
 package io.contexa.contexacore.utils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.util.Collections;
 import java.util.Map;
 
@@ -31,7 +31,7 @@ import java.util.Map;
 public class JpaMapConverter implements AttributeConverter<Map<String, Object>, String> {
 
     private static final Logger logger = LoggerFactory.getLogger(JpaMapConverter.class);
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
 
     @Override
     public String convertToDatabaseColumn(Map<String, Object> attribute) {
@@ -40,7 +40,7 @@ public class JpaMapConverter implements AttributeConverter<Map<String, Object>, 
         }
         try {
             return objectMapper.writeValueAsString(attribute);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.error("Error converting map to JSON string", e);
             throw new IllegalArgumentException("Could not convert map to JSON", e);
         }
@@ -53,7 +53,7 @@ public class JpaMapConverter implements AttributeConverter<Map<String, Object>, 
         }
         try {
             return objectMapper.readValue(dbData, Map.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             logger.error("Error converting JSON string to map", e);
             throw new IllegalArgumentException("Could not convert JSON to map", e);
         }

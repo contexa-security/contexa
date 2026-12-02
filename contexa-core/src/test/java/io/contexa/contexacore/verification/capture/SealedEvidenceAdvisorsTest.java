@@ -19,6 +19,7 @@ import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.tiered.strategy.Layer1ContextualStrategy;
 import io.contexa.contexacore.autonomous.tiered.strategy.Layer2ExpertStrategy;
 import io.contexa.contexacore.std.components.prompt.PromptGenerator;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.Advisor;
 import org.springframework.aop.AfterReturningAdvice;
@@ -35,6 +36,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class SealedEvidenceAdvisorsTest {
 
@@ -51,6 +55,7 @@ class SealedEvidenceAdvisorsTest {
     }
 
     @Test
+    @DisplayName("each advisor observes its own class only")
     @SuppressWarnings("unchecked")
     void eachAdvisorObservesItsOwnClassOnly() {
         PointcutAdvisor prompt = (PointcutAdvisor) SealedEvidenceAdvisors.promptCapture(
@@ -68,6 +73,7 @@ class SealedEvidenceAdvisorsTest {
 
     /** Without the capture nothing was proxied before, and nothing is now. */
     @Test
+    @DisplayName("without the capture nothing is proxied")
     @SuppressWarnings("unchecked")
     void withoutTheCaptureNothingIsProxied() {
         PointcutAdvisor advisor = (PointcutAdvisor) SealedEvidenceAdvisors.layer2Completion(
@@ -77,6 +83,7 @@ class SealedEvidenceAdvisorsTest {
     }
 
     @Test
+    @DisplayName("the completion reaches the aspect with the event")
     void theCompletionReachesTheAspectWithTheEvent() throws Throwable {
         List<SecurityEvent> completed = new ArrayList<>();
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
@@ -88,5 +95,35 @@ class SealedEvidenceAdvisorsTest {
                 new Object[] {event}, null);
 
         assertThat(completed).containsExactly(event);
+    }
+
+    /**
+     * An advice runs on Contexa's analysis threads, also while the application closes; with Spring Framework 7.1.0 a bean
+     * lookup there can deadlock with the creation or destruction of a singleton on another thread (spring-framework issue
+     * 37516). So the capture bean is looked up the first time and kept; an absent one is looked up again.
+     */
+    @Test
+    @DisplayName("an advice looks its capture bean up once and keeps it; an absent one is looked up again")
+    @SuppressWarnings("unchecked")
+    void anAdviceLooksItsCaptureBeanUpOnce() throws Throwable {
+        List<SecurityEvent> completed = new ArrayList<>();
+        SealedEvidenceLayer2CompletionAspect aspect = new SealedEvidenceLayer2CompletionAspect(completed::add);
+        ObjectProvider<SealedEvidenceLayer2CompletionAspect> present = mock(ObjectProvider.class);
+        when(present.getIfAvailable()).thenReturn(aspect);
+        ObjectProvider<SealedEvidenceLayer2CompletionAspect> absent = mock(ObjectProvider.class);
+        AfterReturningAdvice found = (AfterReturningAdvice) SealedEvidenceAdvisors
+                .layer2Completion(new DefaultListableBeanFactory(), present).getAdvice();
+        AfterReturningAdvice missing = (AfterReturningAdvice) SealedEvidenceAdvisors
+                .layer2Completion(new DefaultListableBeanFactory(), absent).getAdvice();
+        SecurityEvent event = SecurityEvent.builder().eventId("event-2").build();
+
+        for (int call = 0; call < 3; call++) {
+            found.afterReturning(null, evaluate(Layer2ExpertStrategy.class), new Object[] {event}, null);
+            missing.afterReturning(null, evaluate(Layer2ExpertStrategy.class), new Object[] {event}, null);
+        }
+
+        assertThat(completed).containsExactly(event, event, event);
+        verify(present, times(1)).getIfAvailable();
+        verify(absent, times(3)).getIfAvailable();
     }
 }

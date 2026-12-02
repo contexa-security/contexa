@@ -15,10 +15,9 @@
  */
 package io.contexa.autoconfigure.capability;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.autoconfigure.capability.CapabilityStatus;
 import io.contexa.contexacommon.autoconfigure.capability.ContexaCapability;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.handler.strategy.ProcessingStrategy;
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService;
@@ -32,6 +31,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.junit.jupiter.api.extension.ExtendWith;
+import tools.jackson.databind.JsonNode;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -245,7 +245,7 @@ class ContexaCapabilityAutoConfigurationTest {
                                 assertThat(String.join("\n", result.recommendations()))
                                         .contains("ChatModel and a VectorStore")
                                         .contains("contexaJdbcTemplate")
-                                        // PR-20: an application told to set contexa.autonomous.enabled=false no longer started
+                                        // An application told to set contexa.autonomous.enabled=false would not start
                                         .contains("contexa.security.zerotrust.mode=DISABLED")
                                         .doesNotContain("contexa.autonomous.enabled=false");
                             });
@@ -315,7 +315,7 @@ class ContexaCapabilityAutoConfigurationTest {
     }
 
     /**
-     * mall D1, D2: OBSERVE and DISABLED call no model and produce no decision, yet a start without a chat model printed
+     * OBSERVE and DISABLED call no model and produce no decision; a start without a chat model used to print
      * llm-runtime and autonomous-decision as errors, the second one advising the DISABLED that was already set.
      */
     @Test
@@ -356,9 +356,8 @@ class ContexaCapabilityAutoConfigurationTest {
     }
 
     /**
-     * P23: the settings of an installation may still name a capability an upgrade removed (pqa-engine, retired with
-     * the official verification); the start goes on with a warning, and the capabilities it names, in any spelling
-     * the binding read before, still decide.
+     * The settings of an installation may still name a capability an upgrade removed (pqa-engine); the start goes
+     * on with a warning, and the capabilities it names, in any spelling the binding read before, still decide.
      */
     @Test
     @DisplayName("a requirement of a removed capability is reported and left; the others still decide")
@@ -386,14 +385,14 @@ class ContexaCapabilityAutoConfigurationTest {
                 });
     }
 
-    /** P23: the keys of contexa.capability.required are bound as names; the metadata still offers every capability. */
+    /** The keys of contexa.capability.required are bound as names; the metadata still offers every capability. */
     @Test
     @DisplayName("the metadata offers every capability as a key of the requirements")
     void theMetadataOffersEveryCapabilityAsARequirementKey() throws Exception {
         JsonNode hints;
         try (InputStream stream = getClass().getClassLoader()
                 .getResourceAsStream("META-INF/additional-spring-configuration-metadata.json")) {
-            hints = new ObjectMapper().readTree(stream).path("hints");
+            hints = ContexaJsonMappers.mapper().readTree(stream).path("hints");
         }
         List<String> offered = new ArrayList<>();
         for (JsonNode hint : hints) {

@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** PR-99: no stored action reads as a waiver of the second step of a new sign-in. */
+/** No stored action reads as a waiver of the second step of a new sign-in. */
 class ZeroTrustActionMfaMapperTest {
 
     @Test

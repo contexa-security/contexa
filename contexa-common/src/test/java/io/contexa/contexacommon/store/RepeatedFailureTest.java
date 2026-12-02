@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** PR-200: a failure that repeats is told once and then counted, a line a minute. */
+/** A failure that repeats is told once and then counted, a line a minute. */
 class RepeatedFailureTest {
 
     private final AtomicLong clock = new AtomicLong(Duration.ofHours(3).toNanos());

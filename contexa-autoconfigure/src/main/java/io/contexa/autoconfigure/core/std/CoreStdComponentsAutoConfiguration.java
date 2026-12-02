@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.core.std;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.core.llm.runtime.SpringLlmRuntimeCatalog;
 import io.contexa.autoconfigure.properties.ContexaLlmBindingProperties;
 import io.contexa.autoconfigure.properties.ContexaProperties;
@@ -77,7 +77,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
-
+
 @AutoConfiguration
 @AutoConfigureAfter(name = {
         "io.contexa.autoconfigure.core.llm.CoreLLMTieredAutoConfiguration",

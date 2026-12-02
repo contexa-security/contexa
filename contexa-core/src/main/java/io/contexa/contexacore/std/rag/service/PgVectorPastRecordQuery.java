@@ -15,9 +15,10 @@
  */
 package io.contexa.contexacore.std.rag.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.audit.AgentDecisionRecord;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.context.support.PastDeniedDecisions;
@@ -42,8 +43,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * The exact past record lookup on the pgvector table (W3-18): a containment test on the metadata (the GIN index of the
- * metadata, W2-15, answers it) and plain conditions on the session and the learning state, with no embedding call.
+ * The exact past record lookup on the pgvector table: a containment test on the metadata (the GIN index of the
+ * metadata answers it) and plain conditions on the session and the learning state, with no embedding call.
  * Records are shown in a fixed order: those of the first paths, then the latest time, then the stored ID.
  */
 public class PgVectorPastRecordQuery implements PastRecordQuery {
@@ -54,7 +55,7 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
 
     private final JdbcTemplate jdbcTemplate;
     private final String table;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
 
     public PgVectorPastRecordQuery(VectorStore vectorStore, String schema, String table) {
         this.jdbcTemplate = PgVectorSearchSettings.pgVectorJdbcTemplate(vectorStore);
@@ -202,10 +203,10 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
         return json(containment);
     }
 
-    /** docs/agent A3-8: the learning state a quarantined record had, for its release. */
+    /** The learning state a quarantined record had, for its release. */
     private static final String STATE_BEFORE_QUARANTINE = "learningStateBeforeQuarantine";
 
-    /** W6-12: the conditions of SCOPE_CONDITION and containment(), in words for the seal; they change with that SQL. */
+    /** The conditions of SCOPE_CONDITION and containment(), in words for the seal; they change with that SQL. */
     private static final List<String> FILTERS = List.of(
             "documentType == behavior",
             "userId == scope.userId",
@@ -217,7 +218,7 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
             "agentId == scope.agentId, or no agentId for a person's request",
             "tenantId == scope.tenantId when the record has one, else organizationId == scope.organizationId when the"
                     + " record has one");
-    /** W6-12: the order keys of records(), in words for the seal; they change with that SQL. */
+    /** The order keys of records(), in words for the seal; they change with that SQL. */
     private static final List<String> ORDER = List.of(
             "requestPath in firstPaths first",
             "timestamp desc nulls last",
@@ -230,7 +231,7 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
 
     /**
      * The scope: the user's records of the purpose and action family (and agent), outside the session, neither held
-     * back nor quarantined, of the request's subject and tenant (A3-1, A3-2). The tenant condition is the document
+     * back nor quarantined, of the request's subject and tenant. The tenant condition is the document
      * authorization's: a record bound to no tenant or organization is read; a record of a tenant is read by a request
      * of that tenant; a record of an organization alone by a request of that organization.
      */
@@ -287,7 +288,7 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
         try {
             return objectMapper.writeValueAsString(value);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             throw new IllegalStateException("A past record lookup value could not be written as JSON", exception);
         }
     }
@@ -299,7 +300,7 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
         try {
             return objectMapper.readValue(json, METADATA);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             throw new IllegalStateException("The metadata of a past record could not be read", exception);
         }
     }

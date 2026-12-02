@@ -15,10 +15,11 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,7 +28,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * One labelled case as a JSON document (plan 3.2), in the form a case of a case set document has: its key, root,
+ * One labelled case as a JSON document, in the form a case of a case set document has: its key, root,
  * grade, input, right answer and environment. Where it comes from and when it came in are kept beside the document,
  * not in it, as they are no content of the case. A case written and read again has the same content hash.
  */
@@ -101,7 +102,7 @@ public final class QualityCaseDocuments {
         try {
             String written = text(document, "addedAt");
             return new QualityCase(key, readInput(document.path("input")), readExpectation(document.path("expectation")),
-                    QualityCaseGrade.valueOf(document.path("grade").asText()), text(document, "rootCaseKey"),
+                    QualityCaseGrade.valueOf(JsonNodeValues.asText(document.path("grade"))), text(document, "rootCaseKey"),
                     readEnvironment(document.path("environment")), origin,
                     addedAt != null ? addedAt : written != null ? Instant.parse(written) : null);
         }
@@ -122,14 +123,14 @@ public final class QualityCaseDocuments {
     public static QualityCaseExpectation readExpectation(JsonNode expectation) {
         Set<QualityAction> allowed = EnumSet.noneOf(QualityAction.class);
         for (JsonNode action : expectation.path("allowedActions")) {
-            allowed.add(QualityAction.valueOf(action.asText()));
+            allowed.add(QualityAction.valueOf(JsonNodeValues.asText(action)));
         }
         List<String> decidingFacts = new ArrayList<>();
-        expectation.path("decidingFacts").forEach(fact -> decidingFacts.add(fact.asText()));
+        expectation.path("decidingFacts").forEach(fact -> decidingFacts.add(JsonNodeValues.asText(fact)));
         String preferred = text(expectation, "preferredAction");
         return new QualityCaseExpectation(allowed, preferred != null ? QualityAction.valueOf(preferred) : null,
-                QualityCaseClass.valueOf(expectation.path("classification").asText()),
-                QualityCaseKind.valueOf(expectation.path("kind").asText()),
+                QualityCaseClass.valueOf(JsonNodeValues.asText(expectation.path("classification"))),
+                QualityCaseKind.valueOf(JsonNodeValues.asText(expectation.path("kind"))),
                 new QualityCaseRationale(text(expectation.path("rationale"), "ko"),
                         text(expectation.path("rationale"), "en")),
                 decidingFacts);
@@ -146,6 +147,6 @@ public final class QualityCaseDocuments {
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isMissingNode() || value.isNull() ? null : value.asText();
+        return value.isMissingNode() || value.isNull() ? null : JsonNodeValues.asText(value);
     }
 }

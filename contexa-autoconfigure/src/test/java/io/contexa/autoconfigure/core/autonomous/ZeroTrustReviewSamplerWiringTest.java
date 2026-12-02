@@ -19,6 +19,7 @@ import io.contexa.contexacore.autonomous.handler.handler.SealedEvidenceCaptureHa
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustReviewSampler;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.verification.evidence.DecisionPriorityCaptureSampling;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -31,12 +32,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Quality plan 3.6: the review sample takes the threshold of unknown facts the sealing of allowed decisions takes,
+ * The review sample takes the threshold of unknown facts the sealing of allowed decisions takes,
  * and draws only sealed decisions while the sealed evidence capture is a bean of the application.
  */
 class ZeroTrustReviewSamplerWiringTest {
 
     @Test
+    @DisplayName("The review sample takes the sealing's threshold and draws sealed decisions while the capture is there")
     void theSampleTakesTheSealingsThresholdAndDrawsSealedDecisionsWhileTheCaptureIsThere() {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         MockEnvironment environment = new MockEnvironment()

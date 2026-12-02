@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * O-4: the vector store Contexa's decisions are stored in uses the Contexa database, also when the application's default JdbcTemplate is its own
+ * The vector store Contexa's decisions are stored in uses the Contexa database, also when the application's default JdbcTemplate is its own
  * database (the application owns sign-in). It is Contexa's own bean and not a default candidate: the application's VectorStore (declared, or made by
  * Spring AI's auto-configuration from its own database) is neither replaced nor shared, and Contexa's documents never go to it.
  */

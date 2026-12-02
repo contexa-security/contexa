@@ -17,11 +17,9 @@ package io.contexa.contexaidentity.security.zerotrust;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.blocking.BlockedStateProbe;
 import io.contexa.contexacore.autonomous.blocking.BlockingDecisionRegistry;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRedisRepository;
@@ -39,11 +37,12 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.test.annotation.DirtiesContext;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -55,7 +54,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 /**
- * RT-6 in distributed mode, on a Redis of its own (Testcontainers, never the developer's Redis): the Redis decision
+ * In distributed mode, on a Redis of its own (Testcontainers, never the developer's Redis): the Redis decision
  * store and the Redisson broadcaster of the server, and a second instance (a Redisson client of its own) that decides
  * the BLOCK. A BLOCK decided on the other instance cuts the server's stream, and so does one whose signal the server
  * missed, from the decision in force.
@@ -165,12 +164,12 @@ class RedisResponseCutTomcatTest extends ResponseCutTomcatTestSupport {
 
         /** The production Redis template: string keys, Contexa's typed JSON values. */
         private static RedisTemplate<String, Object> objectTemplate(LettuceConnectionFactory connections) {
-            ObjectMapper mapper = new ObjectMapper();
-            mapper.registerModule(new JavaTimeModule());
-            mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-            mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-            GenericJackson2JsonRedisSerializer json = new ContexaJsonRedisSerializer(
-                    ContexaJsonRedisSerializer.activateDefaultTyping(mapper));
+            GenericJacksonJsonRedisSerializer json = new ContexaJsonRedisSerializer(
+                    ContexaJsonRedisSerializer.activateDefaultTyping(ContexaJsonMappers.builder()
+                            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                            .changeDefaultVisibility(visibility ->
+                                    visibility.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY)))
+                            .build());
             StringRedisSerializer strings = new StringRedisSerializer();
             RedisTemplate<String, Object> template = new RedisTemplate<>();
             template.setConnectionFactory(connections);

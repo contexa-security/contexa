@@ -174,7 +174,7 @@ class CoreAutonomousAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("Should draw the prompt with the version the selector bean chooses from the version store bean (plan 3.4, 3.8)")
+        @DisplayName("Should draw the prompt with the version the selector bean chooses from the version store bean")
         void shouldDrawThePromptWithTheVersionTheSelectorBeanChoosesFromTheStoreBean() {
             AssembledPrompt organization = new PromptAssembler().apply(SecurityDecisionPromptDocument.product(),
                     new PromptVersionDocumentReader().read("prompt: cortex.security-decision\nbasedOn: v1.0\n"
@@ -355,7 +355,7 @@ class CoreAutonomousAutoConfigurationTest {
             assertThat(composer.planFor("DECISION FACTS", "Policy").dictionaryEntry())
                     .isSameAs(SecurityDecisionPromptDictionary.v1SlotPlanProvider()
                             .entryFor("DECISION FACTS", "Policy").orElseThrow());
-            // Plan 6-2: the conclusion line of the decision rules is no line of the product dictionary.
+            // The conclusion line of the decision rules is no line of the product dictionary.
             assertThat(composer.planFor("DECISION FACTS", "PolicySatisfied").dictionaryEntry()).isNull();
             assertThat(composer.planFor("SESSION NARRATIVE CONTEXT", "SessionAgeMinutes").dictionaryEntry()).isNull();
         }

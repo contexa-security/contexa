@@ -196,7 +196,7 @@ class SystemSettingsServiceTest {
         }
 
         @Test
-        @DisplayName("console plan 5-6: a console value the operator changed is stored; one out of range changes nothing")
+        @DisplayName("A console value the operator changed is stored; one out of range changes nothing")
         void theConsoleSettingsAreStoredAsChosen() {
             running(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
             SystemSettings row = SystemSettings.builder().build();
@@ -525,7 +525,7 @@ class SystemSettingsServiceTest {
             verify(repository, never()).save(any(SystemSettings.class));
         }
 
-        /** IAM-D69: every refusal names the value in the administrator's language, and nothing is kept. */
+        /** Every refusal names the value in the administrator's language, and nothing is kept. */
         @Test
         @DisplayName("refuses a default role new users could not be given, and every value it may not take")
         void refusesWhatTheSettingsMayNotTake() {
@@ -562,7 +562,7 @@ class SystemSettingsServiceTest {
     }
 
     /**
-     * K75: a save that changed a setting other than the Zero Trust mode is audited with the settings it changed, before
+     * A save that changed a setting other than the Zero Trust mode is audited with the settings it changed, before
      * and after; a save that changed only the mode (its change has a record of its own) or nothing records nothing.
      */
     @Test

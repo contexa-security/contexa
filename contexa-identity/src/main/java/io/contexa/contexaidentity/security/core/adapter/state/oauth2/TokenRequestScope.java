@@ -41,7 +41,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The requests the chain of an OAuth2 flow takes with {@link OAuth2RequestScope#TOKEN_REQUESTS} (A1-10, AG-12a).
+ * The requests the chain of an OAuth2 flow takes with {@link OAuth2RequestScope#TOKEN_REQUESTS}.
  */
 final class TokenRequestScope {
 

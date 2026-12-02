@@ -15,9 +15,9 @@
  */
 package io.contexa.contexaiam.admin.promptquality.report;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
 import io.contexa.contexaiam.admin.promptquality.status.PromptQualityStatus;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionChange;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleDtos.VersionRate;
@@ -38,7 +38,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * The bundle of a quality report (quality plan 3.7): one zip file with the report as JSON for a machine to read
+ * The bundle of a quality report: one zip file with the report as JSON for a machine to read
  * ({@value #JSON_FILE}), and the same report for a person to read in Korean ({@value #KOREAN_FILE}) and in English
  * ({@value #ENGLISH_FILE}), as Markdown with the texts of the message bundles. The readable files hold the numbers of
  * the JSON as they are: each rate with its numerator, its denominator and its 95% interval, an undecidable comparison
@@ -60,7 +60,7 @@ final class QualityReportBundle {
 
     QualityReportBundle(MessageSource messages, ObjectMapper json) {
         this.messages = Objects.requireNonNull(messages, "messages");
-        this.json = Objects.requireNonNull(json, "json").copy().enable(SerializationFeature.INDENT_OUTPUT);
+        this.json = Objects.requireNonNull(json, "json").rebuild().enable(SerializationFeature.INDENT_OUTPUT).build();
     }
 
     /** The zip file of the report. */
@@ -82,7 +82,7 @@ final class QualityReportBundle {
         try {
             return json.writeValueAsString(report);
         }
-        catch (JsonProcessingException unwritable) {
+        catch (JacksonException unwritable) {
             throw new IllegalStateException("The quality report could not be written as JSON", unwritable);
         }
     }

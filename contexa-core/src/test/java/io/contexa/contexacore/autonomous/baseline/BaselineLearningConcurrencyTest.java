@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Many requests of one user learned at the same moment (LQ-5, burst): every learning lands in the baseline and none is lost,
+ * Many requests of one user learned at the same moment (a burst): every learning lands in the baseline and none is lost,
  * whichever thread comes first.
  */
 class BaselineLearningConcurrencyTest {

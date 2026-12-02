@@ -134,7 +134,7 @@ class UnifiedVectorServiceTest {
     }
 
     @Test
-    @DisplayName("an event's document gets an id from the event and its type, so storing it again overwrites it (W2-15)")
+    @DisplayName("an event's document gets an id from the event and its type, so storing it again overwrites it")
     @SuppressWarnings("unchecked")
     void storeDocument_givesAnEventsDocumentAStableId() {
         UnifiedVectorService unifiedVectorService = new UnifiedVectorService(new PgVectorStoreProperties(), cacheLayer,
@@ -156,7 +156,7 @@ class UnifiedVectorServiceTest {
     }
 
     @Test
-    @DisplayName("documentId names the id an event's record is stored under, so it can be removed by its event (Q-15)")
+    @DisplayName("documentId names the id an event's record is stored under, so it can be removed by its event")
     @SuppressWarnings("unchecked")
     void documentId_isTheIdAnEventsRecordIsStoredUnder() {
         UnifiedVectorService unifiedVectorService = new UnifiedVectorService(new PgVectorStoreProperties(), cacheLayer,
@@ -171,7 +171,7 @@ class UnifiedVectorServiceTest {
     }
 
     @Test
-    @DisplayName("a document without an event keeps its own id, and its metadata names the same id (W2-15)")
+    @DisplayName("a document without an event keeps its own id, and its metadata names the same id")
     @SuppressWarnings("unchecked")
     void storeDocument_keepsTheIdOfADocumentWithoutAnEvent() {
         UnifiedVectorService unifiedVectorService = new UnifiedVectorService(new PgVectorStoreProperties(), cacheLayer,
@@ -187,7 +187,7 @@ class UnifiedVectorServiceTest {
     }
 
     @Test
-    @DisplayName("a store clears the cached searches of the stored documents (W2-15)")
+    @DisplayName("a store clears the cached searches of the stored documents")
     @SuppressWarnings("unchecked")
     void storeDocument_clearsTheCachedSearchesOfTheStoredDocuments() {
         UnifiedVectorService unifiedVectorService = new UnifiedVectorService(new PgVectorStoreProperties(), cacheLayer,
@@ -202,7 +202,7 @@ class UnifiedVectorServiceTest {
     }
 
     @Test
-    @DisplayName("vector writes run on the vector executor and carry no engine database transaction (W2-15)")
+    @DisplayName("vector writes run on the vector executor and carry no engine database transaction")
     void vectorWritesCarryNoEngineTransaction() throws NoSuchMethodException {
         assertThat(UnifiedVectorService.class.getMethod("storeDocument", Document.class)
                 .isAnnotationPresent(Transactional.class)).isFalse();
@@ -223,8 +223,8 @@ class UnifiedVectorServiceTest {
 
         ArgumentCaptor<SearchRequest> captor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(cacheLayer).similaritySearch(captor.capture());
-        // One equality on the whole value: Spring AI 1.1.5 and later read the escaped quotes back as the literal value
-        // (P2 correction 6); earlier versions kept the escape characters in it.
+        // One equality on the whole value: Spring AI 1.1.5 and later read the escaped quotes back as the literal value;
+        // earlier versions kept the escape characters in it.
         assertThat(captor.getValue().getFilterExpression().toString())
                 .contains("type=EQ")
                 .contains("value=alice' || true || 'x]")
@@ -244,7 +244,7 @@ class UnifiedVectorServiceTest {
     }
 
     /**
-     * D-40 (grid ctx-embed-down, new-embed-down): while the embedding service is down every decision's search fails.
+     * While the embedding service is down every decision's search fails.
      * Each search still fails to its caller, but the host's log gets the trace once per interval from each layer, not
      * once per search.
      */

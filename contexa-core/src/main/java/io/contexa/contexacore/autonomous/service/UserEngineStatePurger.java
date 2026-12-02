@@ -38,7 +38,7 @@ import java.util.Map;
  * this purge a later account with the same name would inherit a permanent BLOCK, the personal baseline, the decision
  * history used as RAG evidence and the open sessions of the deleted account.
  * <p>
- * The deletion is marked first (Q-15): while the mark lasts, a late write of a request the account made before is
+ * The deletion is marked first: while the mark lasts, a late write of a request the account made before is
  * discarded and a request of a later account of the same name is written ({@link DeletedAccountWriteFence}).
  * <p>
  * Every step runs even when an earlier one fails; failures are reported in the result and logged. Audit records,
@@ -89,14 +89,14 @@ public class UserEngineStatePurger {
         this.shadowMemory = shadowMemory;
     }
 
-    /** The vector search cache, cleared of the user's searches when the user's records go (W2-15). */
+    /** The vector search cache, cleared of the user's searches when the user's records go. */
     public void setVectorStoreCacheLayer(VectorStoreCacheLayer vectorStoreCacheLayer) {
         this.vectorStoreCacheLayer = vectorStoreCacheLayer;
     }
 
     /**
      * Marks the deletion before the purge removes anything, so that the late writes of the requests the account made
-     * before are discarded (Q-15). Without it nothing is marked.
+     * before are discarded. Without it nothing is marked.
      */
     public void setDeletedAccountWriteFence(DeletedAccountWriteFence deletedAccountWriteFence) {
         this.deletedAccountWriteFence = deletedAccountWriteFence;
@@ -110,14 +110,14 @@ public class UserEngineStatePurger {
         Map<String, String> failed = new LinkedHashMap<>();
         String decisionKey = ZeroTrustUserKey.person(userId);
 
-        // Q-15: the mark comes first, so that a late write landing while the steps run is discarded too.
+        // The mark comes first, so that a late write landing while the steps run is discarded too.
         step("deletion-fence", deletedAccountWriteFence != null,
                 () -> deletedAccountWriteFence.markDeleted(userId), purged, failed);
         step("sessions", forceLogoutService != null,
                 () -> forceLogoutService.forceLogoutByUserId(userId, "ACCOUNT_DELETED"), purged, failed);
         step("decision-state", actionRepository != null,
                 () -> actionRepository.removeAllUserData(decisionKey), purged, failed);
-        // docs/agent A5-1: the decisions of the agents that acted for the user, kept under their own keys.
+        // The decisions of the agents that acted for the user, kept under their own keys.
         step("agent-decision-state", actionRepository != null,
                 () -> actionRepository.removeAllAgentData(decisionKey), purged, failed);
         step("shadow-decision-state", shadowMemory != null,

@@ -15,8 +15,9 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Tab;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.http.MediaType;
@@ -55,7 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.5, 3.8: the view of the wrong cases and their causes is the fourth view of measure and compare, opened
+ * The view of the wrong cases and their causes is the fourth view of measure and compare, opened
  * by its name on the latest measurement and on one, its script loaded with the screen's, its tab counting the wrong
  * answers of the page's measurement; its JSON is an administrator's, with the decisions rated inadequate unless asked
  * not to, and a change of a cause is refused with its code. Every word of the view is in both languages.
@@ -75,6 +76,7 @@ class PromptQualityCauseApiControllerTest {
     }
 
     @Test
+    @DisplayName("The causes of the latest measurement or of a given one come with the decisions unless asked not to")
     void theCausesOfTheLatestMeasurementOrOfOneComeWithTheDecisionsUnlessAskedNot() throws Exception {
         PromptQualityCauseScreen.CausesView view = new PromptQualityCauseScreen.CausesView(41L, "v1.0", 1, "set-1", 1,
                 Instant.parse("2026-11-22T10:00:00Z"), List.of(), 1, true, Instant.parse("2026-08-24T10:00:00Z"),
@@ -100,6 +102,7 @@ class PromptQualityCauseApiControllerTest {
     }
 
     @Test
+    @DisplayName("A change of a cause is kept or refused with its code")
     void aChangeOfACauseIsKeptOrRefusedWithItsCode() throws Exception {
         when(screen.correct(any(), eq(7L), eq("UNSTABLE"), eq("admin-a"))).thenReturn(new PromptQualityCauseScreen.Row(
                 7L, "MEASUREMENT", "UNSTABLE", "JUDGEMENT_ERROR", true, "S04", "S04", 1, List.of(), List.of(), null, null,
@@ -119,6 +122,7 @@ class PromptQualityCauseApiControllerTest {
     }
 
     @Test
+    @DisplayName("The causes are an administrator's alone")
     void theCausesAreAnAdministratorsAlone() throws Exception {
         mvc.perform(get(PromptQualityCauseApiController.API + "/run/causes").principal(user))
                 .andExpect(status().isForbidden());
@@ -129,6 +133,7 @@ class PromptQualityCauseApiControllerTest {
 
     /** The fourth view: its name opens it, its script comes with the screen's, its tab counts the wrong answers. */
     @Test
+    @DisplayName("The view is the fourth tab of measure and compare with its count")
     void theViewIsTheFourthTabOfMeasureAndCompareWithItsCount() throws Exception {
         assertThat(PromptQualityMeasureScreen.VIEWS).extracting(PromptQualityMeasureViews.View::key)
                 .containsExactly("runs", "run", "compare", "causes");
@@ -137,7 +142,7 @@ class PromptQualityCauseApiControllerTest {
         messages.setBasename("contexa/i18n/messages");
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);
-        PromptQualityPageController counted = new PromptQualityPageController(messages, new ObjectMapper(),
+        PromptQualityPageController counted = new PromptQualityPageController(messages, ContexaJsonMappers.mapper(),
                 (view, scope, measureId) -> "causes".equals(view) ? (measureId != null ? 12L : 3L) : null);
 
         List<Tab> onRun = counted.tabs("causes", null, Locale.KOREAN, 41L);
@@ -146,7 +151,7 @@ class PromptQualityCauseApiControllerTest {
         assertThat(onRun).extracting(Tab::selected).containsExactly(false, false, false, true);
         assertThat(onRun.get(3).href()).isEqualTo("/contexa/admin/prompt-quality/measure/41?view=causes");
         assertThat(counted.tabs("runs", null, Locale.ENGLISH, null).get(3).text()).isEqualTo("Wrong cases and causes 3");
-        PromptQualityPageController failing = new PromptQualityPageController(messages, new ObjectMapper(),
+        PromptQualityPageController failing = new PromptQualityPageController(messages, ContexaJsonMappers.mapper(),
                 (view, scope, measureId) -> {
                     throw new IllegalStateException("the database is away");
                 });
@@ -162,6 +167,7 @@ class PromptQualityCauseApiControllerTest {
     }
 
     @Test
+    @DisplayName("Every word of the view is in both languages")
     void everyWordOfTheViewIsInBothLanguages() throws IOException {
         Properties english = properties("contexa/i18n/messages.properties");
         Properties korean = properties("contexa/i18n/messages_ko.properties");

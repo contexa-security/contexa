@@ -24,7 +24,7 @@ import java.util.TreeMap;
  * A baseline as the decision evidence reads it.
  *
  * @param elementFrequencies how many learned requests held each value, by the baseline's own keys ({@code ip:},
- *                           {@code device:}, {@code auth:} and so on); empty when the baseline keeps none (W2-5)
+ *                           {@code device:}, {@code auth:} and so on); empty when the baseline keeps none
  */
 public record BaselineEvidenceSnapshot(
         LearningEvidenceScope scope,
@@ -47,7 +47,7 @@ public record BaselineEvidenceSnapshot(
         List<String> devices,
         Map<String, Long> elementFrequencies) {
 
-    /** The snapshot without element frequencies, as before W2-5. */
+    /** The snapshot without element frequencies, as it was before they were recorded. */
     public BaselineEvidenceSnapshot(
             LearningEvidenceScope scope,
             boolean available,
@@ -72,7 +72,7 @@ public record BaselineEvidenceSnapshot(
                 diagnostic, devices, Map.of());
     }
 
-    /** The snapshot without device pairs, as before W2-4. */
+    /** The snapshot without device pairs, as it was before they were recorded. */
     public BaselineEvidenceSnapshot(
             LearningEvidenceScope scope,
             boolean available,
@@ -184,7 +184,7 @@ public record BaselineEvidenceSnapshot(
 
     /**
      * The share, in whole percent, of the learned values of one dimension that held this value (its frequency over the
-     * frequencies of the dimension's prefix), null when the snapshot carries no counts of the dimension (W5-10 D7).
+     * frequencies of the dimension's prefix), null when the snapshot carries no counts of the dimension.
      */
     public Integer sharePercent(String prefix, String value) {
         if (prefix == null || value == null || elementFrequencies == null) {

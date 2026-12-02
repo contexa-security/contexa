@@ -5,7 +5,7 @@
  */
 package io.contexa.springbootstartercontexa;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.testsupport.TestStores;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
 import io.contexa.contexacommon.cache.ContexaCacheService;
@@ -39,7 +39,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -60,6 +60,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -104,7 +105,7 @@ class UserCopyOffTheRequestPathPostgresIntegrationTest {
     private static final String HOST_PASSWORD = "alice-pass";
     private static final String SERVICE_CLIENT = "fx-service";
     private static final String SERVICE_SECRET = "fx-service-secret";
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     /** The statement that asks whether a name is one of Contexa's own accounts (UserRepository.findOwnAccountId). */
     private static final String OWN_ACCOUNT_LOOKUP = "select % from ctxa_users % where %.username=$1 and %.bridge_managed=$2";
@@ -337,7 +338,7 @@ class UserCopyOffTheRequestPathPostgresIntegrationTest {
                 }
 
                 @Override
-                public ChatOptions getDefaultOptions() {
+                public ChatOptions getOptions() {
                     return ChatOptions.builder().build();
                 }
             };
@@ -419,7 +420,7 @@ class UserCopyOffTheRequestPathPostgresIntegrationTest {
     static class HostOwnedApplication extends FixedModels {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http
                     .csrf(AbstractHttpConfigurer::disable)
                     .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())

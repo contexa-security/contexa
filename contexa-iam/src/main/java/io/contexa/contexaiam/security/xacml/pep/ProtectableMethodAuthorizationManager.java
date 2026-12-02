@@ -84,7 +84,7 @@ public class ProtectableMethodAuthorizationManager {
     }
 
     /**
-     * D68: a condition that cannot be evaluated denies the call, whatever the effect of its policy, instead of failing
+     * A condition that cannot be evaluated denies the call, whatever the effect of its policy, instead of failing
      * it with a server error; every other failure is left to propagate.
      */
     private AuthorizationDecision evaluate(MethodPolicyPlan plan, int index, EvaluationContext context,

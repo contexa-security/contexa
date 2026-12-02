@@ -16,6 +16,7 @@
 package io.contexa.autoconfigure.jdbc;
 
 import io.contexa.contexacommon.jdbc.LibraryTableNames;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -74,6 +75,7 @@ class LibraryTableNamesTest {
     }
 
     @Test
+    @DisplayName("The table map names every table the libraries write to")
     void theTableMapNamesEveryTableTheLibrariesWriteTo() throws Exception {
         Set<String> found = new TreeSet<>();
         for (String sql : librarySql()) {
@@ -87,6 +89,7 @@ class LibraryTableNamesTest {
     }
 
     @Test
+    @DisplayName("Every library SQL text comes out with prefixed tables only")
     void everyLibrarySqlTextComesOutWithOnlyPrefixedTables() throws Exception {
         List<String> sql = librarySql();
         assertThat(sql).isNotEmpty();
@@ -101,6 +104,7 @@ class LibraryTableNamesTest {
     }
 
     @Test
+    @DisplayName("A name that only contains a library table name is left alone")
     void aNameThatOnlyContainsALibraryTableIsLeftAlone() {
         String sql = "select * from my_user_entities x join user_entities_archive y on 1 = 1 where one_time_tokens_count > 0";
 
@@ -110,6 +114,7 @@ class LibraryTableNamesTest {
     }
 
     @Test
+    @DisplayName("The one-time token service uses Contexa's table and leaves the application's own")
     void theOneTimeTokenServiceUsesContexasTableAndLeavesTheApplicationsOwn() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource("jdbc:h2:mem:library-names;DB_CLOSE_DELAY=-1", "sa", "");
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
@@ -135,8 +140,9 @@ class LibraryTableNamesTest {
         assertThat(jdbc.queryForObject("select count(*) from one_time_tokens", Integer.class)).isEqualTo(1);
     }
 
-    // PR-44: Spring's authorization service asks the database about its columns under the standard table name
+    // Spring's authorization service asks the database about its columns under the standard table name
     @Test
+    @DisplayName("A library that asks about its table is answered for Contexa's table in either case")
     void aLibraryThatAsksAboutItsTableIsAnsweredForContexasTableInEitherCase() {
         JdbcTemplate jdbc = database("library-columns");
         jdbc.execute("create table ctxa_oauth2_authorization (id varchar(100) primary key, attributes varchar(4000))");
@@ -151,8 +157,9 @@ class LibraryTableNamesTest {
         assertThat(columnType(jdbc, "OAUTH2_AUTHORIZATION", "ATTRIBUTES")).as("without the wrapper nothing changes").isEqualTo(Types.BLOB);
     }
 
-    // PR-44: Spring reads a binary column as bytes only when it is told BLOB; a driver says BINARY for PostgreSQL's bytea
+    // Spring reads a binary column as bytes only when it is told BLOB; a driver says BINARY for PostgreSQL's bytea
     @Test
+    @DisplayName("A column kept as bytes is reported as the BLOB the library reads as bytes")
     void aColumnKeptAsBytesIsReportedAsTheBlobTheLibraryReadsAsBytes() {
         JdbcTemplate jdbc = database("library-binary-columns");
         jdbc.execute("create table ctxa_oauth2_authorization (id varchar(100) primary key, access_token_value varbinary(4000))");

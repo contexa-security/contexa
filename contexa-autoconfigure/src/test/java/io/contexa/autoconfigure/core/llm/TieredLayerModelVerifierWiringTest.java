@@ -19,10 +19,10 @@ import io.contexa.autoconfigure.properties.ContexaProperties;
 import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
 import io.contexa.contexacore.std.llm.model.TieredLayerModelVerifier;
 import io.contexa.contexacore.std.pipeline.streaming.JsonStreamingProcessor;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Q-22 (PR-78): the layer model verifier is there when the application starts. Its condition on the primary chat model
+ * The layer model verifier is there when the application starts. Its condition on the primary chat model
  * was read before that bean's own declaration further down the class, so it was never registered: measured with
  * {@code /actuator/beans}, no such bean.
  */
@@ -43,11 +43,11 @@ class TieredLayerModelVerifierWiringTest {
             .withBean(AdvisorRegistry.class, () -> mock(AdvisorRegistry.class))
             .withBean(JsonStreamingProcessor.class, () -> mock(JsonStreamingProcessor.class))
             .withBean("anthropicChatModel", ChatModel.class, () -> AnthropicChatModel.builder()
-                    .anthropicApi(AnthropicApi.builder().apiKey("test").build())
-                    .defaultOptions(AnthropicChatOptions.builder().model("claude-haiku-5-5").build())
+                    .options(AnthropicChatOptions.builder().apiKey("test").model("claude-haiku-5-5").build())
                     .build());
 
     @Test
+    @DisplayName("The layer model verifier is registered and the start goes on whatever the layers are set to")
     void theVerifierIsRegisteredAndTheStartGoesOnWhateverTheLayersAreSetTo() {
         runner.withPropertyValues("contexa.security.tiered.llm.layer1.model=claude-haiku-5-5",
                         "contexa.security.tiered.llm.layer2.model=gpt-6.1-sol")

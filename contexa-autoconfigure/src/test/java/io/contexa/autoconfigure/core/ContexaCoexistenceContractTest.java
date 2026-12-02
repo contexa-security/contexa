@@ -133,6 +133,7 @@ class ContexaCoexistenceContractTest {
             "@(Component|Service|Repository|Controller|RestController|ControllerAdvice|RestControllerAdvice|Aspect|Configuration)\\b");
 
     @Test
+    @DisplayName("Every bean name of Contexa's starts with contexa or is a framework's name")
     void everyBeanNameStartsWithContexaOrIsAFrameworkName() throws IOException {
         List<String> violations = new ArrayList<>();
         for (SourceFile file : sources()) {
@@ -150,6 +151,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("A framework bean name is used only where Contexa gives way or overrides")
     void aFrameworkNameIsUsedOnlyWhereContexaGivesWayOrOverrides() throws IOException {
         List<String> violations = new ArrayList<>();
         Set<String> seen = new TreeSet<>();
@@ -181,6 +183,7 @@ class ContexaCoexistenceContractTest {
             "OneTimeTokenService", "EmailOneTimeTokenService", "JdbcOneTimeTokenService", "InMemoryOneTimeTokenService");
 
     @Test
+    @DisplayName("No bean of Contexa's is of a type the frameworks look up for the application")
     void noBeanOfContexaIsOfATypeTheFrameworksLookUpForTheApplication() throws IOException {
         List<String> violations = new ArrayList<>();
         for (SourceFile file : sources()) {
@@ -197,6 +200,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("Shared generic types are asked for by Contexa's own bean names")
     void sharedGenericTypesAreAskedForByContexasOwnName() throws IOException {
         List<String> violations = new ArrayList<>();
         for (SourceFile file : sources()) {
@@ -228,6 +232,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("@Async methods name Contexa's executor")
     void asyncMethodsNameContexasExecutor() throws IOException {
         List<String> violations = new ArrayList<>();
         Pattern bare = Pattern.compile("(?m)^\\s*@Async\\s*(?:$|(?=@|//))");
@@ -241,6 +246,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("Cached methods use Contexa's cache manager")
     void cachedMethodsUseContexasCacheManager() throws IOException {
         List<String> violations = new ArrayList<>();
         Pattern annotated = Pattern.compile("(?m)^\\s*@(Cacheable|CacheEvict|CachePut|Caching)\\b");
@@ -254,6 +260,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("No string operation depends on the application's default locale")
     void noStringOperationDependsOnTheApplicationsDefaultLocale() throws IOException {
         List<String> violations = new ArrayList<>();
         Pattern caseChange = Pattern.compile("\\.to(?:Lower|Upper)Case\\(\\s*\\)");
@@ -270,6 +277,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("The library turns nothing on for the whole application that the application may have left off")
     void noLibraryTurnsOnForTheWholeApplicationWhatTheApplicationMayHaveLeftOff() throws IOException {
         List<String> violations = new ArrayList<>();
         Pattern global = Pattern.compile("(?m)^\\s*@(EnableScheduling|EnableAsync|EnableCaching|EnableKafka|EnableRetry|EnableJpaAuditing)\\b");
@@ -284,6 +292,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("Every contexa bean name asked for by string is a bean somewhere")
     void everyContexaNameAskedForByStringIsABeanSomewhere() throws IOException {
         Set<String> defined = new TreeSet<>();
         List<SourceFile> sources = sources();
@@ -310,6 +319,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("The scanner finds the bean names asked for by string")
     void theNamesAskedForByStringAreFound() {
         String source = """
                 class Sample {
@@ -348,6 +358,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("The scanner reads bean methods the way the rules need")
     void theScannerReadsBeansTheWayTheRulesNeed() {
         String source = """
                 class Sample {
@@ -387,6 +398,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("The guard reads the return type of a bean method")
     void theGuardReadsTheReturnTypeOfABeanMethod() {
         String source = """
                 class Config {
@@ -418,6 +430,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
+    @DisplayName("The guard catches a constructor that takes the application's ObjectMapper")
     void theGuardCatchesAConstructorThatTakesTheApplicationsMapper() {
         String source = """
                 @Service
@@ -552,10 +565,10 @@ class ContexaCoexistenceContractTest {
         return result;
     }
 
-    // ------------------------------------------------------------------ M0 of the operating-mode plan: the security types
+    // ------------------------------------------------------------------ the security types
 
     /**
-     * M0 of the operating-mode plan (docs/agent/운영모드-정상화-구현계획.md, R-6 and R-9): the list of the types the frameworks
+     * The list of the types the frameworks
      * look up by type for the application ({@link #TYPES_THE_FRAMEWORKS_LOOK_UP}), widened to the security types an
      * application has of its own. Spring Security and Spring Boot take one of these for the application's own sign-in and
      * authorization when it is the only one of its type, and take none when there are several (a global authentication
@@ -577,13 +590,13 @@ class ContexaCoexistenceContractTest {
     /**
      * The watched types no framework counts or picks for the application: only the application's own code asks for them by
      * type, and such an injection passes over a bean that is no default candidate. A bean of Contexa's of one of these types
-     * that is no default candidate is out of the application's way (F-02 of docs/agent/운영모드-정상화-구현계획.md). The types
-     * Spring Security counts with the beans that are no default candidates (F-8) are not among them.
+     * that is no default candidate is out of the application's way. The types
+     * Spring Security counts with the beans that are no default candidates are not among them.
      */
     private static final Set<String> TYPES_ONLY_THE_APPLICATIONS_CODE_INJECTS = Set.of("com.querydsl.jpa.impl.JPAQueryFactory");
 
     /**
-     * The same security types at Contexa's own injection points (R-6): asked for by type, Contexa's code is given the
+     * The same security types at Contexa's own injection points: asked for by type, Contexa's code is given the
      * application's bean when the application has one, or fails when there are several. The types already listed in
      * {@link #SHARED_TYPES} (the decoder, the entity manager, the Redis template) are checked there.
      */
@@ -595,7 +608,7 @@ class ContexaCoexistenceContractTest {
     private static final String EVERY_HTTP_SECURITY = "org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer=";
 
     @Test
-    @DisplayName("보안 구성요소 타입의 Contexa 빈은 호스트가 타입으로 찾을 때 보이지 않는다(정적 검사: 컴파일된 빈 정의)")
+    @DisplayName("Contexa's beans of security component types are not seen when the host looks them up by type (static check: compiled bean definitions)")
     void noBeanOfContexaIsOfASecurityTypeTheFrameworksLookUpForTheApplication() throws IOException {
         ClassLoader loader = getClass().getClassLoader();
         List<Class<?>> watched = new ArrayList<>();
@@ -657,7 +670,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
-    @DisplayName("Contexa 코드는 보안 구성요소 타입을 Contexa 이름으로만 주입받는다(정적 검사: 소스의 주입 지점)")
+    @DisplayName("Contexa's code takes the security component types by Contexa's names only (static check: injection points in the source)")
     void contexaAsksForTheSecurityTypesByItsOwnName() throws IOException {
         List<String> violations = new ArrayList<>();
         for (SourceFile file : sources()) {
@@ -688,7 +701,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
-    @DisplayName("라이브러리는 앱 전체에 ShedLock 잠금을 켜지 않는다(정적 검사: 소스)")
+    @DisplayName("The library does not turn ShedLock locking on for the whole application (static check: source)")
     void noLibraryTurnsOnSchedulerLocksForTheWholeApplication() throws IOException {
         List<String> violations = new ArrayList<>();
         Pattern global = Pattern.compile("(?m)^\\s*@EnableSchedulerLock\\b");
@@ -702,7 +715,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
-    @DisplayName("라이브러리는 호스트 체인까지 모든 HttpSecurity에 붙는 구성기를 등록하지 않는다(정적 검사: spring.factories)")
+    @DisplayName("The library registers no configurer that attaches to every HttpSecurity, the host's chains included (static check: spring.factories)")
     void noLibraryRegistersAConfigurerForEveryHttpSecurity() throws IOException {
         Path root = repositoryRoot();
         List<String> violations = new ArrayList<>();
@@ -718,7 +731,7 @@ class ContexaCoexistenceContractTest {
     }
 
     @Test
-    @DisplayName("보안 구성요소 검사가 하위 타입과 양보 조건을 그대로 읽는다")
+    @DisplayName("The security component check reads subtypes and the conditions that give way as they are")
     void theSecurityTypeGuardReadsSubtypesAndGivingWay() throws IOException {
         ClassLoader loader = getClass().getClassLoader();
         SimpleMetadataReaderFactory readers = new SimpleMetadataReaderFactory(loader);

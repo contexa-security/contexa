@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.OptionalDouble;
 
 /**
- * How far two measurements of the same version differ, per rate (plan 3.3, 3.4): the width inside which two versions
+ * How far two measurements of the same version differ, per rate: the width inside which two versions
  * count as the same. Only a difference beyond it can be called better or worse. A rate without a width is not
  * measured yet; its comparison then says "the same" only for no difference at all and is undecidable otherwise, so a
  * version is not stopped on a difference nobody has shown to be more than noise.

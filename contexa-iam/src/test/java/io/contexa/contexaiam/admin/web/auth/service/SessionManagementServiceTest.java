@@ -272,13 +272,13 @@ class SessionManagementServiceTest {
         }
     }
 
-    /** bridge v2 B5-2, ContexaBridge.signedOut: the row goes, so no expired mark forces a kept session out later. */
+    /** ContexaBridge.signedOut: the row goes, so no expired mark forces a kept session out later. */
     @Nested
     @DisplayName("endTracking")
     class EndTracking {
 
         @Test
-        @DisplayName("로그아웃한 세션의 추적 행을 강제 종료 표시 없이 지운다")
+        @DisplayName("The tracking row of a signed-out session is removed without a forced-out mark")
         void theTrackedRowGoesWithoutAnExpiredMark() {
             service.endTracking("sess-1");
 
@@ -287,7 +287,7 @@ class SessionManagementServiceTest {
         }
 
         @Test
-        @DisplayName("세션 ID가 비어 있으면 아무것도 지우지 않는다")
+        @DisplayName("Nothing is removed when the session ID is blank")
         void aBlankSessionIdEndsNothing() {
             service.endTracking(" ");
 
@@ -312,7 +312,7 @@ class SessionManagementServiceTest {
     }
 
     @Nested
-    @DisplayName("endIdleSessions (K73)")
+    @DisplayName("endIdleSessions")
     class EndIdleSessions {
 
         @Test

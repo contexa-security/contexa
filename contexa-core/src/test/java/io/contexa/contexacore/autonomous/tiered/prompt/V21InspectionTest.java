@@ -22,6 +22,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionVerdict;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -29,8 +30,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The sealed packages of the decisions the product version draws, read by the prompt inspector (V-6 of the v21 plan, the
- * v21 lines v1.0 keeps): every golden case's L1 package is read as a dictionary prompt with the v1.0 records dictionary,
+ * The sealed packages of the decisions the product version draws, read by the prompt inspector (the v21 lines v1.0
+ * keeps): every golden case's L1 package is read as a dictionary prompt with the v1.0 records dictionary,
  * its decision facts computed again in the records notation, and its reason codes checked against the output contract
  * v4; none says other than its sources.
  */
@@ -40,13 +41,14 @@ class V21InspectionTest {
             InspectionGolden.JSON);
 
     @Test
+    @DisplayName("Every golden package is read with the v1 records dictionary and says nothing else than its sources")
     void everyGoldenPackageIsReadWithTheV1RecordsDictionaryAndSaysNothingElseThanItsSources() {
         assertThat(InspectionGolden.v21Renders()).hasSize(27);
         for (InspectionGolden.Render render : InspectionGolden.v21Renders()) {
             PromptInspectionResult result = INSPECTOR.inspect(render.sealed());
 
             assertThat(result.layoutVersion()).as(render.caseKey()).isEqualTo(PromptInspector.V1_LAYOUT);
-            // The product version states the records, not the conclusions of the decision rules (D6).
+            // The product version states the records, not the conclusions of the decision rules.
             assertThat(result.dictionaryVersion()).as(render.caseKey()).isEqualTo(PromptInspector.V1_DICTIONARY_VERSION);
             assertThat(result.verdict()).as(render.caseKey() + " " + mismatches(result))
                     .isIn(PromptInspectionVerdict.PASS, PromptInspectionVerdict.INCOMPLETE);
@@ -55,6 +57,7 @@ class V21InspectionTest {
     }
 
     @Test
+    @DisplayName("The reason codes of a decision are checked against the output contract v4")
     void theReasonCodesOfADecisionAreCheckedAgainstTheOutputContractV4() {
         InspectionGolden.Render a3 = InspectionGolden.v21Renders().stream()
                 .filter(render -> render.caseKey().equals("A3")).findFirst().orElseThrow();

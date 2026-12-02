@@ -48,6 +48,7 @@ import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 class MfaPendingAccessControlConfigurerTest {
 
@@ -76,6 +77,10 @@ class MfaPendingAccessControlConfigurerTest {
         verifyNoInteractions(http);
     }
 
+    /**
+     * Spring Security 7 builds request matchers (logout among them) from the shared PathPatternRequestMatcher.Builder
+     * that its HttpSecurity configuration puts in; the HttpSecurity built by hand here gets the same default.
+     */
     @Test
     @DisplayName("Built chain places the filter after SecurityContext loading and logout, before Zero Trust and authorization")
     void builtChainPlacesFilterBetweenContextLoadingAndAuthorization() throws Exception {
@@ -84,7 +89,8 @@ class MfaPendingAccessControlConfigurerTest {
         HttpSecurity http = new HttpSecurity(
                 ObjectPostProcessor.identity(),
                 new AuthenticationManagerBuilder(ObjectPostProcessor.identity()),
-                Map.of(ApplicationContext.class, applicationContext));
+                Map.of(ApplicationContext.class, applicationContext,
+                        PathPatternRequestMatcher.Builder.class, PathPatternRequestMatcher.withDefaults()));
         http.securityContext(Customizer.withDefaults());
         http.logout(Customizer.withDefaults());
         http.authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated());

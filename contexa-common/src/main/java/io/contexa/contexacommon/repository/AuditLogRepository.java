@@ -36,26 +36,26 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     List<AuditLog> findTop5ByPrincipalNameOrderByIdDesc(String principalName);
 
-    /** docs/agent A5-5: the records of one subject kind since a time (the console's subject chip, AM-5). */
+    /** The records of one subject kind since a time (the console's subject chip). */
     Page<AuditLog> findByTimestampAfterAndSubjectKind(LocalDateTime since, String subjectKind, Pageable pageable);
 
-    /** docs/agent A5-5: an agent's latest records of one category (the agent screens, AM-1 and AM-2). */
+    /** An agent's latest records of one category (the agent screens). */
     List<AuditLog> findTop10ByAgentIdAndEventCategoryOrderByTimestampDesc(String agentId, String eventCategory);
 
-    /** docs/agent A5-5: the latest agent records of one category, for each agent's latest decision (AM-1). */
+    /** The latest agent records of one category, for each agent's latest decision. */
     List<AuditLog> findTop500ByAgentIdIsNotNullAndEventCategoryOrderByTimestampDesc(String eventCategory);
 
-    /** docs/agent A5-6: the latest sealed record of a category, the one a new record is linked after. */
+    /** The latest sealed record of a category, the one a new record is linked after. */
     Optional<AuditLog> findTopByEventCategoryAndRecordHashIsNotNullOrderByIdDesc(String eventCategory);
 
-    /** docs/agent A5-3: the latest records of the categories (the agent stops, releases and kill switch, AM-4). */
+    /** The latest records of the categories (the agent stops, releases and kill switch). */
     List<AuditLog> findTop500ByEventCategoryInOrderByTimestampDesc(Collection<String> eventCategories);
 
-    /** docs/agent A5-3: the latest record of a category for a request (the decision a stop names). */
+    /** The latest record of a category for a request (the decision a stop names). */
     Optional<AuditLog> findTopByCorrelationIdAndEventCategoryOrderByIdDesc(String correlationId, String eventCategory);
 
-    /** docs/agent A5-6: whether a record with the hash is kept (the link a later record names). */
-    /** docs/agent A5-6: whether a sealed record of the category older than the record (by insertion) is kept. */
+    /** Whether a record with the hash is kept (the link a later record names). */
+    /** Whether a sealed record of the category older than the record (by insertion) is kept. */
     boolean existsByEventCategoryAndRecordHashIsNotNullAndIdLessThan(String eventCategory, Long id);
 
     /** Whether a record older than the given one was signed with the key: that key had come into use by then. */
@@ -64,7 +64,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     boolean existsByRecordHash(String recordHash);
 
     /**
-     * N7: the records of the category written in the window, after the record {@code afterId}, by their ID: a window's
+     * The records of the category written in the window, after the record {@code afterId}, by their ID: a window's
      * records a batch at a time, the next batch after the last ID of the one before.
      */
     @Query("SELECT a FROM AuditLog a WHERE a.eventCategory = :category AND a.timestamp >= :from AND a.timestamp < :to "
@@ -186,14 +186,14 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     long countByEventCategoryAndTimestampAfter(@Param("category") String category, @Param("since") LocalDateTime since);
 
     /**
-     * K102: the administrator overrides of a period [from, to), as the dashboard's admin changes count them: an
+     * The administrator overrides of a period [from, to), as the dashboard's admin changes count them: an
      * override the administrator was refused is none.
      */
     @Query("SELECT COUNT(a) FROM AuditLog a WHERE a.eventCategory = 'ADMIN_OVERRIDE' "
             + "AND (a.outcome IS NULL OR a.outcome <> 'REFUSED') AND a.timestamp >= :from AND a.timestamp < :to")
     long countAdminOverridesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
-    /** K105: the administrator overrides {@link #countAdminOverridesBetween} counts, the records themselves. */
+    /** The administrator overrides {@link #countAdminOverridesBetween} counts, the records themselves. */
     @Query("SELECT a FROM AuditLog a WHERE a.eventCategory = 'ADMIN_OVERRIDE' "
             + "AND (a.outcome IS NULL OR a.outcome <> 'REFUSED') AND a.timestamp >= :from AND a.timestamp < :to")
     Page<AuditLog> findAdminOverridesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,

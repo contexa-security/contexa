@@ -47,7 +47,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 6-7: the four IAM templates draw from their product documents the very prompts the code drew before the move,
+ * The four IAM templates draw from their product documents the very prompts the code drew before the move,
  * letter for letter, for every case of their inputs (the golden prompts under {@code prompt-versions-golden}).
  */
 class VersionedTemplateGoldenTest {
@@ -147,7 +147,7 @@ class VersionedTemplateGoldenTest {
 
     /**
      * The cases a later product release draws otherwise than the code drew before the move, on purpose: the golden
-     * prompt with the difference in place. K53: the policy generation's release 2026.11.18 names no data with its
+     * prompt with the difference in place. The policy generation's release 2026.11.18 names no data with its
      * sentence where the code drew the word null.
      */
     static final Map<String, List<String>> INTENDED = Map.of("PolicyGeneration/user-nothing",
@@ -173,7 +173,7 @@ class VersionedTemplateGoldenTest {
     }
 
     /**
-     * K53: the release before the sentence (2026.11.17) and the versions on it still draw the golden prompts letter for
+     * The release before the sentence (2026.11.17) and the versions on it still draw the golden prompts letter for
      * letter, the word null included; the release after it draws its sentence for no data and for blank data alike.
      */
     @Test

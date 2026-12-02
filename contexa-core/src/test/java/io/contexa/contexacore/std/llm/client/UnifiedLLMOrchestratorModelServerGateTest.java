@@ -30,7 +30,7 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * O-1 in the orchestrator: every chat call passes the gate of its model server, the provider call limit counts from
+ * In the orchestrator, every chat call passes the gate of its model server, the provider call limit counts from
  * the call's start, and a provider's rate limit or overload makes the server back off while the call waits in line
  * again instead of failing.
  */
@@ -157,7 +157,7 @@ class UnifiedLLMOrchestratorModelServerGateTest {
             }
 
             @Override
-            public ChatOptions getDefaultOptions() {
+            public ChatOptions getOptions() {
                 return ChatOptions.builder().model("qwen3:8b").build();
             }
         };

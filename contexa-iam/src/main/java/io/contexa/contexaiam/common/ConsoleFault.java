@@ -41,7 +41,7 @@ import java.util.NoSuchElementException;
  * operators', in the log, where the exception is kept with its stack; the administrator is told that the action could
  * not be completed.
  * <p>
- * Two failures of the database are refusals too (D60): a change another administrator saved first (an optimistic lock
+ * Two failures of the database are refusals too: a change another administrator saved first (an optimistic lock
  * that failed), and a record that already exists (a unique key taken, as by a form sent twice). Both are told in the
  * administrator's language, and neither is a fault of the server.
  */
@@ -139,7 +139,7 @@ public final class ConsoleFault {
     }
 
     /**
-     * As {@link #textOf(Throwable)}, logged by its kind (D13): a refusal as a warning with its reason and no stack,
+     * As {@link #textOf(Throwable)}, logged by its kind: a refusal as a warning with its reason and no stack,
      * since it is the answer to what was asked, and a fault of the server as an error with its stack.
      */
     public static String report(Throwable failure, Logger log, String doing) {

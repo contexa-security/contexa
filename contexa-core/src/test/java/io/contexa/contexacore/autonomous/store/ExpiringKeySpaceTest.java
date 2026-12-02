@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.store;
 
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -26,7 +27,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (N-1): the key space keeps, extends and forgets its keys as Redis does, and keeps its bound by expiry.
+ * The key space keeps, extends and forgets its keys as Redis does, and keeps its bound by expiry.
  */
 class ExpiringKeySpaceTest {
 
@@ -40,6 +41,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A value read past its expiry is absent and goes at once")
     void aValueReadPastItsExpiryIsAbsentAndGoesAtOnce() {
         ExpiringKeySpace<String> space = space();
         space.put("a", "value");
@@ -55,6 +57,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("Only a refreshing read extends a value and only while it lives")
     void onlyARefreshingReadExtendsAValueAndOnlyWhileItLives() {
         ExpiringKeySpace<String> space = space();
         space.put("a", "value");
@@ -71,6 +74,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A write after the expiry starts anew and the expired value goes to on removed")
     void aWriteAfterTheExpiryStartsAnewAndTheExpiredValueGoesToOnRemoved() {
         ExpiringKeySpace<String> space = space();
         space.put("a", "old");
@@ -83,6 +87,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A change that keeps the expiry and a set if absent do not extend it")
     void aChangeThatKeepsTheExpiryAndASetIfAbsentDoNotExtendIt() {
         ExpiringKeySpace<String> space = space();
         space.put("a", "first");
@@ -100,6 +105,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A write sets the expiry anew and a write with its own TTL keeps it")
     void aWriteSetsTheExpiryAnewAndAWriteWithItsOwnTtlKeepsIt() {
         ExpiringKeySpace<String> space = space();
         long start = clock.millis();
@@ -112,6 +118,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("The sweep removes the expired values only and tells of each")
     void theSweepRemovesTheExpiredValuesOnlyAndTellsOfEach() {
         ExpiringKeySpace<String> space = space();
         space.put("early", "1");
@@ -127,6 +134,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("Past the bound the keys whose expiry comes first go and a key written again stays")
     void pastTheBoundTheKeysWhoseExpiryComesFirstGoAndAKeyWrittenAgainStays() {
         ExpiringKeySpace<String> space = ExpiringKeySpace.<String>builder(clock).ttl(TTL).bound(100)
                 .onRemoved(removed::add).build();
@@ -158,6 +166,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A key the owner keeps out of the bound never goes for it")
     void aKeyTheOwnerKeepsOutOfTheBoundNeverGoesForIt() {
         Set<String> restricted = Set.of("restricted-0", "restricted-1");
         ExpiringKeySpace<String> space = ExpiringKeySpace.<String>builder(clock).ttl(TTL).bound(10)
@@ -179,6 +188,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A space of keys that may not go grows past its bound and keeps them all")
     void aSpaceOfKeysThatMayNotGoGrowsPastItsBoundAndKeepsThemAll() {
         ExpiringKeySpace<String> space = ExpiringKeySpace.<String>builder(clock).ttl(TTL).bound(10)
                 .evictable(key -> false).build();
@@ -191,6 +201,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("An owner can evict a key together with what it keeps elsewhere")
     void anOwnerCanEvictAKeyTogetherWithWhatItKeepsElsewhere() {
         List<ExpiringKeySpace<String>> together = new ArrayList<>();
         ExpiringKeySpace<String> other = space();
@@ -211,6 +222,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A script on one key sets keeps and deletes together")
     void aScriptOnOneKeySetsKeepsAndDeletesTogether() {
         ExpiringKeySpace<String> space = ExpiringKeySpace.<String>builder(clock).build();
         long deadline = clock.millis() + Duration.ofMinutes(30).toMillis();
@@ -240,6 +252,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("An owner releases only what it holds and a matching removal counts the live values")
     void anOwnerReleasesOnlyWhatItHoldsAndAMatchingRemovalCountsTheLiveValues() {
         ExpiringKeySpace<String> space = space();
         space.put("lock", "owner-1");
@@ -258,6 +271,7 @@ class ExpiringKeySpaceTest {
     }
 
     @Test
+    @DisplayName("A write inside another spaces update leaves the bound to the next write outside one")
     void aWriteInsideAnotherSpacesUpdateLeavesTheBoundToTheNextWriteOutsideOne() {
         ExpiringKeySpace<String> outer = space();
         ExpiringKeySpace<String> inner = ExpiringKeySpace.<String>builder(clock).ttl(TTL).bound(2).build();

@@ -15,9 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
@@ -29,6 +26,9 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -42,7 +42,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-C6 (bundle v21.19, QF-13 and QF-14): a v21 past record line states how its record was learned and, when a record has
+ * A v21 past record line states how its record was learned and, when a record has
  * arguments that came from a tool's output, names them; both fields stand before the authorization. The v19 and v20
  * lines are the twelve fields they were, the sealed package keeps the two metadata keys, and the inspector compares
  * every v21 line with the sealed records.
@@ -191,7 +191,7 @@ class V21PastRecordSourceTest {
 
     /** The case with its past records stored by the four paths in turn, and the arguments of two of them classified. */
     private static JsonNode withSources(JsonNode goldenCase) {
-        ObjectNode changed = goldenCase.deepCopy();
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
         ArrayNode documents = (ArrayNode) changed.path("ragResults").path("relatedDocuments");
         for (int index = 0; index < documents.size(); index++) {
             ObjectNode summary = (ObjectNode) documents.get(index);

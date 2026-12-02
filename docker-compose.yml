@@ -82,8 +82,8 @@ services:
       CONTEXA_LLM_SELECTION_CHAT_PRIORITY: ollama
       CONTEXA_LLM_SELECTION_EMBEDDING_PRIORITY: ollama
       SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
-      SPRING_AI_OLLAMA_CHAT_OPTIONS_MODEL: qwen2.5:7b
-      SPRING_AI_OLLAMA_EMBEDDING_OPTIONS_MODEL: mxbai-embed-large
+      SPRING_AI_OLLAMA_CHAT_MODEL: qwen2.5:7b
+      SPRING_AI_OLLAMA_EMBEDDING_MODEL: mxbai-embed-large
     ports:
       - "8080:8080"
     volumes:

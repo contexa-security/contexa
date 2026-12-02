@@ -104,7 +104,7 @@ class Layer1ContextualStrategyTest {
         );
     }
 
-    /** W4-3: the reason codes of the model response reach the assessment. */
+    /** The reason codes of the model response reach the assessment. */
     @Test
     void evaluate_keepsTheReasonCodesOfTheResponse() {
         SecurityEvent event = buildTestEvent();
@@ -120,7 +120,7 @@ class Layer1ContextualStrategyTest {
         ThreatAssessment assessment = strategy.evaluate(event);
 
         assertThat(assessment.getReasonCodes()).containsExactly(new SecurityDecisionOutputContract.Citation("DEVIATION_TIME", "F1"));
-        // Quality plan 3.6: what the response check found of those codes reaches the assessment with them.
+        // What the response check found of those codes reaches the assessment with them.
         assertThat(assessment.getCitationCheck()).isSameAs(citationCheck);
     }
 
@@ -271,7 +271,7 @@ class Layer1ContextualStrategyTest {
         verify(pipelineOrchestrator).execute(any(), any(PipelineConfiguration.class), eq(SecurityDecisionResponse.class));
     }
 
-    /** The past record search's state on the event is the exact lookup's (D3), whose records pass the authorization. */
+    /** The past record search's state on the event is the exact lookup's, whose records pass the authorization. */
     @Test
     @DisplayName("evaluate should preserve RAG candidate and denied counts when authorization filters all documents")
     void analyzeWithContext_permissionFilteredRag_shouldPreserveSearchLedgerMetadata() {
@@ -404,7 +404,7 @@ class Layer1ContextualStrategyTest {
 
         ThreatAssessment assessment = ragStrategy.evaluate(event);
 
-        // D3: the similarity search runs beside the exact lookup, and what it finds reaches the prompt as a similar case.
+        // The similarity search runs beside the exact lookup, and what it finds reaches the prompt as a similar case.
         assertThat(assessment).isNotNull();
         ArgumentCaptor<SecurityDecisionRequest> requests = ArgumentCaptor.forClass(SecurityDecisionRequest.class);
         verify(pipelineOrchestrator).execute(requests.capture(), any(PipelineConfiguration.class),
@@ -496,7 +496,7 @@ class Layer1ContextualStrategyTest {
     }
 
     /**
-     * R4-L3: the former verification markers (the boundary mode, a probe path) are event text, so such an event waits for
+     * The former verification markers (the boundary mode, a probe path) are event text, so such an event waits for
      * its past records only as long as any interactive request does.
      */
     @Test
@@ -544,12 +544,12 @@ class Layer1ContextualStrategyTest {
         PromptContextAuthorizationService authorizationService = mock(PromptContextAuthorizationService.class);
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getLayer1().getTimeout().setRagMs(8000);
-        // R4-L3: the full wait comes from the configuration (interactive wait = full budget), not from event text.
+        // The full wait comes from the configuration (interactive wait = full budget), not from event text.
         properties.getLayer1().getTimeout().setInteractiveRagWaitMs(8000);
 
         when(vectorService.searchSimilar(ArgumentMatchers.any(SearchRequest.class)))
                 .thenThrow(new VectorOperations.VectorStoreException("Vector store similarity search timed out after 4000ms"));
-        // The event's state is the exact lookup's (D3): its own store call runs out of time inside the full budget.
+        // The event's state is the exact lookup's: its own store call runs out of time inside the full budget.
         when(vectorService.pastRecordQuery()).thenReturn(pastRecords(() -> {
             throw new VectorOperations.VectorStoreException("Past record lookup timed out after 4000ms");
         }));
@@ -609,7 +609,7 @@ class Layer1ContextualStrategyTest {
         }
     }
     @Test
-    @DisplayName("the strategy reads the ids a session had before a step-up check from the context store (P2 correction 5)")
+    @DisplayName("the strategy reads the ids a session had before a step-up check from the context store")
     void previousSessionIds_comeFromTheContextStore() {
         InMemorySecurityContextDataStore dataStore = new InMemorySecurityContextDataStore();
         Layer1ContextualStrategy sessionStrategy = new Layer1ContextualStrategy(
@@ -637,7 +637,7 @@ class Layer1ContextualStrategyTest {
     }
 
     @Test
-    @DisplayName("a shadow run's copy adds nothing to the cached session the next decision reads (W6-9)")
+    @DisplayName("a shadow run's copy adds nothing to the cached session the next decision reads")
     void aShadowRunsCopyAddsNothingToTheCachedSession() {
         assertThat(secondSessionFrequency(true)).isEqualTo(secondSessionFrequency(false));
     }
@@ -675,7 +675,7 @@ class Layer1ContextualStrategyTest {
     }
 
     @Test
-    @DisplayName("a cached session reads what the session stored since and its current sign-in method (W1-11)")
+    @DisplayName("a cached session reads what the session stored since and its current sign-in method")
     void evaluate_cachedSessionReadsWhatTheSessionStoredSince() {
         InMemorySecurityContextDataStore dataStore = new InMemorySecurityContextDataStore();
         Layer1ContextualStrategy sessionStrategy = new Layer1ContextualStrategy(
@@ -727,7 +727,7 @@ class Layer1ContextualStrategyTest {
     }
 
     /**
-     * W5-4: the recent decisions that did not allow, read by the past record search on its copy of the event, come back
+     * The recent decisions that did not allow, read by the past record search on its copy of the event, come back
      * to the event the prompt is drawn from, as the past record counts do.
      */
     @Test
@@ -787,7 +787,7 @@ class Layer1ContextualStrategyTest {
     }
 
     /**
-     * W3-18, plan 6-2 (D6): Layer1 fixes the event's bundle before it copies the event for the past record search, and
+     * Layer1 fixes the event's bundle before it copies the event for the past record search, and
      * the copy keeps the version the event names, so a version without the similar cases reads its past records by the
      * exact lookup alone on the copy and the prompt drawn later keeps the same bundle.
      */
@@ -836,7 +836,7 @@ class Layer1ContextualStrategyTest {
                 properties
         );
         SecurityEvent event = buildTestEvent();
-        // A version fixed on the event when its decision started: its name and what chose it (plan 3.4).
+        // A version fixed on the event when its decision started: its name and what chose it.
         event.getMetadata().put(SecurityDecisionPromptSections.EVENT_BUNDLE_VERSION, MeasuredVariant.VERSION);
         event.getMetadata().put(SecurityDecisionPromptSections.EVENT_BUNDLE_SOURCE,
                 PromptBundleSelectionSource.CONFIGURATION.name());
@@ -886,7 +886,7 @@ class Layer1ContextualStrategyTest {
                 .build();
     }
 
-    /** QF-55: the metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */
+    /** The metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */
     @Test
     void aGuardedMetadataIsKeptAndNotReplacedByAMapWithoutALock() {
         Map<String, Object> guarded = Collections.synchronizedMap(new LinkedHashMap<>());

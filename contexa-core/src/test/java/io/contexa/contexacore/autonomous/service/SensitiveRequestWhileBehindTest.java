@@ -24,6 +24,7 @@ import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-23 (PR-81): while the analysis is behind, a sensitive resource does not go without a decision. The request waits a
+ * While the analysis is behind, a sensitive resource does not go without a decision. The request waits a
  * moment for its verdict and is then refused for itself alone; a general resource passes as it did, and nothing changes
  * while the engine keeps up.
  */
@@ -86,6 +87,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("Without a verdict it is refused after a moment")
     void withoutAVerdictItIsRefusedAfterAMoment() {
         aSensitiveRequest();
 
@@ -98,6 +100,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("A sensitivity word of the request counts as well")
     void aSensitivityWordOfTheRequestCountsAsWell() {
         requestFor(Map.of("resourceSensitivity", "HIGH"));
 
@@ -106,6 +109,7 @@ class SensitiveRequestWhileBehindTest {
 
     /** Its analysis starts before it waits: the moment is worth waiting only for a verdict that may come. */
     @Test
+    @DisplayName("Its analysis is asked for before it waits")
     void itsAnalysisIsAskedForBeforeItWaits() {
         aSensitiveRequest();
 
@@ -116,6 +120,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("What it is refused with is not stored")
     void whatItIsRefusedWithIsNotStored() {
         aSensitiveRequest();
 
@@ -126,6 +131,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("A verdict that comes in the moment answers it")
     void aVerdictThatComesInTheMomentAnswersIt() {
         aSensitiveRequest();
         when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.PENDING_ANALYSIS,
@@ -135,6 +141,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("An allow that comes in the moment lets it run without a second event")
     void anAllowThatComesInTheMomentLetsItRunWithoutASecondEvent() {
         aSensitiveRequest();
         when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.PENDING_ANALYSIS,
@@ -148,6 +155,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("A general resource passes as it did")
     void aGeneralResourcePassesAsItDid() {
         requestFor(Map.of());
 
@@ -158,6 +166,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("A sensitive resource passes while the engine keeps up")
     void aSensitiveResourcePassesWhileTheEngineKeepsUp() {
         aSensitiveRequest();
         when(agent.isBehind()).thenReturn(false);
@@ -166,6 +175,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("A decision in force answers it without a wait")
     void aDecisionInForceAnswersItWithoutAWait() {
         aSensitiveRequest();
         when(repository.getCurrentAction(USER, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
@@ -175,6 +185,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("Nothing is held where decisions are not enforced")
     void nothingIsHeldWhereDecisionsAreNotEnforced() {
         aSensitiveRequest();
         service.setEnforcing(() -> false);
@@ -183,6 +194,7 @@ class SensitiveRequestWhileBehindTest {
     }
 
     @Test
+    @DisplayName("A shadow boundary holds nothing")
     void aShadowBoundaryHoldsNothing() {
         requestFor(Map.of("resourceImportance", "SENSITIVE", "decisionBoundaryMode", "SHADOW"));
 

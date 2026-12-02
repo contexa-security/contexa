@@ -1,4 +1,4 @@
-org.springframework.boot.env.EnvironmentPostProcessor=\
+org.springframework.boot.EnvironmentPostProcessor=\
 io.contexa.autoconfigure.core.infra.StandaloneInfrastructurePostProcessor,\
 io.contexa.autoconfigure.core.infra.ApplicationNamespacePostProcessor,\
 io.contexa.autoconfigure.compat.ContexaDefaultPropertiesPostProcessor

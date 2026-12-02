@@ -16,7 +16,8 @@
 package io.contexa.contexacore.infra.kafka;
 
 import io.contexa.contexacommon.store.ApplicationNamespace;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -27,15 +28,15 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
-import org.springframework.boot.autoconfigure.kafka.SslBundleSslEngineFactory;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.SslBundleSslEngineFactory;
 import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 
 import java.util.List;
 import java.util.Map;
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-88: an application reaches its Kafka the way Spring Boot documents it, and Contexa's clients reach the same Kafka.
+ * An application reaches its Kafka the way Spring Boot documents it, and Contexa's clients reach the same Kafka.
  * What describes the cluster and how to get in is the application's; what Contexa's delivery depends on stays Contexa's.
  */
 class KafkaConfigurationClientSettingsTest {
@@ -53,8 +54,8 @@ class KafkaConfigurationClientSettingsTest {
     @Configuration(proxyBeanMethods = false)
     static class ContexaSide {
         @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-        ObjectMapper contexaObjectMapper() {
-            return new ObjectMapper();
+        JsonMapper contexaObjectMapper() {
+            return ContexaJsonMappers.mapper();
         }
     }
 
@@ -204,7 +205,7 @@ class KafkaConfigurationClientSettingsTest {
                             .containsEntry(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false)
                             .containsEntry(ConsumerConfig.METADATA_MAX_AGE_CONFIG, 30_000);
                     assertThat(producer(context)).containsEntry(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class)
-                            .containsEntry(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class)
+                            .containsEntry(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class)
                             .containsEntry(ProducerConfig.ACKS_CONFIG, "all")
                             .containsEntry(ProducerConfig.RETRIES_CONFIG, 3)
                             .containsEntry(ProducerConfig.BATCH_SIZE_CONFIG, 16384)

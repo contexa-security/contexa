@@ -51,7 +51,7 @@ public class PromptGovernanceLifecycleLedgerService {
     /**
      * Records the imported declaration of each platform prompt in the change, evaluation, release approval and rollback
      * ledgers, once. A ledger row that already exists belongs to the release workflow and is left as it is, so an
-     * evaluation or approval recorded later is never rewritten by the declaration (version management PV-4, PV-5).
+     * evaluation or approval recorded later is never rewritten by the declaration.
      */
     public void syncPlatformLifecycleLedgers() {
         promptGovernanceRegistryService.syncPlatformRegistry();
@@ -156,7 +156,7 @@ public class PromptGovernanceLifecycleLedgerService {
         record.setPromptInjectionState("NOT_VERIFIED");
         record.setScenarioCoverageState("NOT_RECORDED");
         record.setCoveredScenarioCount(0);
-        // N-GOV-2: the declaration row needs the scenario families its bundle's manifest declares, or the default ones.
+        // The declaration row needs the scenario families its bundle's manifest declares, or the default ones.
         record.setRequiredScenarioCount(
                 PromptGovernanceEmpiricalEvalService.requiredScenarioFamilies(descriptor.bundle().orElse(null)).size());
         record.setCoveredScenarioFamiliesJson("[]");
@@ -202,7 +202,7 @@ public class PromptGovernanceLifecycleLedgerService {
     private void registerRollbackLedger(String registryScope, PromptGovernanceDescriptor descriptor, String registrationSource) {
         if (descriptor.rollbackPromptVersion() == null) {
             // Without a rollback target there is nothing to declare ready; a READY row would claim a rollback that
-            // cannot run (version management PV-3).
+            // cannot run.
             return;
         }
         if (rollbackRepository

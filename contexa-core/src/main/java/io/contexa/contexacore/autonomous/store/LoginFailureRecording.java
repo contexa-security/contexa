@@ -72,7 +72,7 @@ public final class LoginFailureRecording {
     }
 
     /**
-     * bridge v2 B5-2, ContexaBridge.signInFailed: a failure the application tells on the request it passes, which a filter
+     * For ContexaBridge.signInFailed: a failure the application tells on the request it passes, which a filter
      * of the application may call before Spring has bound the request to the thread.
      */
     public static void recordOnce(SecurityContextDataStore store, HttpServletRequest request, String userId,

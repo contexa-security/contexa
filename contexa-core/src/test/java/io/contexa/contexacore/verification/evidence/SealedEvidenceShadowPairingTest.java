@@ -1,8 +1,7 @@
 package io.contexa.contexacore.verification.evidence;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
@@ -16,8 +15,11 @@ import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelection
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelector;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptShadowRun;
 import io.contexa.contexacore.verification.capture.SealedEvidencePromptTraceStore;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -32,13 +34,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * N-SHD-1: a shadow run's seal names the request its copy was made from, under the id the decision is sealed with,
+ * A shadow run's seal names the request its copy was made from, under the id the decision is sealed with,
  * so the shadow's answer is paired with the decision's answer request by request. The copy is still traced and sealed
  * under its own request id, apart from the decision (no shared trace key, correlation id or idempotency key).
  */
 class SealedEvidenceShadowPairingTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
     };
 
@@ -48,6 +50,7 @@ class SealedEvidenceShadowPairingTest {
     private final SealedEvidencePackageRepository repository = mock(SealedEvidencePackageRepository.class);
 
     @Test
+    @DisplayName("The shadow seal names the request its decision is sealed under")
     void theShadowSealNamesTheRequestItsDecisionIsSealedUnder() throws Exception {
         SecurityEvent original = event("evt-1");
         original.addMetadata("requestId", "req-1");
@@ -73,6 +76,7 @@ class SealedEvidenceShadowPairingTest {
     }
 
     @Test
+    @DisplayName("Without a request ID the shadow seal names the correlation or the event its decision is sealed under")
     void withoutARequestIdTheShadowSealNamesTheCorrelationOrTheEventItsDecisionIsSealedUnder() throws Exception {
         SecurityEvent byCorrelation = event("evt-2");
         byCorrelation.addMetadata("correlationId", "corr-2");

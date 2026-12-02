@@ -19,7 +19,7 @@ import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaidentity.config.ZeroTrustRedisConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -53,7 +53,7 @@ class ZeroTrustRedisHostCoexistenceTest {
 
     @Test
     void theApplicationsRedisIsTheOneContexaUsesAndSpringBootsSettingsAreNotLost() {
-        runner(RedisAutoConfiguration.class, ZeroTrustRedisConfig.class).run(context -> {
+        runner(DataRedisAutoConfiguration.class, ZeroTrustRedisConfig.class).run(context -> {
             assertThat(context).hasNotFailed();
 
             RedisConnectionFactory factory = context.getBean(RedisConnectionFactory.class);

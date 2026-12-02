@@ -6,6 +6,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -27,7 +28,7 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The prompt inspector with the core checks against the prompt quality faults (W3-14, the faults that reached a model):
+ * The prompt inspector with the core checks against the prompt quality faults (the faults that reached a model):
  * on every golden render of the product version each line a fault writes or changes is pointed at on its line as a
  * mismatch and each line it takes away is pointed at by its entry; a render without faults, or with a harmless change,
  * has no mismatch; and what the golden renders leave uncheckable is a fixed list.
@@ -39,6 +40,7 @@ class PromptInspectionFaultDetectionTest {
     private static final Pattern ENTRY_LABEL = Pattern.compile("^(?:\\[[A-Z]+\\d+] )?([A-Za-z][A-Za-z0-9]*): ");
 
     @Test
+    @DisplayName("Every line the resource and action fault writes is pointed at")
     void everyLineTheResourceAndActionFaultWritesIsPointedAt() {
         int faulted = everyFaultLinePointedAt("resource-action-fault", render -> PromptQualityDictionaryFaults
                 .resourceActionNotAvailable(
@@ -47,6 +49,7 @@ class PromptInspectionFaultDetectionTest {
     }
 
     @Test
+    @DisplayName("Every line the multi metric faults write is pointed at")
     void everyLineTheMultiMetricFaultsWriteIsPointedAt() {
         int faulted = everyFaultLinePointedAt("multi-metric-faults", render -> {
             CanonicalSecurityContext.Resource resource = render.used().getResource();
@@ -59,6 +62,7 @@ class PromptInspectionFaultDetectionTest {
     }
 
     @Test
+    @DisplayName("A golden render without faults has no mismatch and a fixed list of what cannot be checked")
     void aGoldenRenderWithoutFaultsHasNoMismatchAndAFixedListOfWhatCannotBeChecked() {
         Set<String> unverifiable = new TreeSet<>();
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
@@ -72,6 +76,7 @@ class PromptInspectionFaultDetectionTest {
     }
 
     @Test
+    @DisplayName("A blank line more between blocks is no finding")
     void aBlankLineMoreBetweenBlocksIsNoFinding() {
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
             String spaced = render.userPrompt().replace("\n\n===", "\n\n\n===");
@@ -86,11 +91,10 @@ class PromptInspectionFaultDetectionTest {
 
     /**
      * What the golden renders leave uncheckable, each for a source that is not sealed: the learning evidence, which no
-     * package seals (the two baseline comparison facts, the seen combination v1.0 adds (F6) and the peer reference the
-     * organization baseline draws, as the sealed prompts do since the golden render builds the learning evidence,
-     * N-GOLD-1; the baseline status is compared with the sealed state since R1b-1, the usual-behaviour lines with the
-     * sealed view). The golden cases taken from the P5 gate measurement (2026-10-16) carry the sealed authentication
-     * state, so the login method is compared.
+     * package seals (the two baseline comparison facts, the seen combination v1.0 adds and the peer reference the
+     * organization baseline draws, as the sealed prompts do since the golden render builds the learning evidence; the
+     * baseline status is compared with the sealed state, the usual-behaviour lines with the sealed view). The golden
+     * cases taken from a recorded measurement carry the sealed authentication state, so the login method is compared.
      */
     private static final List<String> UNCHECKABLE_ON_THE_GOLDEN_RENDERS = List.of(
             "DECISION_FACT_MATCH DECISION FACTS.DeviationsFromBaseline <- learningContextEvidence",

@@ -27,6 +27,7 @@ import io.contexa.contexaiam.security.xacml.pep.ProtectableRapidReentryGuard;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.Pointcut;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -56,7 +57,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-8 (AG-11c): a delegated agent's call the method policies grant is evaluated again as the person it acts for and
+ * A delegated agent's call the method policies grant is evaluated again as the person it acts for and
  * refused before any Contexa decision when that person could not make it.
  */
 class AuthorizationManagerMethodInterceptorDelegatorTest {
@@ -104,6 +105,7 @@ class AuthorizationManagerMethodInterceptorDelegatorTest {
     }
 
     @Test
+    @DisplayName("A call the delegator could not make is refused before any decision")
     void aCallTheDelegatorCouldNotMakeIsRefusedBeforeAnyDecision() throws Throwable {
         assertThatThrownBy(() -> interceptor.invoke(call))
                 .isInstanceOf(AuthorizationDeniedException.class)
@@ -116,6 +118,7 @@ class AuthorizationManagerMethodInterceptorDelegatorTest {
     }
 
     @Test
+    @DisplayName("Shadow mode records the refusal and runs the call")
     void shadowModeRecordsTheRefusalAndRunsTheCall() throws Throwable {
         SecurityZeroTrustProperties shadow = new SecurityZeroTrustProperties();
         shadow.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
@@ -126,6 +129,7 @@ class AuthorizationManagerMethodInterceptorDelegatorTest {
     }
 
     @Test
+    @DisplayName("An agent on its own is not checked against a delegator")
     void anAgentOnItsOwnIsNotCheckedAgainstADelegator() throws Throwable {
         request.setAttribute(BridgeRequestAttributes.DELEGATION_STAMP, new DelegationStamp("report-bot", "report-bot",
                 false, null, null, null, List.of(), List.of(), null, null, null, null, Map.of()));

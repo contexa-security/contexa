@@ -39,14 +39,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Whether the PAST RECORDS block keeps the notation of dictionary 7 that the line form alone does not show: the state
+ * Whether the PAST RECORDS block keeps the dictionary's notation that the line form alone does not show: the state
  * line counts the records the lines draw (each line counts its {@code ×n} records; a {@code +k more} line stands for
  * at least k more), each record line has the twelve fields, and the lines are ordered same target first, then the
  * latest first. Times are compared by their distance from the request, and by the date when the distances read the
  * same; the stored ID order of records of one time cannot be told from the text and is not checked. With the record
  * fields, the render's retrieval state and the event clock sealed, the state line and every record line are also
- * compared with what the render draws from them, and the counts line with the counted facts sealed with the render
- * (W3-18).
+ * compared with what the render draws from them, and the counts line with the counted facts sealed with the render.
  */
 public final class PastRecordNotationCheck implements PromptInspectionCheck {
 
@@ -70,9 +69,9 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
     private static final String SIMILAR_ENTRY = PromptBlock.PAST_RECORDS.name() + ".SimilarCase{i}";
     private static final String SIMILAR_SOURCE = PromptInspectionSources.PAST_RECORDS + "." + SimilarCases.SEALED_KEY;
 
-    /** Whether the check reads a v21 package, whose record lines write their targets apart (docs/agent A3-5). */
+    /** Whether the check reads a v21 package, whose record lines write their targets apart. */
     private final boolean v21;
-    /** Whether the check reads a v1.0 package, whose similar case lines are the sealed similar cases' (D3). */
+    /** Whether the check reads a v1.0 package, whose similar case lines are the sealed similar cases'. */
     private final boolean v1;
 
     public PastRecordNotationCheck() {
@@ -84,7 +83,7 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
         this.v1 = v1;
     }
 
-    /** The check of a v21 package: its record and denied decision lines write their targets apart (A3-5). */
+    /** The check of a v21 package: its record and denied decision lines write their targets apart. */
     @Override
     public PromptInspectionCheck forV21() {
         return new PastRecordNotationCheck(true, false);
@@ -140,7 +139,7 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
                 continue;
             }
             String[] fields = value.split(PastRecordLineValues.SEPARATOR, -1);
-            // BR-C6: a v21 line also has the learned field, and the arguments field when its record has one.
+            // A v21 line also has the learned field, and the arguments field when its record has one.
             boolean fieldsKept = v21
                     ? fields.length == PastRecordLineValues.FIELDS_V21 || fields.length == PastRecordLineValues.FIELDS_V21_WITH_ARGS
                     : fields.length == PastRecordLineValues.FIELDS;
@@ -168,7 +167,7 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
     }
 
     /**
-     * v1.0 (D3): the SimilarCase lines are the lines the sealed similar cases give, in drawn order, as the PastRecord
+     * v1.0: the SimilarCase lines are the lines the sealed similar cases give, in drawn order, as the PastRecord
      * lines are the sealed records'; a budget that took the entry out leaves no line to compare.
      */
     private static void similarCases(PromptInspectionTally tally) {
@@ -226,7 +225,7 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
 
     /**
      * The PastDeniedDecision lines are the decisions that did not allow sealed with the render, drawn the way the render
-     * draws them, in order, times measured from the sealed request time (W5-4). Decisions sealed without their lines
+     * draws them, in order, times measured from the sealed request time. Decisions sealed without their lines
      * are lines the prompt left out; a drawn line of a package that seals none cannot be compared.
      */
     private static void denied(PromptInspectionTally tally, boolean v21) {
@@ -279,9 +278,9 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
     }
 
     /**
-     * The counts line is the counted facts sealed with the render, times measured from the sealed request time
-     * (W3-18). Counts sealed without a drawn line are a line the prompt left out, unless its budget took the entry out;
-     * a drawn line of a package that seals no counts cannot be compared (a package of this form seals them, P3 extra 43).
+     * The counts line is the counted facts sealed with the render, times measured from the sealed request time. Counts
+     * sealed without a drawn line are a line the prompt left out, unless its budget took the entry out; a drawn line
+     * of a package that seals no counts cannot be compared (a package of this form seals them).
      */
     private static void counts(PromptInspectionTally tally, InspectedPrompt.Line line) {
         PastRecordCounts sealed = PastRecordCounts.fromMetadata(tally.subject().executionMetadata().get(SEALED_COUNTS));
@@ -338,7 +337,7 @@ public final class PastRecordNotationCheck implements PromptInspectionCheck {
         Map<String, Object> metadata = tally.subject().executionMetadata();
         CanonicalSecurityContext context = tally.subject().canonicalContext();
         ZoneId zone = tally.subject().eventZone();
-        // N-INS-4: the state line needs only the retrieval state the render kept, not the event clock.
+        // The state line needs only the retrieval state the render kept, not the event clock.
         if (state != null && metadata.get(PromptExecutionMetadata.PROMPT_RAG_STATE) instanceof Map<?, ?> kept) {
             String wanted = PastRecordLineValues.state(kept);
             if (wanted.equals(state.entryLine().value())) {

@@ -18,6 +18,7 @@ package io.contexa.contexacore.infra.session.impl;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -30,7 +31,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Z-16 (4.3, F5): an MFA session lasts its timeout from the last MFA event in either mode, and storing it leaves the
+ * An MFA session lasts its timeout from the last MFA event in either mode, and storing it leaves the
  * idle limit of the user's HTTP session alone. Where each mode keeps the MFA session (the HTTP session, a Redis key and
  * its cookie) stays as designed; every request here carries both.
  */
@@ -49,6 +50,7 @@ abstract class AbstractMfaSessionRepositoryContractTest {
     }
 
     @Test
+    @DisplayName("Storing an MFA session leaves the HTTP sessions idle limit alone")
     void storingAnMfaSessionLeavesTheHttpSessionsIdleLimitAlone() {
         MfaSessionRepository repository = createRepository(Duration.ofMinutes(10));
 
@@ -59,6 +61,7 @@ abstract class AbstractMfaSessionRepositoryContractTest {
     }
 
     @Test
+    @DisplayName("An MFA session lasts its timeout from the last MFA event")
     void anMfaSessionLastsItsTimeoutFromTheLastMfaEvent() throws InterruptedException {
         MfaSessionRepository repository = createRepository(Duration.ofMillis(1_000));
         String id = store(repository);
@@ -76,6 +79,7 @@ abstract class AbstractMfaSessionRepositoryContractTest {
     }
 
     @Test
+    @DisplayName("A removed MFA session is gone")
     void aRemovedMfaSessionIsGone() {
         MfaSessionRepository repository = createRepository(Duration.ofMinutes(10));
         String id = store(repository);
@@ -86,8 +90,9 @@ abstract class AbstractMfaSessionRepositoryContractTest {
         assertThat(repository.getSessionId(nextRequest(id))).isNull();
     }
 
-    /** PR-89: a session that ends takes the flow it started with it, whichever store keeps the flow. */
+    /** A session that ends takes the flow it started with it, whichever store keeps the flow. */
     @Test
+    @DisplayName("An HTTP session names the MFA session it started")
     void anHttpSessionNamesTheMfaSessionItStarted() {
         MfaSessionRepository repository = createRepository(Duration.ofMinutes(10));
 
@@ -97,6 +102,7 @@ abstract class AbstractMfaSessionRepositoryContractTest {
     }
 
     @Test
+    @DisplayName("A forgotten MFA session cannot be continued with its cookie")
     void aForgottenMfaSessionCannotBeContinuedWithItsCookie() {
         MfaSessionRepository repository = createRepository(Duration.ofMinutes(10));
         String id = store(repository);
@@ -108,6 +114,7 @@ abstract class AbstractMfaSessionRepositoryContractTest {
     }
 
     @Test
+    @DisplayName("A finished MFA session no longer stands in its HTTP session")
     void aFinishedMfaSessionNoLongerStandsInItsHttpSession() {
         MfaSessionRepository repository = createRepository(Duration.ofMinutes(10));
         String id = store(repository);

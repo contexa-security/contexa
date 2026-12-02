@@ -18,13 +18,14 @@ package io.contexa.contexacore.autonomous.saas.client;
 import com.sun.net.httpserver.HttpServer;
 import io.contexa.contexacore.infra.ContexaReactorResources;
 import io.netty.channel.EventLoopGroup;
-import io.netty.channel.SingleThreadEventLoop;
+import io.netty.channel.SingleThreadIoEventLoop;
 import io.netty.util.concurrent.EventExecutor;
 import org.junit.jupiter.api.Test;
 import reactor.netty.http.HttpResources;
 import reactor.netty.resources.LoopResources;
 
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
@@ -74,12 +75,22 @@ class SaasRestClientsTest {
         }
     }
 
+    /**
+     * The channels on the client event loops of these resources. Netty 4.2's loops answer -1 to the public
+     * registeredChannels(); the count is kept by SingleThreadIoEventLoop's protected getNumOfRegisteredChannels().
+     */
     private static int channels(LoopResources resources) {
         EventLoopGroup group = resources.onClient(LoopResources.DEFAULT_NATIVE);
         int channels = 0;
         for (EventExecutor executor : group) {
-            if (executor instanceof SingleThreadEventLoop loop) {
-                channels += loop.registeredChannels();
+            if (executor instanceof SingleThreadIoEventLoop loop) {
+                try {
+                    Method count = SingleThreadIoEventLoop.class.getDeclaredMethod("getNumOfRegisteredChannels");
+                    count.setAccessible(true);
+                    channels += (int) count.invoke(loop);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException("Netty no longer counts the channels of an event loop", e);
+                }
             }
         }
         return channels;

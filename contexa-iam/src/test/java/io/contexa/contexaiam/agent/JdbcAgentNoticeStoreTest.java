@@ -20,6 +20,7 @@ import io.contexa.contexacore.autonomous.agent.AgentNoticeStore;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentNoticeStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -40,7 +41,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent A5-3, A5-2: the notices to the people accountable for agents are kept in the Contexa database as the
+ * The notices to the people accountable for agents are kept in the Contexa database as the
  * in-memory store keeps them. It runs only against the isolated database named by {@code CONTEXA_TEST_DB_URL}, in a
  * schema of its own that it drops afterwards.
  */
@@ -78,6 +79,7 @@ class JdbcAgentNoticeStoreTest {
     }
 
     @Test
+    @DisplayName("The database keeps the notices as the in-memory store does")
     void theDatabaseKeepsTheNoticesAsTheInMemoryStoreDoes() {
         Clock clock = Clock.fixed(NOW.plusSeconds(60), ZoneOffset.UTC);
         assertKeepsNotices(new JdbcAgentNoticeStore(jdbc, clock));

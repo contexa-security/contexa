@@ -15,8 +15,8 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
@@ -63,11 +63,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * D-35 of the Seumstone rehearsal: two nodes of one application synchronise the copy of the same person, one that has no
+ * Two nodes of one application synchronise the copy of the same person, one that has no
  * copy yet, at the same moment, as a load balancer sends one person's requests to two nodes. Each node is what a node
  * holds of the synchronisation: an entity manager factory and a data source of its own, its repositories, its
  * {@link DefaultBridgeUserMirrorSyncService} and its transactions, as the service's {@code @Transactional} gives them.
- * Nothing else of the application or of the rehearsal takes part.
+ * Nothing else of the application takes part.
  * <p>
  * The first test is the baseline: the same two nodes, one after the other. In the second, each node's first creation of
  * a user row waits at the repository until the other node has come as far (at most {@value #MEETING_SECONDS} seconds),
@@ -168,7 +168,7 @@ class BridgeUserCopyMadeOnTwoNodesPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         factory.afterPropertiesSet();
         entityManagers.add(factory);
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(factory.getObject());
@@ -177,7 +177,7 @@ class BridgeUserCopyMadeOnTwoNodesPostgresTest {
         DefaultBridgeUserMirrorSyncService service = new DefaultBridgeUserMirrorSyncService(
                 creations != null ? meetingAtCreation(users, creations) : users,
                 repositories.getRepository(BridgeUserProfileRepository.class), new BridgeProperties(),
-                new ObjectMapper(), null);
+                ContexaJsonMappers.mapper(), null);
         return new Node(new TransactionTemplate(new JpaTransactionManager(factory.getObject())), service);
     }
 

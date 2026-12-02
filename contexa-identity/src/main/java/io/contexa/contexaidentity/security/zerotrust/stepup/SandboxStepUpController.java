@@ -15,9 +15,8 @@
  */
 package io.contexa.contexaidentity.security.zerotrust.stepup;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
 import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexaidentity.security.zerotrust.SandboxStepUp;
@@ -31,7 +30,7 @@ import org.springframework.security.web.webauthn.api.AuthenticatorAttestationRes
 import org.springframework.security.web.webauthn.api.PublicKeyCredential;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialCreationOptions;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialRequestOptions;
-import org.springframework.security.web.webauthn.jackson.WebauthnJackson2Module;
+import org.springframework.security.web.webauthn.jackson.WebauthnJacksonModule;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,14 +39,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
 import java.util.Map;
 
 /**
- * The pages of the verification-only step-up of mode SANDBOX (ownership design S-2). They are reached through the
+ * The pages of the verification-only step-up of mode SANDBOX. They are reached through the
  * application's own Spring Security chain, so the user is the one the application signed in (or, for an application that
- * signs its users in without Spring Security, the one the bridge resolved for Contexa alone, R-10), and the application's
+ * signs its users in without Spring Security, the one the bridge resolved for Contexa alone), and the application's
  * CSRF protection applies to the posts. Nothing here writes the application's authentication, session or cookies.
  * <p>
  * Under {@link SandboxStepUp#CONSOLE_STEP_UP_PATH} the same pages answer a console session, behind the console's chain
@@ -66,7 +68,7 @@ public class SandboxStepUpController {
     private static final String BLOCK_LIST = "/contexa/admin/blacklist";
 
     private final SandboxStepUpService service;
-    private final ObjectMapper json = new ObjectMapper().registerModule(new WebauthnJackson2Module());
+    private final ObjectMapper json = ContexaJsonMappers.builder().addModule(new WebauthnJacksonModule()).build();
 
     public SandboxStepUpController(SandboxStepUpService service) {
         this.service = service;
@@ -132,7 +134,7 @@ public class SandboxStepUpController {
 
     @PostMapping(value = "/passkey/options", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<String> passkeyOptions(HttpServletRequest request) throws IOException {
+    public ResponseEntity<String> passkeyOptions(HttpServletRequest request) {
         Authentication user = currentUser(request);
         if (user == null) {
             return ResponseEntity.status(401).build();
@@ -153,14 +155,14 @@ public class SandboxStepUpController {
         try {
             return service.verifyPasskey(request, user, json.readValue(body, ASSERTION))
                     ? afterProof(request, user) : verified(request, false);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return ResponseEntity.badRequest().body(Map.of("verified", false));
         }
     }
 
     @PostMapping(value = "/passkey/register/options", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseBody
-    public ResponseEntity<String> registrationOptions(HttpServletRequest request) throws IOException {
+    public ResponseEntity<String> registrationOptions(HttpServletRequest request) {
         Authentication user = currentUser(request);
         if (user == null) {
             return ResponseEntity.status(401).build();
@@ -182,15 +184,15 @@ public class SandboxStepUpController {
             JsonNode node = json.readTree(body);
             PublicKeyCredential<AuthenticatorAttestationResponse> credential =
                     json.readValue(json.treeAsTokens(node.path("credential")), ATTESTATION);
-            String label = node.path("label").asText("passkey");
+            String label = JsonNodeValues.asText(node.path("label"), "passkey");
             return ResponseEntity.ok(Map.of("registered", service.registerPasskey(request, user, credential, label)));
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return ResponseEntity.badRequest().body(Map.of("registered", false));
         }
     }
 
     /**
-     * The user Contexa decides for (R-10): the one the application signed in, else the one the bridge resolved for
+     * The user Contexa decides for: the one the application signed in, else the one the bridge resolved for
      * Contexa alone; null for nobody and for an anonymous visitor.
      */
     private static Authentication currentUser(HttpServletRequest request) {

@@ -28,7 +28,7 @@ import java.util.Objects;
 /**
  * The values of an application's user that Contexa's copy of the user keeps, and nothing else. Whether the copy has to
  * be written is decided by these values only, so a request from another address, a refreshed token or a value the copy
- * does not keep writes nothing (bridge v2, B5-1, DB-4). The synchronisation and the request path's memory of the copies
+ * does not keep writes nothing. The synchronisation and the request path's memory of the copies
  * read the same list.
  */
 public final class BridgeUserCopyFacts {

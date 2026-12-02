@@ -139,7 +139,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-7: a restriction the model decided stands for this request though the store did not take it")
+    @DisplayName("A restriction the model decided stands for this request though the store did not take it")
     void aRestrictionTheStoreDidNotTakeAnswersTheRequest() {
         aRequestToBeDecided();
         theStoreDidNotTakeTheDecision(ZeroTrustAction.BLOCK);
@@ -148,7 +148,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-7: an ALLOW the store did not take reads as an outage: the call goes on undecided, without a server error")
+    @DisplayName("An ALLOW the store did not take reads as an outage: the call goes on undecided, without a server error")
     void anAllowTheStoreDidNotTakeIsAnOutage() {
         aRequestToBeDecided();
         theStoreDidNotTakeTheDecision(ZeroTrustAction.ALLOW);
@@ -158,7 +158,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-7: an analysis a store ended reads as an outage")
+    @DisplayName("An analysis a store ended reads as an outage")
     void anAnalysisAStoreEndedIsAnOutage() {
         aRequestToBeDecided();
         when(securityPlaneAgent.processSecurityEvent(any(SecurityEvent.class))).thenThrow(new RuntimeException(
@@ -169,7 +169,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-7: a failure that is not a store's stays what it is")
+    @DisplayName("A failure that is not a store's stays what it is")
     void anotherFailureStaysWhatItIs() {
         aRequestToBeDecided();
         when(securityPlaneAgent.processSecurityEvent(any(SecurityEvent.class)))
@@ -180,7 +180,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-7: no decision while a store is down reads as an outage; with the stores up it stays no decision")
+    @DisplayName("No decision while a store is down reads as an outage; with the stores up it stays no decision")
     void noDecisionWhileAStoreIsDown() {
         aRequestToBeDecided();
         when(securityPlaneAgent.processSecurityEvent(any(SecurityEvent.class))).thenReturn(mock(SecurityEventContext.class));
@@ -202,7 +202,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-7, A1-5: an agent is never let through without a verdict: an outage refuses it as busy")
+    @DisplayName("An agent is never let through without a verdict: an outage refuses it as busy")
     void anAgentIsRefusedAsBusy() {
         aRequestToBeDecided(subjectEvent("DELEGATED_AGENT"));
         when(securityPlaneAgent.processSecurityEvent(any(SecurityEvent.class))).thenThrow(new RuntimeException(
@@ -270,7 +270,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("PR-86: a decision the store kept out is no answer when the restriction cannot be read back")
+    @DisplayName("A decision the store kept out is no answer when the restriction cannot be read back")
     void analyze_keptOutDecisionIsNoAnswerWithoutTheRestriction() {
         MockHttpServletRequest request = request("/admin/reports");
         bindRequest(request);
@@ -293,7 +293,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("Q-15: the synchronous analysis takes the event in on the server clock, as a collector does")
+    @DisplayName("The synchronous analysis takes the event in on the server clock, as a collector does")
     void analyze_takesTheEventInOnTheServerClock() {
         MockHttpServletRequest request = request("/admin/reports");
         bindRequest(request);
@@ -321,7 +321,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("a stored CHALLENGE is the restriction in force for an asynchronous Protectable (W1-5)")
+    @DisplayName("a stored CHALLENGE is the restriction in force for an asynchronous Protectable")
     void storedRestriction_returnsStoredChallenge() {
         ZeroTrustSpringEvent event = methodEvent("/api/reports");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null)).thenReturn(event);
@@ -360,11 +360,11 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     /**
-     * docs/agent A7-2 (2026-10-23, user approval): only a restriction in force answers a synchronous request; an
+     * Only a restriction in force answers a synchronous request; an
      * ALLOW in force no longer does ({@link ZeroTrustEventListener#shouldPublishSynchronousAuthorizationEvent}).
      */
     @Test
-    @DisplayName("a sync request answered by the restriction in force is kept in its session without analysis (N-SES-1)")
+    @DisplayName("a sync request answered by the restriction in force is kept in its session without analysis")
     void analyze_restrictionInForce_isRecordedWithoutAnalysis() {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         service.setUnanalysedRequestRecorder(unanalysed);
@@ -389,6 +389,7 @@ class SynchronousProtectableDecisionServiceTest {
 
     /** Without a restriction in force it is the decision waiting for its audit record that held the analysis back. */
     @Test
+    @DisplayName("Analyze a decision waiting for its audit record is a skip not a reuse")
     void analyze_aDecisionWaitingForItsAuditRecordIsASkipNotAReuse() {
         ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);
         service.setCoverageCounter(coverage);
@@ -407,6 +408,7 @@ class SynchronousProtectableDecisionServiceTest {
 
     /** The gate tells the interceptor that the restriction in force answered the call without a new analysis. */
     @Test
+    @DisplayName("Async gate a restriction in force is a reuse")
     void asyncGate_aRestrictionInForceIsAReuse() {
         ZeroTrustSpringEvent event = methodEvent("/api/reports");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null)).thenReturn(event);
@@ -420,7 +422,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("an analysed sync request is recorded by its analysis, not here (N-SES-1)")
+    @DisplayName("an analysed sync request is recorded by its analysis, not here")
     void analyze_analysedRequest_isNotRecordedHere() {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         service.setUnanalysedRequestRecorder(unanalysed);
@@ -436,7 +438,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("an asynchronous request stopped by the restriction in force is kept in its session (N-SES-1)")
+    @DisplayName("an asynchronous request stopped by the restriction in force is kept in its session")
     void storedRestriction_restrictedRequestIsRecorded() {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         service.setUnanalysedRequestRecorder(unanalysed);
@@ -447,7 +449,7 @@ class SynchronousProtectableDecisionServiceTest {
                 .thenReturn(ZeroTrustAction.CHALLENGE, ZeroTrustAction.ALLOW);
 
         assertThat(service.storedRestriction(methodInvocation, authentication)).isEqualTo(ZeroTrustAction.CHALLENGE);
-        // An allowed request runs and reaches the listener, which keeps it (N-SES-1).
+        // An allowed request runs and reaches the listener, which keeps it.
         assertThat(service.storedRestriction(methodInvocation, authentication)).isNull();
 
         verify(unanalysed).record(event, ZeroTrustAction.CHALLENGE);
@@ -455,7 +457,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: an agent request with no decision on record is decided in place, not let through")
+    @DisplayName("An agent request with no decision on record is decided in place, not let through")
     void asyncGate_unrecordedAgentRequestIsDecidedInPlace() {
         ZeroTrustSpringEvent event = subjectEvent("DELEGATED_AGENT");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null)).thenReturn(event);
@@ -470,7 +472,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: an autonomous agent is an agent too")
+    @DisplayName("An autonomous agent is an agent too")
     void asyncGate_unrecordedAutonomousAgentRequestIsDecidedInPlace() {
         ZeroTrustSpringEvent event = subjectEvent("AUTONOMOUS_AGENT");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null)).thenReturn(event);
@@ -481,7 +483,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: a person's request with no decision on record proceeds as before")
+    @DisplayName("A person's request with no decision on record proceeds as before")
     void asyncGate_unrecordedPersonsRequestProceeds() {
         ZeroTrustSpringEvent event = subjectEvent("HUMAN_USER");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null)).thenReturn(event);
@@ -495,7 +497,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: an agent's decision on record is used: an ALLOW proceeds, a CHALLENGE restricts")
+    @DisplayName("An agent's decision on record is used: an ALLOW proceeds, a CHALLENGE restricts")
     void asyncGate_recordedAgentDecisionIsUsed() {
         ZeroTrustSpringEvent event = subjectEvent("DELEGATED_AGENT");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null)).thenReturn(event);
@@ -513,7 +515,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-2: an agent's request its accountable person confirmed answers the CHALLENGE, for that request only")
+    @DisplayName("An agent's request its accountable person confirmed answers the CHALLENGE, for that request only")
     void asyncGate_aConfirmedAgentRequestAnswersTheChallenge() {
         MockHttpServletRequest request = request("/api/reports");
         request.setAttribute(BridgeRequestAttributes.AGENT_CONFIRMATION, "confirmation-1");
@@ -547,7 +549,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("docs/agent F-1: past what an ALLOW answers, an agent's request is decided in place; a person's proceeds")
+    @DisplayName("Past what an ALLOW answers, an agent's request is decided in place; a person's proceeds")
     void asyncGate_anAgentsAllowAnswersOnlyAFewResourcesThenTheRequestIsDecidedInPlace() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 2, null);
         service.setAgentAllowReuse(reuse);
@@ -562,11 +564,11 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     /**
-     * RL-5: for a sensitive resource an agent's ALLOW answers one resource; the second is decided in place, where the
+     * For a sensitive resource an agent's ALLOW answers one resource; the second is decided in place, where the
      * general limit would still answer it.
      */
     @Test
-    @DisplayName("RL-5: an agent's ALLOW answers one sensitive resource, then the next record is decided in place")
+    @DisplayName("An agent's ALLOW answers one sensitive resource, then the next record is decided in place")
     void asyncGate_anAgentsAllowAnswersOnlyOneSensitiveResource() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, 1, null);
         service.setAgentAllowReuse(reuse);
@@ -674,7 +676,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("docs/agent A7-3 (CF-25): a request its accountable person confirmed is not decided again in place")
+    @DisplayName("A request its accountable person confirmed is not decided again in place")
     void asyncGate_aConfirmedAgentRequestWithoutADecisionIsNotDecidedAgainInPlace() {
         ZeroTrustSpringEvent agentEvent = subjectEvent("DELEGATED_AGENT");
         when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null))
@@ -698,7 +700,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: the host can let unrecorded agent requests proceed as a person's do")
+    @DisplayName("The host can let unrecorded agent requests proceed as a person's do")
     void asyncGate_proceedSettingLetsUnrecordedAgentRequestsThrough() {
         service.setUnrecordedAgentRequest(SecurityZeroTrustProperties.UnrecordedAgentRequest.PROCEED);
         ZeroTrustSpringEvent event = subjectEvent("DELEGATED_AGENT");
@@ -710,7 +712,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: when the model cannot be reached the technical fallback decided in place is the answer")
+    @DisplayName("When the model cannot be reached the technical fallback decided in place is the answer")
     void analyze_technicalFallbackIsTheAnswer() {
         MockHttpServletRequest request = request("/api/reports");
         bindRequest(request);
@@ -730,7 +732,7 @@ class SynchronousProtectableDecisionServiceTest {
     }
 
     @Test
-    @DisplayName("A1-5: a failed analysis leaves no decision, so the request is not let through")
+    @DisplayName("A failed analysis leaves no decision, so the request is not let through")
     void analyze_failedProcessingLeavesNoDecision() {
         MockHttpServletRequest request = request("/api/reports");
         bindRequest(request);

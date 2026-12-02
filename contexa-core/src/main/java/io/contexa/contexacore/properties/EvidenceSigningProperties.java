@@ -22,7 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The keys decision records and sealed evidence are signed with (docs/agent A5-6).
+ * The keys decision records and sealed evidence are signed with.
  */
 @Data
 @ConfigurationProperties(prefix = "contexa.security.evidence.signing")

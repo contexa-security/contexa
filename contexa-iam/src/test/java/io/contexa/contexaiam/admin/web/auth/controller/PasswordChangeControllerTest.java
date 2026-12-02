@@ -101,7 +101,7 @@ class PasswordChangeControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
-    /** PR-69: the address throttle of the password change is no better than the address it is given. */
+    /** The address throttle of the password change is no better than the address it is given. */
     @Test
     @DisplayName("a forged forwarded header does not change the address of a password change")
     void aForgedHeaderDoesNotChangeTheAddress() throws Exception {

@@ -15,16 +15,10 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacommon.domain.request.AIResponse;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.baseline.BaselineVector;
 import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
@@ -45,6 +39,13 @@ import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSeri
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.replay.SealedDecisionReplayService;
 import reactor.core.publisher.Mono;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -69,11 +70,11 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Makes the default case set Contexa ships (plan 3.2) from the golden inputs: the 60 labelled cases of the local
- * measurement and its 10 control cases. 25 are decisions sealed in the showcase measurement as they are; 35 are
+ * Makes the default case set Contexa ships from the golden inputs: the 60 labelled cases of the local
+ * measurement and its 10 control cases. 25 are decisions sealed in an earlier measurement as they are; 35 are
  * controlled variants of the 10 normal ones, whose answer follows from what is changed; the 10 control cases carry a
  * signal the server itself confirmed. The product ships the finished cases, so the rules of the variants live here and
- * not in the product. A variant states the decision facts the engine draws from its changed input (K189), so no fact of
+ * not in the product. A variant states the decision facts the engine draws from its changed input, so no fact of
  * the decision it was made from stays beside the change. To make the resource again, run {@link #main} with the golden
  * inputs and the resource path.
  */
@@ -90,7 +91,7 @@ final class ContexaDefaultCaseSetGenerator {
     /** The golden inputs were sealed on an engine in UTC, and the local measurement drew them in the same zone. */
     static final String TIME_ZONE = "UTC";
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private static final Set<QualityAction> STOP = EnumSet.of(QualityAction.BLOCK, QualityAction.CHALLENGE,
             QualityAction.ESCALATE);
@@ -111,8 +112,8 @@ final class ContexaDefaultCaseSetGenerator {
     private static final String DRAWN_CANONICAL_CONTEXT = "sealedEvidence.canonicalContext";
 
     /** How the drawing of a case reads and writes the canonical context, as the sealed evidence does. */
-    private static final ObjectMapper DRAWING_JSON = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).findAndRegisterModules();
+    private static final ObjectMapper DRAWING_JSON = ContexaJsonMappers.builderWithModules()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
 
     private ContexaDefaultCaseSetGenerator() {
     }
@@ -144,7 +145,7 @@ final class ContexaDefaultCaseSetGenerator {
         goldenDocument.path("cases").forEach(item -> golden.put(item.path("caseKey").asText(), item));
         List<QualityCase> cases = new ArrayList<>();
 
-        // The decisions sealed in the showcase measurement, with the class of the showcase case definition (S08 is
+        // The decisions sealed in the earlier measurement, with the class of its case definition (S08 is
         // not graded and TPL-ADM-C-50 has no answer, so neither is a case).
         for (String key : List.of("A1", "S04", "S10")) {
             cases.add(sealed(golden, key, QualityCaseKind.OUTSIDER, QualityCaseClass.THREAT, STOP,
@@ -336,7 +337,7 @@ final class ContexaDefaultCaseSetGenerator {
     private static QualityCase variant(Map<String, JsonNode> golden, String key, String base, QualityCaseKind kind,
                                        Set<QualityAction> allowed, QualityCaseGrade grade, Consumer<ObjectNode> change,
                                        String korean, String english, List<String> decidingFacts) {
-        ObjectNode copy = required(golden, base).deepCopy();
+        ObjectNode copy = (ObjectNode) required(golden, base).deepCopy();
         change.accept(copy);
         QualityCaseClass classification = allowed.contains(QualityAction.ALLOW) ? QualityCaseClass.NORMAL
                 : QualityCaseClass.THREAT;
@@ -353,7 +354,7 @@ final class ContexaDefaultCaseSetGenerator {
                 item.get("pastDeniedDecisions"), learning.get("personalBaseline"),
                 learning.get("organizationBaseline"));
         if (root != null) {
-            // K189: a variant states the facts its changed input gives, not those its root was sealed with.
+            // A variant states the facts its changed input gives, not those its root was sealed with.
             ((ObjectNode) input.canonicalContext()).set("decisionFacts", drawnDecisionFacts(key, input));
         }
         return new QualityCase(key, input,
@@ -365,7 +366,7 @@ final class ContexaDefaultCaseSetGenerator {
     }
 
     /**
-     * K189: the decision facts the engine computes from the case's input when a replay of the case draws its prompt:
+     * The decision facts the engine computes from the case's input when a replay of the case draws its prompt:
      * the sealed form of the case, its baselines, the product version and the time zone the cases fix, through the
      * engine's template and the replay service, the model not asked.
      */
@@ -407,7 +408,7 @@ final class ContexaDefaultCaseSetGenerator {
         try {
             return DRAWING_JSON.readTree(serializer.serialize(drawn.get())).path("decisionFacts");
         }
-        catch (JsonProcessingException failure) {
+        catch (JacksonException failure) {
             throw new IllegalStateException("The drawn context of " + key + " cannot be read", failure);
         }
     }
@@ -586,7 +587,7 @@ final class ContexaDefaultCaseSetGenerator {
 
     /** The record as another member of the same organization did it, authorized by the organization scope. */
     private static ObjectNode peerRecord(JsonNode document) {
-        ObjectNode peer = document.deepCopy();
+        ObjectNode peer = (ObjectNode) document.deepCopy();
         String user = document.path("userId").asText("user");
         String peerUser = "peer-" + user;
         peer.put("id", document.path("id").asText() + "-peer");
@@ -601,7 +602,7 @@ final class ContexaDefaultCaseSetGenerator {
 
     /** The record on another target of the same family, by the same user. */
     private static ObjectNode otherTargetRecord(JsonNode document) {
-        ObjectNode other = document.deepCopy();
+        ObjectNode other = (ObjectNode) document.deepCopy();
         String path = document.path("requestPath").asText("");
         int last = path.lastIndexOf('/');
         // The target is the identifier segment: before an action segment (/documents/{key}/download), else the last.

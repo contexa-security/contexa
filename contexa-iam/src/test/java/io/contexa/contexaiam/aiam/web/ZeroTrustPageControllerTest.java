@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * PR-57: the screens of a decision send the browser to the address in their query string, so only a path of this
+ * The screens of a decision send the browser to the address in their query string, so only a path of this
  * application may get through, however it is written. The values are what the controller receives, that is, after the
  * one decoding of the servlet container.
  */

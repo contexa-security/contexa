@@ -41,18 +41,18 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * In-memory implementation of ZeroTrustActionRepository for standalone mode.
  * Uses in-memory key spaces instead of Redis Hash/String operations.
  * <p>
- * QF-47, QF-48 (DD-66): every read answers as ZeroTrustActionRedisRepository answers for the same state. An analysis
+ * Every read answers as ZeroTrustActionRedisRepository answers for the same state. An analysis
  * past its TTL is absent, as its Redis key is, and the sweep removes it; its 24 h last verified record stays as its
  * Redis key does. Outside a request too, a decision past its TTL lapses in both (only an unresolved ESCALATE stays).
  * <p>
- * Z-16 (1-d): the BLOCK MFA verification InMemoryBlockMfaStateStore records is kept here, as the Redis repository's
+ * The BLOCK MFA verification InMemoryBlockMfaStateStore records is kept here, as the Redis repository's
  * keys hold it beside the user's other BLOCK MFA state, so a logout and the removal of the user's or agents' data take
  * it with them.
  * <p>
- * QF-42: the store keeps at most {@code maxUsers} users. Past it, the users whose last write is the oldest are
+ * The store keeps at most {@code maxUsers} users. Past it, the users whose last write is the oldest are
  * released first; a user whose state restricts is never released, nor one decided within the decision's TTL.
  * <p>
- * Z-16 (N-1): each kind of state is an {@link ExpiringKeySpace}, whose keys expire as the Redis keys do; the user's
+ * Each kind of state is an {@link ExpiringKeySpace}, whose keys expire as the Redis keys do; the user's
  * lock still makes the writes of one user and a release atomic across them.
  */
 @Slf4j
@@ -60,7 +60,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
 
     private final ExpiringKeySpace<AnalysisEntry> analyses;
 
-    /** Set by a final write the calling thread made that a stricter action in effect kept out (W5-3). */
+    /** Set by a final write the calling thread made that a stricter action in effect kept out. */
     private final ThreadLocal<Boolean> finalWriteKeptStricter = new ThreadLocal<>();
     private final ExpiringKeySpace<ZeroTrustAction> lastVerified;
     /** The context of each last verified action; an action saved without one leaves none. */
@@ -72,12 +72,12 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     /** A decision without a TTL (BLOCK, PENDING_ANALYSIS) is held until it is replaced or removed. */
     private static final Duration NO_TTL = Duration.ofMillis(Long.MAX_VALUE);
     /**
-     * QF-42: a user's write record lasts past any clock; its expiry, this span after the write, orders the bound on
+     * A user's write record lasts past any clock; its expiry, this span after the write, orders the bound on
      * users, the oldest write first.
      */
     private static final Duration WRITE_ORDER_SPAN = Duration.ofMillis(Long.MAX_VALUE / 2);
 
-    /** QF-42: the default bound on users is the users of an estimated size that a share of the maximum heap holds. */
+    /** The default bound on users is the users of an estimated size that a share of the maximum heap holds. */
     static final long DEFAULT_HEAP_SHARE_DIVISOR = 20;
     static final long ESTIMATED_BYTES_PER_USER = 2_048;
     static final int MIN_DEFAULT_MAX_USERS = 1_000;
@@ -90,13 +90,13 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     /** Each user's decision audit markers, by context. */
     private final ConcurrentHashMap<String, ExpiringKeySpace<Boolean>> decisionAuditPending = new ConcurrentHashMap<>();
     private static final String DECISION_AUDIT_NO_CONTEXT = "no-context";
-    /** Z-16 (1-d): each BLOCK MFA verification, with when it lapses. */
+    /** Each BLOCK MFA verification, with when it lapses. */
     private final ExpiringKeySpace<BlockMfaVerification> blockMfaVerifications;
-    /** Q-12: each CHALLENGE still in force for the sessions that did not answer it, until it would have lapsed. */
+    /** Each CHALLENGE still in force for the sessions that did not answer it, until it would have lapsed. */
     private final ExpiringKeySpace<ChallengeHold> challengeHolds;
 
     /**
-     * QF-42: when each user's state was last written, bounded by {@link #maxUsers}: past it the oldest write goes first,
+     * When each user's state was last written, bounded by {@link #maxUsers}: past it the oldest write goes first,
      * releasing the user ({@link #releaseUser}), and a user {@link #releasable} keeps out of it never goes.
      */
     private final ExpiringKeySpace<Long> lastWrittenMs;
@@ -110,7 +110,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
 
     private volatile Duration allowValidity = ZeroTrustAction.ALLOW.getDefaultTtl();
 
-    /** Q-28: how long an ALLOW answers its context without a new analysis. */
+    /** How long an ALLOW answers its context without a new analysis. */
     public void setAllowValidity(Duration allowValidity) {
         this.allowValidity = ZeroTrustActionPrecedence.allowValidity(allowValidity);
     }
@@ -123,7 +123,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     private volatile Duration escalateValidity = ZeroTrustAction.ESCALATE.getDefaultTtl();
     private volatile Duration technicalChallengeValidity = TECHNICAL_CHALLENGE_TTL;
 
-    /** K-1: how long a CHALLENGE restricts the user. */
+    /** How long a CHALLENGE restricts the user. */
     public void setChallengeValidity(Duration challengeValidity) {
         this.challengeValidity = ZeroTrustActionPrecedence.challengeValidity(challengeValidity);
     }
@@ -132,7 +132,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         return challengeValidity;
     }
 
-    /** K-1: how long an ESCALATE stays stored. */
+    /** How long an ESCALATE stays stored. */
     public void setEscalateValidity(Duration escalateValidity) {
         this.escalateValidity = ZeroTrustActionPrecedence.escalateValidity(escalateValidity);
     }
@@ -141,7 +141,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         return escalateValidity;
     }
 
-    /** K-1: how long a CHALLENGE no model decided stays in force (Q-5). */
+    /** How long a CHALLENGE no model decided stays in force. */
     public void setTechnicalChallengeValidity(Duration technicalChallengeValidity) {
         this.technicalChallengeValidity =
                 ZeroTrustActionPrecedence.technicalChallengeValidity(technicalChallengeValidity);
@@ -155,7 +155,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         this(DEFAULT_FAIL_COUNT_TTL, Clock.systemUTC());
     }
 
-    /** QF-42: keeps at most {@code maxUsers} users; not positive, the bound derived from the maximum heap. */
+    /** Keeps at most {@code maxUsers} users; not positive, the bound derived from the maximum heap. */
     public InMemoryZeroTrustActionRepository(int maxUsers) {
         this(DEFAULT_FAIL_COUNT_TTL, Clock.systemUTC(), maxUsers);
     }
@@ -189,7 +189,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * QF-42: the default bound on users for a maximum heap of {@code maxHeapBytes}: a twentieth of the heap (5 %) at an
+     * The default bound on users for a maximum heap of {@code maxHeapBytes}: a twentieth of the heap (5 %) at an
      * estimated 2 KiB a user, between 1,000 and 1,000,000. A user past the TTL of its decision keeps its last verified
      * record, lock and write time (about 0.4 KiB); a user decided within the TTL also keeps the analysis with the
      * model's reasoning (1-4 KiB). A 512 MiB heap keeps 13,107 users, 2 GiB 52,428, 8 GiB 209,715; a JVM without a
@@ -200,7 +200,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         return (int) Math.max(MIN_DEFAULT_MAX_USERS, Math.min(MAX_DEFAULT_MAX_USERS, users));
     }
 
-    /** The most users the store keeps (QF-42). */
+    /** The most users the store keeps. */
     public int maxUsers() {
         return maxUsers;
     }
@@ -217,7 +217,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
             return ZeroTrustAction.PENDING_ANALYSIS;
         }
 
-        // As the Redis repository, a read made for a request checks the request's context binding (QF-47).
+        // As the Redis repository, a read made for a request checks the request's context binding.
         try {
             if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
                 return getCurrentAction(userId,
@@ -236,7 +236,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
             return heldBack(userId, null, ZeroTrustAction.fromString(entry.action));
         }
         // Outside a request the Redis repository answers with the 24 h last verified action, which would keep an
-        // ALLOW or CHALLENGE in force a day past its TTL; here it lapses as in a request (QF-47).
+        // ALLOW or CHALLENGE in force a day past its TTL; here it lapses as in a request.
         return heldBack(userId, null, unresolvedEscalationOrPending(userId));
     }
 
@@ -253,7 +253,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
 
         AnalysisEntry entry = settledAnalysis(userId);
         if (entry == null) {
-            // QF-47: without an analysis in its TTL only an unresolved ESCALATE stays, as in the Redis repository.
+            // Without an analysis in its TTL only an unresolved ESCALATE stays, as in the Redis repository.
             return heldBack(userId, contextBindingHash, unresolvedEscalationOrPending(userId));
         }
         ZeroTrustAction action = ZeroTrustAction.fromString(entry.action);
@@ -264,7 +264,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         return heldBack(userId, contextBindingHash, action);
     }
 
-    /** Q-12: what the context reads under a CHALLENGE held for the sessions that did not answer it. */
+    /** What the context reads under a CHALLENGE held for the sessions that did not answer it. */
     private ZeroTrustAction heldBack(String userId, String contextBindingHash, ZeroTrustAction action) {
         if (!ZeroTrustActionPrecedence.keepsActiveRestriction(ZeroTrustAction.CHALLENGE, action)) {
             return action;
@@ -274,9 +274,9 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * Q-12: as the Redis repository, a CHALLENGE in force starts what is held with the time it has left, replacing what
+     * As the Redis repository, a CHALLENGE in force starts what is held with the time it has left, replacing what
      * an earlier CHALLENGE left, and an answer without one adds its session to what is held. What an earlier CHALLENGE
-     * holds and outlasts the one in force (a short CHALLENGE no model decided, Q-5) is never shortened by it: the answer
+     * holds and outlasts the one in force (a short CHALLENGE no model decided) is never shortened by it: the answer
      * adds its session to it, so the sessions that did not answer the model's CHALLENGE stay stopped for its whole time.
      */
     @Override
@@ -536,7 +536,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
      * Stores the final analysis result unless it is less strict than an active user-level
      * BLOCK, CHALLENGE or ESCALATE, whichever session it was analysed for. A BLOCK is active
      * while its analysis says so or its flag stands (the analysis may have expired). The stricter
-     * action then stays in effect and the write is reported as applied. Z-16 (1-c): as in the Redis
+     * action then stays in effect and the write is reported as applied. As in the Redis
      * repository, a decision without its user, its action, or the observation and processing generation
      * that bind it to its audit record is not written and the write fails.
      */
@@ -566,7 +566,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         }
     }
 
-    /** Q-12: a less strict result of a session that did not answer the CHALLENGE held for it stays out. */
+    /** A less strict result of a session that did not answer the CHALLENGE held for it stays out. */
     private boolean holdKeeps(String userId, ZeroTrustAction action, Map<String, Object> fields) {
         ChallengeHold hold = challengeHolds.get(userId);
         if (hold == null || !ZeroTrustActionPrecedence.keepsActiveRestriction(ZeroTrustAction.CHALLENGE, action)) {
@@ -644,7 +644,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * QF-48: as the Redis repository, the new action keeps every field of the analysis in its TTL (one past it leaves
+     * As the Redis repository, the new action keeps every field of the analysis in its TTL (one past it leaves
      * nothing) with its action as the previous one, PENDING_ANALYSIS without one; a given context binding replaces the
      * kept one.
      */
@@ -821,7 +821,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * Z-16 (1-d): records the user's BLOCK MFA verification for {@code ttl}, for InMemoryBlockMfaStateStore, as its
+     * Records the user's BLOCK MFA verification for {@code ttl}, for InMemoryBlockMfaStateStore, as its
      * Redis key sits beside the user's other BLOCK MFA state: a logout and the removal of the user's or agents' data
      * remove it as they remove the rest.
      */
@@ -839,7 +839,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         recordWrite(userId);
     }
 
-    /** Z-16 (1-d): when the user's BLOCK MFA verification lapses; null without one in force. */
+    /** When the user's BLOCK MFA verification lapses; null without one in force. */
     public Instant getBlockMfaVerifiedUntil(String userId) {
         userId = ZeroTrustUserKey.of(userId);
         if (isBlank(userId)) {
@@ -860,7 +860,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         return verification != null ? verification.contextBindingHash() : null;
     }
 
-    /** Z-16 (1-d): removes the user's BLOCK MFA verification. */
+    /** Removes the user's BLOCK MFA verification. */
     public void clearBlockMfaVerified(String userId) {
         userId = ZeroTrustUserKey.of(userId);
         if (!isBlank(userId)) {
@@ -908,9 +908,9 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * Releases what no read can return any more: an analysis past its TTL (QF-48: it is absent to every read, as its
+     * Releases what no read can return any more: an analysis past its TTL (it is absent to every read, as its
      * Redis key), a last verified record after its 24 h, MFA counters, retry and audit markers past their time.
-     * Decisions without a TTL (BLOCK) stay. QF-42: a user's lock goes once nothing of the user is left and no thread
+     * Decisions without a TTL (BLOCK) stay. A user's lock goes once nothing of the user is left and no thread
      * holds it, and the users past the bound are released. The sweep takes no lock and makes none: a key space removes
      * an entry only while it is still the one past its time, so a decision written meanwhile stays.
      */
@@ -948,13 +948,13 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         lastVerified.forEach((userId, action) -> lastWrittenMs.putIfAbsent(userId, nowMs));
     }
 
-    /** QF-42: the user's latest write; a user past the bound releases the users written the longest ago. */
+    /** The user's latest write; a user past the bound releases the users written the longest ago. */
     private void recordWrite(String userId) {
         lastWrittenMs.put(userId, clock.millis());
     }
 
     /**
-     * QF-42: releases a user the bound chose, the oldest write first; the key space has skipped the user already if it
+     * Releases a user the bound chose, the oldest write first; the key space has skipped the user already if it
      * was written since it was chosen. A user whose state restricts ({@link #restricts}) is never released, nor one
      * decided within the decision's TTL (an ALLOW's 15 s): releasing it would only bring the same analysis again; the
      * store holds more while only such users are left. A user in use by another thread is skipped too.
@@ -1039,7 +1039,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
 
     /**
      * Takes the user's lock. The sweep may retire a lock that a thread looked up but had not taken yet; that thread
-     * then takes the lock in the map instead, so two threads never hold different locks of one user (QF-42).
+     * then takes the lock in the map instead, so two threads never hold different locks of one user.
      */
     ReentrantLock lockUser(String userId) {
         userId = ZeroTrustUserKey.of(userId);
@@ -1067,7 +1067,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * Removes the user's lock when nothing of the user is left and no thread holds it (QF-42). It is removed while this
+     * Removes the user's lock when nothing of the user is left and no thread holds it. It is removed while this
      * thread alone holds it, so a thread waiting for it takes the user's next lock ({@link #lockUser}).
      */
     private void retireLockIfUnused(String userId) {
@@ -1097,7 +1097,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     /**
-     * QF-48: as the Redis repository, the analysis keeps every field it had in its TTL and its previous action; the
+     * As the Redis repository, the analysis keeps every field it had in its TTL and its previous action; the
      * BLOCK flag goes and the new action is the last verified one.
      */
     @Override
@@ -1126,7 +1126,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         recordWrite(userId);
     }
 
-    /** QF-48: the user's analysis in its TTL; past it the analysis is absent, as its Redis key is. */
+    /** The user's analysis in its TTL; past it the analysis is absent, as its Redis key is. */
     private AnalysisEntry liveAnalysis(String userId) {
         AnalysisEntry entry = analyses.get(userId);
         return entry != null && entry.action != null ? entry : null;
@@ -1221,7 +1221,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         log.warn("[InMemoryZTARepository] Stored ESCALATE ended: userId={}, action={}", userId, replacement);
     }
 
-    /** Q-12: a CHALLENGE no longer stored, in force for every context but those that answered it. */
+    /** A CHALLENGE no longer stored, in force for every context but those that answered it. */
     private record ChallengeHold(String since, Set<String> answered) {
 
         static ChallengeHold startedBy(String decidedAt, String context) {
@@ -1256,7 +1256,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         String requestId;
         String contextBindingHash;
         String llmProposedAction;
-        /** Q-5: the action is a CHALLENGE no model decided. */
+        /** The action is a CHALLENGE no model decided. */
         boolean technicalChallenge;
 
         /** Every field, as the Redis repository reads the whole analysis hash before it rewrites it. */

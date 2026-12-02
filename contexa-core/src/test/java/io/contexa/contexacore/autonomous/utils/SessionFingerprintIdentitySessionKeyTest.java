@@ -36,11 +36,11 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * bridge v2: the session place of the context binding names the sign-in the request's identity names (the session key
+ * The session place of the context binding names the sign-in the request's identity names (the session key
  * of an application without sessions), after an agent's session and a token's login and before the servlet session, by
  * the order {@link RequestIdentity#sessionId} names the request's session.
  */
-@DisplayName("맥락 해시의 세션 자리는 신원의 로그인 구분 값을 따른다(bridge v2)")
+@DisplayName("The session place of the context hash follows the identity's session key")
 class SessionFingerprintIdentitySessionKeyTest {
 
     private static final String ADDRESS = "10.0.0.1";
@@ -52,7 +52,7 @@ class SessionFingerprintIdentitySessionKeyTest {
     }
 
     @Test
-    @DisplayName("갈래 N: 신원의 로그인 구분 값이 맥락 해시의 세션 자리에 들어간다")
+    @DisplayName("Without Spring Security the identity's session key takes the session place of the context hash")
     void theSessionKeyOfTheIdentityIsTheSessionOfTheBinding() {
         MockHttpServletRequest request = request();
         request.setRequestedSessionId("J-1");
@@ -63,7 +63,7 @@ class SessionFingerprintIdentitySessionKeyTest {
     }
 
     @Test
-    @DisplayName("같은 주소와 브라우저에서 온 두 로그인은 두 맥락이다")
+    @DisplayName("Two sign-ins from the same address and browser are two contexts")
     void twoSignInsFromOneAddressAndBrowserAreTwoContexts() {
         MockHttpServletRequest first = request();
         identify(first, ContexaIdentity.Source.REQUEST_ATTRIBUTE, "login-seq-1", null);
@@ -75,7 +75,7 @@ class SessionFingerprintIdentitySessionKeyTest {
     }
 
     @Test
-    @DisplayName("토큰의 sid가 신원의 로그인 구분 값보다 앞선다")
+    @DisplayName("The token's sid comes before the identity's session key")
     void theTokensLoginComesBeforeTheIdentitysSessionKey() {
         JwtAuthenticationToken token = token("login-1");
         MockHttpServletRequest request = request();
@@ -86,7 +86,7 @@ class SessionFingerprintIdentitySessionKeyTest {
     }
 
     @Test
-    @DisplayName("보안 문맥을 적재하는 코드가 준 인증으로 해시를 만들 때 신원의 로그인 구분 값을 쓰고 문맥은 읽지 않는다")
+    @DisplayName("A hash of the authentication the security context loader hands over uses the identity's session key and does not read the context")
     void theBindingOfALoadingContextReadsTheIdentityAndNotTheContext() {
         MockHttpServletRequest request = request();
         identify(request, ContexaIdentity.Source.RESOLVER, "login-seq-7", null);
@@ -99,7 +99,7 @@ class SessionFingerprintIdentitySessionKeyTest {
     }
 
     @Test
-    @DisplayName("다음 요청 해시는 로그인 때 다시 해석한 신원의 로그인 구분 값을 따른다")
+    @DisplayName("The next request's hash follows the session key of the identity resolved again at sign-in")
     void theNextRequestFollowsTheIdentityReadAgainForTheSignIn() {
         Authentication signedIn = UsernamePasswordAuthenticationToken.authenticated("alice", null, List.of());
         SecurityContextHolder.getContext().setAuthentication(signedIn);
@@ -112,7 +112,7 @@ class SessionFingerprintIdentitySessionKeyTest {
     }
 
     @Test
-    @DisplayName("다음 요청 해시는 로그인 전에 만난 다른 신원의 로그인 구분 값을 쓰지 않고 로그인이 남긴 세션을 따른다")
+    @DisplayName("The next request's hash ignores another identity's session key met before the sign-in and follows the session the sign-in left")
     void theNextRequestIgnoresAnIdentityMetBeforeTheSignIn() {
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated("admin", null, List.of()));
@@ -133,7 +133,7 @@ class SessionFingerprintIdentitySessionKeyTest {
 
     private static void identify(MockHttpServletRequest request, ContexaIdentity.Source source, String sessionKey,
                                  Authentication readFrom) {
-        ContexaSubject subject = ContexaSubject.of("kim01", "kim01@seum.example").sessionKey(sessionKey).build();
+        ContexaSubject subject = ContexaSubject.of("kim01", "kim01@corp.example").sessionKey(sessionKey).build();
         request.setAttribute(BridgeRequestAttributes.SUBJECT_IDENTITY,
                 ContexaIdentity.resolved(subject, source, Set.of(), readFrom));
     }

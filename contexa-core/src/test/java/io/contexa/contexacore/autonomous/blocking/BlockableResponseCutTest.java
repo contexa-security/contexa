@@ -31,8 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * How a response is cut once a BLOCK applies to it (docs/showcase/응답차단-수정계획.md RT-3, R-2, R-3): every way of
- * writing it ends the same. Before the response is committed nothing written before the decision goes out: 403 and the
+ * How a response is cut once a BLOCK applies to it: every way of writing it ends the same. Before the response is
+ * committed nothing written before the decision goes out: 403 and the
  * marker only. After it is committed the marker follows what already went, and nothing is written after the cut, even
  * when the application catches the failure and writes again.
  */
@@ -63,7 +63,7 @@ class BlockableResponseCutTest {
     }
 
     /**
-     * R-12: the engine's own deny response of a BLOCK decided before the response (a synchronous decision) carries no
+     * The engine's own deny response of a BLOCK decided before the response (a synchronous decision) carries no
      * protected data and is not cut; it is found through any wrapper laid over the cut's own.
      */
     @Test

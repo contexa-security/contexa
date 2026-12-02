@@ -82,9 +82,11 @@ public class MfaStateMachineConfiguration extends EnumStateMachineConfigurerAdap
     }
 
     /**
-     * The library declares its annotation post processor through a non-static method of a configuration of its own, so that
-     * configuration is made before every post processor is there, and Spring's checker said so in the start log of every
-     * application with Contexa on. It is infrastructure, which is what the checker asks to be told (PR-29).
+     * Spring State Machine before 4.0.2 declares its annotation post processor through a non-static method of a
+     * configuration of its own, so that configuration is made before every post processor is there, and Spring's checker
+     * said so in the start log of every application with Contexa on. It is infrastructure, which is what the checker asks
+     * to be told. State Machine 4.0.2 declares the method static and no longer warns; the role is kept for an
+     * application that pins an earlier version.
      */
     @Bean(name = "contexaStateMachineInfrastructureRole")
     static BeanFactoryPostProcessor contexaStateMachineInfrastructureRole() {

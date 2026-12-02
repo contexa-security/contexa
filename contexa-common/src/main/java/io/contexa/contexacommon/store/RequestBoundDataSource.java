@@ -30,7 +30,7 @@ import java.time.Duration;
 
 /**
  * Contexa's own pool as a request sees it. The pool's wait, a minute by default, stays for the engine's long work; a
- * thread that serves a request waits about a second for a connection, and not at all while the gate is down (PR-51).
+ * thread that serves a request waits about a second for a connection, and not at all while the gate is down.
  * Inside a protected call a connection also stops waiting for a database that took the statement and does not answer,
  * a lock held on a table or a machine that froze, instead of holding the request until the socket gives up; the method
  * of the application is not touched by that. A failed wait lowers the gate, and the gate raises itself.

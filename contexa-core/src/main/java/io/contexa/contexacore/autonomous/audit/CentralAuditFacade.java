@@ -15,8 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.audit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +34,7 @@ public class CentralAuditFacade {
 
     private final AuditLogRepository auditLogRepository;
     private final ApplicationEventPublisher eventPublisher;
-    /** docs/agent A5-6: the category whose records are sealed (the decision records). */
+    /** The category whose records are sealed (the decision records). */
     static final String SEALED_CATEGORY = "SECURITY_DECISION";
 
     private final Object sealLock = new Object();
@@ -47,8 +46,7 @@ public class CentralAuditFacade {
                               ObjectMapper objectMapper) {
         this.auditLogRepository = auditLogRepository;
         this.eventPublisher = eventPublisher;
-        this.objectMapper = objectMapper.copy();
-        this.objectMapper.registerModule(new JavaTimeModule());
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -90,7 +88,7 @@ public class CentralAuditFacade {
     }
 
     /**
-     * docs/agent A5-6: the signer decision records are sealed with; without one they are saved as before and read as
+     * The signer decision records are sealed with; without one they are saved as before and read as
      * not verifiable.
      */
     public void setEvidenceSigner(EvidenceSigner evidenceSigner) {
@@ -98,7 +96,7 @@ public class CentralAuditFacade {
     }
 
     /**
-     * Saves the record; a decision record is sealed after the decision record saved before it (docs/agent A5-6). The
+     * Saves the record; a decision record is sealed after the decision record saved before it. The
      * records this facade saves are linked in the order it saves them.
      */
     private void save(AuditLog auditLog) {
@@ -111,7 +109,7 @@ public class CentralAuditFacade {
                     .findTopByEventCategoryAndRecordHashIsNotNullOrderByIdDesc(SEALED_CATEGORY)
                     .map(AuditLog::getRecordHash)
                     .orElse(null);
-            // K144: the time the hash covers is the one stored; a record without one gets it here, before the seal.
+            // The time the hash covers is the one stored; a record without one gets it here, before the seal.
             if (auditLog.getTimestamp() == null) {
                 auditLog.setTimestamp(LocalDateTime.now());
             }

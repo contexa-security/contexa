@@ -31,7 +31,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W6-12 (P6-CHANGE-9): the render names the stored IDs of the past records it drew, one per drawn line, so the seal
+ * The render names the stored IDs of the past records it drew, one per drawn line, so the seal
  * keeps which records the model was given; a record past the list cap is not drawn and not named.
  */
 class PastRecordIdsPromptTest {

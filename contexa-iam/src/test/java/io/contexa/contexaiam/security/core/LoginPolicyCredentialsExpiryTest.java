@@ -34,7 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** K76: the account's column says whether its password is past the policy's days, as a sign-in reads it. */
+/** The account's column says whether its password is past the policy's days, as a sign-in reads it. */
 class LoginPolicyCredentialsExpiryTest {
 
     private final UserRepository users = mock(UserRepository.class);

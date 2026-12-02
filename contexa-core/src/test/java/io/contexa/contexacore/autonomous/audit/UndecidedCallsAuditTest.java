@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 class UndecidedCallsAuditTest {
 
     @Test
-    @DisplayName("Q-7: the interval without decisions is on the audit log, with how many calls passed in it")
+    @DisplayName("The interval without decisions is on the audit log, with how many calls passed in it")
     void theIntervalIsOnTheAuditLog() {
         CentralAuditFacade audit = mock(CentralAuditFacade.class);
         Instant from = Instant.parse("2026-11-05T10:00:00Z");

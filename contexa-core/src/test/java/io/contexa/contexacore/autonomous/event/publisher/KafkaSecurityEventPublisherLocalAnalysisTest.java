@@ -31,6 +31,7 @@ import io.contexa.contexacore.testsupport.AdjustableClock;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.mockito.ArgumentCaptor;
@@ -53,7 +54,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-26 (PR-79): an event Kafka did not take is analysed on the node that had it, as standalone analyses it, so a topic
+ * An event Kafka did not take is analysed on the node that had it, as standalone analyses it, so a topic
  * that cannot be used costs no decision. The event keeps one id on both ways, so one that reached the broker after all
  * is not analysed twice.
  */
@@ -92,6 +93,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("A send refused before it left is analysed here")
     void aSendRefusedBeforeItLeftIsAnalysedHere() {
         aTopicThatCannotBeUsed();
         publisher();
@@ -103,6 +105,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("A delivery that failed is analysed here off the producers thread")
     void aDeliveryThatFailedIsAnalysedHereOffTheProducersThread() {
         CompletableFuture<SendResult<String, Object>> delivery = new CompletableFuture<>();
         when(template.send(anyString(), anyString(), any())).thenReturn(delivery);
@@ -120,6 +123,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("An event that waited too long for the broker is analysed here")
     void anEventThatWaitedTooLongForTheBrokerIsAnalysedHere() {
         CountDownLatch release = new CountDownLatch(1);
         when(template.send(anyString(), anyString(), any())).thenAnswer(call -> {
@@ -141,6 +145,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("An event Kafka took is not analysed here")
     void anEventKafkaTookIsNotAnalysedHere() {
         when(template.send(anyString(), anyString(), any())).thenReturn(CompletableFuture.completedFuture(null));
         publisher();
@@ -153,6 +158,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("An analysis that fails stops neither the next event nor the dead letter")
     void anAnalysisThatFailsStopsNeitherTheNextEventNorTheDeadLetter() {
         aTopicThatCannotBeUsed();
         List<String> sessions = new CopyOnWriteArrayList<>();
@@ -171,6 +177,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("Without an analysis a failed event goes only to the dead letter")
     void withoutAnAnalysisAFailedEventGoesOnlyToTheDeadLetter() {
         aTopicThatCannotBeUsed();
         publisher = new KafkaSecurityEventPublisher(template, properties);
@@ -182,6 +189,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("An event keeps one ID on both ways")
     void anEventKeepsOneIdOnBothWays() {
         ArgumentCaptor<Object> sent = ArgumentCaptor.forClass(Object.class);
         when(template.send(anyString(), anyString(), sent.capture())).thenThrow(new KafkaException("Send failed"));
@@ -198,6 +206,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
     }
 
     @Test
+    @DisplayName("An ID the event has is kept")
     void anIdTheEventHasIsKept() {
         when(template.send(anyString(), anyString(), any())).thenThrow(new KafkaException("Send failed"));
         when(template.send(anyString(), any())).thenReturn(CompletableFuture.completedFuture(null));
@@ -213,6 +222,7 @@ class KafkaSecurityEventPublisherLocalAnalysisTest {
 
     /** An event that reached the broker after all, or came back from the dead letters, is the one already analysed. */
     @Test
+    @DisplayName("The same event coming twice is analysed once")
     void theSameEventComingTwiceIsAnalysedOnce() {
         ZeroTrustSpringEvent event = KafkaSecurityEventPublisher.withEventId(event("session-1"));
         SecurityEventProcessor processor = mock(SecurityEventProcessor.class);

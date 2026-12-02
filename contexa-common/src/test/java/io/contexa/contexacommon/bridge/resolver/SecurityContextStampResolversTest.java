@@ -52,6 +52,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Authentication resolver carries the signed-in account's creation time")
     void authenticationResolverCarriesTheSignedInAccountsCreationTime() {
         LocalDateTime createdAt = LocalDateTime.of(2025, 4, 1, 9, 30);
         UserDto account = UserDto.builder().username("alice").createdAt(createdAt).build();
@@ -66,12 +67,13 @@ class SecurityContextStampResolversTest {
                 new BridgeProperties()
         ).orElseThrow();
 
-        // The user store keeps a wall-clock time of this JVM's zone; the stamp carries it as an instant (W1-10).
+        // The user store keeps a wall-clock time of this JVM's zone; the stamp carries it as an instant.
         assertThat(stamp.attributes())
                 .containsEntry("accountCreatedAt", createdAt.atZone(ZoneId.systemDefault()).toInstant().toString());
     }
 
     @Test
+    @DisplayName("Authentication resolver should extract rich context from principal and details")
     void authenticationResolverShouldExtractRichContextFromPrincipalAndDetails() {
         Instant authenticationTime = Instant.parse("2026-03-23T10:15:30Z");
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
@@ -106,6 +108,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Authentication resolver should support configured security context field names")
     void authenticationResolverShouldSupportConfiguredSecurityContextFieldNames() {
         BridgeProperties properties = new BridgeProperties();
         properties.getAuthentication().getSecurityContext().setDisplayNameKeys(List.of("personName"));
@@ -147,6 +150,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Authorization resolver should extract effect scope and privileges from security context details")
     void authorizationResolverShouldExtractEffectScopeAndPrivilegesFromSecurityContextDetails() {
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 new CustomPrincipal("alice", "Alice Kim", "WORKFORCE", "tenant-acme", "finance"),
@@ -181,6 +185,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Authorization resolver should support configured security context field names")
     void authorizationResolverShouldSupportConfiguredSecurityContextFieldNames() {
         BridgeProperties properties = new BridgeProperties();
         properties.getAuthorization().getSecurityContext().setAuthorizationEffectKeys(List.of("authzDecision"));
@@ -224,6 +229,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Authentication resolver should not derive assurance from MFA presence alone")
     void authenticationResolverShouldNotDeriveAssuranceFromMfaPresenceAlone() {
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 new CustomPrincipal("alice", "Alice Kim", "WORKFORCE", "tenant-acme", "finance"),
@@ -245,6 +251,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Authorization resolver should keep privileged null when only authority names suggest elevation")
     void authorizationResolverShouldKeepPrivilegedNullWhenOnlyAuthorityNamesSuggestElevation() {
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 new CustomPrincipal("alice", "Alice Kim", "WORKFORCE", "tenant-acme", "finance"),
@@ -266,6 +273,7 @@ class SecurityContextStampResolversTest {
     }
 
     @Test
+    @DisplayName("Resolvers should read bridge authentication details from security context token")
     void resolversShouldReadBridgeAuthenticationDetailsFromSecurityContextToken() {
         BridgeAuthenticationDetails details = new BridgeAuthenticationDetails(
                 "SESSION",
@@ -330,9 +338,9 @@ class SecurityContextStampResolversTest {
         assertThat(authorizationStamp.effectiveRoles()).contains("ROLE_FINANCE", "ROLE_USER");
     }
 
-    /** The principal names its user by {@link Principal#getName()}, the one subject rule (R-10); the rest is private. */
+    /** The principal names its user by {@link Principal#getName()}, the one subject rule; the rest is private. */
     @Test
-    @DisplayName("사용자 객체의 비공개 접근자로 인증·인가 사실을 읽고, 주체는 getName()이다")
+    @DisplayName("Authentication and authorization facts are read through private accessors of the user object, and the subject is getName()")
     void resolversShouldSupportPrivateAccessorsOnCustomSecurityContextObjects() {
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 new PrivatePrincipal("alice", "Alice Private", "WORKFORCE"),

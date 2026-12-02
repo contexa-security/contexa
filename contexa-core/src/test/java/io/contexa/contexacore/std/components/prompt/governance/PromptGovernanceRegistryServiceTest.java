@@ -6,6 +6,7 @@ import io.contexa.contexacore.std.components.prompt.PromptReleaseStatus;
 import io.contexa.contexacore.repository.prompt.PromptGovernanceRegistryRepository;
 import io.contexa.contexacore.domain.entity.prompt.PromptGovernanceRegistryRecord;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -37,6 +38,7 @@ class PromptGovernanceRegistryServiceTest {
     }
 
     @Test
+    @DisplayName("Register prompt artifact persists governed descriptor")
     void registerPromptArtifactPersistsGovernedDescriptor() {
         PromptGovernanceDescriptor descriptor = descriptor();
         when(repository.findFirstByRegistryScopeAndPromptKeyAndPromptVersionOrderByUpdatedAtDesc(
@@ -55,7 +57,7 @@ class PromptGovernanceRegistryServiceTest {
         verify(repository).save(captor.capture());
         PromptGovernanceRegistryRecord saved = captor.getValue();
         assertThat(saved.getPromptKey()).isEqualTo("cortex.security-decision");
-        // A new row takes the declaration as its first value, in the canonical vocabulary (decision 1).
+        // A new row takes the declaration as its first value, in the canonical vocabulary.
         assertThat(saved.getReleaseStatus()).isEqualTo("ACTIVE");
         assertThat(saved.getReleaseApprovalReference()).isEqualTo("P0-Preflight/E0-2");
         assertThat(saved.getPromptArtifactHashSha256()).hasSize(64);
@@ -66,6 +68,7 @@ class PromptGovernanceRegistryServiceTest {
     }
 
     @Test
+    @DisplayName("Sync of an existing row refreshes code content and leaves the release workflow fields alone")
     void syncOfAnExistingRowRefreshesCodeContentAndLeavesTheReleaseWorkflowFieldsAlone() {
         PromptGovernanceDescriptor descriptor = descriptor();
         LocalDateTime operatorUpdate = LocalDateTime.of(2026, 10, 1, 9, 0);
@@ -112,6 +115,7 @@ class PromptGovernanceRegistryServiceTest {
     }
 
     @Test
+    @DisplayName("Sync of an unchanged row does not write or move its update time")
     void syncOfAnUnchangedRowDoesNotWriteOrMoveItsUpdateTime() {
         PromptGovernanceDescriptor descriptor = descriptor();
         LocalDateTime operatorUpdate = LocalDateTime.of(2026, 10, 1, 9, 0);
@@ -148,6 +152,7 @@ class PromptGovernanceRegistryServiceTest {
     }
 
     @Test
+    @DisplayName("Get snapshot summarizes governance readiness")
     void getSnapshotSummarizesGovernanceReadiness() {
         when(repository.findByRegistryScopeOrderByUpdatedAtDesc(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE))
                 .thenReturn(List.of(PromptGovernanceRegistryRecord.builder()
@@ -189,11 +194,12 @@ class PromptGovernanceRegistryServiceTest {
     }
 
     /**
-     * N-GOV-6: a new version that declares production (the build default does) entered ACTIVE with the latest update
+     * A new version that declares production (the build default does) entered ACTIVE with the latest update
      * time and took the default selection from the release the gate activated. Beside an active release of a bundle
-     * this build runs it enters AVAILABLE; the release it found keeps its state (PV-4).
+     * this build runs it enters AVAILABLE; the release it found keeps its state.
      */
     @Test
+    @DisplayName("A declared production enters available beside an active release of a bundle this build runs")
     void aDeclaredProductionEntersAvailableBesideAnActiveReleaseOfABundleThisBuildRuns() {
         PromptGovernanceDescriptor descriptor = descriptor();
         PromptGovernanceRegistryRecord active = release(SecurityDecisionPromptBundles.V1.version(), "ACTIVE");
@@ -219,10 +225,11 @@ class PromptGovernanceRegistryServiceTest {
     }
 
     /**
-     * N-GOV-6: an active release of a bundle this build no longer runs (an earlier version of the build default) does
+     * An active release of a bundle this build no longer runs (an earlier version of the build default) does
      * not hold a new build default back: it enters as declared, so the registry selects a bundle the build can run.
      */
     @Test
+    @DisplayName("A declared production enters as declared beside an active release of a bundle this build no longer runs")
     void aDeclaredProductionEntersAsDeclaredBesideAnActiveReleaseOfABundleThisBuildNoLongerRuns() {
         PromptGovernanceDescriptor descriptor = descriptor();
         PromptGovernanceRegistryRecord earlier = release("2026.03.26-e0.1", "PRODUCTION");

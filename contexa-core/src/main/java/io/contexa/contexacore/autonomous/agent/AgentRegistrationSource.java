@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
-/** How an agent came into the registry (A1-6). */
+/** How an agent came into the registry. */
 public enum AgentRegistrationSource {
 
     /** Seen in a request before anyone registered it. */

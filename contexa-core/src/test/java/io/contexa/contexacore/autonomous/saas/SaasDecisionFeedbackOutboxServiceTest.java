@@ -15,7 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.saas;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.AdminOverride;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.saas.dto.DecisionFeedbackPayload;
@@ -28,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 import java.util.Optional;

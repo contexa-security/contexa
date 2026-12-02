@@ -15,11 +15,10 @@
  */
 package io.contexa.contexaiam.admin.promptquality.measure;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacommon.domain.request.AIResponse;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
@@ -60,6 +59,8 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import reactor.core.publisher.Mono;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -79,7 +80,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * Quality plan 3.3: a measurement goes through the operator's replay of a decision given in memory and the engine's
+ * A measurement goes through the operator's replay of a decision given in memory and the engine's
  * replay service, the model stood in for by a pipeline that draws the prompt and answers, and leaves no record of a
  * decision: no decision observation, no sealed package, no outcome, and the baselines are neither learned nor read
  * as Contexa keeps them; the answers carry the prompts the template drew.
@@ -89,8 +90,8 @@ class PromptQualityMeasurementRecordsPostgresTest {
 
     private static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     private static final String TENANT_SCOPE = "TENANT_A";
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).findAndRegisterModules();
+    private static final ObjectMapper MAPPER = ContexaJsonMappers.builderWithModules()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
 
@@ -200,14 +201,14 @@ class PromptQualityMeasurementRecordsPostgresTest {
                 assertThat(jdbc.queryForObject("select count(*) from " + table, Integer.class)).as(table).isZero();
             }
             verifyNoInteractions(baselines);
-            // The replay of each case is audited as the replay of a decision given in memory (out of plan P19).
+            // The replay of each case is audited as the replay of a decision given in memory.
             ArgumentCaptor<AuditRecord> records = ArgumentCaptor.forClass(AuditRecord.class);
             verify(audit, atLeastOnce()).recordAsync(records.capture());
             assertThat(records.getAllValues()).hasSize(2);
             assertThat(records.getAllValues()).allSatisfy(record ->
                     assertThat(record.getDetails()).containsEntry("given", true));
 
-            // Quality plan 3.2 (P28): a measurement of another scope replays the version of that scope, which the
+            // A measurement of another scope replays the version of that scope, which the
             // platform scope does not have; the engine draws its organization's block.
             versions.registerProducts(TENANT_SCOPE);
             versions.create(TENANT_SCOPE, """

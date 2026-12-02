@@ -1,5 +1,5 @@
 -- Admin Menu Initial Data
--- Source seed: current admin_menu data from the operational DB on 2026-05-07.
+-- The admin menus every installation starts with.
 -- data_page is the menu business key used by AdminMenuService.
 
 -- ----------------------------------------------------------------
@@ -57,7 +57,7 @@ DELETE FROM ctxa_admin_menu_role r
 DELETE FROM ctxa_admin_menu
  WHERE data_page = 'ai-monitor-operations';
 
--- Console plan 5-1: the AI monitor's four pages became the Zero Trust console's screens; their addresses now open
+-- The AI monitor's four pages became the Zero Trust console's screens; their addresses now open
 -- the console (AiMonitorController), so their menus go.
 DELETE FROM ctxa_admin_menu_role r
  USING ctxa_admin_menu m
@@ -66,13 +66,6 @@ DELETE FROM ctxa_admin_menu_role r
 
 DELETE FROM ctxa_admin_menu
  WHERE data_page IN ('ai-monitor-overview', 'ai-monitor-llm', 'ai-monitor-failures', 'ai-monitor-readiness');
-DELETE FROM ctxa_admin_menu_role r
- USING ctxa_admin_menu m
- WHERE r.menu_id = m.id
-   AND m.data_page IN ('prompt-quality-official', 'prompt-quality-enterprise-official');
-
-DELETE FROM ctxa_admin_menu
- WHERE data_page IN ('prompt-quality-official', 'prompt-quality-enterprise-official');
 
 UPDATE ctxa_admin_menu
    SET name = 'menu.nav.aiMonitor'
@@ -116,31 +109,31 @@ SELECT s.name, s.url, s.icon, s.parent_id, s.menu_order, s.enabled, s.menu_type,
  WHERE NOT EXISTS (SELECT 1 FROM updated u WHERE u.data_page = s.data_page)
    AND NOT EXISTS (SELECT 1 FROM ctxa_admin_menu m WHERE m.data_page = s.data_page);
 
--- Plan 6-6: the release screens became the prompt version screens. An installation keeps its menu row, and the
+-- The release screens became the prompt version screens. An installation keeps its menu row, and the
 -- roles given to it, under the new page; the seed below then renames it and points it at the new address.
 UPDATE ctxa_admin_menu SET data_page = 'prompt-quality-versions'
  WHERE data_page = 'prompt-quality-releases'
    AND NOT EXISTS (SELECT 1 FROM ctxa_admin_menu m WHERE m.data_page = 'prompt-quality-versions');
 
--- Quality plan 3.7, 3.8: the sealed prompts became the sealed evidence. An installation keeps its menu row, and the
+-- The sealed prompts became the sealed evidence. An installation keeps its menu row, and the
 -- roles given to it, under the new page; the seed below then renames it and points it at the new address.
 UPDATE ctxa_admin_menu SET data_page = 'prompt-quality-evidence'
  WHERE data_page = 'prompt-inspection-packages'
    AND NOT EXISTS (SELECT 1 FROM ctxa_admin_menu m WHERE m.data_page = 'prompt-quality-evidence');
 
--- The official verification and the inspection overview went: their menus go, with the roles given to them.
+-- The inspection overview went: its menu goes, with the roles given to it.
 DELETE FROM ctxa_admin_menu_role r
  USING ctxa_admin_menu m
  WHERE r.menu_id = m.id
-   AND m.data_page IN ('prompt-quality-resources', 'prompt-quality-runtime-evidence', 'prompt-inspection-overview');
+   AND m.data_page IN ('prompt-inspection-overview');
 
 DELETE FROM ctxa_admin_menu
- WHERE data_page IN ('prompt-quality-resources', 'prompt-quality-runtime-evidence', 'prompt-inspection-overview');
+ WHERE data_page IN ('prompt-inspection-overview');
 
 -- ----------------------------------------------------------------
 -- Submenu items (parent_id resolved by data_page for stability under regenerated IDs)
 -- ----------------------------------------------------------------
--- Quality plan 3.8: the prompt quality assurance group holds its menus in the order of its screens' menu bar
+-- The prompt quality assurance group holds its menus in the order of its screens' menu bar
 -- (PromptQualityScreens): quality status, labelled cases, measure and compare, prompt versions, sealed evidence. An
 -- installation gets the new menus and the new order from the same statement, which updates the rows it has and adds
 -- only those it has not.

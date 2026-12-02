@@ -38,7 +38,7 @@ import java.util.concurrent.Callable;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K129: a model call the provider call limit cuts closes its connection, so the model server stops the answer nobody
+ * A model call the provider call limit cuts closes its connection, so the model server stops the answer nobody
  * waits for and the next call does not run beside it. The call is the one a model client makes on the Reactor Netty
  * request factory Contexa gives its model calls; the server reads the request, answers nothing and reads on until the
  * client closes. The limit leaves the client the time to send the request first.

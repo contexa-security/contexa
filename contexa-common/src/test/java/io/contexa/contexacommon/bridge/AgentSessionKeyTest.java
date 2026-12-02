@@ -30,7 +30,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A1-11: an agent's or a client's token request is grouped within that agent: by the login session its token carries,
+ * An agent's or a client's token request is grouped within that agent: by the login session its token carries,
  * else its delegation, else the token. A person's token and a request without a token have no agent session.
  */
 class AgentSessionKeyTest {

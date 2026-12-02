@@ -31,7 +31,7 @@ public final class ActionFamilyResolver {
     public static final String HOST = "host";
     public static final String INFERRED = "inferred";
 
-    /** What the host declares: on the request first, then the one action of the protected method's descriptor (W2-11). */
+    /** What the host declares: on the request first, then the one action of the protected method's descriptor. */
     private static final List<String> DECLARED_KEYS =
             List.of("actionFamily", "currentActionFamily", "operation", "protectableActionFamily");
     private static final String METHOD_KEY = "protectableMethod";

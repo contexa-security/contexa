@@ -54,9 +54,9 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 /**
- * Where an agent's request meets the confirmation of the person accountable for it (docs/agent A5-2, A5-9, F-2). A
+ * Where an agent's request meets the confirmation of the person accountable for it. A
  * request asks for a confirmation when the decision in force for the agent is a CHALLENGE, or when the person's
- * delegation to the agent has expired or not started (F-2); a request under a revoked delegation is refused. The
+ * delegation to the agent has expired or not started; a request under a revoked delegation is refused. The
  * agent answers {@code 403 AGENT_CONFIRMATION_REQUIRED} with the confirmation's identifier and where to poll it, and
  * sends the same request again once approved: the approval bound to that request is used then, once, and the
  * request runs with the agent's own authorities. An agent may name its confirmation in the
@@ -74,11 +74,11 @@ public class AgentConfirmationGate {
      * identifiers a confirmation cannot keep whole.
      */
     public static final String CONFIRMATION_UNBINDABLE = "AGENT_CONFIRMATION_UNBINDABLE";
-    /** The answer to a request outside the agent's narrowed scope (A5-4). */
+    /** The answer to a request outside the agent's narrowed scope. */
     public static final String SCOPE_NARROWED = "AGENT_SCOPE_NARROWED";
-    /** The answer to a request past the agent's call limit (A5-7). */
+    /** The answer to a request past the agent's call limit. */
     public static final String CALL_LIMIT = AgentCallGuard.CALL_LIMIT;
-    /** The request's binding, kept for a CHALLENGE decided in the request (A5-2). */
+    /** The request's binding, kept for a CHALLENGE decided in the request. */
     private static final String BOUND_REQUEST = AgentConfirmationGate.class.getName() + ".boundRequest";
     /** The size of the bound request's body, kept with its binding. */
     private static final String BOUND_BODY_BYTES = AgentConfirmationGate.class.getName() + ".boundBodyBytes";
@@ -107,13 +107,13 @@ public class AgentConfirmationGate {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** docs/agent F-2: where the person's delegations to agents are read; without it, ended delegations are not met. */
+    /** Where the person's delegations to agents are read; without it, ended delegations are not met. */
     public void setDelegationRegistry(@Nullable DelegationRegistry delegations) {
         this.delegations = delegations;
     }
 
     /**
-     * docs/agent A5-4: the narrowed scopes; a request outside the one in force is refused unless its accountable
+     * The narrowed scopes; a request outside the one in force is refused unless its accountable
      * person confirmed that very request.
      */
     public void setScopes(@Nullable AgentScopeService scopes) {
@@ -121,7 +121,7 @@ public class AgentConfirmationGate {
     }
 
     /**
-     * docs/agent G-9: whether the gate's own checks are enforced. In the report-only mode (SHADOW) an ended
+     * Whether the gate's own checks are enforced. In the report-only mode (SHADOW) an ended
      * delegation and a narrowed scope are recorded and the request goes on; a CHALLENGE in force still waits for its
      * confirmation, as a person's does for the step-up.
      */
@@ -129,13 +129,13 @@ public class AgentConfirmationGate {
         this.enforcing = enforcing != null ? enforcing : () -> true;
     }
 
-    /** docs/agent A5-7: the call limits and the denial alarm of agents. */
+    /** The call limits and the denial alarm of agents. */
     public void setCallGuard(@Nullable AgentCallGuard callGuard) {
         this.callGuard = callGuard;
     }
 
     /**
-     * Lets the agent's request on, or answers it. Its answer counts toward the agent's denial alarm (A5-7): a refusal
+     * Lets the agent's request on, or answers it. Its answer counts toward the agent's denial alarm: a refusal
      * here or further on counts, a request waiting for its confirmation does not.
      *
      * @return whether the request went on
@@ -213,7 +213,7 @@ public class AgentConfirmationGate {
         if (used.isPresent()) {
             AgentConfirmation confirmation = used.get();
             bound.request().setAttribute(BridgeRequestAttributes.AGENT_CONFIRMATION, confirmation.confirmationId());
-            // docs/agent F-5: what the person confirmed travels with the request into its decision context.
+            // What the person confirmed travels with the request into its decision context.
             AgentConfirmationFacts.keep(bound.request(), AgentConfirmationFacts.of(confirmation.confirmationId(),
                     confirmation.decidedBy(), confirmation.decidedAt(), confirmation.createdAt(),
                     confirmation.trigger(), confirmation.authorizationId(), confirmation.usedAt()));
@@ -237,8 +237,8 @@ public class AgentConfirmationGate {
     }
 
     /**
-     * docs/agent A5-2: answers an agent's request a CHALLENGE decided in the request itself stopped (a synchronous
-     * operation, or an agent's request decided in place, F-1): its accountable person is asked to confirm that very
+     * Answers an agent's request a CHALLENGE decided in the request itself stopped (a synchronous
+     * operation, or an agent's request decided in place): its accountable person is asked to confirm that very
      * request, as for a CHALLENGE in force, and the agent gets the same answer. A request the gate could not bind
      * (a body over the bound size, a target longer than a confirmation keeps, an agent whose identifiers it cannot keep)
      * is left to the plain CHALLENGE answer.
@@ -272,7 +272,7 @@ public class AgentConfirmationGate {
         return Boolean.TRUE.equals(bound.request().getAttribute(ASKED_IN_REQUEST)) ? Outcome.WAITS : Outcome.WENT;
     }
 
-    /** docs/agent A5-4: answers a request outside the agent's narrowed scope; whether it did. */
+    /** Answers a request outside the agent's narrowed scope; whether it did. */
     private boolean refusedByScope(HttpServletRequest request, HttpServletResponse response, ZeroTrustSubject subject)
             throws IOException {
         if (scopes == null) {

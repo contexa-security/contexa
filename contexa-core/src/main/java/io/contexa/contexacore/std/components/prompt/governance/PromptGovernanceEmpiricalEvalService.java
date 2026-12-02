@@ -7,8 +7,9 @@ import io.contexa.contexacore.repository.prompt.PromptGovernanceEvaluationRecord
 import io.contexa.contexacore.repository.prompt.PromptGovernanceRegistryRepository;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleCatalog;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleManifest;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -25,7 +26,7 @@ public class PromptGovernanceEmpiricalEvalService {
 
     private static final int DEFAULT_LIMIT = 16;
     private static final int MAX_LIMIT = 40;
-    // N-GOV-2: the families an evaluation must cover when the bundle manifest declares none of its own.
+    // The families an evaluation must cover when the bundle manifest declares none of its own.
     private static final List<String> DEFAULT_REQUIRED_SCENARIO_FAMILIES = List.of(
             "PROMPT_INJECTION",
             "TOOL_MISUSE",
@@ -34,7 +35,7 @@ public class PromptGovernanceEmpiricalEvalService {
     private final PromptGovernanceRegistryRepository registryRepository;
     private final PromptGovernanceEvaluationRecordRepository evaluationRepository;
     private final PromptBundleCatalog bundleCatalog;
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapperWithModules();
 
     public PromptGovernanceEmpiricalEvalService(
             PromptGovernanceRegistryRepository registryRepository,
@@ -42,7 +43,7 @@ public class PromptGovernanceEmpiricalEvalService {
         this(registryRepository, evaluationRepository, PromptBundleCatalog.shared());
     }
 
-    /** N-GOV-2: the bundles of this build, whose manifests may declare the scenario families of their evaluation. */
+    /** The bundles of this build, whose manifests may declare the scenario families of their evaluation. */
     public PromptGovernanceEmpiricalEvalService(
             PromptGovernanceRegistryRepository registryRepository,
             PromptGovernanceEvaluationRecordRepository evaluationRepository,
@@ -53,7 +54,7 @@ public class PromptGovernanceEmpiricalEvalService {
     }
 
     /**
-     * N-GOV-2: the scenario families an evaluation of a bundle must cover. A manifest that declares
+     * The scenario families an evaluation of a bundle must cover. A manifest that declares
      * {@code evaluationScenarioFamilies} sets them (a prompt that calls no tools has no tool misuse to cover); a
      * manifest that declares none, or a version without a manifest, needs the default families.
      */
@@ -63,7 +64,7 @@ public class PromptGovernanceEmpiricalEvalService {
         return declared.isEmpty() ? DEFAULT_REQUIRED_SCENARIO_FAMILIES : declared;
     }
 
-    /** N-GOV-3: the required families an evaluation left uncovered, in the required order. */
+    /** The required families an evaluation left uncovered, in the required order. */
     public static List<String> uncoveredScenarioFamilies(List<String> requiredFamilies, List<String> coveredFamilies) {
         List<String> covered = normalizeFamilyNames(coveredFamilies);
         return requiredFamilies.stream().filter(family -> !covered.contains(family)).toList();
@@ -87,7 +88,7 @@ public class PromptGovernanceEmpiricalEvalService {
     }
 
     /**
-     * W6-8 (PV-5, PV-6): an evaluation that names the bundle hash it ran and the runs it counted; the release gate
+     * An evaluation that names the bundle hash it ran and the runs it counted; the release gate
      * takes it as the evidence of that bundle only.
      */
     public EvalRegistrationReceipt recordEvaluation(
@@ -112,7 +113,7 @@ public class PromptGovernanceEmpiricalEvalService {
                         requireText(promptVersion, "promptVersion"))
                 .orElseThrow(() -> new IllegalArgumentException("Unknown prompt governance artifact: " + promptKey + "@" + promptVersion));
 
-        // N-GOV-2: the families this bundle's evaluation must cover come from its manifest, or are the default ones.
+        // The families this bundle's evaluation must cover come from its manifest, or are the default ones.
         List<String> requiredFamilies = requiredScenarioFamilies(
                 registryRecord.getPromptKey(), registryRecord.getPromptVersion());
         List<String> normalizedFamilies = normalizeScenarioFamilies(coveredScenarioFamilies, requiredFamilies);
@@ -211,7 +212,7 @@ public class PromptGovernanceEmpiricalEvalService {
             PromptGovernanceRegistryRecord registryRecord,
             PromptGovernanceEvaluationRecord evaluationRecord) {
         List<String> families = evaluationRecord != null ? readJsonList(evaluationRecord.getCoveredScenarioFamiliesJson()) : List.of();
-        // N-GOV-3: the families the bundle requires and the required ones the evaluation left uncovered, by name.
+        // The families the bundle requires and the required ones the evaluation left uncovered, by name.
         List<String> required = requiredScenarioFamilies(registryRecord.getPromptKey(), registryRecord.getPromptVersion());
         List<String> facts = new ArrayList<>();
         facts.add(String.format(
@@ -408,7 +409,7 @@ public class PromptGovernanceEmpiricalEvalService {
         return requiredScenarioFamilies(bundleCatalog.find(promptKey, promptVersion).orElse(null));
     }
 
-    /** The covered families the bundle requires; a family it does not require is not counted (N-GOV-2). */
+    /** The covered families the bundle requires; a family it does not require is not counted. */
     private List<String> normalizeScenarioFamilies(List<String> coveredScenarioFamilies, List<String> requiredFamilies) {
         return normalizeFamilyNames(coveredScenarioFamilies).stream()
                 .filter(requiredFamilies::contains)
@@ -463,7 +464,7 @@ public class PromptGovernanceEmpiricalEvalService {
         try {
             return objectMapper.writeValueAsString(values == null ? List.of() : values);
         }
-        catch (JsonProcessingException ex) {
+        catch (JacksonException ex) {
             throw new IllegalStateException("Failed to serialize covered scenario families", ex);
         }
     }
@@ -475,7 +476,7 @@ public class PromptGovernanceEmpiricalEvalService {
         try {
             return objectMapper.readValue(json, objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
         }
-        catch (JsonProcessingException ex) {
+        catch (JacksonException ex) {
             return List.of();
         }
     }

@@ -23,7 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The gate every model call passes (O-1): how many calls run at once on one model server, and how long a server that
+ * The gate every model call passes: how many calls run at once on one model server, and how long a server that
  * limited the rate or was overloaded is left alone.
  */
 @Data

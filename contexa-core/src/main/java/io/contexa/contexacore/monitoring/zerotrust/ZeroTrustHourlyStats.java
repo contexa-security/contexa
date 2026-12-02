@@ -34,13 +34,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * The hourly decision table the console reads (console design 7.4): one row per hour and per combination of the
+ * The hourly decision table the console reads: one row per hour and per combination of the
  * dimensions the screens filter by, with the counts, the latency and wait buckets the p50 and p95 come from, the
  * token sums and the outcome counts. Every interval it rebuilds the current and the previous hour and every hour
  * whose decisions got an outcome since its last run, so a late outcome (a release days later) reaches its hour. It
  * also records the challenges nobody answered in time as expired. A decision is a first attempt that reached an
- * action (console design 5): a retry, a re-judgement, a timeout and a rejection are no decisions of their own, and a
- * test run is not counted (G28).
+ * action: a retry, a re-judgement, a timeout and a rejection are no decisions of their own, and a
+ * test run is not counted.
  */
 @Slf4j
 public class ZeroTrustHourlyStats {
@@ -56,7 +56,7 @@ public class ZeroTrustHourlyStats {
                AND o.test_run_id IS NULL""";
 
     /**
-     * Console design 5: a timed-out or rejected try whose request never got a decision is a technical failure, a
+     * A timed-out or rejected try whose request never got a decision is a technical failure, a
      * "no decision" of its own. It is kept under the action NO_DECISION, so it never
      * counts as a decision; its failure is kept as its cause.
      */
@@ -83,7 +83,7 @@ public class ZeroTrustHourlyStats {
             """;
 
     /**
-     * The lists the screens rank and the people they count (console design 6.1, 6.2, 6.3, 6.6): the decisions of each
+     * The lists the screens rank and the people they count: the decisions of each
      * user by action, the challenges each user passed, the stopped decisions of each resource, the first reason of
      * each decision, the facts the model did not know and the paths whose requests got no decision.
      */
@@ -169,7 +169,7 @@ public class ZeroTrustHourlyStats {
                       LEFT(u.value, 64)
             """.formatted(DECIDED);
 
-    /** Console plan 5-2 ①: the decisions by the provider and the model that answered them, as the AI monitor showed. */
+    /** The decisions by the provider and the model that answered them, as the AI monitor showed. */
     private static final String ITEM_PROVIDERS = """
             INSERT INTO ctxa_zt_item_hourly (bucket_start, tenant_id, decision_boundary_mode, dimension, item, detail,
                                              counted, computed_at)
@@ -182,7 +182,7 @@ public class ZeroTrustHourlyStats {
                       LEFT(COALESCE(NULLIF(o.model_provider, ''), 'UNKNOWN'), 512), LEFT(COALESCE(o.model_id, ''), 64)
             """.formatted(DECIDED);
 
-    /** Console plan 5-2 ②: the decisions by what started their analysis (a protected method, an AuthZEN evaluation). */
+    /** The decisions by what started their analysis (a protected method, an AuthZEN evaluation). */
     private static final String ITEM_TRIGGERS = """
             INSERT INTO ctxa_zt_item_hourly (bucket_start, tenant_id, decision_boundary_mode, dimension, item, detail,
                                              counted, computed_at)
@@ -212,7 +212,7 @@ public class ZeroTrustHourlyStats {
             """;
 
     /**
-     * Console design 6.6: the time each stage of a decision took, in buckets an hour can be added to another with, so
+     * The time each stage of a decision took, in buckets an hour can be added to another with, so
      * the screen reads a median and a 95th percentile of any period from the buckets.
      */
     private static final String LATENCY = """
@@ -349,7 +349,7 @@ public class ZeroTrustHourlyStats {
             """.formatted(ZeroTrustDecisionOutcomes.REVIEWS_SQL);
 
     /**
-     * K88: the hours whose rows were kept before a column of them was counted (the unreviewed blocks, the code
+     * The hours whose rows were kept before a column of them was counted (the unreviewed blocks, the code
      * requests and the release times, columns a database installed before gained at zero), found by their decisions:
      * an hour whose rows count none of one while its decisions hold it (an hour without rows was never built and is
      * left as it is). The first run after a start rebuilds them with the hours it rebuilds anyway; a rebuilt hour counts
@@ -466,7 +466,7 @@ public class ZeroTrustHourlyStats {
     }
 
     /**
-     * K88: the hours to rebuild once, as {@link #HOURS_TO_CORRECT} finds them. Only the hours whose decisions are all
+     * The hours to rebuild once, as {@link #HOURS_TO_CORRECT} finds them. Only the hours whose decisions are all
      * still kept are read: the decisions of an hour at the end of their retention go a batch at a time, and a rebuild
      * of an hour that lost some would count fewer than its rows do.
      */
@@ -523,7 +523,7 @@ public class ZeroTrustHourlyStats {
     }
 
     /**
-     * A challenge without an answer after its time is expired or abandoned (console design 7.3): the account owner
+     * A challenge without an answer after its time is expired or abandoned: the account owner
      * neither passed nor failed it. Only challenges the request met count: a shadow challenge asks nobody.
      */
     int recordExpiredChallenges(JdbcOperations jdbc, Instant now) {

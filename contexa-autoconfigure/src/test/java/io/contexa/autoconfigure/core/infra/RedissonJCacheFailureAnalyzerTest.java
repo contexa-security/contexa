@@ -26,7 +26,7 @@ import org.springframework.core.io.support.SpringFactoriesLoader;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-71: org.redisson:redisson, which the distributed mode needs, brings a JCache provider. An application whose cache
+ * org.redisson:redisson, which the distributed mode needs, brings a JCache provider. An application whose cache
  * goes through JCache then starts on Redisson's provider and dies without a word of why. Contexa changes no setting of
  * the application: the failed start says what happened and what to set.
  */

@@ -37,8 +37,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Stops an agent and releases it (docs/agent A5-3, AG-6, OWASP ASI10 #4). A BLOCK on an agent's request stops that
- * agent only: acting for a person, its block is kept under its own key (A5-1), the delegation it ran under is revoked,
+ * Stops an agent and releases it (OWASP ASI10 #4). A BLOCK on an agent's request stops that
+ * agent only: acting for a person, its block is kept under its own key, the delegation it ran under is revoked,
  * the tokens its client holds for that person are revoked and the person is told; acting on its own, its registration
  * is suspended (every token issued to it is refused) and its tokens are revoked, and its sponsor is told. The person's
  * own work goes on. An administrator releases a stopped agent; the kill switch stops or releases every agent of a type
@@ -47,7 +47,7 @@ import java.util.Optional;
 @Slf4j
 public class AgentContainmentService {
 
-    /** The event metadata the steps taken on a BLOCK are written under, for the decision record (A5-5). */
+    /** The event metadata the steps taken on a BLOCK are written under, for the decision record. */
     public static final String CONTAINMENT = "agentContainment";
     /** Who revokes a delegation a decision stopped. */
     public static final String REVOKED_BY = "contexa";
@@ -95,7 +95,7 @@ public class AgentContainmentService {
      * to a block at the request). Nothing for a person.
      *
      * @param clientId      the agent's client as the request's credential names it, or null to read the registration
-     * @param accountable   the person accountable for the request (A1-6), or null
+     * @param accountable   the person accountable for the request, or null
      * @param correlationId the request the block is about, or null
      * @return the steps taken, in order, for the decision record
      */
@@ -123,7 +123,7 @@ public class AgentContainmentService {
                             + "again once the agent is trusted.", correlationId, "DELEGATOR_NOTIFIED")
                     .ifPresent(steps::add);
         } else {
-            // CF-13: the registration found may be the single-tenant one; it is suspended where it is kept.
+            // The registration found may be the single-tenant one; it is suspended where it is kept.
             suspend(registration.isPresent() ? registration.get().tenantId() : tenantId, agentId, "BLOCK: " + why)
                     .ifPresent(steps::add);
             if (client != null) {
@@ -145,7 +145,7 @@ public class AgentContainmentService {
     }
 
     /**
-     * The accountable person reported a request of the agent (docs/agent A5-2, AG-11k): the agent is stopped as a BLOCK
+     * The accountable person reported a request of the agent: the agent is stopped as a BLOCK
      * stops it, and a BLOCK is kept under its decision key at once, so its next request is refused before any
      * decision is made again.
      *
@@ -314,7 +314,7 @@ public class AgentContainmentService {
         }
     }
 
-    /** The person accountable for the request (A1-6): the delegator, else the sponsor. */
+    /** The person accountable for the request: the delegator, else the sponsor. */
     @Nullable
     private static String accountable(Map<String, Object> metadata, @Nullable String delegator) {
         Object accountable = metadata.get("agentAccountableId");

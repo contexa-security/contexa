@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Quality plan 3.7, 5 step 8: the quality report is downloaded as its bundle by an administrator only, for the scope
+ * The quality report is downloaded as its bundle by an administrator only, for the scope
  * and the whole UTC days asked for (the last day in the period), by the administrator who asked; a period the report
  * refuses is a bad request.
  */

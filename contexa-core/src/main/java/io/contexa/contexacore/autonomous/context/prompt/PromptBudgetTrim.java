@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * W3-7: the order in which a prompt over its budget takes entries out, by dictionary priority: optional entries
+ * The order in which a prompt over its budget takes entries out, by dictionary priority: optional entries
  * first, then supporting, then high value, each from the last entry of the dictionary back (the past records before
  * the usual behaviour). A required entry is never taken out.
  */

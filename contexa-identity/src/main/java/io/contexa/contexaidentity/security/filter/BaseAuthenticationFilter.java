@@ -15,7 +15,9 @@
  */
 package io.contexa.contexaidentity.security.filter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaidentity.domain.LoginRequest;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
@@ -47,7 +49,7 @@ public abstract class BaseAuthenticationFilter extends OncePerRequestFilter {
 
     protected final AuthenticationManager authenticationManager;
     protected final AuthContextProperties properties;
-    protected final ObjectMapper mapper = new ObjectMapper();
+    protected final ObjectMapper mapper = ContexaJsonMappers.mapper();
 
     protected SecurityContextHolderStrategy securityContextHolderStrategy = SecurityContextHolder.getContextHolderStrategy();
     protected RequestMatcher requestMatcher;
@@ -103,7 +105,7 @@ public abstract class BaseAuthenticationFilter extends OncePerRequestFilter {
                     new RestAuthenticationToken(login.username(), login.password());
             return authenticationManager.authenticate(authRequest);
 
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             throw new AuthenticationServiceException("Authentication request body read failed", e);
         } catch (IllegalArgumentException e) {
             throw new AuthenticationServiceException(e.getMessage(), e);

@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-C8 (QF-16): the event's {@code ragProjectedToFinalPrompt} says whether past records reached the user prompt the
+ * The event's {@code ragProjectedToFinalPrompt} says whether past records reached the user prompt the
  * model gets, read from that prompt, and not only that the retrieval found authorized records. The flag is compared
  * with the prompt's own past record lines in every case.
  */
@@ -80,7 +80,7 @@ class RagProjectionFlagPromptTest {
     }
 
     /**
-     * The case QF-16 names: the second pass's search found authorized records, so the retrieval wrote the flag true,
+     * The case where the second pass's search found authorized records, so the retrieval wrote the flag true,
      * but the first pass had retrieved its own (none), so this pass draws no record and the first prompt holds none.
      */
     @Test

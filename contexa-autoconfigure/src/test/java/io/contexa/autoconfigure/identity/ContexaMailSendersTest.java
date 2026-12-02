@@ -20,8 +20,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.mail.MailSenderAutoConfiguration;
+import org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration;
+import org.springframework.boot.ssl.DefaultSslBundleRegistry;
+import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.ssl.SslOptions;
+import org.springframework.boot.ssl.SslStoreBundle;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -148,6 +152,30 @@ class ContexaMailSendersTest {
             environment.setProperty(setting.substring(0, equals), setting.substring(equals + 1));
         }
         return environment;
+    }
+
+    /**
+     * Spring Boot 4.2 gives the sender it builds the protocols and ciphers of a named SSL bundle, and checks the server
+     * identity (MailSenderPropertiesConfiguration); Contexa's sender does the same. The bundle here holds no stores, so
+     * its context trusts what the JVM trusts.
+     */
+    @Test
+    @DisplayName("a named bundle gives Contexa's sender the bundle's protocols and ciphers and the server identity check")
+    void aNamedBundleGivesTheSenderItsProtocolsAndCiphers() {
+        SslBundle bundle = SslBundle.of(SslStoreBundle.NONE, null,
+                SslOptions.of(new String[] {"TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384"}, new String[] {"TLSv1.3"}));
+        DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        beans.registerSingleton("sslBundles", new DefaultSslBundleRegistry("mail", bundle));
+        String[] settings = {"spring.mail.host=smtp.example.test", "spring.mail.ssl.bundle=mail"};
+
+        JavaMailSender ours = ContexaMailSenders.fromSettings(environmentOf(settings), beans.getBeanProvider(SslBundles.class));
+
+        assertThat(ours).isInstanceOfSatisfying(JavaMailSenderImpl.class, sender -> assertThat(sender.getJavaMailProperties())
+                .containsEntry("mail.smtp.ssl.protocols", "TLSv1.3")
+                .containsEntry("mail.smtp.ssl.ciphersuites", "TLS_AES_128_GCM_SHA256 TLS_AES_256_GCM_SHA384")
+                .containsEntry("mail.smtp.ssl.checkserveridentity", "true")
+                .containsKey("mail.smtp.ssl.socketFactory")
+                .doesNotContainKey("mail.smtp.ssl.enable"));
     }
 
     /** An application without bundles of its own. */

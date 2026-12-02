@@ -25,15 +25,15 @@ import org.springframework.mock.env.MockEnvironment;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-1 of the operating-mode plan (docs/agent/운영모드-정상화-구현계획.md): the mode and the ownership of the sign-in are two
+ * The mode and the ownership of the sign-in are two
  * settings. Every pair of them is a way of running Contexa, and the ownership follows the mode only where it is not set.
  */
-@DisplayName("운영 모드와 소유권은 독립된 두 설정이다(R-1)")
+@DisplayName("The operating mode and the ownership are two independent settings")
 class ContexaOperatingProfileCombinationsTest {
 
     @ParameterizedTest(name = "{0} + {1}")
     @CsvSource({"SANDBOX, HOST_OWNED", "SANDBOX, CONTEXA_OWNED", "FULL, HOST_OWNED", "FULL, CONTEXA_OWNED"})
-    @DisplayName("네 조합 모두 프로필이 되고 적은 모드와 소유권이 그대로 남는다")
+    @DisplayName("All four pairs make a profile and keep the mode and ownership as written")
     void everyPairIsAWayOfRunningContexa(SecurityMode mode, SecurityOwnershipMode ownership) {
         MockEnvironment environment = new MockEnvironment().withProperty(ContexaOperatingProfile.PROP_OWNERSHIP, ownership.name());
 
@@ -45,7 +45,7 @@ class ContexaOperatingProfileCombinationsTest {
 
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({"SANDBOX, HOST_OWNED", "FULL, CONTEXA_OWNED"})
-    @DisplayName("소유권을 적지 않으면 모드의 기본 소유권을 쓴다")
+    @DisplayName("An unset ownership takes the mode's default ownership")
     void anUnsetOwnershipFollowsTheMode(SecurityMode mode, SecurityOwnershipMode ownership) {
         ContexaOperatingProfile profile = ContexaOperatingProfile.of(mode, new MockEnvironment());
 
@@ -55,7 +55,7 @@ class ContexaOperatingProfileCombinationsTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({"SANDBOX, CONTEXA_OWNED", "FULL, HOST_OWNED"})
-    @DisplayName("모드를 바꿔 적어도 적은 소유권이 그대로 남는다(운영자 설정이 코드의 모드보다 앞선다)")
+    @DisplayName("A mode written otherwise keeps the ownership as written (the operator's setting outranks the code's mode)")
     void anOperatorsModeKeepsTheOwnershipItWasGiven(SecurityMode mode, SecurityOwnershipMode ownership) {
         MockEnvironment environment = new MockEnvironment()
                 .withProperty(ContexaOperatingProfile.PROP_MODE, mode.name())

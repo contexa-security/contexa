@@ -19,6 +19,7 @@ import io.contexa.contexacore.autonomous.execution.CanonicalExecutionBinding;
 import io.contexa.contexacore.autonomous.execution.DelegatedExecutionContext;
 import io.contexa.contexacore.autonomous.execution.ExecutionProtocolTypes;
 import io.contexa.contexacore.autonomous.execution.ExecutionSubjectTypes;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -27,12 +28,13 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-13 (S-11): the publisher's UNKNOWN protocol placeholder no longer hides the protocol of the request's kind. */
+/** The publisher's UNKNOWN protocol placeholder no longer hides the protocol of the request's kind. */
 class CanonicalExecutionContextResolverTest {
 
     private final CanonicalExecutionContextResolver resolver = new CanonicalExecutionContextResolver();
 
     @Test
+    @DisplayName("A human request with an unknown protocol is a human session")
     void aHumanRequestWithAnUnknownProtocolIsAHumanSession() {
         CanonicalSecurityContext context = context("EMPLOYEE", null, "UNKNOWN");
 
@@ -40,6 +42,7 @@ class CanonicalExecutionContextResolverTest {
     }
 
     @Test
+    @DisplayName("A service client with an unknown protocol is an internal runtime")
     void aServiceClientWithAnUnknownProtocolIsAnInternalRuntime() {
         CanonicalSecurityContext context = context("SERVICE_CLIENT", null, "unknown");
 
@@ -47,6 +50,7 @@ class CanonicalExecutionContextResolverTest {
     }
 
     @Test
+    @DisplayName("A delegated run without a declared protocol stays unknown")
     void aDelegatedRunWithoutADeclaredProtocolStaysUnknown() {
         CanonicalSecurityContext context = context("EMPLOYEE", CanonicalSecurityContext.Delegation.builder()
                 .delegated(true)
@@ -58,6 +62,7 @@ class CanonicalExecutionContextResolverTest {
     }
 
     @Test
+    @DisplayName("A declared protocol is kept")
     void aDeclaredProtocolIsKept() {
         CanonicalSecurityContext context = context("EMPLOYEE", CanonicalSecurityContext.Delegation.builder()
                 .delegated(true)
@@ -67,8 +72,9 @@ class CanonicalExecutionContextResolverTest {
         assertThat(protocolOf(context)).isEqualTo(ExecutionProtocolTypes.MCP);
     }
 
-    /** A1-3: a delegation a provider states after publishing outranks the DIRECT_USER the publisher wrote. */
+    /** A delegation a provider states after publishing outranks the DIRECT_USER the publisher wrote. */
     @Test
+    @DisplayName("A delegation stated after publishing outranks the publishers mode")
     void aDelegationStatedAfterPublishingOutranksThePublishersMode() {
         CanonicalSecurityContext context = context("EMPLOYEE", CanonicalSecurityContext.Delegation.builder()
                 .delegated(true)
@@ -79,15 +85,16 @@ class CanonicalExecutionContextResolverTest {
 
         CanonicalExecutionBinding binding = resolver.resolveBinding(context);
 
-        // Before A1-3 the publisher's DIRECT_USER won and, without an agent ID, the request stayed a person's.
+        // Formerly the publisher's DIRECT_USER won and, without an agent ID, the request stayed a person's.
         assertThat(binding.executionSubject().subjectType()).isEqualTo(ExecutionSubjectTypes.AGENT_RUNTIME);
         assertThat(binding.executionEnvelope().executionMode())
                 .isEqualTo(DelegatedExecutionContext.EXECUTION_MODE_DELEGATED_AGENT);
         assertThat(binding.executionEnvelope().lineageState()).isEqualTo(DelegatedExecutionContext.LINEAGE_STATE_DECLARED);
     }
 
-    /** A1-3: an agent acting on its own is an agent subject in the autonomous mode, not a delegated one. */
+    /** An agent acting on its own is an agent subject in the autonomous mode, not a delegated one. */
     @Test
+    @DisplayName("An agent acting on its own is an autonomous agent")
     void anAgentActingOnItsOwnIsAnAutonomousAgent() {
         CanonicalSecurityContext context = context(null, CanonicalSecurityContext.Delegation.builder()
                 .delegated(false)
@@ -104,8 +111,9 @@ class CanonicalExecutionContextResolverTest {
         assertThat(binding.executionEnvelope().lineageState()).isEqualTo(DelegatedExecutionContext.LINEAGE_STATE_DIRECT);
     }
 
-    /** A1-3: a person's request keeps today's subject, mode and protocol. */
+    /** A person's request keeps today's subject, mode and protocol. */
     @Test
+    @DisplayName("A persons request stays a human user")
     void aPersonsRequestStaysAHumanUser() {
         CanonicalExecutionBinding binding = resolver.resolveBinding(context("EMPLOYEE", null, "UNKNOWN"));
 
@@ -115,8 +123,9 @@ class CanonicalExecutionContextResolverTest {
         assertThat(binding.executionEnvelope().provenance().protocolType()).isEqualTo(ExecutionProtocolTypes.HUMAN_SESSION);
     }
 
-    /** A1-3: a client's own token, which the bridge stamps as SERVICE_CLIENT, is a service client. */
+    /** A client's own token, which the bridge stamps as SERVICE_CLIENT, is a service client. */
     @Test
+    @DisplayName("A clients own token is a service client")
     void aClientsOwnTokenIsAServiceClient() {
         CanonicalExecutionBinding binding = resolver.resolveBinding(context("SERVICE_CLIENT", null, "UNKNOWN"));
 
@@ -124,11 +133,12 @@ class CanonicalExecutionContextResolverTest {
     }
 
     /**
-     * A2-3: the delegation's end reaches the execution window. The publisher states it as {@code delegationExpiresAt}
+     * The delegation's end reaches the execution window. The publisher states it as {@code delegationExpiresAt}
      * in an instant's form ({@code ...Z}); the window read a key nobody wrote ({@code expiresAt}) with a parser that
      * refuses the zone, so a delegated run was never time bound.
      */
     @Test
+    @DisplayName("The delegations end bounds the execution window")
     void theDelegationsEndBoundsTheExecutionWindow() {
         CanonicalSecurityContext fromDelegation = context("EMPLOYEE", CanonicalSecurityContext.Delegation.builder()
                 .delegated(true).agentId("agent-7").expiresAt("2026-10-22T20:42:24Z").build(), "UNKNOWN");

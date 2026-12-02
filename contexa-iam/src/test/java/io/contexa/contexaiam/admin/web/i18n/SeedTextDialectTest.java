@@ -50,7 +50,7 @@ class SeedTextDialectTest {
     }
 
     @Test
-    @DisplayName("D31: the text a console page shows is written in its language; fields, text areas and scripts are not")
+    @DisplayName("The text a console page shows is written in its language; fields, text areas and scripts are not")
     void theTextOfAConsolePageIsWrittenInItsLanguage() {
         String html = render("contexa/admin/groups", Locale.ENGLISH);
 
@@ -64,7 +64,7 @@ class SeedTextDialectTest {
     }
 
     @Test
-    @DisplayName("D31: a page of the application itself is written as it is")
+    @DisplayName("A page of the application itself is written as it is")
     void aPageOfTheApplicationIsWrittenAsItIs() {
         assertThat(render("site/home", Locale.ENGLISH)).contains("<li>" + GROUP_KO + "</li>");
     }

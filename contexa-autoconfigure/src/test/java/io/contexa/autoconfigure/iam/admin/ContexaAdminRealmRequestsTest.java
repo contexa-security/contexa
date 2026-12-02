@@ -34,7 +34,7 @@ class ContexaAdminRealmRequestsTest {
     }
 
     /**
-     * Docs review 2026-11-03: the console chain took /contexa/admin/** whole, so the block screen's release request and
+     * The console chain once took /contexa/admin/** whole, so the block screen's release request and
      * the analysis-pending screen's updates (the user's paths under /contexa/admin/api/aiam) asked for an administrator.
      */
     @Test
@@ -66,7 +66,7 @@ class ContexaAdminRealmRequestsTest {
     }
 
     /**
-     * seumstone-poc D-31: the console's MFA sign-in pages load Contexa's scripts from /js/contexa-*.js
+     * The console's MFA sign-in pages load Contexa's scripts from /js/contexa-*.js
      * (DefaultMfaPageGeneratingFilter), where the files are. Left to an application chain that asks every request for a
      * sign-in, the script came back as that chain's sign-in page and nobody could sign in to the console.
      */

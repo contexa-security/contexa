@@ -21,9 +21,9 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
 
 /**
- * Publishes {@link UnifiedVectorService#storeFailureStats()} to a Micrometer registry (BR-C4, QF-8):
- * {@code contexa.vector.store.failed}, {@code .pending}, {@code .retried}, {@code .dropped} and {@code .deferred}
- * (QF-25 b). The vector store auto-configuration binds it to the application's registry where Micrometer and a registry
+ * Publishes {@link UnifiedVectorService#storeFailureStats()} to a Micrometer registry:
+ * {@code contexa.vector.store.failed}, {@code .pending}, {@code .retried}, {@code .dropped} and {@code .deferred}.
+ * The vector store auto-configuration binds it to the application's registry where Micrometer and a registry
  * exist; the engine does not need Micrometer to run.
  */
 public class StoreFailureMetrics implements MeterBinder {

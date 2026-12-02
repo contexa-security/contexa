@@ -15,12 +15,14 @@
  */
 package io.contexa.contexacore.std.components.prompt.bundle;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionCatalog;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionNames;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,9 +39,9 @@ import java.util.Optional;
  * classpath). Manifests are checked when they are read: a bundle hash that does not match its elements, or two
  * manifests with the same name, fail fast.
  *
- * <p>Plan 3.9: a version of the database ({@code v2.0}) has no manifest. A catalog made {@link #withVersions with the
+ * <p>A version of the database ({@code v2.0}) has no manifest. A catalog made {@link #withVersions with the
  * versions} reads the version table for it on every call, so a version saved after the start is seen at once. The
- * manifests stay for the bundles that still have one (the prompts other than the security decision, plan 6-7).
+ * manifests stay for the bundles that still have one (the prompts other than the security decision).
  */
 public final class PromptBundleCatalog {
 
@@ -70,7 +72,7 @@ public final class PromptBundleCatalog {
     }
 
     /**
-     * Plan 3.9: this catalog with the versions of the database. A version name reads the version table; a bundle name
+     * This catalog with the versions of the database. A version name reads the version table; a bundle name
      * reads the manifests as before.
      */
     public PromptBundleCatalog withVersions(PromptVersionCatalog versions) {
@@ -102,8 +104,9 @@ public final class PromptBundleCatalog {
     }
 
     public static PromptBundleCatalog load(ClassLoader classLoader) {
-        ObjectMapper objectMapper = new ObjectMapper()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        ObjectMapper objectMapper = ContexaJsonMappers.builder()
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+                .build();
         List<PromptBundleManifest> manifests = new ArrayList<>();
         try {
             Resource[] resources = new PathMatchingResourcePatternResolver(classLoader).getResources(MANIFEST_PATTERN);
@@ -111,7 +114,7 @@ public final class PromptBundleCatalog {
                 try (InputStream input = resource.getInputStream()) {
                     manifests.add(objectMapper.readValue(input, PromptBundleManifest.class));
                 }
-                catch (IOException | IllegalArgumentException exception) {
+                catch (IOException | JacksonException | IllegalArgumentException exception) {
                     throw new IllegalStateException("Invalid prompt bundle manifest " + resource.getDescription(), exception);
                 }
             }
@@ -131,8 +134,8 @@ public final class PromptBundleCatalog {
     }
 
     /**
-     * The newest bundle of a prompt by name ({@code YYYY.MM.DD-vNN}, decision 13), for prompts that have no versioned
-     * descriptor of their own. The selector of W3-16 replaces this choice.
+     * The newest bundle of a prompt by name ({@code YYYY.MM.DD-vNN}), for prompts that have no versioned
+     * descriptor of their own. The {@link PromptBundleSelector} replaces this choice.
      */
     public Optional<PromptBundleManifest> newest(String promptKey) {
         return manifests.values().stream()

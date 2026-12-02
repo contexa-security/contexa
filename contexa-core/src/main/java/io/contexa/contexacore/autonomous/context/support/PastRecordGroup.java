@@ -20,7 +20,7 @@ import org.springframework.lang.Nullable;
 import java.time.LocalDateTime;
 
 /**
- * The past allowed records of one path template, path and HTTP method in a past record scope (W3-18): how many and the
+ * The past allowed records of one path template, path and HTTP method in a past record scope: how many and the
  * latest time, on the event clock the records were stored with.
  *
  * @param pathFamily the path template, null when the records do not state one

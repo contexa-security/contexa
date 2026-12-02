@@ -15,9 +15,8 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
 import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
@@ -30,6 +29,7 @@ import io.contexa.contexacore.std.components.prompt.version.PromptAssembler;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumentReader;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionStore;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,7 +43,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-2 (decision D6): the functions of the measured v1.0 variants are versions of v1.0, so the variant bundles went
+ * The functions of the measured v1.0 variants are versions of v1.0, so the variant bundles went
  * without a function lost. A version that includes the prepared decision rules states the conclusion lines the fallback
  * variants stated, word for word, every rule they stated, and replaces an answer that still breaks one (their fallback,
  * V1RetryFallbackTest); the record variant is the product version; a version without the similar case reading runs no
@@ -169,7 +169,7 @@ class PreparedPartsEquivalenceTest {
             if (in == null) {
                 throw new IllegalStateException("The record of the measured v1.0 variants is not on the test classpath");
             }
-            return new ObjectMapper().readTree(in);
+            return ContexaJsonMappers.mapper().readTree(in);
         }
         catch (IOException exception) {
             throw new UncheckedIOException(exception);

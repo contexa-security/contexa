@@ -15,9 +15,8 @@
  */
 package io.contexa.contexaiam.agent.web;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
@@ -70,6 +69,7 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.web.servlet.JakartaServletWebApplication;
+import tools.jackson.core.type.TypeReference;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -91,7 +91,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A5-2 (AC-1~AC-3): the person the confirmation is for decides it in their own session, never an agent
+ * The person the confirmation is for decides it in their own session, never an agent
  * with the person's token; the page shows what was delegated, what the agent asks and why, and then the result with
  * its record; the agent reads only its own confirmations.
  */
@@ -116,6 +116,7 @@ class AgentConfirmationPagesTest {
     }
 
     @Test
+    @DisplayName("Only the person decides, in their own session, never an agent")
     void onlyThePersonDecidesInTheirOwnSessionNeverAnAgent() {
         String id = ask().confirmationId();
         TestingAuthenticationToken alice = signedIn("alice");
@@ -145,6 +146,7 @@ class AgentConfirmationPagesTest {
     }
 
     @Test
+    @DisplayName("The page shows the delegation, the request and why, and then the result")
     void thePageShowsTheDelegationTheRequestAndWhyAndThenTheResult() {
         AgentDelegation delegation = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
                 "REPORTING", "Export this week's HX-310 design review packages", List.of("EXPORT"),
@@ -191,6 +193,7 @@ class AgentConfirmationPagesTest {
     }
 
     @Test
+    @DisplayName("An approved result shows its authorization record")
     void anApprovedResultShowsItsAuthorizationRecord() {
         AgentConfirmation asked = ask();
         AgentConfirmation approved = service.approve(asked.confirmationId(), "alice", null);
@@ -202,8 +205,9 @@ class AgentConfirmationPagesTest {
                 approved.authorizationId(), "승인됨");
     }
 
-    /** AM-4: a release needs the accountable person or an administrator; a kill switch stop needs an administrator. */
+    /** A release needs the accountable person or an administrator; a kill switch stop needs an administrator. */
     @Test
+    @DisplayName("The accountable person releases their own stopped agent but not a kill switch stop")
     @SuppressWarnings("unchecked")
     void theAccountablePersonReleasesTheirOwnStoppedAgentButNotAKillSwitchStop() {
         InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
@@ -256,6 +260,7 @@ class AgentConfirmationPagesTest {
     }
 
     @Test
+    @DisplayName("An agent reads only its own confirmation and may ask for one")
     void anAgentReadsOnlyItsOwnConfirmationAndMayAskForOne() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         AgentConfirmation asked = ask();
@@ -287,7 +292,7 @@ class AgentConfirmationPagesTest {
     }
 
     /**
-     * seumstone-poc D-48 (2): in mode SANDBOX a person only the bridge resolved (an application without Spring Security)
+     * In mode SANDBOX a person only the bridge resolved (an application without Spring Security)
      * reaches these pages as the request's principal, handed in by SandboxUserPathGuard, while the security context stays
      * the application's and empty. A method security of the security context on these controllers answered that person
      * with 500 (AuthenticationCredentialsNotFoundException); the handlers name the person themselves instead.
@@ -342,6 +347,7 @@ class AgentConfirmationPagesTest {
      * the application's path, whatever host the agent sent.
      */
     @Test
+    @DisplayName("The mail of an agent's ask links to the configured address, whatever host the agent sent")
     void theMailOfAnAgentsAskLinksToTheConfiguredAddressWhateverHostTheAgentSent() {
         List<AgentNotice> mailed = new ArrayList<>();
         AgentConfirmationApiController api = new AgentConfirmationApiController(mailing(mailed));
@@ -355,6 +361,7 @@ class AgentConfirmationPagesTest {
 
     /** With no address configured the link stays a path: the agent chooses its host header, and a person gets it. */
     @Test
+    @DisplayName("Without a configured address the mail never takes the host the agent sent")
     void withoutAConfiguredAddressTheMailNeverTakesTheHostTheAgentSent() {
         List<AgentNotice> mailed = new ArrayList<>();
 
@@ -369,6 +376,7 @@ class AgentConfirmationPagesTest {
      * the person approves is what was asked, in full, whichever store keeps it.
      */
     @Test
+    @DisplayName("An ask names a standard method and a target that fits where it is kept")
     void anAskNamesAStandardMethodAndATargetThatFitsWhereItIsKept() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         TestingAuthenticationToken token = signedIn("alice");
@@ -402,6 +410,7 @@ class AgentConfirmationPagesTest {
      * text around cannot stand in one as written, so an ask with one is refused. Escaped, they are asked.
      */
     @Test
+    @DisplayName("An ask whose target carries what no request line carries is refused")
     void anAskWhoseTargetCarriesWhatNoRequestLineCarriesIsRefused() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         TestingAuthenticationToken token = signedIn("alice");
@@ -428,6 +437,7 @@ class AgentConfirmationPagesTest {
 
     /** An identifier is never cut: an agent whose identifiers a confirmation cannot keep whole asks no one. */
     @Test
+    @DisplayName("An ask of an agent whose identifiers a confirmation cannot keep is refused")
     void anAskOfAnAgentWhoseIdentifiersAConfirmationCannotKeepIsRefused() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         TestingAuthenticationToken token = signedIn("alice");
@@ -446,6 +456,7 @@ class AgentConfirmationPagesTest {
 
     /** A person approves what will run: the path the application serves stands beside what the agent sent. */
     @Test
+    @DisplayName("A person sees the path the application serves beside what the agent sent")
     void aPersonSeesThePathTheApplicationServesBesideWhatTheAgentSent() {
         AgentConfirmation disguised = service.request(new AgentConfirmationService.ConfirmationRequest(AGENT, "hash-1",
                 "POST", "/api/%65xport/x?format=%7A", AgentConfirmation.DECISION_CHALLENGE, null, "req-1", null))
@@ -465,6 +476,7 @@ class AgentConfirmationPagesTest {
     }
 
     @Test
+    @DisplayName("A target that means what it says shows one request and markup in a path stays text")
     void aTargetThatMeansWhatItSaysShowsOneRequestAndMarkupInAPathStaysText() {
         TestingAuthenticationToken alice = signedIn("alice");
         ExtendedModelMap plain = new ExtendedModelMap();
@@ -480,8 +492,9 @@ class AgentConfirmationPagesTest {
                 .doesNotContain("<script>alert");
     }
 
-    /** docs/agent F-2: the agent's own ask is bound in the request's tenant, as the gate binds the request. */
+    /** The agent's own ask is bound in the request's tenant, as the gate binds the request. */
     @Test
+    @DisplayName("An agent's ask is bound in the request's tenant")
     void anAgentsAskIsBoundInTheRequestsTenant() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
@@ -505,6 +518,7 @@ class AgentConfirmationPagesTest {
      * slowed down as the gate slows the agent down, nothing is kept and no one is told. Polling mails no one and is free.
      */
     @Test
+    @DisplayName("An agent's asks count against its call limit, and past it no one is mailed")
     void anAgentsAsksCountAgainstItsCallLimitAndPastItNoOneIsMailed() {
         List<AgentNotice> mailed = new ArrayList<>();
         AgentNotices notices = new AgentNotices(new InMemoryAgentNoticeStore(), notice -> {
@@ -539,7 +553,7 @@ class AgentConfirmationPagesTest {
         assertThat(store.forRecipient("alice", 10)).hasSize(3);
         assertThat(last.getHeaders().getFirst("Retry-After")).isNotBlank();
         // as the answer is written: the members of the gate's answer to a call
-        Map<String, Object> written = new ObjectMapper().convertValue(last.getBody(), new TypeReference<Map<String, Object>>() { });
+        Map<String, Object> written = ContexaJsonMappers.mapper().convertValue(last.getBody(), new TypeReference<Map<String, Object>>() { });
         assertThat(written).containsKeys("message", "path").containsEntry("error", "AGENT_CALL_LIMIT").containsEntry("scope", "DELEGATION")
                 .containsEntry("limit", 3).containsKey("retryAfterSeconds");
 
@@ -552,6 +566,7 @@ class AgentConfirmationPagesTest {
 
     /** The report-only mode lets the ask on, as it does every other call past a limit. */
     @Test
+    @DisplayName("In the report-only mode an ask past the limit goes on")
     void inTheReportOnlyModeAnAskPastTheLimitGoesOn() {
         SecurityZeroTrustProperties.CallLimit limits = new SecurityZeroTrustProperties.CallLimit();
         limits.setPerDelegationPerMinute(1);
@@ -594,6 +609,7 @@ class AgentConfirmationPagesTest {
      * is never kept. A body an agent named by its hash only is one Contexa did not see.
      */
     @Test
+    @DisplayName("The page shows whether the request has a body and how large")
     void thePageShowsWhetherTheRequestHasABodyAndHowLarge() {
         TestingAuthenticationToken alice = signedIn("alice");
         AgentConfirmation sized = service.request(new AgentConfirmationService.ConfirmationRequest(AGENT, "hash-1",
@@ -638,6 +654,7 @@ class AgentConfirmationPagesTest {
 
     /** What an agent asks for itself is kept as the gate keeps what it stopped: a value that opens something is masked. */
     @Test
+    @DisplayName("An agent's own ask keeps no secret of its target")
     void anAgentsOwnAskKeepsNoSecretOfItsTarget() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         MockHttpServletRequest fromAgent = agentRequest("alice", "report-agent");
@@ -654,6 +671,7 @@ class AgentConfirmationPagesTest {
 
     /** The limit holds for what is kept: a target that grows past it once masked is refused, not cut. */
     @Test
+    @DisplayName("A target that outgrows the limit once masked is refused")
     void aTargetThatOutgrowsTheLimitOnceMaskedIsRefused() {
         AgentConfirmationApiController api = new AgentConfirmationApiController(service);
         String target = "/" + "a".repeat(AgentConfirmation.MAX_TARGET_LENGTH - 10) + "?token=a";
@@ -701,7 +719,7 @@ class AgentConfirmationPagesTest {
     private static ResourceBundleMessageSource messages() {
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
-        // K95: the JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
+        // The JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
         // (UTF-8), or a later test of the JVM gets this one's ISO-8859-1 text.
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);

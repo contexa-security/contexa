@@ -33,8 +33,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent/bridge-v2-B5-2-B5-3-설계안.md 2: a Spring Security sign-out is told to Contexa as ContexaBridge tells it. */
-@DisplayName("bridge v2 갈래 S 로그아웃: 앱의 Spring Security 로그아웃이 로그아웃 알림과 같은 처리로 이어진다")
+/** A Spring Security sign-out is told to Contexa as ContexaBridge tells it. */
+@DisplayName("Sign-out with Spring Security: the application's Spring Security sign-out leads to the same handling as the sign-out call")
 class SandboxSignOutListenerTest {
 
     private final List<String> signedOut = new ArrayList<>();
@@ -46,7 +46,7 @@ class SandboxSignOutListenerTest {
     }
 
     @Test
-    @DisplayName("로그아웃 이벤트의 사용자가 그 요청으로 로그아웃 처리된다")
+    @DisplayName("The user of the sign-out event is signed out on its request")
     void theSignedOutUserIsToldOnItsRequest() {
         ContexaBridge.registerHandler(recording());
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/logout");
@@ -59,7 +59,7 @@ class SandboxSignOutListenerTest {
     }
 
     @Test
-    @DisplayName("요청 밖의 로그아웃 이벤트는 아무것도 하지 않는다")
+    @DisplayName("A sign-out event outside a request does nothing")
     void aSignOutOutsideARequestTellsNothing() {
         ContexaBridge.registerHandler(recording());
 

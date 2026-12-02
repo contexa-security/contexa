@@ -33,6 +33,7 @@ class SecurityZeroTrustPropertiesTest {
 
     /** The decisions of a new context a person may ask for: six a minute by default, and the keys bind. */
     @Test
+    @DisplayName("The new context limit is six a minute and binds its keys")
     void theNewContextLimitIsSixAMinuteAndBindsItsKeys() {
         SecurityZeroTrustProperties.NewContextLimit defaults = new SecurityZeroTrustProperties().getAnalysis()
                 .getNewContextLimit();
@@ -48,8 +49,9 @@ class SecurityZeroTrustPropertiesTest {
         assertThat(bound.getAnalysis().getNewContextLimit().getWindow()).isEqualTo(Duration.ofMinutes(2));
     }
 
-    /** W4-4: the minimum-action rules start observing with the dictionary's defaults and bind their keys. */
+    /** The minimum-action rules start observing with the dictionary's defaults and bind their keys. */
     @Test
+    @DisplayName("The minimum action rules start observing with the dictionary defaults")
     void theMinimumActionRulesStartObservingWithTheDictionaryDefaults() {
         SecurityZeroTrustProperties defaults = new SecurityZeroTrustProperties();
 
@@ -67,8 +69,9 @@ class SecurityZeroTrustPropertiesTest {
                 .isEqualTo(new MinimumActionRules.Settings(true, 3, "SENSITIVE", true, false, "ESCALATE"));
     }
 
-    /** W5-1 (plan L1): the learning promotion is on by default with the plan's limits and binds its keys. */
+    /** The learning promotion is on by default with its default limits and binds its keys. */
     @Test
+    @DisplayName("The learning promotion is on by default and binds its keys")
     void theLearningPromotionIsOnByDefaultAndBindsItsKeys() {
         assertThat(new SecurityZeroTrustProperties().getBaseline().getPromotion().toPolicy())
                 .isEqualTo(LearningPromotionPolicy.Settings.DEFAULTS);
@@ -85,8 +88,9 @@ class SecurityZeroTrustPropertiesTest {
                 .isEqualTo(new LearningPromotionPolicy.Settings(false, "CRITICAL", 3, 4, false));
     }
 
-    /** Q-87 (N-P3-1): the P3 floor binds from its key; a review by default. */
+    /** The policy-satisfaction rule's floor binds from its key; a review (ESCALATE) by default. */
     @Test
+    @DisplayName("The P3 floor binds from its key")
     void theP3FloorBindsFromItsKey() {
         SecurityZeroTrustProperties bound = new Binder(new MapConfigurationPropertySource(Map.of(
                 "contexa.security.zerotrust.minimum-action.policy-satisfaction.action", "CHALLENGE")))
@@ -112,7 +116,7 @@ class SecurityZeroTrustPropertiesTest {
     }
 
     @Test
-    @DisplayName("a configured OBSERVE is read as DISABLED, and the other modes stay as they are (console design 11.2)")
+    @DisplayName("a configured OBSERVE is read as DISABLED, and the other modes stay as they are")
     void observeIsReadAsDisabled() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
 

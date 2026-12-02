@@ -17,7 +17,7 @@ package io.contexa.contexacore.autonomous.agent;
 
 import io.contexa.contexacore.autonomous.service.UserStatePurgeContributor;
 
-/** docs/agent OC-1: a deleted account's delegations are removed with the rest of the person's engine state. */
+/** A deleted account's delegations are removed with the rest of the person's engine state. */
 public class DelegationPurgeContributor implements UserStatePurgeContributor {
 
     private final DelegationRegistry registry;

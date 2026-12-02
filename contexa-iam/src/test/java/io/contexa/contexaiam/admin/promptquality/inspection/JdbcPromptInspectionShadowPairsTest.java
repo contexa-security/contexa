@@ -4,6 +4,7 @@ import io.contexa.contexacore.std.components.prompt.bundle.PromptShadowRun;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -16,7 +17,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * N-SHD-1 on PostgreSQL: each shadow run of the asked bundles in a period is paired with the sealed decision of the
+ * On PostgreSQL: each shadow run of the asked bundles in a period is paired with the sealed decision of the
  * request its copy was made from (the decision's correlation id); a shadow run whose decision was not sealed, or that
  * was sealed before its seal named the request, has no pair, and the shadow runs of other bundles are not listed.
  */
@@ -61,6 +62,7 @@ class JdbcPromptInspectionShadowPairsTest {
     }
 
     @Test
+    @DisplayName("Each shadow run is paired with the sealed decision of its request")
     void eachShadowRunIsPairedWithTheSealedDecisionOfItsRequest() {
         List<JdbcPromptInspectionQueries.ShadowPair> pairs = queries.shadowPairs(FROM, TO, List.of(V19, V20));
 
@@ -78,17 +80,19 @@ class JdbcPromptInspectionShadowPairsTest {
     }
 
     @Test
+    @DisplayName("No bundle asked for pairs nothing")
     void noBundleAskedForPairsNothing() {
         assertThat(queries.shadowPairs(FROM, TO, List.of())).isEmpty();
         assertThat(queries.shadowPairs(FROM, TO, List.of(V19))).isEmpty();
     }
 
     /**
-     * K60: a sealed decision of a prompt version names the version in {@code promptVersionName}; its descriptor names
+     * A sealed decision of a prompt version names the version in {@code promptVersionName}; its descriptor names
      * the release every version shares. The pairs and the outcomes are found by the version, an older package by its
      * bundle.
      */
     @Test
+    @DisplayName("A version is found by its name not by the release its descriptor shares")
     void aVersionIsFoundByItsNameNotByTheReleaseItsDescriptorShares() {
         String release = "2026.11.16-v1.0";
         sealVersion("d-v1", "req-v", T0.plusSeconds(200), release, "v1.0", "{\"action\":\"ALLOW\"}");

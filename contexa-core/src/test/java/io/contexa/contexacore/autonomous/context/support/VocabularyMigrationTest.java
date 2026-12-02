@@ -22,12 +22,12 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Values stored under an earlier vocabulary read in today's form through one table (W5-7). */
+/** Values stored under an earlier vocabulary read in today's form through one table. */
 class VocabularyMigrationTest {
 
     @Test
     void aStoredDeviceKeepsItsBrowserAndReadsItsSystemInTodaysWords() {
-        // W5-7 D4: a device is a browser on a system; the system is read through today's classifier, and a system it
+        // A device is a browser on a system; the system is read through today's classifier, and a system it
         // no longer reads leaves the browser alone, as a device of unknown system is read today.
         assertThat(VocabularyMigration.device("Chrome/140 on Windows 11")).isEqualTo("Chrome/140 on WINDOWS");
         assertThat(VocabularyMigration.device("Chrome/140 on WINDOWS")).isEqualTo("Chrome/140 on WINDOWS");
@@ -49,7 +49,7 @@ class VocabularyMigrationTest {
 
     @Test
     void aStoredPasswordOfAVocabularyThatKeptOnlyTheFirstMethodIsNotKnownToBeOneFactor() {
-        // W5-10 D6: before it, a login of several methods was written as its first known method (PASSWORD+ONE_TIME_CODE
+        // An earlier vocabulary wrote a login of several methods as its first known method (PASSWORD+ONE_TIME_CODE
         // as PASSWORD, PASSWORD+PASSKEY as PASSKEY); the number of factors of such a stored value is not known.
         assertThat(VocabularyMigration.authenticationType("PASSWORD", "vocab-2026.10.15")).isNull();
         assertThat(VocabularyMigration.authenticationType("PASSKEY", null)).isNull();

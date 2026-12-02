@@ -1,5 +1,5 @@
 /*
- * Zero Trust console, decision records (console design 6.4, the list): "why was this decision made?". The decisions of
+ * Zero Trust console, decision records (the list): "why was this decision made?". The decisions of
  * the period read by time with an opaque cursor, filtered by the address; the review queue and the unreviewed blocks as
  * tabs; the chosen decision previewed beside the list. The band and the tab counts come from the overview.
  */
@@ -9,11 +9,11 @@
     const {t, el} = ZT;
     const P = 'zt.console.ui.decisions.';
     const PAGES = '/contexa/admin/zero-trust';
-    // K84: a challenge's code request is an outcome of its own (console design 6.2)
+    // A challenge's code request is an outcome of its own
     const OUTCOMES = ['CHALLENGE_CODE_REQUESTED', 'CHALLENGE_PASSED', 'CHALLENGE_FAILED', 'CHALLENGE_EXPIRED',
         'UNBLOCK_REQUESTED', 'ADMIN_RELEASED', 'BLOCK_KEPT', 'EVALUATED_VALID', 'EVALUATED_INVALID',
         'ALLOWED_BREACH_CONFIRMED'];
-    /** The filters of the list, in the order of design 6.4; each names a parameter of /decisions. */
+    /** The filters of the list, in the order they are shown; each names a parameter of /decisions. */
     const FILTERS = [
         {key: 'action', values: ['ALLOW', 'CHALLENGE', 'ESCALATE', 'BLOCK', 'NO_DECISION'],
             label: value => t('zt.console.ui.action.' + value)},
@@ -26,7 +26,7 @@
         {key: 'mode', values: ['SHADOW', 'ENFORCE'], label: value => t(P + 'mode.' + value)}
     ];
     /**
-     * The parameters the unreviewed-blocks tab sets; every other filter is cleared with it. K81: the blocks no
+     * The parameters the unreviewed-blocks tab sets; every other filter is cleared with it. The blocks no
      * administrator released, kept or evaluated, a request to be unblocked or not, as the overview counts them.
      */
     const UNREVIEWED = {action: 'BLOCK', outcome: 'UNREVIEWED'};
@@ -62,7 +62,7 @@
     }
 
     /**
-     * K94: the one user a link named (the dashboard's step-ups), matched exactly as it is written; the search also
+     * The one user a link named (the dashboard's step-ups), matched exactly as it is written; the search also
      * matches a path that holds the name.
      */
     function userValue() {
@@ -88,7 +88,7 @@
         if (ZT.query().get('view') === 'review') {
             return 'review';
         }
-        // console plan 5-2 ③: the slowest decisions under the filters, as the AI monitor's slow requests
+        // The slowest decisions under the filters, as the AI monitor's slow requests
         if (ZT.query().get('view') === 'slowest') {
             return 'slowest';
         }
@@ -124,7 +124,7 @@
             row.resourceClass)) : path;
     }
 
-    // ----- the header: the search and the CSV of the current filters (design 6.0) -----
+    // ----- the header: the search and the CSV of the current filters -----
 
     // The search and the CSV sit in the filter box, as the policy center's search does (filterBox below).
     const searchBox = el('input', {class: 'modern-input', type: 'search', name: 'q', maxlength: '200',
@@ -196,7 +196,7 @@
             select.value = value;
             select.disabled = view === 'review';
         });
-        // K94: the user field shows while a link's user filters the list, and clears it with "All"
+        // The user field shows while a link's user filters the list, and clears it with "All"
         const user = userValue();
         state.filters.user.select.replaceChildren(el('option', {value: '', text: t(P + 'filter.all')}),
             ...(user ? [el('option', {value: user, text: user})] : []));
@@ -462,7 +462,7 @@
 
     /** @param took whether the time each decision took is a column (the slowest decisions) */
     function decisionTable(state, rows, took) {
-        // The target takes the room the others leave; a phone keeps who, target and action (1.4 check 8).
+        // The target takes the room the others leave; a phone keeps who, target and action.
         // the slowest decisions keep the time on a phone in place of the action
         const columns = [{key: 'who'}, {key: 'target'}, {key: 'action', wide: took}];
         if (took) {
@@ -485,7 +485,7 @@
                 cell(ZT.day(item.sampleDay), {class: 'zt-wide'}),
                 whoCell(item.createdAt, item.user, item.observationId),
                 cell(item.resource || '—', {class: 'zt-fill'}),
-                // K17: a decision whose model answer broke a decision rule says so beside its action
+                // A decision whose model answer broke a decision rule says so beside its action
                 el('td', {class: 'zt-cell-chips'}, item.action ? ZT.chip(item.action) : '—',
                     item.reason === 'RULE_BREACH' ? [' ', ZT.statusChip('WARN', t(P + 'review.reason.RULE_BREACH'))]
                         : item.reason === 'SHADOW_BLOCK'

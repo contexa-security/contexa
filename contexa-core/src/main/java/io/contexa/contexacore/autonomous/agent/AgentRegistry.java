@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The agents Contexa knows (A1-6, AG-11f). Every agent request is recorded ({@link #observe}), so an agent appears
+ * The agents Contexa knows. Every agent request is recorded ({@link #observe}), so an agent appears
  * even before anyone registers it. The life cycle methods ({@link #register}, {@link #deregister},
  * {@link #transferSponsor}) are how an identity provider's events reach Contexa: call them from a SCIM endpoint, a
  * provisioning webhook or a scheduled synchronisation.
@@ -34,8 +34,8 @@ public interface AgentRegistry {
     Optional<AgentRegistration> find(String tenantId, String agentId);
 
     /**
-     * The tenant's agent whose tokens are issued to the client, or else the agent whose identifier is the client's
-     * (A1-2): how a client's own token is matched to an agent. The tenant is matched exactly; {@code null} is the
+     * The tenant's agent whose tokens are issued to the client, or else the agent whose identifier is the client's:
+     * how a client's own token is matched to an agent. The tenant is matched exactly; {@code null} is the
      * single-tenant deployment's. The answer reflects a suspension or deregistration at once, since it admits tokens.
      */
     Optional<AgentRegistration> findByClientId(String tenantId, String clientId);
@@ -107,20 +107,20 @@ public interface AgentRegistry {
     Optional<AgentRegistration> transferSponsor(String tenantId, String agentId, String sponsorId);
 
     /**
-     * docs/agent A5-3: stops the agent (a BLOCK on its own requests, an operator, the kill switch): its own tokens and
+     * Stops the agent (a BLOCK on its own requests, an operator, the kill switch): its own tokens and
      * the tokens issued to it for people are refused until it is resumed. Empty when the registry does not know it.
      */
     default Optional<AgentRegistration> suspend(String tenantId, String agentId, String reason) {
         throw new UnsupportedOperationException("Agent suspension is not supported by " + getClass().getSimpleName());
     }
 
-    /** docs/agent A5-3: ends the agent's suspension. Empty when the registry does not know it. */
+    /** Ends the agent's suspension. Empty when the registry does not know it. */
     default Optional<AgentRegistration> resume(String tenantId, String agentId, String reason) {
         throw new UnsupportedOperationException("Agent suspension is not supported by " + getClass().getSimpleName());
     }
 
     /**
-     * docs/agent OC-3: removes the agent and its history for good (a mistaken registration, the deletion of personal
+     * Removes the agent and its history for good (a mistaken registration, the deletion of personal
      * data); a deregistration keeps both. Empty when the registry does not know it.
      */
     default Optional<AgentRegistration> remove(String tenantId, String agentId) {

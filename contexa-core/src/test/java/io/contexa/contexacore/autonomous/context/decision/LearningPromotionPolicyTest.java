@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * W5-1 (plan L1): an allowed request on a resource of at least the configured class waits for promotion when its facts
+ * An allowed request on a resource of at least the configured class waits for promotion when its facts
  * name a time, day, network or device difference no record explains; the identity dimensions and the class order are
  * the ones the minimum action rule P1 counts.
  */
@@ -81,11 +81,12 @@ class LearningPromotionPolicyTest {
     }
 
     /**
-     * docs/agent A3-7: an agent's request holds back its first target, action, size, rate, network and device at any
+     * An agent's request holds back its first target, action, size, rate, network and device at any
      * resource class (not its time and day); the same differences of a person's request hold nothing below the least
      * class, and the agent rule is the host's switch.
      */
     @Test
+    @DisplayName("An agents first values are held back at any resource class")
     void anAgentsFirstValuesAreHeldBackAtAnyResourceClass() {
         Deviation[] differences = {unexplained(DeviationDimension.TARGET, "projectKey=HX-310"),
                 unexplained(DeviationDimension.SIZE, "4,831 items"), unexplained(DeviationDimension.NETWORK,
@@ -102,10 +103,11 @@ class LearningPromotionPolicyTest {
     }
 
     /**
-     * QF-19: a held target is named by the target the request names, as a digest of the bound values, and a held size or
+     * A held target is named by the target the request names, as a digest of the bound values, and a held size or
      * rate by the power-of-two band of its count; every other value is named as before.
      */
     @Test
+    @DisplayName("The held values name a target by its digest and a size or rate by its band")
     void theHeldValuesNameATargetByItsDigestAndASizeOrRateByItsBand() {
         CanonicalSecurityContext agent = context("NORMAL", unexplained(DeviationDimension.TARGET, "projectKey"),
                 unexplained(DeviationDimension.SIZE, "4,831 items"),
@@ -129,6 +131,7 @@ class LearningPromotionPolicyTest {
      * policy keeps its own copy): for every class and dimension, the held dimensions are the ones P1 counts.
      */
     @Test
+    @DisplayName("The held dimensions are the ones the minimum action rule P1 counts")
     void theHeldDimensionsAreTheOnesTheMinimumActionRuleP1Counts() {
         MinimumActionRules.Settings p1Only = new MinimumActionRules.Settings(true, 1, "SENSITIVE", false, false, "ESCALATE");
         for (String resourceClass : List.of("PUBLIC", "NORMAL", "SENSITIVE", "CRITICAL")) {

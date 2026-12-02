@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.xacml;
 
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsRuntimeApplier;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
@@ -31,7 +32,7 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -63,7 +64,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The application owns the sign-in (SANDBOX): it keeps Spring Boot's default chain, and Contexa builds no main chain; its
  * one chain is that of its administrators under /contexa/admin, which authorizes them by its own rule. So no chain of
  * Contexa's decides a request of the application: the URL policies that name one are enforced behind the application's
- * chain, and a request no policy names keeps the application's decision (R-7 of docs/agent/운영모드-정상화-구현계획.md).
+ * chain, and a request no policy names keeps the application's decision.
  * The decision for paths no URL policy names changes no answer there, whatever it is.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -92,6 +93,7 @@ class HostOwnedUnnamedPathsPostgresTest {
                         "contexa.datasource.password=" + password(),
                         "contexa.llm.selection.chat.mode=spring-primary",
                         "contexa.llm.selection.embedding.mode=spring-primary",
+                        SpringAiModelAutoConfigurationsOff.PROPERTY,
                         "contexa.security.zerotrust.mode=DISABLED")
                 .run();
         port = ((ServletWebServerApplicationContext) context).getWebServer().getPort();
@@ -108,11 +110,11 @@ class HostOwnedUnnamedPathsPostgresTest {
     }
 
     /**
-     * SANDBOX builds no main chain (R-15). Contexa's one chain is the MFA flow of its administrators (R-13), narrowed to
+     * SANDBOX builds no main chain. Contexa's one chain is the MFA flow of its administrators, narrowed to
      * /contexa/admin: no request of the application goes through a chain of Contexa's.
      */
     @Test
-    @DisplayName("SANDBOX에서 Contexa 체인은 /contexa/admin 관리자 흐름 하나뿐이고, 앱의 경로는 받지 않는다")
+    @DisplayName("In SANDBOX Contexa's only chain is the administrator flow on /contexa/admin, which takes none of the application's paths")
     void contexaBuildsNoChainThatTakesTheApplicationsPaths() {
         List<OrderedSecurityFilterChain> contexas = context.getBean(FilterChainProxy.class).getFilterChains().stream()
                 .filter(OrderedSecurityFilterChain.class::isInstance)
@@ -128,6 +130,7 @@ class HostOwnedUnnamedPathsPostgresTest {
     }
 
     @Test
+    @DisplayName("The application answers the same whatever the decision for paths without a policy")
     void theApplicationAnswersTheSameWhateverTheDecisionForPathsWithoutAPolicy() throws Exception {
         assertThat(jdbc.queryForObject("select no_matching_url_policy_decision from ctxa_system_settings", String.class))
                 .as("nobody chose a decision").isNull();

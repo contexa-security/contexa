@@ -58,7 +58,7 @@ public class AuditRecord {
 
     private final String correlationId;
 
-    /** docs/agent A5-5: the decision record fields of an agent request (null for a record that is no decision). */
+    /** The decision record fields of an agent request (null for a record that is no decision). */
     private final String subjectKind;
     private final String agentId;
     private final String delegatorId;
@@ -68,7 +68,7 @@ public class AuditRecord {
     private final String enforcementAction;
     private final String enforcementCause;
     private final String requestContextHash;
-    /** docs/agent A5-6: the tenant of the decided request. */
+    /** The tenant of the decided request. */
     private final String tenantId;
 
     /**

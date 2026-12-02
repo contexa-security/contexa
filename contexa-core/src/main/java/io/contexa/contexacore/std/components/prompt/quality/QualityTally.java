@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The counts of a measurement per case (plan 3.3): for every rate, how many trials each case has and how many of them
+ * The counts of a measurement per case: for every rate, how many trials each case has and how many of them
  * are events. The score sums them; the comparison of two measurements pairs them case by case and root by root.
  * Answers of cases outside the given ones are not counted; an answer whose measurement failed, or that has no action
  * on the basis, is counted as incomplete and enters no rate.

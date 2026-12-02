@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
@@ -50,6 +49,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -217,6 +217,6 @@ class CustomDynamicAuthorizationManagerNoMatchDefaultTest {
 
     private boolean granted(CustomDynamicAuthorizationManager manager, Authentication authentication, String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
-        return manager.check(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
+        return manager.authorize(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
     }
 }

@@ -15,13 +15,11 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacommon.domain.request.AIResponse;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.baseline.BaselineVector;
 import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
@@ -44,8 +42,12 @@ import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSeri
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.replay.SealedDecisionReplayInputs;
 import io.contexa.contexacore.verification.replay.SealedDecisionReplayService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -68,18 +70,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The replay of a sealed decision (V-2.2 of the v21 plan) draws the prompt the golden render draws from the same
+ * The replay of a sealed decision draws the prompt the golden render draws from the same
  * sealed inputs: the replay strategy restores the event, the session, the past records, the behaviour analysis on the
  * given baselines and the sealed canonical context, and fixes the chosen bundle. The pipeline is a stand-in that draws
  * the prompt through the template and answers.
  */
 class SealedDecisionReplayTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
+    private static final ObjectMapper MAPPER = ContexaJsonMappers.builderWithModules()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-            .findAndRegisterModules();
+            .build();
 
     @Test
+    @DisplayName("A replay draws the golden prompt of the sealed inputs with the chosen bundle")
     void aReplayDrawsTheGoldenPromptOfTheSealedInputsWithTheChosenBundle() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties v21 = new TieredStrategyProperties();
@@ -105,11 +108,12 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * 판정층 7절: a first pass replay that answers ESCALATE is followed by the second pass Layer2 would ask, once per
+     * A first pass replay that answers ESCALATE is followed by the second pass Layer2 would ask, once per
      * given model: the first prompt with the SECOND PASS block, on the second layer's tier and options, with the model
      * named; after a first pass that retrieved its past records the block knows none as new.
      */
     @Test
+    @DisplayName("An escalate is followed by the second pass once per given model")
     void anEscalateIsFollowedByTheSecondPassOncePerGivenModel() {
         JsonNode goldenCase = goldenCase("A3");
 
@@ -133,6 +137,7 @@ class SealedDecisionReplayTest {
 
     /** A first pass that does not hand the request over is not followed by a second pass, whatever models are given. */
     @Test
+    @DisplayName("A first pass that does not escalate is not followed by a second pass")
     void aFirstPassThatDoesNotEscalateIsNotFollowedByASecondPass() {
         Drawing drawing = replay(goldenCase("A3T"), List.of("model-two"), "ALLOW");
 
@@ -142,11 +147,12 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Plan 3.8 (10), 3.9: a replay that names a version of the database (v2.0) draws the sealed decision with that
+     * A replay that names a version of the database (v2.0) draws the sealed decision with that
      * version's parts, fixed on the event as a decision's version is, with its content hash; a version the store does
      * not have is refused instead of drawn as the product version under its name.
      */
     @Test
+    @DisplayName("A replay of a version of the database draws its parts")
     void aReplayOfAVersionOfTheDatabaseDrawsItsParts() {
         AssembledPrompt version = new PromptAssembler().apply(SecurityDecisionPromptDocument.product(),
                 new PromptVersionDocumentReader().read("""
@@ -180,11 +186,12 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * K57 and plan 3.10 (2): a replay of a version that adds a block to the user prompt draws the block at its place,
+     * A replay of a version that adds a block to the user prompt draws the block at its place,
      * and the drawing of a sealed decision gives the prompts the replay asks with, without asking the model; with the
      * product version it gives the prompt the decision was drawn with (the golden prompt).
      */
     @Test
+    @DisplayName("A drawing is the prompt a replay asks with the blocks its version adds")
     void aDrawingIsThePromptAReplayAsksWithTheBlocksItsVersionAdds() {
         AssembledPrompt version = new PromptAssembler().apply(SecurityDecisionPromptDocument.product(),
                 new PromptVersionDocumentReader().read("""
@@ -228,10 +235,11 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Quality plan 3.2 (P24): a replay that fixes a time zone draws the prompt's times in it, whatever the time zone of
+     * A replay that fixes a time zone draws the prompt's times in it, whatever the time zone of
      * the server; one that fixes none draws them in the server's, as a decision sealed here was drawn.
      */
     @Test
+    @DisplayName("A replay draws in the time zone it fixes whatever the servers")
     void aReplayDrawsInTheTimeZoneItFixesWhateverTheServers() {
         JsonNode goldenCase = goldenCase("A3");
         String golden = SecurityDecisionGoldenRender.load()
@@ -310,10 +318,11 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Quality plan 3.3: the second pass is asked with the second layer's own model, the one the server is set to, when
+     * The second pass is asked with the second layer's own model, the one the server is set to, when
      * the request says so: under no name, on the second layer's tier, before the named models.
      */
     @Test
+    @DisplayName("The second pass is asked with the second layers own model when the request says so")
     void theSecondPassIsAskedWithTheSecondLayersOwnModelWhenTheRequestSaysSo() {
         Drawing drawing = replay(goldenCase("A3"), "ESCALATE", SecurityDecisionPromptBundles.V1.version(), null,
                 sealed -> new SealedDecisionReplayService.Request(sealed, null, null,
@@ -336,11 +345,12 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Quality plan 3.3: the answer of a replay carries what the pipeline returns for it: the prompts drawn for the
+     * The answer of a replay carries what the pipeline returns for it: the prompts drawn for the
      * model call (the replay's request asks the pipeline for them), what the response check found of each reason code,
      * and the model calls with their times; so does each second pass.
      */
     @Test
+    @DisplayName("The answer carries the prompts drawn the citation check and the model calls")
     void theAnswerCarriesThePromptsDrawnTheCitationCheckAndTheModelCalls() {
         SecurityDecisionCitationCheck check = SecurityDecisionCitationCheck.skipped(List.of());
         Drawing drawing = replay(goldenCase("A3"), "ESCALATE", SecurityDecisionPromptBundles.V1.version(), null,
@@ -376,13 +386,14 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Quality plan 3.3: a failure of the measurement is told apart from an answer that could not be used. When the
+     * A failure of the measurement is told apart from an answer that could not be used. When the
      * model call fails the engine sets a safe-side action on the response, so the action alone does not tell: a busy
      * or unreachable model server and a time limit are a failure of the infrastructure, to be asked again; an answer
      * that broke the response contract or had no usable form is the model's, with the action the model gave when one
      * could be read.
      */
     @Test
+    @DisplayName("A failure of the measurement is told apart from an answer that could not be used")
     void aFailureOfTheMeasurementIsToldApartFromAnAnswerThatCouldNotBeUsed() {
         SealedDecisionReplayService.Result busy = answered(Map.of("rawExecutionSucceeded", false,
                 "structuredOutputFailureCategory", "MODEL_SERVER_BUSY", "securityDecisionParsingFallbackApplied", true));
@@ -442,11 +453,12 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Quality plan 9: a replay that is told the context format of its inputs does not read inputs of another format
+     * A replay that is told the context format of its inputs does not read inputs of another format
      * as if they were of this build's, and says so without asking the model; inputs that name none (a package this
      * server sealed) are read as before. Sealed inputs that cannot be read at all are told apart too.
      */
     @Test
+    @DisplayName("Inputs of another context format are not read and unreadable inputs are told apart")
     void inputsOfAnotherContextFormatAreNotReadAndUnreadableInputsAreToldApart() {
         JsonNode goldenCase = goldenCase("A3T");
         String bundle = SecurityDecisionPromptBundles.V1.version();
@@ -475,11 +487,12 @@ class SealedDecisionReplayTest {
     }
 
     /**
-     * Quality plan 9 (K161): the prompt of a replay is drawn with the canonical context the replay fixed for its event,
+     * The prompt of a replay is drawn with the canonical context the replay fixed for its event,
      * or not at all: once that context is no longer kept, the context the provider resolves now is not taken in its
      * place. An event that is no replay resolves its context as before.
      */
     @Test
+    @DisplayName("A replay is not drawn with the context of now when its sealed context is no longer kept")
     void aReplayIsNotDrawnWithTheContextOfNowWhenItsSealedContextIsNoLongerKept() {
         CanonicalSecurityContext live = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder().resourceClass("NORMAL").build()).build();

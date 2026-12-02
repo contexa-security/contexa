@@ -20,11 +20,12 @@ import io.contexa.autoconfigure.properties.ContexaLlmSelectionProperties;
 import io.contexa.autoconfigure.properties.ContexaProperties;
 import io.contexa.contexacore.std.llm.gate.ModelServerGates;
 import io.contexa.contexacore.std.llm.runtime.LlmRuntimeCatalog;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.web.client.RestClient;
@@ -131,7 +132,13 @@ class CoreLLMTieredAutoConfigurationEmbeddingTest {
         verify(catalog).resolveSpringPrimaryEmbeddingModel();
     }
 
+    /**
+     * The Ollama API bean takes the response error handler Spring AI's OllamaApi builder asks for (a type Spring
+     * Framework 7.1 marks for removal; Spring AI 2.1 has no other way to set it).
+     */
     @Test
+    @SuppressWarnings("removal")
+    @DisplayName("A dedicated embedding runtime without a base URL fails fast")
     void shouldFailFastWhenDedicatedEmbeddingRuntimeMissingBaseUrl() {
         CoreLLMTieredAutoConfiguration configuration = createConfiguration("ollama,openai");
         ContexaProperties properties = (ContexaProperties) ReflectionTestUtils.getField(configuration, "contexaProperties");
@@ -141,7 +148,7 @@ class CoreLLMTieredAutoConfigurationEmbeddingTest {
         ObjectProvider<WebClient.Builder> webClientBuilderProvider = mock(ObjectProvider.class);
         ObjectProvider<ResponseErrorHandler> responseErrorHandlerProvider = mock(ObjectProvider.class);
         ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider = mock(ObjectProvider.class);
-        ObjectProvider<ClientHttpRequestFactorySettings> requestFactorySettingsProvider = mock(ObjectProvider.class);
+        ObjectProvider<HttpClientSettings> requestFactorySettingsProvider = mock(ObjectProvider.class);
 
         CoreLLMTieredAutoConfiguration.OllamaConfiguration ollamaConfig = new CoreLLMTieredAutoConfiguration.OllamaConfiguration();
         assertThatThrownBy(() -> ollamaConfig.contexaDedicatedEmbeddingOllamaApi(

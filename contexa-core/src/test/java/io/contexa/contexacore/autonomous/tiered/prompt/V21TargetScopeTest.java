@@ -15,8 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.hardener.CanonicalSecurityContextHardener;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
@@ -28,9 +26,9 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionVerdict;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
@@ -119,13 +117,8 @@ class V21TargetScopeTest {
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER
                 .deserialize(goldenCase.path("canonicalContext").toString());
         change.accept(context.getResource());
-        ObjectNode changed = goldenCase.deepCopy();
-        try {
-            changed.set("canonicalContext", InspectionGolden.JSON.readTree(InspectionGolden.SERIALIZER.serialize(context)));
-        }
-        catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
+        changed.set("canonicalContext", InspectionGolden.JSON.readTree(InspectionGolden.SERIALIZER.serialize(context)));
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getPromptBundle().setActive(bundle.version());
         SecurityDecisionGoldenRender.RenderedCase rendered = golden.render(changed,

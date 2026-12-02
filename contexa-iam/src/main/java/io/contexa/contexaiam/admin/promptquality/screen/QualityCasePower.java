@@ -16,7 +16,7 @@
 package io.contexa.contexaiam.admin.promptquality.screen;
 
 /**
- * Quality plan 3.2, "how many are needed": the chance that the cases tell apart a version that misses fewer cases,
+ * The "how many are needed" figure: the chance that the cases tell apart a version that misses fewer cases,
  * computed exactly rather than simulated. It is the chance of the comparison the quality gate makes
  * (QualityComparator): the exact sign test, one sided at the significance level, over the distinct roots whose result
  * the two versions turn. Each root to stop is taken as independent; the version in use misses with the base rate and
@@ -25,9 +25,9 @@ package io.contexa.contexaiam.admin.promptquality.screen;
  */
 public final class QualityCasePower {
 
-    /** The improvement the chance is about: a version that misses 10 points less (plan 3.2). */
+    /** The improvement the chance is about: a version that misses 10 points less. */
     public static final double DIFFERENCE = 0.10;
-    /** How much the two versions' results on one root go together (plan 3.2). */
+    /** How much the two versions' results on one root go together. */
     public static final double CORRELATION = 0.7;
     /** Above this many roots the chance is the one of this many: it is 1 to the shown precision long before. */
     static final int MOST_ROOTS = 5000;

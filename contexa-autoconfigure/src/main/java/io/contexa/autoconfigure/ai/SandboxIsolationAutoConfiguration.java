@@ -47,8 +47,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The isolation of an existing application that has no Spring Security of its own (R-15 of
- * docs/agent/운영모드-정상화-구현계획.md). Contexa needs Spring Security on the class path, and Spring Boot then gives an
+ * The isolation of an existing application that has no Spring Security of its own. Contexa needs Spring Security on
+ * the class path, and Spring Boot then gives an
  * application without a chain of its own a default chain that asks every request for a sign-in nobody of the application
  * can complete. With mode SANDBOX, an application that declares neither a chain nor users of its own gets this chain in
  * its place: every request is let through, as before Contexa came. The chain holds no filter at all, so none of what Spring
@@ -63,7 +63,10 @@ import java.util.List;
  * to every request whatever the chains, stays Spring Security's standard. An application with users of its own but no
  * chain keeps Spring Boot's default chain, which is its security.
  */
-@AutoConfiguration(beforeName = "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration")
+@AutoConfiguration(beforeName = {
+        "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration",
+        "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration",
+        "org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration"})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(SecurityFilterChain.class)
 @ConditionalOnMode(SecurityMode.SANDBOX)

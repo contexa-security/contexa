@@ -16,7 +16,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-8: approval missing means that no valid approval covers the request. */
+/** Approval missing means that no valid approval covers the request. */
 class FrictionProfileResolverApprovalTest {
 
     @ParameterizedTest
@@ -60,7 +60,7 @@ class FrictionProfileResolverApprovalTest {
     @Test
     @DisplayName("an approval decided after the request does not grant it, whatever the host said")
     void anApprovalDecidedAfterTheRequestDoesNotGrantIt() {
-        // W2-5, case S12: the host found the approval covering and set the simple fields from that.
+        // The host found the approval covering and set the simple fields from that.
         CanonicalSecurityContext.FrictionProfile host = hostSaysCovered(CanonicalSecurityContext.ApprovalRecord.builder()
                 .approvalId("APR-1").status("APPROVED").target("GB-500").maxItems(500)
                 .validFrom(AT.minus(Duration.ofHours(2))).validUntil(AT.plus(Duration.ofDays(1)))
@@ -78,7 +78,7 @@ class FrictionProfileResolverApprovalTest {
     @Test
     @DisplayName("what the session already exported under an approval counts against its limit")
     void whatTheSessionAlreadyExportedCountsAgainstTheApproval() {
-        // W2-5, case S11: the second export of 480 items under an approval of 500.
+        // The second export of 480 items under an approval of 500.
         CanonicalSecurityContext.ApprovalRecord approval = CanonicalSecurityContext.ApprovalRecord.builder()
                 .approvalId("APR-1").status("APPROVED").target("GB-500").maxItems(500)
                 .validFrom(AT.minus(Duration.ofDays(1))).validUntil(AT.plus(Duration.ofDays(1))).hostCovers(true)
@@ -91,7 +91,7 @@ class FrictionProfileResolverApprovalTest {
                 Map.of(SessionDecisionRecord.METADATA_KEY, session));
 
         // The first export fits the limit, but the approval's use outside this session is not reported: neither
-        // granted nor missing, the host's status stays (P2 correction 3).
+        // granted nor missing, the host's status stays.
         assertThat(first.getApprovalGranted()).isNull();
         assertThat(first.getApprovalMissing()).isNull();
         assertThat(first.getApprovalStatus()).isEqualTo("APPROVED");
@@ -112,7 +112,7 @@ class FrictionProfileResolverApprovalTest {
     @Test
     @DisplayName("a ticket and the on-call roster cover an export the host left without an approval")
     void aTicketWhileOnCallCoversTheExport() {
-        // W2-5, case S03 second step: the host said no approval is required and stated no grant.
+        // The second step of the case: the host said no approval is required and stated no grant.
         CanonicalSecurityContext.FrictionProfile host = CanonicalSecurityContext.FrictionProfile.builder()
                 .approvalRequired(false).approvalGranted(false).approvalMissing(false)
                 .approvalStatus("NO_COVERING_APPROVAL")
@@ -151,7 +151,7 @@ class FrictionProfileResolverApprovalTest {
     }
 
     @Test
-    @DisplayName("docs/agent A2-12: whose records the host looked up stays with the records")
+    @DisplayName("Whose records the host looked up stays with the records")
     void theRecordsHolderTheHostStatedStaysWithTheRecords() {
         CanonicalSecurityContext.FrictionProfile host = CanonicalSecurityContext.FrictionProfile.builder()
                 .checkedRecordKinds(new ArrayList<>(List.of("ASSIGNMENT")))

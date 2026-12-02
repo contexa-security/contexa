@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.store;
 
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -32,7 +33,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the records held for verification and promotion learning share one byte budget, counted at two bytes a
+ * The records held for verification and promotion learning share one byte budget, counted at two bytes a
  * character; past it the records held the longest ago are released first, whoever holds them. The bytes counted follow
  * every path that holds, replaces, takes or removes a record, and never go below zero.
  */
@@ -45,6 +46,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
             Duration.ofHours(24), Duration.ofDays(7), Duration.ofDays(7), clock);
 
     @Test
+    @DisplayName("Past the default budget the records held the longest ago go first")
     void pastTheDefaultBudgetTheRecordsHeldTheLongestAgoGoFirst() {
         InMemorySecurityContextDataStore defaultStore = new InMemorySecurityContextDataStore();
         // 2 MiB as counted (two bytes a character); 600 of them pass the largest default budget, 1 GiB.
@@ -72,6 +74,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("Both stores share the budget and the oldest records go whoever holds them")
     void bothStoresShareTheBudgetAndTheOldestRecordsGoWhoeverHoldsThem() {
         store.setHeldLearningBudgetBytes(100_000);
         // 2,000 bytes as counted; 50 of them fill the budget.
@@ -101,6 +104,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("A record held within the budget is found by the verification and the promotion")
     void aRecordHeldWithinTheBudgetIsFoundByTheVerificationAndThePromotion() {
         store.setHeldLearningBudgetBytes(10_000);
         store.holdVerificationLearning("alice", "request-1", "{\"facts\":1}");
@@ -114,6 +118,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("A record larger than the whole budget is not held and releases no other")
     void aRecordLargerThanTheWholeBudgetIsNotHeldAndReleasesNoOther() {
         store.setHeldLearningBudgetBytes(10_000);
         store.holdVerificationLearning("alice", "request-1", "a".repeat(1_000));
@@ -126,6 +131,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("The bytes follow every replacement and removal")
     void theBytesFollowEveryReplacementAndRemoval() {
         String small = "s".repeat(100);
         String large = "l".repeat(300);
@@ -137,7 +143,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
         for (int request = 0; request < 60; request++) {
             store.holdVerificationLearning("bob", "request-" + request, small);
         }
-        // Z-16 D-7: as in Redis, a user holds any number of records; the budget alone bounds them.
+        // As in Redis, a user holds any number of records; the budget alone bounds them.
         assertThat(store.heldLearningBytes()).as("bob keeps all 60").isEqualTo(600 + 60 * 200);
         for (int request = 0; request < 210; request++) {
             store.holdPromotionLearning("carol", "request-" + request, small);
@@ -156,6 +162,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("The records of a deleted account leave the bytes in every tenant and agent key")
     void theRecordsOfADeletedAccountLeaveTheBytesInEveryTenantAndAgentKey() {
         store.holdVerificationLearning("dave", "request-1", "v".repeat(10));
         store.holdPromotionLearning("dave", "request-2", "p".repeat(20));
@@ -174,6 +181,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("The bytes follow the expiry and the bound on users")
     void theBytesFollowTheExpiryAndTheBoundOnUsers() {
         store.holdVerificationLearning("alice", "request-1", "a".repeat(10));
         store.holdPromotionLearning("alice", "request-2", "b".repeat(10));
@@ -191,6 +199,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("The release order drops the entries of records no longer held")
     void theReleaseOrderDropsTheEntriesOfRecordsNoLongerHeld() {
         for (int request = 0; request < 100_000; request++) {
             store.holdVerificationLearning("alice", "request-" + request, "{}");
@@ -204,6 +213,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("The bytes match the held records after concurrent writes and return to zero")
     void theBytesMatchTheHeldRecordsAfterConcurrentWritesAndReturnToZero() throws Exception {
         store.setHeldLearningBudgetBytes(200_000);
         int users = 40;
@@ -260,6 +270,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("The default budget is a tenth of the maximum heap between sixteen megabytes and one gigabyte")
     void theDefaultBudgetIsATenthOfTheMaximumHeapBetweenSixteenMegabytesAndOneGigabyte() {
         assertThat(InMemorySecurityContextDataStore.defaultHeldLearningBudgetBytes(100 * MIB)).isEqualTo(16 * MIB);
         assertThat(InMemorySecurityContextDataStore.defaultHeldLearningBudgetBytes(512 * MIB)).isEqualTo(53_687_091L);
@@ -277,6 +288,7 @@ class InMemorySecurityContextDataStoreHeldLearningBudgetTest {
     }
 
     @Test
+    @DisplayName("A smaller budget releases the oldest records at once")
     void aSmallerBudgetReleasesTheOldestRecordsAtOnce() {
         store.holdVerificationLearning("alice", "request-1", "a".repeat(1_000));
         store.holdPromotionLearning("bob", "request-2", "b".repeat(1_000));

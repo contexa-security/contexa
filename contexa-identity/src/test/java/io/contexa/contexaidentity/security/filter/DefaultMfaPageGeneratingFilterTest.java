@@ -100,7 +100,7 @@ class DefaultMfaPageGeneratingFilterTest {
         }
 
         @Test
-        @DisplayName("PR-19: a code refused for another address comes back with the reason")
+        @DisplayName("A code refused for another address comes back with the reason")
         void aRefusedAddressComesBackWithTheReason() throws Exception {
             String page = render(filter(AuthType.MFA_OTT), pageRequest(OneTimeTokenAddressRefusalFilter.ERROR_PARAMETER));
 

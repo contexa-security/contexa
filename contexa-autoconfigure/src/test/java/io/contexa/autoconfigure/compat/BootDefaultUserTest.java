@@ -21,8 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySource;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyState;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -37,7 +41,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-5: an application that signs in with the user Spring Boot makes lost it when only the starter was added, so nobody
+ * An application that signs in with the user Spring Boot makes would lose it when only the starter was added, so nobody
  * could sign in. Boot gives that user up as soon as the OAuth2 client classes are on the class path, and the starter brings
  * them for what Contexa does once it is on. These run Boot's own auto-configuration: the OAuth2 classes are on this class
  * path, as in an application with the starter.
@@ -46,7 +50,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BootDefaultUserTest {
 
     private final WebApplicationContextRunner boot = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(SecurityAutoConfiguration.class, UserDetailsServiceAutoConfiguration.class));
+            .withConfiguration(AutoConfigurations.of(SecurityAutoConfiguration.class, UserDetailsServiceAutoConfiguration.class,
+                    ServletWebSecurityAutoConfiguration.class));
 
     private final WebApplicationContextRunner withContexa = boot.withInitializer(BootDefaultUserTest::defaultsOfContexa);
 
@@ -103,11 +108,11 @@ class BootDefaultUserTest {
     }
 
     /**
-     * R-2 of docs/agent/운영모드-정상화-구현계획.md: the ownership decides no feature. Kept apart (SANDBOX), the application
+     * The ownership decides no feature. Kept apart (SANDBOX), the application
      * signs its users in itself with either ownership, so Boot's user stays its way of signing in.
      */
     @Test
-    @DisplayName("SANDBOX + CONTEXA_OWNED에서도 앱이 자기 사용자를 로그인시키므로 Boot 기본 계정이 남는다(R-2)")
+    @DisplayName("kept apart with CONTEXA_OWNED the application still signs its own users in, so Boot's user stays")
     void keptApartWithContexaOwnedTheApplicationKeepsBootsUser() {
         withContexa.withInitializer(context -> activated(context, "SANDBOX", "CONTEXA_OWNED"))
                 .run(context -> assertThat(context.getBean(UserDetailsService.class).loadUserByUsername("user")).isNotNull());
@@ -115,14 +120,14 @@ class BootDefaultUserTest {
 
     /** In mode FULL with HOST_OWNED Contexa's chain signs the application's users in from the application's store. */
     @Test
-    @DisplayName("FULL + HOST_OWNED는 앱 사용자를 앱 저장소로 로그인시키므로 Boot 기본 계정 안내가 그대로다")
+    @DisplayName("FULL with HOST_OWNED signs the application's users in from its own store, so Boot's user stays")
     void fullWithHostOwnedKeepsBootsUser() {
         withContexa.withInitializer(context -> activated(context, "FULL", "HOST_OWNED"))
                 .run(context -> assertThat(context.getBean(UserDetailsService.class).loadUserByUsername("user")).isNotNull());
     }
 
     @Test
-    @DisplayName("an application with SAML on its class path makes no user, as without Contexa (B-24)")
+    @DisplayName("an application with SAML on its class path makes no user, as without Contexa")
     void anApplicationWithSamlMakesNoUser() {
         String saml = "org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository";
         StandardEnvironment environment = new StandardEnvironment();
@@ -138,5 +143,33 @@ class BootDefaultUserTest {
     void whereContexaOwnsTheSignInBootMakesNoUser() {
         withContexa.withInitializer(context -> activated(context, "FULL", "CONTEXA_OWNED"))
                 .run(context -> assertThat(context).doesNotHaveBean(UserDetailsService.class));
+    }
+
+    /**
+     * Spring Boot answers "unknown" for every name under a source it cannot list and then binds whatever property class
+     * it reaches, some of which (Spring AI 2's Anthropic chat properties) hold SDK types that cannot be bound. The source
+     * lists its one name, so the binder knows it holds nothing under any other prefix.
+     */
+    @Test
+    @DisplayName("the source lists only the user name, so Spring Boot's binder finds nothing else under it")
+    void theSourceListsOnlyTheUserName() {
+        BootDefaultUserPropertySource source = new BootDefaultUserPropertySource(new StandardEnvironment(), name -> true);
+        ConfigurationPropertySource view = ConfigurationPropertySource.from(source);
+
+        assertThat(source.getPropertyNames()).containsExactly("spring.security.user.name");
+        assertThat(view.containsDescendantOf(ConfigurationPropertyName.of("spring.ai.anthropic.chat.thinking")))
+                .isEqualTo(ConfigurationPropertyState.ABSENT);
+    }
+
+    @Test
+    @DisplayName("the listed name is held only while the source answers it")
+    void theListedNameIsHeldOnlyWhileItIsAnswered() {
+        String saml = "org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistrationRepository";
+        StandardEnvironment environment = new StandardEnvironment();
+
+        assertThat(new BootDefaultUserPropertySource(environment, name -> true).containsProperty("spring.security.user.name"))
+                .as("silent where SAML is the application's").isFalse();
+        assertThat(new BootDefaultUserPropertySource(environment, name -> !name.equals(saml))
+                .containsProperty("spring.security.user.name")).isTrue();
     }
 }

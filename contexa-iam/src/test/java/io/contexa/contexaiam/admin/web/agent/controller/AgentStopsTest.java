@@ -31,6 +31,7 @@ import io.contexa.contexaiam.domain.entity.BlockedUserStatus;
 import io.contexa.contexacore.autonomous.agent.AgentScopeRestriction;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -66,7 +67,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A5-3 (AM-4): the console's agent stops, their admin API and their screen. The stops of agents acting for
+ * The console's agent stops, their admin API and their screen. The stops of agents acting for
  * a person come from the stop records, the agents suspended from the registry; every release and kill switch needs a
  * reason and the autonomous security plane.
  */
@@ -83,6 +84,7 @@ class AgentStopsTest {
     private final SpringTemplateEngine engine = engine();
 
     @Test
+    @DisplayName("The stops of agents acting for a person are the latest not released since")
     void theStopsOfAgentsActingForAPersonAreTheLatestNotReleasedSince() {
         when(auditLog.findTop500ByEventCategoryInOrderByTimestampDesc(any())).thenReturn(List.of(
                 stop("AGENT_RELEASED", "bob", "sync-agent", 12, null),
@@ -106,6 +108,7 @@ class AgentStopsTest {
     }
 
     @Test
+    @DisplayName("The suspended agents come from the registry and without the security plane nothing is acted on")
     void theSuspendedAgentsComeFromTheRegistryAndWithoutTheSecurityPlaneNothingIsActedOn() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", "SYNC", "sync-client", "carol",
                 true));
@@ -123,6 +126,7 @@ class AgentStopsTest {
     }
 
     @Test
+    @DisplayName("The API acts with a reason and answers what was done")
     void theApiActsWithAReasonAndAnswersWhatWasDone() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", "SYNC", "sync-client", "carol",
                 true));
@@ -148,6 +152,7 @@ class AgentStopsTest {
     }
 
     @Test
+    @DisplayName("The screen acts with a reason and tells what was done")
     void theScreenActsWithAReasonAndTellsWhatWasDone() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", "SYNC", "sync-client", "carol",
                 true));
@@ -185,6 +190,7 @@ class AgentStopsTest {
     }
 
     @Test
+    @DisplayName("The screen shows the stops and the block list links its tabs")
     void theScreenShowsTheStopsAndTheBlockListLinksItsTabs() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", "SYNC", "sync-client", "carol",
                 true));
@@ -231,6 +237,7 @@ class AgentStopsTest {
     }
 
     @Test
+    @DisplayName("The screens offer a session under its own block nothing to change")
     void theScreensOfferASessionUnderItsOwnBlockNothingToChange() {
         registry.register(new AgentRegistrationRequest(null, "sync-agent", "Sync", "SYNC", "sync-client", "carol",
                 true));
@@ -298,7 +305,7 @@ class AgentStopsTest {
     private static ResourceBundleMessageSource messages() {
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
-        // K95: the JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
+        // The JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
         // (UTF-8), or a later test of the JVM gets this one's ISO-8859-1 text.
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);

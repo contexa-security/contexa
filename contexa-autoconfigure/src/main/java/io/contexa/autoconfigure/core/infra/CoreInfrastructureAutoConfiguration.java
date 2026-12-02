@@ -37,11 +37,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
-
+
 @AutoConfiguration
-@AutoConfigureBefore(name = "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration")
+@AutoConfigureBefore(name = "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration")
 @AutoConfigureAfter(name = {
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
         "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration"
 })
 @ConditionalOnProperty(prefix = "contexa", name = "enabled", havingValue = "true", matchIfMissing = true)

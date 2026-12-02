@@ -1,13 +1,14 @@
 package io.contexa.contexaiam.aiam.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.request.AIRequest;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexacore.std.streaming.StandardStreamingService;
 import io.contexa.contexaiam.aiam.protocol.context.PolicyContext;
 import io.contexa.contexaiam.aiam.protocol.request.PolicyGenerationItem;
 import io.contexa.contexaiam.aiam.protocol.response.PolicyResponse;
 import io.contexa.contexaiam.domain.dto.BusinessPolicyDto;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -34,7 +35,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * IAM-D59 and IAM-D62: the policy generation API answers a failed generation with an error status and its reason,
+ * The policy generation API answers a failed generation with an error status and its reason,
  * and a generated policy with the server time and without the prompt and model details the pipeline records.
  */
 class AiApiControllerTest {
@@ -46,6 +47,7 @@ class AiApiControllerTest {
     private final PolicyGenerationItem item = new PolicyGenerationItem("let auditors read the reports", null);
 
     @Test
+    @DisplayName("A generated policy carries the server time and no pipeline details")
     @SuppressWarnings({"unchecked", "rawtypes"})
     void aGeneratedPolicyCarriesTheServerTimeAndNoPipelineDetails() {
         PolicyResponse response = new PolicyResponse();
@@ -73,6 +75,7 @@ class AiApiControllerTest {
     }
 
     @Test
+    @DisplayName("An unreachable model is a Service Unavailable with its reason")
     void anUnreachableModelIsAServiceUnavailableWithItsReason() {
         when(streaming.process(any(), eq(processor), eq(PolicyResponse.class))).thenReturn(Mono.error(
                 new IllegalStateException("Pipeline failed", new ResourceAccessException("I/O error",
@@ -85,6 +88,7 @@ class AiApiControllerTest {
     }
 
     @Test
+    @DisplayName("An answer without a policy is not a success")
     void anAnswerWithoutAPolicyIsNotASuccess() {
         PolicyResponse empty = new PolicyResponse();
         empty.setReasoning("No available items found.");
@@ -97,6 +101,7 @@ class AiApiControllerTest {
     }
 
     @Test
+    @DisplayName("A synthetic error response is a failure")
     void aSyntheticErrorResponseIsAFailure() {
         PolicyResponse failed = new PolicyResponse();
         failed.withError("Pipeline execution failed: VectorStoreException");
@@ -109,10 +114,11 @@ class AiApiControllerTest {
     }
 
     /**
-     * IAM-D62: the stream the policy center reads ends a failure with its error event, whose message is said in the
+     * The stream the policy center reads ends a failure with its error event, whose message is said in the
      * language of the screen by its code.
      */
     @Test
+    @DisplayName("A stream failure is an error event in the screen's language")
     @SuppressWarnings("unchecked")
     void aStreamFailureIsAnErrorEventInTheScreensLanguage() throws Exception {
         StaticMessageSource messages = new StaticMessageSource();
@@ -126,7 +132,7 @@ class AiApiControllerTest {
             List<ServerSentEvent<String>> events = localized.generatePolicyFromTextStream(item).collectList().block();
 
             assertThat(events).singleElement().extracting(ServerSentEvent::event).isEqualTo("error");
-            Map<String, Object> failure = new ObjectMapper().readValue(events.get(0).data(), Map.class);
+            Map<String, Object> failure = ContexaJsonMappers.mapper().readValue(events.get(0).data(), Map.class);
             assertThat(failure).containsEntry("code", "AI_MODEL_UNREACHABLE")
                     .containsEntry("message", "AI 모델 서버에 연결할 수 없습니다.");
         } finally {

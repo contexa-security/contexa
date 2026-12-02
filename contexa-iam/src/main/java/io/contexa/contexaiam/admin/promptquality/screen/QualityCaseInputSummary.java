@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseInput;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseViews.InputLine;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseViews.InputSummary;
@@ -26,7 +27,7 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Quality plan 3.2: the decision input of a labelled case as the screen summarizes it in five views, read from the
+ * The decision input of a labelled case as the screen summarizes it in five views, read from the
  * values the replay of a sealed decision reads (the canonical context, the request facts, the authentication state):
  * the request (what was asked of which resource, when, with what authority), the session (who, from where, signed in
  * how, on which device), how the request differs from the person's usual (the deviations the context compared and
@@ -80,7 +81,7 @@ public final class QualityCaseInputSummary {
 
         List<InputLine> deviation = new ArrayList<>();
         for (JsonNode found : context.path("decisionFacts").path("deviations")) {
-            if (!found.path("different").asBoolean(false)) {
+            if (!JsonNodeValues.asBoolean(found.path("different"), false)) {
                 continue;
             }
             String usual = first(text(found.path("usual")), text(found.path("observed").path("value")));
@@ -110,7 +111,7 @@ public final class QualityCaseInputSummary {
         }
         JsonNode unavailable = decisionFacts.path("unavailable");
         if (unavailable.isObject()) {
-            Iterator<String> names = unavailable.fieldNames();
+            Iterator<String> names = unavailable.propertyNames().iterator();
             while (names.hasNext()) {
                 String name = names.next();
                 add(unknown, "unavailableFact", join(": ", name, text(unavailable.path(name))));
@@ -151,7 +152,7 @@ public final class QualityCaseInputSummary {
         if (node.isObject()) {
             return node.isEmpty() ? null : node.toString();
         }
-        String value = node.asText().trim();
+        String value = JsonNodeValues.asText(node).trim();
         return value.isEmpty() ? null : value;
     }
 

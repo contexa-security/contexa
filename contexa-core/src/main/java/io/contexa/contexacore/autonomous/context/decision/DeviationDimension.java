@@ -16,10 +16,10 @@
 package io.contexa.contexacore.autonomous.context.decision;
 
 /**
- * A dimension on which a request is compared with the usual behaviour, in the order the prompt lists them (W2-5).
- * What may explain a difference follows the review's definition (B2): a valid approval or ticket that covers the work
- * explains the dimensions of the work, the item limit of a satisfied assigned exception explains a size within it
- * (N-FRIC-2), a registered trip explains the network, nothing explains the device or the login method.
+ * A dimension on which a request is compared with the usual behaviour, in the order the prompt lists them.
+ * What may explain a difference is defined once: a valid approval or ticket that covers
+ * the work explains the dimensions of the work, the item limit of a satisfied assigned exception explains a size within
+ * it, a registered trip explains the network, nothing explains the device or the login method.
  */
 public enum DeviationDimension {
 

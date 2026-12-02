@@ -15,9 +15,9 @@
  */
 package io.contexa.contexacommon.bridge.sync;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.BridgeUserProfile;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
@@ -97,7 +97,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("같은 사람은 보안 문맥으로 읽든 직접 전달로 읽든 사본이 하나다")
+    @DisplayName("One person is one copy whether read from the security context or handed over directly")
     void onePersonIsOneCopyWhicheverWayTheBridgeReadThem() {
         DefaultBridgeUserMirrorSyncService sync = sync();
 
@@ -113,7 +113,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("옛 키로 저장된 사본은 다른 길로 읽힌 다음 요청에서도 그 사본으로 찾아지고 새 행을 만들지 않는다")
+    @DisplayName("A copy kept under the old key is found as that copy on the next request read another way, and no new row is made")
     void aCopyKeptUnderTheOldKeyIsTheCopyWhicheverWayReadsThePersonNext() {
         Users kept = oldCopy("alice", "SECURITY_CONTEXT", null);
         DefaultBridgeUserMirrorSyncService sync = sync();
@@ -131,7 +131,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("이미 길마다 갈라진 사본이 있으면 가장 먼저 만든 사본을 쓰고 세 번째 사본을 만들지 않는다")
+    @DisplayName("Where copies are already split per way of reading, the oldest copy is used and no third copy is made")
     void copiesAlreadySplitLeaveTheOldestStandingAndNoThirdIsMade() {
         Users first = oldCopy("alice", "SECURITY_CONTEXT", "org-a");
         Users second = oldCopy("alice", "EXPLICIT_HANDOFF", "org-a");
@@ -147,7 +147,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("조직이 다르면 지금처럼 다른 사본이다")
+    @DisplayName("Another organization is still another copy, as before")
     void anotherOrganizationIsStillAnotherCopy() {
         DefaultBridgeUserMirrorSyncService sync = sync();
 
@@ -158,7 +158,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     @Test
-    @DisplayName("옛 키로 지어낸 주소를 가진 사본에도 애플리케이션이 알려 주는 주소를 묻는다")
+    @DisplayName("A copy with the address made up from its old key is also asked for the address the application tells")
     void theApplicationIsAskedForTheAddressOfACopyWithTheMadeUpAddressOfItsOldKey() {
         Users kept = oldCopy("alice", "SECURITY_CONTEXT", null);
         DefaultBridgeUserMirrorSyncService sync = sync();
@@ -171,7 +171,7 @@ class OneCopyAcrossCollectionPathsTest {
     }
 
     private DefaultBridgeUserMirrorSyncService sync() {
-        return new DefaultBridgeUserMirrorSyncService(users, profiles, new BridgeProperties(), new ObjectMapper(), null);
+        return new DefaultBridgeUserMirrorSyncService(users, profiles, new BridgeProperties(), ContexaJsonMappers.mapper(), null);
     }
 
     /** A copy the synchronisation made before, under the key that named the way the person was read. */

@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.company.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.AuditEventCategory;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet;
@@ -30,6 +30,7 @@ import io.contexa.contexaiam.admin.web.company.controller.DeleteBody;
 import io.contexa.contexaiam.admin.web.company.controller.RecordView;
 import io.contexa.contexaiam.admin.web.company.service.CompanyRecordsAdminService;
 import io.contexa.contexaiam.admin.web.company.service.CompanyRecordsAdminService.Recorded;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -65,7 +66,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-/** docs/agent OC-2: the company's integrations put, list and delete company records; the console shows them. */
+/** The company's integrations put, list and delete company records; the console shows them. */
 class CompanyRecordsAdminTest {
 
     private static final Instant NOW = Instant.parse("2026-10-23T06:00:00Z");
@@ -81,6 +82,7 @@ class CompanyRecordsAdminTest {
     private final Authentication integration = new UsernamePasswordAuthenticationToken("hr-sync", null, List.of());
 
     @Test
+    @DisplayName("An integration puts, lists and deletes records and every change is audited")
     void anIntegrationPutsListsAndDeletesRecordsAndEveryChangeIsAudited() {
         ResponseEntity<?> put = api.put(null, records(), integration);
 
@@ -105,7 +107,7 @@ class CompanyRecordsAdminTest {
         assertThat(api.delete(new DeleteBody(null, "TICKET", List.of("TCK-1", "TCK-9")), integration).getBody())
                 .isEqualTo(new Removed(1));
         // as the answer is written
-        assertThat(new ObjectMapper().convertValue(new Removed(1), Map.class))
+        assertThat(ContexaJsonMappers.mapper().convertValue(new Removed(1), Map.class))
                 .isEqualTo(Map.of("removed", 1));
         assertThat(store.ofSubject(null, "alice").tickets()).isEmpty();
 
@@ -117,6 +119,7 @@ class CompanyRecordsAdminTest {
     }
 
     @Test
+    @DisplayName("Records that cannot be kept are refused with every problem")
     void recordsThatCannotBeKeptAreRefusedWithEveryProblem() {
         CompanyRecordSet invalid = new CompanyRecordSet(null, null, List.of(new Assignment("alice", null, null, null,
                 null)), null, null, null, null, null, null, null, List.of(new NetworkZone("office", "CORPORATE")));
@@ -124,7 +127,7 @@ class CompanyRecordsAdminTest {
         ResponseEntity<?> refused = api.put(null, invalid, integration);
 
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        Map<?, ?> written = new ObjectMapper().convertValue(refused.getBody(), Map.class);
+        Map<?, ?> written = ContexaJsonMappers.mapper().convertValue(refused.getBody(), Map.class);
         assertThat(written.get("error")).isEqualTo("The company records request is not valid");
         assertThat(written.get("problems")).isEqualTo(List.of(
                 "assignment alice||| names no target", "network 'office' is not a valid network block"));
@@ -136,6 +139,7 @@ class CompanyRecordsAdminTest {
     }
 
     @Test
+    @DisplayName("Only administrators reach the API and the console")
     void onlyAdministratorsReachTheApiAndTheConsole() {
         assertThat(CompanyRecordsApiController.class.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("hasAuthority('ROLE_ADMIN')");
@@ -146,6 +150,7 @@ class CompanyRecordsAdminTest {
     }
 
     @Test
+    @DisplayName("The console shows each record with its values and who put it")
     void theConsoleShowsEachRecordWithItsValuesAndWhoPutIt() {
         service.put("hr-sync", null, records());
         CompanyRecordsAdminController console = new CompanyRecordsAdminController(service);
@@ -195,7 +200,7 @@ class CompanyRecordsAdminTest {
         ClassLoaderTemplateResolver templates = resolver("templates/", 2);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
-        // K95: the JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
+        // The JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
         // (UTF-8), or a later test of the JVM gets this one's ISO-8859-1 text.
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);

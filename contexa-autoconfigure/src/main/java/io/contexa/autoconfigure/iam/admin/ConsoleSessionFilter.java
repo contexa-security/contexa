@@ -30,8 +30,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Stands in the console's chain, behind the loading of its security context. It marks the request as the console's
- * (Q-17), and keeps an open console session in step with its account (Q-14). An account that is gone or disabled signs
+ * Stands in the console's chain, behind the loading of its security context. It marks the request as the console's,
+ * and keeps an open console session in step with its account. An account that is gone or disabled signs
  * the console out and leaves the HTTP session alone: the application's user may be signed in on the same one.
  */
 final class ConsoleSessionFilter extends OncePerRequestFilter {

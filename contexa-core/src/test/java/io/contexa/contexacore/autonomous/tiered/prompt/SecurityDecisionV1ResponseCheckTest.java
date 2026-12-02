@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.2 B6, 2.3.2 B4-B6, A16): the v1.0 response check reads the conclusions the context kept beside its
+ * The v1.0 response check reads the conclusions the context kept beside its
  * records; it checks the decision rules' boundaries only in the fallback variants, the minimum action floors when the
  * host enforces them, and a reason that rests on past records the prompt does not draw.
  */

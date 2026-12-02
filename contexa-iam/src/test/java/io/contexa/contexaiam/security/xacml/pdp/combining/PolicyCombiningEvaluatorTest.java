@@ -47,11 +47,11 @@ class PolicyCombiningEvaluatorTest {
     }
 
     @Nested
-    @DisplayName("DENY_OVERRIDES 알고리즘")
+    @DisplayName("DENY_OVERRIDES algorithm")
     class DenyOverrides {
 
         @Test
-        @DisplayName("모든 정책이 ALLOW이면 결과는 ALLOW")
+        @DisplayName("ALLOW when every policy is ALLOW")
         void allAllowResultsInAllow() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(ALLOW, ALLOW, ALLOW), CombiningAlgorithm.DENY_OVERRIDES);
@@ -59,7 +59,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("DENY가 하나라도 있으면 결과는 DENY")
+        @DisplayName("DENY when any decision is DENY")
         void anyDenyResultsInDeny() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(ALLOW, DENY, ALLOW), CombiningAlgorithm.DENY_OVERRIDES);
@@ -67,7 +67,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("DENY가 첫 번째여도 결과는 DENY")
+        @DisplayName("DENY even when DENY comes first")
         void denyFirstStillDenies() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(DENY, ALLOW), CombiningAlgorithm.DENY_OVERRIDES);
@@ -76,11 +76,11 @@ class PolicyCombiningEvaluatorTest {
     }
 
     @Nested
-    @DisplayName("PERMIT_OVERRIDES 알고리즘")
+    @DisplayName("PERMIT_OVERRIDES algorithm")
     class PermitOverrides {
 
         @Test
-        @DisplayName("ALLOW가 하나라도 있으면 결과는 ALLOW")
+        @DisplayName("ALLOW when any decision is ALLOW")
         void anyAllowResultsInAllow() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(DENY, ALLOW, DENY), CombiningAlgorithm.PERMIT_OVERRIDES);
@@ -88,7 +88,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("모든 정책이 DENY이면 결과는 DENY")
+        @DisplayName("DENY when every policy is DENY")
         void allDenyResultsInDeny() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(DENY, DENY), CombiningAlgorithm.PERMIT_OVERRIDES);
@@ -97,11 +97,11 @@ class PolicyCombiningEvaluatorTest {
     }
 
     @Nested
-    @DisplayName("FIRST_APPLICABLE 알고리즘")
+    @DisplayName("FIRST_APPLICABLE algorithm")
     class FirstApplicable {
 
         @Test
-        @DisplayName("첫 번째 결정이 반환됨")
+        @DisplayName("The first decision is returned")
         void firstDecisionReturned() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(DENY, ALLOW), CombiningAlgorithm.FIRST_APPLICABLE);
@@ -109,7 +109,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("첫 번째가 ALLOW이면 나머지 무시")
+        @DisplayName("When the first is ALLOW the rest are ignored")
         void firstAllowIgnoresRest() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(ALLOW, DENY), CombiningAlgorithm.FIRST_APPLICABLE);
@@ -118,11 +118,11 @@ class PolicyCombiningEvaluatorTest {
     }
 
     @Nested
-    @DisplayName("DENY_UNLESS_PERMIT 알고리즘")
+    @DisplayName("DENY_UNLESS_PERMIT algorithm")
     class DenyUnlessPermit {
 
         @Test
-        @DisplayName("명시적 ALLOW가 없으면 DENY")
+        @DisplayName("DENY without an explicit ALLOW")
         void noAllowResultsInDeny() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(DENY, DENY), CombiningAlgorithm.DENY_UNLESS_PERMIT);
@@ -130,7 +130,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("ALLOW가 있으면 ALLOW")
+        @DisplayName("ALLOW when there is an ALLOW")
         void allowPresent() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(DENY, ALLOW), CombiningAlgorithm.DENY_UNLESS_PERMIT);
@@ -139,11 +139,11 @@ class PolicyCombiningEvaluatorTest {
     }
 
     @Nested
-    @DisplayName("엣지 케이스")
+    @DisplayName("Edge cases")
     class EdgeCases {
 
         @Test
-        @DisplayName("빈 결정 목록이면 ALLOW (정책 없음 = 허용)")
+        @DisplayName("ALLOW for an empty decision list (no policy = allow)")
         void emptyDecisions() {
             AuthorizationDecision result = evaluator.evaluate(
                     List.of(), CombiningAlgorithm.DENY_OVERRIDES);
@@ -151,7 +151,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("단일 결정은 모든 알고리즘에서 동일 결과")
+        @DisplayName("A single decision gives the same result under every algorithm")
         void singleDecision() {
             for (CombiningAlgorithm alg : CombiningAlgorithm.values()) {
                 AuthorizationDecision allow = evaluator.evaluate(List.of(ALLOW), alg);
@@ -163,7 +163,7 @@ class PolicyCombiningEvaluatorTest {
     }
 
     @Nested
-    @DisplayName("NotApplicable(null) 결정 처리")
+    @DisplayName("NotApplicable (null) decisions")
     class NotApplicableDecisions {
 
         private List<AuthorizationDecision> decisions(AuthorizationDecision... values) {
@@ -171,7 +171,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("NotApplicable은 결합에서 제외되고 남은 결정으로 판정")
+        @DisplayName("NotApplicable is left out of the combination and the remaining decisions decide")
         void notApplicableIsExcluded() {
             for (CombiningAlgorithm alg : CombiningAlgorithm.values()) {
                 assertThat(evaluator.evaluate(decisions(null, ALLOW), alg, NoPolicyDecision.DENY).isGranted())
@@ -182,7 +182,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("FIRST_APPLICABLE은 첫 번째 적용 가능한 결정을 사용")
+        @DisplayName("FIRST_APPLICABLE uses the first applicable decision")
         void firstApplicableSkipsNotApplicable() {
             assertThat(evaluator.evaluate(decisions(null, DENY, ALLOW),
                     CombiningAlgorithm.FIRST_APPLICABLE, NoPolicyDecision.PERMIT).isGranted()).isFalse();
@@ -191,7 +191,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("모두 NotApplicable이면 DENY_UNLESS_PERMIT만 거부하고 나머지는 매칭 없음 기본값 적용")
+        @DisplayName("When all are NotApplicable, only DENY_UNLESS_PERMIT denies and the others apply the no-match default")
         void allNotApplicable() {
             assertThat(evaluator.evaluate(decisions(null, null),
                     CombiningAlgorithm.DENY_UNLESS_PERMIT, NoPolicyDecision.PERMIT).isGranted()).isFalse();
@@ -206,7 +206,7 @@ class PolicyCombiningEvaluatorTest {
         }
 
         @Test
-        @DisplayName("매칭 정책이 없으면 모든 알고리즘이 매칭 없음 기본값을 사용")
+        @DisplayName("Without a matching policy every algorithm uses the no-match default")
         void noMatchingPolicyUsesDefault() {
             for (CombiningAlgorithm alg : CombiningAlgorithm.values()) {
                 assertThat(evaluator.evaluate(List.of(), alg, NoPolicyDecision.PERMIT).isGranted()).isTrue();

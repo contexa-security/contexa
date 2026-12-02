@@ -15,10 +15,10 @@
  */
 package io.contexa.autoconfigure.iam;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacommon.entity.ManagedResource;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexaiam.admin.web.metadata.service.PermissionCatalogService;
 import io.contexa.contexaiam.aiam.protocol.context.ConditionTemplateContext;
@@ -54,6 +54,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import reactor.core.publisher.Mono;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Optional;
@@ -76,7 +77,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * K119: the condition templates' administration API (seven endpoints under /contexa/admin/api/conditions) is registered
+ * The condition templates' administration API (seven endpoints under /contexa/admin/api/conditions) is registered
  * by the starter, as every console controller is, rather than left to a component scan it never runs: a servlet
  * application gets it beside the services it calls, an application of its own keeps its own, administrators alone
  * reach it, a change needs the CSRF token, and a generation asks the condition template prompt.
@@ -97,7 +98,7 @@ class ConditionClassificationApiTest {
     // ----- the registration -----
 
     @Test
-    @DisplayName("K119: a servlet application gets the API as contexaConditionClassificationController")
+    @DisplayName("a servlet application gets the API as contexaConditionClassificationController")
     void aServletApplicationGetsTheApi() {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IamResourceAutoConfiguration.class))
@@ -110,7 +111,7 @@ class ConditionClassificationApiTest {
     }
 
     @Test
-    @DisplayName("K119: an application without a servlet web layer gets no controller, its services still")
+    @DisplayName("an application without a servlet web layer gets no controller, its services still")
     void anApplicationWithoutAServletWebLayerGetsNoController() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IamResourceAutoConfiguration.class))
@@ -123,7 +124,7 @@ class ConditionClassificationApiTest {
     }
 
     @Test
-    @DisplayName("K119: an application's own controller of the API is kept, the starter's backs off")
+    @DisplayName("an application's own controller of the API is kept, the starter's backs off")
     void anApplicationsOwnControllerIsKept() {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IamResourceAutoConfiguration.class))
@@ -137,7 +138,7 @@ class ConditionClassificationApiTest {
     }
 
     @Test
-    @DisplayName("K119: the API keeps its address and its administrators-only rule")
+    @DisplayName("the API keeps its address and its administrators-only rule")
     void theApiKeepsItsAddressAndItsRule() {
         assertThat(ConditionClassificationController.class.getAnnotation(RequestMapping.class).value())
                 .containsExactly(API);
@@ -148,7 +149,7 @@ class ConditionClassificationApiTest {
     // ----- the requests -----
 
     @Test
-    @DisplayName("K119: an administrator reads the classified conditions, another account is refused (403)")
+    @DisplayName("an administrator reads the classified conditions, another account is refused (403)")
     void anAdministratorReadsAnotherAccountIsRefused() throws Exception {
         MockMvc mvc = start();
         when(Mocks.TEMPLATES.findAll()).thenReturn(List.of(ConditionTemplate.builder().id(1L).name("Own resource")
@@ -162,7 +163,7 @@ class ConditionClassificationApiTest {
     }
 
     @Test
-    @DisplayName("K119: a change needs the CSRF token, an administrator's change with it is saved")
+    @DisplayName("a change needs the CSRF token, an administrator's change with it is saved")
     void aChangeNeedsTheCsrfToken() throws Exception {
         MockMvc mvc = start();
         ConditionTemplate condition = ConditionTemplate.builder().id(7L).name("Business hours")
@@ -187,7 +188,7 @@ class ConditionClassificationApiTest {
     }
 
     @Test
-    @DisplayName("K119: a generation through the API asks the condition template prompt, universal and per method")
+    @DisplayName("a generation through the API asks the condition template prompt, universal and per method")
     void aGenerationAsksTheConditionTemplatePrompt() throws Exception {
         MockMvc mvc = start();
         when(Mocks.RESOURCES.findByResourceType(ManagedResource.ResourceType.METHOD)).thenReturn(List.of(
@@ -245,7 +246,7 @@ class ConditionClassificationApiTest {
     static class Web {
 
         @Bean
-        SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        SecurityFilterChain chain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
         }
 
@@ -295,8 +296,8 @@ class ConditionClassificationApiTest {
         }
 
         @Bean
-        ObjectMapper contexaObjectMapper() {
-            return new ObjectMapper();
+        JsonMapper contexaObjectMapper() {
+            return ContexaJsonMappers.mapper();
         }
     }
 

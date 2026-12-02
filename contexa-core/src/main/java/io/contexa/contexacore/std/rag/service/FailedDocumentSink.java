@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Where the documents whose vector store failed wait for their retry (BR-C4, QF-8). The default,
+ * Where the documents whose vector store failed wait for their retry. The default,
  * {@link InMemoryFailedDocumentSink}, is a bounded queue in the memory of the process and loses what waits when the
  * process stops. An adopter whose records must outlive a restart provides its own bean of this type, for example one
  * that keeps the entries in an outbox table.

@@ -20,7 +20,7 @@ import org.springframework.lang.Nullable;
 import java.time.Instant;
 
 /**
- * A notice to the person accountable for an agent (docs/agent A5-3, A5-2): the agent was stopped, a request of it waits
+ * A notice to the person accountable for an agent: the agent was stopped, a request of it waits
  * for the person's confirmation, a confirmation expired. Every notice is kept, so the person and the console see it
  * whatever channel delivered it.
  *
@@ -49,7 +49,7 @@ public record AgentNotice(String noticeId, String kind, @Nullable String tenantI
     public static final String CONFIRMATION_REQUESTED = "CONFIRMATION_REQUESTED";
     /** A confirmation was not given in time and the request was refused. */
     public static final String CONFIRMATION_EXPIRED = "CONFIRMATION_EXPIRED";
-    /** The agent's requests were refused unusually often (A5-7). */
+    /** The agent's requests were refused unusually often. */
     public static final String DENIAL_RATE_ALARM = "DENIAL_RATE_ALARM";
     /** Kept for the console only: no channel delivered it. */
     public static final String CONSOLE = "CONSOLE";

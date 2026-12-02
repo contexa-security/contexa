@@ -1,5 +1,5 @@
 {
- "source": "docs/showcase/프롬프트-v20-사전.md section 2; 프롬프트-컨텍스트-보존-대조표.md sections 1 (다, 라) and 2",
+ "source": "the entries of the v20 prompt dictionary, and the preserved facts and pending standard context labels of the context preservation table",
  "entries": [
   {
    "block": "USER_BASELINE",
@@ -1303,7 +1303,7 @@
  "preservedFacts": [
   {
    "label": "MissingKnowledgeWarning",
-   "place": "근거 충분성 표시(6.1에 표기 형식 없음, W0-5); 커버리지 경고는 UNKNOWN Coverage 줄(W3-8)",
+   "place": "evidence sufficiency mark (no notation form in the dictionary); the coverage warning is the UNKNOWN Coverage line",
    "places": [
     "UNKNOWN.Unknown",
     "UNKNOWN.Coverage"
@@ -1311,161 +1311,161 @@
   },
   {
    "label": "RagDocumentScopeReason",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.PastRecordsState"
    ]
   },
   {
    "label": "ContextTrustWarning",
-   "place": "근거 충분성 표시(6.1에 표기 형식 없음, W0-5)",
+   "place": "evidence sufficiency mark (no notation form in the dictionary)",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "ContextTrustLimitation",
-   "place": "근거 충분성 표시(6.1에 표기 형식 없음, W0-5)",
+   "place": "evidence sufficiency mark (no notation form in the dictionary)",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "ContextEvidenceLimitation",
-   "place": "출처 등급 표시(6.1은 등급 다섯만 있음, 수집기·대체 비율 자리 없음, W0-5)",
+   "place": "source grade mark (the dictionary has only the five grades, with no place for the collector or the fallback ratio)",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "WorkProfileSummary",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "USER_BASELINE.WorkProfile"
    ]
   },
   {
-   "label": "(라벨 없음) ^- Context provenance summary:",
-   "place": "출처 등급·근거 충분성 표시(W0-5)",
+   "label": "(no label) ^- Context provenance summary:",
+   "place": "source grade and evidence sufficiency mark",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "HistoricalComparableSummary",
-   "place": "PAST RECORDS 블록 머리의 출처 표시(W0-5)",
+   "place": "the source mark of the PAST RECORDS block header",
    "places": [
     "BLOCK_HEADER:PAST_RECORDS"
    ]
   },
   {
    "label": "RagScopeReason",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.PastRecordsState"
    ]
   },
   {
    "label": "RagDocumentAuthorizationReason",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
    ]
   },
   {
    "label": "CoverageSummary",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "UNKNOWN.Coverage"
    ]
   },
   {
    "label": "BridgeCompletenessSummary",
-   "place": "UNKNOWN 목록(연동 안 됨) — 연동 범위 자체는 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "UNKNOWN list (not integrated) — the integration scope itself has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "UNKNOWN.Coverage"
    ]
   },
   {
    "label": "CurrentRequestCombinationComparedDimensions",
-   "place": "DECISION FACTS.DeviationsFromBaseline·SameAsBaseline이 모든 비교 차원을 적으면 남음(W0-5에서 확인)",
+   "place": "kept when DECISION FACTS.DeviationsFromBaseline and SameAsBaseline write every compared dimension (to be checked)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ]
   },
   {
-   "label": "(라벨 없음) ^- Context trust profile is available for",
-   "place": "근거 충분성 표시(W0-5)",
+   "label": "(no label) ^- Context trust profile is available for",
+   "place": "evidence sufficiency mark",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
-   "label": "(라벨 없음) ^- (Personal work profile/Role scope profile) evid",
-   "place": "근거 충분성 표시(W0-5)",
+   "label": "(no label) ^- (Personal work profile/Role scope profile) evid",
+   "place": "evidence sufficiency mark",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "ComparableExample1",
-   "place": "6.5 과거 기록 형식에 민감도 자리 없음(W0-5에서 추가)",
+   "place": "the past record form has no place for the sensitivity (to be added)",
    "places": [
     "PAST_RECORDS.PastRecord{i}"
    ]
   },
   {
    "label": "RagAuthorizationReason",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.PastRecordsState"
    ]
   },
   {
    "label": "ResourceId",
-   "place": "REQUEST.Action은 경로 틀만 있음. 메서드 이름 자리 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "REQUEST.Action has only the path template. The method name has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "REQUEST.Action"
    ]
   },
   {
    "label": "StrongestCurrentRequestCombinationDelta",
-   "place": "DECISION FACTS.DeviationsFromBaseline(빈도) — 겹침 수 자리는 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "DECISION FACTS.DeviationsFromBaseline (frequency) — the overlap count has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ]
   },
   {
    "label": "SupportingBaselineSummary",
-   "place": "USER BASELINE.PeerReference는 개인 기준선이 없을 때만. 개인 기준선이 있을 때의 자리 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "USER BASELINE.PeerReference only without a personal baseline. With a personal baseline it has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "USER_BASELINE.PeerReference"
    ]
   },
   {
    "label": "FrictionSummary",
-   "place": "DECISION FACTS 업무 사실의 출처 등급(host) 표시",
+   "place": "the source grade (host) mark of the DECISION FACTS business facts",
    "places": [
     "DECISION_FACTS.Approval"
    ]
   },
   {
    "label": "SupportingComparableSummary",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.SupportingCases"
    ]
   },
   {
    "label": "CurrentRequestCombinationEvidenceScope",
-   "place": "출처 표시(W0-5)",
+   "place": "source mark",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ]
   },
   {
    "label": "ObservedPatternEvidenceScope",
-   "place": "USER BASELINE 블록 머리의 출처 표시",
+   "place": "the source mark of the USER BASELINE block header",
    "places": [
     "USER_BASELINE.Evidence"
    ]
@@ -1479,14 +1479,14 @@
   },
   {
    "label": "ObservedScopeSummary",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "AuthorizationEffectProvenance",
-   "place": "DECISION FACTS.AuthorizationEffect(출처·정책 ID)",
+   "place": "DECISION FACTS.AuthorizationEffect (source and policy ID)",
    "places": [
     "DECISION_FACTS.AuthorizationEffect"
    ]
@@ -1500,28 +1500,28 @@
   },
   {
    "label": "BridgeCompletenessLevel",
-   "place": "UNKNOWN 목록 — 수준 자체는 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "UNKNOWN list — the level itself has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "UNKNOWN.Coverage"
    ]
   },
   {
    "label": "SupportingBaselineStatus",
-   "place": "USER BASELINE.PeerReference — 개인 기준선이 있을 때 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "USER BASELINE.PeerReference — with a personal baseline it has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "USER_BASELINE.PeerReference"
    ]
   },
   {
    "label": "BridgeAuthenticationSource",
-   "place": "SESSION.LoginMethod의 출처 표시",
+   "place": "the source mark of SESSION.LoginMethod",
    "places": [
     "SESSION.LoginMethod"
    ]
   },
   {
    "label": "BridgeAuthorizationSource",
-   "place": "REQUEST.Roles의 출처 표시",
+   "place": "the source mark of REQUEST.Roles",
    "places": [
     "REQUEST.Permissions",
     "REQUEST.Roles"
@@ -1529,21 +1529,21 @@
   },
   {
    "label": "CurrentRequestCombinationSeenCount",
-   "place": "DECISION FACTS.DeviationsFromBaseline(빈도)",
+   "place": "DECISION FACTS.DeviationsFromBaseline (frequency)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ]
   },
   {
    "label": "PromptQualityVerificationRequired",
-   "place": "사용자 승인으로 뺌(원칙 14, Q-73 T1, 2026-10-13)",
+   "place": "left out by an explicit decision to keep the prompt to its facts",
    "places": [
     "REMOVED:Q-73"
    ]
   },
   {
    "label": "RoleScopeEvidenceState",
-   "place": "DECISION FACTS.RoleScope의 근거 충분성 표시",
+   "place": "the evidence sufficiency mark of DECISION FACTS.RoleScope",
    "places": [
     "DECISION_FACTS.RoleScope"
    ]
@@ -1557,14 +1557,14 @@
   },
   {
    "label": "ProtectableInvocationDensity",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "USER_BASELINE.WorkProfile"
    ]
   },
   {
    "label": "CoverageLevel",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "UNKNOWN.Coverage"
    ]
@@ -1578,42 +1578,42 @@
   },
   {
    "label": "ProfileSource",
-   "place": "USER BASELINE 블록 머리의 출처 표시",
+   "place": "the source mark of the USER BASELINE block header",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "HistoricalComparableScope",
-   "place": "PAST RECORDS 블록 머리의 출처 표시",
+   "place": "the source mark of the PAST RECORDS block header",
    "places": [
     "BLOCK_HEADER:PAST_RECORDS"
    ]
   },
   {
    "label": "RagPermissionFiltered",
-   "place": "PAST RECORDS.PastRecordsState — 거름 여부 자리 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "PAST RECORDS.PastRecordsState — whether the records were filtered has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.PastRecordsState"
    ]
   },
   {
    "label": "SupportingComparableCount",
-   "place": "6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.SupportingCases"
    ]
   },
   {
    "label": "RagDeniedDocumentCount",
-   "place": "PAST RECORDS.PastRecordsState — 거부 수 자리 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "PAST RECORDS.PastRecordsState — the denial count has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "PAST_RECORDS.PastRecordsState"
    ]
   },
   {
    "label": "SensitiveResource",
-   "place": "REQUEST.ResourceClass(원값 병기)",
+   "place": "REQUEST.ResourceClass (raw value written alongside)",
    "places": [
     "REQUEST.ResourceClass"
    ]
@@ -1627,14 +1627,14 @@
   },
   {
    "label": "CurrentRequestClosestObservedOverlap",
-   "place": "DECISION FACTS.DeviationsFromBaseline — 겹침 수 자리 6.1에 자리 없음(W0-5에서 추가 또는 사용자 승인)",
+   "place": "DECISION FACTS.DeviationsFromBaseline — the overlap count has no place in the dictionary (to be added, or left out by an explicit decision)",
    "places": [
     "DECISION_FACTS.DeviationsFromBaseline"
    ]
   },
   {
    "label": "SessionRequestsPerMinute",
-   "place": "SESSION.RecentRequests(창·단위 명시, 기준을 고쳐서)",
+   "place": "SESSION.RecentRequests (window and unit stated, with the reference corrected)",
    "places": [
     "SESSION.RecentRequests"
    ]
@@ -1647,22 +1647,22 @@
    ]
   },
   {
-   "label": "(보조 블록 안) Baseline gap status: SPARSE_PERSONAL_HISTORY",
+   "label": "(inside a supporting block) Baseline gap status: SPARSE_PERSONAL_HISTORY",
    "place": "USER BASELINE.BaselineStatus",
    "places": [
     "USER_BASELINE.BaselineStatus"
    ]
   },
   {
-   "label": "(보조 블록 안) This user is not flagged as new, but personal be…",
-   "place": "USER BASELINE.BaselineStatus, REQUEST.Subject(계정 나이)",
+   "label": "(inside a supporting block) This user is not flagged as new, but personal be…",
+   "place": "USER BASELINE.BaselineStatus, REQUEST.Subject (account age)",
    "places": [
     "REQUEST.Subject",
     "USER_BASELINE.BaselineStatus"
    ]
   },
   {
-   "label": "(보조 블록 안) No direct personal comparable evidence is availa…",
+   "label": "(inside a supporting block) No direct personal comparable evidence is availa…",
    "place": "PAST RECORDS.PastRecordsState",
    "places": [
     "PAST_RECORDS.PastRecordsState"
@@ -1686,70 +1686,70 @@
   },
   {
    "label": "DeviceScreenResolution",
-   "place": "REQUEST.Device(`screen 〈해상도〉`)",
+   "place": "REQUEST.Device (`screen 〈resolution〉`)",
    "places": [
     "REQUEST.Device"
    ]
   },
   {
    "label": "AnomalySignalSource",
-   "place": "R4-T로 뺌(Q-78 요청 4): 서버 발급 신뢰 신호와 그 출처. 요청자 주장은 UNTRUSTED TEXT",
+   "place": "taken out of the prompt: a server-issued trust signal and its source are handled apart from it. The requester's claim is UNTRUSTED TEXT",
    "places": [
     "REMOVED:Q-78"
    ]
   },
   {
    "label": "TrustProfileKey",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustCollectorId",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustProfileSummary",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustProvenanceSummary",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustScopeLimitations",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustQualityWarnings",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustFieldAudits",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
   },
   {
    "label": "TrustEvidence",
-   "place": "근거 표시 줄 `Evidence`(1.3)의 원천. 프로필 키·수집기 ID는 `collector`에",
+   "place": "the source of the evidence line `Evidence`. The profile key and the collector ID go in `collector`",
    "places": [
     "USER_BASELINE.Evidence"
    ]
@@ -1849,7 +1849,7 @@
   },
   {
    "label": "MemoryGuardrails",
-   "place": "시스템 글 증거 규칙(지시문이라 사용자 프롬프트에 두지 않음, 6.3 순서 7)",
+   "place": "the evidence rules of the system text (an instruction, so it is not placed in the user prompt)",
    "places": [
     "SYSTEM_TEXT"
    ]
@@ -1863,7 +1863,7 @@
   },
   {
    "label": "BridgeDelegationSource",
-   "place": "DECISION FACTS.Delegation의 출처",
+   "place": "the source of DECISION FACTS.Delegation",
    "places": [
     "DECISION_FACTS.Delegation"
    ]
@@ -1877,14 +1877,14 @@
   },
   {
    "label": "EventId",
-   "place": "REQUEST.Time(설정을 켰을 때 `event 〈ID〉 at 〈원시 시각〉`)",
+   "place": "REQUEST.Time (when the setting is on, `event 〈ID〉 at 〈raw time〉`)",
    "places": [
     "REQUEST.Time"
    ]
   },
   {
    "label": "Timestamp",
-   "place": "REQUEST.Time(설정을 켰을 때 `event 〈ID〉 at 〈원시 시각〉`)",
+   "place": "REQUEST.Time (when the setting is on, `event 〈ID〉 at 〈raw time〉`)",
    "places": [
     "REQUEST.Time"
    ]
@@ -1898,14 +1898,14 @@
   },
   {
    "label": "CurrentOS",
-   "place": "REQUEST.Device(호출되지 않는 섹션이라 지금도 나가지 않음)",
+   "place": "REQUEST.Device (a section that is never called, so it is not sent today either)",
    "places": [
     "REQUEST.Device"
    ]
   },
   {
    "label": "CurrentUA",
-   "place": "REQUEST.Device(호출되지 않는 섹션이라 지금도 나가지 않음)",
+   "place": "REQUEST.Device (a section that is never called, so it is not sent today either)",
    "places": [
     "REQUEST.Device"
    ]
@@ -1989,35 +1989,35 @@
   },
   {
    "label": "Use only for dimensions",
-   "place": "USER BASELINE.PeerReference(`for dimensions 〈차원〉`). W0-7 정정: 지시문이 아니라 조직 기준선에 비어 있는 차원이라는 사실이다",
+   "place": "USER BASELINE.PeerReference (`for dimensions 〈dimension〉`). Correction: it is no instruction but the fact that the dimension is empty in the organization baseline",
    "places": [
     "USER_BASELINE.PeerReference"
    ]
   },
   {
    "label": "Runtime weight",
-   "place": "USER BASELINE.PeerReference(`weight 〈값〉 (〈가중 상태〉)`). Seed policy는 가중 상태를 말로 쓴 문장과 수치 반복이다(W0-7)",
+   "place": "USER BASELINE.PeerReference (`weight 〈value〉 (〈weight state〉)`). The seed policy is a sentence that puts the weight state into words and repeats the number",
    "places": [
     "USER_BASELINE.PeerReference"
    ]
   },
   {
    "label": "Seed policy",
-   "place": "USER BASELINE.PeerReference(`weight 〈값〉 (〈가중 상태〉)`). Seed policy는 가중 상태를 말로 쓴 문장과 수치 반복이다(W0-7)",
+   "place": "USER BASELINE.PeerReference (`weight 〈value〉 (〈weight state〉)`). The seed policy is a sentence that puts the weight state into words and repeats the number",
    "places": [
     "USER_BASELINE.PeerReference"
    ]
   },
   {
    "label": "Baseline gap impact",
-   "place": "시스템 글 증거 규칙과 BaselineStatus",
+   "place": "the evidence rules of the system text and BaselineStatus",
    "places": [
     "SYSTEM_TEXT"
    ]
   },
   {
    "label": "Baseline evidence constraints",
-   "place": "시스템 글 증거 규칙과 BaselineStatus",
+   "place": "the evidence rules of the system text and BaselineStatus",
    "places": [
     "SYSTEM_TEXT"
    ]

@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.context.enricher.DelegationRecord;
 import io.contexa.contexacore.autonomous.context.enricher.DelegationRecordQuery;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -43,7 +44,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** docs/agent OC-1: the delegations kept in the Contexa database follow the shared rules. */
+/** The delegations kept in the Contexa database follow the shared rules. */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class JdbcDelegationRegistryTest {
 
@@ -80,6 +81,7 @@ class JdbcDelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A delegation is stored and read back with every fact")
     void aDelegationIsStoredAndReadBackWithEveryFact() {
         AgentDelegation recorded = registry.record(new AgentDelegationRequest("t-1", "alice", "agent-7", "OBJ-1",
                 "REPORTING", "Prepare the weekly HX-310 drawing report", List.of("read", "export"),
@@ -99,8 +101,9 @@ class JdbcDelegationRegistryTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-    /** RL-6: the quantity limits are stored with the delegation and read back; a delegation that states none reads none. */
+    /** The quantity limits are stored with the delegation and read back; a delegation that states none reads none. */
     @Test
+    @DisplayName("The quantity limits are stored and read back")
     void theQuantityLimitsAreStoredAndReadBack() {
         AgentDelegation limited = registry.record(new AgentDelegationRequest(null, "alice", "agent-7", null,
                 "REPORTING", null, List.of("READ", "EXPORT"), List.of("HX-310"), null, null, null,
@@ -123,6 +126,7 @@ class JdbcDelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("The lookup reads the holding delegation then the latest and the tenant fallback")
     void theLookupReadsTheHoldingDelegationThenTheLatestAndTheTenantFallback() {
         RegistryDelegationRecordLookup lookup = new RegistryDelegationRecordLookup(registry,
                 Clock.fixed(NOW, ZoneOffset.UTC));
@@ -142,6 +146,7 @@ class JdbcDelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A revocation is kept once and ends the delegation")
     void aRevocationIsKeptOnceAndEndsTheDelegation() {
         AgentDelegation delegation = registry.record(request(null, "alice", "agent-7", NOW.minusSeconds(60),
                 NOW.plusSeconds(3600)));
@@ -158,6 +163,7 @@ class JdbcDelegationRegistryTest {
     }
 
     @Test
+    @DisplayName("A deleted account's delegations are removed in every tenant")
     void aDeletedAccountsDelegationsAreRemovedInEveryTenant() {
         registry.record(request(null, "alice", "agent-7", NOW, NOW.plusSeconds(3600)));
         registry.record(request("t-1", "alice", "agent-9", NOW, NOW.plusSeconds(3600)));

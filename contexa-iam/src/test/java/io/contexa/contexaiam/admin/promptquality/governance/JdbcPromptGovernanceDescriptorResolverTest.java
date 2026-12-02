@@ -1,7 +1,7 @@
 package io.contexa.contexaiam.admin.promptquality.governance;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.components.prompt.PromptCompressionLedger;
 import io.contexa.contexacore.std.components.prompt.PromptEvidenceCompleteness;
@@ -43,7 +43,7 @@ class JdbcPromptGovernanceDescriptorResolverTest {
         database = PostgresTestDatabase.empty();
         jdbcTemplate = database.jdbcTemplate();
         PromptGovernanceTestSchema.apply(jdbcTemplate);
-        resolver = new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate, new ObjectMapper(), 60_000L, 0L);
+        resolver = new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate, ContexaJsonMappers.mapper(), 60_000L, 0L);
     }
 
     @AfterEach
@@ -147,7 +147,7 @@ class JdbcPromptGovernanceDescriptorResolverTest {
                 .containsEntry("promptGovernanceCacheState", "MISS");
     }
 
-    /** W3-16: the registry selector runs the active release of the request's scope (PV-2). */
+    /** The registry selector runs the active release of the request's scope. */
     @Test
     void theRegistrySelectsTheActiveReleaseOfTheScope() {
         insertRelease("PLATFORM_GLOBAL", "PRODUCTION", V19, null, "2026-10-11 10:00:00");
@@ -217,7 +217,7 @@ class JdbcPromptGovernanceDescriptorResolverTest {
     }
 
     /**
-     * PV-23: an invalidation event clears the selection of its prompt key even without a template key or a contract
+     * An invalidation event clears the selection of its prompt key even without a template key or a contract
      * version, so an activation is seen at the next poll and not only when the cache expires.
      */
     @Test
@@ -248,7 +248,7 @@ class JdbcPromptGovernanceDescriptorResolverTest {
         assertThat(selector().select(context("TENANT_A"), "alice").bundleVersion()).isEqualTo(V20);
     }
 
-    /** PV-23: a registry or invalidation read that fails is logged as an error, and the build default runs. */
+    /** A registry or invalidation read that fails is logged as an error, and the build default runs. */
     @Test
     void aFailingRegistryReadIsLoggedAndTheBuildDefaultRuns(CapturedOutput output) {
         jdbcTemplate.execute("drop table ctxa_prompt_governance_registry");
@@ -266,7 +266,7 @@ class JdbcPromptGovernanceDescriptorResolverTest {
 
     /** A resolver without cached selections, for a registry changed without an invalidation event. */
     private PromptBundleSelector freshSelector() {
-        resolver = new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate, new ObjectMapper(), 60_000L, 0L);
+        resolver = new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate, ContexaJsonMappers.mapper(), 60_000L, 0L);
         return resolver.registrySelector();
     }
 

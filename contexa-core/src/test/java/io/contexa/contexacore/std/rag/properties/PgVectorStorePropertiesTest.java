@@ -15,11 +15,12 @@
  */
 package io.contexa.contexacore.std.rag.properties;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,7 +33,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BR-S8: the pgvector settings Contexa never reads are marked as having no effect in the configuration metadata, while
+ * The pgvector settings Contexa never reads are marked as having no effect in the configuration metadata, while
  * every key still binds as it did (no behaviour change).
  */
 class PgVectorStorePropertiesTest {
@@ -101,7 +102,7 @@ class PgVectorStorePropertiesTest {
 
     private static Map<String, JsonNode> metadataProperties() throws IOException {
         Map<String, JsonNode> properties = new LinkedHashMap<>();
-        ObjectMapper json = new ObjectMapper();
+        ObjectMapper json = ContexaJsonMappers.mapper();
         Enumeration<URL> resources = PgVectorStorePropertiesTest.class.getClassLoader()
                 .getResources("META-INF/spring-configuration-metadata.json");
         while (resources.hasMoreElements()) {

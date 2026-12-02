@@ -18,6 +18,7 @@ package io.contexa.contexacore.security.zerotrust;
 import io.contexa.contexacommon.domain.UserDto;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.Authentication;
@@ -35,7 +36,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent A5-2: an agent's request its accountable person confirmed runs with its own authorities again, not with
+ * An agent's request its accountable person confirmed runs with its own authorities again, not with
  * the CHALLENGE's narrowed one, for that request only.
  */
 class ConfirmedAgentAuthenticationTest {
@@ -44,6 +45,7 @@ class ConfirmedAgentAuthenticationTest {
             new SimpleGrantedAuthority(ZeroTrustAction.CHALLENGE.getGrantedAuthority());
 
     @Test
+    @DisplayName("A token request gets the authentication it had before the challenge")
     void aTokenRequestGetsTheAuthenticationItHadBeforeTheChallenge() {
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").subject("alice")
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300)).build();
@@ -60,6 +62,7 @@ class ConfirmedAgentAuthenticationTest {
     }
 
     @Test
+    @DisplayName("A session narrowed on an earlier request gets the accounts own authorities")
     void aSessionNarrowedOnAnEarlierRequestGetsTheAccountsOwnAuthorities() {
         Set<GrantedAuthority> own = Set.of(new SimpleGrantedAuthority("ROLE_AGENT"));
         UnifiedCustomUserDetails account = new UnifiedCustomUserDetails(UserDto.builder().username("sync-agent")
@@ -78,6 +81,7 @@ class ConfirmedAgentAuthenticationTest {
     }
 
     @Test
+    @DisplayName("Nothing is taken back for another user or without a kept authentication")
     void nothingIsTakenBackForAnotherUserOrWithoutAKeptAuthentication() {
         Jwt jwt = Jwt.withTokenValue("token").header("alg", "RS256").subject("alice")
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300)).build();

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.config.jackson;
 
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.module.SimpleModule;
 import java.time.Duration;
 
 public class CustomJacksonModule extends SimpleModule {

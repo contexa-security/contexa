@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,7 +32,7 @@ import java.util.Map;
 @Slf4j
 public class OAuth2AccessDeniedHandler implements AccessDeniedHandler {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response,

@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.autonomous.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.EventTimeZone;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
@@ -51,8 +52,8 @@ import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * Holds back and later promotes the allowed requests whose first-seen values may not become usual at once (W5-1, plan
- * L1). A request {@link LearningPromotionPolicy} holds is not learned when it is allowed: its facts and the values it
+ * Holds back and later promotes the allowed requests whose first-seen values may not become usual at once. A request
+ * {@link LearningPromotionPolicy} holds is not learned when it is allowed: its facts and the values it
  * held are kept, and its past record is marked held so that it is not retrieved. It is learned from its own facts (the
  * baseline, its past record under its own event id, the work profile at full weight) once every value it held is
  * promotable: held on enough different company days, or vouched for by a verification on a request with the value.
@@ -61,15 +62,15 @@ import java.util.concurrent.locks.ReentrantLock;
 @Slf4j
 public class LearningPromotionService {
 
-    /** docs/agent A3-4: how a promoted request is marked verified for the stored baseline. */
+    /** How a promoted request is marked verified for the stored baseline. */
     static final String PROMOTED = "PROMOTED";
     static final String PROMOTED_REASONING = "Allowed earlier and learned once the first-seen values it held were seen "
             + "on other days or verified";
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final TypeReference<Map<String, Object>> RECORD = new TypeReference<>() {
     };
     /**
-     * The promotion lock of a user's held requests (QF-28); apart from the baseline update lock, which the learning of
+     * The promotion lock of a user's held requests; apart from the baseline update lock, which the learning of
      * a promoted request takes inside it.
      */
     private static final String PROMOTION_LOCK_PREFIX = "learning:promotion:";
@@ -108,7 +109,7 @@ public class LearningPromotionService {
         return true;
     }
 
-    /** The lock service the promotions run under, user by user (QF-28); this JVM's own locks without one. */
+    /** The lock service the promotions run under, user by user; this JVM's own locks without one. */
     public void setLockService(@Nullable DistributedLockService lockService) {
         this.lockService = lockService;
     }
@@ -120,8 +121,8 @@ public class LearningPromotionService {
         if (values.isEmpty() || requestId == null || dataStore == null || !StringUtils.hasText(event.getUserId())) {
             return;
         }
-        // docs/agent A3-7: an agent's held requests are kept and promoted apart from the person's; QF-29: and the held
-        // requests of a user are kept within the request's tenant, as the user's baseline is.
+        // An agent's held requests are kept and promoted apart from the person's, and the held requests of a user
+        // are kept within the request's tenant, as the user's baseline is.
         LearningSubject subject = LearningSubject.of(event);
         String userId = subject != null ? subject.tenantKey() : event.getUserId().trim();
         try {
@@ -144,7 +145,7 @@ public class LearningPromotionService {
 
     /**
      * Learns the held requests of the user within the tenant whose values a verification on a request with them vouches
-     * for (QF-29); the user alone without a tenant.
+     * for; the user alone without a tenant.
      */
     public void promoteVerified(@Nullable String tenantId, String userId, Collection<String> values) {
         if (!StringUtils.hasText(userId) || values == null || values.isEmpty() || dataStore == null
@@ -160,7 +161,7 @@ public class LearningPromotionService {
     }
 
     /**
-     * Promotes the user's held requests under the user's promotion lock (QF-28), so that two requests held at once do
+     * Promotes the user's held requests under the user's promotion lock, so that two requests held at once do
      * not both read the held requests and learn them twice. A lock not taken in time leaves the requests held: the next
      * hold or verification of the user promotes them.
      */
@@ -222,7 +223,7 @@ public class LearningPromotionService {
 
     private void learn(String userId, Held request) throws Exception {
         SecurityEvent event = HeldRequestRecords.decode(request.event(), true);
-        // docs/agent A3-4: a promoted value was seen on enough days or verified, so it never expires.
+        // A promoted value was seen on enough days or verified, so it never expires.
         if (event.getMetadata() == null || event.getMetadata().get(VerificationLearningService.VERIFIED_BY) == null) {
             event.addMetadata(VerificationLearningService.VERIFIED_BY, PROMOTED);
         }
@@ -234,7 +235,7 @@ public class LearningPromotionService {
                     .reasoning(PROMOTED_REASONING)
                     .analysisTime(System.currentTimeMillis())
                     .build();
-            // The held event names its own user; the hold key may be an agent's (A3-7).
+            // The held event names its own user; the hold key may be an agent's.
             securityLearningService.learnPromoted(StringUtils.hasText(event.getUserId()) ? event.getUserId().trim()
                     : userId, decision, event);
         }
@@ -284,7 +285,7 @@ public class LearningPromotionService {
     }
 
     /** A kept request: its facts, the values it held and the company day it was held on. */
-    /** A held value of another vocabulary in today's form (W5-7): a network reads as today's band. */
+    /** A held value of another vocabulary in today's form: a network reads as today's band. */
     private static String inTodaysVocabulary(String value) {
         String prefix = DeviationDimension.NETWORK.name() + "=";
         if (!value.startsWith(prefix)) {

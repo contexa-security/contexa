@@ -19,7 +19,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.sun.net.httpserver.HttpServer;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.std.llm.client.ExecutionContext;
@@ -33,12 +33,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
 import org.slf4j.LoggerFactory;
 
 import java.net.InetSocketAddress;
@@ -55,13 +53,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * The layer models named in application.yml (docs/showcase/판정층-수정계획.md E-7, ET-4): a model id with no runtime
+ * The layer models named in application.yml: a model id with no runtime
  * binding is made from the primary chat model, the layer's analysis then runs on it (the selection records it, no
  * fallback), and a layer model that cannot be made is told once at the start, with the model that runs in its place.
+ * <p>
+ * The sampling values the tests set stand for an application that still sets them through Spring AI's deprecated
+ * option methods; Spring AI 2.1 sends none of them to any Claude model, the application's own model included.
  */
+@SuppressWarnings("removal")
 class TieredLayerModelTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final LlmRuntimeCatalog noBindings = mock(LlmRuntimeCatalog.class);
     private final Logger logger = (Logger) LoggerFactory.getLogger(TieredLayerModelVerifier.class);
@@ -84,8 +86,7 @@ class TieredLayerModelTest {
         properties.getLayer1().setModel("gpt-6-luna");
         properties.getLayer2().setModel("gpt-6.1-sol");
         primary = OpenAiChatModel.builder()
-                .openAiApi(OpenAiApi.builder().apiKey("test").build())
-                .defaultOptions(OpenAiChatOptions.builder().model("gpt-6-luna").build())
+                .options(OpenAiChatOptions.builder().apiKey("test").model("gpt-6-luna").build())
                 .build();
     }
 
@@ -99,7 +100,7 @@ class TieredLayerModelTest {
     }
 
     private static String modelOf(ChatModel model) {
-        return model.getDefaultOptions().getModel();
+        return model.getOptions().getModel();
     }
 
     @Test
@@ -133,10 +134,7 @@ class TieredLayerModelTest {
     @Test
     @DisplayName("without a base, or with one that cannot be copied, an unbound layer model is not made")
     void anUnboundModelWithoutABaseIsNotMade() {
-        AnthropicChatModel anthropic = AnthropicChatModel.builder()
-                .anthropicApi(AnthropicApi.builder().apiKey("test").build())
-                .defaultOptions(AnthropicChatOptions.builder().model("claude-haiku-5-5").build())
-                .build();
+        AnthropicChatModel anthropic = anthropic("claude-haiku-5-5");
 
         assertThatThrownBy(() -> registry(null).getModel("gpt-6.1-sol")).isInstanceOf(ModelSelectionException.class);
         assertThatThrownBy(() -> registry(anthropic).getModel("gpt-6.1-sol"))
@@ -144,7 +142,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): a layer model that cannot be made no longer stops the start. This case asked for the stop; the
+     * A layer model that cannot be made no longer stops the start. This case asked for the stop; the
      * decision is that an application that ran stays running whatever model is set, so the start says once which layer
      * runs on which model instead. The stop never happened anyway: the verifier was not registered.
      */
@@ -163,7 +161,7 @@ class TieredLayerModelTest {
                 .doesNotContain("layer 1"));
     }
 
-    /** Q-22: the selection takes a layer's backup model before the primary one, so the line names the backup. */
+    /** The selection takes a layer's backup model before the primary one, so the line names the backup. */
     @Test
     @DisplayName("the line names the backup model when the layer has one that can be made")
     void theLineNamesTheBackupModel() {
@@ -187,7 +185,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * mall D1, D2: OBSERVE and DISABLED send no request to a layer, so an application without a chat model printed two
+     * OBSERVE and DISABLED send no request to a layer, so an application without a chat model printed two
      * error lines at every start for a state its operator chose.
      */
     @Test
@@ -214,7 +212,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): with Anthropic each layer runs on the model set for it from the settings alone. Measured before:
+     * With Anthropic each layer runs on the model set for it from the settings alone. Measured before:
      * 24,832 calls, none on the second layer's model.
      */
     @Test
@@ -237,7 +235,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): one chat model bean of the second layer's model pushed Spring AI's own out, and the first layer ran
+     * One chat model bean of the second layer's model pushed Spring AI's own out, and the first layer ran
      * on the second layer's model too. Its model is now made from that bean.
      */
     @Test
@@ -253,7 +251,7 @@ class TieredLayerModelTest {
     }
 
     /**
-     * Q-22 (PR-78): what a call on an Anthropic layer model sends. Spring AI merges a model's default options into every
+     * What a call on an Anthropic layer model sends. Spring AI merges a model's default options into every
      * request and leaves no way to take one out, so a layer model that refuses sampling values needs defaults of its
      * own, or the provider answers 400 on every call of that layer. The primary model keeps its temperature.
      */
@@ -266,7 +264,8 @@ class TieredLayerModelTest {
             bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] answer = ("{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude\","
                     + "\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],\"stop_reason\":\"end_turn\","
-                    + "\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}").getBytes(StandardCharsets.UTF_8);
+                    + "\"stop_sequence\":null,\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}")
+                    .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, answer.length);
             exchange.getResponseBody().write(answer);
@@ -275,16 +274,15 @@ class TieredLayerModelTest {
         provider.start();
         try {
             AnthropicChatModel older = AnthropicChatModel.builder()
-                    .anthropicApi(AnthropicApi.builder().apiKey("test")
-                            .baseUrl("http://127.0.0.1:" + provider.getAddress().getPort()).build())
-                    .defaultOptions(AnthropicChatOptions.builder().model("claude-haiku-4-5").temperature(0.8)
-                            .maxTokens(64).build())
+                    .options(AnthropicChatOptions.builder().apiKey("test")
+                            .baseUrl("http://127.0.0.1:" + provider.getAddress().getPort()).maxRetries(0)
+                            .model("claude-haiku-4-5").temperature(0.8).maxTokens(64).build())
                     .build();
             properties.getLayer1().setModel("claude-haiku-4-5");
             properties.getLayer2().setModel("claude-sonnet-5-5");
             ChatModel layer2 = registry(older).getModel("claude-sonnet-5-5");
 
-            ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(layer2);
+            ProviderAwareChatOptionsFactory.checkModelDefaultOptions(layer2);
             layer2.call(new Prompt("security prompt"));
             older.call(new Prompt("security prompt"));
 
@@ -292,7 +290,7 @@ class TieredLayerModelTest {
             assertThat(JSON.readTree(bodies.get(0)).path("model").asText()).isEqualTo("claude-sonnet-5-5");
             assertThat(JSON.readTree(bodies.get(0)).has("temperature")).as("refused by that model").isFalse();
             assertThat(JSON.readTree(bodies.get(1)).path("model").asText()).isEqualTo("claude-haiku-4-5");
-            assertThat(JSON.readTree(bodies.get(1)).path("temperature").asDouble()).isEqualTo(0.8);
+            assertThat(JSON.readTree(bodies.get(1)).has("temperature")).isFalse();
         } finally {
             provider.stop(0);
         }
@@ -300,8 +298,7 @@ class TieredLayerModelTest {
 
     private static AnthropicChatModel anthropic(String model) {
         return AnthropicChatModel.builder()
-                .anthropicApi(AnthropicApi.builder().apiKey("test").build())
-                .defaultOptions(AnthropicChatOptions.builder().model(model).build())
+                .options(AnthropicChatOptions.builder().apiKey("test").model(model).build())
                 .build();
     }
 

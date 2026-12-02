@@ -18,6 +18,7 @@ package io.contexa.contexacore.infra.lock;
 import io.contexa.contexacore.infra.lock.DistributedLockService.LockAcquisitionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -29,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Z-16 (4.3, F4): the in-memory and the Redis lock services answer alike. A lock lasts the timeout it was taken with,
+ * The in-memory and the Redis lock services answer alike. A lock lasts the timeout it was taken with,
  * under a second too, and thirty seconds without one; keys that differ are different locks whatever characters they
  * hold; a lock past its timeout is lost to its owner; a failing operation is wrapped the same way; blank arguments are
  * refused the same way.
@@ -53,6 +54,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A lock lasts its timeout even under a second")
     void aLockLastsItsTimeoutEvenUnderASecond() throws InterruptedException {
         String key = key("short");
         assertThat(locks.tryLock(key, "first", Duration.ofMillis(300))).isTrue();
@@ -65,6 +67,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A lock keeps the timeout it was taken with")
     void aLockKeepsTheTimeoutItWasTakenWith() {
         String key = key("long");
         assertThat(locks.tryLock(key, "first", Duration.ofMinutes(2))).isTrue();
@@ -75,6 +78,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A lock without a timeout lasts thirty seconds")
     void aLockWithoutATimeoutLastsThirtySeconds() {
         String key = key("default");
         assertThat(locks.tryLock(key, "first", null)).isTrue();
@@ -83,6 +87,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("Keys that differ are different locks whatever characters they hold")
     void keysThatDifferAreDifferentLocksWhateverCharactersTheyHold() {
         assertThat(locks.tryLock(key("mfa:challenge:init:a@b.com"), "first", Duration.ofSeconds(30))).isTrue();
         assertThat(locks.tryLock(key("mfa:challenge:init:a#b.com"), "second", Duration.ofSeconds(30))).isTrue();
@@ -93,6 +98,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A lock past its timeout is lost to its owner")
     void aLockPastItsTimeoutIsLostToItsOwner() throws InterruptedException {
         String key = key("lost");
         assertThat(locks.tryLock(key, "first", Duration.ofMillis(300))).isTrue();
@@ -104,6 +110,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A reentrant lock is released by as many unlocks and not by another owner")
     void aReentrantLockIsReleasedByAsManyUnlocksAndNotByAnotherOwner() {
         String key = key("reentrant");
         assertThat(locks.tryLock(key, "first", Duration.ofSeconds(30))).isTrue();
@@ -118,6 +125,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A failing operation is wrapped and releases the lock")
     void aFailingOperationIsWrappedAndReleasesTheLock() {
         String key = key("operation");
         IllegalStateException failure = new IllegalStateException("operation failed");
@@ -132,6 +140,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("A busy lock fails the operation without running it")
     void aBusyLockFailsTheOperationWithoutRunningIt() {
         String key = key("busy");
         assertThat(locks.tryLock(key, "first", Duration.ofSeconds(30))).isTrue();
@@ -142,6 +151,7 @@ abstract class AbstractDistributedLockServiceContractTest {
     }
 
     @Test
+    @DisplayName("Blank arguments are refused alike")
     void blankArgumentsAreRefusedAlike() {
         String key = key("arguments");
         assertThatThrownBy(() -> locks.tryLock(null, "first", Duration.ofSeconds(30)))

@@ -22,6 +22,8 @@ import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisor;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.OpaquePayload;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.core.Ordered;
@@ -29,20 +31,24 @@ import reactor.core.publisher.Flux;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Leaves out the thinking a provider returns as generations before its answer (Spring AI's Anthropic thinking blocks
- * carry their signature, redacted ones their data), so what reads the first generation of a response (entity
- * conversion, output validation, streamed content) reads the answer. It sits next to the model call, inside every
- * other advisor. A response of thinking alone (the output limit stopped it before the answer) becomes one empty answer
- * that keeps the thinking's finish reason.
+ * Leaves out the thinking a provider returns before its answer (Spring AI's Anthropic thinking: a streamed signature
+ * or redacted chunk, or a call's generation that the output limit stopped before the answer), so what reads the first
+ * generation of a response (entity conversion, output validation, streamed content) reads the answer. It sits next to
+ * the model call, inside every other advisor. A response of thinking alone becomes one empty answer that keeps the
+ * thinking's finish reason.
  */
 public final class ThinkingGenerationAdvisor implements CallAdvisor, StreamAdvisor {
 
-    /** The metadata key of a thinking generation (its signature) and of a redacted one (its data). */
-    private static final String THINKING_SIGNATURE = "signature";
-    private static final String REDACTED_THINKING_DATA = "data";
+    /**
+     * The provider and the kinds of the payload Spring AI puts on Anthropic thinking: a thinking block's signature and
+     * a redacted block's data (AnthropicChatModel.ANTHROPIC_PROVIDER, PAYLOAD_SIGNATURE and PAYLOAD_REDACTED_THINKING,
+     * since Spring AI 2.1.0). The Anthropic module is optional, so its constants are not referenced here.
+     */
+    private static final String ANTHROPIC_PROVIDER = "anthropic";
+    private static final String SIGNATURE_PAYLOAD = "signature";
+    private static final String REDACTED_THINKING_PAYLOAD = "redacted_thinking";
 
     public static final ThinkingGenerationAdvisor INSTANCE = new ThinkingGenerationAdvisor();
 
@@ -59,11 +65,24 @@ public final class ThinkingGenerationAdvisor implements CallAdvisor, StreamAdvis
         return chain.nextStream(request).map(ThinkingGenerationAdvisor::withoutThinking);
     }
 
-    /** Whether a generation's message is a provider's thinking, by the marks Spring AI puts on it. */
+    /**
+     * Whether a generation's message is a provider's thinking alone: it has no answer text and holds an Anthropic
+     * thinking part, signed or redacted. Reasoning without a payload (a streamed thinking text chunk, OpenAI's and
+     * Ollama's reasoning) is not.
+     */
     public static boolean isThinking(AssistantMessage message) {
-        Map<String, Object> metadata = message.getMetadata();
-        return metadata != null
-                && (metadata.containsKey(THINKING_SIGNATURE) || metadata.containsKey(REDACTED_THINKING_DATA));
+        String text = message.getText();
+        if (text != null && !text.isEmpty()) {
+            return false;
+        }
+        for (ReasoningPart part : message.getReasoning()) {
+            OpaquePayload payload = part.payload();
+            if (payload != null && ANTHROPIC_PROVIDER.equals(payload.provider())
+                    && (SIGNATURE_PAYLOAD.equals(payload.kind()) || REDACTED_THINKING_PAYLOAD.equals(payload.kind()))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static ChatClientResponse withoutThinking(ChatClientResponse response) {

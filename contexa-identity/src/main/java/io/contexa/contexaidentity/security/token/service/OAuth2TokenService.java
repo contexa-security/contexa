@@ -16,7 +16,7 @@
 package io.contexa.contexaidentity.security.token.service;
 
 import io.contexa.contexaidentity.security.handler.login.LoginFactClaims;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;

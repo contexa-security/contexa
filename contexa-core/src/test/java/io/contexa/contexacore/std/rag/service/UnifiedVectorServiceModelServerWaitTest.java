@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * O-1 (3) in the vector service: the store and search time limits count from the embedding call's start. While the
+ * In the vector service, the store and search time limits count from the embedding call's start. While the
  * embedding waits for the model server's gate (a decision is running on the same local server), the limit does not
  * run, so the record is stored instead of timing out and waiting for a retry.
  */

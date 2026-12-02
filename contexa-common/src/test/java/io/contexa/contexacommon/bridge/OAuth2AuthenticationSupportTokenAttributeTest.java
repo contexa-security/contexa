@@ -26,7 +26,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-21: a claim of the token behind an OAuth2 resource server authentication, read as text. */
+/** A claim of the token behind an OAuth2 resource server authentication, read as text. */
 class OAuth2AuthenticationSupportTokenAttributeTest {
 
     @Test

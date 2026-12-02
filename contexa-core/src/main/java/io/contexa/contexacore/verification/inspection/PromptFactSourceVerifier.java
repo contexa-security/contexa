@@ -21,13 +21,13 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * W6-7 (P6-CHANGE-5): a host's own record of the facts a sealed decision collected. Given the sealed decision, the host
+ * A host's own record of the facts a sealed decision collected. Given the sealed decision, the host
  * reads its sources again (its business records, its sign-in records) and says, for each fact it keeps, the piece of
  * the dictionary line's value that states it. The prompt inspector's source truth check compares them with the values
- * the sealed decision collected, written as the dictionary lines state them (plan 2.1 of the prompt quality redesign:
- * the on-call record, the assignment, the approvals and the delegation of the sealed context, not the prompt's lines);
+ * the sealed decision collected, written as the dictionary lines state them (the on-call record, the assignment, the
+ * approvals and the delegation of the sealed context, not the prompt's lines);
  * without an implementation the check records that no host source is integrated. A host whose records of a decision
- * can be gone says so through {@link #read} (N-SRC-2).
+ * can be gone says so through {@link #read}.
  */
 public interface PromptFactSourceVerifier {
 
@@ -38,9 +38,9 @@ public interface PromptFactSourceVerifier {
     List<SourceFact> sourceFacts(PromptInspectionSubject subject);
 
     /**
-     * N-SRC-2: what the host reads for the sealed decision, which the source truth check takes: the facts of
-     * {@link #sourceFacts}, or that the host does not keep the records of the decision, as the run rows the showcase
-     * removes when a run ends. The default gives the facts as kept, so a host whose records stay implements
+     * What the host reads for the sealed decision, which the source truth check takes: the facts of
+     * {@link #sourceFacts}, or that the host does not keep the records of the decision, as when a host removes the rows
+     * of a run once the run ends. The default gives the facts as kept, so a host whose records stay implements
      * {@link #sourceFacts} only; a host whose records can be gone overrides this, and the check then counts the facts
      * as not compared instead of counting nothing.
      */
@@ -57,7 +57,7 @@ public interface PromptFactSourceVerifier {
     }
 
     /**
-     * N-SRC-2: what the host read for the sealed decision. Its records kept: their facts, empty when it keeps none of
+     * What the host read for the sealed decision. Its records kept: their facts, empty when it keeps none of
      * them. Its records not kept: no facts, and where the host looked ({@code notKeptRef}), which the check names.
      */
     record SourceReading(List<SourceFact> facts, String notKeptRef) {

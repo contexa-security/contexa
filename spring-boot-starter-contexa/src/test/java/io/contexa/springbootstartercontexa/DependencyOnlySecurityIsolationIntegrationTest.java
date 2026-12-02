@@ -11,10 +11,10 @@ import io.contexa.contexaidentity.security.core.bootstrap.SecurityPlatformInitia
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
-import org.springframework.boot.autoconfigure.sql.init.SqlInitializationAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceInitializationAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -260,7 +260,7 @@ class DependencyOnlySecurityIsolationIntegrationTest {
             DataSourceAutoConfiguration.class,
             DataSourceTransactionManagerAutoConfiguration.class,
             HibernateJpaAutoConfiguration.class,
-            SqlInitializationAutoConfiguration.class
+            DataSourceInitializationAutoConfiguration.class
     })
     static class DependencyOnlyApplication {
     }
@@ -269,7 +269,7 @@ class DependencyOnlySecurityIsolationIntegrationTest {
     static class HostSecurityConfiguration {
 
         @Bean
-        SecurityFilterChain hostSecurityFilterChain(HttpSecurity httpSecurity) throws Exception {
+        SecurityFilterChain hostSecurityFilterChain(HttpSecurity httpSecurity) {
             return httpSecurity
                     .securityMatcher("/host/**")
                     .authorizeHttpRequests(authorize -> authorize
@@ -293,7 +293,7 @@ class DependencyOnlySecurityIsolationIntegrationTest {
     static class HostResourceServerConfiguration {
 
         @Bean
-        SecurityFilterChain hostResourceServerFilterChain(HttpSecurity httpSecurity) throws Exception {
+        SecurityFilterChain hostResourceServerFilterChain(HttpSecurity httpSecurity) {
             AuthenticationManager hostTokenManager = authentication -> {
                 if (authentication instanceof BearerTokenAuthenticationToken bearer
                         && "host-token".equals(bearer.getToken())) {

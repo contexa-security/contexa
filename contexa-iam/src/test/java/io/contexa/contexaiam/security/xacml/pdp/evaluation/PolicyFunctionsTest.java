@@ -27,7 +27,7 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * D68: the seed condition template {@code #isBusinessHours()} named a function no evaluation context had, and the
+ * The seed condition template {@code #isBusinessHours()} named a function no evaluation context had, and the
  * validator let any function through, so such a condition was saved and then failed on every request it covered.
  */
 class PolicyFunctionsTest {

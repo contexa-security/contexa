@@ -27,7 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * O-1 wiring: which server a model calls, the gate a self-hosted and a remote server get, and the embedding model of
+ * Wiring of which server a model calls, the gate a self-hosted and a remote server get, and the embedding model of
  * Contexa's vector store passing its server's gate.
  */
 class ModelServerGateWiringTest {

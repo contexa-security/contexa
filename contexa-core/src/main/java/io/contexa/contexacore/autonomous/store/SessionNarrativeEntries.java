@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * A session narrative entry as the stores keep it: the time of the request it records, a tab, and its value. A
  * session's requests can be decided, and so recorded, out of the order they were made; the entries are read in the
- * order the requests were made (N-SES-1). An entry kept without its request time keeps its place after the entry
+ * order the requests were made. An entry kept without its request time keeps its place after the entry
  * before it.
  */
 final class SessionNarrativeEntries {

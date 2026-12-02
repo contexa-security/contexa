@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Q-7: an interval in which protected calls went on and nothing decided them stays on record. A later reader of the
+ * An interval in which protected calls went on and nothing decided them stays on record. A later reader of the
  * decisions would otherwise take the gap for calls that were never made.
  */
 public final class UndecidedCallsAudit implements Consumer<ContexaStores.UndecidedCalls> {

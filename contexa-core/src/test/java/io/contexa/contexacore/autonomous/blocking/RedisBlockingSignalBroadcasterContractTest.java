@@ -40,7 +40,7 @@ import static org.awaitility.Awaitility.await;
 
 /**
  * The distributed broadcaster under the shared contract on a Redis of its own (Testcontainers, never the developer's
- * Redis), and across two instances, each a Redisson client of its own (RT-2): a BLOCK published by one cuts the other's
+ * Redis), and across two instances, each a Redisson client of its own: a BLOCK published by one cuts the other's
  * response, a BLOCK the other missed (its subscription dropped) is still cut from the decision in force, and a release
  * reaches the other.
  */

@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Where the confirmations of agents' requests are kept (docs/agent A5-2). A decision and the use of an approval are
+ * Where the confirmations of agents' requests are kept. A decision and the use of an approval are
  * each made once: {@link #transition} and {@link #markUsed} change a confirmation only from the status they expect.
  * Contexa keeps them in memory by default and in its database with the console.
  */

@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the time of a user's last probe is kept only while it can still hold back the user's next probe (one probe
+ * The time of a user's last probe is kept only while it can still hold back the user's next probe (one probe
  * interval); the users of every response that waited past the interval no longer pile up.
  */
 class BlockSignalsProbeRetentionTest {

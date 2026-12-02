@@ -1,8 +1,8 @@
 package io.contexa.contexacore.std.streaming;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.exception.AIOperationException;
 import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexacore.std.pipeline.streaming.StreamingProperties;
@@ -12,6 +12,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import reactor.core.publisher.Flux;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.ConnectException;
 import java.net.URI;
@@ -25,12 +26,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * IAM-D62: a failed stream ends with one event named "error" whose data is {"code", "message"}, the cause read through
+ * A failed stream ends with one event named "error" whose data is {"code", "message"}, the cause read through
  * any wrapping, and never with an "ERROR:" text chunk that reads like part of the answer.
  */
 class DefaultStandardStreamingServiceErrorEventTest {
 
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = ContexaJsonMappers.mapper();
     private final DefaultStandardStreamingService service =
             new DefaultStandardStreamingService(new StreamingProperties(), json);
 

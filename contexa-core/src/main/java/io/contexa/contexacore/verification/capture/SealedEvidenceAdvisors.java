@@ -40,6 +40,11 @@ import java.util.function.Predicate;
  * application: an application that set {@code spring.aop.auto=false} got its own {@code @Aspect} classes applied anyway.
  * An advisor of the infrastructure role is applied by the proxy creator transactions already bring, and touches nothing
  * else.
+ * <p>
+ * Each advice looks its capture bean up the first time it runs and keeps it, instead of asking the bean factory at every
+ * call: Contexa's analyses run these advices on threads of their own, also while the application closes, and with
+ * Spring Framework 7.1.0 a bean lookup that meets the creation or destruction of a singleton on another thread can
+ * deadlock (spring-framework issue 37516). An absent capture bean is looked up again at the next call.
  */
 public final class SealedEvidenceAdvisors {
 
@@ -48,22 +53,37 @@ public final class SealedEvidenceAdvisors {
 
     @SuppressWarnings("unchecked")
     public static Advisor promptCapture(ListableBeanFactory beans, ObjectProvider<SealedEvidencePromptCaptureAspect> aspect) {
+        FoundOnce<SealedEvidencePromptCaptureAspect> capture = new FoundOnce<>(aspect);
         return advisor(beans, SealedEvidencePromptCaptureAspect.class, PromptGenerator.class,
                 method -> "generatePrompt".equals(method.getName()) && method.getParameterCount() == 3
                         && AIRequest.class.isAssignableFrom(method.getParameterTypes()[0]),
-                (returnValue, method, args, target) -> aspect.ifAvailable(capture -> capture.capturePromptGenerationResult(
-                        (AIRequest<? extends DomainContext>) args[0], (String) args[1], (String) args[2],
-                        (PromptGenerationResult) returnValue)));
+                (returnValue, method, args, target) -> {
+                    SealedEvidencePromptCaptureAspect found = capture.get();
+                    if (found != null) {
+                        found.capturePromptGenerationResult((AIRequest<? extends DomainContext>) args[0], (String) args[1],
+                                (String) args[2], (PromptGenerationResult) returnValue);
+                    }
+                });
     }
 
     public static Advisor layer1Completion(ListableBeanFactory beans, ObjectProvider<SealedEvidenceLayer1CompletionAspect> aspect) {
-        return evaluation(beans, SealedEvidenceLayer1CompletionAspect.class, Layer1ContextualStrategy.class,
-                event -> aspect.ifAvailable(completion -> completion.completeAfterLayer1(event)));
+        FoundOnce<SealedEvidenceLayer1CompletionAspect> completion = new FoundOnce<>(aspect);
+        return evaluation(beans, SealedEvidenceLayer1CompletionAspect.class, Layer1ContextualStrategy.class, event -> {
+            SealedEvidenceLayer1CompletionAspect found = completion.get();
+            if (found != null) {
+                found.completeAfterLayer1(event);
+            }
+        });
     }
 
     public static Advisor layer2Completion(ListableBeanFactory beans, ObjectProvider<SealedEvidenceLayer2CompletionAspect> aspect) {
-        return evaluation(beans, SealedEvidenceLayer2CompletionAspect.class, Layer2ExpertStrategy.class,
-                event -> aspect.ifAvailable(completion -> completion.completeAfterLayer2(event)));
+        FoundOnce<SealedEvidenceLayer2CompletionAspect> completion = new FoundOnce<>(aspect);
+        return evaluation(beans, SealedEvidenceLayer2CompletionAspect.class, Layer2ExpertStrategy.class, event -> {
+            SealedEvidenceLayer2CompletionAspect found = completion.get();
+            if (found != null) {
+                found.completeAfterLayer2(event);
+            }
+        });
     }
 
     private static Advisor evaluation(ListableBeanFactory beans, Class<?> aspectType, Class<?> strategy,
@@ -87,5 +107,28 @@ public final class SealedEvidenceAdvisors {
         pointcut.setClassFilter(type -> target.isAssignableFrom(type)
                 && beans.getBeanNamesForType(aspectType, true, false).length > 0);
         return new DefaultPointcutAdvisor(pointcut, advice);
+    }
+
+    /**
+     * A bean looked up until it is found, then kept: once found the bean factory is not asked again, while an absent bean
+     * is looked up again at the next call. Spring's SingletonSupplier would keep an absent result as well.
+     */
+    private static final class FoundOnce<T> {
+
+        private final ObjectProvider<T> provider;
+        private volatile T found;
+
+        FoundOnce(ObjectProvider<T> provider) {
+            this.provider = provider;
+        }
+
+        T get() {
+            T bean = found;
+            if (bean == null) {
+                bean = provider.getIfAvailable();
+                found = bean;
+            }
+            return bean;
+        }
     }
 }

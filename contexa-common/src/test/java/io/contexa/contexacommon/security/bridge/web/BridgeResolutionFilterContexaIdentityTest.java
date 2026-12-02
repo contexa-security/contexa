@@ -42,11 +42,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md: where Contexa does not write the application's security context
+ * Where Contexa does not write the application's security context
  * (SANDBOX), the user the bridge resolves is Contexa's own identity of the request, kept in a request attribute; the
  * application's security context stays as the application left it. FULL keeps what it did.
  */
-@DisplayName("bridge 신원은 Contexa 전용 요청 범위 신원이다(R-10)")
+@DisplayName("The bridge identity is a request-scoped identity of Contexa's alone")
 class BridgeResolutionFilterContexaIdentityTest {
 
     @AfterEach
@@ -55,12 +55,12 @@ class BridgeResolutionFilterContexaIdentityTest {
     }
 
     /**
-     * bridge v2, decision 3 of docs/agent/bridge-v2-연동표준-초안.md: a user object the legacy keeps in its session names
-     * no user, whatever its attribute is called; the v1 setting that named the attribute is gone (B6), and the application
+     * A user object the legacy application keeps in its session names no user, whatever its attribute is called;
+     * the earlier setting that named the attribute is gone, and the application
      * names its user through its resolver ({@code BridgeResolutionFilterSubjectTest}).
      */
     @Test
-    @DisplayName("v2(결정 3): 레거시가 세션에 둔 사용자 객체만으로는 Contexa 신원이 생기지 않고, 앱 보안 문맥도 그대로다")
+    @DisplayName("A user object the legacy application put in its session makes no Contexa identity by itself, and the application's security context stays as it is")
     void aSessionUserObjectNamesNoUser() throws Exception {
         BridgeProperties properties = properties("SANDBOX");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
@@ -79,11 +79,11 @@ class BridgeResolutionFilterContexaIdentityTest {
     }
 
     /**
-     * bridge v2, decision 3: the flat v1 request attributes ({@code ctxa.auth.*}) name no user any more; the application
+     * The flat request attributes of earlier versions ({@code ctxa.auth.*}) name no user any more; the application
      * puts a {@code ContexaSubject} under {@code ctxa.subject} ({@code BridgeResolutionFilterSubjectTest}).
      */
     @Test
-    @DisplayName("v2(결정 3): 평평한 옛 요청 속성(ctxa.auth.*)은 더 읽지 않는다")
+    @DisplayName("The flat request attributes of earlier versions (ctxa.auth.*) are no longer read")
     void theFlatV1RequestAttributesNameNoUser() throws Exception {
         BridgeProperties properties = properties("SANDBOX");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
@@ -98,7 +98,7 @@ class BridgeResolutionFilterContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("SANDBOX: 이름을 정하지 않은 속성을 훑어 찾은 객체는 사용자로 보지 않고 요청을 그대로 둔다")
+    @DisplayName("SANDBOX: an object found only by scanning unnamed attributes is no user and the request is left as it is")
     void anObjectOnlyDiscoveredByScanningIsNoUser() throws Exception {
         BridgeProperties properties = properties("SANDBOX");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders/42");
@@ -115,7 +115,7 @@ class BridgeResolutionFilterContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("FULL: Spring 인증이 없는 요청은 지금처럼 해석하지 않는다")
+    @DisplayName("FULL: a request without a Spring authentication is not resolved, as before")
     void fullKeepsWhatItDid() throws Exception {
         BridgeProperties properties = properties("FULL");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
@@ -131,12 +131,12 @@ class BridgeResolutionFilterContexaIdentityTest {
     }
 
     /**
-     * bridge v2, decision 3: at the decision, an object of the application's under one of its own request attributes is
+     * At the decision, an object of the application's under one of its own request attributes is
      * not guessed to be the user; a user named later through {@code ctxa.subject} is read
      * ({@code BridgeResolutionFilterSubjectTest}).
      */
     @Test
-    @DisplayName("v2(결정 3): 판정 시점에도 앱 고유 요청 속성의 객체를 사용자로 추측하지 않는다")
+    @DisplayName("At the decision too, an object under the application's own request attribute is not guessed to be the user")
     void aLateObjectOfTheApplicationIsNotGuessedAtTheDecision() throws Exception {
         BridgeProperties properties = properties("SANDBOX");
         BridgeResolutionFilter filter = filter(properties);
@@ -152,7 +152,7 @@ class BridgeResolutionFilterContexaIdentityTest {
     }
 
     @Test
-    @DisplayName("판정 시점 지연 해석: 필터 뒤에 앱이 만든 Spring 인증으로 도장을 다시 해석한다")
+    @DisplayName("Late resolution at the decision: the stamp is resolved again from a Spring authentication the application made after the filters")
     void aSpringSignInAfterTheFiltersIsResolvedAtTheDecision() throws Exception {
         BridgeProperties properties = properties("SANDBOX");
         BridgeResolutionFilter filter = filter(properties);
@@ -179,7 +179,7 @@ class BridgeResolutionFilterContexaIdentityTest {
         return properties;
     }
 
-    /** The stamp resolvers the auto-configuration registers (bridge v2: the Spring Security ones only). */
+    /** The stamp resolvers the auto-configuration registers (the Spring Security ones only). */
     private static BridgeResolutionFilter filter(BridgeProperties properties) {
         return new BridgeResolutionFilter(
                 properties,

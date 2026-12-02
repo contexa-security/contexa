@@ -38,7 +38,7 @@ final class LoginPageErrorAddress extends AbstractHttpConfigurer<LoginPageErrorA
      * @param http         the flow's chain
      * @param errorAddress the address a failed page sign-in is sent to, without the context path
      */
-    static void register(HttpSecurity http, String errorAddress) throws Exception {
+    static void register(HttpSecurity http, String errorAddress) {
         http.with(new LoginPageErrorAddress(errorAddress), Customizer.withDefaults());
     }
 

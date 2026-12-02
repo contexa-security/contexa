@@ -23,7 +23,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W6-6 (P6-CHANGE-4): a Layer2 that drew its own prompt completes the trace, so the seal holds the applied stage. */
+/** A Layer2 that drew its own prompt completes the trace, so the seal holds the applied stage. */
 class SealedEvidenceLayer2CompletionAspectTest {
 
     @Test

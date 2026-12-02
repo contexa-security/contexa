@@ -26,13 +26,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -52,11 +53,11 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-15 of docs/agent/운영모드-정상화-구현계획.md on a real servlet container: the isolation chain Contexa puts in place of
+ * On a real servlet container: the isolation chain Contexa puts in place of
  * Spring Boot's default one leaves the application's requests as they were before Contexa came. Its own {@code /logout}
  * reaches it, the container's sign-in stays readable from the request, and the session is still rewritten into URLs.
  */
-@DisplayName("실제 Tomcat에서 SANDBOX 격리 체인은 고객 앱의 로그아웃·컨테이너 인증·URL 세션을 바꾸지 않는다(R-15)")
+@DisplayName("On a real Tomcat the SANDBOX isolation chain leaves the application's logout, container sign-in and URL sessions unchanged")
 class SandboxIsolationChainTomcatTest {
 
     private static ServletWebServerApplicationContext context;
@@ -78,14 +79,14 @@ class SandboxIsolationChainTomcatTest {
     }
 
     @Test
-    @DisplayName("격리 체인이 선다")
+    @DisplayName("The isolation chain stands")
     void theIsolationChainStands() {
         assertThat(context.containsBean(SandboxIsolationAutoConfiguration.ISOLATION_CHAIN)).isTrue();
     }
 
-    /** docs/agent/bridge-v2-재감사.md R-3: none of Spring Security's default filters stays on the isolation chain. */
+    /** None of Spring Security's default filters stays on the isolation chain. */
     @Test
-    @DisplayName("격리 체인에는 Spring Security 필터가 하나도 없다")
+    @DisplayName("The isolation chain holds no Spring Security filter")
     void theIsolationChainHoldsNoFilter() {
         SecurityFilterChain chain = context.getBean(SandboxIsolationAutoConfiguration.ISOLATION_CHAIN,
                 SecurityFilterChain.class);
@@ -94,11 +95,11 @@ class SandboxIsolationChainTomcatTest {
     }
 
     /**
-     * docs/agent/bridge-v2-재감사.md R-3: an application that puts its user into the security context in a filter in front of
+     * An application that puts its user into the security context in a filter in front of
      * every chain reads that user in its servlet, as before Contexa came.
      */
     @Test
-    @DisplayName("체인 앞 필터가 SecurityContextHolder에 넣은 사용자를 고객 앱이 그대로 읽는다")
+    @DisplayName("The application reads the user a filter in front of the chains put into the SecurityContextHolder as it was")
     void theUserAFilterInFrontOfTheChainsPutsStaysTheApplications() throws Exception {
         HttpResponse<String> answer = send("GET", "/holder");
 
@@ -107,7 +108,7 @@ class SandboxIsolationChainTomcatTest {
     }
 
     @Test
-    @DisplayName("고객 앱의 /logout은 Spring 로그아웃이 아니라 고객 앱이 받는다")
+    @DisplayName("The application's own /logout reaches the application, not Spring's logout")
     void theApplicationsOwnLogoutReachesTheApplication() throws Exception {
         HttpResponse<String> answer = send("POST", "/logout");
 
@@ -116,7 +117,7 @@ class SandboxIsolationChainTomcatTest {
     }
 
     @Test
-    @DisplayName("컨테이너가 인증한 사용자는 고객 앱의 getRemoteUser()·getUserPrincipal()에 그대로 보인다")
+    @DisplayName("The user the container signed in stays visible to the application's getRemoteUser() and getUserPrincipal()")
     void theContainersSignInStaysReadable() throws Exception {
         HttpResponse<String> answer = send("GET", "/whoami");
 
@@ -125,7 +126,7 @@ class SandboxIsolationChainTomcatTest {
     }
 
     @Test
-    @DisplayName("쿠키 없는 요청의 세션은 고객 앱의 encodeURL로 주소에 실린다")
+    @DisplayName("The session of a request without cookies is still written into URLs by the application's encodeURL")
     void theSessionIsStillRewrittenIntoUrls() throws Exception {
         HttpResponse<String> answer = send("GET", "/rewrite");
 
@@ -147,8 +148,8 @@ class SandboxIsolationChainTomcatTest {
      * class of Contexa's from the auto-configuration import below.
      */
     @Configuration(proxyBeanMethods = false)
-    @ImportAutoConfiguration({ServletWebServerFactoryAutoConfiguration.class, SecurityAutoConfiguration.class,
-            SecurityFilterAutoConfiguration.class})
+    @ImportAutoConfiguration({TomcatServletWebServerAutoConfiguration.class, SecurityAutoConfiguration.class,
+            ServletWebSecurityAutoConfiguration.class, SecurityFilterAutoConfiguration.class})
     static class Application {
 
         @Bean

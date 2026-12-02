@@ -51,11 +51,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent/bridge-v2-B5-2-B5-3-설계안.md 2, ContexaBridge.signedIn: a user the application names at its sign-in becomes
+ * ContexaBridge.signedIn: a user the application names at its sign-in becomes
  * Contexa's identity of the request as a user it puts in the request attribute does, and the sign-in waits for the copy of
  * the user, which writes the time of the sign-in.
  */
-@DisplayName("bridge v2 로그인 알림: 레거시가 알린 사용자가 요청 신원이 되고 사본 동기화를 로그인으로 기다린다")
+@DisplayName("Sign-in call: the user a legacy application names becomes the identity of the request and its copy is waited for as a sign-in")
 class BridgeResolutionFilterSignedInTest {
 
     private static final Instant LOGIN_AT = Instant.parse("2026-11-26T01:00:00Z");
@@ -70,13 +70,13 @@ class BridgeResolutionFilterSignedInTest {
     }
 
     @Test
-    @DisplayName("SANDBOX: 알린 사용자가 요청 신원·스탬프가 되고, 사본 동기화를 로그인으로 기다리며, 앱 보안 문맥은 비어 있다")
+    @DisplayName("SANDBOX: the named user becomes the identity and stamp of the request, its copy is waited for as a sign-in, and the application's security context stays empty")
     void theNamedUserBecomesTheIdentityAndItsCopyIsWaitedForAsASignIn() {
         when(sync.sync(any(), any(), any(), anyBoolean())).thenReturn(KIM_COPY);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/legacy/login");
 
         ContexaIdentity identity = filter(properties("SANDBOX")).signedIn(request, ContexaSubject.of("kim01",
-                "kim01@seum.example").authentication(ContexaAuthentication.of("PASSWORD").mfa(false)
+                "kim01@corp.example").authentication(ContexaAuthentication.of("PASSWORD").mfa(false)
                 .authenticatedAt(LOGIN_AT)).build());
 
         assertThat(identity.getOutcome()).isEqualTo(ContexaIdentity.Outcome.RESOLVED);
@@ -91,12 +91,12 @@ class BridgeResolutionFilterSignedInTest {
     }
 
     @Test
-    @DisplayName("아이디 규칙을 어긴 사용자는 신원이 되지 않고 사본도 동기화하지 않는다")
+    @DisplayName("A user id that breaks its rules makes no identity and no copy")
     void aUserIdThatBreaksItsRulesMakesNoIdentityAndNoCopy() {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/legacy/login");
 
         ContexaIdentity identity = filter(properties("SANDBOX")).signedIn(request, ContexaSubject.of("kim\u000001",
-                "kim01@seum.example").build());
+                "kim01@corp.example").build());
 
         assertThat(identity.isResolved()).isFalse();
         assertThat(request.getAttribute(BridgeRequestAttributes.IDENTITY)).isNull();

@@ -27,8 +27,8 @@ import java.util.List;
 
 /**
  * A request of the console on the flow of Contexa's administrators ({@code contexa-admin}), signed in with Contexa's own
- * accounts apart from the application's users: in every combination of mode and ownership but FULL with CONTEXA_OWNED
- * (Q-17). The console's administrator and the application's user of the same name are two people, so nothing decided
+ * accounts apart from the application's users: in every combination of mode and ownership but FULL with CONTEXA_OWNED.
+ * The console's administrator and the application's user of the same name are two people, so nothing decided
  * about one may reach the other: a BLOCK of the application's user would lock out the administrator who is to lift it.
  * The console's chain marks its requests here, and they read and write decisions under a key of their own.
  * <p>

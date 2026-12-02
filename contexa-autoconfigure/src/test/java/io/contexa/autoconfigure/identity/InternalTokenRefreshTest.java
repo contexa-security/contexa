@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.AuthenticatedUserGrantAuthenticationToken;
 import io.contexa.contexaidentity.security.token.service.AccountTokenGuard;
@@ -113,7 +113,7 @@ class InternalTokenRefreshTest {
                 clientRegistrationRepository, filterChainProxyProvider, registeredClientRepository, authorizationService);
 
         tokenService = new OAuth2TokenService(manager, clientRegistrationRepository, authorizationService,
-                mock(TokenValidator.class), properties, new ObjectMapper(), null);
+                mock(TokenValidator.class), properties, ContexaJsonMappers.mapper(), null);
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/refresh");
         request.setQueryString("scope=admin&grant_type=password");

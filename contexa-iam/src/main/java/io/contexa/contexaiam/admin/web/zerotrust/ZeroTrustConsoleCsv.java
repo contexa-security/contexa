@@ -15,8 +15,9 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -24,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Console plan 5-2 ⑥: a screen's numbers as a CSV, as the AI monitor exported each of its tabs. Every number of the
+ * A screen's numbers as a CSV, as the AI monitor exported each of its tabs. Every number of the
  * screen is one row: a metric with its definition's parts (numerator, denominator, unit, the reason it has none), a share
  * with its count and ratio, a ranked item with its count and its parts, any other value under its place on the screen.
  */
@@ -61,7 +62,7 @@ final class ZeroTrustConsoleCsv {
             return;
         }
         if (!node.isObject()) {
-            rows.add(new String[] {parent(section), last(section), node.asText(), "", "", "", "", ""});
+            rows.add(new String[] {parent(section), last(section), JsonNodeValues.asText(node), "", "", "", "", ""});
             return;
         }
         if (node.has("label") && node.has("value") && node.has("unit")) {
@@ -90,13 +91,13 @@ final class ZeroTrustConsoleCsv {
             return "";
         }
         List<String> parts = new ArrayList<>();
-        byDetail.properties().forEach(part -> parts.add(part.getKey() + "=" + part.getValue().asText()));
+        byDetail.properties().forEach(part -> parts.add(part.getKey() + "=" + JsonNodeValues.asText(part.getValue())));
         return String.join("; ", parts);
     }
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        return value == null || value.isNull() ? "" : value.asText();
+        return value == null || value.isNull() ? "" : JsonNodeValues.asText(value);
     }
 
     private static String parent(String section) {

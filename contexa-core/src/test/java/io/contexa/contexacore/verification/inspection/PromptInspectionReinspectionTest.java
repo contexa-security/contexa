@@ -1,6 +1,6 @@
 package io.contexa.contexacore.verification.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The operator's re-inspection: one package at once, or a capture period by removing this inspector version's results
- * of it so that the automatic round inspects them again, its progress one count of the period (R1b-6); and the
+ * of it so that the automatic round inspects them again, its progress one count of the period; and the
  * automatic round's schedule and lock.
  */
 class PromptInspectionReinspectionTest {
@@ -29,7 +29,7 @@ class PromptInspectionReinspectionTest {
             .add(InspectionStores.sealed("p3", T0.plusSeconds(30)));
     private final InspectionStores.Results results = new InspectionStores.Results(packages);
     private final PromptInspectionService service = new PromptInspectionService(
-            new PromptInspector(PromptInspector.coreChecks(), new ObjectMapper()), packages, results,
+            new PromptInspector(PromptInspector.coreChecks(), ContexaJsonMappers.mapper()), packages, results,
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final PromptInspectionReinspection reinspection = new PromptInspectionReinspection(service, results, 40);
 

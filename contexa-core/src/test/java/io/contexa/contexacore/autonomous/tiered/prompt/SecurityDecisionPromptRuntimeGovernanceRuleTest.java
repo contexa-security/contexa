@@ -119,8 +119,8 @@ class SecurityDecisionPromptRuntimeGovernanceRuleTest {
     }
 
     /**
-     * W3-14: a render offers its rules to the dictionary slots only, so a rule of a section label that no dictionary
-     * slot holds leaves the prompt as it is. The renderer injects no fault (R4-C9), so the rules meet the prompt as it
+     * A render offers its rules to the dictionary slots only, so a rule of a section label that no dictionary
+     * slot holds leaves the prompt as it is. The renderer injects no fault, so the rules meet the prompt as it
      * was drawn.
      */
     @Test
@@ -208,7 +208,7 @@ class SecurityDecisionPromptRuntimeGovernanceRuleTest {
     }
 
     /**
-     * Plan 2.3 A10: a render moves a rule written for a label of the earlier section prompt to the dictionary slot that
+     * A render moves a rule written for a label of the earlier section prompt to the dictionary slot that
      * label went to, so the rule reaches the line of that fact.
      */
     @Test

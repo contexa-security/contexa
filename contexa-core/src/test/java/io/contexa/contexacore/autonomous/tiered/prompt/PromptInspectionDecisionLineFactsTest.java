@@ -9,6 +9,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -30,6 +31,7 @@ class PromptInspectionDecisionLineFactsTest {
     private static final String RECORDS_HEADER = "=== " + PromptBlock.DECISION_FACTS.v21Title();
 
     @Test
+    @DisplayName("The authorization effect is compared up to the unsealed provenance")
     void theAuthorizationEffectIsComparedUpToTheUnsealedProvenance() {
         assertLine(context -> {
                     CanonicalSecurityContext.Authorization authorization = authorization(context);
@@ -43,10 +45,11 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     /**
-     * R4-T (Q-78 request 4): the former TrustedSignal line is no line of the prompt or its dictionary; v1.0 (D5) draws
+     * The former TrustedSignal line is no line of the prompt or its dictionary; v1.0 draws
      * the server-issued signal as the VerifiedSignal line, compared with the sealed intent.
      */
     @Test
+    @DisplayName("The server issued signal is the verified signal line compared with the sealed intent")
     void theServerIssuedSignalIsTheVerifiedSignalLineComparedWithTheSealedIntent() {
         InspectionGolden.Render base = InspectionGolden.render(text -> text.contains(RECORDS_HEADER));
         InspectionGolden.Render render = InspectionGolden.renderWith(base, context -> {
@@ -71,6 +74,7 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     @Test
+    @DisplayName("The client signals are compared with the sealed intent")
     void theClientSignalsAreComparedWithTheSealedIntent() {
         assertLine(context -> {
                     CanonicalSecurityContext.Intent intent = intent(context);
@@ -83,6 +87,7 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     @Test
+    @DisplayName("The blocked user is compared with the sealed records")
     void theBlockedUserIsComparedWithTheSealedRecords() {
         assertLine(context -> {
                     if (context.getSession() == null) {
@@ -96,6 +101,7 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     @Test
+    @DisplayName("Break glass is compared with the sealed company record")
     void breakGlassIsComparedWithTheSealedCompanyRecord() {
         assertLine(context -> friction(context).setBreakGlass(true),
                 "BreakGlass: break-glass declared (company record)",
@@ -104,6 +110,7 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     @Test
+    @DisplayName("The recent permission changes are compared as the sealed set")
     void theRecentPermissionChangesAreComparedAsTheSealedSet() {
         assertLine(context -> roleScope(context).setRecentPermissionChanges(List.of("granted EXPORT", "revoked ADMIN")),
                 "RecentPermissionChanges: granted EXPORT; revoked ADMIN",
@@ -112,6 +119,7 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     @Test
+    @DisplayName("The temporary elevation is compared with the sealed role scope")
     void theTemporaryElevationIsComparedWithTheSealedRoleScope() {
         assertLine(context -> {
                     CanonicalSecurityContext.RoleScopeProfile roleScope = roleScope(context);
@@ -124,6 +132,7 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     @Test
+    @DisplayName("The method outcome after authorization is compared with the sealed authorization")
     void theMethodOutcomeAfterAuthorizationIsComparedWithTheSealedAuthorization() {
         assertLine(context -> {
                     CanonicalSecurityContext.Authorization authorization = authorization(context);
@@ -137,10 +146,11 @@ class PromptInspectionDecisionLineFactsTest {
     }
 
     /**
-     * R1b-2: the inspector expects what the render draws. The render of a golden case whose sealed context carries every
+     * The inspector expects what the render draws. The render of a golden case whose sealed context carries every
      * part of these lines (the policy, the method failure, padded words) is inspected without a finding on them.
      */
     @Test
+    @DisplayName("The drawn lines are what the inspector expects")
     void theDrawnLinesAreWhatTheInspectorExpects() {
         InspectionGolden.Render base = InspectionGolden.render(text -> text.contains(RECORDS_HEADER));
         InspectionGolden.Render render = InspectionGolden.renderWith(base, context -> {
@@ -199,7 +209,7 @@ class PromptInspectionDecisionLineFactsTest {
         if (existing != null) {
             text = text.replace(existing + "\n", "");
         }
-        // The header names the time zone when a fact of the block is on the event clock (W3-13).
+        // The header names the time zone when a fact of the block is on the event clock.
         String header = Arrays.stream(text.split("\n")).filter(drawn -> drawn.startsWith(RECORDS_HEADER))
                 .findFirst().orElseThrow();
         return text.replace(header + "\n", header + "\n" + line + "\n");

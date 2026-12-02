@@ -34,23 +34,23 @@ import java.util.Map;
 @Accessors(chain = true)
 public class ExecutionContext {
 
-    /** The calling layer's model call limit in milliseconds, which lowers the provider call limit (P3-EXTRA-9). */
+    /** The calling layer's model call limit in milliseconds, which lowers the provider call limit. */
     public static final String CALL_TIMEOUT_MS = "callTimeoutMs";
 
-    /** The JSON schema the provider enforces on the response when its options support structured output (W4-2). */
+    /** The JSON schema the provider enforces on the response when its options support structured output. */
     public static final String OUTPUT_SCHEMA = "outputSchema";
 
-    /** Set when the output schema went out with the provider options (W4-2). */
+    /** Set when the output schema went out with the provider options. */
     public static final String OUTPUT_SCHEMA_APPLIED = "outputSchemaApplied";
-    /** W4-6: the determinism settings the call asked for that the provider's options do not carry. */
+    /** The determinism settings the call asked for that the provider's options do not carry. */
     public static final String DETERMINISM_NOT_APPLIED = "determinismNotApplied";
-    /** W4-6: the reasoning effort the provider options carried on the call. */
+    /** The reasoning effort the provider options carried on the call. */
     public static final String PROVIDER_REASONING_EFFORT = "providerReasoningEffort";
-    /** K13: the context length (Ollama num_ctx) the call asked the model server for. */
+    /** The context length (Ollama num_ctx) the call asked the model server for. */
     public static final String PROVIDER_CONTEXT_LENGTH = "providerContextLength";
-    /** K13: the input tokens the prompt was estimated at before the call. */
+    /** The input tokens the prompt was estimated at before the call. */
     public static final String ESTIMATED_PROMPT_TOKENS = "estimatedPromptTokens";
-    /** K13: set when the model server read fewer input tokens than the call sent (it cut the prompt). */
+    /** Set when the model server read fewer input tokens than the call sent (it cut the prompt). */
     public static final String PROMPT_TRUNCATED_BY_PROVIDER = "promptTruncatedByProvider";
 
     /** The layer's Anthropic thinking setting ({@link AnthropicThinkingMode}), set by the platform and never a request. */
@@ -62,21 +62,21 @@ public class ExecutionContext {
     /** The tokens the output limit adds for thinking without a budget. */
     public static final String ANTHROPIC_THINKING_ALLOWANCE_TOKENS = "anthropicThinkingAllowanceTokens";
 
-    /** Design 4.6: the layer's thinking setting the call ran with. */
+    /** The layer's thinking setting the call ran with. */
     public static final String PROVIDER_THINKING_REQUESTED = "providerThinkingRequested";
-    /** Design 4.6: the layer's effort setting the call ran with. */
+    /** The layer's effort setting the call ran with. */
     public static final String PROVIDER_EFFORT_REQUESTED = "providerEffortRequested";
-    /** Design 4.6: the thinking the request carried: ABSENT, DISABLED or ENABLED. */
+    /** The thinking the request carried: ABSENT, DISABLED or ENABLED. */
     public static final String PROVIDER_THINKING = "providerThinking";
-    /** Design 4.6: the thinking budget the request carried. */
+    /** The thinking budget the request carried. */
     public static final String PROVIDER_THINKING_BUDGET_TOKENS = "providerThinkingBudgetTokens";
-    /** Design 4.6: where the thinking came from: LAYER_SETTING, SPRING_AI_DEFAULT_OPTIONS or MODEL_DEFAULT. */
+    /** Where the thinking came from: LAYER_SETTING, SPRING_AI_DEFAULT_OPTIONS or MODEL_DEFAULT. */
     public static final String PROVIDER_THINKING_SOURCE = "providerThinkingSource";
-    /** Design 4.6: why the request carried other than the setting asked, in the order the reasons applied. */
+    /** Why the request carried other than the setting asked, in the order the reasons applied. */
     public static final String PROVIDER_THINKING_ADJUSTMENT = "providerThinkingAdjustment";
-    /** Design 4.5-C: the fields the provider refused for the model, left out of the request. */
+    /** The fields the provider refused for the model, left out of the request. */
     public static final String PROVIDER_REJECTED_FIELDS = "providerRejectedFields";
-    /** Design 4.6: the output limit (max_tokens) the request carried. */
+    /** The output limit (max_tokens) the request carried. */
     public static final String PROVIDER_MAX_TOKENS_SENT = "providerMaxTokensSent";
 
     private Prompt prompt;
@@ -114,7 +114,13 @@ public class ExecutionContext {
     private Boolean advisorEnabled;
 
     /**
-     * O-1: the timer of the work the call belongs to (a layer's analysis); the wait at the model server's gate is left
+     * The model's tool calls go back to the caller instead of being run: the chat client's tool calling advisor is not
+     * registered for the call. Spring AI 1 left that to an option on the prompt, which Spring AI 2 no longer has.
+     */
+    private Boolean toolCallsLeftToCaller;
+
+    /**
+     * The timer of the work the call belongs to (a layer's analysis); the wait at the model server's gate is left
      * out of its limits and bounded by its deadline. Taken from the calling thread when not set.
      */
     private transient ModelCallTimer modelCallTimer;

@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.rag.service;
 import io.contexa.contexacore.autonomous.service.UserStatePurgeContributor;
 
 /**
- * Drops the documents of a deleted account that still wait for a vector store retry (BR-C4, QF-8): the purge of the
+ * Drops the documents of a deleted account that still wait for a vector store retry: the purge of the
  * account removes the documents that are stored, and a document that is stored later by a retry would bring the
  * account's record back.
  */

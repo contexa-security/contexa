@@ -47,7 +47,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.when;
 
 /**
- * D-1 (PR-84): a decision that cannot be read is no decision to pass on. What this server read last stays in force while
+ * A decision that cannot be read is no decision to pass on. What this server read last stays in force while
  * Redis does not answer: a restriction is never lowered by an outage, while a user without one goes on.
  */
 class ZeroTrustActionRedisRepositoryOutageTest {
@@ -93,7 +93,7 @@ class ZeroTrustActionRedisRepositoryOutageTest {
         when(holds.multiGet(anyString(), anyCollection())).thenThrow(new QueryTimeoutException("Redis command timed out"));
     }
 
-    /** Q-12: the CHALLENGE is answered by one session and held for the others. */
+    /** The CHALLENGE is answered by one session and held for the others. */
     private void heldForTheOtherSessions(String answeredContext) {
         stored(ZeroTrustAction.ALLOW, answeredContext);
         when(holds.multiGet(eq(ZeroTrustRedisKeys.autonomousChallengeHold(USER)), anyCollection())).thenAnswer(call -> {
@@ -181,7 +181,7 @@ class ZeroTrustActionRedisRepositoryOutageTest {
     }
 
     @Test
-    @DisplayName("Q-18: every spelling of a name meets what was read under another")
+    @DisplayName("Every spelling of a name meets what was read under another")
     void everySpellingMeetsTheRestriction() {
         when(values.get(ZeroTrustRedisKeys.userBlocked(USER))).thenReturn("true");
         assertThat(repository.getCurrentAction(USER, CONTEXT)).isEqualTo(ZeroTrustAction.BLOCK);
@@ -192,7 +192,7 @@ class ZeroTrustActionRedisRepositoryOutageTest {
     }
 
     @Test
-    @DisplayName("Q-12: a CHALLENGE held for other sessions stays held when the one that answered read last")
+    @DisplayName("A CHALLENGE held for other sessions stays held when the one that answered read last")
     void aHoldStaysForTheOtherSessions() {
         heldForTheOtherSessions(CONTEXT);
         assertThat(repository.getCurrentAction(USER, CONTEXT)).isEqualTo(ZeroTrustAction.ALLOW);
@@ -205,7 +205,7 @@ class ZeroTrustActionRedisRepositoryOutageTest {
     }
 
     @Test
-    @DisplayName("Q-12: a session that did not answer stays stopped when it read last")
+    @DisplayName("A session that did not answer stays stopped when it read last")
     void aSessionThatDidNotAnswerStaysStopped() {
         heldForTheOtherSessions(CONTEXT);
         assertThat(repository.getCurrentAction(USER, "attackers-session")).isEqualTo(ZeroTrustAction.CHALLENGE);

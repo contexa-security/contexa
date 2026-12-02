@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.metrics.AuthorizationMetrics;
@@ -37,6 +36,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -82,14 +82,14 @@ class CustomDynamicAuthorizationManagerCombiningTest {
         return policy;
     }
 
-    // ── 1. 알고리즘별 초기화 검증 ───────────────────────────────
+    // ── 1. Initialization per algorithm ─────────────────────────
 
     @Nested
-    @DisplayName("결합 알고리즘별 정책 로딩")
+    @DisplayName("Policy loading per combining algorithm")
     class AlgorithmInitialization {
 
         @Test
-        @DisplayName("DENY_OVERRIDES로 초기화 시 모든 정책이 로딩됨")
+        @DisplayName("Initializing with DENY_OVERRIDES loads every policy")
         @SuppressWarnings("unchecked")
         void denyOverridesLoadsAll() {
             Policy p1 = buildPolicy(1L, "allow", Policy.Effect.ALLOW, 100, "/api/test", "permitAll");
@@ -110,7 +110,7 @@ class CustomDynamicAuthorizationManagerCombiningTest {
         }
 
         @Test
-        @DisplayName("FIRST_APPLICABLE로 초기화 시 priority 정렬 적용됨")
+        @DisplayName("Initializing with FIRST_APPLICABLE sorts by priority")
         @SuppressWarnings("unchecked")
         void firstApplicableSortsByPriority() {
             Policy low = buildPolicy(1L, "low", Policy.Effect.ALLOW, 500, "/api/low", "permitAll");
@@ -133,14 +133,14 @@ class CustomDynamicAuthorizationManagerCombiningTest {
         }
     }
 
-    // ── 2. Expression 변환은 알고리즘과 무관하게 동일 ────────────
+    // ── 2. Expression conversion is the same whatever the algorithm ───
 
     @Nested
-    @DisplayName("알고리즘 무관 Expression 변환")
+    @DisplayName("Expression conversion independent of the algorithm")
     class ExpressionConversion {
 
         @Test
-        @DisplayName("DENY 정책의 expression은 부정 없이 적용 조건 그대로 유지됨")
+        @DisplayName("A DENY policy's expression is kept as its applicability condition, without negation")
         void denyExpressionIsApplicabilityCondition() {
             CustomDynamicAuthorizationManager manager = createManager(CombiningAlgorithm.DENY_OVERRIDES);
             Policy denyPolicy = buildPolicy(1L, "deny", Policy.Effect.DENY, 100, "/api/test", "hasAuthority('ROLE_ADMIN')");
@@ -151,7 +151,7 @@ class CustomDynamicAuthorizationManagerCombiningTest {
         }
 
         @Test
-        @DisplayName("PERMIT_OVERRIDES에서도 ALLOW 정책의 expression은 그대로")
+        @DisplayName("An ALLOW policy's expression stays as it is under PERMIT_OVERRIDES too")
         void allowExpressionUnchanged() {
             CustomDynamicAuthorizationManager manager = createManager(CombiningAlgorithm.PERMIT_OVERRIDES);
             Policy allowPolicy = buildPolicy(1L, "allow", Policy.Effect.ALLOW, 100, "/api/test", "hasAuthority('ROLE_USER')");
@@ -162,14 +162,14 @@ class CustomDynamicAuthorizationManagerCombiningTest {
         }
     }
 
-    // ── 3. AI 정책 필터링은 알고리즘과 무관 ─────────────────────
+    // ── 3. AI policy filtering does not depend on the algorithm ───
 
     @Nested
-    @DisplayName("AI 정책 필터링은 알고리즘과 무관")
+    @DisplayName("AI policy filtering does not depend on the algorithm")
     class AiPolicyFiltering {
 
         @Test
-        @DisplayName("미승인 AI 정책은 어떤 알고리즘에서도 제외됨")
+        @DisplayName("Unapproved AI policies are left out under every algorithm")
         @SuppressWarnings("unchecked")
         void unapprovedAiSkippedInAllAlgorithms() {
             Policy aiPending = buildPolicy(1L, "ai", Policy.Effect.ALLOW, 100, "/api/ai", "permitAll");

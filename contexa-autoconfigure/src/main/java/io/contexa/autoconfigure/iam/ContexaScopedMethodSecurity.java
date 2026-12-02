@@ -116,7 +116,8 @@ final class ContexaScopedMethodSecurity {
         }
 
         @Override
-        public EvaluationContext createEvaluationContext(Supplier<Authentication> authentication, MethodInvocation invocation) {
+        public EvaluationContext createEvaluationContext(Supplier<? extends Authentication> authentication,
+                                                         MethodInvocation invocation) {
             return delegate.get().createEvaluationContext(authentication, invocation);
         }
 

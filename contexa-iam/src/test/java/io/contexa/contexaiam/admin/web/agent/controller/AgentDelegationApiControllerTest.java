@@ -28,6 +28,7 @@ import io.contexa.contexaiam.admin.web.agent.controller.AgentDelegationViews.Del
 import io.contexa.contexaiam.admin.web.agent.controller.AgentDelegationViews.DelegationView;
 import io.contexa.contexaiam.admin.web.agent.controller.AgentDelegationViews.RevokeBody;
 import io.contexa.contexaiam.admin.web.agent.service.AgentDelegationService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -56,7 +57,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * docs/agent OC-1: a person records, lists and revokes their own delegations; an administrator or an integration
+ * A person records, lists and revokes their own delegations; an administrator or an integration
  * records them for people as their records state them; an agent never records one; every change is audited.
  */
 class AgentDelegationApiControllerTest {
@@ -74,6 +75,7 @@ class AgentDelegationApiControllerTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
+    @DisplayName("A person records, lists and revokes their own delegation")
     void aPersonRecordsListsAndRevokesTheirOwnDelegation() {
         Authentication alice = person("alice");
 
@@ -103,6 +105,7 @@ class AgentDelegationApiControllerTest {
     }
 
     @Test
+    @DisplayName("An agent cannot record or revoke a delegation")
     void anAgentCannotRecordOrRevokeADelegation() {
         Authentication actingForAPerson = jwt("alice", Map.of("act", Map.of("sub", "agent-client"),
                 "client_id", "agent-client"));
@@ -126,6 +129,7 @@ class AgentDelegationApiControllerTest {
      * The agent writes, reads and revokes nothing in the person's name, as the confirmation pages refuse it.
      */
     @Test
+    @DisplayName("An agent holding a token in the person's name touches no delegation of the person")
     void anAgentHoldingATokenInThePersonsNameTouchesNoDelegationOfThePerson() {
         AgentDelegation alices = registry.record(new AgentDelegationRequest(null, "alice", "agent-7", null, "REPORTING",
                 "Weekly HX-310 report", List.of("READ"), List.of("HX-310"), false, null, null, NOW.minusSeconds(60),
@@ -159,6 +163,7 @@ class AgentDelegationApiControllerTest {
     }
 
     @Test
+    @DisplayName("An incomplete delegation is refused")
     void anIncompleteDelegationIsRefused() {
         DelegationBody noEnd = new DelegationBody(null, null, "agent-7", null, null, null, null, null, null, null,
                 null, null, null, null, null);
@@ -170,6 +175,7 @@ class AgentDelegationApiControllerTest {
     }
 
     @Test
+    @DisplayName("An administrator records for a person as the records state it and revokes with a reason")
     @SuppressWarnings("unchecked")
     void anAdministratorRecordsForAPersonAsTheRecordsStateItAndRevokesWithAReason() {
         DelegationBody imported = new DelegationBody("t-1", "alice", "agent-7", "OBJ-1", "REPORTING",
@@ -190,8 +196,9 @@ class AgentDelegationApiControllerTest {
                 person("admin-1"), new MockHttpServletRequest()).getBody()).revokedBy()).isEqualTo("admin-1");
     }
 
-    /** RL-6: a delegation states its quantity limits in the body, and the view returns them. */
+    /** A delegation states its quantity limits in the body, and the view returns them. */
     @Test
+    @DisplayName("A delegation body may state quantity limits and the view returns them")
     void aDelegationBodyMayStateQuantityLimitsAndTheViewReturnsThem() {
         DelegationBody limited = new DelegationBody("t-1", "alice", "agent-7", "OBJ-1", "REPORTING", "Weekly report",
                 List.of("READ", "EXPORT"), List.of("HX-310"), false, null, null, NOW.minusSeconds(3600),
@@ -213,6 +220,7 @@ class AgentDelegationApiControllerTest {
      * is a person's word, so the admin API writes and takes back none for it, as the person's API refuses it.
      */
     @Test
+    @DisplayName("An agent holding an administrator's token records and revokes no delegation")
     void anAgentHoldingAnAdministratorsTokenRecordsAndRevokesNoDelegation() {
         AgentDelegation alices = alicesDelegation();
 
@@ -241,6 +249,7 @@ class AgentDelegationApiControllerTest {
 
     /** What the person's API keeps from an agent, one person's delegations, the admin API keeps too, everyone's. */
     @Test
+    @DisplayName("An agent holding an administrator's token reads no delegation")
     void anAgentHoldingAnAdministratorsTokenReadsNoDelegation() {
         alicesDelegation();
 
@@ -254,6 +263,7 @@ class AgentDelegationApiControllerTest {
     }
 
     @Test
+    @DisplayName("The person's API needs a sign-in and the admin API an administrator")
     void thePersonsApiNeedsASignInAndTheAdminApiAnAdministrator() {
         assertThat(AgentDelegationApiController.class.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("isAuthenticated()");

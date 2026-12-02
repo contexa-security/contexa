@@ -21,6 +21,7 @@ import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySuppor
 import io.contexa.contexacore.std.components.prompt.quality.QualityClosingRules;
 import io.contexa.contexacore.std.pipeline.processor.SecurityDecisionV1OutputInspector;
 import io.contexa.contexacore.verification.replay.SealedDecisionReplayService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -29,7 +30,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-5: a format error of a trial is a first answer that broke the output contract, or no usable answer; a retry
+ * A format error of a trial is a first answer that broke the output contract, or no usable answer; a retry
  * for a rule of the decision is no format error.
  */
 class PromptVersionTrialsFormatErrorTest {
@@ -39,6 +40,7 @@ class PromptVersionTrialsFormatErrorTest {
     }
 
     @Test
+    @DisplayName("A retry for the contract or no usable answer is a format error")
     void aRetryForTheContractOrNoUsableAnswerIsAFormatError() {
         assertThat(PromptVersionTrials.formatError("ALLOW", null, Map.of())).isFalse();
         assertThat(PromptVersionTrials.formatError(null, null, Map.of())).isTrue();
@@ -51,6 +53,7 @@ class PromptVersionTrialsFormatErrorTest {
     }
 
     @Test
+    @DisplayName("A retry for a rule of the decision is no format error")
     void aRetryForARuleOfTheDecisionIsNoFormatError() {
         for (String rule : List.of(SecurityDecisionFactChecks.BLOCK_WITHOUT_EVIDENCE, SecurityDecisionFactChecks.REQUIRED_BLOCK,
                 SecurityDecisionFactChecks.REQUIRED_LOW_RISK, SecurityDecisionFactChecks.REQUIRED_COVERED_WORK,
@@ -61,6 +64,7 @@ class PromptVersionTrialsFormatErrorTest {
     }
 
     @Test
+    @DisplayName("A replay is kept with its action, reason, time and answer tokens")
     void aReplayIsKeptWithItsActionReasonTimeAndAnswerTokens() {
         SealedDecisionReplayService.Result result = new SealedDecisionReplayService.Result("req-1", "replay-1", "p1",
                 "v2.0", "CHALLENGE", "new device", List.of(), null, null,
@@ -93,11 +97,12 @@ class PromptVersionTrialsFormatErrorTest {
     }
 
     /**
-     * Quality plan 3.10 (supplement P-9): a replay of a trial keeps the action it ends in under the closing rules: the
+     * A replay of a trial keeps the action it ends in under the closing rules: the
      * first answer's, or after an ESCALATE the second pass asked with the server's second-layer model, the first
      * action kept as it was answered.
      */
     @Test
+    @DisplayName("A replay keeps its final action under the closing rules")
     void aReplayKeepsItsFinalActionUnderTheClosingRules() {
         SealedDecisionReplayService.Outcome answered = SealedDecisionReplayService.Outcome.ANSWERED;
         SealedDecisionReplayService.Result settled = firstAnswer("ESCALATE", answered,

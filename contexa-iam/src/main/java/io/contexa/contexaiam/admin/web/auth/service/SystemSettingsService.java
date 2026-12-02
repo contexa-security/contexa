@@ -64,11 +64,11 @@ public class SystemSettingsService {
 
     private PolicyCombiningProperties policyCombiningProperties;
 
-    /** K75: a change of the settings other than the Zero Trust mode is audited; without the facade nothing is. */
+    /** A change of the settings other than the Zero Trust mode is audited; without the facade nothing is. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
     /**
-     * K75: the settings a change is recorded by, other than the Zero Trust mode (its change has a record of its own,
+     * The settings a change is recorded by, other than the Zero Trust mode (its change has a record of its own,
      * ZERO_TRUST_MODE_CHANGED), by their form field, with the label each is shown under.
      */
     public static final Map<String, String> FIELD_LABELS = fieldLabels();
@@ -99,7 +99,7 @@ public class SystemSettingsService {
         return Collections.unmodifiableMap(values);
     }
 
-    /** K75: records the changes of the settings. */
+    /** Records the changes of the settings. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }
@@ -110,7 +110,7 @@ public class SystemSettingsService {
         return values;
     }
 
-    /** K75: the settings the save changed, before and after; a save that changed none of them records nothing. */
+    /** The settings the save changed, before and after; a save that changed none of them records nothing. */
     private void auditChange(Map<String, Object> before, Map<String, Object> after) {
         Map<String, Object> was = new LinkedHashMap<>();
         Map<String, Object> now = new LinkedHashMap<>();
@@ -153,7 +153,7 @@ public class SystemSettingsService {
                 .filter(Role::isEnabled)
                 .sorted(Comparator.comparing(Role::getRoleName, String.CASE_INSENSITIVE_ORDER))
                 .forEach(role -> roles.put(role.getRoleName(), role.getRoleDesc()));
-        // K28: the operator reads the roles by their descriptions; a role's name shows only beside a shared one.
+        // The operator reads the roles by their descriptions; a role's name shows only beside a shared one.
         return RoleOption.of(roles);
     }
 

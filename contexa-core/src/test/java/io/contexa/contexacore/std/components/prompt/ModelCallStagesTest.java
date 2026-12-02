@@ -24,7 +24,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W6-6 (P6-CHANGE-4): every layer that called the model leaves one stage in the event: the prompt hashes it sent and
+ * Every layer that called the model leaves one stage in the event: the prompt hashes it sent and
  * the answers it got (the first answer, the corrective retry and its reason, the answer it kept). The next layer
  * clears its own telemetry but not the stages before it.
  */

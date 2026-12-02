@@ -44,10 +44,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * PR-200: the records a silent database does not take are counted and told once, not one error with its stack for each,
+ * The records a silent database does not take are counted and told once, not one error with its stack for each,
  * and how many there were is on the audit log once the database answers again.
  *
- * <p>PR-188: the record is written by the listener's own threads, and one the line has no place for is counted with the
+ * <p>The record is written by the listener's own threads, and one the line has no place for is counted with the
  * others, not written by the thread that made it.
  */
 @ExtendWith(OutputCaptureExtension.class)

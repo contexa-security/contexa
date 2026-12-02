@@ -38,7 +38,7 @@ import java.util.Map;
  * <p>
  * Zero Trust keys its decisions by {@link Authentication#getName()} (the JWT principal claim, {@code sub} by
  * default, or the OAuth2 user name attribute); the bridge names every authentication's subject by the same rule
- * ({@link ContexaIdentity#subjectId}, R-10), so {@link #principalName} is that name for these authentications.
+ * ({@link ContexaIdentity#subjectId}), so {@link #principalName} is that name for these authentications.
  * An authentication counts as OAuth2 when it is an {@code AbstractOAuth2TokenAuthenticationToken} or an
  * {@code OAuth2AuthenticationToken}, or when a re-wrapped token (for example the Zero Trust token) still carries
  * an {@code OAuth2AuthenticatedPrincipal}; {@link UserDetails} principals and {@link BridgeAuthenticationToken} do not
@@ -96,7 +96,7 @@ public final class OAuth2AuthenticationSupport {
     }
 
     /**
-     * bridge v2: the claims of the user an authentication names: the token's claims for an OAuth2 resource server
+     * The claims of the user an authentication names: the token's claims for an OAuth2 resource server
      * authentication, else the attributes of an OAuth2 principal (the user of an OAuth2 or OpenID Connect login, the
      * principal of an introspected token); empty for any other authentication.
      */

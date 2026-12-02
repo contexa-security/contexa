@@ -15,7 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.verification.inspection.RendererInspectionChecks;
@@ -23,7 +22,9 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Arrays;
 import java.util.List;
@@ -31,7 +32,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Bundle v21.13 (docs/agent B3-3): the validated case memory's lines that hold stored free text (an earlier analysis'
+ * Bundle v21.13: the validated case memory's lines that hold stored free text (an earlier analysis'
  * summary, a threat signal's summary, matched threat knowledge) leave the ValidatedCases line, and the UNTRUSTED TEXT
  * block quotes each of their texts once; the counts and states stay. The inspector compares the quoted texts with the
  * sealed reasoning memory.
@@ -48,6 +49,7 @@ class V21ValidatedCaseMemoryTest {
     private static final String CROSS_TENANT_FACT = "Signal sig-7 spans 3 tenants for objective families REPORTING.";
 
     @Test
+    @DisplayName("A v21 render quotes the stored memory texts and keeps the counts on the validated cases line")
     void aV21RenderQuotesTheStoredMemoryTextsAndKeepsTheCountsOnTheValidatedCasesLine() {
         InspectionGolden.Render v21 = render(SecurityDecisionPromptBundles.V1);
 
@@ -66,6 +68,7 @@ class V21ValidatedCaseMemoryTest {
     }
 
     @Test
+    @DisplayName("The inspector points at a quoted memory text the sealed memory does not hold")
     void theInspectorPointsAtAQuotedMemoryTextTheSealedMemoryDoesNotHold() {
         InspectionGolden.Render v21 = render(SecurityDecisionPromptBundles.V1);
         String line = Arrays.stream(v21.userPrompt().split("\n"))
@@ -82,7 +85,7 @@ class V21ValidatedCaseMemoryTest {
 
     /** The first golden case with a reasoning memory whose free text lines hold the texts above. */
     private static InspectionGolden.Render render(SecurityDecisionPromptBundles.Bundle bundle) {
-        ObjectNode goldenCase = GOLDEN.cases().get(0).deepCopy();
+        ObjectNode goldenCase = (ObjectNode) GOLDEN.cases().get(0).deepCopy();
         ObjectNode canonical = (ObjectNode) goldenCase.path("canonicalContext");
         ObjectNode memory = canonical.putObject("reasoningMemoryProfile");
         memory.put("reinforcedCaseCount", 3);

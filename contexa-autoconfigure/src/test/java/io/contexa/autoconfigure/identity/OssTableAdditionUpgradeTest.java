@@ -27,7 +27,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A1-6: an enterprise-managed database installed before an OSS table existed gains that table before the OSS
+ * An enterprise-managed database installed before an OSS table existed gains that table before the OSS
  * completeness check, and nothing else changes. It runs on the server of {@code CONTEXA_TEST_UPGRADE_DB_URL} (PostgreSQL
  * with pgvector), in an empty database of its own: the other upgrade tests leave their tables in the one that names.
  */

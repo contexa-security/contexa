@@ -32,9 +32,9 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
- * The review queue's daily sample (console design 11.3, quality plan 3.6): the decisions of a day an administrator is
+ * The review queue's daily sample: the decisions of a day an administrator is
  * asked to judge in the decision detail. Without a ground truth in operation it is the one direct measure of whether
- * the decisions are right. Test runs are not drawn (G28), and a decision waits in the queue once.
+ * the decisions are right. Test runs are not drawn, and a decision waits in the queue once.
  *
  * <ol>
  * <li>The stopped decisions (a challenge, an escalation or a block), drawn at random, up to the daily number; a day
@@ -54,7 +54,7 @@ import java.util.function.Supplier;
 @Slf4j
 public class ZeroTrustReviewSampler {
 
-    /** Why a decision of the daily sample waits in the review queue (K17 adds the rule an answer broke). */
+    /** Why a decision of the daily sample waits in the review queue; a rule an answer broke queues it with another reason. */
     public static final String SAMPLE = "SAMPLE";
 
     /** The days looked back from a block for the allowed decisions of its user, by default. */
@@ -167,7 +167,7 @@ public class ZeroTrustReviewSampler {
         return drawn == null ? 0 : drawn;
     }
 
-    /** The stopped decisions of the day at random, up to the daily number; K17: a broken rule's entry is no part. */
+    /** The stopped decisions of the day at random, up to the daily number; entries queued for a broken rule do not count. */
     private int stopped(JdbcOperations jdbc, SecurityZeroTrustProperties.Console console, LocalDate day,
                         Timestamp from, Timestamp to, boolean sealed) {
         int missing = console.getReviewDailySample() - drawn(jdbc, day, "o.final_action IN " + STOPPED_ACTIONS);

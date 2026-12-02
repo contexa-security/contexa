@@ -21,7 +21,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -377,7 +377,7 @@ class ContexaPoolAndThreadNamesIntegrationTest {
     static class HostApplication extends HostBeans {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll()).build();
         }
     }

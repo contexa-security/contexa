@@ -14,7 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
+import org.springframework.security.authentication.ott.OneTimeTokenAuthentication;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The identity module records the facts of each completed login on the authentication, and the bridge reads them as
- * the stamp's standard fields (W1-4).
+ * the stamp's standard fields.
  */
 class LoginFactsRecorderTest {
 
@@ -67,7 +67,7 @@ class LoginFactsRecorderTest {
 
     @Test
     void eachLoginFlowNamesItsOwnMethod() {
-        OneTimeTokenAuthenticationToken ott = OneTimeTokenAuthenticationToken.authenticated(user("bob"), ROLES);
+        OneTimeTokenAuthentication ott = new OneTimeTokenAuthentication(user("bob"), ROLES);
         LoginFactsRecorder.recordSingleFactor(ott, null);
         assertThat(((LoginFactsDetails) ott.getDetails()).getAuthenticationType()).isEqualTo("ONE_TIME_CODE");
 
@@ -83,7 +83,7 @@ class LoginFactsRecorderTest {
                 user("dave"), null, ROLES);
         FactorContext factorContext = new FactorContext("mfa-1", primary, MfaState.NONE, "mfa");
         factorContext.addCompletedFactor(new AuthenticationStepConfig("mfa", "MFA_OTT", 1, false));
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("dave"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("dave"), ROLES);
 
         LoginFactsRecorder.recordFinal(last, new MockHttpServletRequest(), factorContext);
 
@@ -101,7 +101,7 @@ class LoginFactsRecorderTest {
                 user("dave"), null, ROLES);
         FactorContext factorContext = new FactorContext("mfa-9", primary, MfaState.NONE, "mfa_admin");
         factorContext.addCompletedFactor(new AuthenticationStepConfig("mfa_admin", "MFA_OTT", 1, false));
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("dave"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("dave"), ROLES);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("10.0.0.9");
 
@@ -141,14 +141,14 @@ class LoginFactsRecorderTest {
                 user("frank"), null, ROLES);
         FactorContext factorContext = new FactorContext("mfa-3", primary, MfaState.NONE, "mfa");
         factorContext.addCompletedFactor(new AuthenticationStepConfig("mfa", "MFA_OTT", 1, false));
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("frank"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("frank"), ROLES);
         LoginFactsRecorder.recordFinal(last, null, factorContext);
         SecurityContextHolder.getContext().setAuthentication(last);
 
         AuthenticationStamp stamp = new SecurityContextAuthenticationStampResolver()
                 .resolve(null, snapshot(), new BridgeProperties()).orElseThrow();
 
-        // The principal is the account, not the per-login identifier the facts carry (P2 correction 7).
+        // The principal is the account, not the per-login identifier the facts carry.
         assertThat(stamp.principalId()).isEqualTo("frank");
         assertThat(stamp.authenticationType()).isEqualTo("PASSWORD+ONE_TIME_CODE");
         assertThat(stamp.mfaCompleted()).isTrue();
@@ -169,7 +169,7 @@ class LoginFactsRecorderTest {
         FactorContext challenge = new FactorContext("mfa-4", session, MfaState.NONE, "mfa");
         challenge.setAttribute("challengeInitiated", true);
         challenge.addCompletedFactor(new AuthenticationStepConfig("mfa", "MFA_OTT", 1, false));
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("ivan"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("ivan"), ROLES);
 
         LoginFactsRecorder.recordFinal(last, null, challenge);
 
@@ -187,7 +187,7 @@ class LoginFactsRecorderTest {
                 user("judy"), null, ROLES);
         FactorContext challenge = new FactorContext("mfa-5", session, MfaState.NONE, "mfa");
         challenge.setAttribute("challengeInitiated", true);
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("judy"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("judy"), ROLES);
 
         LoginFactsRecorder.recordFinal(last, null, challenge);
 
@@ -283,7 +283,7 @@ class LoginFactsRecorderTest {
         for (Authentication challenged : challengedRequests) {
             FactorContext challenge = new FactorContext("mfa-6", challenged, MfaState.NONE, "mfa");
             challenge.setAttribute("challengeInitiated", true);
-            OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("kate"), ROLES);
+            OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("kate"), ROLES);
 
             LoginFactsRecorder.recordFinal(last, null, challenge);
 
@@ -304,7 +304,7 @@ class LoginFactsRecorderTest {
         FactorContext challenge = new FactorContext("mfa-7", new JwtAuthenticationToken(loginToken("liam", "login-8"),
                 ROLES), MfaState.NONE, "mfa");
         challenge.setAttribute("challengeInitiated", true);
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("liam"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("liam"), ROLES);
         LoginFactsRecorder.recordFinal(last, null, challenge);
         Instant verifiedAt = ((LoginFactsDetails) last.getDetails()).getChallengeVerifiedAt();
 
@@ -332,7 +332,7 @@ class LoginFactsRecorderTest {
                 user("mona"), null, ROLES);
         FactorContext challenge = new FactorContext("mfa-8", session, MfaState.NONE, "mfa");
         challenge.setAttribute("challengeInitiated", true);
-        OneTimeTokenAuthenticationToken last = OneTimeTokenAuthenticationToken.authenticated(user("mona"), ROLES);
+        OneTimeTokenAuthentication last = new OneTimeTokenAuthentication(user("mona"), ROLES);
         LoginFactsRecorder.recordFinal(last, null, challenge);
 
         Map<String, String> facts = LoginFactClaims.of(last);

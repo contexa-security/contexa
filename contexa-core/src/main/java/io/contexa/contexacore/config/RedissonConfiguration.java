@@ -25,8 +25,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Fallback;
@@ -51,7 +51,7 @@ import java.time.Duration;
 @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "distributed")
 public class RedissonConfiguration {
 
-    private final RedisProperties redisProperties;
+    private final DataRedisProperties redisProperties;
 
     /**
      * Contexa's own client, whether or not the application has one: Contexa's locks and signals, and the clean-up of its MFA
@@ -62,33 +62,34 @@ public class RedissonConfiguration {
     @Bean(name = "contexaRedissonClient")
     @Fallback
     @ConditionalOnMissingBean(name = "contexaRedissonClient")
-    public RedissonClient redissonClient(ObjectProvider<RedisConnectionDetails> connectionDetails) {
+    public RedissonClient redissonClient(ObjectProvider<DataRedisConnectionDetails> connectionDetails) {
         return Redisson.create(configFor(connectionDetails.getIfAvailable(), redisProperties));
     }
 
-    /** The Redisson configuration for the connection the application describes; {@code details} may be absent, then the properties are used. */
-    static Config configFor(RedisConnectionDetails details, RedisProperties properties) {
+    /**
+     * The Redisson configuration for the connection the application describes; {@code details} may be absent, then the properties are used.
+     * Spring Boot names the TLS bundle once for the connection, whichever its topology.
+     */
+    static Config configFor(DataRedisConnectionDetails details, DataRedisProperties properties) {
         Duration timeout = properties.getTimeout() != null && properties.getTimeout().compareTo(ContexaRedisRequestPath.REQUEST_WAIT) < 0
                 ? properties.getTimeout() : ContexaRedisRequestPath.REQUEST_WAIT;
         Config config = new Config();
         config.setLazyInitialization(true);
         if (details != null && details.getCluster() != null) {
-            RedisConnectionDetails.Cluster cluster = details.getCluster();
-            String scheme = cluster.getSslBundle() != null ? "rediss" : "redis";
-            var servers = config.useClusterServers().setConnectTimeout((int) timeout.toMillis()).setTimeout((int) timeout.toMillis()).setRetryAttempts(0)
-                    .setUsername(StringUtils.hasText(details.getUsername()) ? details.getUsername() : null)
-                    .setPassword(StringUtils.hasText(details.getPassword()) ? details.getPassword() : null);
-            for (RedisConnectionDetails.Node node : cluster.getNodes()) {
+            DataRedisConnectionDetails.Cluster cluster = details.getCluster();
+            String scheme = details.getSslBundle() != null ? "rediss" : "redis";
+            credentials(config, details.getUsername(), details.getPassword());
+            var servers = config.useClusterServers().setConnectTimeout((int) timeout.toMillis()).setTimeout((int) timeout.toMillis()).setRetryAttempts(0);
+            for (DataRedisConnectionDetails.Node node : cluster.getNodes()) {
                 servers.addNodeAddress(address(scheme, node.host(), node.port()));
             }
         } else if (details != null && details.getSentinel() != null) {
-            RedisConnectionDetails.Sentinel sentinel = details.getSentinel();
-            String scheme = sentinel.getSslBundle() != null ? "rediss" : "redis";
+            DataRedisConnectionDetails.Sentinel sentinel = details.getSentinel();
+            String scheme = details.getSslBundle() != null ? "rediss" : "redis";
             var servers = config.useSentinelServers().setMasterName(sentinel.getMaster()).setDatabase(sentinel.getDatabase())
-                    .setConnectTimeout((int) timeout.toMillis()).setTimeout((int) timeout.toMillis()).setRetryAttempts(0)
-                    .setUsername(StringUtils.hasText(sentinel.getUsername()) ? sentinel.getUsername() : null)
-                    .setPassword(StringUtils.hasText(sentinel.getPassword()) ? sentinel.getPassword() : null);
-            for (RedisConnectionDetails.Node node : sentinel.getNodes()) {
+                    .setConnectTimeout((int) timeout.toMillis()).setTimeout((int) timeout.toMillis()).setRetryAttempts(0);
+            credentials(config, sentinel.getUsername(), sentinel.getPassword());
+            for (DataRedisConnectionDetails.Node node : sentinel.getNodes()) {
                 servers.addSentinelAddress(address(scheme, node.host(), node.port()));
             }
         } else {
@@ -102,7 +103,7 @@ public class RedissonConfiguration {
                 host = details.getStandalone().getHost();
                 port = details.getStandalone().getPort();
                 database = details.getStandalone().getDatabase();
-                tls = details.getStandalone().getSslBundle() != null;
+                tls = details.getSslBundle() != null;
                 username = details.getUsername();
                 password = details.getPassword();
             } else {
@@ -113,10 +114,9 @@ public class RedissonConfiguration {
                 username = properties.getUsername();
                 password = properties.getPassword();
             }
+            credentials(config, username, password);
             config.useSingleServer()
                     .setAddress(address(tls ? "rediss" : "redis", host, port))
-                    .setUsername(StringUtils.hasText(username) ? username : null)
-                    .setPassword(StringUtils.hasText(password) ? password : null)
                     .setDatabase(database)
                     .setConnectionMinimumIdleSize(2)
                     .setConnectionPoolSize(10)
@@ -127,6 +127,15 @@ public class RedissonConfiguration {
                     .setPingConnectionInterval(0);
         }
         return config;
+    }
+
+    /**
+     * The credentials of the connection, set on the configuration itself: Redisson 4 reads them there first for every
+     * topology (a server configuration's own setters are deprecated and log a warning at each call, null included).
+     */
+    private static void credentials(Config config, String username, String password) {
+        config.setUsername(StringUtils.hasText(username) ? username : null);
+        config.setPassword(StringUtils.hasText(password) ? password : null);
     }
 
     /** The port is written as text, never formatted: a default locale with other digits must not change an address. */

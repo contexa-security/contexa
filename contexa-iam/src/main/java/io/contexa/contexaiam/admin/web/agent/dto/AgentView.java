@@ -22,7 +22,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 /**
- * An agent as the console shows it (A1-6, AM-1 and AM-2): the registry's values unchanged, with times in the
+ * An agent as the console shows it: the registry's values unchanged, with times in the
  * server's zone as the other console screens show them.
  */
 public record AgentView(

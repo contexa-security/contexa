@@ -74,10 +74,10 @@ public class AdminMenuManagementService {
     private static final int NAME_LENGTH = 100;
     private static final int DATA_PAGE_LENGTH = 50;
 
-    /** K75: a change of the menus is audited; without the facade nothing is recorded. */
+    /** A change of the menus is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** The actions of the menu changes (K75). */
+    /** The actions of the menu changes. */
     static final String MENU_CREATED = "MENU_CREATED";
     static final String MENU_UPDATED = "MENU_UPDATED";
     static final String MENU_DELETED = "MENU_DELETED";
@@ -89,7 +89,7 @@ public class AdminMenuManagementService {
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
     }
 
-    /** K75: records the changes of the menus. */
+    /** Records the changes of the menus. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }

@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaiam.admin.promptquality.status;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.admin.promptquality.report.PromptQualityReportController;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionService;
@@ -38,7 +38,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Quality plan 3.6, 3.8: the state of quality, the screen that answers how right the prompt in use is and what there is
+ * The state of quality, the screen that answers how right the prompt in use is and what there is
  * to check, and the data it draws ({@link PromptQualityStatus}): the latest measurement of the version in use, its
  * operation metrics beside those of the version it replaced, and what there is to check, each with the way to the
  * screen that settles it. The quality report is exported from its head (PromptQualityReportController). An
@@ -131,7 +131,7 @@ public class PromptQualityStatusController {
         try {
             return objectMapper.writeValueAsString(value).replace("</", "<\\/");
         }
-        catch (JsonProcessingException unwritable) {
+        catch (JacksonException unwritable) {
             throw new IllegalStateException("The addresses of the quality status could not be written", unwritable);
         }
     }

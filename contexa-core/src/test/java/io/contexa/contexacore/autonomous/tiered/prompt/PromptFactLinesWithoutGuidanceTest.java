@@ -1,6 +1,5 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.model.ContextCoverageReport;
 import io.contexa.contexacore.autonomous.context.model.ContextTrustProfile;
@@ -11,7 +10,9 @@ import io.contexa.contexacore.autonomous.learning.evidence.LearningEvidenceScope
 import io.contexa.contexacore.autonomous.saas.dto.BaselineSeedSnapshot;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -22,7 +23,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * TO-1..TO-3 (plan 5.3.2, Q-84, Q-85): the fact lines hold facts only. The trust profiles' usage notes and the
+ * The fact lines hold facts only. The trust profiles' usage notes and the
  * instruction clauses after their facts, the coverage clauses the system text's evidence rules already state, the
  * delegation unknowns' instructions and the cohort seed's instruction sentences are left out; the facts before them stay.
  */
@@ -32,16 +33,16 @@ class PromptFactLinesWithoutGuidanceTest {
 
     /** The clauses and sentences the fact lines leave out, as the context producers write them. */
     private static final List<String> LEFT_OUT = List.of(
-            // Trust profiles (Q-84 request 1): the usage notes and the instructions after a fact.
+            // Trust profiles: the usage notes and the instructions after a fact.
             "Use this profile to understand", "require friction, delegation, or enterprise memory context",
             "This profile describes enacted", "treat pattern claims as provisional", "treat expected scope as provisional",
             "do not treat it as a standalone indicator of user intent",
             "confirm intent with approval lineage or delegated objective", "do not use it as a standalone reasoning anchor",
-            // Coverage (Q-85): the clauses the system text's evidence rules state.
+            // Coverage: the clauses the system text's evidence rules state.
             "should remain conservative", "conclusions conservative", "do not infer permissions beyond",
             "do not treat it as a standalone proof", "do not claim the current request matches",
             "do not assume prior approval, challenge, or denial precedent", "avoid assuming prior validated cases",
-            // Delegation and cohort seed (Q-84 request 2).
+            // Delegation and cohort seed.
             "do not infer objective family", "do not infer objective summary", "do not infer business intent",
             "This cohort seed is shared industry or region context",
             "Do NOT override established personal or organization baseline",
@@ -49,6 +50,7 @@ class PromptFactLinesWithoutGuidanceTest {
             "Use this seed as low-priority cold-start support only");
 
     @Test
+    @DisplayName("No golden fact line carries a guidance clause")
     void noGoldenFactLineCarriesAGuidanceClause() {
         List<String> found = new ArrayList<>();
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
@@ -61,6 +63,7 @@ class PromptFactLinesWithoutGuidanceTest {
     }
 
     @Test
+    @DisplayName("The evidence line keeps the facts before the instructions")
     void theEvidenceLineKeepsTheFactsBeforeTheInstructions() {
         // The collectors' warnings as they write them: a fact, then the instruction the system text states.
         ContextTrustProfile roleScope = ContextTrustProfile.builder()
@@ -84,6 +87,7 @@ class PromptFactLinesWithoutGuidanceTest {
     }
 
     @Test
+    @DisplayName("The coverage line keeps its facts and the instructions the system text does not state")
     void theCoverageLineKeepsItsFactsAndTheInstructionsTheSystemTextDoesNotState() {
         InspectionGolden.Render base = InspectionGolden.renders().get(0);
         assertThat(value(base.userPrompt(), "Coverage")).contains(
@@ -96,7 +100,7 @@ class PromptFactLinesWithoutGuidanceTest {
                 "Delegated objective comparison shows a mismatch between current request facts and declared delegated "
                         + "scope; any ALLOW conclusion must explain why the request is still acceptable.");
         // What the report says of a delegated objective stays for a delegated request only, and with its fact only: the
-        // instruction after it is the model's own judgment to make (A2-6).
+        // instruction after it is the model's own judgment to make.
         String delegatedFact = "Delegated objective comparison shows a mismatch between current request facts and "
                 + "declared delegated scope.";
         InspectionGolden.Render render = InspectionGolden.renderWith(base, context -> {
@@ -123,6 +127,7 @@ class PromptFactLinesWithoutGuidanceTest {
 
     /** A coverage that repeats the trust profiles' texts (the profiles not in the context) draws neither the notes nor their label. */
     @Test
+    @DisplayName("A coverage that repeats the trust profiles notes draws neither the notes nor their label")
     void aCoverageThatRepeatsTheTrustProfilesNotesDrawsNeitherTheNotesNorTheirLabel() {
         InspectionGolden.Render base = InspectionGolden.renders().get(0);
         // A work profile warning the coverage repeats, as the collector writes it (a fact, then an instruction).
@@ -144,6 +149,7 @@ class PromptFactLinesWithoutGuidanceTest {
     }
 
     @Test
+    @DisplayName("A delegation without its objective keeps the unknowns without the instructions")
     void aDelegationWithoutItsObjectiveKeepsTheUnknownsWithoutTheInstructions() {
         InspectionGolden.Render base = InspectionGolden.renders().get(0);
         InspectionGolden.Render render = InspectionGolden.renderWith(base, context -> context.setDelegation(
@@ -155,6 +161,7 @@ class PromptFactLinesWithoutGuidanceTest {
     }
 
     @Test
+    @DisplayName("An established organization baseline leaves the seed with its facts only")
     void anEstablishedOrganizationBaselineLeavesTheSeedWithItsFactsOnly() {
         String peer = value(seeded(true).userText(), "PeerReference");
         assertThat(peer).contains("organization baseline established", "Use only for dimensions: ACCESS_HOURS",
@@ -163,6 +170,7 @@ class PromptFactLinesWithoutGuidanceTest {
     }
 
     @Test
+    @DisplayName("An immature organization baseline is still stated without the seed instruction")
     void anImmatureOrganizationBaselineIsStillStatedWithoutTheSeedInstruction() {
         String peer = value(seeded(false).userText(), "PeerReference");
         assertThat(peer).contains("Tenant organization baseline is still immature.", "Cohort: finance-kr");
@@ -171,7 +179,7 @@ class PromptFactLinesWithoutGuidanceTest {
 
     /** A golden case with a cohort seed applied, its organization baseline established or not. */
     private static SecurityDecisionGoldenRender.RenderedCase seeded(boolean organizationEstablished) {
-        ObjectNode goldenCase = GOLDEN.cases().get(0).deepCopy();
+        ObjectNode goldenCase = (ObjectNode) GOLDEN.cases().get(0).deepCopy();
         SecurityDecisionStandardPromptTemplate.BehaviorAnalysis analysis =
                 new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis();
         analysis.setOrganizationBaselineAvailable(true);

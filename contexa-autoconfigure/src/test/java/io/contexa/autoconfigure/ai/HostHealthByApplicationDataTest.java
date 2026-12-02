@@ -25,10 +25,10 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-11 ① of docs/agent/운영모드-정상화-구현계획.md: Contexa's database stays out of the application's health unless it is the
+ * Contexa's database stays out of the application's health unless it is the
  * application's own database too. That is what the profile decides for the application's data, whoever owns the sign-in.
  */
-@DisplayName("Contexa DB를 앱 건강에서 빼는 일은 Contexa DB가 앱 데이터를 맡는지로 정한다(R-11 ①)")
+@DisplayName("Whether Contexa's database leaves the application's health is decided by whether it holds the application's data")
 class HostHealthByApplicationDataTest {
 
     private static final String BEAN = "contexaHostHealthWithoutContexaDatabase";
@@ -45,7 +45,7 @@ class HostHealthByApplicationDataTest {
             "SANDBOX, HOST_OWNED, true, false",
             "FULL, HOST_OWNED, true, false",
             "FULL, CONTEXA_OWNED, true, false"})
-    @DisplayName("Contexa DB가 앱 데이터를 맡지 않으면 앱 건강에서 뺀다")
+    @DisplayName("Contexa's database leaves the application's health unless it holds the application's data")
     void contexasDatabaseLeavesTheApplicationsHealthUnlessItHoldsTheApplicationsData(String mode, String ownership,
                                                                                      boolean contexaHoldsTheData,
                                                                                      boolean left) {
@@ -59,7 +59,7 @@ class HostHealthByApplicationDataTest {
     }
 
     @Test
-    @DisplayName("앱 데이터 값이 아직 없으면(운영 방식 미선언) 앱 건강에서 뺀다")
+    @DisplayName("Without a value for the application's data yet (no way of running declared), Contexa's database leaves the application's health")
     void withoutTheValueOfTheApplicationsDataContexasDatabaseLeavesTheApplicationsHealth() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();

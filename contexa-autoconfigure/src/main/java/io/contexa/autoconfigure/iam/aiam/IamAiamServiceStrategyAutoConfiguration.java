@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.aiam;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.std.labs.AILabFactory;
 import io.contexa.contexaiam.aiam.service.DataIngestionServiceImpl;
 import io.contexa.contexaiam.aiam.strategy.ConditionTemplateDiagnosisStrategy;

@@ -52,7 +52,8 @@ import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleService;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustDecisionRecords;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.env.Environment;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
@@ -82,7 +83,7 @@ public class IamAdminMonitoringAutoConfiguration {
     private static final String IAM_SEED_DATA_INITIALIZER_BEAN = "contexaIamSeedDataInitializer";
     private static final String ADMIN_MENU_SERVICE_BEAN = "contexaAdminMenuService";
 
-    /** Plan step 9 (N1): the admin dashboard's page and the JSON its script draws. */
+    /** The admin dashboard's page and the JSON its script draws. */
     @Bean(name = "contexaIamAdminDashboardController")
     @ConditionalOnMissingBean
     public DashboardController iamAdminDashboardController(DashboardService contexaDashboardService,
@@ -90,7 +91,7 @@ public class IamAdminMonitoringAutoConfiguration {
                                                            @Qualifier("contexaObjectMapper")
                                                            ObjectProvider<ObjectMapper> objectMapper) {
         return new DashboardController(contexaDashboardService, messageSource,
-                objectMapper.getIfAvailable(ObjectMapper::new));
+                objectMapper.getIfAvailable(ContexaJsonMappers::mapper));
     }
 
     @Bean(name = "contexaSecurityMonitorController")
@@ -102,25 +103,25 @@ public class IamAdminMonitoringAutoConfiguration {
                                                                MessageSource messageSource,
                                                                @Qualifier("contexaJdbcTemplate")
                                                                ObjectProvider<JdbcOperations> jdbcOperationsProvider) {
-        // docs/agent A5-5: the delegation an agent's decision ran under, when Contexa keeps delegations (OC-1).
+        // The delegation an agent's decision ran under, when Contexa keeps delegations.
         SecurityMonitorController controller = new SecurityMonitorController(auditLogRepository, contexaCsvExportService,
                 delegationRegistry.getIfAvailable());
-        // docs/agent A5-6: the decision records' integrity.
+        // The decision records' integrity.
         evidenceSigner.ifAvailable(controller::setEvidenceSigner);
         controller.setMessageSource(messageSource);
-        // K138: the list, every filter of the screen in one statement (K92: the broken seals among them).
+        // The list, every filter of the screen in one statement (the broken seals among them).
         controller.setEventQueries(new SecurityEventQueries(jdbcOperationsProvider::getIfAvailable));
         return controller;
     }
 
-    /** Console plan 5-2: the AI monitor's old addresses open the Zero Trust console's screens. */
+    /** The AI monitor's old addresses open the Zero Trust console's screens. */
     @Bean(name = "contexaAiMonitorController")
     @ConditionalOnMissingBean
     public AiMonitorController aiMonitorController() {
         return new AiMonitorController();
     }
 
-    /** Console design 3 to 6: the numbers of the Zero Trust console, read from its hourly tables. */
+    /** The numbers of the Zero Trust console, read from its hourly tables. */
     @Bean(name = "contexaZeroTrustConsoleService")
     @ConditionalOnMissingBean
     public ZeroTrustConsoleService zeroTrustConsoleService(
@@ -130,13 +131,13 @@ public class IamAdminMonitoringAutoConfiguration {
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapper,
             ObjectProvider<SecurityPlaneAgent> securityPlaneAgent,
             Environment environment) {
-        // The standalone mode keeps the decisions in force and the baselines in memory (console design 6.0).
+        // The standalone mode keeps the decisions in force and the baselines in memory.
         boolean standalone = !"distributed".equalsIgnoreCase(environment.getProperty("contexa.infrastructure.mode"));
         return new ZeroTrustConsoleService(jdbcOperationsProvider::getIfAvailable, zeroTrustProperties, messageSource,
                 objectMapper.getIfAvailable(), securityPlaneAgent::getIfAvailable, standalone, null);
     }
 
-    /** Console design 6.4 and decision 11.3: the decision records, the review queue and the evaluations. */
+    /** The decision records, the review queue and the evaluations. */
     @Bean(name = "contexaZeroTrustDecisionRecords")
     @ConditionalOnMissingBean
     public ZeroTrustDecisionRecords zeroTrustDecisionRecords(
@@ -147,7 +148,7 @@ public class IamAdminMonitoringAutoConfiguration {
             Environment environment) {
         ZeroTrustDecisionRecords records = new ZeroTrustDecisionRecords(jdbcOperationsProvider::getIfAvailable,
                 decisionOutcomes.getIfAvailable(), messageSource, objectMapper.getIfAvailable(), null);
-        // Console design 6.0: the decision detail warns of the standalone mode as every screen's band does.
+        // The decision detail warns of the standalone mode as every screen's band does.
         records.setStandalone(!"distributed".equalsIgnoreCase(environment.getProperty("contexa.infrastructure.mode")));
         return records;
     }
@@ -160,7 +161,7 @@ public class IamAdminMonitoringAutoConfiguration {
                                                                  @Qualifier("contexaObjectMapper")
                                                                  ObjectProvider<ObjectMapper> objectMapper) {
         return new ZeroTrustConsoleController(contexaZeroTrustConsoleService, contexaZeroTrustDecisionRecords,
-                messageSource, objectMapper.getIfAvailable(ObjectMapper::new));
+                messageSource, objectMapper.getIfAvailable(ContexaJsonMappers::mapper));
     }
 
     /** The user bridge status screen of the Zero Trust group: the bridge diagnostics' counts, read only. */
@@ -177,7 +178,7 @@ public class IamAdminMonitoringAutoConfiguration {
         return new CsvExportService();
     }
 
-    /** Plan step 9: the dashboard's own counts, one statement each. */
+    /** The dashboard's own counts, one statement each. */
     @Bean(name = "contexaDashboardQueries")
     @ConditionalOnMissingBean
     public DashboardQueries dashboardQueries(
@@ -186,7 +187,7 @@ public class IamAdminMonitoringAutoConfiguration {
     }
 
     /**
-     * Plan step 9 (N7, N20): the dashboard's hourly tables, the refusals of signed-in users and the seal checks of the
+     * The dashboard's hourly tables, the refusals of signed-in users and the seal checks of the
      * decision records, rebuilt as the Zero Trust console's are and kept as long.
      */
     @Bean(name = "contexaDashboardHourlyStats")
@@ -202,7 +203,7 @@ public class IamAdminMonitoringAutoConfiguration {
                 zeroTrustProperties, null);
     }
 
-    /** Plan step 9 (N1): every card's numbers, read from the services of the screens. */
+    /** Every card's numbers, read from the services of the screens. */
     @Bean(name = "contexaDashboardService")
     @ConditionalOnMissingBean
     public DashboardService dashboardService(
@@ -311,7 +312,7 @@ public class IamAdminMonitoringAutoConfiguration {
                 contexaAdminMenuService,
                 roleRepository,
                 messageSource);
-        // K75: a change of the menus is audited
+        // A change of the menus is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;
     }

@@ -33,7 +33,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * What the console of Contexa's administrators needs where they sign in apart from the application's users, on the chain
- * of their own flow ({@link ContexaAdminRealm}, R-13 of docs/agent/운영모드-정상화-구현계획.md): the sign-in policy of their
+ * of their own flow ({@link ContexaAdminRealm}): the sign-in policy of their
  * sign-in (an address throttle ahead of the password, and the events the policy counts failed attempts and locks from),
  * held so that Spring's global authentication manager never finds them, and the sign-out the console header posts to.
  */

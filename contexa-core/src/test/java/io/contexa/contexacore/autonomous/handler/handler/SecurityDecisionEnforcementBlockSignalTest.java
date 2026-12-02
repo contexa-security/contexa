@@ -48,9 +48,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Which decisions cut a response in flight (docs/showcase/응답차단-수정계획.md RT-4): only BLOCK registers the block
- * signal, as first designed and as the public documentation states (CHALLENGE and ESCALATE apply from the next
- * request, R-11), and a failed signal publication still records the block before the event fails (R-5).
+ * Which decisions cut a response in flight: only BLOCK registers the block signal, as first designed and as the public
+ * documentation states (CHALLENGE and ESCALATE apply from the next request), and a failed signal publication still
+ * records the block before the event fails.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)

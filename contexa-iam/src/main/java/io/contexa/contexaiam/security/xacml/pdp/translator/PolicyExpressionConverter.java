@@ -115,7 +115,7 @@ public class PolicyExpressionConverter {
     /**
      * Normalizes a condition expression to valid SpEL. Plain authority names like "ROLE_ADMIN" are wrapped in
      * hasAuthority(); in a mixed expression like "ROLE_ADMIN or hasRole('MANAGER')" only those names are wrapped and
-     * the expression keeps its structure, so grouping and operator precedence mean what the author wrote (CF-08).
+     * the expression keeps its structure, so grouping and operator precedence mean what the author wrote.
      */
     public static String normalize(String expression) {
         if (expression == null || expression.isBlank()) return "permitAll";

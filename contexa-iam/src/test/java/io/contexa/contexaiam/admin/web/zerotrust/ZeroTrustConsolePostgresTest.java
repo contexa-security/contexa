@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustHourlyStats;
@@ -36,6 +36,7 @@ import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -62,7 +63,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * Console plan stage 3 on a real database: every screen's numbers against decision rows whose numbers are known,
+ * On a real database: every screen's numbers against decision rows whose numbers are known,
  * through the hourly tables the screens read, and the decision records with their cursor, detail and evaluation.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
@@ -106,8 +107,8 @@ class ZeroTrustConsolePostgresTest {
         properties.setMode(SecurityZeroTrustProperties.EnforcementMode.ENFORCE);
         // An outcome is recorded before the screen reads it: a period ends at the moment it is read.
         outcomes = new ZeroTrustDecisionOutcomes(() -> jdbc, Clock.fixed(now.minusSeconds(60), ZoneId.systemDefault()));
-        service = new ZeroTrustConsoleService(() -> jdbc, properties, null, new ObjectMapper(), () -> null, true, clock);
-        records = new ZeroTrustDecisionRecords(() -> jdbc, outcomes, null, new ObjectMapper(), clock);
+        service = new ZeroTrustConsoleService(() -> jdbc, properties, null, ContexaJsonMappers.mapper(), () -> null, true, clock);
+        records = new ZeroTrustDecisionRecords(() -> jdbc, outcomes, null, ContexaJsonMappers.mapper(), clock);
 
         Instant at = now.minus(Duration.ofHours(2));
         String[] baselines = {"ESTABLISHED", "ESTABLISHED", "ESTABLISHED", "ESTABLISHED", "PROVISIONAL", "NONE"};
@@ -156,6 +157,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("The overview counts decisions only and the coverage of the protected calls")
     void theOverviewCountsDecisionsOnlyAndTheCoverageOfTheProtectedCalls() {
         Overview overview = service.overview("week", null, null, null, Locale.ENGLISH);
 
@@ -188,6 +190,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("A tenant's coverage is not shown")
     void aTenantsCoverageIsNotShown() {
         Overview overview = service.overview("week", null, null, "tenant-a", Locale.ENGLISH);
 
@@ -198,6 +201,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("The impact names what was stopped and what it cost")
     void theImpactNamesWhatWasStoppedAndWhatItCost() {
         Impact impact = service.impact("week", null, null, null, Locale.ENGLISH);
 
@@ -216,7 +220,7 @@ class ZeroTrustConsolePostgresTest {
         });
         assertThat(impact.cost().challenges().required()).isEqualTo(2);
         assertThat(impact.cost().challenges().passed()).isEqualTo(1);
-        // design 6.2: the code requests are counted now; no code was mailed for these challenges
+        // The code requests are counted now; no code was mailed for these challenges
         assertThat(impact.cost().challenges().codeRequests().value()).isEqualTo(0.0);
         assertThat(impact.cost().userWaitP50().value()).isBetween(1000.0, 2000.0);
         assertThat(impact.cost().userWaitP95().value()).isBetween(2000.0, 5000.0);
@@ -232,6 +236,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("The trust screen says who set the action and on what evidence")
     void theTrustScreenSaysWhoSetTheActionAndOnWhatEvidence() {
         Trust trust = service.trust("week", null, null, null, Locale.ENGLISH);
 
@@ -253,11 +258,12 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K68: the impact screen's most challenged users read their baseline by the trust screen's rule, the status of
+     * The impact screen's most challenged users read their baseline by the trust screen's rule, the status of
      * each user's latest hour (the row counted most often, ESTABLISHED on a tie), not the status of the whole period:
      * the users it shows established are the users the trust screen counts established.
      */
     @Test
+    @DisplayName("The challenged user's baseline is the trust screen's latest hour")
     void theChallengedUsersBaselineIsTheTrustScreensLatestHour() {
         String tenant = "tenant-k68";
         Instant earlier = now.minus(Duration.ofHours(30));
@@ -300,6 +306,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("The operations screen reads latency, failures and cost")
     void theOperationsScreenReadsLatencyFailuresAndCost() {
         properties.getConsole().setPromptTokenPricePerMillion(1.0);
         properties.getConsole().setOutputTokenPricePerMillion(2.0);
@@ -310,9 +317,9 @@ class ZeroTrustConsolePostgresTest {
                 .satisfies(stage -> {
                     assertThat(stage.measured()).isEqualTo(10);
                     assertThat(stage.p50Ms()).isBetween(1000L, 2000L);
-                    assertThat(stage.averageMs()).as("console plan 5-2 ④: every decision took 1.5 s").isEqualTo(1500L);
+                    assertThat(stage.averageMs()).as("every decision took 1.5 s").isEqualTo(1500L);
                 });
-        // console plan 5-2 ①②: no provider was recorded; every decision came from a protected method
+        // No provider was recorded; every decision came from a protected method
         assertThat(operations.providers()).singleElement().satisfies(provider -> {
             assertThat(provider.item()).isEqualTo("UNKNOWN");
             assertThat(provider.count()).isEqualTo(10);
@@ -331,6 +338,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("The list reads decisions by time with a cursor and its filters")
     void theListReadsDecisionsByTimeWithACursorAndItsFilters() {
         Instant at = now.minus(Duration.ofHours(3));
         for (int i = 0; i < 50; i++) {
@@ -367,10 +375,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K80: the dashboard opens a user's step-ups as the decision records' own filters read them (action=CHALLENGE and
+     * The dashboard opens a user's step-ups as the decision records' own filters read them (action=CHALLENGE and
      * the search q=user): the user's step-ups of the period, nobody else's and no other action.
      */
     @Test
+    @DisplayName("The dashboard's step-up link opens the user's step-ups alone")
     void theDashboardsStepUpLinkOpensTheUsersStepUpsAlone() {
         ZeroTrustConsoleRange week = service.range("week", null, null);
 
@@ -385,11 +394,12 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K94: the dashboard's step-up link names the user exactly (user=). Another user's step-up on the user's own page,
+     * The dashboard's step-up link names the user exactly (user=). Another user's step-up on the user's own page,
      * its path and its resource holding the name, stays out of the list, the slowest and the CSV; the search still finds
      * both, as it did.
      */
     @Test
+    @DisplayName("The exact user leaves out another user's decision that holds the name")
     void theExactUserLeavesOutAnotherUsersDecisionThatHoldsTheName() {
         decision(Map.of("observation_id", "about-u1", "user_id", "u7", "final_action", "CHALLENGE",
                 "request_path", "/api/users/u1", "resource_id", "u1"), now.minus(Duration.ofMinutes(20)));
@@ -410,6 +420,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("The detail tells the conclusion, the reasons and what came of it")
     void theDetailTellsTheConclusionTheReasonsAndWhatCameOfIt() {
         DecisionDetail detail = records.detail("challenge-1", Locale.ENGLISH);
 
@@ -429,6 +440,7 @@ class ZeroTrustConsolePostgresTest {
     }
 
     @Test
+    @DisplayName("An evaluation is kept as an outcome and closes its review")
     void anEvaluationIsKeptAsAnOutcomeAndClosesItsReview() {
         jdbc.update("INSERT INTO ctxa_zt_review_queue (observation_id, sample_day) VALUES ('block-1', CURRENT_DATE)");
         assertThat(records.reviewQueue()).extracting(item -> item.observationId()).containsExactly("block-1");
@@ -454,6 +466,7 @@ class ZeroTrustConsolePostgresTest {
 
     /** Console decision 11.5: the three verdicts, by the criteria an operator set. */
     @Test
+    @DisplayName("The adoption verdict is one of three")
     void theAdoptionVerdictIsOneOfThree() {
         properties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
         Instant at = now.minus(Duration.ofHours(1));
@@ -488,8 +501,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(recommended.verdict()).isEqualTo("RECOMMENDED");
     }
 
-    /** Console plan 5-2 ③: the slowest decisions first, decisions only, as the AI monitor's slow requests. */
+    /** The slowest decisions first, decisions only, as the AI monitor's slow requests. */
     @Test
+    @DisplayName("The slowest decisions come first")
     void theSlowestDecisionsComeFirst() {
         jdbc.update("UPDATE ctxa_ai_security_decision_observation SET total_analysis_ms = 9000 "
                 + "WHERE observation_id IN ('challenge-2', 'retry-1', 'timeout-1')");
@@ -505,8 +519,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(slowest.rows().get(0).totalMs()).isEqualTo(9000L);
     }
 
-    /** Console plan 5-2 ⑤: the AI monitor's past windows, newest first, for all tenants only. */
+    /** The AI monitor's past windows, newest first, for all tenants only. */
     @Test
+    @DisplayName("The AI monitor's past windows are shown")
     void theAiMonitorsPastWindowsAreShown() {
         jdbc.execute("TRUNCATE ctxa_ai_security_monitoring_session_summary");
         Instant end = now.minus(Duration.ofDays(3));
@@ -532,8 +547,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(service.adoption("tenant-a", Locale.ENGLISH).pastWindows()).as("the windows have no tenant").isEmpty();
     }
 
-    /** Console plan 5-4·5-5: the security event log and the blocked users open a request's decision by its request. */
+    /** The security event log and the blocked users open a request's decision by its request. */
     @Test
+    @DisplayName("A request opens its first decision")
     void aRequestOpensItsFirstDecision() {
         decision(Map.of("observation_id", "challenge-1-again", "user_id", "u1", "final_action", "CHALLENGE",
                 "attempt_kind", "RETRY", "request_id", "request-c1"), now.minus(Duration.ofMinutes(10)));
@@ -545,10 +561,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K24: a request judged again has a decision, an audit record and a sealed package per judgement; each decision
+     * A request judged again has a decision, an audit record and a sealed package per judgement; each decision
      * opens its own, by its event, not the newest of the request.
      */
     @Test
+    @DisplayName("A decision judged again opens its own audit record and sealed package")
     void aDecisionJudgedAgainOpensItsOwnAuditRecordAndSealedPackage() {
         Instant at = now.minus(Duration.ofMinutes(20));
         decision(Map.of("observation_id", "judged-first", "request_id", "request-again", "event_id", "event-again",
@@ -577,10 +594,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K25: the model's sentence and the engine's are apart; a row stored before kept one sentence, read by who set the
+     * The model's sentence and the engine's are apart; a row stored before kept one sentence, read by who set the
      * action.
      */
     @Test
+    @DisplayName("The model's words are never the engine's")
     void theModelsWordsAreNeverTheEngines() {
         Instant at = now.minus(Duration.ofMinutes(20));
         String ended = "Layer2 returned ESCALATE, so final autonomous action was terminalized to CHALLENGE by tiered "
@@ -617,11 +635,12 @@ class ZeroTrustConsolePostgresTest {
         });
     }
 
-    /** K26, K27: the comparison with the usual reads in words, with the usual values a row keeps from K27 on. */
+    /** The comparison with the usual reads in words, with the usual values the newer rows keep. */
     @Test
+    @DisplayName("The comparison with the usual reads in words")
     void theComparisonWithTheUsualReadsInWords() {
         ZeroTrustDecisionRecords worded = new ZeroTrustDecisionRecords(() -> jdbc, outcomes,
-                I18nTestSupport.englishMessageSource(), new ObjectMapper(), clock);
+                I18nTestSupport.englishMessageSource(), ContexaJsonMappers.mapper(), clock);
         Instant at = now.minus(Duration.ofMinutes(20));
         decision(Map.of("observation_id", "with-usual", "decision_summary_json", "{\"usualKept\":true,\"deviations\":["
                 + "{\"dimension\":\"DAY\",\"current\":\"Mon\",\"compared\":true,\"different\":true,"
@@ -645,13 +664,14 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K122, K127: the role scope fact a reason cites reads in words of the request's language, its category code
+     * The role scope fact a reason cites reads in words of the request's language, its category code
      * included, and the session's repeat with its action's word; the value the engine gave the model stays as it was.
      */
     @Test
+    @DisplayName("The role scope fact reads in words")
     void theRoleScopeFactReadsInWords() {
         ZeroTrustDecisionRecords worded = new ZeroTrustDecisionRecords(() -> jdbc, outcomes,
-                I18nTestSupport.englishMessageSource(), new ObjectMapper(), clock);
+                I18nTestSupport.englishMessageSource(), ContexaJsonMappers.mapper(), clock);
         Instant at = now.minus(Duration.ofMinutes(20));
         String roleScope = "action EXPORT against the scope group's actions (READ); category CUSTOMER_RECORDS against"
                 + " the scope group's categories (CUSTOMER_RECORDS); scope group of 25 other users; evidence PROVISIONAL";
@@ -678,13 +698,14 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K143: an older decision's approval fact (v20 notation) reads each line whole in words, the notes after its dash
+     * An older decision's approval fact (v20 notation) reads each line whole in words, the notes after its dash
      * included, and its policy by its name; the engine's value stays as it was.
      */
     @Test
+    @DisplayName("An older approval fact reads its notes in words")
     void anOlderApprovalFactReadsItsNotesInWords() {
         ZeroTrustDecisionRecords worded = new ZeroTrustDecisionRecords(() -> jdbc, outcomes,
-                I18nTestSupport.englishMessageSource(), new ObjectMapper(), clock);
+                I18nTestSupport.englishMessageSource(), ContexaJsonMappers.mapper(), clock);
         Instant at = now.minus(Duration.ofMinutes(20));
         String approval = "APR-2 by pm-12, PENDING, GB-500 — does not cover: is PENDING; covers another target (host)";
         String policy = "EXPORT_APPROVAL requires a covering approval";
@@ -705,13 +726,14 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K127: the comparison of decision 9641e6a6 (7-2, CHALLENGE) as its summary kept it, cut at 300 characters, reads in
+     * The comparison of a CHALLENGE decision as its summary kept it, cut at 300 characters, reads in
      * words up to its last whole part; the engine's words are gone from the words and kept in the value.
      */
     @Test
+    @DisplayName("The comparison fact the summary cut reads in words")
     void theComparisonFactTheSummaryCutReadsInWords() {
         ZeroTrustDecisionRecords worded = new ZeroTrustDecisionRecords(() -> jdbc, outcomes,
-                I18nTestSupport.englishMessageSource(), new ObjectMapper(), clock);
+                I18nTestSupport.englishMessageSource(), ContexaJsonMappers.mapper(), clock);
         Instant at = now.minus(Duration.ofMinutes(20));
         String deviations = "4 of 7 compared -> network 203.0.113.0/24 seen 0 of 1 on 0 of 1 days, first time (baseline"
                 + " not established); device Firefox/118 on LINUX seen 0 of 1 on 0 of 1 days, first time (baseline not"
@@ -738,8 +760,9 @@ class ZeroTrustConsolePostgresTest {
                 .endsWith("Resource class Sensitive …").doesNotContainPattern("\\b(LINUX|EXPORT|SENSITIVE)\\b");
     }
 
-    /** K17 (D11): a decision whose model answer still broke a rule shows it and waits in the review queue for it. */
+    /** A decision whose model answer still broke a rule shows it and waits in the review queue for it. */
     @Test
+    @DisplayName("A decision that broke a rule shows it and waits for review")
     void aDecisionThatBrokeARuleShowsItAndWaitsForReview() {
         decision(Map.of("observation_id", "broke-a-rule", "final_action", "ALLOW", "decision_summary_json",
                 "{\"ruleBreaches\":[{\"layer\":\"Layer1\",\"rule\":\"REQUIRED_BLOCK_BOUNDARY_ACTION_MISMATCH\","
@@ -759,10 +782,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K22: the store of the decisions is measured once the rows keep their store time; a period whose decisions were
+     * The store of the decisions is measured once the rows keep their store time; a period whose decisions were
      * stored before says so, not that it had no decision.
      */
     @Test
+    @DisplayName("The decision store says why it has no time")
     void theDecisionStoreSaysWhyItHasNoTime() {
         Operations before = service.operations("week", null, null, null, Locale.ENGLISH);
         assertThat(before.components()).filteredOn(component -> "DECISION_STORE".equals(component.key())).singleElement()
@@ -785,11 +809,12 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * The screens' remaining elements (design 6.1 to 6.6): the change from the period before, every "no decision" of a
+     * The screens' remaining elements: the change from the period before, every "no decision" of a
      * day, the base of the main reasons, the release median and the code requests from the hourly table, the daily
      * sources, the user's wait among the stages, the past records, the storage.
      */
     @Test
+    @DisplayName("The screens fill their remaining elements")
     void theScreensFillTheirRemainingElements() {
         outcomes.record("challenge-1", "request-c1", "u1", null, ZeroTrustDecisionOutcomes.Kind.CHALLENGE_CODE_REQUESTED,
                 null, "u1", null);
@@ -822,8 +847,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(operations.throughput().lineBound()).as("no analysis line in this test").isNull();
     }
 
-    /** Design 6.1, 6.2, 6.5: the filters the screens link the decision list with. */
+    /** The filters the screens link the decision list with. */
     @Test
+    @DisplayName("The list takes the filters the screens link with")
     void theListTakesTheFiltersTheScreensLinkWith() {
         decision(Map.of("observation_id", "named-resource", "final_action", "ALLOW", "resource_id", "res-77"),
                 now.minus(Duration.ofHours(3)));
@@ -848,11 +874,12 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K81, design 6.1 and 6.4: one definition of an unreviewed block, no release, no kept block and no evaluation. The
+     * One definition of an unreviewed block, no release, no kept block and no evaluation. The
      * overview's warning counts each such block once, a request to be unblocked or not, and the list it opens holds
      * the same decisions; "no outcome yet" stays its own filter.
      */
     @Test
+    @DisplayName("The overview and the list count the same unreviewed blocks")
     void theOverviewAndTheListCountTheSameUnreviewedBlocks() {
         Instant at = now.minus(Duration.ofHours(3));
         for (String id : List.of("block-asked", "block-open", "block-twice", "block-kept", "block-judged")) {
@@ -885,10 +912,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K82: the period before ends where the first hour of the period starts, so the hour a period starts in is counted
+     * The period before ends where the first hour of the period starts, so the hour a period starts in is counted
      * in that period alone and not again in the one before.
      */
     @Test
+    @DisplayName("The hour a period starts in is not counted in the period before")
     void theHourAPeriodStartsInIsNotCountedInThePeriodBefore() {
         Instant firstHour = now.minus(Duration.ofHours(24)).truncatedTo(ChronoUnit.HOURS);
         // Before the period's first moment (now - 24 h, half past the hour) but in its first hour.
@@ -903,8 +931,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(overview.previous().stopped()).as("one decision before, an allow").isEqualTo(0.0);
     }
 
-    /** K83: the adoption trend's daily p95 is of the SHADOW decisions, as the other values of the day are. */
+    /** The adoption trend's daily p95 is of the SHADOW decisions, as the other values of the day are. */
     @Test
+    @DisplayName("The adoption trend's daily p95 is of the SHADOW decisions")
     void theAdoptionTrendsDailyP95IsOfTheShadowDecisions() {
         properties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
         Instant at = now.minus(Duration.ofHours(1));
@@ -929,8 +958,9 @@ class ZeroTrustConsolePostgresTest {
                 .satisfies(point -> assertThat(point.totalP95Ms()).as("every mode").isGreaterThan(30_000L));
     }
 
-    /** K84: a challenge's code request is a value of the outcome filter. */
+    /** A challenge's code request is a value of the outcome filter. */
     @Test
+    @DisplayName("The list filters the challenges whose code was requested")
     void theListFiltersTheChallengesWhoseCodeWasRequested() {
         outcomes.record("challenge-2", "request-challenge-2", "u2", null,
                 ZeroTrustDecisionOutcomes.Kind.CHALLENGE_CODE_REQUESTED, null, "u2", null);
@@ -943,10 +973,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K85: the links of the threats and impact screen to the stopped decisions of an explanation, a resource class, a
+     * The links of the threats and impact screen to the stopped decisions of an explanation, a resource class, a
      * user or a resource open those stopped decisions alone.
      */
     @Test
+    @DisplayName("The impact links open the stopped decisions alone")
     void theImpactLinksOpenTheStoppedDecisionsAlone() {
         ZeroTrustConsoleRange week = service.range("week", null, null);
 
@@ -964,11 +995,12 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K87: a number of a screen counts whole hours from the hour its period starts in, and the decision list it opens
+     * A number of a screen counts whole hours from the hour its period starts in, and the decision list it opens
      * starts there too: a block between that hour and the period's first moment is in the overview's unreviewed blocks
      * and in the list the warning opens, as the decisions of the period are.
      */
     @Test
+    @DisplayName("A number opens the decisions it counted from the hour the period starts in")
     void aNumberOpensTheDecisionsItCountedFromTheHourThePeriodStartsIn() {
         Instant firstHour = now.minus(Duration.ofHours(24)).truncatedTo(ChronoUnit.HOURS);
         decision(Map.of("observation_id", "boundary-block", "final_action", "BLOCK"), firstHour.plus(Duration.ofMinutes(10)));
@@ -993,6 +1025,7 @@ class ZeroTrustConsolePostgresTest {
      * of a request decided later is none), and the failures open both kinds the number counts.
      */
     @Test
+    @DisplayName("The operations failures open the requests they count")
     void theOperationsFailuresOpenTheRequestsTheyCount() {
         Instant at = now.minus(Duration.ofHours(2));
         decision(Map.of("observation_id", "timeout-decided", "event_id", "event-later", "final_action", "PENDING_ANALYSIS",
@@ -1019,10 +1052,11 @@ class ZeroTrustConsolePostgresTest {
     }
 
     /**
-     * K87: the adoption's "would have stopped" counts from the hour SHADOW started in, and its link names that moment,
+     * The adoption's "would have stopped" counts from the hour SHADOW started in, and its link names that moment,
      * so the list opens the same SHADOW decisions and not those of the day before SHADOW started.
      */
     @Test
+    @DisplayName("The adoption's stopped requests open from the moment SHADOW started")
     void theAdoptionsStoppedRequestsOpenFromTheMomentShadowStarted() {
         properties.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
         Instant shadowHour = now.minus(Duration.ofHours(10)).truncatedTo(ChronoUnit.HOURS);
@@ -1059,8 +1093,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(adoption.wouldHave().stopped()).isEqualTo(listed.size());
     }
 
-    /** Design 6.4: the review queue is read a page of 20 at a time, by its reason when one is asked. */
+    /** The review queue is read a page of 20 at a time, by its reason when one is asked. */
     @Test
+    @DisplayName("The review queue reads on page by page")
     void theReviewQueueReadsOnPageByPage() {
         Instant at = now.minus(Duration.ofHours(5));
         for (int i = 0; i < 25; i++) {
@@ -1084,8 +1119,9 @@ class ZeroTrustConsolePostgresTest {
                 .allSatisfy(item -> assertThat(item.reason()).isEqualTo("SHADOW_BLOCK"));
     }
 
-    /** Design 6.4: where the decision ended, what its model calls cost, what it was learned from, which version. */
+    /** Where the decision ended, what its model calls cost, what it was learned from, which version. */
     @Test
+    @DisplayName("The detail says where it ended, what it cost and what it learned")
     void theDetailSaysWhereItEndedWhatItCostAndWhatItLearned() {
         decision(Map.of("observation_id", "costed", "decision_stage", "LAYER1", "model_call_count", 2,
                 "prompt_tokens", 900L, "output_tokens", 120L, "prompt_bundle_version", "v3.0", "decision_summary_json",
@@ -1108,8 +1144,9 @@ class ZeroTrustConsolePostgresTest {
         assertThat(passed.learned()).as("a passed step-up learns its request").isTrue();
     }
 
-    /** Design 6.5: the mode history names the reason its operator gave. */
+    /** The mode history names the reason its operator gave. */
     @Test
+    @DisplayName("The mode history names its reason")
     void theModeHistoryNamesItsReason() {
         jdbc.update("INSERT INTO ctxa_audit_log (timestamp, principal_name, resource_identifier, decision, event_category, "
                 + "details) VALUES (?, 'admin', 'contexa.security.zerotrust.mode', 'ENFORCE', 'ZERO_TRUST_MODE_CHANGED', ?)",
@@ -1127,6 +1164,7 @@ class ZeroTrustConsolePostgresTest {
      * past 7 days) the median is the lower middle one, between 1 and 2 hours. A week without a release has no bucket.
      */
     @Test
+    @DisplayName("The release median is the bucket it falls in and its buckets have their edges")
     void theReleaseMedianIsTheBucketItFallsInAndItsBucketsHaveTheirEdges() {
         Instant decided = now.minus(Duration.ofHours(5)).truncatedTo(ChronoUnit.HOURS);
         released("released-60", decided, Duration.ofMinutes(60));

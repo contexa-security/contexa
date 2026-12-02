@@ -2609,7 +2609,7 @@ PolicyCenter.Validation = {
     },
 
     // The checks reject with the server's reason when they cannot answer: a check that did not run is not
-    // reported as passed, and an analysis that failed is not drawn as an empty result (IAM-D75).
+    // reported as passed, and an analysis that failed is not drawn as an empty result.
     async validateQuickPolicy(quickRequest) {
         return PolicyCenter.fetchJson('/contexa/admin/policy-center/api/validate-quick', {
             method: 'POST',

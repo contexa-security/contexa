@@ -94,7 +94,7 @@ public abstract class BaseAdvisor implements CallAdvisor, StreamAdvisor {
 
         } catch (Exception e) {
             if (chainInvoked && !chainReturned) {
-                // O-2: the model call behind this advisor failed (or was cut by its time limit); the caller logs it at
+                // The model call behind this advisor failed (or was cut by its time limit); the caller logs it at
                 // the level it deserves, so it is passed on unlogged.
                 log.debug("[{}] The advised call failed: {}", getName(), e.toString());
             } else {

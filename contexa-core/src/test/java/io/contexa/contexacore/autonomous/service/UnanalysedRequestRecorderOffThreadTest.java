@@ -8,6 +8,7 @@ import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -25,10 +26,10 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
 /**
- * The session record of a request answered by the decision in force (N-SES-1) is made off the request's thread: the
+ * The session record of a request answered by the decision in force is made off the request's thread: the
  * request has been answered, and the record only feeds the decisions that come later, so the request does not wait for
  * the dozens of Redis commands it takes. The records of one session keep their order, and a line that is full drops
- * the record and counts it (PR-187): the thread that asks never makes it.
+ * the record and counts it: the thread that asks never makes it.
  */
 @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class UnanalysedRequestRecorderOffThreadTest {
@@ -91,6 +92,7 @@ class UnanalysedRequestRecorderOffThreadTest {
     }
 
     @Test
+    @DisplayName("A record is made on another thread and the request does not wait for it")
     void aRecordIsMadeOnAnotherThreadAndTheRequestDoesNotWaitForIt() {
         collecting(true);
         line = new SessionRecordingLine(2, 8);
@@ -108,6 +110,7 @@ class UnanalysedRequestRecorderOffThreadTest {
     }
 
     @Test
+    @DisplayName("The records of one session keep their order")
     void theRecordsOfOneSessionKeepTheirOrder() {
         collecting(false);
         line = new SessionRecordingLine(4, 100);
@@ -124,6 +127,7 @@ class UnanalysedRequestRecorderOffThreadTest {
     }
 
     @Test
+    @DisplayName("A full line drops the record and the thread that asks does not make it")
     void aFullLineDropsTheRecordAndTheThreadThatAsksDoesNotMakeIt() {
         collecting(true);
         line = new SessionRecordingLine(1, 1);
@@ -147,6 +151,7 @@ class UnanalysedRequestRecorderOffThreadTest {
     }
 
     @Test
+    @DisplayName("A stopped line finishes what was queued")
     void aStoppedLineFinishesWhatWasQueued() {
         collecting(false);
         line = new SessionRecordingLine(1, 50);
@@ -161,6 +166,7 @@ class UnanalysedRequestRecorderOffThreadTest {
     }
 
     @Test
+    @DisplayName("Without a line the record is made on the callers thread")
     void withoutALineTheRecordIsMadeOnTheCallersThread() {
         collecting(false);
         UnanalysedRequestRecorder unanalysed = new UnanalysedRequestRecorder(collector, recorder, null, null);

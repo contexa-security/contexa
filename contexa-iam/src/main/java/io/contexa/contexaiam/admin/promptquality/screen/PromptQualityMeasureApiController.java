@@ -41,7 +41,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Objects;
 
 /**
- * The JSON of the screen of measure and compare (quality plan 3.3, 3.8): the list and the start of the measurements,
+ * The JSON of the screen of measure and compare: the list and the start of the measurements,
  * what a measurement would take, starting and cancelling one, the result of one measurement, and the comparison of two
  * versions with one case's answers side by side. Every call is an administrator's; every change is a POST, which the
  * console's CSRF protection covers. A trial on the latest sealed decisions is started, read and cancelled through the
@@ -75,7 +75,7 @@ public class PromptQualityMeasureApiController {
         return screen.band();
     }
 
-    /** What a measurement would take; {@code anew} counts every answer as a model call (quality P32). */
+    /** What a measurement would take; {@code anew} counts every answer as a model call. */
     @GetMapping(API + "/estimate")
     public EstimateView estimate(@RequestParam(required = false) String scope, @RequestParam int version,
                                  @RequestParam(required = false) Long caseSet,
@@ -88,7 +88,7 @@ public class PromptQualityMeasureApiController {
 
     /**
      * A measurement to start: the version, the published bundle (none for the latest), the runs (none for the set) and
-     * whether to measure anew with no kept answer used again (quality P32; none for using them again).
+     * whether to measure anew with no kept answer used again (none for using them again).
      */
     public record StartBody(Integer version, Long caseSet, Integer repeats, Boolean anew) {
     }

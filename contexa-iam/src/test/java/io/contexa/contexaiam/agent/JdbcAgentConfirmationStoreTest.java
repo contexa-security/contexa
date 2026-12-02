@@ -24,6 +24,7 @@ import io.contexa.contexacore.autonomous.agent.InMemoryAgentConfirmationStore;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -44,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * docs/agent A5-2: the confirmations are kept in the Contexa database as the in-memory store keeps them, and a
+ * The confirmations are kept in the Contexa database as the in-memory store keeps them, and a
  * decision or the use of an approval is made once. It runs only against the isolated database named by
  * {@code CONTEXA_TEST_DB_URL}, in a schema of its own that it drops afterwards.
  */
@@ -82,6 +83,7 @@ class JdbcAgentConfirmationStoreTest {
     }
 
     @Test
+    @DisplayName("The database keeps the confirmations as the in-memory store does")
     void theDatabaseKeepsTheConfirmationsAsTheInMemoryStoreDoes() {
         assertKeepsConfirmations(new JdbcAgentConfirmationStore(jdbc));
         assertKeepsConfirmations(new InMemoryAgentConfirmationStore());
@@ -89,6 +91,7 @@ class JdbcAgentConfirmationStoreTest {
 
     /** A value past what a column holds is kept the same by both stores, so a person reads the same in either. */
     @Test
+    @DisplayName("Both stores keep a value past its column the same way")
     void bothStoresKeepAValuePastItsColumnTheSameWay() {
         AgentConfirmation oversized = new AgentConfirmation("c-big", null, "DELEGATED_AGENT", "alice", "report-agent",
                 null, "alice", "hash-1", "M".repeat(20), "/" + "a".repeat(3000), AgentConfirmation.REQUESTED, null,
@@ -111,6 +114,7 @@ class JdbcAgentConfirmationStoreTest {
 
     /** The size of the request's body is kept alike, and so is a size never recorded; the body itself is not kept. */
     @Test
+    @DisplayName("Both stores keep the size of the request's body")
     void bothStoresKeepTheSizeOfTheRequestsBody() {
         for (AgentConfirmationStore store : List.of(new JdbcAgentConfirmationStore(jdbc),
                 new InMemoryAgentConfirmationStore())) {
@@ -144,6 +148,7 @@ class JdbcAgentConfirmationStoreTest {
      * store gets the confirmation, and the request it was asked for is refused alike.
      */
     @Test
+    @DisplayName("Neither store takes a confirmation whose identifiers it cannot keep")
     void neitherStoreTakesAConfirmationWhoseIdentifiersItCannotKeep() {
         List<ZeroTrustSubject> unkeepable = List.of(
                 new ZeroTrustSubject(null, "alice", SubjectKind.DELEGATED_AGENT, "report-agent", "d".repeat(65)),

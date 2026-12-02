@@ -17,10 +17,10 @@ package io.contexa.autoconfigure.ai;
 
 import jakarta.servlet.Filter;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 
 /**
- * Where Contexa's servlet filters run (R-10 of docs/agent/운영모드-정상화-구현계획.md). The ones that act on what the Spring
+ * Where Contexa's servlet filters run. The ones that act on what the Spring
  * Security filter chain established run in Contexa's one filter slot ({@link ContexaFilterSlot}), mapped after that
  * chain and after every filter of the application's, whatever the mode and the ownership, in a fixed order: the bridge,
  * the CHALLENGE, the BLOCK and ESCALATE, the guard of the user paths, the URL policies, the session tracking. The
@@ -38,7 +38,7 @@ public final class ContexaServletFilterOrder {
     public static final int ACCESS_CONTROL = 3;
     public static final int USER_PATH_GUARD = 4;
     /**
-     * The URL policies on the application's requests (R-7 of docs/agent/운영모드-정상화-구현계획.md), in every way of running
+     * The URL policies on the application's requests, in every way of running
      * Contexa: after the decisions, as authorization is last in Contexa's own chain.
      */
     public static final int URL_POLICY = 5;
@@ -58,9 +58,9 @@ public final class ContexaServletFilterOrder {
     }
 
     /** The order of the Spring Security filter chain ({@code spring.security.filter.order}, -100 by default). */
-    public static int securityFilterOrder(ObjectProvider<SecurityProperties> securityProperties) {
-        SecurityProperties properties = securityProperties != null ? securityProperties.getIfAvailable() : null;
-        return properties != null ? properties.getFilter().getOrder() : SecurityProperties.DEFAULT_FILTER_ORDER;
+    public static int securityFilterOrder(ObjectProvider<SecurityFilterProperties> securityProperties) {
+        SecurityFilterProperties properties = securityProperties != null ? securityProperties.getIfAvailable() : null;
+        return properties != null ? properties.getOrder() : SecurityFilterProperties.DEFAULT_FILTER_ORDER;
     }
 
     /**

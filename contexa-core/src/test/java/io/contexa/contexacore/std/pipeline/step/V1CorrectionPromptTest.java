@@ -31,10 +31,10 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-1: the short v1.0 answer is asked again in the words of its prompt document. K31: the output contract
- * correction asks for the one explanation judged most likely, as the v5 answer gives it, not for explanations; K32: an
+ * The short v1.0 answer is asked again in the words of its prompt document. The output contract
+ * correction asks for the one explanation judged most likely, as the v5 answer gives it, not for explanations; an
  * answer weaker than an enforced floor is asked for the floor or a stronger response; a version with the decision
- * rules (D6) is asked as the rules ask.
+ * rules is asked as the rules ask.
  */
 class V1CorrectionPromptTest {
 
@@ -96,7 +96,7 @@ class V1CorrectionPromptTest {
     }
 
     /**
-     * Plan 3.4: the correction is the one of the version the decision runs, which the strategy hands to the call; a
+     * The correction is the one of the version the decision runs, which the strategy hands to the call; a
      * version of another product release asks in its own words.
      */
     @Test

@@ -15,7 +15,8 @@
  */
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.core.CoreDataAutoConfiguration;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
@@ -74,10 +75,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The versions of the prompts in the database (plan 3.3, 3.4, 3.7, 3.8): the version service with the product documents
+ * The versions of the prompts in the database: the version service with the product documents
  * of the build and the registry row each version gets, the store the engine finds a version in (the database first,
- * the product documents behind it, plan 3.8 11), the resolver that chooses the version of every decision (the label of
- * the screen, the setting, the newest Contexa version, plan 3.4), the audit log of what is done to a version, the start
+ * the product documents behind it), the resolver that chooses the version of every decision (the label of
+ * the screen, the setting, the newest Contexa version), the audit log of what is done to a version, the start
  * of a node (the product versions registered, the rows of earlier bundles retired) and, with
  * {@code contexa.prompt.versions.directory}, the document folder read at start and every minute.
  *
@@ -92,13 +93,13 @@ import java.util.Optional;
 @ConditionalOnBean(name = "contexaJdbcTemplate")
 public class PromptVersionAutoConfiguration {
 
-    /** The setting of the document folder (plan 3.8, 8); no folder is read without it. */
+    /** The setting of the document folder; no folder is read without it. */
     static final String FOLDER_PROPERTY = "contexa.prompt.versions.directory";
 
     /** The context window a model's capabilities carry when nothing declared one. */
     static final int UNDECLARED_CONTEXT_WINDOW = ModelDescriptor.ModelCapabilities.builder().build().getContextWindow();
 
-    /** Plan 3.7: the console's audit log, else no record (a host without the audit facade). */
+    /** The console's audit log, else no record (a host without the audit facade). */
     @Bean(name = "contexaPromptVersionAudit")
     @ConditionalOnMissingBean(PromptVersionAudit.class)
     public PromptVersionAudit promptVersionAudit(ObjectProvider<CentralAuditFacade> centralAuditFacade) {
@@ -133,7 +134,7 @@ public class PromptVersionAutoConfiguration {
     }
 
     /**
-     * Plan 3.11: the prompts other than the security decision that run from their versions, after it in the version
+     * The prompts other than the security decision that run from their versions, after it in the version
      * screens: the four IAM templates and the three query rewrites of the RAG searches.
      */
     @Bean(name = "contexaVersionedPrompts")
@@ -147,7 +148,7 @@ public class PromptVersionAutoConfiguration {
     }
 
     /**
-     * Plan 3.9: the versions of the database as the release gate, the rollback and the replay of a sealed decision read
+     * The versions of the database as the release gate, the rollback and the replay of a sealed decision read
      * them; the version a scope decides with is the one the decision's selector chooses.
      */
     @Bean(name = "contexaPromptVersionCatalog")
@@ -159,7 +160,7 @@ public class PromptVersionAutoConfiguration {
                 promptBundleSelector::getIfAvailable);
     }
 
-    /** Plan 3.8 (2, 7, 11): the store the engine reads a version from, the product documents behind the database. */
+    /** The store the engine reads a version from, the product documents behind the database. */
     @Bean(name = "contexaPromptVersionStore")
     @ConditionalOnMissingBean(PromptVersionStore.class)
     public PromptVersionStore promptVersionStore(PromptVersionService contexaPromptVersionService,
@@ -171,7 +172,7 @@ public class PromptVersionAutoConfiguration {
     }
 
     /**
-     * Plan 3.11: the version each call of a prompt other than the security decision draws, from the resolver and the
+     * The version each call of a prompt other than the security decision draws, from the resolver and the
      * store; they are looked up at the first call, so the templates can be made before them.
      */
     @Bean(name = "contexaPromptVersionInUse")
@@ -182,7 +183,7 @@ public class PromptVersionAutoConfiguration {
     }
 
     /**
-     * Plan 3.4: the version of every decision, from the label of the request's scope (else the platform's), the setting
+     * The version of every decision, from the label of the request's scope (else the platform's), the setting
      * {@code contexa.security.tiered.prompt-bundle.active} read for each decision, and the newest Contexa version. The
      * registry is the one the descriptor resolver reads, so both share its cached releases and invalidation poll.
      */
@@ -203,21 +204,21 @@ public class PromptVersionAutoConfiguration {
         }
         else if (descriptorResolver != null) {
             registry = new JdbcPromptGovernanceDescriptorResolver(jdbcTemplate,
-                    objectMapper.getIfAvailable(ObjectMapper::new)).registrySelector();
+                    objectMapper.getIfAvailable(ContexaJsonMappers::mapper)).registrySelector();
         }
         TieredStrategyProperties properties = tieredStrategyProperties.getIfAvailable(TieredStrategyProperties::new);
         PromptVersionResolver resolver = new PromptVersionResolver(registry, contexaPromptVersionService,
                 () -> properties.getPromptBundle().getActive(), Clock.systemUTC());
-        // Plan 3.4: a version that decides outside the release gate is checked once for a measurement taken here.
+        // A version that decides outside the release gate is checked once for a measurement taken here.
         resolver.setQualityGateSource(qualityGateSource::getIfAvailable);
-        // Plan 3.4: and is then measured automatically, once, when this installation can measure.
+        // And is then measured automatically, once, when this installation can measure.
         resolver.setOutsideGateListener(outsideGateListener::getIfAvailable);
         return resolver;
     }
 
     /**
-     * Plan 3.5 (check 4): the context of the model that decides first, the answer and the longest recent input, each
-     * recent decision measured with the version it ran (K70).
+     * The context of the model that decides first, the answer and the longest recent input, each
+     * recent decision measured with the version it ran.
      */
     @Bean(name = "contexaPromptVersionLengthLimits")
     @ConditionalOnMissingBean
@@ -228,7 +229,7 @@ public class PromptVersionAutoConfiguration {
                                                                ObjectProvider<PromptVersionStore> store) {
         return new PromptVersionLengthLimits(() -> jdbcTemplate,
                 () -> firstLayerModel(llmProperties, models).map(ModelDescriptor::getProvider).orElse(null),
-                // K54: no setting declares a model's context window; the capabilities carry their builder's default,
+                // No setting declares a model's context window; the capabilities carry their builder's default,
                 // which says nothing of the model, so the context is not known and nothing is refused for length.
                 () -> firstLayerModel(llmProperties, models).map(ModelDescriptor::getCapabilities)
                         .map(ModelDescriptor.ModelCapabilities::getContextWindow)
@@ -256,7 +257,7 @@ public class PromptVersionAutoConfiguration {
         return Optional.ofNullable(registry.getDescriptor(properties.getModelNameForTier(1)));
     }
 
-    /** Plan 3.8 (8): the document folder of this node, when the setting names one. */
+    /** The document folder of this node, when the setting names one. */
     @Bean(name = "contexaPromptVersionFolderScanner")
     @ConditionalOnMissingBean
     @ConditionalOnProperty(name = FOLDER_PROPERTY)

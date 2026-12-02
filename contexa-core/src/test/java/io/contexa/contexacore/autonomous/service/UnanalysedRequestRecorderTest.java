@@ -29,6 +29,7 @@ import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -53,9 +54,9 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * N-SES-1: a request answered by the decision already in force (an ALLOW still valid, a stored restriction, the
- * request sent again after a passed step-up) is not analysed, yet it is part of what its session did. N-LRN-3: of
- * those, only the first request sent again after a passed step-up of the ones a filter stopped is learned.
+ * A request answered by the decision already in force (an ALLOW still valid, a stored restriction, the request sent
+ * again after a passed step-up) is not analysed, yet it is part of what its session did. Of those, only the first
+ * request sent again after a passed step-up of the ones a filter stopped is learned.
  */
 class UnanalysedRequestRecorderTest {
 
@@ -78,12 +79,13 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("An unanalysed request is learned only as the first one sent again of the requests a step up verified")
     void anUnanalysedRequestIsLearnedOnlyAsTheFirstOneSentAgainOfTheRequestsAStepUpVerified() {
-        // N-LRN-3 changes this test (P2 W5-2 design 1): a request a filter stopped under a CHALLENGE was kept as a fact
-        // of its session only, because a stopped request carries no method facts (P2-CHANGE-24). Sent again after the
-        // user passed the step-up, it reaches the protected method with them and is the verified user's request, so
-        // the first one sent again is learned as the challenged request is. Any other request answered by the decision
-        // in force is still not learned, and what is staged for it later is never committed (W5-3 D4).
+        // A request a filter stopped under a CHALLENGE used to be kept as a fact of its session only, because a
+        // stopped request carries no method facts. Sent again after the user passed the step-up, it reaches the
+        // protected method with them and is the verified user's request, so the first one sent again is learned as the
+        // challenged request is. Any other request answered by the decision in force is still not learned, and what is
+        // staged for it later is never committed.
         SecurityLearningService learning = mock(SecurityLearningService.class);
         VerificationLearningService verification = verification(learning);
         UnanalysedRequestRecorder learningRecorder = learningRecorder(verification);
@@ -121,8 +123,9 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("A request stopped under a block or sent again before the step up is not learned")
     void aRequestStoppedUnderABlockOrSentAgainBeforeTheStepUpIsNotLearned() {
-        // N-LRN-3: only the step-up a CHALLENGE asks for verifies the request a filter stopped, and only once passed.
+        // Only the step-up a CHALLENGE asks for verifies the request a filter stopped, and only once passed.
         SecurityLearningService learning = mock(SecurityLearningService.class);
         VerificationLearningService verification = verification(learning);
         UnanalysedRequestRecorder learningRecorder = learningRecorder(verification);
@@ -138,6 +141,7 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("An allowed request that was not analysed is recorded in its session once")
     void anAllowedRequestThatWasNotAnalysedIsRecordedInItsSessionOnce() {
         ZeroTrustSpringEvent event = event("request-1", "2026-09-30T03:17:00Z", 300);
 
@@ -155,8 +159,9 @@ class UnanalysedRequestRecorderTest {
                 .isEqualTo(Instant.parse("2026-09-30T03:17:00Z").toEpochMilli());
     }
 
-    /** RL-12: a request that passed before its verdict is a fact of its session, once, and is not learned. */
+    /** A request that passed before its verdict is a fact of its session, once, and is not learned. */
     @Test
+    @DisplayName("A request that passed before its verdict is recorded in its session once and is not learned")
     void aRequestThatPassedBeforeItsVerdictIsRecordedInItsSessionOnceAndIsNotLearned() {
         SecurityLearningService learning = mock(SecurityLearningService.class);
         UnanalysedRequestRecorder learningRecorder = learningRecorder(verification(learning));
@@ -171,8 +176,9 @@ class UnanalysedRequestRecorderTest {
         verify(learning, never()).learnVerifiedResend(any(), any(), any());
     }
 
-    /** PR-91: nothing resolves a request no analysis reaches again, so only its mark stays, not its session's history. */
+    /** Nothing resolves a request no analysis reaches again, so only its mark stays, not its session's history. */
     @Test
+    @DisplayName("A request no analysis reaches keeps only its mark")
     void aRequestNoAnalysisReachesKeepsOnlyItsMark() {
         ZeroTrustSpringEvent answered = event("request-1", "2026-09-30T03:17:00Z", 300);
         ZeroTrustSpringEvent passed = event("request-2", "2026-09-30T03:18:00Z", 0);
@@ -189,8 +195,9 @@ class UnanalysedRequestRecorderTest {
         assertThat(store.getRecentSessionProtectableAccesses(SESSION, 10)).containsExactly(EXPORTS, EXPORTS);
     }
 
-    /** PR-91: an analysis of the same request still running reads on what it staged. */
+    /** An analysis of the same request still running reads on what it staged. */
     @Test
+    @DisplayName("A request being analysed keeps its snapshot when the decision in force answers it meanwhile")
     void aRequestBeingAnalysedKeepsItsSnapshotWhenTheDecisionInForceAnswersItMeanwhile() {
         ZeroTrustSpringEvent event = event("request-1", "2026-09-30T03:17:00Z", 300);
         SecurityEvent analysed = ZeroTrustSecurityEventConverter.convert(event);
@@ -203,6 +210,7 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("A restricted request is recorded under the restriction in force")
     void aRestrictedRequestIsRecordedUnderTheRestrictionInForce() {
         unanalysed.record(event("request-1", "2026-09-30T03:17:00Z", 300), ZeroTrustAction.ALLOW);
         unanalysed.record(event("request-2", "2026-09-30T03:18:00Z", 200), ZeroTrustAction.CHALLENGE);
@@ -214,6 +222,7 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("No decision in force records nothing since the request is analysed")
     void noDecisionInForceRecordsNothingSinceTheRequestIsAnalysed() {
         unanalysed.record(event("request-1", "2026-09-30T03:17:00Z", 300), ZeroTrustAction.PENDING_ANALYSIS);
         unanalysed.record(event("request-2", "2026-09-30T03:18:00Z", 300), null);
@@ -225,6 +234,7 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("A request its analysis already recorded is not recorded again")
     void aRequestItsAnalysisAlreadyRecordedIsNotRecordedAgain() {
         ZeroTrustSpringEvent event = event("request-1", "2026-09-30T03:17:00Z", 300);
         recorder.commit(ZeroTrustSecurityEventConverter.convert(event), "BLOCK", true);
@@ -236,6 +246,7 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("The next analysed request sees what the session already exported under the decision in force")
     void theNextAnalysedRequestSeesWhatTheSessionAlreadyExportedUnderTheDecisionInForce() {
         unanalysed.record(event("request-1", "2026-09-30T03:17:00Z", 300), ZeroTrustAction.ALLOW);
 
@@ -253,6 +264,7 @@ class UnanalysedRequestRecorderTest {
     }
 
     @Test
+    @DisplayName("A request a web filter stopped is recorded under the action in force")
     void aRequestAWebFilterStoppedIsRecordedUnderTheActionInForce() {
         ZeroTrustEventPublisher publisher = mock(ZeroTrustEventPublisher.class);
         Authentication authentication = new UsernamePasswordAuthenticationToken("alice", "n/a", List.of());

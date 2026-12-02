@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.4, 5 step 5: the quality gate as the release gate applies it, for each of the five states a source of
+ * The quality gate as the release gate applies it, for each of the five states a source of
  * measurements answers with, in the warning and the blocking mode. The verdict is the one of the conditions;
  * what is applied follows the mode and the state: the warning mode keeps a blocked verdict and applies a warning, a
  * version that cannot be measured is warned of, a stale measurement always warns, and the missing measurement of the

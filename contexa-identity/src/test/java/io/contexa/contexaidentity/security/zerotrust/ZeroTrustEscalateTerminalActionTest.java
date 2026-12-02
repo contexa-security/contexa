@@ -17,11 +17,9 @@ package io.contexa.contexaidentity.security.zerotrust;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRedisRepository;
@@ -43,17 +41,19 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -77,7 +77,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-83, on the real filters and both real repositories: with allow-escalate-final-action off a stored ESCALATE meets
+ * On the real filters and both real repositories: with allow-escalate-final-action off a stored ESCALATE meets
  * the fallback's own answer. The user is not held with a 423, is not promoted to BLOCK and passes the step-up that
  * answers the CHALLENGE. With the setting on, the hold and the promotion stay as they were.
  */
@@ -131,6 +131,7 @@ class ZeroTrustEscalateTerminalActionTest {
     // ----- allow-escalate-final-action off: what a held user meets after the upgrade -----
 
     @Test
+    @DisplayName("In memory: an ESCALATE past its TTL meets the challenge, not a block")
     void inMemoryAnEscalatePastItsTtlMeetsTheChallengeNotABlock() throws Exception {
         MovingClock clock = new MovingClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -141,6 +142,7 @@ class ZeroTrustEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("Redis: an ESCALATE past its TTL meets the challenge, not a block")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnEscalatePastItsTtlMeetsTheChallengeNotABlock() throws Exception {
         ZeroTrustActionRepository repository = redis();
@@ -151,6 +153,7 @@ class ZeroTrustEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("In memory: a live ESCALATE meets the challenge, not a hold")
     void inMemoryALiveEscalateMeetsTheChallengeNotAHold() throws Exception {
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository();
         repository.saveFinalAction(user, ZeroTrustAction.ESCALATE, fields());
@@ -159,6 +162,7 @@ class ZeroTrustEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("Redis: a live ESCALATE meets the challenge, not a hold")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisALiveEscalateMeetsTheChallengeNotAHold() throws Exception {
         ZeroTrustActionRepository repository = redis();
@@ -193,6 +197,7 @@ class ZeroTrustEscalateTerminalActionTest {
 
     /** The access filter alone, on a path the challenge filter leaves to the sign-in: nothing promotes the user. */
     @Test
+    @DisplayName("In memory: the access filter alone leaves the ended action to the challenge")
     void inMemoryTheAccessFilterAloneLeavesTheEndedActionToTheChallenge() throws Exception {
         MovingClock clock = new MovingClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -210,6 +215,7 @@ class ZeroTrustEscalateTerminalActionTest {
 
     /** The step-up answers the ended CHALLENGE, which an ESCALATE never let it do. */
     @Test
+    @DisplayName("In memory: the step-up releases the user")
     void inMemoryTheStepUpReleasesTheUser() {
         MovingClock clock = new MovingClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -221,6 +227,7 @@ class ZeroTrustEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("Redis: the step-up releases the user")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTheStepUpReleasesTheUser() {
         ZeroTrustActionRepository repository = redis();
@@ -248,6 +255,7 @@ class ZeroTrustEscalateTerminalActionTest {
      * the filter ends it there, once, never as a BLOCK; the retry meets the fallback.
      */
     @Test
+    @DisplayName("A repository that keeps its ESCALATE is ended by the filter, not promoted")
     void aRepositoryThatKeepsItsEscalateIsEndedByTheFilterNotPromoted() throws Exception {
         ZeroTrustActionRepository own = mock(ZeroTrustActionRepository.class);
         when(own.getCurrentAction(eq(user), anyString())).thenReturn(ZeroTrustAction.ESCALATE);
@@ -266,6 +274,7 @@ class ZeroTrustEscalateTerminalActionTest {
 
     /** allow-escalate-final-action on: 423 while the analysis is in its TTL, a BLOCK with its record after it. */
     @Test
+    @DisplayName("In memory: an allowed final ESCALATE is held and then promoted")
     void inMemoryAnAllowedFinalEscalateIsHeldAndThenPromoted() throws Exception {
         MovingClock clock = new MovingClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -283,6 +292,7 @@ class ZeroTrustEscalateTerminalActionTest {
     }
 
     @Test
+    @DisplayName("Redis: an allowed final ESCALATE is promoted past its TTL")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAnAllowedFinalEscalateIsPromotedPastItsTtl() throws Exception {
         ZeroTrustActionRepository repository = redis();
@@ -297,6 +307,7 @@ class ZeroTrustEscalateTerminalActionTest {
 
     /** escalate-fallback-action BLOCK: the setting asks for a BLOCK; the filter writes it with its flag and record. */
     @Test
+    @DisplayName("In memory: a terminal block is written by the filter with its record")
     void inMemoryATerminalBlockIsWrittenByTheFilterWithItsRecord() throws Exception {
         MovingClock clock = new MovingClock();
         InMemoryZeroTrustActionRepository repository = new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
@@ -365,12 +376,12 @@ class ZeroTrustEscalateTerminalActionTest {
 
     /** The production Redis template: string keys, Contexa's typed JSON values. */
     private static RedisTemplate<String, Object> objectTemplate(LettuceConnectionFactory connections) {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        GenericJackson2JsonRedisSerializer json = new ContexaJsonRedisSerializer(
-                ContexaJsonRedisSerializer.activateDefaultTyping(mapper));
+        GenericJacksonJsonRedisSerializer json = new ContexaJsonRedisSerializer(
+                ContexaJsonRedisSerializer.activateDefaultTyping(ContexaJsonMappers.builder()
+                        .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                        .changeDefaultVisibility(visibility ->
+                                visibility.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY)))
+                        .build());
         StringRedisSerializer keys = new StringRedisSerializer();
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connections);

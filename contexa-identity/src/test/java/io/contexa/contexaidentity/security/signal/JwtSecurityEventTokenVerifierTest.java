@@ -23,6 +23,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.contexa.contexacore.autonomous.signal.SecurityEventToken;
 import io.contexa.contexacore.autonomous.signal.SecurityEventTokenVerifier;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
@@ -37,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * docs/agent A5-8: a pushed Security Event Token is taken only from a configured transmitter, with its signature, the
+ * A pushed Security Event Token is taken only from a configured transmitter, with its signature, the
  * {@code secevent+jwt} type, this receiver as audience, events and an identifier; anything else is refused with the
  * RFC 8935 error.
  */
@@ -49,10 +50,12 @@ class JwtSecurityEventTokenVerifierTest {
     private final KeyPair transmitterKey = rsa();
     private final KeyPair otherKey = rsa();
     private final JwtSecurityEventTokenVerifier verifier = new JwtSecurityEventTokenVerifier(Map.of(ISSUER,
-            NimbusJwtDecoder.withPublicKey((RSAPublicKey) transmitterKey.getPublic())
-                    .jwtProcessorCustomizer(JwtSecurityEventTokenVerifier.typeCustomizer()).build()), AUDIENCE);
+            JwtSecurityEventTokenVerifier.withSecurityEventChecks(
+                    NimbusJwtDecoder.withPublicKey((RSAPublicKey) transmitterKey.getPublic())
+                            .jwtProcessorCustomizer(JwtSecurityEventTokenVerifier.typeCustomizer()).build())), AUDIENCE);
 
     @Test
+    @DisplayName("A transmitter's token is verified and read")
     void aTransmittersTokenIsVerifiedAndRead() throws Exception {
         SecurityEventToken token = verifier.verify(sign(transmitterKey, JwtSecurityEventTokenVerifier.SECEVENT,
                 ISSUER, AUDIENCE, true));
@@ -64,6 +67,7 @@ class JwtSecurityEventTokenVerifierTest {
     }
 
     @Test
+    @DisplayName("Any other token is refused with its error")
     void anyOtherTokenIsRefusedWithItsError() throws Exception {
         assertRefused(sign(otherKey, JwtSecurityEventTokenVerifier.SECEVENT, ISSUER, AUDIENCE, true), "invalid_key");
         assertRefused(sign(transmitterKey, JOSEObjectType.JWT, ISSUER, AUDIENCE, true), "invalid_key");

@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaidentity.security.filter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.MfaPageConfig;
 import io.contexa.contexacommon.properties.MfaSettings;
@@ -2353,7 +2354,7 @@ public class DefaultMfaPageGeneratingFilter extends OncePerRequestFilter {
         return csrfToken != null ? csrfToken.getParameterName() : "_csrf";
     }
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = ContexaJsonMappers.mapper();
 
     private String injectMfaConfig(String page, HttpServletRequest request) {
         // the pages are written with lang="en": they say the language they are written in

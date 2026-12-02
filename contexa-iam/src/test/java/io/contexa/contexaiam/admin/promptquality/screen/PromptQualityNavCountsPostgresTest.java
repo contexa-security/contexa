@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexaiam.admin.promptquality.cases.PromptQualityCases;
 import io.contexa.contexaiam.admin.promptquality.evidence.JdbcSealedEvidencePackageRepository;
@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -53,7 +54,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Quality plan 3.8 on a database with the schema of a new installation: the counts of the menu bar, read by the
+ * Run on a database with the schema of a new installation: the counts of the menu bar, read by the
  * services of the screens, are the cases of the default set and those kept in the scope, waiting or not; the
  * measurements on the labelled cases and the trials of the scope, of every state; the versions of the scope the version
  * list shows; and the decisions sealed in the last seven days. Another scope's rows, another prompt's and older seals
@@ -66,7 +67,7 @@ class PromptQualityNavCountsPostgresTest {
     private static final String PLATFORM = PromptVersionService.PLATFORM_SCOPE;
     private static final String TENANT = "tenant-a";
     private static final Instant NOW = Instant.parse("2026-11-22T12:00:00Z");
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
 

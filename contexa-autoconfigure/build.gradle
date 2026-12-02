@@ -1,5 +1,5 @@
-// contexa-autoconfigure는 subprojects 설정을 상속받으므로
-// plugins, java, configurations는 이미 적용됨
+// contexa-autoconfigure inherits the subprojects configuration, so
+// the plugins, the java settings and the configurations are already applied
 
 dependencies {
     compileOnly project(':contexa-common')
@@ -10,33 +10,64 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-autoconfigure'
     annotationProcessor 'org.springframework.boot:spring-boot-autoconfigure-processor'
 
-    compileOnly 'org.springframework.statemachine:spring-statemachine-core:4.0.0'
-    compileOnly 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    compileOnly 'org.springframework.statemachine:spring-statemachine-core'
+    compileOnly 'org.springframework.statemachine:spring-statemachine-data-redis'
 
     compileOnly 'org.springframework.boot:spring-boot-starter-security'
 
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-client'
-    compileOnly 'org.springframework.security:spring-security-oauth2-authorization-server:1.5.1'
+    compileOnly 'org.springframework.security:spring-security-oauth2-authorization-server'
 
     compileOnly 'org.springframework.boot:spring-boot-starter-webflux'
     compileOnly 'org.springframework.boot:spring-boot-actuator'
+    // Spring Boot 4 split spring-boot-autoconfigure into a module per technology: the classes Contexa compiled against in
+    // that one jar now come from these modules, on the same terms as the libraries around them.
+    compileOnly 'org.springframework.boot:spring-boot-health'
+    // the model clients' request factories (Boot's HTTP client settings) and the RestClient customizer, both in
+    // spring-boot-autoconfigure before Spring Boot 4; Spring Security 7 moved WebAuthn out of spring-security-web
+    compileOnly 'org.springframework.boot:spring-boot-http-client'
+    compileOnly 'org.springframework.boot:spring-boot-restclient'
+    // the application's WebClient customizers, read for the copy of its builder that Contexa's model streams start from
+    compileOnly 'org.springframework.boot:spring-boot-webclient'
+    compileOnly 'org.springframework.security:spring-security-webauthn'
+    testImplementation 'org.springframework.boot:spring-boot-restclient'
+    testImplementation 'org.springframework.boot:spring-boot-webclient'
+    testImplementation 'org.springframework.security:spring-security-webauthn'
+    testImplementation 'org.springframework.boot:spring-boot-health'
+    testImplementation 'org.springframework.boot:spring-boot-mail'
+    testImplementation 'org.springframework.boot:spring-boot-kafka'
+    testImplementation 'org.springframework.boot:spring-boot-cache'
+    testImplementation 'org.springframework.boot:spring-boot-thymeleaf'
+    testImplementation 'org.springframework.boot:spring-boot-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-http-client'
+    testImplementation 'org.springframework.boot:spring-boot-security-oauth2-authorization-server'
+    testImplementation 'org.springframework.boot:spring-boot-security-oauth2-resource-server'
     compileOnly 'io.micrometer:micrometer-core'
 
     compileOnly 'org.springframework.ai:spring-ai-autoconfigure-model-chat-client'
 
     compileOnly 'org.springframework.boot:spring-boot-starter-mail'
-    // IAM-D31: the console's seed texts are written in the page's language by a Thymeleaf post-processor.
+    // The console's seed texts are written in the page's language by a Thymeleaf post-processor.
     compileOnly 'org.springframework.boot:spring-boot-starter-thymeleaf'
     compileOnly("org.springframework.kafka:spring-kafka")
     testImplementation("org.springframework.kafka:spring-kafka")
     compileOnly 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
-    compileOnly("org.redisson:redisson:3.48.0")
+    compileOnly("org.redisson:redisson:4.8.0")
 
     compileOnly 'org.springframework.ai:spring-ai-starter-mcp-client'
     compileOnly 'org.springframework.ai:spring-ai-ollama'
     compileOnly 'org.springframework.ai:spring-ai-anthropic'
-    // O-4: Contexa's vector store on its own database, built like Spring AI's PgVectorStore auto-configuration.
+    compileOnly 'org.springframework.ai:spring-ai-openai'
+    // Contexa's own OpenAI client reads the connection the way Spring AI's OpenAI auto-configuration does (as in 3.x, where
+    // Contexa's model calls went through a request factory of its own)
+    compileOnly 'org.springframework.ai:spring-ai-autoconfigure-model-openai'
+    // the class names of Spring AI's auto-configurations that Contexa orders itself against, checked on the test class path
+    testImplementation 'org.springframework.ai:spring-ai-autoconfigure-model-anthropic'
+    testImplementation 'org.springframework.ai:spring-ai-autoconfigure-model-openai'
+    testImplementation 'org.springframework.ai:spring-ai-autoconfigure-model-ollama'
+    testImplementation 'org.springframework.ai:spring-ai-autoconfigure-model-chat-client'
+    // Contexa's vector store on its own database, built like Spring AI's PgVectorStore auto-configuration.
     compileOnly 'org.springframework.ai:spring-ai-pgvector-store'
     compileOnly 'org.springframework.ai:spring-ai-autoconfigure-vector-store-pgvector'
 
@@ -56,7 +87,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-security'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
-    testImplementation 'org.springframework.security:spring-security-oauth2-authorization-server:1.5.1'
+    testImplementation 'org.springframework.security:spring-security-oauth2-authorization-server'
     testImplementation 'org.springframework.ai:spring-ai-openai'
     testImplementation 'org.springframework.ai:spring-ai-ollama'
     testImplementation 'org.springframework.ai:spring-ai-pgvector-store'
@@ -100,10 +131,10 @@ configurations {
 }
 
 dependencies {
-    testCompileOnly("org.redisson:redisson:3.48.0")
-    testCompileOnly 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
-    distributedClasspathTest("org.redisson:redisson:3.48.0")
-    distributedClasspathTest 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    testCompileOnly("org.redisson:redisson:4.8.0")
+    testCompileOnly 'org.springframework.statemachine:spring-statemachine-data-redis'
+    distributedClasspathTest("org.redisson:redisson:4.8.0")
+    distributedClasspathTest 'org.springframework.statemachine:spring-statemachine-data-redis'
 }
 
 def distributedClasspathTest = tasks.register('distributedClasspathTest', Test) {

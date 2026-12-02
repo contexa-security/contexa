@@ -26,9 +26,9 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * An operator's control of what an agent learned (docs/agent A3-8, AG-11j): the learning of an agent, or of one of its
+ * An operator's control of what an agent learned: the learning of an agent, or of one of its
  * delegations, is quarantined (kept but never read, and nothing more is learned while it lasts), released, or removed.
- * An agent's learning is its stored baselines and work-profile observations under its learning keys (A3-1) and its
+ * An agent's learning is its stored baselines and work-profile observations under its learning keys and its
  * decision records; a delegation's is its decision records only. An agent's baseline and work profile are kept per
  * agent, not per delegation, and are read and learned before a request's delegation record is looked up, so only the
  * agent's quarantine stops them. The learning of other agents and of people is never touched.

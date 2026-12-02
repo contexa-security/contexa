@@ -15,8 +15,8 @@
  */
 package io.contexa.contexacore.std.streaming;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
@@ -226,7 +226,7 @@ public class DefaultStandardStreamingService implements StandardStreamingService
                     "code", errorCode != null ? errorCode : "UNKNOWN",
                     "message", errorMessage != null ? errorMessage : "Unknown error");
             return objectMapper.writeValueAsString(errorMap);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to serialize error JSON", e);
             return "{\"code\":\"SERIALIZATION_ERROR\",\"message\":\"Failed to serialize error\"}";
         }

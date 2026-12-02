@@ -27,7 +27,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W3-6: the outside threat feed's own words leave the v20 threat match for the UNTRUSTED TEXT block. */
+/** The outside threat feed's own words leave the v20 threat match for the UNTRUSTED TEXT block. */
 class SecurityDecisionPromptSectionsOutsideTextTest {
 
     private final SecurityDecisionPromptSections sections = new SecurityDecisionPromptSections(

@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
@@ -50,6 +49,7 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -64,7 +64,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * D68: a URL policy whose condition cannot be evaluated on a request denied nothing and permitted nothing: the request
+ * A URL policy whose condition cannot be evaluated on a request denied nothing and permitted nothing: the request
  * failed with 500, and with it every request the policy covers. Such a condition denies the request now, a function no
  * context has is refused when the policy is loaded, and the seed template's {@code #isBusinessHours()} evaluates.
  */
@@ -137,13 +137,13 @@ class CustomDynamicAuthorizationManagerConditionFailureTest {
                             throw challenge;
                         }, 1L, "policy-1");
 
-        assertThatThrownBy(() -> guarded.check(() -> user,
+        assertThatThrownBy(() -> guarded.authorize(() -> user,
                 new RequestAuthorizationContext(new MockHttpServletRequest("GET", REQUEST_PATH))))
                 .isSameAs(challenge);
     }
 
     @Test
-    @DisplayName("D29: a decision without an AI assessment is audited with a code, not an English sentence")
+    @DisplayName("A decision without an AI assessment is audited with a code, not an English sentence")
     void theAuditReasonIsACode() {
         CentralAuditFacade audit = mock(CentralAuditFacade.class);
         when(policyRetrievalPoint.findUrlPolicies()).thenReturn(List.of(policy(1L, Policy.Effect.ALLOW, 10, "permitAll")));
@@ -172,7 +172,7 @@ class CustomDynamicAuthorizationManagerConditionFailureTest {
 
     private AuthorizationDecision check(CustomDynamicAuthorizationManager manager) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", REQUEST_PATH);
-        return manager.check(() -> user, new RequestAuthorizationContext(request));
+        return manager.authorize(() -> user, new RequestAuthorizationContext(request));
     }
 
     private Policy policy(long id, Policy.Effect effect, int priority, String condition) {

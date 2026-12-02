@@ -15,12 +15,12 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.function.Supplier;
 
@@ -45,7 +45,7 @@ public class LocalContexaCacheService extends AbstractContexaCacheService {
         if (cachedJson != null) {
             try {
                 return objectMapper.readValue(cachedJson, typeRef);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 log.error("Local cache deserialization failed: {}", key, e);
                 localCache.invalidate(key);
             }
@@ -65,7 +65,7 @@ public class LocalContexaCacheService extends AbstractContexaCacheService {
             String json = objectMapper.writeValueAsString(value);
             Cache<String, String> localCache = getOrCreateDomainCache(domain);
             localCache.put(key, json);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Local cache serialization failed: {}", key, e);
         }
     }

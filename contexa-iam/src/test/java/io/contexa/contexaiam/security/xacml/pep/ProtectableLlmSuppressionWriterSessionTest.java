@@ -15,10 +15,11 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -36,7 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-11 (PR-59): a suppressed model call names the session by its reference, as the decision observations do. */
+/** A suppressed model call names the session by its reference, as the decision observations do. */
 class ProtectableLlmSuppressionWriterSessionTest {
 
     @AfterEach
@@ -45,6 +46,7 @@ class ProtectableLlmSuppressionWriterSessionTest {
     }
 
     @Test
+    @DisplayName("A suppression keeps no live session ID")
     void aSuppressionKeepsNoLiveSessionId() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/orders");
         request.setSession(new MockHttpSession(null, "LIVE-SESSION-1"));
@@ -53,7 +55,7 @@ class ProtectableLlmSuppressionWriterSessionTest {
         MethodInvocation invocation = mock(MethodInvocation.class);
         when(invocation.getMethod()).thenReturn(Object.class.getMethod("toString"));
 
-        new ProtectableLlmSuppressionWriter(() -> jdbc, new ObjectMapper(), null)
+        new ProtectableLlmSuppressionWriter(() -> jdbc, ContexaJsonMappers.mapper(), null)
                 .recordSuppressed(new TestingAuthenticationToken("alice", "n/a"), invocation, "REASON", "ENFORCE");
 
         ArgumentCaptor<Object[]> arguments = ArgumentCaptor.forClass(Object[].class);

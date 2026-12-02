@@ -24,7 +24,7 @@ import org.springframework.beans.factory.BeanFactory;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.beans.factory.ObjectProvider;
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.metrics.AuthorizationMetrics;
@@ -48,7 +48,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -104,7 +104,7 @@ public class IamXacmlPepAutoConfiguration {
         if (authorizationDenialRecorder != null) {
             manager.setAuthorizationDenialRecorder(authorizationDenialRecorder);
         }
-        // A1-8: enforced unless zero trust runs in SHADOW mode, read per request so a mode change applies at once.
+        // Enforced unless zero trust runs in SHADOW mode, read per request so a mode change applies at once.
         delegatorAuthority.ifAvailable(authority -> manager.setDelegatorAuthority(authority, () -> {
             SecurityZeroTrustProperties zeroTrust = securityZeroTrustProperties.getIfAvailable();
             return zeroTrust == null || zeroTrust.isEnforcementEnabled();
@@ -125,9 +125,9 @@ public class IamXacmlPepAutoConfiguration {
     }
 
     /**
-     * A1-8: the authority of the person a delegated agent acts for comes from a {@link DelegatorAuthoritySource} bean,
+     * The authority of the person a delegated agent acts for comes from a {@link DelegatorAuthoritySource} bean,
      * else from the store that names the people of tokens ({@link ContexaUserStore#of}: the application's when it has
-     * one, else Contexa's, taken by its name, R-6 of docs/agent/운영모드-정상화-구현계획.md).
+     * one, else Contexa's, taken by its name).
      */
     @Bean(name = "contexaDelegatorAuthority")
     @ConditionalOnMissingBean
@@ -151,9 +151,9 @@ public class IamXacmlPepAutoConfiguration {
     }
 
     /**
-     * R-7 of docs/agent/운영모드-정상화-구현계획.md: the URL policies on the application's requests, in every way of running
-     * Contexa, in Contexa's filter slot behind the Spring Security filter chain and after Contexa's other enforcement there
-     * (R-10), with the manager of Contexa's own chain. A request no policy decides keeps the application's decision; a
+     * The URL policies on the application's requests, in every way of running
+     * Contexa, in Contexa's filter slot behind the Spring Security filter chain and after Contexa's other enforcement there,
+     * with the manager of Contexa's own chain. A request no policy decides keeps the application's decision; a
      * request one of Contexa's own chains takes (in mode FULL its main chain takes what the application's narrowed chains
      * leave) is that chain's.
      */
@@ -162,7 +162,7 @@ public class IamXacmlPepAutoConfiguration {
     public ContexaSlotFilterRegistration<UrlPolicyEnforcementFilter> urlPolicyEnforcementFilterRegistration(
             CustomDynamicAuthorizationManager contexaCustomDynamicAuthorizationManager,
             @Qualifier("contexaObjectMapper") ObjectMapper objectMapper,
-            ObjectProvider<SecurityProperties> securityProperties,
+            ObjectProvider<SecurityFilterProperties> securityProperties,
             ListableBeanFactory beanFactory) {
         return ContexaServletFilterOrder.member(new UrlPolicyEnforcementFilter(contexaCustomDynamicAuthorizationManager,
                         new ApplicationChainRequests(beanFactory), objectMapper), "contexaUrlPolicyEnforcementFilter",

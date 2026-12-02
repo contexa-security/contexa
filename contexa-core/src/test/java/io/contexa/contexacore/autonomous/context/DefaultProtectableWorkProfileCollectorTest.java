@@ -116,7 +116,7 @@ class DefaultProtectableWorkProfileCollectorTest {
                 .orElseThrow();
 
         assertThat(snapshot.getObservationCount()).isEqualTo(1);
-        // One observation is below the 7-day minimum sample, so the view reads the 30-day window (W2-3, A-19).
+        // One observation is below the 7-day minimum sample, so the view reads the 30-day window.
         assertThat(snapshot.getWindowDays()).isEqualTo(30);
         assertThat(snapshot.getFrequentProtectableResources()).containsExactly("/api/customer/list");
         assertThat(snapshot.getFrequentActionFamilies()).containsExactly("READ");
@@ -244,7 +244,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("an export counts as an export and a download as a read, in one vocabulary with stored families (W2-1)")
+    @DisplayName("an export counts as an export and a download as a read, in one vocabulary with stored families")
     void collect_countsActionsInOneVocabulary() {
         SecurityEvent download = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, 0),
                 "/api/documents/D-1/download", "GET", null, "REPORT", "HIGH", true, true, null);
@@ -264,12 +264,13 @@ class DefaultProtectableWorkProfileCollectorTest {
                         true, true, null))
                 .orElseThrow();
 
-        // A-5: the usual ratio counted a bulk export as a write (50:50:0).
+        // The usual ratio once counted a bulk export as a write (50:50:0).
         assertThat(snapshot.getNormalReadWriteExportRatio()).isEqualTo("50:25:25");
         assertThat(snapshot.getFrequentActionFamilies()).containsExactlyInAnyOrder("READ", "WRITE", "EXPORT");
     }
 
     @Test
+    @DisplayName("Collect takes the usual hours from the baseline view")
     void collect_takesTheUsualHoursFromTheBaselineView() {
         for (int index = 0; index < 12; index++) {
             collect(event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, index < 10 ? 9 : 15, index),
@@ -281,17 +282,18 @@ class DefaultProtectableWorkProfileCollectorTest {
                         true, true, null))
                 .orElseThrow();
 
-        // B-9: the work profile's usual hours are the view's (the top six by count used to make 15:00 usual too).
+        // The work profile's usual hours are the view's (the top six by count used to make 15:00 usual too).
         BaselineView view = snapshot.getBaselineView();
         assertThat(view.observations()).isEqualTo(12);
         assertThat(snapshot.getNormalAccessHours()).isEqualTo(view.usualHours()).containsExactly(9);
         assertThat(view.seenHours()).containsExactly(9, 15);
         assertThat(snapshot.getNormalRequestRate()).isEqualTo(view.requestsPerActiveHour());
-        // The days of the week read several weeks, so the summary says which observations they count (W2-3 correction).
+        // The days of the week read several weeks, so the summary says which observations they count.
         assertThat(snapshot.getSummary()).startsWith("Window 7d | Observations 12 | Days of week from 30d, 12 observations");
     }
 
     @Test
+    @DisplayName("Collect gives the view the trust profile cautions as causes")
     void collect_givesTheViewTheTrustProfileCautionsAsCauses() {
         for (int index = 0; index < 12; index++) {
             SecurityEvent read = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, index),
@@ -306,7 +308,7 @@ class DefaultProtectableWorkProfileCollectorTest {
                 .orElseThrow();
 
         // Declared actions, but the protectable flag was read from the class and method names: the trust profile
-        // needs caution there, so the view cannot say TRUSTED beside it (B-2).
+        // needs caution there, so the view cannot say TRUSTED beside it.
         assertThat(snapshot.getBaselineView().evidenceGrade()).isEqualTo(BaselineView.EvidenceGrade.LIMITED);
         assertThat(snapshot.getBaselineView().evidenceCauses())
                 .anyMatch(cause -> cause.startsWith("workProfile.protectableInvocationDensity needs caution: observations=12")
@@ -315,6 +317,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
+    @DisplayName("Collect widens the window when the last week is too thin")
     void collect_widensTheWindowWhenTheLastWeekIsTooThin() {
         for (int day = 0; day < 10; day++) {
             collect(event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 1 + day, 10, 0),
@@ -330,7 +333,7 @@ class DefaultProtectableWorkProfileCollectorTest {
                         true, true, null))
                 .orElseThrow();
 
-        // A-19: three requests in the last week used to stand for the subject; the month does.
+        // Three requests in the last week used to stand for the subject; the month does.
         assertThat(snapshot.getObservationCount()).isEqualTo(13);
         assertThat(snapshot.getWindowDays()).isEqualTo(30);
         assertThat(snapshot.getBaselineView().evidenceCauses())
@@ -340,6 +343,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
+    @DisplayName("Collect keeps the template and the session to bind targets and session length")
     void collect_keepsTheTemplateAndTheSessionToBindTargetsAndSessionLength() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 24, 9, 0);
         String[] sessions = {"session-a", "session-b", "session-c"};
@@ -368,6 +372,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
+    @DisplayName("Collect keeps the item count of an export and still reads a v3 observation")
     void collect_keepsTheItemCountOfAnExportAndStillReadsAV3Observation() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 24, 9, 0);
         SecurityEvent export = event("alice", "tenant-acme", start, "/api/projects/PLM-OPS/exports", "POST", "EXPORT",
@@ -379,7 +384,7 @@ class DefaultProtectableWorkProfileCollectorTest {
         ProtectableWorkProfileSnapshot snapshot = collect(event("alice", "tenant-acme", start.plusHours(1),
                 "/api/documents/D-1", "GET", "READ", "REPORT", "HIGH", true, true, null)).orElseThrow();
 
-        // W2-6 (P2-CHANGE-4): the observation keeps the export's item count, and the view states the usual export size.
+        // The observation keeps the export's item count, and the view states the usual export size.
         assertThat(stored).startsWith("v6|");
         assertThat(snapshot.getBaselineView().exportSize()).isEqualTo(new BaselineView.ExportSize(1, 40, 40));
 
@@ -395,6 +400,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
+    @DisplayName("Collect leaves the activity period of the request out of the usual behaviour")
     void collect_leavesTheActivityPeriodOfTheRequestOutOfTheUsualBehaviour() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 24, 9, 0);
         SecurityEvent earlier = event("alice", "tenant-acme", start, "/api/documents/D-0", "GET", "READ", "REPORT",
@@ -419,6 +425,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
+    @DisplayName("Collect leaves out the period being judged under the sessions earlier ID")
     void collect_leavesOutThePeriodBeingJudgedUnderTheSessionsEarlierId() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 24, 9, 0);
         SecurityEvent earlier = event("alice", "tenant-acme", start, "/api/documents/D-0", "GET", "READ", "REPORT",
@@ -439,11 +446,12 @@ class DefaultProtectableWorkProfileCollectorTest {
         current.setSessionId("session-b");
         ProtectableWorkProfileSnapshot snapshot = collect(current).orElseThrow();
 
-        // The three reads under the old id are still the period being judged (P2 correction 5).
+        // The three reads under the old id are still the period being judged.
         assertThat(snapshot.getBaselineView().observations()).isEqualTo(1);
     }
 
     @Test
+    @DisplayName("Collect never counts a family hint as the usual class")
     void collect_neverCountsAFamilyHintAsTheUsualClass() {
         for (int index = 0; index < 4; index++) {
             collect(event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, index),
@@ -459,12 +467,13 @@ class DefaultProtectableWorkProfileCollectorTest {
                         null, true, true, null))
                 .orElseThrow();
 
-        // W2-10: the category's word PUBLIC is no class; a classification value in the type still is one.
+        // The category's word PUBLIC is no class; a classification value in the type still is one.
         assertThat(snapshot.getBaselineView().observations()).isEqualTo(5);
         assertThat(snapshot.getBaselineView().resourceClasses()).containsExactly("SENSITIVE=1");
     }
 
     @Test
+    @DisplayName("Collect counts a classifying type even when a category is declared")
     void collect_countsAClassifyingTypeEvenWhenACategoryIsDeclared() {
         for (int index = 0; index < 3; index++) {
             SecurityEvent declared = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, index),
@@ -479,12 +488,12 @@ class DefaultProtectableWorkProfileCollectorTest {
                         true, true, null))
                 .orElseThrow();
 
-        // W2-11: the category is the family; the type's classification still counts as the class, as in the context.
+        // The category is the family; the type's classification still counts as the class, as in the context.
         assertThat(snapshot.getBaselineView().resourceClasses()).containsExactly("SENSITIVE=3");
     }
 
     @Test
-    @DisplayName("docs/agent A3-1: an agent's request reads and learns the agent's work profile, never the person's")
+    @DisplayName("an agent's request reads and learns the agent's work profile, never the person's")
     void collect_keepsAnAgentsObservationsApartFromThePersons() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 24, 9, 0);
         collect(event("alice", "tenant-acme", start, "/api/documents/D-1", "GET", "READ", "REPORT", "HIGH", true,
@@ -503,7 +512,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("docs/agent A4-1, A4-6: an agent's observation keeps its client and the operation before it; a person's"
+    @DisplayName("an agent's observation keeps its client and the operation before it; a person's"
             + " stays as it was")
     void collect_learnsAnAgentsOrderAndClientApartAndLeavesThePersonsObservationsAsTheyWere() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 23, 9, 0);
@@ -549,7 +558,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("docs/agent A3-8: a quarantined agent's work profile is neither learned nor read; the person's is")
+    @DisplayName("a quarantined agent's work profile is neither learned nor read; the person's is")
     void collect_learnsNothingOfAQuarantinedAgent() {
         LocalDateTime start = LocalDateTime.of(2026, 3, 24, 9, 0);
         SecurityEvent first = event("alice", "tenant-acme", start, "/api/documents/D-1", "GET", "READ", "REPORT",
@@ -574,11 +583,11 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     /**
-     * QF-22: the work profile is kept under the tenant the user's baseline is kept under (tenantId, then tenant_id); an
+     * The work profile is kept under the tenant the user's baseline is kept under (tenantId, then tenant_id); an
      * organization the host names is the organization of the organization baseline, not a tenant.
      */
     @Test
-    @DisplayName("the work profile is kept under the tenant of the baseline, not under the organization (QF-22)")
+    @DisplayName("the work profile is kept under the tenant of the baseline, not under the organization")
     void theWorkProfileIsKeptUnderTheTenantOfTheBaseline() {
         LocalDateTime morning = LocalDateTime.of(2026, 3, 24, 10, 5);
         SecurityEvent organizationOnly = event("alice", null, morning, "/api/documents/D-1", "GET", "READ", "REPORT",
@@ -600,7 +609,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("the usual behaviour is read from as many observations as the store keeps in a scope (BR-C14)")
+    @DisplayName("the usual behaviour is read from as many observations as the store keeps in a scope")
     void theHistoryIsReadUpToTheStoresObservationCapacity() {
         List<Integer> asked = new ArrayList<>();
         InMemorySecurityContextDataStore counting = new InMemorySecurityContextDataStore() {
@@ -620,7 +629,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("a request learned after its verification is an observation at its weight and its own time (W5-2)")
+    @DisplayName("a request learned after its verification is an observation at its weight and its own time")
     void recordVerified_keepsTheRequestAtItsWeightAndItsOwnTime() {
         LocalDateTime night = LocalDateTime.of(2026, 3, 24, 3, 17);
         SecurityEvent export = event("alice", "tenant-acme", night, "/api/projects/PLM-OPS/exports", "POST", "EXPORT",
@@ -648,7 +657,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("an observation keeps its vocabulary and the network, device and login of its request (W5-7, W5-9)")
+    @DisplayName("an observation keeps its vocabulary and the network, device and login of its request")
     void collect_keepsTheVocabularyAndTheIdentityOfTheRequest() {
         SecurityEvent export = event("alice", "tenant-acme", LocalDateTime.of(2026, 3, 24, 9, 0),
                 "/api/projects/PLM-OPS/exports", "POST", "EXPORT", "REPORT", "HIGH", true, true, null);
@@ -670,7 +679,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("an observation stored in the v5 form of an earlier build still reads at its weight (W5-7)")
+    @DisplayName("an observation stored in the v5 form of an earlier build still reads at its weight")
     void collect_stillReadsAV5Observation() {
         LocalDateTime night = LocalDateTime.of(2026, 3, 24, 3, 17);
         collector.recordVerified(event("alice", "tenant-acme", night, "/api/projects/PLM-OPS/exports", "POST",
@@ -693,7 +702,7 @@ class DefaultProtectableWorkProfileCollectorTest {
     }
 
     @Test
-    @DisplayName("an allowed request held for promotion is no observation when it is committed (W5-1)")
+    @DisplayName("an allowed request held for promotion is no observation when it is committed")
     void aRequestHeldForPromotionIsNoObservationWhenCommitted() {
         LocalDateTime night = LocalDateTime.of(2026, 3, 24, 3, 17);
         SecurityEvent held = event("alice", "tenant-acme", night, "/api/projects/PLM-OPS/exports", "POST",
@@ -744,7 +753,7 @@ class DefaultProtectableWorkProfileCollectorTest {
         return event;
     }
 
-    /** One request seen through to an enforced ALLOW, the way the pipeline records it (W2-7). */
+    /** One request seen through to an enforced ALLOW, the way the pipeline records it. */
     private Optional<ProtectableWorkProfileSnapshot> collect(SecurityEvent event) {
         Optional<ProtectableWorkProfileSnapshot> snapshot = collector.collect(event);
         collector.recorder().commit(event, "ALLOW", true);

@@ -15,9 +15,8 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.AuthenticatedUserGrantAuthenticationToken;
@@ -51,6 +50,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Base64;
 import java.util.List;
@@ -71,7 +72,7 @@ class TokenRightsChainIntegrationTest {
 
     private static final String REFRESH_URI = "/api/refresh";
 
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = ContexaJsonMappers.mapper();
     private AnnotationConfigWebApplicationContext context;
     private MockMvc mvc;
     private InMemoryUserDetailsManager accounts;

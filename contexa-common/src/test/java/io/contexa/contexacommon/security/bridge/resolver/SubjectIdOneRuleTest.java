@@ -35,11 +35,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md (analysis L-05): one rule decides the subject of an authentication, the
+ * One rule decides the subject of an authentication, the
  * name Zero Trust keys its decisions by. The bridge's stamp, and so the copy of the user, used a principal or details key
  * before the name, and one person was two subjects when the two differed.
  */
-@DisplayName("주체 ID 결정기는 하나다(R-10, L-05)")
+@DisplayName("One rule decides the subject ID")
 class SubjectIdOneRuleTest {
 
     @AfterEach
@@ -48,7 +48,7 @@ class SubjectIdOneRuleTest {
     }
 
     @Test
-    @DisplayName("보안 문맥의 도장 주체는 판정 키와 같은 getName()이다(사용자 ID 키가 달라도)")
+    @DisplayName("The stamp subject of the security context is getName(), as the decision key is (even with another user ID key)")
     void theStampOfTheSecurityContextIsKeyedByTheName() {
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
                 new StaffPrincipal("alice", "u-1"), null, AuthorityUtils.createAuthorityList("ROLE_USER"));
@@ -62,7 +62,7 @@ class SubjectIdOneRuleTest {
     }
 
     @Test
-    @DisplayName("Contexa가 만든 bridge 인증은 그것을 만든 앱 주체로 다시 읽힌다")
+    @DisplayName("A bridge authentication Contexa made is read back as the application's subject it was made from")
     void contexasOwnBridgeAuthenticationIsReadAsTheSubjectItWasMadeFrom() {
         BridgePrincipal principal = new BridgePrincipal("SUBJECT|org|alice", "alice", "Alice", null, null, null, null,
                 null, 7L, "SUBJECT|org|alice", true, true);

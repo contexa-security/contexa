@@ -15,11 +15,12 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionFactChecks.DrawnPrompt;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionFactChecks.Outcome;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionFactChecks.ReasonFinding;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.3, 3.6: the citation check counts what the response check found of the reason codes, in the terms of
+ * The citation check counts what the response check found of the reason codes, in the terms of
  * the citation accuracy: the cited facts, those of them the prompt drew, and those of these the check named.
  */
 class SecurityDecisionCitationCheckTest {
@@ -96,7 +97,7 @@ class SecurityDecisionCitationCheckTest {
     /** The check travels in metadata maps and in a replay's answer, so it is written and read as JSON as it is. */
     @Test
     void itIsWrittenAndReadAsJson() throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = ContexaJsonMappers.mapper();
         SecurityDecisionCitationCheck check = SecurityDecisionCitationCheck.checked(PROMPT, List.of(
                 new ReasonFinding("DEVIATION_TIME", "F1", Outcome.MATCH, "the line"),
                 new ReasonFinding("DEVIATION_TIME", "F9", Outcome.MISMATCH, "the prompt gives no fact this ID")));

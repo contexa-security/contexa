@@ -20,7 +20,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * IAM-D21: a stored document is recorded as one store operation. The extra generic event the store used to send was
+ * A stored document is recorded as one store operation. The extra generic event the store used to send was
  * of a type the metrics refuse, and that refusal turned every successful store into a failed one.
  */
 class AbstractVectorLabServiceStoreTest {

@@ -22,23 +22,23 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Quality plan 3.8: the screens of the prompt quality assurance group, their addresses and the menu bar on top of each
+ * The screens of the prompt quality assurance group, their addresses and the menu bar on top of each
  * of them. This is the one place that defines the bar: every screen of the group draws the menus listed here, in this
  * order, each with its icon, its name and its count. A menu added to the list, or a name changed, changes the bar of
  * every screen.
  */
 public final class PromptQualityScreens {
 
-    /** The state of quality (quality plan 3.6). */
+    /** The state of quality. */
     public static final String STATUS = "/contexa/admin/prompt-quality/status";
-    /** The labelled cases (quality plan 3.2). */
+    /** The labelled cases. */
     public static final String CASES = "/contexa/admin/prompt-quality/cases";
-    /** Measure and compare (quality plan 3.3). */
+    /** Measure and compare. */
     public static final String MEASURE = "/contexa/admin/prompt-quality/measure";
-    /** The prompt versions (plan 3.10). */
+    /** The prompt versions. */
     public static final String VERSIONS = "/contexa/admin/prompt-quality/versions";
     /**
-     * The sealed evidence (quality plan 3.7, 3.8): the two sealed prompt screens joined. Their addresses under
+     * The sealed evidence: the two sealed prompt screens joined. Their addresses under
      * {@code /contexa/admin/prompt-inspection} open it.
      */
     public static final String EVIDENCE = "/contexa/admin/prompt-quality/evidence";
@@ -89,7 +89,7 @@ public final class PromptQualityScreens {
     }
 
     /**
-     * The menus of the bar, in the order of the plan (quality plan 3.8): quality status, labelled cases, measure and
+     * The menus of the bar, in their order on it: quality status, labelled cases, measure and
      * compare, prompt versions, sealed evidence. The quality status counts nothing beside its name.
      */
     public static final List<Menu> MENUS = List.of(

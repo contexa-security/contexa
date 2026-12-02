@@ -25,11 +25,11 @@ import java.util.Objects;
 /**
  * The USER BASELINE values a v20 prompt draws from an observed baseline view alone, by entry name, and the parts of
  * the WorkProfile and Evidence lines drawn from the sealed view and trust profiles: the same functions the render uses,
- * for the prompt inspector to compare the drawn lines with the sealed sources (R1b-2).
+ * for the prompt inspector to compare the drawn lines with the sealed sources.
  */
 public final class BaselineLineValues {
 
-    /** The baseline state of a user of whom nothing personal is known (N-MISS-1 D1): every usual line is not learned. */
+    /** The baseline state of a user of whom nothing personal is known: every usual line is not learned. */
     public static final String NONE = "NONE";
 
     private BaselineLineValues() {

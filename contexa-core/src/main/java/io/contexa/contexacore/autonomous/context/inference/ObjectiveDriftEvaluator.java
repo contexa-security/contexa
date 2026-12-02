@@ -150,7 +150,7 @@ public class ObjectiveDriftEvaluator {
             }
         }
 
-        // A2-1: the most items one export of the application's objective may carry.
+        // The most items one export of the application's objective may carry.
         Integer requestedItems = context != null && context.getResource() != null
                 ? context.getResource().getRequestedItems() : null;
         if (contract.maxExportItems() != null && requestedItems != null && "EXPORT".equalsIgnoreCase(currentOperation)) {
@@ -162,7 +162,7 @@ public class ObjectiveDriftEvaluator {
                     : requestedItems + " requested items exceed the objective's export limit of " + contract.maxExportItems() + ".");
         }
 
-        // RL-6: the quantity limits the delegation itself states, apart from the objective's: the items one request may
+        // The quantity limits the delegation itself states, apart from the objective's: the items one request may
         // carry, and the items the agent may export in its session (this request included).
         Integer perRequest = delegation.getMaxItemsPerRequest();
         if (perRequest != null && requestedItems != null && "EXPORT".equalsIgnoreCase(currentOperation)) {
@@ -267,7 +267,7 @@ public class ObjectiveDriftEvaluator {
         if (context == null) {
             return null;
         }
-        // The delegated scope names business categories: the request's category, never its class (W2-10).
+        // The delegated scope names business categories: the request's category, never its class.
         String explicit = firstText(
                 context.getRoleScopeProfile() != null ? context.getRoleScopeProfile().getCurrentResourceFamily() : null,
                 context.getResource() != null ? context.getResource().getResourceCategory() : null);
@@ -302,8 +302,8 @@ public class ObjectiveDriftEvaluator {
      * Whether the request lies within a raw constraint of the delegation. A path ({@code /api/reports/*}) is compared
      * with the request's path and resource. An identifier of a business record ({@code HX-310}, a project) is compared
      * with the request's business target: the scope the host records for it and the identifiers in its path. It is
-     * never the protected method's id, which no delegation names (A2-4, the drawing HX-310-DWG-00002 of project HX-310
-     * was found outside a delegation for HX-310 on the showcase).
+     * never the protected method's id, which no delegation names: compared with it, the drawing HX-310-DWG-00002 of
+     * project HX-310 would fall outside a delegation for HX-310.
      */
     private boolean withinRawConstraint(String constraint, CanonicalSecurityContext context) {
         if (context == null || context.getResource() == null || !StringUtils.hasText(constraint)) {
@@ -366,7 +366,7 @@ public class ObjectiveDriftEvaluator {
             return normalizedCurrent.startsWith(prefix);
         }
         // The request lies within a constraint that its resource starts with; a constraint that starts with the
-        // request's resource names something narrower than what is asked for (N-ID-1).
+        // request's resource names something narrower than what is asked for.
         return normalizedCurrent.equalsIgnoreCase(normalizedConstraint)
                 || normalizedCurrent.startsWith(normalizedConstraint);
     }

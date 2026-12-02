@@ -18,7 +18,7 @@ package io.contexa.contexacommon.security.subject;
 import java.util.Locale;
 
 /**
- * The one decision of who a request acts as (A1-3, AG-1d), used by the bridge, the event publisher and the canonical
+ * The one decision of who a request acts as, used by the bridge, the event publisher and the canonical
  * context so every record and key names the same {@link SubjectKind}.
  *
  * <p>Agent facts come first: a stated delegation, an agent ID, a delegation ID, an agent execution mode or actor type,

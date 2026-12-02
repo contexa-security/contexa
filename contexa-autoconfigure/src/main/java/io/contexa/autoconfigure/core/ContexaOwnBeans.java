@@ -16,10 +16,10 @@
 package io.contexa.autoconfigure.core;
 
 import io.contexa.contexacommon.security.HeldBean;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -44,8 +44,8 @@ public final class ContexaOwnBeans {
     }
 
     /** The same hierarchy as its implementation: the console reloads its rules, so the very instance the policies use is needed. */
-    public static RoleHierarchyImpl roleHierarchyImpl(BeanFactory beanFactory) {
-        return held(beanFactory, ROLE_HIERARCHY, RoleHierarchyImpl.class, RoleHierarchyImpl::new);
+    public static ReloadableRoleHierarchy roleHierarchyImpl(BeanFactory beanFactory) {
+        return held(beanFactory, ROLE_HIERARCHY, ReloadableRoleHierarchy.class, ReloadableRoleHierarchy::new);
     }
 
     /** The encoder of Contexa's own accounts (the console administrator, agent client secrets): always the delegating encoder, never the application's. */
@@ -54,7 +54,7 @@ public final class ContexaOwnBeans {
     }
 
     /**
-     * Contexa's own bean of that name, held or a bean of the type (R-17 of docs/agent/운영모드-정상화-구현계획.md), for the code of
+     * Contexa's own bean of that name, held or a bean of the type, for the code of
      * Contexa's that takes it by its name; there is no fallback, as the bean is always there.
      */
     public static <T> T own(BeanFactory beanFactory, String name, Class<T> type) {
@@ -64,7 +64,7 @@ public final class ContexaOwnBeans {
     }
 
     /**
-     * Contexa's own bean of that name, held or a bean of the type (R-17 of docs/agent/운영모드-정상화-구현계획.md), or {@code null} where
+     * Contexa's own bean of that name, held or a bean of the type, or {@code null} where
      * Contexa has none, for the code of Contexa's that works without it: Contexa's OAuth2 plane, for one, is not there in an
      * application without the authorization server library.
      */

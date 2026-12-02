@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
- * Records what the context collectors observed about a request once its final decision is known (W2-7). While the
+ * Records what the context collectors observed about a request once its final decision is known. While the
  * context of a request is resolved the collectors only read; they stage here the snapshot they gave and the
  * observations they would record. The place that knows the final decision commits them, once per request: resolving
  * the same request again returns the staged snapshot without reading or writing anything, and a second commit of the
@@ -44,8 +44,8 @@ import java.util.function.Consumer;
  * the request are always recorded, while the observations the usual behaviour is learned from are recorded only for
  * an allowed request whose decision is enforced.
  * <p>
- * PR-91: what the requests hold has a size limit of its own, a share of the heap, beside their number: a snapshot of a
- * session holds up to a hundred decoded decisions, so ten thousand of them filled a customer's heap. Past the limit the
+ * What the requests hold has a size limit of its own, a share of the heap, beside their number: a snapshot of a
+ * session holds up to a hundred decoded decisions, so ten thousand of them can fill a heap. Past the limit the
  * committed requests give up their snapshots first, the longest committed first: a later resolution of such a request
  * reads the session again and records nothing, and its committed mark stays. Only when those are gone do the requests
  * still waiting for their commit go, the oldest first: a commit that does come then records the decision of the
@@ -62,7 +62,7 @@ public class ContextObservationRecorder {
     private static final String ALLOW = "ALLOW";
     private static final int MAX_REQUESTS = 10_000;
     private static final long REQUEST_TTL_MINUTES = 30;
-    /** PR-91: what the requests hold may take a twentieth of the maximum heap, within these bounds. */
+    /** What the requests hold may take a twentieth of the maximum heap, within these bounds. */
     private static final int HELD_HEAP_SHARE_DIVISOR = 20;
     private static final long MIN_HELD_BYTES = 16L * 1024 * 1024;
     private static final long MAX_HELD_BYTES = 256L * 1024 * 1024;
@@ -153,7 +153,7 @@ public class ContextObservationRecorder {
     }
 
     /**
-     * PR-91: the default limit of what the requests hold for a maximum heap of {@code maxHeapBytes}: a twentieth of it,
+     * The default limit of what the requests hold for a maximum heap of {@code maxHeapBytes}: a twentieth of it,
      * between 16 MiB and 256 MiB. A 384 MiB heap gives 19.2 MiB, 512 MiB 25.6 MiB, 2 GiB 102.4 MiB, 5 GiB or more and a
      * JVM without a heap limit 256 MiB.
      */
@@ -165,7 +165,7 @@ public class ContextObservationRecorder {
      * The request a collector observes: its request ID, else its correlation ID, else the event ID, with the protected
      * method it calls. One HTTP request can call several protected methods, each with its own decision and its own
      * observations; the same method again within the request is not analysed (rapid re-entry guard), so the method
-     * tells the calls apart (P2 correction 4).
+     * tells the calls apart.
      */
     public static String requestKey(SecurityEvent event) {
         if (event == null) {
@@ -256,7 +256,7 @@ public class ContextObservationRecorder {
             for (Staged staged : request.staged.values()) {
                 record(staged.observations(), commit);
             }
-            // QF-42: the observations ran and are never run again; they hold the whole event, so only the mark and
+            // The observations ran and are never run again; they hold the whole event, so only the mark and
             // the snapshots a later resolution of the request is answered with stay.
             request.staged.replaceAll((collector, staged) -> staged.withoutObservations());
             request.staged.values().removeIf(staged -> staged.snapshot() == null);
@@ -275,9 +275,9 @@ public class ContextObservationRecorder {
     }
 
     /**
-     * Lists the session among the user's sessions, so the user's recent requests are counted across them (CF-07): a
+     * Lists the session among the user's sessions, so the user's recent requests are counted across them: a
      * token request's session is its login ({@code sid}), which the session store did not list. An agent acting for a
-     * person has its own session, which is not counted as the person's (A1-11).
+     * person has its own session, which is not counted as the person's.
      */
     private void trackUserSession(SecurityEvent event, String sessionId) {
         String userId = event.getUserId() != null ? event.getUserId().trim() : "";
@@ -335,7 +335,7 @@ public class ContextObservationRecorder {
         }
     }
 
-    /** The bytes what the requests hold is counted at (PR-91). */
+    /** The bytes what the requests hold is counted at. */
     long heldBytes() {
         requests.cleanUp();
         synchronized (heldLock) {
@@ -343,7 +343,7 @@ public class ContextObservationRecorder {
         }
     }
 
-    /** How many requests hold something (PR-91). */
+    /** How many requests hold something. */
     int heldRequests() {
         requests.cleanUp();
         synchronized (heldLock) {

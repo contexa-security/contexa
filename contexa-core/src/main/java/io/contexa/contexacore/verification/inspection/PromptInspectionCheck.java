@@ -35,7 +35,7 @@ public interface PromptInspectionCheck {
     void inspect(PromptInspectionTally tally);
 
     /**
-     * The check of a v21 package (V-6 of the v21 plan): a check bound to the v20 dictionary, notation or reason codes
+     * The check of a v21 package: a check bound to the v20 dictionary, notation or reason codes
      * gives one bound to the v21 ones; any other check is the same for both.
      */
     default PromptInspectionCheck forV21() {
@@ -43,7 +43,7 @@ public interface PromptInspectionCheck {
     }
 
     /**
-     * The check of a v1.0 package (plan 2.3 A20 to A27), with the dictionary its variant draws (the v1.0 dictionary, or
+     * The check of a v1.0 package, with the dictionary its variant draws (the v1.0 dictionary, or
      * the one with the conclusions the decision rules read): a check bound to a dictionary gives one bound to it, a check
      * that reads only lines v1.0 adds gives one that reads them too; any other check is its v21 check.
      */

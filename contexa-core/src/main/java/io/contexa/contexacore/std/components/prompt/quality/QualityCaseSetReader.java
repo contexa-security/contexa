@@ -15,8 +15,11 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +29,7 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 
 /**
- * Reads a set of labelled cases from its document (plan 3.2), and the default set Contexa ships as a product resource.
+ * Reads a set of labelled cases from its document, and the default set Contexa ships as a product resource.
  * The document is JSON: the name of the set and its cases, each a finished case with its whole input
  * ({@link QualityCaseDocuments}).
  */
@@ -39,7 +42,7 @@ public final class QualityCaseSetReader {
     /** The version of the form of the document this reader reads. */
     public static final int DOCUMENT_FORMAT = 1;
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private QualityCaseSetReader() {
     }
@@ -60,20 +63,31 @@ public final class QualityCaseSetReader {
         }
     }
 
-    /** The set of the JSON document, its cases marked as coming from the origin. */
+    /**
+     * The set of the JSON document, its cases marked as coming from the origin.
+     *
+     * @throws IOException when the stream cannot be read or its text is no JSON
+     */
     public static QualityCaseSet read(InputStream json, QualityCaseOrigin origin) throws IOException {
-        return read(JSON.readTree(json), origin);
+        JsonNode document;
+        try {
+            document = JSON.readTree(json);
+        }
+        catch (JacksonException exception) {
+            throw new IOException(exception.getMessage(), exception);
+        }
+        return read(document, origin);
     }
 
     /** The set of the document, its cases marked as coming from the origin. */
     public static QualityCaseSet read(JsonNode document, QualityCaseOrigin origin) {
-        if (document == null || document.path("format").asInt(-1) != DOCUMENT_FORMAT) {
+        if (document == null || JsonNodeValues.asInt(document.path("format"), -1) != DOCUMENT_FORMAT) {
             throw new IllegalArgumentException("The case set document is not of format " + DOCUMENT_FORMAT);
         }
         List<QualityCase> cases = new ArrayList<>();
         for (JsonNode item : document.path("cases")) {
             cases.add(QualityCaseDocuments.read(item, origin, null));
         }
-        return new QualityCaseSet(document.path("name").asText(null), cases);
+        return new QualityCaseSet(JsonNodeValues.asText(document.path("name"), null), cases);
     }
 }

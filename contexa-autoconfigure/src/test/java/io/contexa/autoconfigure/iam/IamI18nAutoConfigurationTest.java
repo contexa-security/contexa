@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.MessageSource;
@@ -55,11 +55,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Exception tests 2026-11-03 (ownership harness): with Contexa the host application resolved the language of its own
+ * With Contexa the host application used to resolve the language of its own
  * requests as Contexa's screens do (a session resolver, Korean by default), so a French request got Korean, the
  * host's own message bundle was not read, and ?lang= on any host URL switched the language of the session.
  * <p>
- * B-7 (2026-11-13): under HOST_OWNED Contexa still put a resolver of its own under Spring MVC's name
+ * Under HOST_OWNED Contexa used to put a resolver of its own under Spring MVC's name
  * ({@code localeResolver}), so Spring Boot's stood aside; an application that cast the bean to the class Spring Boot
  * gives it, or counted on Spring Boot having made it, broke. Contexa now adds none there, and its screens are given
  * their language one request at a time.

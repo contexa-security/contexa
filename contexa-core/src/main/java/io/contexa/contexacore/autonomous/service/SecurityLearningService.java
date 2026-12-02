@@ -38,7 +38,7 @@ public class SecurityLearningService {
     private final SecurityDecisionPostProcessor postProcessor;
     private final Executor postProcessExecutor;
 
-    /** The name the decision document of an analysis layer is staged under until its decision is enforced (W5-3). */
+    /** The name the decision document of an analysis layer is staged under until its decision is enforced. */
     public static final String DECISION_DOCUMENT = "SECURITY_DECISION_DOCUMENT";
 
     private volatile ContextObservationRecorder contextObservationRecorder;
@@ -71,7 +71,7 @@ public class SecurityLearningService {
         if (postProcessor == null) {
             return;
         }
-        // BR-C6: the caller states how the request was verified (the step-up, the administrator's release); the record
+        // The caller states how the request was verified (the step-up, the administrator's release); the record
         // says so. A request that states neither is stored with no source.
         LearnedBy source = statedSourceOf(event);
         // The decision of these paths is already in effect (a verified user, an approved override), so its document
@@ -93,7 +93,7 @@ public class SecurityLearningService {
     }
 
     /**
-     * Baseline learning and vector storage of a request learned after it waited for promotion (W5-1). The session
+     * Baseline learning and vector storage of a request learned after it waited for promotion. The session
      * context is not updated again: the request was recorded in its session when it was decided. The stored
      * record replaces the held one of the same event.
      */
@@ -102,7 +102,7 @@ public class SecurityLearningService {
     }
 
     /**
-     * Baseline learning and vector storage of a request sent again after its user passed a step-up (N-LRN-3). The
+     * Baseline learning and vector storage of a request sent again after its user passed a step-up. The
      * session context is not updated: the request was recorded in its session when the decision in force answered it.
      */
     public void learnVerifiedResend(String userId, SecurityDecision decision, SecurityEvent event) {
@@ -120,25 +120,25 @@ public class SecurityLearningService {
         postProcessExecutor.execute(() -> storeDocument(learned, decision, takenInAt, source));
     }
 
-    /** Ties the decision documents of the analysis layers to the outcome the enforcement applies (W5-3). */
+    /** Ties the decision documents of the analysis layers to the outcome the enforcement applies. */
     public void setContextObservationRecorder(ContextObservationRecorder contextObservationRecorder) {
         this.contextObservationRecorder = contextObservationRecorder;
     }
 
-    /** Discards the late writes of a request whose account was deleted after it was taken in (Q-15). */
+    /** Discards the late writes of a request whose account was deleted after it was taken in. */
     public void setDeletedAccountWriteFence(DeletedAccountWriteFence deletedAccountWriteFence) {
         this.deletedAccountWriteFence = deletedAccountWriteFence;
     }
 
     /**
      * The session context update of an analysis layer's result (Layer1, Layer2), and its decision document once the
-     * decision is enforced (W5-3): the document is staged with the request's observations and stored when the
+     * decision is enforced: the document is staged with the request's observations and stored when the
      * enforcement commits the same outcome as applied. A decision of SHADOW stores one as ENFORCE's does while it stands
      * in the memory of SHADOW. A result without processing ownership, an ALLOW kept out by a stricter action in effect,
      * or an earlier layer's result replaced by a later one stores no document. Without the recorder no outcome is known, so no document is stored.
      */
     public void postProcessDecision(SecurityEvent event, SecurityDecision decision) {
-        // W6-9: a shadow run's copy leaves the session and the decision documents alone.
+        // A shadow run's copy leaves the session and the decision documents alone.
         if (postProcessor == null || PromptShadowRun.isShadow(event)) {
             return;
         }
@@ -152,10 +152,10 @@ public class SecurityLearningService {
         }
         recorder.stage(event, DECISION_DOCUMENT, null, commit -> {
             if (commit.enforced() && decided.name().equalsIgnoreCase(String.valueOf(commit.outcome()))) {
-                // BR-C6: the model's own ALLOW is learned at once, with no verification and no release.
-                // QF-25 (b): the commit holds the request's lock; an executor with no room leaves the document to the
+                // The model's own ALLOW is learned at once, with no verification and no release.
+                // The commit holds the request's lock; an executor with no room leaves the document to the
                 // store retry (LearningStoreRejectionPolicy) instead of storing it on this thread.
-                // QF-55: the document is stored from a copy of the event as the commit sees it, taken here on the
+                // The document is stored from a copy of the event as the commit sees it, taken here on the
                 // request's thread: the learnedBy the store writes never reaches the event the later handlers read.
                 SecurityEvent committed = event.detachedCopy();
                 postProcessExecutor.execute(LearningStoreRejectionPolicy.deferrable(
@@ -166,7 +166,7 @@ public class SecurityLearningService {
     }
 
     /**
-     * BR-C6 (QF-14): states on the event how the record about to be stored was learned; the post processor copies it to
+     * States on the event how the record about to be stored was learned; the post processor copies it to
      * the record. Only an ALLOW is a learned allowance, and only a path that knows its source states one: for any other
      * decision, or a path without a source, the event carries none, so a stale or unreadable value never reaches a record.
      */
@@ -195,7 +195,7 @@ public class SecurityLearningService {
     }
 
     /**
-     * QF-55: the copy of the event the learning executor works on, taken on the thread that hands the work over, so that
+     * The copy of the event the learning executor works on, taken on the thread that hands the work over, so that
      * what the learning writes (learnedBy) and what that thread writes afterwards never meet in one map.
      */
     @Nullable
@@ -209,7 +209,7 @@ public class SecurityLearningService {
         return fence != null ? fence.takenInAt(event) : 0L;
     }
 
-    /** Whether the write is a late one of a request whose account was deleted after it was taken in (Q-15). */
+    /** Whether the write is a late one of a request whose account was deleted after it was taken in. */
     private boolean discards(String write, String userId, long takenInAt) {
         DeletedAccountWriteFence fence = deletedAccountWriteFence;
         return fence != null && fence.discards(write, userId, takenInAt);
@@ -235,7 +235,7 @@ public class SecurityLearningService {
 
     /**
      * Stores the decision document of the request unless its account was deleted after the request was taken in. A
-     * document stored while the purge of that account ran is removed again: the purge may not have seen it (Q-15).
+     * document stored while the purge of that account ran is removed again: the purge may not have seen it.
      */
     private void storeDocument(SecurityEvent event, SecurityDecision decision, long takenInAt, @Nullable LearnedBy source) {
         String userId = event.getUserId();
@@ -250,7 +250,7 @@ public class SecurityLearningService {
     }
 
     /**
-     * QF-25 (b): the same document as {@link #storeDocument}, left to the vector store retry without a store attempt,
+     * The same document as {@link #storeDocument}, left to the vector store retry without a store attempt,
      * because the learning executor had no room for its store. Nothing here waits for the embedding or the store; the
      * removal of a deleted account's record also drops it from the retry.
      */

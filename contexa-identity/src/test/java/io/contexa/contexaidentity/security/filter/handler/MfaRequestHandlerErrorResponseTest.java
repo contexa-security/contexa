@@ -18,8 +18,7 @@ package io.contexa.contexaidentity.security.filter.handler;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
@@ -41,6 +40,8 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Set;
@@ -65,7 +66,7 @@ class MfaRequestHandlerErrorResponseTest {
     private static final String MFA_SESSION = "mfa-session-4711";
     private static final String INTERNAL_CAUSE = "jdbc:postgresql://db.internal:5432/contexa refused the connection";
 
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = ContexaJsonMappers.mapperWithModules();
     private final MfaStateMachineIntegrator integrator = mock(MfaStateMachineIntegrator.class);
     private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
     private final Logger logger = (Logger) LoggerFactory.getLogger(StateMachineAwareMfaRequestHandler.class);
@@ -230,7 +231,7 @@ class MfaRequestHandlerErrorResponseTest {
 
     private static Set<String> fieldsOf(JsonNode body) {
         Set<String> fields = new TreeSet<>();
-        body.fieldNames().forEachRemaining(fields::add);
+        body.propertyNames().forEach(fields::add);
         return fields;
     }
 }

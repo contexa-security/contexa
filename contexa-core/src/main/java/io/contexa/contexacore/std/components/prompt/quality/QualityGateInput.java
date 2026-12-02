@@ -20,7 +20,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * What the quality gate reads (plan 3.4).
+ * What the quality gate reads.
  *
  * @param cases              the cases of the case set, each with its grade, root and the time it came in
  * @param current            the measurement of the version in use, or null when there is none

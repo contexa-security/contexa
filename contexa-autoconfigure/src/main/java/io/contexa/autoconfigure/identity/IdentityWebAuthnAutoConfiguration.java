@@ -48,8 +48,7 @@ public class IdentityWebAuthnAutoConfiguration {
 
     /**
      * Where Contexa's main chain signs the application's users in and the application has no passkey repositories of its own,
-     * Contexa's are offered by type as well, for a {@code webAuthn()} of the application's that has none (R-17 of
-     * docs/agent/운영모드-정상화-구현계획.md).
+     * Contexa's are offered by type as well, for a {@code webAuthn()} of the application's that has none.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMode(SecurityMode.FULL)
@@ -102,7 +101,7 @@ public class IdentityWebAuthnAutoConfiguration {
                 () -> held.getIfAvailable() != null ? held.getObject().userCredentials() : userCredentials.getIfAvailable());
     }
 
-    /** bridge v2 B5-3: the passkeys of two copies of one person when the synchronisation merges the copies. */
+    /** The passkeys of two copies of one person when the synchronisation merges the copies. */
     @Bean(name = "contexaPasskeyUserCopyMergeContributor")
     @ConditionalOnMissingBean
     public PasskeyUserCopyMergeContributor passkeyUserCopyMergeContributor(

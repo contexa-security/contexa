@@ -40,7 +40,7 @@ public interface PromptInspectionResultStore {
 
     /**
      * Removes this inspector version's results, with their findings, of the packages captured from {@code from} to
-     * {@code to} (both included) that the automatic round samples, so that the round inspects them again (R1b-6). A
+     * {@code to} (both included) that the automatic round samples, so that the round inspects them again. A
      * package outside the sample keeps its result: the round would not inspect it again.
      *
      * @return how many results were removed

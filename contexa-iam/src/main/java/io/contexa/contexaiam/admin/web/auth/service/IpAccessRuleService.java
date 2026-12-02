@@ -63,10 +63,10 @@ public class IpAccessRuleService {
     private final IpAccessRuleRepository ipAccessRuleRepository;
 
     private volatile RuleSnapshot snapshot;
-    /** K130: a change of the rules is audited; without the facade nothing is recorded. */
+    /** A change of the rules is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
-    /** K130: records the changes of the rules. */
+    /** Records the changes of the rules. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }
@@ -134,7 +134,7 @@ public class IpAccessRuleService {
 
     /**
      * The rules from the copy in memory, read again once it is past its interval. While one request reads them again the
-     * others are answered from the copy, so a database that does not answer holds up that one request only (PR-196); a
+     * others are answered from the copy, so a database that does not answer holds up that one request only; a
      * copy dropped while the rules were being read is not put back, the next request reads them again.
      */
     private RuleSnapshot rules() {
@@ -365,13 +365,13 @@ public class IpAccessRuleService {
                 .orElseThrow(() -> new IpRuleRefusedException("admin.ip.not.found", id));
     }
 
-    /** K74: the allow rules in force now; an expired rule is left out, as the filter leaves it out. */
+    /** The allow rules in force now; an expired rule is left out, as the filter leaves it out. */
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public long countAllowRules() {
         return ipAccessRuleRepository.countInForce(IpAccessRule.RuleType.ALLOW, LocalDateTime.now());
     }
 
-    /** K74: the deny rules in force now; an expired rule is left out, as the filter leaves it out. */
+    /** The deny rules in force now; an expired rule is left out, as the filter leaves it out. */
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public long countDenyRules() {
         return ipAccessRuleRepository.countInForce(IpAccessRule.RuleType.DENY, LocalDateTime.now());

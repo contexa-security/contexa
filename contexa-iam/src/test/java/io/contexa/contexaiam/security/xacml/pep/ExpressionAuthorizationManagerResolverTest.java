@@ -106,7 +106,6 @@ class ExpressionAuthorizationManagerResolverTest {
         @DisplayName("Should return WebExpressionAuthorizationManager with custom handler for WebSpelExpressionEvaluator")
         void shouldReturnWebExpressionManagerForWebSpel() {
             WebSpelExpressionEvaluator webSpelEvaluator = new WebSpelExpressionEvaluator();
-            // setExpressionHandler internally calls handler.getExpressionParser().parseExpression()
             when(customWebSecurityExpressionHandler.getExpressionParser())
                     .thenReturn(new SpelExpressionParser());
 
@@ -155,7 +154,6 @@ class ExpressionAuthorizationManagerResolverTest {
         @DisplayName("Should set custom expression handler on WebExpressionAuthorizationManager")
         void shouldSetCustomHandlerOnWebManager() {
             WebSpelExpressionEvaluator webSpelEvaluator = new WebSpelExpressionEvaluator();
-            // setExpressionHandler internally calls handler.getExpressionParser().parseExpression()
             when(customWebSecurityExpressionHandler.getExpressionParser())
                     .thenReturn(new SpelExpressionParser());
 

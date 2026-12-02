@@ -18,6 +18,7 @@ package io.contexa.autoconfigure.identity;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -37,12 +38,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
- * A1-7 (AG-11b): Contexa's resource server checks a token's issuer and, when audiences are configured, its audience;
+ * Contexa's resource server checks a token's issuer and, when audiences are configured, its audience;
  * a token failing either is refused before anything else reads it.
  */
 class ResourceServerTokenValidationTest {
 
     @Test
+    @DisplayName("A token from this issuer is accepted and one from another issuer is refused")
     void aTokenFromThisIssuerIsAcceptedAndOneFromAnotherIsRefused() {
         Keys keys = keys(new AuthContextProperties());
 
@@ -54,6 +56,7 @@ class ResourceServerTokenValidationTest {
     }
 
     @Test
+    @DisplayName("Issuer validation can be turned off")
     void issuerValidationCanBeTurnedOff() {
         AuthContextProperties properties = new AuthContextProperties();
         properties.getOauth2().setIssuerValidationEnabled(false);
@@ -63,6 +66,7 @@ class ResourceServerTokenValidationTest {
     }
 
     @Test
+    @DisplayName("Configured audiences refuse a token naming none of them")
     void configuredAudiencesRefuseATokenNamingNoneOfThem() {
         AuthContextProperties properties = new AuthContextProperties();
         properties.getOauth2().setAudiences(List.of("orders-api", "default-client"));
@@ -77,6 +81,7 @@ class ResourceServerTokenValidationTest {
     }
 
     @Test
+    @DisplayName("Without configured audiences the audience is not checked")
     void withoutConfiguredAudiencesTheAudienceIsNotChecked() {
         Keys keys = keys(new AuthContextProperties());
 

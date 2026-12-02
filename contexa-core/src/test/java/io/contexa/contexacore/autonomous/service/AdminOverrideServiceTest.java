@@ -146,13 +146,13 @@ class AdminOverrideServiceTest {
                 "ALLOW", "Safe user",
                 event);
 
-        // then - W5-8: the baseline learning takes the user's update lock itself; the approval adds none around it
+        // then: the baseline learning takes the user's update lock itself; the approval adds none around it
         verify(lockService, never()).executeWithLock(anyString(), any(Duration.class), any());
         verify(securityLearningService).learnAndStore(eq("user1"), any(), any());
     }
 
     @Test
-    @DisplayName("BR-C6: what an administrator released is learned by the release, whatever verified it before")
+    @DisplayName("What an administrator released is learned by the release, whatever verified it before")
     void approve_allowAction_statesThatTheRecordIsLearnedByTheAdministratorsRelease() {
         // given
         SecurityEvent plain = SecurityEvent.builder().userId("user1").build();
@@ -234,7 +234,7 @@ class AdminOverrideServiceTest {
                 .hasMessageContaining("requestId is required");
     }
 
-    /** Console design 7.3: a release is the clearest sign the decision was wrong; a BLOCK confirmed keeps it. */
+    /** A release is the clearest sign the decision was wrong; a BLOCK confirmed keeps it. */
     @Test
     void theAdministratorsAnswerIsAnOutcomeOfTheDecision() {
         ZeroTrustDecisionOutcomes outcomes = mock(ZeroTrustDecisionOutcomes.class);

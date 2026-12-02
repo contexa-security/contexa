@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.core.streaming;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.std.pipeline.streaming.StreamingProperties;
 import io.contexa.contexacore.std.streaming.DefaultStandardStreamingService;
 import io.contexa.contexacore.std.streaming.StandardStreamingService;

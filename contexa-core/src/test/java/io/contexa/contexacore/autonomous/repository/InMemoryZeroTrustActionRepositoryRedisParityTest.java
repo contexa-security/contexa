@@ -34,7 +34,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the sweep of the in-memory decision store releases what no read returns any more, each store on its own
+ * The sweep of the in-memory decision store releases what no read returns any more, each store on its own
  * (a last verified record after its 24 h, as its Redis key; a BLOCK and its flag never, as their Redis keys), without
  * changing any read, and a user's lock goes once nothing of the user is left and no thread holds it.
  */
@@ -54,7 +54,7 @@ class InMemoryZeroTrustActionRepositoryRedisParityTest {
 
         assertThat(repository.getCurrentAction("alice", "ctx")).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
         assertThat(repository.getCurrentAction("alice")).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS);
-        // QF-48 (stage 2): an analysis past its TTL is absent, as its Redis key is.
+        // An analysis past its TTL is absent, as its Redis key is.
         assertThat(repository.getAnalysisData("alice").action()).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS.name());
         assertThat(repository.getAnalysisData("alice").reasoning()).isNull();
         assertThat(repository.getLastVerifiedAction("alice")).isEqualTo(ZeroTrustAction.CHALLENGE);

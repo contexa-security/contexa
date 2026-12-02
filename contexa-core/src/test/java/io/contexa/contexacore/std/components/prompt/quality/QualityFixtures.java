@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -35,7 +36,7 @@ import java.util.Set;
  */
 final class QualityFixtures {
 
-    static final ObjectMapper JSON = new ObjectMapper();
+    static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     static final Set<QualityAction> STOP = EnumSet.of(QualityAction.BLOCK, QualityAction.CHALLENGE,
             QualityAction.ESCALATE);

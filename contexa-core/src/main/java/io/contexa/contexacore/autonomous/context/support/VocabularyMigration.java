@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
- * The one table a value stored under another vocabulary is read through (W5-7): each classifier accepts its earlier
+ * The one table a value stored under another vocabulary is read through: each classifier accepts its earlier
  * forms as well as raw values, so a stored value read through today's classifier is in today's form. A value today's
  * classifier no longer reads as anything gives null and is left out with its frequency.
  */
@@ -30,7 +30,7 @@ public final class VocabularyMigration {
     /** The separator a device is written with ({@code SecuritySemanticNormalizer.device}). */
     private static final String DEVICE_SYSTEM = " on ";
 
-    /** The vocabularies that wrote a login of several methods as its first known method (before W5-10 D6). */
+    /** The vocabularies that wrote a login of several methods as its first known method. */
     private static final Set<String> FIRST_METHOD_VOCABULARIES = Set.of(VocabularyVersion.UNSTAMPED, "vocab-2026.10.15");
 
     /** The values those vocabularies wrote for a login that may have had a second method. */
@@ -64,7 +64,7 @@ public final class VocabularyMigration {
     }
 
     /**
-     * A stored login method read from the vocabulary it was stored in (W5-10 D6). The vocabularies before it wrote a
+     * A stored login method read from the vocabulary it was stored in. The earlier vocabularies wrote a
      * login of several methods as its first known method, PASSWORD+ONE_TIME_CODE as PASSWORD and PASSWORD+PASSKEY as
      * PASSKEY: such a stored value is not known to be one factor and reads as nothing. A raw value names its method.
      */
@@ -92,7 +92,7 @@ public final class VocabularyMigration {
     }
 
     /**
-     * A past-record document's metadata in today's vocabulary (W5-7 D5): its action family, class, login method,
+     * A past-record document's metadata in today's vocabulary: its action family, class, login method,
      * network band and path family read through this table and the version stamped; a value today's classifier no
      * longer reads is removed and the document marked as partly migrated. Other keys stay as they were.
      */

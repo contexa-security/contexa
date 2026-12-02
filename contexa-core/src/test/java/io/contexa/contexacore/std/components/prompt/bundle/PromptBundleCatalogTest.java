@@ -15,12 +15,14 @@
  */
 package io.contexa.contexacore.std.components.prompt.bundle;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionStandardPromptTemplate;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceDescriptor;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceSupport;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -33,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PromptBundleCatalogTest {
 
     @Test
+    @DisplayName("Bundle hash covers every element in the fixed order")
     void bundleHashCoversEveryElementInTheFixedOrder() {
         List<PromptBundleElement> elements = elements("content");
         List<PromptBundleElement> changed = new ArrayList<>(elements);
@@ -44,12 +47,14 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("Line endings do not change a content hash")
     void lineEndingsDoNotChangeAContentHash() {
         assertThat(PromptBundleHashes.present("B1", "a\r\nb\r\n", "text").hash())
                 .isEqualTo(PromptBundleHashes.present("B1", "a\nb\n", "text").hash());
     }
 
     @Test
+    @DisplayName("An element state is part of the identity")
     void anElementStateIsPartOfTheIdentity() {
         assertThat(PromptBundleHashes.marker("B2", PromptBundleElementState.ABSENT, "none").hash())
                 .isNotEqualTo(PromptBundleHashes.marker("B2", PromptBundleElementState.UNVERSIONED, "none").hash());
@@ -58,6 +63,7 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("A missing or repeated element is rejected")
     void aMissingOrRepeatedElementIsRejected() {
         List<PromptBundleElement> missing = new ArrayList<>(elements("content"));
         missing.remove(10);
@@ -69,6 +75,7 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("A manifest whose hash does not match its elements is rejected")
     void aManifestWhoseHashDoesNotMatchItsElementsIsRejected() {
         assertThatThrownBy(() -> manifest("cortex.test", "2026.10.10-v1", elements("content"), "0".repeat(64)))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -76,6 +83,7 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("The same name with two hashes fails and the newest name is chosen by date and number")
     void theSameNameWithTwoHashesFailsAndTheNewestNameIsChosenByDateAndNumber() {
         PromptBundleManifest first = manifest("cortex.test", "2026.10.10-v1", elements("one"), null);
         PromptBundleManifest second = manifest("cortex.test", "2026.10.10-v1", elements("two"), null);
@@ -94,6 +102,7 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("Shipped security decision bundle is the descriptor identity and has no rollback target without text")
     void shippedSecurityDecisionBundleIsTheDescriptorIdentityAndHasNoRollbackTargetWithoutText() {
         PromptGovernanceDescriptor descriptor = SecurityDecisionStandardPromptTemplate.SECURITY_DECISION_PROMPT_GOVERNANCE;
         PromptBundleManifest manifest = PromptBundleCatalog.shared()
@@ -110,6 +119,7 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("A prompt without any bundle keeps the unversioned default")
     void aPromptWithoutAnyBundleKeepsTheUnversionedDefault() {
         PromptGovernanceDescriptor descriptor =
                 PromptGovernanceSupport.buildDefaultDescriptor("NoSuchPromptTemplate", PromptBundleCatalogTest.class);
@@ -119,8 +129,9 @@ class PromptBundleCatalogTest {
         assertThat(descriptor.bundle()).isEmpty();
     }
 
-    // N-GOV-2: the evaluation scenario families are a hand field; they do not enter the bundle hash.
+    // The evaluation scenario families are a hand field; they do not enter the bundle hash.
     @Test
+    @DisplayName("The evaluation scenario families do not enter the bundle hash")
     void theEvaluationScenarioFamiliesDoNotEnterTheBundleHash() {
         List<PromptBundleElement> elements = elements("content");
         PromptBundleManifest undeclared = manifest("cortex.test", "2026.10.16-v1", elements, null);
@@ -132,13 +143,15 @@ class PromptBundleCatalogTest {
     }
 
     @Test
+    @DisplayName("A manifest reads with its scenario families and a manifest frozen before the field reads with none")
     void aManifestReadsWithItsScenarioFamiliesAndAManifestFrozenBeforeTheFieldReadsWithNone() throws IOException {
-        ObjectMapper objectMapper = new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        ObjectMapper objectMapper = ContexaJsonMappers.builder()
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
         PromptBundleManifest declared = declared(elements("content"));
 
         assertThat(objectMapper.readValue(objectMapper.writeValueAsString(declared), PromptBundleManifest.class))
                 .isEqualTo(declared);
-        // A manifest frozen before the field existed (the earlier security decision manifests went, decision D7).
+        // A manifest frozen before the field existed (the earlier security decision manifests went).
         String older = objectMapper.writeValueAsString(manifest("cortex.test", "2026.10.16-v1", elements("content"), null))
                 .replaceAll(",?\"evaluationScenarioFamilies\":\\[[^\\]]*\\]", "");
         assertThat(older).doesNotContain("evaluationScenarioFamilies");

@@ -15,8 +15,8 @@
  */
 package io.contexa.contexacore.monitoring.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
@@ -43,12 +43,13 @@ import static org.mockito.Mockito.when;
 
 class AiSecurityDecisionObservationWriterTest {
 
-    /** W4-3: the observation keeps the reason codes next to the final reasoning. */
+    /** The observation keeps the reason codes next to the final reasoning. */
     @Test
+    @DisplayName("Record decision keeps the reason codes")
     void recordDecision_keepsTheReasonCodes() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbcOperations, new ObjectMapper(), "openai", "gpt-6-luna");
+                () -> jdbcOperations, ContexaJsonMappers.mapper(), "openai", "gpt-6-luna");
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-w43")
                 .userId("user-1")
@@ -69,12 +70,13 @@ class AiSecurityDecisionObservationWriterTest {
                 .contains("\"finalDecisionReasonCodes\":[{\"code\":\"DEVIATION_TIME\",\"fact\":\"F1\"}]");
     }
 
-    /** Q-11 (PR-59): an observation names the session by its reference, in its column and in its metadata. */
+    /** An observation names the session by its reference, in its column and in its metadata. */
     @Test
+    @DisplayName("Record decision keeps no live session ID")
     void recordDecision_keepsNoLiveSessionId() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbcOperations, new ObjectMapper(), "openai", "gpt-6-luna");
+                () -> jdbcOperations, ContexaJsonMappers.mapper(), "openai", "gpt-6-luna");
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-session")
                 .userId("user-1")
@@ -91,14 +93,15 @@ class AiSecurityDecisionObservationWriterTest {
     }
 
     /**
-     * Q-22 (PR-78): a decision that never reached a model (it timed out in the queue) names no model. It named the
+     * A decision that never reached a model (it timed out in the queue) names no model. It named the
      * configured one, as if that model had been asked.
      */
     @Test
+    @DisplayName("Record decision no model called names no model")
     void recordDecision_noModelCalled_namesNoModel() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbcOperations, new ObjectMapper(), "anthropic", "claude-haiku-5-5");
+                () -> jdbcOperations, ContexaJsonMappers.mapper(), "anthropic", "claude-haiku-5-5");
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-queue")
                 .userId("user-1")
@@ -114,12 +117,13 @@ class AiSecurityDecisionObservationWriterTest {
         assertThat(args.get("model_provider")).isNull();
     }
 
-    /** Q-22 (PR-78): a model that was asked and did not answer stays named: the selection says which one it was. */
+    /** A model that was asked and did not answer stays named: the selection says which one it was. */
     @Test
+    @DisplayName("Record decision model asked without an answer names the selected model")
     void recordDecision_modelAskedWithoutAnAnswer_namesTheSelectedModel() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbcOperations, new ObjectMapper(), "anthropic", "claude-haiku-5-5");
+                () -> jdbcOperations, ContexaJsonMappers.mapper(), "anthropic", "claude-haiku-5-5");
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-asked")
                 .userId("user-1")
@@ -133,12 +137,13 @@ class AiSecurityDecisionObservationWriterTest {
         assertThat(firstInsertArgs(jdbcOperations).get("model_id")).isEqualTo("claude-sonnet-5-5");
     }
 
-    /** Q-22 (PR-78): the record names the model that answered, which is the model the provider says it ran. */
+    /** The record names the model that answered, which is the model the provider says it ran. */
     @Test
+    @DisplayName("Record decision model answered names the model that answered")
     void recordDecision_modelAnswered_namesTheModelThatAnswered() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
-                () -> jdbcOperations, new ObjectMapper(), "anthropic", "claude-haiku-5-5");
+                () -> jdbcOperations, ContexaJsonMappers.mapper(), "anthropic", "claude-haiku-5-5");
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-answered")
                 .userId("user-1")
@@ -162,7 +167,7 @@ class AiSecurityDecisionObservationWriterTest {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer = new AiSecurityDecisionObservationWriter(
                 () -> jdbcOperations,
-                new ObjectMapper(),
+                ContexaJsonMappers.mapper(),
                 "openai",
                 "gpt-5-nano");
         SecurityEvent event = SecurityEvent.builder()
@@ -205,16 +210,17 @@ class AiSecurityDecisionObservationWriterTest {
         assertThat(args.get("metadata_json")).asString().contains("\"contextBindingHash\"");
         assertThat(args.get("outcome_class")).isEqualTo("NOT_APPLICABLE");
         assertThat(args.get("success")).isEqualTo(true);
-        // one observation insert, then (K22) the update of the time it took to store
+        // one observation insert, then the update of the time it took to store
         verify(jdbcOperations, times(2)).update(anyString(), any(Object[].class));
     }
 
-    /** K22: the time the row took to store reaches its row once the row is stored. */
+    /** The time the row took to store reaches its row once the row is stored. */
     @Test
+    @DisplayName("The time the row took to store reaches its row")
     void theTimeTheRowTookToStoreReachesItsRow() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
         SecurityEvent event = SecurityEvent.builder().eventId("event-persist").userId("user-1")
                 .metadata(Map.of("requestId", "request-persist")).build();
         ProcessingResult result = ProcessingResult.builder().success(true).action(ZeroTrustAction.ALLOW.name())
@@ -232,14 +238,15 @@ class AiSecurityDecisionObservationWriterTest {
     }
 
     /**
-     * K17 (D11): a decision whose model answer still broke a decision rule is inserted with its review queue entry in
+     * A decision whose model answer still broke a decision rule is inserted with its review queue entry in
      * one statement; a test run's is not queued.
      */
     @Test
+    @DisplayName("A decision whose answer broke a rule joins the review queue with its row")
     void aDecisionWhoseAnswerBrokeARuleJoinsTheReviewQueueWithItsRow() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
         List<Map<String, Object>> breaches = List.of(Map.of("layer", "Layer1", "rule",
                 "REQUIRED_BLOCK_BOUNDARY_ACTION_MISMATCH"));
         ProcessingResult result = ProcessingResult.builder().success(true).action(ZeroTrustAction.ALLOW.name())
@@ -266,12 +273,13 @@ class AiSecurityDecisionObservationWriterTest {
                 .contains("queued AS (INSERT INTO ctxa_zt_review_queue").contains("INSERT INTO ctxa_zt_decision_reason");
     }
 
-    /** Console design 6.5 (G18): a first block SHADOW would have made waits for review; an ALLOW does not. */
+    /** A first block SHADOW would have made waits for review; an ALLOW does not. */
     @Test
+    @DisplayName("A block shadow would have made joins the review queue")
     void aBlockShadowWouldHaveMadeJoinsTheReviewQueue() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
         ProcessingResult block = ProcessingResult.builder().success(true).action(ZeroTrustAction.BLOCK.name())
                 .llmDecisionPresent(true).build();
 
@@ -296,7 +304,7 @@ class AiSecurityDecisionObservationWriterTest {
     void recordDecision_technicalFallback_shouldRetainFailureAudit() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-fallback")
                 .userId("user-fallback")
@@ -330,7 +338,7 @@ class AiSecurityDecisionObservationWriterTest {
                 "PROVIDER_RATE_LIMITED", "PROVIDER_REQUEST_REJECTED"}) {
             JdbcOperations jdbcOperations = jdbcOperations();
             AiSecurityDecisionObservationWriter writer =
-                    new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                    new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
             SecurityEvent event = SecurityEvent.builder()
                     .eventId("event-" + category)
                     .userId("user-provider")
@@ -359,7 +367,7 @@ class AiSecurityDecisionObservationWriterTest {
     void recordDecision_responseActionFallback_shouldClassifyParserFailure() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-response-fallback")
                 .userId("user-response-fallback")
@@ -390,15 +398,16 @@ class AiSecurityDecisionObservationWriterTest {
         assertThat(args.get("success")).isEqualTo(false);
     }
     /**
-     * N-OUT-1 (G1-14): when the model's answer never came (an outage, a contract violation left after the retry) and the
+     * When the model's answer never came (an outage, a contract violation left after the retry) and the
      * parser filled the action, the observation is a technical fallback, not a parser failure.
      */
     @Test
+    @DisplayName("An answer that never came is a technical fallback not a parser failure")
     void anAnswerThatNeverCameIsATechnicalFallbackNotAParserFailure() {
         for (String category : List.of("MODEL_UNAVAILABLE", "VALIDATION_FAILED")) {
             JdbcOperations jdbcOperations = jdbcOperations();
             AiSecurityDecisionObservationWriter writer =
-                    new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                    new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
             SecurityEvent event = SecurityEvent.builder()
                     .eventId("event-no-answer-" + category)
                     .userId("user-no-answer")
@@ -427,14 +436,15 @@ class AiSecurityDecisionObservationWriterTest {
     }
 
     /**
-     * W4-7 (inventory 6 bundle 30): the call time column reads providerCallMs, and the time is not copied again as a
+     * The call time column reads providerCallMs, and the time is not copied again as a
      * latency key into the stored metadata.
      */
     @Test
+    @DisplayName("The call time column reads the provider call time and is not copied again")
     void theCallTimeColumnReadsTheProviderCallTimeAndIsNotCopiedAgain() {
         JdbcOperations jdbcOperations = jdbcOperations();
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> jdbcOperations, ContexaJsonMappers.mapper());
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-provider-call")
                 .userId("user-provider-call")
@@ -460,7 +470,7 @@ class AiSecurityDecisionObservationWriterTest {
     @DisplayName("Missing JDBC should leave the application flow unchanged")
     void recordDecision_withoutJdbc_shouldReturnNull() {
         AiSecurityDecisionObservationWriter writer =
-                new AiSecurityDecisionObservationWriter(() -> null, new ObjectMapper());
+                new AiSecurityDecisionObservationWriter(() -> null, ContexaJsonMappers.mapper());
         SecurityEvent event = SecurityEvent.builder().eventId("event-no-jdbc").build();
 
         assertThat(writer.recordDecision(event, null, ZeroTrustAction.PENDING_ANALYSIS)).isNull();
@@ -475,7 +485,7 @@ class AiSecurityDecisionObservationWriterTest {
     private Map<String, Object> firstInsertArgs(JdbcOperations jdbcOperations) {
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Object[]> argsCaptor = ArgumentCaptor.forClass(Object[].class);
-        // K22: the insert, then the update of the time it took to store
+        // The insert, then the update of the time it took to store
         verify(jdbcOperations, atLeastOnce()).update(sqlCaptor.capture(), argsCaptor.capture());
         List<String> sqlValues = sqlCaptor.getAllValues();
         List<Object[]> argValues = argsCaptor.getAllValues();
@@ -483,7 +493,7 @@ class AiSecurityDecisionObservationWriterTest {
             if (sqlValues.get(i).contains("INSERT INTO ctxa_ai_security_decision_observation")) {
                 String sql = sqlValues.get(i);
                 // The observation's columns follow its INSERT; with reason codes the statement goes on to insert
-                // them, and their arguments come after the observation's (K17: after the review queue's three).
+                // them, and their arguments come after the observation's (after the review queue's three).
                 int insert = sql.indexOf("INSERT INTO ctxa_ai_security_decision_observation");
                 int open = sql.indexOf('(', insert);
                 String[] columns = sql.substring(open + 1, sql.indexOf(')', open)).split(",");

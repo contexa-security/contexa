@@ -84,7 +84,7 @@ public class LearningContextEvidenceAssembler {
 
     /**
      * The usual-behaviour view of the work profile observations, with the personal baseline's state and its network,
-     * device and login dimensions; null when the work profile computed no view (W2-3).
+     * device and login dimensions; null when the work profile computed no view.
      */
     private BaselineView baselineView(CanonicalSecurityContext context, BaselineEvidenceSnapshot personalBaseline) {
         BaselineView observed = context != null && context.getWorkProfile() != null
@@ -99,7 +99,7 @@ public class LearningContextEvidenceAssembler {
         BaselineView.State state = personalBaseline.established()
                 ? BaselineView.State.ESTABLISHED
                 : personalBaseline.available() ? BaselineView.State.PROVISIONAL : BaselineView.State.NONE;
-        // W5-9: the network, device and login dimensions are the view's own, read from the observations without the
+        // The network, device and login dimensions are the view's own, read from the observations without the
         // activity period being judged; the long-term baseline, which learned that period too, adds its state only.
         return observed.withPersonalBaselineState(state, personalBaseline.updateCount());
     }
@@ -183,7 +183,7 @@ public class LearningContextEvidenceAssembler {
                         resource != null ? resource.getActionFamily() : null,
                         roleScope != null ? roleScope.getCurrentActionFamily() : null,
                         resource != null ? resource.getHttpMethod() : null),
-                // The class from the classification values only; the role scope's family is a business category (W2-10).
+                // The class from the classification values only; the role scope's family is a business category.
                 SecuritySemanticNormalizer.resourceClassOf(resource));
     }
 
@@ -331,8 +331,8 @@ public class LearningContextEvidenceAssembler {
 
     /**
      * The values the subject was observed with. With a usual-behaviour view the hours and days are the view's window
-     * (the baseline keeps every hour it ever saw, H-9) and its actions and resource classes join the others. Every list
-     * is sorted, so the same facts read the same way on every run (E-1).
+     * (the baseline keeps every hour it ever saw) and its actions and resource classes join the others. Every list
+     * is sorted, so the same facts read the same way on every run.
      */
     private ObservedPatternSnapshot buildObservedPatterns(
             BaselineEvidenceSnapshot personalBaseline,
@@ -375,7 +375,7 @@ public class LearningContextEvidenceAssembler {
     private ObservedPatternSnapshot mergeObservedPatterns(
             BaselineEvidenceSnapshot personalBaseline,
             List<RetrievedBehaviorEvidence> personalEvidence) {
-        // Networks and systems read in one form, whoever produced the baseline snapshot (W2-4).
+        // Networks and systems read in one form, whoever produced the baseline snapshot.
         Set<String> networks = new LinkedHashSet<>();
         personalBaseline.networks().forEach(value ->
                 addIfText(networks, SecuritySemanticNormalizer.normalizeNetwork(null, value)));
@@ -391,7 +391,7 @@ public class LearningContextEvidenceAssembler {
         Set<String> resourceFamilies = new LinkedHashSet<>(personalBaseline.resourceFamilies());
         Set<String> devices = new LinkedHashSet<>(personalBaseline.devices());
         // Past records add their device pairs only to a baseline that learned pairs; otherwise devices are compared by
-        // browser and system one by one, and a few pairs would hide what the baseline knows (W2-4).
+        // browser and system one by one, and a few pairs would hide what the baseline knows.
         boolean pairsLearned = !personalBaseline.devices().isEmpty();
 
         for (RetrievedBehaviorEvidence evidence : personalEvidence) {
@@ -660,7 +660,7 @@ public class LearningContextEvidenceAssembler {
         summary.append(value);
     }
 
-    /** The device is one dimension (W2-4): a new browser on a new system is one delta, not two. */
+    /** The device is one dimension: a new browser on a new system is one delta, not two. */
     private void addDeviceDelta(
             List<CurrentVsObservedDeltaSnapshot> deltas,
             CurrentLearningContextSnapshot current,
@@ -714,7 +714,7 @@ public class LearningContextEvidenceAssembler {
         if (bySimilarity != 0) {
             return bySimilarity;
         }
-        // Equal similarity keeps one order whatever the retrieval order: the record's ID (W3-3).
+        // Equal similarity keeps one order whatever the retrieval order: the record's ID.
         return Comparator.nullsLast(Comparator.<String>naturalOrder()).compare(left.artifactId(), right.artifactId());
     }
 

@@ -116,7 +116,7 @@
                 verifyButton.textContent = 'Verify';
                 return;
             }
-            // CL-1: only a wrong code is an attempt. Anything else (the time ran out, the sign-in ended) says so
+            // Only a wrong code is an attempt. Anything else (the time ran out, the sign-in ended) says so
             // and goes on where the server says.
             if (reason !== 'MFA_FACTOR_VERIFICATION_FAILED' && !(error.status === 401 && !reason)) {
                 disableAll(answer.message || 'This sign-in has ended. You will be taken to sign in again.');

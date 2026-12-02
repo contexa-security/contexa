@@ -144,7 +144,7 @@ class SecurityDecisionPromptSectionsBaselineDeltaTest {
         assertThat(section).contains("CurrentNetworkPresentInObservedNetworks: true");
         assertThat(section).contains("CurrentBrowserPresentInObservedBrowsers: true");
         assertThat(section).contains("CurrentOperatingSystemPresentInObservedOperatingSystems: true");
-        // W2-4: one device line; a baseline without device pairs compares the browser and the system one by one.
+        // One device line; a baseline without device pairs compares the browser and the system one by one.
         assertThat(section).contains("CurrentDevice: Chrome/120 on WINDOWS");
         assertThat(section).contains("CurrentDevicePresentInObservedDevices: true");
         assertThat(section).doesNotContain("\nObservedDevices:");
@@ -174,6 +174,7 @@ class SecurityDecisionPromptSectionsBaselineDeltaTest {
     }
 
     @Test
+    @DisplayName("The device is one line compared by the learned pairs")
     void theDeviceIsOneLineComparedByTheLearnedPairs() {
         SecurityDecisionPromptSections sections = new SecurityDecisionPromptSections(
                 new SecurityEventEnricher(),
@@ -397,9 +398,9 @@ class SecurityDecisionPromptSectionsBaselineDeltaTest {
         String profile = sections.buildUserProfileNarrative(event, new SecurityDecisionStandardPromptTemplate.DetectedPatterns(),
                 behaviorAnalysis, BaselineStatus.ESTABLISHED);
 
-        // B-2: an established baseline whose actions are inferred is still provisional evidence, as the work profile says.
+        // An established baseline whose actions are inferred is still provisional evidence, as the work profile says.
         assertThat(profile).contains("WorkProfileEvidenceState: PROVISIONAL").doesNotContain("WorkProfileEvidenceState: TRUSTED");
-        // S-29: the usual rate the session is compared with, 5 requests per active hour (plan 6-2: the v19 session
+        // The usual rate the session is compared with, 5 requests per active hour (the v19 session
         // timeline that stated the comparison went with its bundle).
         assertThat(view.requestsPerActiveHour()).isEqualTo(5.0);
     }
@@ -428,13 +429,13 @@ class SecurityDecisionPromptSectionsBaselineDeltaTest {
                 new SecurityDecisionStandardPromptTemplate.BehaviorAnalysis(),
                 BaselineStatus.ESTABLISHED);
 
-        // Reading another document is the same kind of request here as in the context (W2-2).
+        // Reading another document is the same kind of request here as in the context.
         assertThat(section).contains("CurrentPathFamily: /api/documents/{documentKey}")
                 .doesNotContain("CurrentPathFamily: /api/documents/HX-310-DWG-00001");
     }
 
     @Test
-    @DisplayName("buildUserProfileNarrative should never take the request's class from a family hint without learning evidence (W2-10)")
+    @DisplayName("buildUserProfileNarrative should never take the request's class from a family hint without learning evidence")
     void buildUserProfileNarrativeShouldNeverTakeTheClassFromAFamilyHintWithoutLearningEvidence() {
         SecurityDecisionPromptSections sections = new SecurityDecisionPromptSections(
                 new SecurityEventEnricher(),

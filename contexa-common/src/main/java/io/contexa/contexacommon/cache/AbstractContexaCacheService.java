@@ -16,7 +16,7 @@
 package io.contexa.contexacommon.cache;
 
 import java.util.Locale;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 
 import java.util.concurrent.ConcurrentHashMap;

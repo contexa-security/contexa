@@ -77,14 +77,14 @@ class RedisBaselineDataStoreContractTest extends AbstractBaselineDataStoreContra
         return new RedisBaselineDataStore(redisTemplate);
     }
 
-    /** BR-C11 (DD-52): the retention is a setting, so the expiry is tested with a short one as the memory store is. */
+    /** The retention is a setting, so the expiry is tested with a short one as the memory store is. */
     @Override
     protected BaselineDataStore createStoreWithTtl(Duration ttl) {
         return new RedisBaselineDataStore(redisTemplate, ttl);
     }
 
     /**
-     * QF-23: a user whose baseline expired is not counted, and the index does not list the user either.
+     * A user whose baseline expired is not counted, and the index does not list the user either.
      */
     @Test
     @DisplayName("countUserBaselines counts only the baselines still stored, and the index lists no one else")

@@ -25,7 +25,7 @@ import java.util.OptionalDouble;
 import java.util.function.Function;
 
 /**
- * Compares two measurements rate by rate (plan 3.3): the same cases against each other, by root. For a rate, each
+ * Compares two measurements rate by rate: the same cases against each other, by root. For a rate, each
  * root holds the cases both measurements scored; the root is worse, better or unchanged by its own rate. The exact
  * sign test over the roots that differ says whether so many could turn one way by chance; it is the exact test of
  * McNemar when a root is one answer. The verdict:
@@ -34,7 +34,7 @@ import java.util.function.Function;
  * <li>worse or better, when the difference is beyond the noise and the sign test rejects chance at the level;</li>
  * <li>undecidable otherwise: nothing is paired, the noise is not measured, or too few roots differ to tell.</li>
  * </ul>
- * Counting changed cases alone would stop the same prompt one time in four to one in two (plan 3.4).
+ * Counting changed cases alone would stop the same prompt one time in four to one in two.
  */
 public final class QualityComparator {
 
@@ -68,7 +68,7 @@ public final class QualityComparator {
     }
 
     /**
-     * The comparison of every rate over the cases of each resource class (quality P46): the same comparison, root by
+     * The comparison of every rate over the cases of each resource class: the same comparison, root by
      * root, on the cases of the class alone, with the cases of the class the two versions answer differently. Every
      * class of {@code shown} is there in its order, also when no case has it and so nothing is compared, then the
      * other classes the cases have, by name, and the unclassified last. The noise is the one given.

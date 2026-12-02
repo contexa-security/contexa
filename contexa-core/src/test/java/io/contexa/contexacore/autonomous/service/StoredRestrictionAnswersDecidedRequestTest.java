@@ -78,7 +78,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-86: the answer of a request decided in place, through the real agent, enforcement and store, in memory and on the
+ * The answer of a request decided in place, through the real agent, enforcement and store, in memory and on the
  * real Redis ({@code CONTEXA_BACKLOG_REDIS_PORT}, unique keys). A restriction stored for the user while a request was
  * decided answers that request, whichever session it came from; what is not stricter changes nothing.
  */
@@ -131,7 +131,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: a slow ALLOW is answered by the CHALLENGE stored while it was decided, and the CHALLENGE stands")
+    @DisplayName("A slow ALLOW is answered by the CHALLENGE stored while it was decided, and the CHALLENGE stands")
     void aSlowAllowIsAnsweredByTheChallengeStoredWhileItWasDecided(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();
@@ -151,7 +151,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: an ESCALATE or a BLOCK stored while a request was decided answers its ALLOW")
+    @DisplayName("An ESCALATE or a BLOCK stored while a request was decided answers its ALLOW")
     void aStrongerRestrictionStoredWhileItWasDecidedAnswersToo(Store store) {
         for (ZeroTrustAction restriction : List.of(ZeroTrustAction.ESCALATE, ZeroTrustAction.BLOCK)) {
             Pipeline pipeline = new Pipeline(store);
@@ -167,7 +167,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: of two restrictions the stricter stored one answers, a request's own stricter one stays")
+    @DisplayName("Of two restrictions the stricter stored one answers, a request's own stricter one stays")
     void ofTwoRestrictionsTheStricterAnswers(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String keptOut = user();
@@ -185,7 +185,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: a restriction stored right after a request's ALLOW was written answers it before it is released")
+    @DisplayName("A restriction stored right after a request's ALLOW was written answers it before it is released")
     void aRestrictionStoredAfterTheWriteAnswersBeforeTheRelease(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();
@@ -200,7 +200,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: the two calls at the same moment, many times over: the one that ends last never passes")
+    @DisplayName("The two calls at the same moment, many times over: the one that ends last never passes")
     void theCallThatEndsAfterTheRestrictionNeverPasses(Store store) throws Exception {
         Pipeline pipeline = new Pipeline(store);
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -230,7 +230,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: with nothing stored, or the ALLOW of another session stored, an ALLOW stays an ALLOW")
+    @DisplayName("With nothing stored, or the ALLOW of another session stored, an ALLOW stays an ALLOW")
     void whatIsNotStricterChangesNothing(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String nothingStored = user();
@@ -252,7 +252,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: a CHALLENGE the step-up released before the decision landed is no restriction any more")
+    @DisplayName("A CHALLENGE the step-up released before the decision landed is no restriction any more")
     void aReleasedChallengeDoesNotAnswer(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();
@@ -269,7 +269,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: inside a shadow boundary the analysed request is answered as allowed, whatever is stored")
+    @DisplayName("Inside a shadow boundary the analysed request is answered as allowed, whatever is stored")
     void aShadowBoundaryEnforcesNothing(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();
@@ -284,7 +284,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: a failed analysis decides nothing: the request stays undecided, or is answered by what is stored")
+    @DisplayName("A failed analysis decides nothing: the request stays undecided, or is answered by what is stored")
     void aFailedAnalysisKeepsTheAnswerOfTheStore(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();
@@ -300,7 +300,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("docs/agent A5-2: a confirmed request of an agent answers the CHALLENGE in force, not an ESCALATE or a BLOCK")
+    @DisplayName("A confirmed request of an agent answers the CHALLENGE in force, not an ESCALATE or a BLOCK")
     void aConfirmedAgentRequestAnswersOnlyTheChallenge(Store store) {
         confirmTheRequest();
         for (ZeroTrustAction stored : List.of(ZeroTrustAction.CHALLENGE, ZeroTrustAction.ESCALATE, ZeroTrustAction.BLOCK)) {
@@ -320,7 +320,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("docs/agent A5-1: an agent is answered by its own restriction and the person's BLOCK, not by the person's CHALLENGE")
+    @DisplayName("An agent is answered by its own restriction and the person's BLOCK, not by the person's CHALLENGE")
     void anAgentAndItsPersonKeepTheirOwnDecisions(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();
@@ -344,7 +344,7 @@ class StoredRestrictionAnswersDecidedRequestTest {
 
     @ParameterizedTest
     @MethodSource("stores")
-    @DisplayName("PR-86: a retry that restores a persisted ALLOW is answered by the restriction in force, as before")
+    @DisplayName("A retry that restores a persisted ALLOW is answered by the restriction in force, as before")
     void aRestoredAllowIsAnsweredByTheRestrictionInForce(Store store) {
         Pipeline pipeline = new Pipeline(store);
         String user = user();

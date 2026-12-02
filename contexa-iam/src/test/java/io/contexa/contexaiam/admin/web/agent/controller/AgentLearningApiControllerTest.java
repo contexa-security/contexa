@@ -26,6 +26,7 @@ import io.contexa.contexaiam.admin.web.agent.controller.LearningActionResponse;
 import io.contexa.contexaiam.admin.web.agent.service.AgentLearningAdminService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,7 +46,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** docs/agent A3-8: the admin API quarantines, releases and removes what an agent learned, and reads the state. */
+/** The admin API quarantines, releases and removes what an agent learned, and reads the state. */
 class AgentLearningApiControllerTest {
 
     private final InMemorySecurityContextDataStore contextStore = new InMemorySecurityContextDataStore();
@@ -67,6 +68,7 @@ class AgentLearningApiControllerTest {
     }
 
     @Test
+    @DisplayName("An agent's learning is quarantined, released and removed, with every action audited")
     void anAgentsLearningIsQuarantinedReleasedAndRemovedWithEveryActionAudited() {
         when(records.quarantineAgentRecords("agt/1", null)).thenReturn(3);
         when(records.removeAgentRecords("agt/1", null)).thenReturn(3);
@@ -92,6 +94,7 @@ class AgentLearningApiControllerTest {
     }
 
     @Test
+    @DisplayName("A request without an agent, an action or a reason is refused")
     void aRequestWithoutAnAgentAnActionOrAReasonIsRefused() {
         assertThat(controller.act(null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(controller.act(new LearningActionRequest(" ", null, "QUARANTINE", "why")).getStatusCode())
@@ -105,6 +108,7 @@ class AgentLearningApiControllerTest {
     }
 
     @Test
+    @DisplayName("Without the autonomous security plane every action is refused")
     void withoutTheAutonomousSecurityPlaneEveryActionIsRefused() {
         AgentLearningApiController off = new AgentLearningApiController(new AgentLearningAdminService(null, null));
 
@@ -114,6 +118,7 @@ class AgentLearningApiControllerTest {
     }
 
     @Test
+    @DisplayName("Only administrators reach the API")
     void onlyAdministratorsReachTheApi() {
         assertThat(AgentLearningApiController.class.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("hasAuthority('ROLE_ADMIN')");

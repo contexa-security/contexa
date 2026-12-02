@@ -31,7 +31,7 @@ public record ObservedPatternSnapshot(
         List<String> resourceFamilies,
         List<String> devices) {
 
-    /** The patterns without device pairs, as before W2-4. */
+    /** The patterns without device pairs, as it was before they were recorded. */
     public ObservedPatternSnapshot(
             List<String> networks,
             List<String> accessHours,
@@ -60,7 +60,7 @@ public record ObservedPatternSnapshot(
     }
 
     /**
-     * Whether the patterns hold the request's device (W2-4): by the learned device pairs when there are any, else by
+     * Whether the patterns hold the request's device: by the learned device pairs when there are any, else by
      * the browser and the system one by one, as the baselines learned before device pairs allow. Null when the
      * request has no device or nothing compares with it.
      */

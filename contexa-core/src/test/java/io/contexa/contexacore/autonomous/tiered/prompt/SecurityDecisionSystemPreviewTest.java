@@ -15,15 +15,15 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.10 (2): the finished system prompt the version screen shows is the one a decision draws from the version,
+ * The finished system prompt the version screen shows is the one a decision draws from the version,
  * as the golden render draws a person's first pass with the host's defaults.
  */
 class SecurityDecisionSystemPreviewTest {

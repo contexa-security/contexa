@@ -30,6 +30,7 @@ import io.contexa.contexacore.autonomous.company.CompanyRecordSet.Usage;
 import io.contexa.contexacore.autonomous.company.CompanyRecordStore.StoredCompanyRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -48,7 +49,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent OC-2: the company records kept in the Contexa database read back as they were put, in their order. */
+/** The company records kept in the Contexa database read back as they were put, in their order. */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class JdbcCompanyRecordStoreTest {
 
@@ -85,6 +86,7 @@ class JdbcCompanyRecordStoreTest {
     }
 
     @Test
+    @DisplayName("Every kind reads back as it was put")
     void everyKindReadsBackAsItWasPut() {
         CompanyRecordSet records = new CompanyRecordSet(List.of(new Person("alice", "eng-k", "Alice")),
                 List.of("ON_CALL"),
@@ -124,6 +126,7 @@ class JdbcCompanyRecordStoreTest {
     }
 
     @Test
+    @DisplayName("A record put again keeps its place and a person is forgotten wholly")
     void aRecordPutAgainKeepsItsPlaceAndAPersonIsForgottenWholly() {
         store.put(null, tickets("TCK-B", "TCK-A", "TCK-C"), "hr-sync", NOW);
         store.put(null, new CompanyRecordSet(null, null, null, null, List.of(new Ticket("TCK-A", "alice", "INCIDENT",

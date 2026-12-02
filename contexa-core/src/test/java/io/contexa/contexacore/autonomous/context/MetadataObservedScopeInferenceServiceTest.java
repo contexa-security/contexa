@@ -78,7 +78,7 @@ class MetadataObservedScopeInferenceServiceTest {
 
         CanonicalSecurityContext.ObservedScope observedScope = service.infer(event, context).orElseThrow();
 
-        // A write is not rare for someone who often creates: one vocabulary on both sides (W2-1).
+        // A write is not rare for someone who often creates: one vocabulary on both sides.
         assertThat(observedScope.getFrequentActionFamilies()).containsExactly("WRITE", "READ");
         assertThat(observedScope.getRareCurrentActionFamily()).isFalse();
     }
@@ -99,7 +99,7 @@ class MetadataObservedScopeInferenceServiceTest {
                         .build())
                 .build();
 
-        // W2-12: the work profile writes its frequent families back under this key; only the host's history counts.
+        // The work profile writes its frequent families back under this key; only the host's history counts.
         assertThat(service.infer(event, context)).isEmpty();
     }
 }

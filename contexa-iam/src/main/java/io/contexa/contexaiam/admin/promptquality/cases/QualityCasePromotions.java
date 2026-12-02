@@ -36,7 +36,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.6: the decisions of the operation made labelled cases. From the decision detail, an administrator
+ * The decisions of the operation made labelled cases. From the decision detail, an administrator
  * evaluates a decision and sets its right answer in one step; from a trial, a sealed decision the two versions
  * decided differently is made a case with the answer an administrator sets. A decision is made a case only from its
  * seal, which holds the input the replay reads: a decision that is not sealed is refused as such. A case promoted
@@ -85,9 +85,8 @@ public class QualityCasePromotions {
     }
 
     /**
-     * Quality plan 3.6: evaluates the decision and makes it a case with the right answer the administrator sets, both
-     * or neither. The decision's sealed package is its input; the case names the package and holds the person's data
-     * (plan 3.2).
+     * Evaluates the decision and makes it a case with the right answer the administrator sets, both
+     * or neither. The decision's sealed package is its input; the case names the package and holds the person's data.
      *
      * @param scope the scope of the prompt versions the case is kept in, or null for the platform
      * @throws PromptQualityCases.RefusedException when there is no such decision ({@code NOT_FOUND}), it is not sealed
@@ -127,7 +126,7 @@ public class QualityCasePromotions {
     }
 
     /**
-     * Quality plan 3.6, 3.7: makes a sealed decision a case of the scope with the right answer the administrator sets,
+     * Makes a sealed decision a case of the scope with the right answer the administrator sets,
      * from the sealed evidence, where the decision is opened by its seal.
      *
      * @param scope the scope of the prompt versions the case is kept in, or null for the platform
@@ -141,7 +140,7 @@ public class QualityCasePromotions {
         return new Promoted(kept, sealed.getPackageId(), null, null);
     }
 
-    /** Quality plan 3.6: the sealed decisions the two versions of the trial decided with different actions. */
+    /** The sealed decisions the two versions of the trial decided with different actions. */
     public List<Divergent> divergent(long trialId) {
         Map<String, String[]> actions = new LinkedHashMap<>();
         PromptVersionTrials.Trial trial = trial(trialId);
@@ -170,7 +169,7 @@ public class QualityCasePromotions {
     }
 
     /**
-     * Quality plan 3.6: makes a sealed decision the two versions of the trial decided with different actions a case of
+     * Makes a sealed decision the two versions of the trial decided with different actions a case of
      * the trial's scope, with the right answer the administrator sets.
      *
      * @throws PromptQualityCases.RefusedException when there is no such trial ({@code NOT_FOUND}), the two versions did

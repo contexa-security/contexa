@@ -1,6 +1,5 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.model.ContextCoverageReport;
 import io.contexa.contexacore.autonomous.learning.evidence.BaselineEvidenceSnapshot;
@@ -9,7 +8,9 @@ import io.contexa.contexacore.autonomous.learning.evidence.LearningEvidenceScope
 import io.contexa.contexacore.autonomous.saas.dto.BaselineSeedSnapshot;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,16 +24,16 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-5 (principle 14; removals Q-61 and Q-73 decided 2026-10-13): the prompt leaves out the items the user removed and
- * keeps their facts where the removal check list says they stay.
+ * The prompt leaves out the items removed as noise (labels and fixed sentences that only restated other facts) and
+ * keeps their facts in the entries that still carry them.
  */
 class PromptNoiseRemovalTest {
 
     private static final SecurityDecisionGoldenRender GOLDEN = SecurityDecisionGoldenRender.load();
 
     /**
-     * The labelled items of the removal check list the user removed: section 1.1 and 1.2, and of section 2 the trust
-     * family, the dead sections, the rewritten summaries and the instructions the system text holds.
+     * The labelled items removed from the prompt: the restating summaries and the repeated identity and current-value
+     * labels, the trust family, the dead sections, the rewritten summaries and the instructions the system text holds.
      */
     private static final List<String> REMOVED_LABELS = List.of(
             "BaselineContextSummary", "CurrentRequestCombinationSummary", "ObservedComparableCombination1",
@@ -49,7 +50,7 @@ class PromptNoiseRemovalTest {
             "CurrentUA", "PeerCohortSummary", "ReasoningMemorySummary", "CrossTenantObjectiveMisusePackSummary",
             "MemoryGuardrails", "Seed policy");
 
-    /** The unlabelled items of section 1.1 and 1.2, by the text the check list names. */
+    /** The unlabelled items removed from the prompt, by their text. */
     private static final List<String> REMOVED_TEXTS = List.of(
             "Actor identity is available.", "Session identity is available.", "Effective roles are available.",
             "User is requesting ", "FINAL RESPONSE COMPACTNESS",
@@ -58,6 +59,7 @@ class PromptNoiseRemovalTest {
 
     /** The golden renders, written for the value-by-value comparison of the prompt before and after a removal. */
     @Test
+    @DisplayName("The golden renders are reported")
     void theGoldenRendersAreReported() throws IOException {
         Path directory = Path.of("build/reports/prompt-bundle/rendered-v1.0");
         Files.createDirectories(directory);
@@ -69,10 +71,11 @@ class PromptNoiseRemovalTest {
     }
 
     /**
-     * Q-61: no removed item is drawn, neither as a line nor inside the value of a line that carries what a removed
+     * No removed item is drawn, neither as a line nor inside the value of a line that carries what a removed
      * section held (the golden renders, and a case whose context fills every section the removed items come from).
      */
     @Test
+    @DisplayName("No removed item is drawn")
     void noRemovedItemIsDrawn() {
         List<String> prompts = new ArrayList<>();
         InspectionGolden.renders().forEach(render -> prompts.add(render.userPrompt()));
@@ -88,10 +91,11 @@ class PromptNoiseRemovalTest {
     }
 
     /**
-     * Q-73 T2: the coverage line names the context coverage and bridge levels without the fixed sentences that only
+     * The coverage line names the context coverage and bridge levels without the fixed sentences that only
      * restate them; the missing facts and warnings it states stay.
      */
     @Test
+    @DisplayName("The coverage line names the levels without their sentences")
     void theCoverageLineNamesTheLevelsWithoutTheirSentences() {
         for (InspectionGolden.Render render : InspectionGolden.renders()) {
             ContextCoverageReport report = render.used().getCoverage();
@@ -106,8 +110,9 @@ class PromptNoiseRemovalTest {
         assertThat(filled).contains("missing Bridge missing context: DELEGATION.").contains("coverage warnings ");
     }
 
-    /** Q-73 T1 and T3: the resource class keeps its marks without the verification mark; the action keeps its method. */
+    /** The resource class keeps its marks without the verification mark; the action keeps its method. */
     @Test
+    @DisplayName("The resource class keeps its marks without the verification mark")
     void theResourceClassKeepsItsMarksWithoutTheVerificationMark() {
         String user = filled().userText();
         assertThat(value(user, "ResourceClass"))
@@ -116,11 +121,12 @@ class PromptNoiseRemovalTest {
     }
 
     /**
-     * Q-61 X15, X26, X27: the validated cases keep the memory facts without the summary, guardrails and pack summary.
-     * B3-3: a stored free text of the memory (here the cross-tenant misuse facts) is quoted once in UNTRUSTED TEXT, not
+     * The validated cases keep the memory facts without the summary, guardrails and pack summary.
+     * A stored free text of the memory (here the cross-tenant misuse facts) is quoted once in UNTRUSTED TEXT, not
      * written on the line.
      */
     @Test
+    @DisplayName("The validated cases keep the memory facts without the removed lines")
     void theValidatedCasesKeepTheMemoryFactsWithoutTheRemovedLines() {
         String user = filled().userText();
         String cases = value(user, "ValidatedCases");
@@ -137,8 +143,9 @@ class PromptNoiseRemovalTest {
                 .doesNotContain("pack summary");
     }
 
-    /** Q-61 X48 (X46, X47 kept): the cohort seed keeps its dimensions, weight and figures without its seed policy. */
+    /** The cohort seed keeps its dimensions, weight and figures without its seed policy. */
     @Test
+    @DisplayName("The peer reference keeps the seed facts without the seed policy")
     void thePeerReferenceKeepsTheSeedFactsWithoutTheSeedPolicy() {
         String peer = value(filled().userText(), "PeerReference");
         assertThat(peer).contains("Use only for dimensions: ACCESS_HOURS", "Runtime weight: 70% (LIMITED)",
@@ -151,7 +158,7 @@ class PromptNoiseRemovalTest {
      * reasoning memory, a bridge with a missing context, and a behaviour analysis with a cohort seed.
      */
     private static SecurityDecisionGoldenRender.RenderedCase filled() {
-        ObjectNode goldenCase = GOLDEN.cases().get(0).deepCopy();
+        ObjectNode goldenCase = (ObjectNode) GOLDEN.cases().get(0).deepCopy();
         ObjectNode canonical = (ObjectNode) goldenCase.path("canonicalContext");
         ObjectNode resource = objectAt(canonical, "resource");
         resource.put("resourceClass", "CRITICAL");

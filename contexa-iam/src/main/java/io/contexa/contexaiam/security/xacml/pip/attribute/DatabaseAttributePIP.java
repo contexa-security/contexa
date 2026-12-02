@@ -17,7 +17,7 @@ package io.contexa.contexaiam.security.xacml.pip.attribute;
 
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyFunctions;
 import java.util.Locale;
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.core.type.TypeReference;
 import io.contexa.contexacommon.cache.ContexaCacheService;
 import io.contexa.contexacommon.entity.business.BusinessResource;
 import io.contexa.contexacommon.entity.Users;

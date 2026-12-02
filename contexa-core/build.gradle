@@ -22,7 +22,7 @@ dependencies {
     // Both bring spring-ai-client-chat -> mcp-json-jackson2 -> json-schema-validator -> jackson-dataformat-yaml. Contexa
     // reads no YAML (the schema validator loads its YAML mapper only for YAML input), and the codec on the class path
     // makes Spring MVC offer application/yaml to the application, so it stays out.
-    api('org.springframework.ai:spring-ai-advisors-vector-store') {
+    api('org.springframework.ai:spring-ai-vector-store-advisor') {
         exclude group: 'com.fasterxml.jackson.dataformat', module: 'jackson-dataformat-yaml'
     }
     api('org.springframework.ai:spring-ai-rag') {
@@ -34,23 +34,30 @@ dependencies {
     implementation 'io.micrometer:micrometer-registry-prometheus'
 
     // On the class path of an application they switch Boot's OpenTelemetry on: whoever wants the export declares them.
-    compileOnly 'io.opentelemetry:opentelemetry-api:1.32.0'
-    compileOnly 'io.opentelemetry:opentelemetry-sdk:1.32.0'
-    compileOnly 'io.opentelemetry:opentelemetry-exporter-otlp:1.32.0'
+    compileOnly 'io.opentelemetry:opentelemetry-api'
+    compileOnly 'io.opentelemetry:opentelemetry-sdk'
+    compileOnly 'io.opentelemetry:opentelemetry-exporter-otlp'
     compileOnly 'io.opentelemetry.instrumentation:opentelemetry-reactor-3.1:1.32.0-alpha'
-    testImplementation 'io.opentelemetry:opentelemetry-api:1.32.0'
-    testImplementation 'io.opentelemetry:opentelemetry-sdk:1.32.0'
-    testImplementation 'io.opentelemetry:opentelemetry-exporter-otlp:1.32.0'
+    testImplementation 'io.opentelemetry:opentelemetry-api'
+    testImplementation 'io.opentelemetry:opentelemetry-sdk'
+    testImplementation 'io.opentelemetry:opentelemetry-exporter-otlp'
     testImplementation 'io.opentelemetry.instrumentation:opentelemetry-reactor-3.1:1.32.0-alpha'
 
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-cache'
-    compileOnly("org.redisson:redisson:3.48.0")
+    compileOnly("org.redisson:redisson:4.8.0")
     compileOnly("org.springframework.kafka:spring-kafka")
+    // Spring Boot 4 split spring-boot-autoconfigure into a module per technology. The HTTP client settings back the SaaS
+    // and model clients at run time, as spring-boot-autoconfigure did; the Kafka module follows spring-kafka's terms.
+    implementation 'org.springframework.boot:spring-boot-http-client'
+    compileOnly 'org.springframework.boot:spring-boot-kafka'
+    testImplementation 'org.springframework.boot:spring-boot-kafka'
+    testImplementation 'org.springframework.boot:spring-boot-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-jdbc-test'
     implementation 'org.springframework.boot:spring-boot-starter-mail'
 
-    api 'net.javacrumbs.shedlock:shedlock-spring:5.16.0'
-    api 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:5.16.0'
+    api 'net.javacrumbs.shedlock:shedlock-spring:7.12.0'
+    api 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testFixturesImplementation 'org.junit.jupiter:junit-jupiter-api'
@@ -58,16 +65,20 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
     testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
-    testImplementation 'org.awaitility:awaitility:4.2.0'
+    testImplementation 'org.awaitility:awaitility'
     testImplementation 'io.projectreactor:reactor-test'
     testImplementation 'org.testcontainers:testcontainers'
-    testImplementation 'org.testcontainers:junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    // the provider adapters of the model call SPI compile against each provider and run only where the application has it
+    compileOnly 'org.springframework.ai:spring-ai-openai'
+    compileOnly 'org.springframework.ai:spring-ai-anthropic'
+    compileOnly 'org.springframework.ai:spring-ai-ollama'
     testImplementation 'org.springframework.ai:spring-ai-openai'
     testImplementation 'org.springframework.ai:spring-ai-anthropic'
     testImplementation 'org.springframework.ai:spring-ai-ollama'
     testImplementation 'org.springframework.ai:spring-ai-pgvector-store'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-redis'
-    testImplementation 'org.redisson:redisson:3.48.0'
+    testImplementation 'org.redisson:redisson:4.8.0'
     testImplementation 'org.springframework.kafka:spring-kafka'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

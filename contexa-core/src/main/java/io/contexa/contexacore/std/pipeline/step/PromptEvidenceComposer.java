@@ -102,7 +102,7 @@ public class PromptEvidenceComposer {
         Map<String, Object> metadata = ensureMutableMetadata(securityEvent);
 
         copyPromptMetadata(promptResult, metadata, context);
-        // N-L2-1: the first prompt of the event stays for the Layer2 second pass; a later draw does not replace it.
+        // The first prompt of the event stays for the Layer2 second pass; a later draw does not replace it.
         String userPrompt = promptResult.getUserPrompt();
         if (userPrompt != null && !userPrompt.isBlank()) {
             metadata.putIfAbsent(PromptRuntimeTelemetrySupport.FIRST_PASS_USER_PROMPT, userPrompt);

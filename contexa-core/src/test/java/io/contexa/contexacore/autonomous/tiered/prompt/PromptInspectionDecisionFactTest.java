@@ -1,8 +1,5 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFact;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.inspection.DecisionFactMatchCheck;
@@ -12,6 +9,9 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
 import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Arrays;
 import java.util.List;
@@ -86,7 +86,7 @@ class PromptInspectionDecisionFactTest {
 
     @Test
     void theShowcaseEngineSealedFactsAreWhatItsSealedContextGivesAgain() {
-        // Packages of the current bundle (R1b-7): an earlier bundle's packages are not read against this dictionary.
+        // Packages of the current bundle: an earlier bundle's packages are not read against this dictionary.
         for (SealedEvidencePackage evidencePackage : InspectionGolden.showcaseSealed()) {
             assertThat(mismatches(check(evidencePackage)).stream()
                     .filter(finding -> "canonicalContext".equals(finding.sourceRef())))

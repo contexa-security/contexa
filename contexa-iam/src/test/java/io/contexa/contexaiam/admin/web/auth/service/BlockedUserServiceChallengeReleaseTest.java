@@ -39,7 +39,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-/** Q-1: the last way out of a CHALLENGE for a user with no factor is an administrator. */
+/** The last way out of a CHALLENGE for a user with no factor is an administrator. */
 class BlockedUserServiceChallengeReleaseTest {
 
     private final InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();

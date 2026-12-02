@@ -23,7 +23,7 @@ import java.time.Clock;
 import java.util.UUID;
 
 /**
- * Sends and keeps the notices to the people accountable for agents (docs/agent A5-3, A5-2): the channel delivers, the
+ * Sends and keeps the notices to the people accountable for agents: the channel delivers, the
  * store keeps every notice for the console, delivered or not.
  */
 @Slf4j

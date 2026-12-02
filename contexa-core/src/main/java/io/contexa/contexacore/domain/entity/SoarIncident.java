@@ -15,7 +15,8 @@
  */
 package io.contexa.contexacore.domain.entity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.domain.IncidentHistoryLog;
 import io.contexa.contexacore.domain.SoarIncidentStatus;
 import io.contexa.contexacore.utils.JpaListConverter;
@@ -99,7 +100,7 @@ public class SoarIncident {
     public void setMetadata(Map<String, Object> metadataMap) {
         if (metadataMap != null) {
             try {
-                ObjectMapper mapper = new ObjectMapper();
+                ObjectMapper mapper = ContexaJsonMappers.mapper();
                 this.metadata = mapper.writeValueAsString(metadataMap);
             } catch (Exception e) {
                 this.metadata = metadataMap.toString();

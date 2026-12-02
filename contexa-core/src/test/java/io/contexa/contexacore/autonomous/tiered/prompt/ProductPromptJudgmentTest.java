@@ -15,14 +15,15 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFact;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.components.prompt.PromptExecutionMetadata;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -34,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The product version on the golden inputs (no model call): its system text holds no decision rule, threshold, floor or
- * later enforcement and holds the judgment text (D1); its user prompts hold no conclusion of the core (D2). The renders
+ * later enforcement and holds the judgment text; its user prompts hold no conclusion of the core. The renders
  * are written to build/reports/prompt-bundle/v1.0 to be read.
  */
 class ProductPromptJudgmentTest {
@@ -70,6 +71,7 @@ class ProductPromptJudgmentTest {
     }
 
     @Test
+    @DisplayName("The system text holds no decision rule and holds the judgment text")
     void theSystemTextHoldsNoDecisionRuleAndHoldsTheJudgmentText() {
         String system = rendered.get(0).systemText();
 
@@ -84,11 +86,11 @@ class ProductPromptJudgmentTest {
                 .contains("Prefer the explanation the facts contradict least, not the one with the most supporting"
                         + " facts.")
                 .contains("It verifies who holds the account; it does not stop the owner.")
-                // 판정층 E-1, E-2: ESCALATE hands the request to the second analysis, which chooses one of the other
+                // ESCALATE hands the request to the second analysis, which chooses one of the other
                 // three; a prompt with SECOND PASS is that analysis. No person reviews a request.
                 .contains("No later system changes an ALLOW, a CHALLENGE or a BLOCK; do not pre-compensate for one.")
-                // 판정층 8절 2: the second analysis decides from the same facts; it gathers past records
-                // only when the first analysis could not retrieve them (E-4b).
+                // The second analysis decides from the same facts; it gathers past records
+                // only when the first analysis could not retrieve them.
                 .contains("ESCALATE: the facts here cannot settle the response: they conflict, or they are too"
                         + " incomplete to choose between the other three. A second analysis then decides the request"
                         + " again from the same facts, with any past records the first analysis could not retrieve,"
@@ -106,11 +108,12 @@ class ProductPromptJudgmentTest {
     }
 
     /**
-     * M10A (docs/agent 모델비교 5절): the system text says what a delegation's proof shows: a record the person
+     * The system text says what a delegation's proof shows: a record the person
      * wrote is the person's own hand-over, an access token's claim alone is the word of whoever holds the token. It says
      * how to read the evidence and names no response: the verdict stays the model's own reasoning.
      */
     @Test
+    @DisplayName("The system text says whose hand over a delegation proof shows and names no response")
     void theSystemTextSaysWhoseHandOverADelegationProofShowsAndNamesNoResponse() {
         String system = rendered.get(0).systemText();
         String reading = "How it is proven says whose hand-over it is: a delegation shown by a record the person wrote is"
@@ -127,6 +130,7 @@ class ProductPromptJudgmentTest {
     }
 
     @Test
+    @DisplayName("No user prompt holds a conclusion of the core")
     void noUserPromptHoldsAConclusionOfTheCore() {
         assertThat(rendered).allSatisfy(item -> assertThat(CONCLUSION_WORDS)
                 .allSatisfy(word -> assertThat(item.userText()).as(item.caseKey() + ": " + word).doesNotContain(word)));
@@ -135,6 +139,7 @@ class ProductPromptJudgmentTest {
 
     /** Every line a reason code of the output contract may cite carries a fact ID, so the model can cite it. */
     @Test
+    @DisplayName("Every line a reason code cites carries a fact ID")
     void everyLineAReasonCodeCitesCarriesAFactId() {
         List<String> notCitable = new ArrayList<>();
         for (SecurityDecisionOutputContractV4.ReasonCode code : SecurityDecisionOutputContractV4.REASON_CODES) {
@@ -157,6 +162,7 @@ class ProductPromptJudgmentTest {
     }
 
     @Test
+    @DisplayName("The render is the dictionary layout and its facts hold no policy satisfaction")
     void theRenderIsTheDictionaryLayoutAndItsFactsHoldNoPolicySatisfaction() {
         assertThat(rendered).allSatisfy(item -> {
             assertThat(item.executionMetadata().supplementalMetadata()

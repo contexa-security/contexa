@@ -15,9 +15,9 @@
  */
 package io.contexa.autoconfigure.iam.xacml;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsRuntimeApplier;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
@@ -40,7 +40,7 @@ import org.springframework.ai.embedding.EmbeddingResponse;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -49,6 +49,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -88,7 +90,7 @@ class FullModeUnnamedPathsPostgresTest {
     private static final String ADMIN_PASSWORD = "fx6-admin-password";
     private static final Pattern CSRF = Pattern.compile("<meta name=\"_csrf\" content=\"([^\"]+)\"");
     private static final Pattern FORM_CSRF = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     /** Contexa's own requests that a person who is not signed in makes, or that answer such a person. */
     private static final List<String> CONTEXA_PATHS = List.of("/mfa/login", "/mfa/select-factor", "/js/contexa-mfa-sdk.js",
@@ -115,6 +117,7 @@ class FullModeUnnamedPathsPostgresTest {
                         "contexa.auth.ott.fail-on-email-error=false",
                         "contexa.llm.selection.chat.mode=spring-primary",
                         "contexa.llm.selection.embedding.mode=spring-primary",
+                        SpringAiModelAutoConfigurationsOff.PROPERTY,
                         "contexa.security.zerotrust.mode=DISABLED")
                 .run();
         port = ((ServletWebServerApplicationContext) context).getWebServer().getPort();

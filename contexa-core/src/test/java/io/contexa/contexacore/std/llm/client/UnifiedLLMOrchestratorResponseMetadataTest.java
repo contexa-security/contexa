@@ -5,12 +5,14 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
 import io.contexa.contexacore.std.llm.handler.StreamingHandler;
 import io.contexa.contexacore.std.llm.strategy.ModelSelectionStrategy;
+import com.openai.models.completions.CompletionUsage;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
-import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.part.OpaquePayload;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -30,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UnifiedLLMOrchestratorResponseMetadataTest {
 
     /**
-     * P3-EXTRA-8: a provider that reports no cached token count leaves the cache hit unknown, so the orchestrator records
+     * A provider that reports no cached token count leaves the cache hit unknown, so the orchestrator records
      * no hit value instead of a miss.
      */
     @Test
@@ -59,9 +61,10 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(noModelSelection(), noStreaming(),
                 new TieredLLMProperties(), new AdvisorRegistry(), new SecurityPlaneProperties());
         ChatResponse response = new ChatResponse(List.of(
-                new Generation(AssistantMessage.builder().content("The export is at night, so the user is checked.")
-                        .properties(Map.of("signature", "thinking-signature")).build()),
-                new Generation(AssistantMessage.builder().properties(Map.of("data", "redacted-thinking")).build()),
+                new Generation(AssistantMessage.builder().part(signed("The export is at night, so the user is checked."))
+                        .build()),
+                new Generation(AssistantMessage.builder().part(new ReasoningPart(null, null,
+                        new OpaquePayload("anthropic", "redacted_thinking", "redacted-thinking"), Map.of())).build()),
                 new Generation(new AssistantMessage("{\"action\":\"ALLOW\"}"))));
 
         String answer = ReflectionTestUtils.invokeMethod(orchestrator, "extractResponseText", response);
@@ -75,7 +78,7 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(noModelSelection(), noStreaming(),
                 new TieredLLMProperties(), new AdvisorRegistry(), new SecurityPlaneProperties());
         ChatResponse response = new ChatResponse(List.of(new Generation(AssistantMessage.builder()
-                .content("The export is at night.").properties(Map.of("signature", "thinking-signature")).build())));
+                .part(signed("The export is at night.")).build())));
 
         String answer = ReflectionTestUtils.invokeMethod(orchestrator, "extractResponseText", response);
 
@@ -83,17 +86,18 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
     }
 
     /**
-     * Claude Haiku 5.5: Anthropic counts its prompt cache reads and writes apart from its input tokens, so the prompt
-     * tokens are all three (as OpenAI counts them), the cache reads are the cached tokens and the writes are kept.
+     * Claude Haiku 5.5: the prompt tokens are every input token (Spring AI 2's Anthropic usage counts the prompt cache
+     * reads and writes in them, as OpenAI counts its cached tokens), the cache reads are the cached tokens and the writes
+     * are kept. The usage is built as Spring AI 2's Anthropic model builds it.
      */
     @Test
+    @DisplayName("An Anthropic usage counts every input token and its cache reads")
     void anAnthropicUsageCountsEveryInputTokenAndItsCacheReads() {
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(noModelSelection(), noStreaming(),
                 new TieredLLMProperties(), new AdvisorRegistry(), new SecurityPlaneProperties());
         ExecutionContext context = ExecutionContext.from(new Prompt("security prompt"));
-        AnthropicApi.Usage anthropic = new AnthropicApi.Usage(3329, 838, 12, 4372);
         ChatResponse response = new ChatResponse(List.of(new Generation(new AssistantMessage("{}"))),
-                ChatResponseMetadata.builder().usage(new DefaultUsage(3329, 838, 4167, anthropic)).build());
+                ChatResponseMetadata.builder().usage(new DefaultUsage(7713, 838, 8551, null, 4372L, 12L)).build());
 
         ReflectionTestUtils.invokeMethod(orchestrator, "captureResponseMetadata", context, null, response);
 
@@ -111,12 +115,13 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
      * reasoning tokens OpenAI reports inside its output tokens.
      */
     @Test
+    @DisplayName("The finish reason of the answer and the reasoning tokens are recorded")
     void theFinishReasonOfTheAnswerAndTheReasoningTokensAreRecorded() {
         UnifiedLLMOrchestrator orchestrator = new UnifiedLLMOrchestrator(noModelSelection(), noStreaming(),
                 new TieredLLMProperties(), new AdvisorRegistry(), new SecurityPlaneProperties());
         ExecutionContext anthropic = ExecutionContext.from(new Prompt("security prompt"));
         ChatResponse thought = new ChatResponse(List.of(
-                new Generation(AssistantMessage.builder().content("").properties(Map.of("signature", "s")).build(),
+                new Generation(AssistantMessage.builder().part(signed("")).build(),
                         ChatGenerationMetadata.builder().finishReason("end_turn").build()),
                 new Generation(new AssistantMessage("{}"), ChatGenerationMetadata.builder().finishReason("end_turn").build())),
                 ChatResponseMetadata.builder().usage(new DefaultUsage(3329, 838)).build());
@@ -124,11 +129,12 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
         assertThat(anthropic.getMetadata()).containsEntry("providerFinishReason", "end_turn");
 
         ExecutionContext openAi = ExecutionContext.from(new Prompt("security prompt"));
-        OpenAiApi.Usage usage = new OpenAiApi.Usage(212, 4337, 4549, null,
-                new OpenAiApi.Usage.CompletionTokenDetails(157, null, null, null));
+        CompletionUsage usage = CompletionUsage.builder().completionTokens(212).promptTokens(4337).totalTokens(4549)
+                .completionTokensDetails(CompletionUsage.CompletionTokensDetails.builder().reasoningTokens(157).build())
+                .build();
         ChatResponse reasoned = new ChatResponse(List.of(new Generation(new AssistantMessage("{}"),
                 ChatGenerationMetadata.builder().finishReason("STOP").build())),
-                ChatResponseMetadata.builder().usage(new DefaultUsage(4337, 212, 4549, usage)).build());
+                ChatResponseMetadata.builder().usage(new DefaultUsage(4337, 212, 4549, usage, null, null)).build());
         ReflectionTestUtils.invokeMethod(orchestrator, "captureResponseMetadata", openAi, null, reasoned);
         assertThat(openAi.getMetadata()).containsEntry("providerFinishReason", "STOP").containsEntry("reasoningTokens", 157);
     }
@@ -191,5 +197,10 @@ class UnifiedLLMOrchestratorResponseMetadataTest {
                 return Flux.empty();
             }
         };
+    }
+
+    /** Spring AI 2.1's shape of signed Anthropic thinking: a reasoning part with a signature payload, no answer text. */
+    private static ReasoningPart signed(String thinking) {
+        return new ReasoningPart(thinking, null, new OpaquePayload("anthropic", "signature", "thinking-signature"), Map.of());
     }
 }

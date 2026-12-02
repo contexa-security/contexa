@@ -15,10 +15,10 @@
  */
 package io.contexa.contexaidentity.security.zerotrust.stepup;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.BridgeUserProfile;
 import io.contexa.contexacommon.entity.Users;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
@@ -82,7 +82,7 @@ class StepUpCodeGoesToTheAddressOnRecordTest {
     private final AtomicReference<Users> copy = new AtomicReference<>();
     private final AtomicReference<BridgeUserProfile> profile = new AtomicReference<>();
     private final DefaultBridgeUserMirrorSyncService sync = new DefaultBridgeUserMirrorSyncService(users, profiles,
-            new BridgeProperties(), new ObjectMapper(), null);
+            new BridgeProperties(), ContexaJsonMappers.mapper(), null);
     private final InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();
     private final ChallengeResolution resolution = new ChallengeResolution(actions, null, null, null, null, null, null);
     private final OneTimeTokenService codes = mock(OneTimeTokenService.class);

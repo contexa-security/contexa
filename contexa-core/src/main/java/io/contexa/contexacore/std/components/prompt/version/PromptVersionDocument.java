@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * One prompt version document (plan 3.6): the product document of a Contexa release, which holds every part of the
+ * One prompt version document: the product document of a Contexa release, which holds every part of the
  * prompt, or an organization's document, which names its base version and holds only what it changes, deletes or adds.
  * A document is one version; the sentences of the prompt live here and nowhere in the code.
  *
@@ -152,7 +152,7 @@ public record PromptVersionDocument(
 
         /**
          * The same part with another text and title, as a change of an organization makes it. A part an organization
-         * added stays an added part (K131): a later version that changes it, and every version after, draws and counts
+         * added stays an added part: a later version that changes it, and every version after, draws and counts
          * it as the organization's own, at the place it was added.
          */
         Part changed(String newTitle, String newText) {

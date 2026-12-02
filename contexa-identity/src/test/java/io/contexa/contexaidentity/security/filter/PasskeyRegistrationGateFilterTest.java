@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaidentity.security.filter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustChallengeFlowStarter;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
@@ -51,7 +51,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-13 (PR-60): a session under a CHALLENGE, or one that never verified, does not begin a passkey. */
+/** A session under a CHALLENGE, or one that never verified, does not begin a passkey. */
 class PasskeyRegistrationGateFilterTest {
 
     private static final String OPTIONS = "/webauthn/register/options";
@@ -74,7 +74,7 @@ class PasskeyRegistrationGateFilterTest {
         when(registry.getAllPasskeyRegistrationUrls()).thenReturn(Set.of());
         when(starter.start(any(), any())).thenReturn(Optional.of(MFA_PAGE));
         when(sessions.getSessionId(any())).thenReturn("flow-1");
-        filter = new MfaPendingAccessControlFilter(urls, registry, sessions, new JsonAuthResponseWriter(new ObjectMapper().findAndRegisterModules()), "/error");
+        filter = new MfaPendingAccessControlFilter(urls, registry, sessions, new JsonAuthResponseWriter(ContexaJsonMappers.mapperWithModules()), "/error");
         filter.setPasskeyRegistrationGate(
                 new PasskeyRegistrationGate(actions, () -> enforcing, () -> verificationAvailable), () -> starter);
     }

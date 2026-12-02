@@ -18,7 +18,7 @@ package io.contexa.contexacommon.security;
 /**
  * Published when what an account may do changed: its groups, or the roles, permissions or hierarchy behind them. A
  * change to a group or a role reaches every account in it, so the event names none. Open sessions read their account
- * again on their next request (Q-14).
+ * again on their next request.
  */
 public record UserAuthoritiesChangedEvent() {
 }

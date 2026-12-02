@@ -19,7 +19,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,7 +31,7 @@ import java.util.List;
 
 /**
  * Contexa's one servlet filter registration behind the Spring Security filter chain and behind every filter of the
- * application's (R-10 of docs/agent/운영모드-정상화-구현계획.md), in every way of running Contexa. Its members are the
+ * application's, in every way of running Contexa. Its members are the
  * {@link ContexaSlotFilterRegistration} beans, wherever they are defined.
  */
 @Configuration(proxyBeanMethods = false)
@@ -50,7 +50,7 @@ public class ContexaFilterSlotConfiguration {
     @Bean(name = "contexaFilterSlotRegistration")
     @ConditionalOnMissingBean(name = "contexaFilterSlotRegistration")
     public FilterRegistrationBean<ContexaFilterSlot> filterSlotRegistration(ListableBeanFactory beanFactory,
-                                                                            ObjectProvider<SecurityProperties> securityProperties) {
+                                                                            ObjectProvider<SecurityFilterProperties> securityProperties) {
         FilterRegistrationBean<ContexaFilterSlot> registration =
                 new FilterRegistrationBean<>(new ContexaFilterSlot(() -> members(beanFactory)));
         registration.setName(ContexaFilterSlot.NAME);

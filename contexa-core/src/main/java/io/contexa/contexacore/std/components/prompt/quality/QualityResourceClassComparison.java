@@ -20,7 +20,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The paired comparison of two versions over the cases of one resource class (quality P46): the same comparison as
+ * The paired comparison of two versions over the cases of one resource class: the same comparison as
  * over the whole set, root by root, on the cases of the class alone, and the cases of the class the two versions
  * answer differently. It is shown beside the gate and decides nothing: the gate reads the whole set.
  *

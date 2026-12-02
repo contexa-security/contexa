@@ -23,7 +23,7 @@ import org.springframework.aop.framework.Advised;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
-import org.springframework.boot.autoconfigure.cache.CacheAutoConfiguration;
+import org.springframework.boot.cache.autoconfigure.CacheAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.cache.annotation.EnableCaching;
@@ -32,6 +32,7 @@ import org.springframework.scheduling.annotation.AsyncAnnotationAdvisor;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
+import org.springframework.scheduling.config.TaskManagementConfigUtils;
 
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
@@ -70,7 +71,7 @@ class ContexaScopedOrderTest {
             assertThat(context).hasNotFailed();
             assertThat(context).as("Contexa's was evaluated first and is there").hasBean("contexaAsyncAnnotationProcessor");
             assertThat(context).as("and so is the one that came after")
-                    .hasBean("org.springframework.context.annotation.internalAsyncAnnotationProcessor");
+                    .hasBean(TaskManagementConfigUtils.ASYNC_ANNOTATION_PROCESSOR_BEAN_NAME);
             Object sample = context.getBean(ContexaSample.class);
 
             assertThat(advisorsOf(sample, AsyncAnnotationAdvisor.class)).as("asynchronous execution advising Contexa's bean").isEqualTo(1);

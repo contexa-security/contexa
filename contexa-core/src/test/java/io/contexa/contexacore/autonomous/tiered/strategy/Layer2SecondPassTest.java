@@ -27,7 +27,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W3-9: what the first pass gives the second pass, and the facts only the second pass gathered. */
+/** What the first pass gives the second pass, and the facts only the second pass gathered. */
 class Layer2SecondPassTest {
 
     @Test
@@ -52,7 +52,7 @@ class Layer2SecondPassTest {
                 .givesASecondPass()).isFalse();
     }
 
-    /** Plan 6-2: both passes run the one version, so only a first prompt of the v1.0 layout gives a second pass. */
+    /** Both passes run the one version, so only a first prompt of the v1.0 layout gives a second pass. */
     @Test
     void onlyAV1FirstPromptGivesASecondPass() {
         assertThat(Layer2SecondPass.FirstPass.of(event(assessment(true, false), "PROMPT", null, "TIMEOUT"))

@@ -30,13 +30,13 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The sign-in policy of an approved agent's own account (A1-13, AG-12e). An agent cannot answer the factors made for
+ * The sign-in policy of an approved agent's own account. An agent cannot answer the factors made for
  * people (a code sent to a mailbox, a passkey), so its sign-in never enters the MFA flow; Contexa's zero trust action
  * for the account decides alone:
  * <ul>
- *     <li>ALLOW, or no analysis yet: signed in without factors; each request is then decided at runtime (A1-5).</li>
+ *     <li>ALLOW, or no analysis yet: signed in without factors; each request is then decided at runtime.</li>
  *     <li>BLOCK: refused. ESCALATE: refused for review.</li>
- *     <li>CHALLENGE: refused until the agent's accountable party confirms it (A5-2), never answered with factors.</li>
+ *     <li>CHALLENGE: refused until the agent's accountable party confirms it, never answered with factors.</li>
  * </ul>
  * A person's account is not supported here, so people keep their policy. When the action cannot be read the sign-in is
  * refused.

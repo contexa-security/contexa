@@ -18,11 +18,8 @@ package io.contexa.contexacommon.config.redis;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.domain.SecurityEvent;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.example.untrusted.UntrustedPayload;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,9 +33,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.SerializationException;
+import tools.jackson.databind.DefaultTyping;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -125,7 +126,7 @@ class ContexaRedisSerializationTest {
     @DisplayName("generalRedisTemplate keeps the existing WRAPPER_ARRAY wire format and reads data written before the allowlist")
     void generalTemplateKeepsExistingWireFormat() {
         RedisSerializer<Object> serializer = generalSerializer();
-        GenericJackson2JsonRedisSerializer legacySerializer = new GenericJackson2JsonRedisSerializer(legacyGeneralObjectMapper());
+        GenericJacksonJsonRedisSerializer legacySerializer = new GenericJacksonJsonRedisSerializer(legacyGeneralObjectMapper());
         Map<String, Object> value = new HashMap<>();
         value.put("userId", "user-1");
         value.put("updateCount", 3L);
@@ -254,21 +255,20 @@ class ContexaRedisSerializationTest {
     }
 
     private RedisSerializer<Object> propertyInclusionSerializer() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
         return new ContexaJsonRedisSerializer(
-                ContexaJsonRedisSerializer.activateDefaultTyping(objectMapper, JsonTypeInfo.As.PROPERTY));
+                ContexaJsonRedisSerializer.activateDefaultTyping(ContexaJsonMappers.builder(), JsonTypeInfo.As.PROPERTY)
+                        .build());
     }
 
-    private ObjectMapper legacyGeneralObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        objectMapper.activateDefaultTyping(
-                BasicPolymorphicTypeValidator.builder().allowIfSubType(Object.class).build(),
-                ObjectMapper.DefaultTyping.NON_FINAL);
-        return objectMapper;
+    private JsonMapper legacyGeneralObjectMapper() {
+        return ContexaJsonMappers.builder()
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .changeDefaultVisibility(visibility ->
+                        visibility.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY))
+                .activateDefaultTyping(
+                        BasicPolymorphicTypeValidator.builder().allowIfSubType(Object.class).build(),
+                        DefaultTyping.NON_FINAL)
+                .build();
     }
 
     public static class StoredSessionData {

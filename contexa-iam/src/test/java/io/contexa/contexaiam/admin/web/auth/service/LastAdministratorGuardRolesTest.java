@@ -39,7 +39,7 @@ import org.modelmapper.ModelMapper;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Collection;
@@ -77,7 +77,7 @@ class LastAdministratorGuardRolesTest {
 
     @BeforeEach
     void aConsole() {
-        RoleHierarchyImpl hierarchy = new RoleHierarchyImpl();
+        ReloadableRoleHierarchy hierarchy = new ReloadableRoleHierarchy();
         hierarchy.setHierarchy(SUPERVISORS_ARE_ADMINISTRATORS);
         guard = new LastAdministratorGuard(users, roles, hierarchy, I18nTestSupport.englishMessageSource());
         when(roles.findAll()).thenReturn(List.of(admin, supervisor, member));

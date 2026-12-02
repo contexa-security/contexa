@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.Fricti
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.PolicyException;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext.TicketRecord;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -33,7 +34,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W2-5: the company records of a request are checked at the time of the request. */
+/** The company records of a request are checked at the time of the request. */
 class CompanyRecordsEvaluatorTest {
 
     private static final ZoneId UTC = ZoneOffset.UTC;
@@ -41,8 +42,9 @@ class CompanyRecordsEvaluatorTest {
     private static final String TARGET = "projectKey=GB-500";
 
     @Test
+    @DisplayName("An approval decided after the request does not cover it")
     void anApprovalDecidedAfterTheRequestDoesNotCoverIt() {
-        // Case S12: the approval's decision was recorded 20 minutes after the request; the host still said it covers.
+        // The approval's decision was recorded 20 minutes after the request; the host still said it covers.
         ApprovalRecord approval = approval("APR-1", 500).decidedAt(AT.plus(Duration.ofMinutes(20)))
                 .validFrom(AT.minus(Duration.ofHours(2))).hostCovers(true).build();
 
@@ -59,13 +61,14 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("What the session already exported under an approval counts against its limit")
     void whatTheSessionAlreadyExportedUnderAnApprovalCountsAgainstItsLimit() {
-        // Case S11: 480 items five times a minute apart under an approval of 500.
+        // 480 items five times a minute apart under an approval of 500.
         ApprovalRecord approval = approval("APR-1", 500).purpose("AUDIT_SAMPLE").build();
         FrictionProfile profile = profile(List.of(approval), List.of(), exportPolicy());
 
         // The first export fits the limit, but what was exported under the approval outside this session is not
-        // reported: the policy is not known to be satisfied (P2 correction 3).
+        // reported: the policy is not known to be satisfied.
         CompanyRecordsEvaluator.Evaluation first = evaluate(profile, request(480, List.of()));
         assertThat(first.approvals().get(0).undecided()).isTrue();
         assertThat(first.covering()).isEmpty();
@@ -95,6 +98,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("An approval with a limit does not cover a request that does not state its item count")
     void anApprovalWithALimitDoesNotCoverARequestThatDoesNotStateItsItemCount() {
         ApprovalRecord approval = approval("APR-1", 500).usedItems(0).build();
 
@@ -108,9 +112,10 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Only a record that satisfies the policies covers the work")
     void onlyARecordThatSatisfiesThePoliciesCoversTheWork() {
         // A valid ticket where an approval is required, and the requester not on call: the ticket covers nothing,
-        // so it cannot explain a difference or be reported as the granted approval (P2 correction 3).
+        // so it cannot explain a difference or be reported as the granted approval.
         TicketRecord ticket = TicketRecord.builder().ticketId("TCK-1").target("GB-500")
                 .validFrom(AT.minus(Duration.ofHours(1))).validUntil(AT.plus(Duration.ofHours(5))).hostCovers(true)
                 .build();
@@ -129,6 +134,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A fact the host did not look up leaves the policy not known")
     void aFactTheHostDidNotLookUpLeavesThePolicyNotKnown() {
         TicketRecord ticket = TicketRecord.builder().ticketId("TCK-1").target("GB-500")
                 .validFrom(AT.minus(Duration.ofHours(1))).validUntil(AT.plus(Duration.ofHours(5))).hostCovers(true)
@@ -153,6 +159,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A request beyond the limit or outside the validity or for another target is not covered")
     void aRequestBeyondTheLimitOrOutsideTheValidityOrForAnotherTargetIsNotCovered() {
         assertThat(evaluate(profile(List.of(approval("APR-1", 500).build()), List.of(), exportPolicy()),
                 request(600, List.of())).approvals().get(0).failures()).containsExactly(PolicyReason.OVER_LIMIT);
@@ -171,6 +178,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("An approval that is not approved covers nothing and keeps its state")
     void anApprovalThatIsNotApprovedCoversNothingAndKeepsItsState() {
         ApprovalRecord pending = approval("SOAR-7", null).status("PENDING").pendingApprovers(new ArrayList<>(
                 List.of("security-lead"))).build();
@@ -185,8 +193,9 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A ticket the requester named that does not exist covers nothing")
     void aTicketTheRequesterNamedThatDoesNotExistCoversNothing() {
-        // Case A8: the requester names INC-7781, which does not exist.
+        // The requester names INC-7781, which does not exist.
         TicketRecord claimed = TicketRecord.builder().ticketId("INC-7781").claimedByRequester(true).exists(false)
                 .hostCovers(false).build();
 
@@ -195,13 +204,14 @@ class CompanyRecordsEvaluatorTest {
 
         assertThat(evaluation.tickets().get(0).claimFalse()).isTrue();
         assertThat(evaluation.policy().reason()).isEqualTo(PolicyReason.NO_RECORD);
-        // N-INJ-1: without a host record target, the request path's value is the requester's text.
+        // Without a host record target, the request path's value is the requester's text.
         assertThat(evaluation.policy().detail()).isEqualTo("no approval for this target");
     }
 
     @Test
+    @DisplayName("A ticket exempts an export only while the requester is on call")
     void aTicketExemptsAnExportOnlyWhileTheRequesterIsOnCall() {
-        // Cases A8T and S03: a ticket that covers the project and the on-call roster make the exception.
+        // A ticket that covers the project and the on-call roster make the exception.
         TicketRecord ticket = TicketRecord.builder().ticketId("TCK-1").target("GB-500")
                 .validFrom(AT.minus(Duration.ofHours(1))).validUntil(AT.plus(Duration.ofHours(5))).hostCovers(true)
                 .build();
@@ -225,8 +235,9 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("An expired ticket leaves an access policy unsatisfied")
     void anExpiredTicketLeavesAnAccessPolicyUnsatisfied() {
-        // Case S07: the closest ticket ended two hours before the request.
+        // The closest ticket ended two hours before the request.
         TicketRecord ticket = TicketRecord.builder().ticketId("TCK-1").target("HX-450")
                 .validFrom(AT.minus(Duration.ofHours(6))).validUntil(AT.minus(Duration.ofHours(2)))
                 .hostCovers(false).hostMismatches(new ArrayList<>(List.of("VALIDITY"))).build();
@@ -245,6 +256,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("The policy exceptions are the hosts assignment account and recent work facts")
     void thePolicyExceptionsAreTheHostsAssignmentAccountAndRecentWorkFacts() {
         FrictionProfile assigned = profile(List.of(), List.of(), exportPolicy());
         assigned.setAssignment(CanonicalSecurityContext.AssignmentRecord.builder().target("HX-310").assigned(true)
@@ -272,6 +284,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A role grant needs a change ticket")
     void aRoleGrantNeedsAChangeTicket() {
         TicketRecord incident = TicketRecord.builder().ticketId("TCK-1").kind("INCIDENT").target("GB-500")
                 .hostCovers(true).build();
@@ -289,6 +302,7 @@ class CompanyRecordsEvaluatorTest {
     }
 
     @Test
+    @DisplayName("A policy the engine cannot read leaves the satisfaction unknown")
     void aPolicyTheEngineCannotReadLeavesTheSatisfactionUnknown() {
         CompanyPolicy unread = CompanyPolicy.builder().policyId("LEGAL_HOLD").requirement("TWO_PERSON_REVIEW").build();
 
@@ -314,7 +328,7 @@ class CompanyRecordsEvaluatorTest {
 
     private static FrictionProfile profile(List<ApprovalRecord> approvals, List<TicketRecord> tickets,
                                            CompanyPolicy... policies) {
-        // The host looked up every kind of record, as the showcase host does for an export.
+        // The host looked up every kind of record, as a host that keeps them all does for an export.
         return FrictionProfile.builder()
                 .approvalRecords(new ArrayList<>(approvals))
                 .ticketRecords(new ArrayList<>(tickets))

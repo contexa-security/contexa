@@ -178,7 +178,7 @@ public class PolicyCenterController {
 
     // ==================== AI Wizard API ====================
 
-    // D75: a read that fails is not answered as empty data (no roles, no policies) with 200. It reaches the global
+    // A read that fails is not answered as empty data (no roles, no policies) with 200. It reaches the global
     // exception handler, which logs it and answers with its error status, so the screen tells a failure from an
     // empty store.
     @GetMapping("/api/stats")

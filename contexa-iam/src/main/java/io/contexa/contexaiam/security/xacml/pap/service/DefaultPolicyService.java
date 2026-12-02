@@ -107,9 +107,9 @@ public class DefaultPolicyService implements PolicyService {
     public static final int CONDITION_MAX = 2048;
     /** ctxa_policy_version.change_reason */
     public static final int CHANGE_REASON_MAX = 1024;
-    /** N21: the audit action of a policy's approval, recorded under POLICY_UPDATED. */
+    /** The audit action of a policy's approval, recorded under POLICY_UPDATED. */
     public static final String APPROVED = "APPROVED";
-    /** N21: the audit action of a policy's rejection, recorded under POLICY_UPDATED. */
+    /** The audit action of a policy's rejection, recorded under POLICY_UPDATED. */
     public static final String REJECTED = "REJECTED";
 
     @Override
@@ -211,7 +211,7 @@ public class DefaultPolicyService implements PolicyService {
     }
 
     /**
-     * D42: a resource that the policy no longer targets and no other policy targets is no longer connected to a
+     * A resource that the policy no longer targets and no other policy targets is no longer connected to a
      * policy; its permission and the link to it stay, so it goes back to PERMISSION_CREATED.
      */
     private void releaseResources(Set<TargetKey> released, Long policyId) {
@@ -276,7 +276,7 @@ public class DefaultPolicyService implements PolicyService {
 
         PolicyDto policyDto = PolicyDto.builder()
                 .name(policyName)
-                // D31: the permission name, not its friendly name, which may be in another language than the sentence.
+                // The permission name, not its friendly name, which may be in another language than the sentence.
                 .description(String.format("Auto-generated policy for permission '%s'", permission.getName()))
                 .effect(Policy.Effect.ALLOW)
                 .priority(500) 
@@ -429,7 +429,7 @@ public class DefaultPolicyService implements PolicyService {
 
         policy.approve(approver);
         policyRepository.save(policy);
-        // N21: an approval is a change of the policy, recorded as what it was
+        // An approval is a change of the policy, recorded as what it was
         auditPolicyChange(AuditEventCategory.POLICY_UPDATED, policy, APPROVED);
         reloadAuthorizationSystem();
     }
@@ -443,7 +443,7 @@ public class DefaultPolicyService implements PolicyService {
         }
         policy.reject(rejector);
         policyRepository.save(policy);
-        // N21: a rejection is a change of the policy, recorded as what it was
+        // A rejection is a change of the policy, recorded as what it was
         auditPolicyChange(AuditEventCategory.POLICY_UPDATED, policy, REJECTED);
         reloadAuthorizationSystem();
     }
@@ -479,7 +479,7 @@ public class DefaultPolicyService implements PolicyService {
         String rollbackReason = i18n("msg.policy.version.rollback.reason",
                 versionNumber, reason != null ? ": " + reason : "");
         if (reason != null && rollbackReason.length() > CHANGE_REASON_MAX) {
-            // D67: the reason typed, refused by the room the version's text leaves it in the column.
+            // The reason typed, refused by the room the version's text leaves it in the column.
             ConsoleInput.unchanged(messageSource, "policy.field.change.reason", reason,
                     CHANGE_REASON_MAX - (rollbackReason.length() - reason.length()));
         }
@@ -558,7 +558,7 @@ public class DefaultPolicyService implements PolicyService {
     }
 
     /**
-     * D67: the values of a policy form against the columns they are kept in, refused with the field and its limit
+     * The values of a policy form against the columns they are kept in, refused with the field and its limit
      * instead of the database's constraint. Names, descriptions and targets are kept without the blanks around them.
      */
     private void checkFormValues(PolicyDto dto) {
@@ -625,7 +625,7 @@ public class DefaultPolicyService implements PolicyService {
         }
     }
 
-    /** D46: the seed policy that opens the sign-in page and the one that keeps the admin area stay in force. */
+    /** The seed policy that opens the sign-in page and the one that keeps the admin area stay in force. */
     private void refuseSeedRemoval(Policy policy) {
         SeedPolicyGuard.refuseRemoval(policy.getId()).ifPresent(key -> {
             log.warn("Removal of seed policy refused. policyId={}, name={}", policy.getId(), policy.getName());
@@ -633,7 +633,7 @@ public class DefaultPolicyService implements PolicyService {
         });
     }
 
-    /** D46: an edit that would widen what a seed policy lets through is refused. */
+    /** An edit that would widen what a seed policy lets through is refused. */
     private void refuseSeedChange(Long policyId, PolicyDto dto) {
         SeedPolicyGuard.refuseChange(policyId, dto).ifPresent(key -> {
             log.warn("Widening edit of seed policy refused. policyId={}", policyId);
@@ -690,7 +690,7 @@ public class DefaultPolicyService implements PolicyService {
         }
     }
 
-    /** Reloads the policies of this node and of the others once the change has committed (D61). */
+    /** Reloads the policies of this node and of the others once the change has committed. */
     private void reloadAuthorizationSystem() {
         PolicyReloadAfterCommit.schedule(() -> {
             policyRetrievalPoint.clearUrlPoliciesCache();
@@ -703,7 +703,7 @@ public class DefaultPolicyService implements PolicyService {
     }
 
     private Policy convertDtoToEntity(PolicyDto dto) {
-        // The rule of the business rule path (CF-03): an AI-written policy waits for an administrator's approval, any
+        // The rule of the business rule path: an AI-written policy waits for an administrator's approval, any
         // other policy (manual, imported, kept in sync with a permission) takes effect without one. The source given
         // is kept; a policy that names none is a manual one.
         Policy.PolicySource source = dto.getSource() != null ? dto.getSource() : Policy.PolicySource.MANUAL;

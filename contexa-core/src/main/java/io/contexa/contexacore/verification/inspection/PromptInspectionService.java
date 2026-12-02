@@ -40,7 +40,7 @@ public class PromptInspectionService {
     private final SealedEvidencePackageRepository packages;
     private final PromptInspectionResultStore results;
     private final Clock clock;
-    /** Packages whose inspection failed lately, tried after the others (R1b-5); the oldest are let go past the cap. */
+    /** Packages whose inspection failed lately, tried after the others; the oldest are let go past the cap. */
     private final Set<String> failed = Collections.synchronizedSet(new LinkedHashSet<>());
 
     static final int FAILED_KEPT = 1_000;
@@ -69,7 +69,7 @@ public class PromptInspectionService {
      * One automatic round: the oldest packages without a result of this inspector version, up to the batch, those whose
      * inspection failed lately after the others so that they never hold the front of a round. A package that cannot be
      * inspected or stored is left for a later round; a source a check reads that is unavailable now stops the round,
-     * and the package is tried again in the next one (R1b-5).
+     * and the package is tried again in the next one.
      *
      * @return how many results were stored
      */

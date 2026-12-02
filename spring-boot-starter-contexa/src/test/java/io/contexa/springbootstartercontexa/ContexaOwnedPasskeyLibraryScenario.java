@@ -15,9 +15,8 @@
  */
 package io.contexa.springbootstartercontexa;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaidentity.security.webauthn.PasskeyLibrary;
 import org.junit.jupiter.api.AfterAll;
@@ -46,12 +45,14 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -84,6 +85,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * requests are made on both. Without webauthn4j the application starts and says why passkeys are off, the flow offers
  * the code only, no passkey path answers with a server error, Spring MVC does not take CBOR in, and the password and the
  * mailed code sign in as before.
+ * <p>
+ * A redirect's location is read against the application's address: Spring Boot 4 redirects with relative locations by
+ * default (server.tomcat.servlet.use-relative-redirects).
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 @ExtendWith(OutputCaptureExtension.class)
@@ -99,7 +103,7 @@ abstract class ContexaOwnedPasskeyLibraryScenario {
     private static final Pattern CODE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?<![0-9])[0-9]{6}(?![0-9])");
     private static final Pattern CSRF_META = Pattern.compile("<meta name=\"_csrf\" content=\"([^\"]+)\"");
     private static final Pattern CSRF_INPUT = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private static String database;
     private static FakeSmtpServer mail;
@@ -220,7 +224,8 @@ abstract class ContexaOwnedPasskeyLibraryScenario {
 
         HttpResponse<String> sent = browser.sendCode();
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(302);
-        assertThat(sent.headers().firstValue("Location")).hasValue(base + CODE_PAGE);
+        assertThat(sent.headers().firstValue("Location").map(location -> URI.create(base + "/").resolve(location).toString()))
+                .hasValue(base + CODE_PAGE);
         List<String> messages = mail.messages();
         assertThat(messages).hasSizeGreaterThan(mailed);
         Matcher code = CODE.matcher(FakeSmtpServer.body(messages.get(messages.size() - 1)));

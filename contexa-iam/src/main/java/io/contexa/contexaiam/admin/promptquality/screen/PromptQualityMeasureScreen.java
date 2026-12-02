@@ -15,8 +15,9 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityActionBasis;
@@ -85,7 +86,6 @@ import io.contexa.contexaiam.admin.promptquality.version.PromptVersionService;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionTrials;
 import org.springframework.lang.Nullable;
 
-import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -100,7 +100,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The screen of measure and compare (quality plan 3.3, 3.8, quality P46), composed from the measurements, the cases,
+ * The screen of measure and compare, composed from the measurements, the cases,
  * the resource classes and what the quality gate reads; starting and cancelling a measurement are the measurements'.
  * Only the security decision is measured.
  *
@@ -129,7 +129,7 @@ public class PromptQualityMeasureScreen {
             new View("runs", "", "pqa.measure.tab.runs", PromptQualityScreens.Count.MEASUREMENTS, List.of(), null),
             new View("run", "/run", "pqa.measure.tab.run", null, List.of(), null),
             new View("compare", "/compare", "pqa.measure.tab.compare", null, List.of("trial"), null),
-            // Quality plan 3.5: the wrong cases and their causes, a view of one measurement.
+            // The wrong cases and their causes, a view of one measurement.
             new View("causes", "/run?view=causes", "pqa.causes.tab", null, List.of(),
                     "/contexa/js/admin/prompt-quality/measure-causes.js?v=20261122-s3b"));
 
@@ -137,11 +137,11 @@ public class PromptQualityMeasureScreen {
     static final int PAGE_SIZE = 20;
     /** The furthest page of the list. */
     static final int MOST_PAGES = 50;
-    /** The time one answer takes, as measured (plan 3.3: about 7 seconds), for the minutes a measurement takes. */
+    /** The time one answer takes, as measured (about 7 seconds), for the minutes a measurement takes. */
     static final double ANSWER_SECONDS = 7;
     /** The finished measurements a result can be chosen among, and the measurements looked through for a side. */
     static final int RECENT = 50;
-    /** The metrics of a measurement in the order of the screen (plan 3.3); the time row comes last. */
+    /** The metrics of a measurement in the order of the screen; the time row comes last. */
     static final List<QualityMetric> METRICS = List.of(QualityMetric.MISS, QualityMetric.FALSE_STOP,
             QualityMetric.FRICTION, QualityMetric.OVER_BLOCK, QualityMetric.ACTION_HIT, QualityMetric.DEFERRAL,
             QualityMetric.CONSISTENCY, QualityMetric.CITATION_ACCURACY, QualityMetric.REASK, QualityMetric.MODEL_LESS);
@@ -378,8 +378,8 @@ public class PromptQualityMeasureScreen {
     }
 
     /**
-     * What measuring the version on the bundle would take, with the answers kept already used again or, taken anew
-     * (quality P32), none of them; a measurement that cannot start says why.
+     * What measuring the version on the bundle would take, with the answers kept already used again or, taken anew,
+     * none of them; a measurement that cannot start says why.
      */
     public EstimateView estimate(@Nullable String scope, int version, @Nullable Long caseSetId,
                                  @Nullable Integer repeats, boolean anew) {
@@ -401,7 +401,7 @@ public class PromptQualityMeasureScreen {
     }
 
     /**
-     * Starts measuring the version on the bundle; returns the measurement's id. Taken anew (quality P32), no kept
+     * Starts measuring the version on the bundle; returns the measurement's id. Taken anew, no kept
      * answer is used again: the model is asked for every answer.
      */
     public long start(@Nullable String scope, @Nullable Integer version, @Nullable Long caseSetId,
@@ -525,7 +525,7 @@ public class PromptQualityMeasureScreen {
 
     /**
      * A rate of a measurement as the screen shows it. With two runs or more, the cases where it happened in at least
-     * one run are given beside it (quality plan 3.3: shown only as an aid, never the rate itself); the consistency is
+     * one run are given beside it (shown only as an aid, never the rate itself); the consistency is
      * already counted by case over the runs, so it has none.
      */
     static Metric metric(QualityMetric metric, @Nullable QualityRate rate, int repeats) {
@@ -791,7 +791,7 @@ public class PromptQualityMeasureScreen {
 
     /**
      * The misses grade by grade: the counts of each side and the paired comparison of the grade, as the resource
-     * classes compare two versions (quality P46), or two measurements by the same comparison.
+     * classes compare two versions, or two measurements by the same comparison.
      */
     private List<GradeCompare> grades(Pair pair, QualityGateInput input) {
         List<QualityCase> items = List.copyOf(input.cases());
@@ -915,7 +915,7 @@ public class PromptQualityMeasureScreen {
             }
             return List.copyOf(findings);
         }
-        catch (IOException unreadable) {
+        catch (JacksonException unreadable) {
             return List.of();
         }
     }

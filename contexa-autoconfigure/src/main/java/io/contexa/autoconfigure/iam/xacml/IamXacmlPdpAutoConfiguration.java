@@ -147,7 +147,7 @@ public class IamXacmlPdpAutoConfiguration {
     /**
      * Contexa's permission evaluator, for {@code hasPermission} in Contexa's own expressions. A PermissionEvaluator is taken by
      * type by the application's method security and by its injection points: it is offered by type only where Contexa's
-     * main chain signs the application's users in and the application has none (R-17 of docs/agent/운영모드-정상화-구현계획.md),
+     * main chain signs the application's users in and the application has none,
      * held elsewhere.
      */
     @Bean(name = "contexaCompositePermissionEvaluator")

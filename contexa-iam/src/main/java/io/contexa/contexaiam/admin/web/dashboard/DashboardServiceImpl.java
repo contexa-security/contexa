@@ -77,7 +77,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The admin dashboard (plan step 9, approved mockup v4): each card's numbers read from the service of its screen, the
+ * The admin dashboard: each card's numbers read from the service of its screen, the
  * Zero Trust card's from the console's overview, the rest from {@link DashboardQueries} and the dashboard's hourly
  * tables ({@link DashboardHourlyStats}). Nothing is loaded to be counted: every number is one statement's count.
  * The work to do and the area states are worked out by the screen from these numbers, by the rules its tooltips name.
@@ -91,17 +91,17 @@ public class DashboardServiceImpl implements DashboardService {
     static final int ATTENTION_SHOWN = 8;
     /** How many users each signal's source is read for: the count of users with a signal is a lower bound past it. */
     static final int ATTENTION_READ = 500;
-    /** The step-ups in the period from which a user is one to look at (the approved rule: three). */
+    /** The step-ups in the period from which a user is one to look at (the rule: three). */
     static final int CHALLENGES_AT_LEAST = 3;
     /** How many admin changes the timeline shows. */
     static final int CHANGES_SHOWN = 8;
-    /** K109: the words of the actor of a version registered from a node's document folder. */
+    /** The words of the actor of a version registered from a node's document folder. */
     static final String FOLDER_ACTOR_WORDS = "dashboard.ui.changes.folderActor";
     /** How many resources and users the refusals rank. */
     static final int DENIALS_RANKED = 5;
     /** The days of the daily bars and of the heat strip, today included. */
     static final int DAYS_SHOWN = 7;
-    /** The days without a sign-in that make an account dormant, as the list of users reads them (K92). */
+    /** The days without a sign-in that make an account dormant, as the list of users reads them. */
     static final int DORMANT_DAYS = AccountsOfPeople.DORMANT_DAYS;
     /** The time a session counts as in use after its last request. */
     static final Duration RECENT_SESSION = Duration.ofMinutes(30);
@@ -135,13 +135,13 @@ public class DashboardServiceImpl implements DashboardService {
                 "USER_MODIFIED", "USER_UNLOCKED", "USER_DELETED", "ZERO_TRUST_MODE_CHANGED", "APPROVE", "DENY",
                 "RELEASE_CHALLENGE", "AGENT_REGISTERED", "AGENT_DEREGISTERED", "AGENT_REMOVED", "AGENT_SPONSOR_CHANGED",
                 "AGENT_SECRET_ROTATED", "AGENT_RELEASED", "KILL_SWITCH_ON", "KILL_SWITCH_OFF"));
-        // K75: the changes of the console that had no audit record before
+        // The changes of the console that had no audit record before
         actions.addAll(List.of("GROUP_CREATED", "GROUP_UPDATED", "GROUP_DELETED", "PERMISSION_CREATED",
                 "PERMISSION_UPDATED", "PERMISSION_DELETED", "ROLE_HIERARCHY_CREATED", "ROLE_HIERARCHY_UPDATED",
                 "ROLE_HIERARCHY_DELETED", "ROLE_HIERARCHY_ACTIVATED", "ROLE_HIERARCHY_DEACTIVATED", "USER_GROUPS_ASSIGNED",
                 "USER_ROLES_ASSIGNED", "GROUP_ROLES_ASSIGNED", "PASSWORD_POLICY_CHANGED", "MENU_CREATED", "MENU_UPDATED",
                 "MENU_DELETED", "MENU_SWITCHED", "MENU_ROLES_CHANGED", "MENU_REORDERED", "SYSTEM_SETTINGS_CHANGED"));
-        // K130: the other changes of the console that had no audit record before
+        // The other changes of the console that had no audit record before
         actions.addAll(List.of("IP_RULE_CREATED", "IP_RULE_DELETED", "IP_RULE_SWITCHED_ON", "IP_RULE_SWITCHED_OFF",
                 "SESSION_ENDED", "USER_SESSIONS_ENDED", "RESOURCE_DEFINED", "RESOURCE_EXCLUDED", "RESOURCE_RESTORED",
                 "RESOURCE_STATUS_CHANGED", "RESOURCE_STATUS_RESET", "BLOCK_RECORD_DELETED", "CONDITION_CLASSIFIED",
@@ -172,7 +172,7 @@ public class DashboardServiceImpl implements DashboardService {
                 system(zeroTrust), attention(range.key(), now), changes(from, to, locale), denials(from, to));
     }
 
-    // ----- Zero Trust (the console's overview, N12, N13) -----
+    // ----- Zero Trust (the console's overview) -----
 
     private ZeroTrustPart zeroTrust(String period, Locale locale) {
         Overview overview = sources.console().overview(period, null, null, null, locale);
@@ -198,7 +198,7 @@ public class DashboardServiceImpl implements DashboardService {
                 zeroTrust.header().standalone());
     }
 
-    // ----- policy (N5, N14) -----
+    // ----- policy -----
 
     private PolicyPart policy(Instant now) {
         Map<ManagedResource.Status, Long> resources = new EnumMap<>(ManagedResource.Status.class);
@@ -222,7 +222,7 @@ public class DashboardServiceImpl implements DashboardService {
         Integer conflicts;
         Integer duplicates;
         try {
-            // D65: kept between loads until the policies change, instead of comparing all of them on every load.
+            // Kept between loads until the policies change, instead of comparing all of them on every load.
             FullValidationReport report = sources.policyValidation().validateAllForDashboard();
             health = report.healthStatus();
             conflicts = report.conflicts().size();
@@ -245,7 +245,7 @@ public class DashboardServiceImpl implements DashboardService {
                 sources.policyCenter().countUnusedPermissions());
     }
 
-    // ----- IAM (N2, N3, N4) -----
+    // ----- IAM -----
 
     private IamPart iam(Instant now) {
         AccessCenterStats stats = sources.accessCenter().getStats();
@@ -259,7 +259,7 @@ public class DashboardServiceImpl implements DashboardService {
                 accounts.expired(), sources.roleHierarchies().existsByIsActiveTrue());
     }
 
-    // ----- security (N7, N8, N9, N15) -----
+    // ----- security -----
 
     private SecurityPart security(Instant from, Instant to, Instant now) {
         LocalDate firstDay = firstDay(now);
@@ -270,7 +270,7 @@ public class DashboardServiceImpl implements DashboardService {
                 sources.ipRules().countDenyRules(), sources.queries().sessionsSince(now.minus(RECENT_SESSION)));
     }
 
-    // ----- blocks (N6) -----
+    // ----- blocks -----
 
     private BlockedPart blocked() {
         Map<String, Long> byStatus = sources.queries().blocksByLatestStatus();
@@ -286,7 +286,7 @@ public class DashboardServiceImpl implements DashboardService {
         return new BlockedPart(inForce, counts);
     }
 
-    // ----- agents (N10, N16) -----
+    // ----- agents -----
 
     private AgentsPart agents(Instant from, Instant to, Instant now) {
         List<Count> byStatus = new ArrayList<>();
@@ -325,7 +325,7 @@ public class DashboardServiceImpl implements DashboardService {
         }
     }
 
-    // ----- the users to look at (N17, N18) -----
+    // ----- the users to look at -----
 
     /** A user's signals while they are gathered. */
     private static final class Gathered {
@@ -365,7 +365,7 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     /**
-     * N17: the signals of the menus gathered by user: a block in force (its latest state and, from the second, how
+     * The signals of the menus gathered by user: a block in force (its latest state and, from the second, how
      * often), an administrator without MFA, a lock, three or more consecutive failed logins, three or more step-ups in
      * the period. The users with more problem signals come first, then more warnings, then the latest signal.
      */
@@ -420,7 +420,7 @@ public class DashboardServiceImpl implements DashboardService {
         return users.computeIfAbsent(shown.toLowerCase(Locale.ROOT), key -> new Gathered(shown));
     }
 
-    // ----- the recent admin changes (N19, N21) -----
+    // ----- the recent admin changes -----
 
     ChangesPart changes(Instant from, Instant to, Locale locale) {
         List<Count> byKind = new ArrayList<>();
@@ -451,7 +451,7 @@ public class DashboardServiceImpl implements DashboardService {
         return key != null && NAMED_ACTIONS.contains(key) ? key : null;
     }
 
-    /** K109: who made the change; a version registered from a node's document folder reads as the document folder. */
+    /** Who made the change; a version registered from a node's document folder reads as the document folder. */
     String actorOf(ChangeRecord change, Locale locale) {
         String actor = change.actor();
         return actor != null && actor.startsWith(PromptVersionAudit.FOLDER_ACTOR)
@@ -468,7 +468,7 @@ public class DashboardServiceImpl implements DashboardService {
             return sources.roles().findByRoleName(resource).map(Role::getRoleDesc).filter(text -> !text.isBlank())
                     .orElse(resource.startsWith("ROLE_") ? resource.substring("ROLE_".length()) : resource);
         }
-        // K75: the values of the password policy and the settings a change changed by their labels, a built-in menu by
+        // The values of the password policy and the settings a change changed by their labels, a built-in menu by
         // its name in words
         if ("PASSWORD".equals(kind) || "SETTINGS".equals(kind)) {
             return labels(resource, "PASSWORD".equals(kind) ? PasswordPolicyService.FIELD_LABELS
@@ -507,7 +507,7 @@ public class DashboardServiceImpl implements DashboardService {
                 locale != null ? locale : Locale.ENGLISH) : fallback;
     }
 
-    // ----- the most refused access (N20) -----
+    // ----- the most refused access -----
 
     private DenialsPart denials(Instant from, Instant to) {
         return new DenialsPart(sources.queries().denials(from, to),

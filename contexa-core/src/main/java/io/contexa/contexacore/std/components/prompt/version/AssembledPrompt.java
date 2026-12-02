@@ -28,7 +28,7 @@ import java.util.TreeMap;
 import java.util.function.BiFunction;
 
 /**
- * One version of a prompt as the assembler made it (plan 3.8): the product parts with an organization's changes,
+ * One version of a prompt as the assembler made it: the product parts with an organization's changes,
  * deletions, additions and inclusions applied, in their order. It is what the engine draws a prompt from; it holds no
  * value of a request. Two versions that draw the same prompt have the same content hash, worked out once when the
  * version is made: a request that keys a cache by it does no work for it.
@@ -192,7 +192,7 @@ public final class AssembledPrompt {
     }
 
     /**
-     * The content hash (plan 3.7): the sha-256 of the parts in their order with everything that decides what is drawn,
+     * The content hash: the sha-256 of the parts in their order with everything that decides what is drawn,
      * so two versions that draw the same prompt have the same hash.
      */
     public String contentHash() {

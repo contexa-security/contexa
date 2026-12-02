@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.governance;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.domain.entity.prompt.PromptGovernanceEvaluationRecord;
 import io.contexa.contexacore.repository.prompt.PromptGovernanceBudgetProfileRepository;
@@ -53,6 +53,7 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -69,7 +70,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 2.1, 3.9 (supplement U1): once a measurement of a version is done, the evaluation ledger row of that
+ * Once a measurement of a version is done, the evaluation ledger row of that
  * version names it, through the JPA repository of the table: the reference of the measurement, the measurement as the
  * run and the content hash of the version as the bundle, in the state MEASURED. A later measurement writes the same row
  * over; a measurement that is not done leaves it as it is. The release gate of the version is what it was before: its
@@ -83,7 +84,7 @@ class QualityEvaluationLedgerPostgresTest {
             new PromptVersionService.RegistryTarget("SecurityDecisionStandard", "CORTEX_PROMPT_CONTRACT_V5",
                     "SecurityDecisionStandardPromptTemplate", "contexa-cortex-core"));
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-23T09:00:00Z"), ZoneOffset.UTC);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
     private static EntityManagerFactory entityManagerFactory;

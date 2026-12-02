@@ -18,12 +18,13 @@ package io.contexa.autoconfigure.core.autonomous;
 import io.contexa.contexacore.autonomous.agent.AgentAllowReuse;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent F-1, RL-5: the limits of an ALLOW's reuse are the application's settings
+ * The limits of an ALLOW's reuse are the application's settings
  * ({@code contexa.security.zerotrust.agent.allow-reuse}); a sensitive resource answers one resource by default, and the
  * application may widen that up to the general limit.
  */
@@ -36,6 +37,7 @@ class AllowReuseWiringTest {
     }
 
     @Test
+    @DisplayName("By default an ALLOW answers three resources but only one sensitive resource")
     void byDefaultAnAllowAnswersThreeResourcesButOnlyOneSensitiveResource() {
         AgentAllowReuse reuse = reuseOf(new SecurityZeroTrustProperties());
         reuse.decided(KEY, "context", ActionFamily.READ, "CUS-1");
@@ -47,6 +49,7 @@ class AllowReuseWiringTest {
     }
 
     @Test
+    @DisplayName("The application may widen the sensitive resource limit")
     void theApplicationMayWidenTheSensitiveLimit() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         properties.getAgent().getAllowReuse().setSensitiveMaxDistinctResources(3);

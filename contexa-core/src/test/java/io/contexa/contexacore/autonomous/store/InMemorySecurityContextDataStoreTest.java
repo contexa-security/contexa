@@ -173,7 +173,7 @@ class InMemorySecurityContextDataStoreTest {
     }
 
     @Test
-    @DisplayName("claimEventProcessing 는 acquired -> in-flight -> processed 순으로 상태를 구분해야 한다")
+    @DisplayName("claimEventProcessing tells the states apart in the order acquired -> in-flight -> processed")
     void claimEventProcessing_shouldDistinguishInflightAndProcessedStates() {
         assertThat(store.claimEventProcessing("event-claim"))
                 .isEqualTo(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);
@@ -187,7 +187,7 @@ class InMemorySecurityContextDataStoreTest {
     }
 
     @Test
-    @DisplayName("releaseEventProcessing 후에는 같은 이벤트를 다시 acquire 할 수 있어야 한다")
+    @DisplayName("After releaseEventProcessing the same event can be acquired again")
     void releaseEventProcessing_shouldAllowReacquire() {
         assertThat(store.claimEventProcessing("event-release"))
                 .isEqualTo(SecurityContextDataStore.EventProcessingClaim.ACQUIRED);

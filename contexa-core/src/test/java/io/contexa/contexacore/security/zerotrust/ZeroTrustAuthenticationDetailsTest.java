@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * The Zero Trust adjusted authentication keeps the details of the login it replaces, where the login facts live (W1-4).
+ * The Zero Trust adjusted authentication keeps the details of the login it replaces, where the login facts live.
  */
 class ZeroTrustAuthenticationDetailsTest {
 

@@ -1,5 +1,5 @@
 /*
- * Prompt versions, the list (plan 3.10, screen 1): the version in use, how many versions there are, what runs beside
+ * Prompt versions, the list: the version in use, how many versions there are, what runs beside
  * it, a newer product version, and every version with what can be done to it.
  */
 (function (global) {
@@ -26,7 +26,7 @@
         PV.band(view, {note: t('pv.list.bandNote')});
         const used = view.used || {};
         const usedNumber = used.version ? Number(String(used.version).replace(/^v/, '').split('.')[0]) : null;
-        // Quality plan 3.8: the advanced screen is no tab any more; the button the page draws opens it, the prompt and
+        // The advanced screen is no tab any more; the button the page draws opens it, the prompt and
         // the scope kept.
         const advanced = document.getElementById('pv-advanced');
         if (advanced) {
@@ -86,8 +86,8 @@
     }
 
     /**
-     * Plan 3.3: a newer product version; the version in use keeps running until its changes are carried over. K195:
-     * the list redraws after the newer version is used, as a row's "use" does, so the notice of the move stays.
+     * A newer product version; the version in use keeps running until its changes are carried over. The list
+     * redraws after the newer version is used, as a row's "use" does, so the notice of the move stays.
      */
     function newProductNotice(product) {
         const base = product.number;
@@ -109,7 +109,7 @@
     }
 
     /**
-     * Quality plan 3.4: the version in use decides without passing the release gate (the setting names it, or it is
+     * The version in use decides without passing the release gate (the setting names it, or it is
      * the newest Contexa version) and this installation measures it on its own; the notice says how far that is.
      */
     function outsideGateNotice(outside) {
@@ -161,7 +161,7 @@
             el('div', {class: 'zt-card-foot'}, toggle, pages > 1 ? pager(current, pages) : null));
     }
 
-    /** The pages of the table, twenty rows each (plan 1.0); the page is kept in the address. */
+    /** The pages of the table, twenty rows each; the page is kept in the address. */
     function pager(current, pages) {
         const go = page => {
             const params = PV.params();
@@ -193,7 +193,7 @@
     function versionRow(view, row, decision) {
         const actions = el('div', {class: 'pv-row-actions'}, action(t('pv.action.view'), PV.page('/' + row.number), null,
             'view'));
-        // Quality plan 3.8: a version is measured in measure and compare, where the trials moved.
+        // A version is measured in measure and compare, where the trials moved.
         if (decision && view.trialsOffered && row.state !== 'USED' && !row.hidden) {
             actions.append(action(t('pv.action.measure'), PV.measurePage('', {candidate: row.number}), null,
                 'measure'));

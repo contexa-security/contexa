@@ -62,7 +62,7 @@ public record LearningContextEvidence(
         if (current == null || observedPatterns == null) {
             return null;
         }
-        // One device dimension (W2-4), the rule of the device delta.
+        // One device dimension, the rule of the device delta.
         Boolean held = observedPatterns.holdsDevice(current.browser(), current.operatingSystem());
         return held == null ? null : !held;
     }
@@ -189,7 +189,7 @@ public record LearningContextEvidence(
     /**
      * The closest personal past record's overlap with the request on the hour, the login method and the browser
      * ({@code 1/3}), among the records read for the request: they are read within its action family, those of its
-     * target first (W3-18), whose counts are stated apart, so the overlap does not count the scope (P2 correction 3).
+     * target first, whose counts are stated apart, so the overlap does not count the scope.
      */
     public String currentRequestClosestOverlapOutsideRetrievalScope() {
         if (current == null || personalRetrievedEvidence.isEmpty()) {

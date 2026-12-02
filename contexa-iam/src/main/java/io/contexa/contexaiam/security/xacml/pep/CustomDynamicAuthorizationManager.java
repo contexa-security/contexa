@@ -17,8 +17,6 @@ package io.contexa.contexaiam.security.xacml.pep;
 
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.TrustAssessment;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
@@ -46,10 +44,13 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcherEntry;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -153,8 +154,8 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     @Override
-    public AuthorizationDecision check(Supplier<Authentication> authenticationSupplier,
-                                       RequestAuthorizationContext context) {
+    public AuthorizationDecision authorize(Supplier<? extends Authentication> authenticationSupplier,
+                                           RequestAuthorizationContext context) {
         long startedAt = System.nanoTime();
         HttpServletRequest request = context.getRequest();
         AuthorizationDecision granted = grantedEarlier(request);
@@ -168,10 +169,10 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
 
     /**
      * The decision of the URL policies that name the request, for an enforcement point beside a chain that is not
-     * Contexa's (R-7 of docs/agent/운영모드-정상화-구현계획.md); null where no policy decides it: no policy names the request,
+     * Contexa's; null where no policy decides it: no policy names the request,
      * or none of those that name it applies. The no-matching-policy decision is the default of Contexa's own chain only,
      * so it is not taken here: a request no policy decides stays with the decision of the chain that took it. A decision
-     * is completed as {@link #check} completes it (the delegator's authority, the audit, the decision kept on the
+     * is completed as {@link #authorize} completes it (the delegator's authority, the audit, the decision kept on the
      * request); an abstention leaves no trace.
      */
     public AuthorizationDecision checkNamedPolicies(Supplier<Authentication> authenticationSupplier,
@@ -191,7 +192,8 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /** The URL policies' decision for the request as the given principal. */
-    private AuthorizationDecision decide(Supplier<Authentication> authenticationSupplier, HttpServletRequest request) {
+    private AuthorizationDecision decide(Supplier<? extends Authentication> authenticationSupplier,
+                                         HttpServletRequest request) {
         return evaluate(authenticationSupplier, request).decision();
     }
 
@@ -204,7 +206,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     private record Evaluation(AuthorizationDecision decision, boolean noPolicyDecided) {
     }
 
-    private Evaluation evaluate(Supplier<Authentication> authenticationSupplier, HttpServletRequest request) {
+    private Evaluation evaluate(Supplier<? extends Authentication> authenticationSupplier, HttpServletRequest request) {
         CombiningAlgorithm currentAlgorithm = combiningAlgorithm;
         NoPolicyDecision currentNoPolicyDecision = noMatchingUrlPolicyDecision;
         boolean firstApplicable = currentAlgorithm == CombiningAlgorithm.FIRST_APPLICABLE;
@@ -217,8 +219,8 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             if (!matchResult.isMatch()) {
                 continue;
             }
-            AuthorizationDecision decision = mapping.getEntry().check(authenticationSupplier,
-                    new RequestAuthorizationContext(request, matchResult.getVariables()));
+            AuthorizationDecision decision = decisionOf(mapping.getEntry().authorize(authenticationSupplier,
+                    new RequestAuthorizationContext(request, matchResult.getVariables())));
             if (decision != null && firstApplicable) {
                 return new Evaluation(decision, false);
             }
@@ -248,7 +250,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
-     * A1-8: a delegated agent's request the policies grant is evaluated again as the person the agent acts for, and
+     * A delegated agent's request the policies grant is evaluated again as the person the agent acts for, and
      * refused when that person could not make it (in SHADOW mode it is only recorded).
      */
     private AuthorizationDecision delegatorDecision(Authentication requester, HttpServletRequest request,
@@ -281,7 +283,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
         return new AuthorizationDecision(false);
     }
 
-    /** A1-8: checks delegated agents' requests against their delegators' authority; enforced unless the supplier says no. */
+    /** Checks delegated agents' requests against their delegators' authority; enforced unless the supplier says no. */
     public void setDelegatorAuthority(DelegatorAuthority delegatorAuthority, BooleanSupplier enforced) {
         this.delegatorAuthority = delegatorAuthority;
         this.delegatorAuthorityEnforced = enforced;
@@ -293,7 +295,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
-     * N-ASYNC-1: an ASYNC dispatch (the end of a streaming or deferred response) or an ERROR dispatch of a request this
+     * An ASYNC dispatch (the end of a streaming or deferred response) or an ERROR dispatch of a request this
      * manager granted is that request, not a new one. It keeps the granted decision instead of being decided again
      * against the user's state of now: a decision taken while the response is sent may hold the user, and a refusal
      * then would be a refusal of a request already answered. Null when there is no such decision.
@@ -347,12 +349,12 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
         if (assessment != null) {
             try {
                 reason = AuthorizationAuditReason.aiAssessment(objectMapper.writeValueAsString(assessment));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 reason = AuthorizationAuditReason.aiAssessmentUnreadable(assessment.score());
             }
             riskScore = 1.0 - assessment.score();
         } else {
-            // D29: a code the security monitor shows in the language of the screen, not an English sentence.
+            // A code the security monitor shows in the language of the screen, not an English sentence.
             reason = AuthorizationAuditReason.STATIC_RULE;
         }
 
@@ -407,6 +409,19 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
+     * The decision a policy manager returned, as the {@link AuthorizationDecision} the combining works with: the
+     * managers a policy compiles to return a decision already (Spring's expression, authority and authenticated managers
+     * and Contexa's own), so it is passed on as it is; a result of another kind keeps its outcome; null stays null,
+     * the NotApplicable mark.
+     */
+    static AuthorizationDecision decisionOf(AuthorizationResult result) {
+        if (result == null || result instanceof AuthorizationDecision) {
+            return (AuthorizationDecision) result;
+        }
+        return new AuthorizationDecision(result.isGranted());
+    }
+
+    /**
      * Applies the DENY effect to a condition: a satisfied condition is Deny and an unsatisfied
      * condition is NotApplicable ({@code null}).
      */
@@ -414,16 +429,16 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             implements AuthorizationManager<RequestAuthorizationContext> {
 
         @Override
-        public AuthorizationDecision check(Supplier<Authentication> authentication,
-                                           RequestAuthorizationContext context) {
-            AuthorizationDecision conditionResult = condition.check(authentication, context);
+        public AuthorizationDecision authorize(Supplier<? extends Authentication> authentication,
+                                               RequestAuthorizationContext context) {
+            AuthorizationResult conditionResult = condition.authorize(authentication, context);
             return PolicyCombiningEvaluator.applyEffect(
                     Policy.Effect.DENY, conditionResult != null && conditionResult.isGranted());
         }
     }
 
     /**
-     * D68: a condition that cannot be evaluated on a request (a function no context has, a method on a missing value)
+     * A condition that cannot be evaluated on a request (a function no context has, a method on a missing value)
      * denies that request instead of failing it with a server error; every other failure is left to propagate.
      */
     record FailClosedAuthorizationManager(AuthorizationManager<RequestAuthorizationContext> policy, Long policyId,
@@ -431,10 +446,10 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             implements AuthorizationManager<RequestAuthorizationContext> {
 
         @Override
-        public AuthorizationDecision check(Supplier<Authentication> authentication,
-                                           RequestAuthorizationContext context) {
+        public AuthorizationDecision authorize(Supplier<? extends Authentication> authentication,
+                                               RequestAuthorizationContext context) {
             try {
-                return policy.check(authentication, context);
+                return decisionOf(policy.authorize(authentication, context));
             } catch (RuntimeException e) {
                 if (!PolicyConditionFailure.isConditionFailure(e)) {
                     throw e;

@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One measurement (plan 3.3): a prompt version under a model setting, on a version of a case set, repeated a number
+ * One measurement: a prompt version under a model setting, on a version of a case set, repeated a number
  * of times, and the answers it took.
  *
  * @param promptVersion  the prompt version that was measured
@@ -43,7 +43,7 @@ public record QualityMeasurement(String promptVersion, String modelSetting, Stri
 
     /**
      * Whether the two were taken the same way: the same version of the case set, the same model setting and the same
-     * number of runs. Only such measurements are compared (plan 3.4).
+     * number of runs. Only such measurements are compared.
      */
     public boolean comparableWith(QualityMeasurement other) {
         return other != null && caseSetVersion.equals(other.caseSetVersion)

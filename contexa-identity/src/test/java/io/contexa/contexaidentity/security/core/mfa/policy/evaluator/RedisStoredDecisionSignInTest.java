@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaidentity.security.core.mfa.policy.evaluator;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRedisRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustRedisKeys;
@@ -29,7 +29,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 import java.io.IOException;
@@ -103,8 +103,8 @@ class RedisStoredDecisionSignInTest extends AbstractStoredDecisionSignInContract
     }
 
     private static RedisTemplate<String, Object> template(RedisConnectionFactory connection) {
-        GenericJackson2JsonRedisSerializer json = new ContexaJsonRedisSerializer(
-                ContexaJsonRedisSerializer.activateDefaultTyping(new ObjectMapper()));
+        GenericJacksonJsonRedisSerializer json = new ContexaJsonRedisSerializer(
+                ContexaJsonRedisSerializer.activateDefaultTyping(ContexaJsonMappers.builder()).build());
         StringRedisSerializer plain = new StringRedisSerializer();
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connection);

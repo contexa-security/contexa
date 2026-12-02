@@ -32,6 +32,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import java.util.Map;
 
@@ -67,19 +68,24 @@ class StaticPathsWithAnyRequestTest {
         }
     }
 
+    /**
+     * Spring Security 7 builds request matchers (logout among them) from the shared PathPatternRequestMatcher.Builder
+     * that its HttpSecurity configuration puts in; the HttpSecurity built by hand here gets the same default.
+     */
     private static HttpSecurity http() {
         GenericApplicationContext applicationContext = new GenericApplicationContext();
         applicationContext.refresh();
         return new HttpSecurity(ObjectPostProcessor.identity(),
                 new AuthenticationManagerBuilder(ObjectPostProcessor.identity()),
-                Map.of(ApplicationContext.class, applicationContext));
+                Map.of(ApplicationContext.class, applicationContext,
+                        PathPatternRequestMatcher.Builder.class, PathPatternRequestMatcher.withDefaults()));
     }
 
     private static Options staticPaths(String... patterns) {
         return new Options.Builder().cors(AbstractHttpConfigurer::disable).authorizeStaticPermitAll(patterns).build();
     }
 
-    private static AuthorizationManager<HttpServletRequest> rulesOf(HttpSecurity http) throws Exception {
+    private static AuthorizationManager<HttpServletRequest> rulesOf(HttpSecurity http) {
         DefaultSecurityFilterChain chain = http.build();
         return chain.getFilters().stream()
                 .filter(AuthorizationFilter.class::isInstance)

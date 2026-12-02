@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Q-13: both stores tell whether a proof stands without spending it. */
+/** Both stores tell whether a proof stands without spending it. */
 class StepUpOptionsStoreHoldsTest {
 
     @Test

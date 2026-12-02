@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.std.pipeline.processor;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.std.pipeline.PipelineExecutionContext;
@@ -34,7 +35,7 @@ import java.util.regex.Pattern;
 
 public class SecurityDecisionOutputParser {
 
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private static final ObjectMapper OBJECT_MAPPER = ContexaJsonMappers.mapper();
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
     private static final Pattern ACTION_LINE = Pattern.compile("(?im)^\\s*action\\s*[:=]\\s*([A-Za-z_-]+)\\s*$");
@@ -59,7 +60,7 @@ public class SecurityDecisionOutputParser {
 
         addMetadata(context, "securityDecisionParsingMode", "RAW_GUARDED");
         addMetadata(context, "securityDecisionRawOutputHash", sha256(raw));
-        // N-OUT-1 (G1-2): the answer the decision is read from, as it came.
+        // The answer the decision is read from, as it came.
         addMetadata(context, "securityDecisionRawOutput", raw);
         addMetadata(context, "securityDecisionRawOutputLength", raw.length());
 
@@ -69,7 +70,7 @@ public class SecurityDecisionOutputParser {
             }
             fallbackActionApplied = true;
             repairedFields.add("action");
-            // N-OUT-1 (G1-1): a contract violation left after the retry falls back as its rule asks; any other empty
+            // A contract violation left after the retry falls back as its rule asks; any other empty
             // answer (an outage, a timeout) keeps the challenge.
             String fallbackAction = firstNonBlank(
                     context != null
@@ -115,7 +116,7 @@ public class SecurityDecisionOutputParser {
             }
         }
 
-        // W4-2: the output contract v3 names it reason; a v19 response names it reasoning.
+        // The output contract v3 names it reason; a v19 response names it reasoning.
         String extractedReasoning = firstNonBlank(
                 asString(getCaseInsensitive(fields, "reason")),
                 asString(getCaseInsensitive(fields, "reasoning")),
@@ -186,8 +187,8 @@ public class SecurityDecisionOutputParser {
     }
 
     /**
-     * The reason codes of a v3 response (W4-2): each item's code and fact ID, trimmed and upper-cased; an item without
-     * a code is not a reason. Whether a code and its fact hold is the response checker's (W4-5).
+     * The reason codes of a v3 response: each item's code and fact ID, trimmed and upper-cased; an item without
+     * a code is not a reason. Whether a code and its fact hold is the response checker's.
      */
     private List<SecurityDecisionOutputContract.Citation> reasonCodes(Object value) {
         if (!(value instanceof Iterable<?> items)) {

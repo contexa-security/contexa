@@ -1,6 +1,6 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.verification.inspection.PromptInspectionCheckResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
@@ -10,6 +10,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionVerdict;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -44,7 +45,7 @@ class JdbcPromptInspectionQueriesTest {
             jdbc.execute(statement);
         }
         store = new JdbcPromptInspectionResultStore(jdbc,
-                new TransactionTemplate(new DataSourceTransactionManager(database.dataSource())), new ObjectMapper());
+                new TransactionTemplate(new DataSourceTransactionManager(database.dataSource())), ContexaJsonMappers.mapper());
         queries = new JdbcPromptInspectionQueries(jdbc);
 
         seal("p1", T0, "user-a", "POST", "/api/projects/GB-500/exports", "exportDocuments", "2026.10.11-v19.8");
@@ -71,6 +72,7 @@ class JdbcPromptInspectionQueriesTest {
     }
 
     @Test
+    @DisplayName("The packages of the period are listed newest first with their latest result")
     void thePackagesOfThePeriodAreListedNewestFirstWithTheirLatestResult() {
         JdbcPromptInspectionQueries.PackagePage page = queries.packages(filter(null, null, null, null), 0, 20);
 
@@ -95,6 +97,7 @@ class JdbcPromptInspectionQueriesTest {
 
     /** A copy changed with the database's own rights tells nothing: the list reads what is sealed. */
     @Test
+    @DisplayName("The list reads the sealed facts and not their copy")
     void theListReadsTheSealedFactsAndNotTheirCopy() {
         String forged = "{\"httpMethod\":\"DELETE\",\"requestPath\":\"/forged\",\"resourceId\":\"forgedResource\"}";
         jdbc.update("update ctxa_sealed_evidence_package set request_facts_jsonb = ?::jsonb where package_id = 'p1'", forged);
@@ -108,6 +111,7 @@ class JdbcPromptInspectionQueriesTest {
 
     /** A copy emptied, or a sealed text that is no JSON, leaves the row in the list and takes nothing else away. */
     @Test
+    @DisplayName("A copy emptied or facts that do not read leave the row")
     void aCopyEmptiedOrFactsThatDoNotReadLeaveTheRow() {
         jdbc.update("update ctxa_sealed_evidence_package set request_facts_jsonb = null where package_id = 'p1'");
         jdbc.update("update ctxa_sealed_evidence_package set request_facts_json = 'not json' where package_id = 'p2'");
@@ -120,6 +124,7 @@ class JdbcPromptInspectionQueriesTest {
     }
 
     @Test
+    @DisplayName("The list is filtered by result, check and entry, and paged")
     void theListIsFilteredByResultCheckAndEntryAndPaged() {
         assertThat(ids(queries.packages(filter("FAIL", null, null, null), 0, 20))).containsExactly("p1");
         assertThat(ids(queries.packages(filter(JdbcPromptInspectionQueries.NOT_INSPECTED, null, null, null), 0, 20)))
@@ -135,8 +140,9 @@ class JdbcPromptInspectionQueriesTest {
     }
 
     @Test
+    @DisplayName("The list filters by the kinds of a result and the finding rows of results stored before kinds")
     void theListFiltersByTheKindsOfAResultAndTheFindingRowsOfResultsStoredBeforeKinds() {
-        // W3-20: a result lists its kinds; a result stored before W3-20 is filtered by its finding rows.
+        // A result lists its kinds; a result stored before results listed their kinds is filtered by its finding rows.
         store.save(result("p2", "prompt-inspector/1", PromptInspectionVerdict.FAIL, List.of(
                 mismatch("FACT_ACCURACY", "REQUEST", "Time"), mismatch("FACT_ACCURACY", "REQUEST", "Time"))),
                 PromptInspectionTrigger.AUTO, T0.plusSeconds(3700));

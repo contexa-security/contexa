@@ -19,6 +19,7 @@ import io.contexa.contexacommon.domain.UserDto;
 import io.contexa.contexacommon.security.LoginAddressBlockedException;
 import io.contexa.contexacommon.security.LoginPolicyHandler;
 import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.LockedException;
@@ -43,8 +44,9 @@ import static org.mockito.Mockito.when;
 
 class CustomAuthenticationProviderTest {
 
-    /** PR-69: the right password from a blocked address signed in; the block is read before the credentials are. */
+    /** The right password from a blocked address once signed in; the block is read before the credentials are. */
     @Test
+    @DisplayName("A blocked address is refused without reading the credentials")
     void aBlockedAddressIsRefusedWithoutReadingTheCredentials() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -58,6 +60,7 @@ class CustomAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("Should reject password authentication for an external-authentication-only account")
     void shouldRejectPasswordAuthenticationForExternalAuthOnlyAccount() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -82,6 +85,7 @@ class CustomAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("Should authenticate a local account when the password matches")
     void shouldAuthenticateLocalAccountWhenPasswordMatches() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -112,6 +116,7 @@ class CustomAuthenticationProviderTest {
      * one, it failed with a class cast: 500 at every sign-in of such an application.
      */
     @Test
+    @DisplayName("An account of the application's own store signs in as it is")
     void anAccountOfTheApplicationsOwnStoreSignsInAsItIs() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -131,6 +136,7 @@ class CustomAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("An unknown user and a wrong password fail alike and cost the same password check")
     void anUnknownUserAndAWrongPasswordFailAlikeAndCostTheSamePasswordCheck() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
@@ -154,6 +160,7 @@ class CustomAuthenticationProviderTest {
     }
 
     @Test
+    @DisplayName("A locked account costs the password check a wrong password costs")
     void aLockedAccountCostsThePasswordCheckAWrongPasswordCosts() {
         UserDetailsService userDetailsService = mock(UserDetailsService.class);
         PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);

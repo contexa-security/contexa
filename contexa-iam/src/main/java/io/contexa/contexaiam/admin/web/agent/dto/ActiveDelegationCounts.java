@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * docs/agent A5-2 (AM-1): how many delegations of people hold for each agent now, as the agents page reads it by agent
+ * How many delegations of people hold for each agent now, as the agents page reads it by agent
  * ID. Empty when the delegations cannot be read.
  */
 public final class ActiveDelegationCounts {

@@ -15,8 +15,9 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCause;
@@ -46,7 +47,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.5, 3.8: the view of the wrong cases and their causes under measure and compare. The wrong answers of a
+ * The view of the wrong cases and their causes under measure and compare. The wrong answers of a
  * measurement, and when asked the decisions administrators rated inadequate, each put down to one of the seven causes
  * by the rules of the causes ({@link PromptQualityCauses}): how many each cause has, where it is fixed, the conditions
  * it is computed under, the answers of each with the actions given and the right answer, and the change of a cause an
@@ -57,7 +58,7 @@ public class PromptQualityCauseScreen {
     static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     /** The period of the decisions rated inadequate shown with a measurement: the longest of the console's screens. */
     static final Duration DECISIONS_PERIOD = Duration.ofDays(90);
-    /** The causes whose rule is computed only under a condition the screen states (plan 3.5). */
+    /** The causes whose rule is computed only under a condition the screen states. */
     static final Set<QualityCause> CONDITIONAL = Set.of(QualityCause.INPUT_SHORTAGE, QualityCause.UNSTABLE,
             QualityCause.FORMAT_AND_MODEL, QualityCause.INPUT_ERROR);
     private static final int RECENT = 50;
@@ -297,9 +298,9 @@ public class PromptQualityCauseScreen {
             try {
                 JsonNode kept = json.readTree(findings);
                 kept.forEach(finding -> {
-                    String code = finding.path("code").asText("");
+                    String code = JsonNodeValues.asText(finding.path("code"), "");
                     if (!code.isBlank()) {
-                        String fact = finding.path("fact").asText("");
+                        String fact = JsonNodeValues.asText(finding.path("fact"), "");
                         cited.add(new Reason(code, fact.isBlank() ? null : fact));
                     }
                 });

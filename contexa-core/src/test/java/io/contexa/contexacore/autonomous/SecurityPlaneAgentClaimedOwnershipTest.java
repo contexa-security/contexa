@@ -42,7 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * QF-55: an attempt marks and releases its event's processing with the claim it holds. The identity and the owner token
+ * An attempt marks and releases its event's processing with the claim it holds. The identity and the owner token
  * it writes on the event's metadata are copies for the handlers; a read of that map while another thread writes it can
  * miss them, and the attempt's own decision must not then be discarded as stale.
  */
@@ -77,7 +77,7 @@ class SecurityPlaneAgentClaimedOwnershipTest {
     }
 
     @Test
-    @DisplayName("QF-55: the decision of an attempt whose event lost the claim's copies is kept and marked processed")
+    @DisplayName("The decision of an attempt whose event lost the claim's copies is kept and marked processed")
     void anAttemptMarksItsEventProcessedWithTheClaimItHolds() {
         SecurityEventProcessor processor = mock(SecurityEventProcessor.class);
         SecurityPlaneAgent agent = new SecurityPlaneAgent(mock(SecurityMonitoringService.class),
@@ -103,7 +103,7 @@ class SecurityPlaneAgentClaimedOwnershipTest {
     }
 
     @Test
-    @DisplayName("QF-55: a queued attempt whose event lost the claim's copies is marked processed and not deferred")
+    @DisplayName("A queued attempt whose event lost the claim's copies is marked processed and not deferred")
     void aQueuedAttemptMarksItsEventProcessedWithTheClaimItHolds() throws Exception {
         CountDownLatch marked = new CountDownLatch(1);
         AtomicReference<Boolean> markedWithTheClaim = new AtomicReference<>();

@@ -32,8 +32,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The prompt quality faults on a v20 dictionary prompt (W3-14), kept as a test fixture for the prompt inspector's fault
- * detection since the renderer injects no fault (R4-C9). Each fault of the former fault injector
+ * The prompt quality faults on a v20 dictionary prompt, kept as a test fixture for the prompt inspector's fault
+ * detection since the renderer injects no fault. Each fault of the former fault injector
  * targeted v19 labels; here it goes, in the same kind, to the v20 places of those labels in the label place table
  * ({@link SecurityDecisionPromptLabelPlaces}). Where a label has several places or a fault is a sentence rather than a
  * label, the place is the one the fault's meaning and its repair name. Every line the faults write into a block is a

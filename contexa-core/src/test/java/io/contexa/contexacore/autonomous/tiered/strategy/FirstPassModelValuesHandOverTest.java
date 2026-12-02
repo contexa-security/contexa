@@ -15,11 +15,9 @@
  */
 package io.contexa.contexacore.autonomous.tiered.strategy;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.ThreatAssessment;
 import io.contexa.contexacore.autonomous.event.LlmAnalysisEventListener;
@@ -45,8 +43,11 @@ import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSeri
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageAssembler;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegrity;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,15 +61,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The cold path's hand-over from a Layer1 that answered ESCALATE to the real Layer2. Since 판정층 E-4 the second pass
- * always asks its own model, also when its past record search found nothing new (W3-9's skip, which kept the first
- * pass's ESCALATE and its model values, N-RSN-1, is gone): the decision and the sealed decision record are the second
- * pass's.
+ * The cold path's hand-over from a Layer1 that answered ESCALATE to the real Layer2. The second pass always asks its
+ * own model, also when its past record search found nothing new (the earlier skip, which kept the first pass's
+ * ESCALATE and its model values, is gone): the decision and the sealed decision record are the second pass's.
  */
 class FirstPassModelValuesHandOverTest {
 
     /** The host's mapper writes the assessment times (LocalDateTime), as Spring Boot's does for the assembler bean. */
-    private static final ObjectMapper JSON = new ObjectMapper().registerModule(new JavaTimeModule());
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
     };
     private static final List<SecurityDecisionOutputContract.Citation> REASON_CODES = List.of(
@@ -76,7 +76,7 @@ class FirstPassModelValuesHandOverTest {
             new SecurityDecisionOutputContract.Citation("DEVIATION_SIZE", "F1"));
     private static final Map<String, String> PROVENANCE = Map.of("reasoning", "MODEL", "riskScore", "MODEL",
             "confidence", "MODEL", "reasonCodes", "MODEL");
-    /** V-3 of the v21 plan (발견 9): the explanations a v21 first pass weighed, kept with its verdict. */
+    /** The explanations a v21 first pass weighed, kept with its verdict. */
     private static final List<Map<String, Object>> HYPOTHESES = List.of(
             Map.of("id", "H1", "assessment", "POSSIBLE", "for", List.of("F4"), "against", List.of("F1")),
             Map.of("id", "H3", "assessment", "MOST_LIKELY", "for", List.of("F1", "R4"), "against", List.of()));
@@ -84,8 +84,9 @@ class FirstPassModelValuesHandOverTest {
     private final PipelineOrchestrator pipelineOrchestrator = mock(PipelineOrchestrator.class);
     private final SealedEvidencePromptTraceStore traceStore = new SealedEvidencePromptTraceStore();
 
-    /** 판정층 E-4: Layer2 asks its own model, also with nothing new, and the decision is the second pass's. */
+    /** Layer2 asks its own model, also with nothing new, and the decision is the second pass's. */
     @Test
+    @DisplayName("The decision is the second pass models also with nothing new")
     void theDecisionIsTheSecondPassModelsAlsoWithNothingNew() {
         SecurityEvent event = event("n-rsn-1-result");
         when(pipelineOrchestrator.execute(any(SecurityDecisionRequest.class), any(PipelineConfiguration.class),
@@ -102,11 +103,12 @@ class FirstPassModelValuesHandOverTest {
     }
 
     /**
-     * Quality plan 3.6: what the response check found of the reason codes of the answer that decided goes with the
+     * What the response check found of the reason codes of the answer that decided goes with the
      * decision to the processing result its record is written from: the second pass's when the first handed the
      * request over, the first pass's when it decided.
      */
     @Test
+    @DisplayName("The citation check of the answer that decided reaches the processing result")
     void theCitationCheckOfTheAnswerThatDecidedReachesTheProcessingResult() {
         SecurityDecisionCitationCheck second = SecurityDecisionCitationCheck.skipped(List.of());
         SecurityDecisionResponse answer = secondPassAnswer();
@@ -147,8 +149,9 @@ class FirstPassModelValuesHandOverTest {
         return answer;
     }
 
-    /** 판정층 E-4: the sealed decision record is the second pass's decision. */
+    /** The sealed decision record is the second pass's decision. */
     @Test
+    @DisplayName("The sealed decision record is the second pass decision")
     void theSealedDecisionRecordIsTheSecondPassDecision() throws Exception {
         SecurityEvent event = event("n-rsn-1-seal");
         when(pipelineOrchestrator.execute(any(SecurityDecisionRequest.class), any(PipelineConfiguration.class),
@@ -176,7 +179,7 @@ class FirstPassModelValuesHandOverTest {
         PromptEvidenceComposer composer = new PromptEvidenceComposer(generator);
         Layer1ContextualStrategy layer1 = mock(Layer1ContextualStrategy.class);
         when(layer1.evaluate(any(SecurityEvent.class))).thenAnswer(invocation -> {
-            // The Layer1 pipeline draws the prompt (the composer keeps the first one for a second pass, N-L2-1) and
+            // The Layer1 pipeline draws the prompt (the composer keeps the first one for a second pass) and
             // records its past record search; the capture aspects keep the prompt the seal holds.
             SecurityDecisionContext drawnFor = new SecurityDecisionContext(event,
                     new SecurityDecisionStandardPromptTemplate.SessionContext(), null, List.of());

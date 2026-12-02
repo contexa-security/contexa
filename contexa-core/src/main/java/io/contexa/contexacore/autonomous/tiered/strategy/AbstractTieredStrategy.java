@@ -190,10 +190,10 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     private final ErrorLogThrottle missingUserIdRagSearchLog = new ErrorLogThrottle(MISSING_USER_ID_LOG_INTERVAL);
     private final ErrorLogThrottle missingUserIdPastRecordLog = new ErrorLogThrottle(MISSING_USER_ID_LOG_INTERVAL);
     private final ErrorLogThrottle missingUserIdBaselineLog = new ErrorLogThrottle(MISSING_USER_ID_LOG_INTERVAL);
-    /** v1.0 (D3): the prompt contexts a search beside another holds by its search id until both are done. */
+    /** v1.0: the prompt contexts a search beside another holds by its search id until both are done. */
     private final Map<String, Queue<AuthorizedPromptContext>> heldPromptContextAudits = new ConcurrentHashMap<>();
     /**
-     * D-40: a context search that keeps failing (the embedding service or the vector store is down) fails for every
+     * A context search that keeps failing (the embedding service or the vector store is down) fails for every
      * decision; each decision's audit keeps VECTOR_STORE_SEARCH_FAILED, the log keeps the trace once per interval.
      */
     private final ErrorLogThrottle vectorSearchFailureLog = new ErrorLogThrottle(Duration.ofMinutes(1));
@@ -387,7 +387,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         return Map.copyOf(provenance);
     }
 
-    /** O-1: the time (epoch milliseconds) the event's processing budget ends, or 0 when it has none. */
+    /** The time (epoch milliseconds) the event's processing budget ends, or 0 when it has none. */
     protected static long processingDeadline(SecurityEvent event) {
         Object value = event != null && event.getMetadata() != null
                 ? event.getMetadata().get(SecurityEventProcessor.PROCESSING_DEADLINE_AT) : null;
@@ -405,8 +405,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * The pipeline's result, waited for on a thread of its own (N-OUT-1) as long as the layer's limit allows. O-1 (3):
-     * the time its model calls wait at a model server's gate is not counted, and the event's deadline bounds that wait
+     * The pipeline's result, waited for on a thread of its own as long as the layer's limit allows. The time its model
+     * calls wait at a model server's gate is not counted, and the event's deadline bounds that wait
      * instead; when the limit runs out the pipeline is cancelled and {@code timeout} is thrown.
      */
     protected <T> T awaitPipeline(Mono<T> pipeline, long limitMs, SecurityEvent event,
@@ -469,7 +469,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     protected List<String> extractSimilarEventsSummary(List<Document> allDocuments) {
-        // v1.0 (D3): the similar cases are drawn apart in the prompt; the decision's patterns are the exact lookup's.
+        // v1.0: the similar cases are drawn apart in the prompt; the decision's patterns are the exact lookup's.
         List<Document> documents = SimilarCases.exact(allDocuments);
         if (documents.isEmpty()) {
             return Collections.emptyList();
@@ -857,7 +857,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (context.getLastRequestIntervalMs() == null) {
             context.setLastRequestIntervalMs(resolveLongMetadata(metadata, "lastRequestIntervalMs"));
         }
-        // A change of device or network within the session, when the event already carries one (W2-14).
+        // A change of device or network within the session, when the event already carries one.
         if (!StringUtils.hasText(context.getSessionDeviceChange())) {
             context.setSessionDeviceChange(firstTextMetadata(metadata, "sessionDeviceChange"));
         }
@@ -916,7 +916,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             markRagRetrievalUnavailable(event, requestedTopK, null);
             return Collections.emptyList();
         }
-        // D3: a version with the similar cases adds the similarity search beside the exact lookup.
+        // A version with the similar cases adds the similarity search beside the exact lookup.
         if (versionFeatures(event).similarCases()) {
             return searchPastRecordsWithSimilarCases(event, searchId, retrievalPurpose, requestedTopK,
                     similarityThreshold);
@@ -1103,7 +1103,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * v1.0 (D3, A14, B7): the exact lookup with the v19 similarity search beside it. The two run at once (the exact
+     * v1.0: the exact lookup with the v19 similarity search beside it. The two run at once (the exact
      * lookup on the search pool, the similarity search here as v19 runs it), the similarity search on a copy of the event,
      * so the event's search state, counts and audit fallbacks stay the exact lookup's. The prompt context audit is one
      * record of every document the prompt gets, written once both searches are done.
@@ -1251,20 +1251,20 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                 .build();
     }
 
-    /** Plan 6-2: the features of the version of the prompt the event runs (decision D6). */
+    /** The features of the version of the prompt the event runs. */
     protected SecurityDecisionVersionFeatures versionFeatures(SecurityEvent event) {
         return SecurityDecisionVersionFeatures.of(promptVersionOf(event));
     }
 
-    /** Plan 3.4: the version of the prompt fixed on the event when its decision started; the product without a template. */
+    /** The version of the prompt fixed on the event when its decision started; the product without a template. */
     protected AssembledPrompt promptVersionOf(SecurityEvent event) {
         AssembledPrompt version = promptTemplate != null ? promptTemplate.promptVersion(event) : null;
         return version != null ? version : SecurityDecisionPromptDocument.product();
     }
 
-    /** The minimum-action rule settings the host configured and how a weaker decision is handled (W4-4). */
+    /** The minimum-action rule settings the host configured and how a weaker decision is handled. */
     /**
-     * W4-2: the model selection the analysis runs through. A security decision names no model, so its structured
+     * The model selection the analysis runs through. A security decision names no model, so its structured
      * output capability is that of the chat model the selection picks; taken when needed, not at creation.
      */
     public void setModelSelectionStrategy(Supplier<ModelSelectionStrategy> modelSelectionStrategy) {
@@ -1277,9 +1277,9 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * Records the minimum-action rules the decision facts of the request meet and whether the decision is weaker
-     * (W4-4, plan 7). The decision is kept as it is: observe mode only records; correcting it is the response check's
-     * (W4-5). The rules read the facts the prompt stated, from the canonical context the prompt was built on.
+     * Records the minimum-action rules the decision facts of the request meet and whether the decision is weaker.
+     * The decision is kept as it is: observe mode only records; correcting it is the response check's. The rules read
+     * the facts the prompt stated, from the canonical context the prompt was built on.
      */
     protected void applyMinimumActionRules(SecurityDecision decision, SecurityEvent event) {
         if (decision == null) {
@@ -1312,7 +1312,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                 || !(event.getMetadata().get("sealedEvidence.canonicalContext") instanceof CanonicalSecurityContext canonical)) {
             return List.of();
         }
-        // v1.0 (B3): the rules count unexplained differences and read PolicySatisfied, which the conclusions state; a
+        // v1.0: the rules count unexplained differences and read PolicySatisfied, which the conclusions state; a
         // v1.0 context keeps them beside the records its prompt states.
         DecisionFacts facts = canonical.getConclusionFacts() != null ? canonical.getConclusionFacts()
                 : canonical.getDecisionFacts();
@@ -1332,7 +1332,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * The past records of a v20 request (W3-18): the user's own allowed records of the request's action family, read by
+     * The past records of a v20 request: the user's own allowed records of the request's action family, read by
      * an exact metadata lookup with no embedding call. The records are counted on the request's target, on other
      * targets and through its entry point; those shown are the ones on its target first, then the latest, then by the
      * stored ID. A similarity decides nothing here.
@@ -1365,7 +1365,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             return Collections.emptyList();
         }
         try {
-            // docs/agent A3-1, A3-2: the records of the request's subject and tenant.
+            // The records of the request's subject and tenant.
             LearningSubject subject = LearningSubject.of(event);
             Map<String, Object> eventMetadata = event.getMetadata() != null ? event.getMetadata() : Map.of();
             PastRecordScope scope = new PastRecordScope(userId, retrievalPurpose, request.actionFamily().name(),
@@ -1390,7 +1390,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             annotateRagSearchResult(event, searchId, requestedTopK, documents, limitedAuthorizedPromptContext);
             annotatePastRecordCounts(event, searchId, PastRecordCounts.of(request, groups));
             annotatePastRecordScope(event, searchId, scope, sameTargetPaths, requestedTopK, query);
-            // A3-2: the denied records pass the same document authorization as the records shown.
+            // The denied records pass the same document authorization as the records shown.
             List<Document> denied = query.deniedDecisions(scope, deniedSince(event), PastDeniedDecisions.LIMIT);
             annotatePastDeniedDecisions(event, searchId, denied.isEmpty() ? denied
                     : promptContextAuthorizationService.authorize(event, retrievalPurpose, denied).documents());
@@ -1406,7 +1406,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * The user's recent decisions that did not allow, left on the event for the past records block (W5-4): facts only,
+     * The user's recent decisions that did not allow, left on the event for the past records block: facts only,
      * written by the event's latest search as its counts are.
      */
     private void annotatePastDeniedDecisions(SecurityEvent event, String searchId, List<Document> denied) {
@@ -1418,7 +1418,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         metadata.put(PastDeniedDecisions.EVENT_METADATA_KEY, PastDeniedDecisions.of(denied).toMetadata());
     }
 
-    /** Where the window of the recent decisions that did not allow starts, on the event clock (W5-4). */
+    /** Where the window of the recent decisions that did not allow starts, on the event clock. */
     private static LocalDateTime deniedSince(SecurityEvent event) {
         LocalDateTime at = event.getTimestamp() != null ? event.getLocalTimestamp()
                 : LocalDateTime.now(EventTimeZone.get());
@@ -1436,8 +1436,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
 
     /**
      * The counted facts of the lookup, written only by the event's latest search, as its outcome is. The candidates of
-     * an exact lookup are the records it counted, not the ones it read up to its limit (W3-19: one number of past
-     * records in the state line and in the counts).
+     * an exact lookup are the records it counted, not the ones it read up to its limit (one number of past records
+     * in the state line and in the counts).
      */
     private void annotatePastRecordCounts(SecurityEvent event, String searchId, PastRecordCounts counts) {
         Map<String, Object> metadata = writableMetadata(event);
@@ -1450,7 +1450,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * W6-12: how the past records were chosen, left on the event for the seal: the scope, the paths shown first, the
+     * How the past records were chosen, left on the event for the seal: the scope, the paths shown first, the
      * limit, and the store's conditions and order; written by the event's latest search as its counts are.
      */
     private void annotatePastRecordScope(SecurityEvent event, String searchId, PastRecordScope scope,
@@ -1465,7 +1465,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         searchScope.put("retrievalPurpose", scope.retrievalPurpose());
         searchScope.put("actionFamily", scope.actionFamily());
         searchScope.put("excludedSessionIds", scope.excludedSessionIds());
-        // docs/agent A3-1, A3-2: the subject and tenant the records were read for.
+        // The subject and tenant the records were read for.
         searchScope.put("tenantId", scope.tenantId());
         searchScope.put("organizationId", scope.organizationId());
         searchScope.put("agentId", scope.agentId());
@@ -1609,7 +1609,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * Starts a past record search on the event (N-MISS-1 D8). A search after one that timed out keeps that state apart
+     * Starts a past record search on the event. A search after one that timed out keeps that state apart
      * as the earlier retrieval state and writes its own outcome; the id lets only the event's latest search write it.
      */
     private String beginRagSearch(SecurityEvent event) {
@@ -1666,7 +1666,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         metadata.put("ragProjectionState", projectedCount > 0
                 ? "PROJECTED"
                 : (permissionFiltered ? "PERMISSION_FILTERED_DECLARED" : "ZERO_RESULTS_DECLARED"));
-        // BR-C8 (QF-16): what the retrieval knows, that authorized records exist; the render of the prompt writes over it
+        // What the retrieval knows, that authorized records exist; the render of the prompt writes over it
         // whether they reached the prompt the model gets.
         metadata.put("ragProjectedToFinalPrompt", projectedCount > 0);
         metadata.put("ragStatusProjectedToFinalPrompt", true);
@@ -1698,7 +1698,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         return metadata;
     }
 
-    // N-RAG-1: the queries hold no user or tenant ID. The search's filter scopes it to the user; an ID in the text
+    // The queries hold no user or tenant ID. The search's filter scopes it to the user; an ID in the text
     // only moved the query vector and the order of close documents from run to run.
     private String buildRelatedContextQuery(SecurityEvent event, String targetResource) {
         StringBuilder query = new StringBuilder();
@@ -1755,7 +1755,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
 
     /**
      * The resource class from the classification values only (sensitivity first, then type), as in the prompt; a family
-     * hint names a business category and is not one of them (W2-10).
+     * hint names a business category and is not one of them.
      */
     private String resourceClassOf(SecurityEvent event) {
         Map<String, Object> metadata = event != null ? event.getMetadata() : null;
@@ -1784,8 +1784,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             int topK,
             double similarityThreshold,
             Filter.Expression filterExpression) {
-        // A vector store orders by distance alone (W0-8): ask a margin more (as many again) and choose by the fixed keys
-        // of the past record ranking, so that the same input gives the same records at the cut (W3-3).
+        // A vector store orders by distance alone: ask a margin more (as many again) and choose by the fixed keys
+        // of the past record ranking, so that the same input gives the same records at the cut.
         int limit = Math.max(1, topK);
         SearchRequest searchRequest = SearchRequest.builder()
                 .query(query)
@@ -1794,7 +1794,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                 .filterExpression(filterExpression)
                 .build();
         List<Document> documents = unifiedVectorService.searchSimilar(searchRequest);
-        // BR-S4: the cut is the past record post-processing step (the same ranking and limit).
+        // The cut is the past record post-processing step (the same ranking and limit).
         return documents == null ? List.of()
                 : PastRecordPostProcessor.top(limit).process(PastRecordPostProcessor.queryOf(query), documents);
     }
@@ -1845,8 +1845,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (StringUtils.hasText(resourceId)) {
             predicates.add(filterBuilder.eq("resourceId", resourceId));
         }
-        // The current session's own requests are not past records (W2-8), under any id the session had (P2
-        // correction 5). NIN keeps a record without a session, where a not-equal test would drop it.
+        // The current session's own requests are not past records, under any id the session had.
+        // NIN keeps a record without a session, where a not-equal test would drop it.
         if (sessionIds != null && !sessionIds.isEmpty()) {
             predicates.add(filterBuilder.nin(VectorDocumentMetadata.SESSION_ID, sessionIds.toArray()));
         }
@@ -1855,7 +1855,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * The ids the request's session had before the servlet container replaced its id (P2 correction 5): records
+     * The ids the request's session had before the servlet container replaced its id: records
      * written under them are the session's own requests. Empty here; a strategy with the context store reads them.
      */
     protected List<String> previousSessionIds(String sessionId) {
@@ -1863,7 +1863,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * The references of the request's session and of the ids it had, as the records keep them (Q-11): the ones whose
+     * The references of the request's session and of the ids it had, as the records keep them: the ones whose
      * records are not past records.
      */
     private List<String> sessionIdsOf(SecurityEvent event) {
@@ -1882,8 +1882,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * A record held back from promotion into the usual behaviour is not a past record (W2-8), nor is one an
-     * administrator quarantined (docs/agent A3-8).
+     * A record held back from promotion into the usual behaviour is not a past record, nor is one an
+     * administrator quarantined.
      */
     private FilterExpressionBuilder.Op notHeldBack(FilterExpressionBuilder filterBuilder) {
         return filterBuilder.nin(VectorDocumentMetadata.LEARNING_STATE, VectorDocumentMetadata.LEARNING_STATE_HELD,
@@ -1932,7 +1932,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             if (document == null) {
                 continue;
             }
-            // One record once, whichever query found it: its event, else its text (W3-3).
+            // One record once, whichever query found it: its event, else its text.
             String key = PastRecordRanking.recordKey(document);
             if (!StringUtils.hasText(key) || !deduped.containsKey(key)) {
                 deduped.put(key, document);
@@ -2012,7 +2012,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (promptContextAuditRecorder == null || event == null || authorizedPromptContext == null) {
             return;
         }
-        // v1.0 (D3): a search beside another holds its context until both are done (searchPastRecordsWithSimilarCases).
+        // v1.0: a search beside another holds its context until both are done (searchPastRecordsWithSimilarCases).
         Object searchId = event.getMetadata() != null ? event.getMetadata().get("ragSearchId") : null;
         Queue<AuthorizedPromptContext> held = searchId != null ? heldPromptContextAudits.get(String.valueOf(searchId)) : null;
         if (held != null) {
@@ -2246,10 +2246,10 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         request.withParameter("promptBudgetProfile", promptBudgetProfile.profileKey());
         applyOpenAiRuntimeOptions(request, event);
         applyAnthropicRuntimeOptions(request);
-        // W4-7 (inventory 6 bundle 1): the prompt estimate is calibrated for the model the analysis runs on.
+        // The prompt estimate is calibrated for the model the analysis runs on.
         ChatModel analysisModel = analysisChatModel();
-        String analysisModelName = analysisModel != null && analysisModel.getDefaultOptions() != null
-                ? analysisModel.getDefaultOptions().getModel()
+        String analysisModelName = analysisModel != null && analysisModel.getOptions() != null
+                ? analysisModel.getOptions().getModel()
                 : null;
         if (StringUtils.hasText(analysisModelName)) {
             request.withParameter("promptEstimationModelHint", analysisModelName.trim());
@@ -2257,7 +2257,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         StructuredOutputCapability structuredOutputCapability = resolveStructuredOutputCapability(event);
         boolean nativeOutputAllowed = tieredStrategyProperties.getPromptRuntime()
                 .isNativeStructuredOutputEnabledForProfile(promptBudgetProfile.profileKey());
-        // W4-2: a request that names no model is judged by the chat model the analysis will run on, when the prompt
+        // A request that names no model is judged by the chat model the analysis will run on, when the prompt
         // profile allows native structured output.
         if (nativeOutputAllowed && "default".equals(structuredOutputCapability.resolutionSource())) {
             StructuredOutputCapability selected = capabilityOf(analysisModel);
@@ -2272,23 +2272,23 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             structuredOutputMode = StructuredOutputMode.VALIDATED_CONVERTER;
         }
         request.withParameter("structuredOutputMode", structuredOutputMode.name());
-        // W4-2: a request with native structured output asks the provider to enforce the output contract v5; without
+        // A request with native structured output asks the provider to enforce the output contract v5; without
         // native output the system text states the schema.
         if (structuredOutputMode == StructuredOutputMode.NATIVE_STRUCTURED) {
             request.withParameter(ExecutionContext.OUTPUT_SCHEMA, SecurityDecisionOutputContractV5.providerSchema());
         }
-        // Plan 3.4: the model call asks again with the correction of the version fixed when the decision started.
+        // The model call asks again with the correction of the version fixed when the decision started.
         AssembledPrompt version = promptVersionOf(event);
         request.withParameter(SecurityDecisionPromptDocument.VERSION_PARAMETER, version);
-        // Plan 6-2 (D6): a version with the decision rules replaces an answer that still breaks one.
+        // A version with the decision rules replaces an answer that still breaks one.
         request.withParameter(SecurityDecisionV1OutputInspector.FALLBACK_PARAMETER,
                 SecurityDecisionVersionFeatures.of(version).fallbackOnViolation());
         request.withParameter("structuredOutputPolicy", StructuredOutputPolicy.RAW_FORBIDDEN.name());
         request.withParameter("structuredOutputValidationMaxAttempts", 1);
         request.withParameter("strictResponsePostprocessing", true);
         request.withParameter("pipelineFailurePolicy", PipelineFailurePolicy.PROPAGATE_ERROR.name());
-        // W4-6: the platform's determinism settings; the request's own temperature and seed never reach the call.
-        // N-OUT-1 (G1-8): the layer's tier, so a configured layer model applies.
+        // The platform's determinism settings; the request's own temperature and seed never reach the call.
+        // The layer's tier, so a configured layer model applies.
         request.withParameter("platformAnalysisTier", analysisTier());
         TieredStrategyProperties.Determinism determinism = tieredStrategyProperties.getDeterminism();
         if (determinism != null && determinism.getTemperature() != null) {
@@ -2297,7 +2297,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (determinism != null && determinism.getSeed() != null) {
             request.withParameter("platformDeterminismSeed", determinism.getSeed());
         }
-        // W4-5: the response check enforces the minimum action rules in enforce mode, with the host's settings.
+        // The response check enforces the minimum action rules in enforce mode, with the host's settings.
         request.withParameter("minimumActionMode", minimumActionMode);
         request.withParameter("minimumActionSettings", minimumActionSettings);
         request.withParameter(
@@ -2357,12 +2357,12 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             return null;
         }
         StructuredOutputCapability known = structuredOutputCapabilityRegistry.resolve(null, provider, true);
-        boolean carriesSchema = model.getDefaultOptions() instanceof StructuredOutputChatOptions;
+        boolean carriesSchema = model.getOptions() instanceof StructuredOutputChatOptions;
         return new StructuredOutputCapability(known.providerFamily(), known.nativeStructuredSupported() && carriesSchema,
                 true, "selectedChatModel");
     }
 
-    /** N-OUT-1 (G1-8): the model tier of this layer's analysis: 2 for the second layer, 1 otherwise. */
+    /** The model tier of this layer's analysis: 2 for the second layer, 1 otherwise. */
     protected int analysisTier() {
         return "Layer2".equalsIgnoreCase(getLayerName()) ? 2 : 1;
     }
@@ -2388,8 +2388,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * W4-3: the reason codes the model gave stay with the decision, as the model gave them, with the provenance of the
-     * decision's fields. N-RSN-1: a Layer2 second pass that keeps the first pass's verdict without a model call keeps
+     * The reason codes the model gave stay with the decision, as the model gave them, with the provenance of the
+     * decision's fields. A Layer2 second pass that keeps the first pass's verdict without a model call keeps
      * the first pass's ones the same way.
      */
     protected void applyReasonCodesAndProvenance(SecurityDecision decision, SecurityDecisionResponse response) {
@@ -2402,7 +2402,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (response.getFieldProvenance() != null && !response.getFieldProvenance().isEmpty()) {
             decision.setFieldProvenance(Map.copyOf(response.getFieldProvenance()));
         }
-        // V-3: the explanations a v21 model weighed stay with its decision, as it gave them.
+        // The explanations a v21 model weighed stay with its decision, as it gave them.
         Map<String, Object> metadata = response.getAllMetadata();
         if (metadata != null && metadata.get(SecurityDecisionV21OutputInspector.HYPOTHESES) instanceof List<?> given
                 && !given.isEmpty()) {
@@ -2416,7 +2416,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             }
             decision.setHypotheses(List.copyOf(hypotheses));
         }
-        // Quality plan 3.6: what the response check found of the answer's reason codes stays with its decision too.
+        // What the response check found of the answer's reason codes stays with its decision too.
         SecurityDecisionCitationCheck citationCheck = metadata != null
                 ? SecurityDecisionCitationCheck.of(metadata.get(SecurityDecisionCitationCheck.METADATA_KEY)) : null;
         if (citationCheck != null) {
@@ -2460,7 +2460,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                     decision.getAction() != null ? decision.getAction().name() : null));
             return;
         }
-        // N-OUT-1 (G1-3): a response whose JSON broke but whose action was read is the model's decision; the format
+        // A response whose JSON broke but whose action was read is the model's decision; the format
         // defect stays in the telemetry's parse failure category.
         boolean formatOnlyDefect = !fallbackApplied && !rawExecutionFailed && !Boolean.FALSE.equals(llmDecisionPresent)
                 && ("MALFORMED_JSON".equals(failureCategory) || "TRUNCATED_JSON".equals(failureCategory));
@@ -2505,8 +2505,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             return;
         }
 
-        // W4-3 (Q-57 decision 2): a decision keeps the model's reason and reason codes; only a version with the
-        // fallback of the decision rules fixes the sentences (B2).
+        // A decision keeps the model's reason and reason codes; only a version with the
+        // fallback of the decision rules fixes the sentences.
         if (!versionFeatures(event).fallbackOnViolation()) {
             return;
         }
@@ -2523,7 +2523,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                                 ? SAME_RESOURCE_RAG_ESTABLISHED_BASELINE_ALLOW_REASONING
                                 : SAME_RESOURCE_RAG_ALLOW_REASONING);
             } else if (claimsSameResourceRag(decision.getReasoning())) {
-                // The past records decide it too (W2-8): without a record of the same target the claim is replaced.
+                // The past records decide it too: without a record of the same target the claim is replaced.
                 setCanonicalReasoning(
                         decision,
                         personalBaselineEstablished
@@ -2570,7 +2570,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             SecurityEvent event,
             List<Document> allDocuments) {
         Map<String, Object> metadata = event.getMetadata();
-        // v1.0 (D3): a similar case is not a past record of this request's target.
+        // v1.0: a similar case is not a past record of this request's target.
         List<Document> relatedDocuments = SimilarCases.exact(allDocuments);
         if (!Boolean.TRUE.equals(booleanValue(metadata.get("ragProjectedToFinalPrompt")))
                 || relatedDocuments.isEmpty()) {
@@ -2648,7 +2648,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (maxOutputTokens > 0) {
             request.withParameter("platformSecurityDecisionMaxTokens", maxOutputTokens);
         }
-        // P3-EXTRA-9: the layer's model call limit bounds the provider call, which waits on its own executor; waiting
+        // The layer's model call limit bounds the provider call, which waits on its own executor; waiting
         // on the pipeline cannot bound it, since the pipeline runs on the calling thread.
         long callTimeoutMs = resolveConfiguredCallTimeoutMs();
         if (callTimeoutMs > 0) {
@@ -2657,7 +2657,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
     }
 
     /**
-     * Design 4.1: the layer's Anthropic thinking settings as platform parameters of the request (the mode and the
+     * The layer's Anthropic thinking settings as platform parameters of the request (the mode and the
      * allowance always, the budget and the effort when set); the event's metadata never sets them.
      */
     protected void applyAnthropicRuntimeOptions(SecurityDecisionRequest request) {
@@ -2823,16 +2823,16 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         copyPromptTextIfPresent(responseMetadata, metadata, "userPrompt");
         copyPromptTextIfPresent(responseMetadata, metadata, "rawSystemPrompt");
         copyPromptTextIfPresent(responseMetadata, metadata, "rawUserPrompt");
-        // N-OUT-1 (G1-2): the model's raw answers travel like the prompt texts.
+        // The model's raw answers travel like the prompt texts.
         for (String key : PromptRuntimeTelemetrySupport.modelOutputTextKeys()) {
             copyPromptTextIfPresent(responseMetadata, metadata, key);
         }
-        // W6-6: this layer's model call stays in the record when the next layer clears the telemetry above.
+        // This layer's model call stays in the record when the next layer clears the telemetry above.
         PromptRuntimeTelemetrySupport.appendModelCallStage(metadata, getLayerName());
-        // N-OUT-3: so do this layer's output retries, after those of the layers before it.
+        // So do this layer's output retries, after those of the layers before it.
         PromptRuntimeTelemetrySupport.appendOutputRetries(metadata, getLayerName(),
                 responseMetadata.get(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES));
-        // K17 (D11): the decision rule this layer's answer still broke after its retry reaches the decision record.
+        // The decision rule this layer's answer still broke after its retry reaches the decision record.
         PromptRuntimeTelemetrySupport.recordRuleBreach(metadata, getLayerName(),
                 responseMetadata.get(SecurityDecisionV1OutputInspector.V1_RULE_BREACH));
         if (promptContextAuditRecorder != null && hasPromptLineage(metadata)) {
@@ -2852,7 +2852,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         if (!StringUtils.hasText(prefix)) {
             return;
         }
-        // W4-7 (inventory 6 bundle 30): one name for the call time; the layer copy keeps the first layer's time.
+        // One name for the call time; the layer copy keeps the first layer's time.
         copyLayerScopedTiming(target, telemetry, prefix, "providerCallMs", "ProviderCallMs");
         copyLayerScopedTiming(target, telemetry, prefix, "providerCallTimeoutMs", "ProviderCallTimeoutMs");
         copyLayerScopedTiming(target, telemetry, prefix, "providerModelSelectionMs", "ProviderModelSelectionMs");

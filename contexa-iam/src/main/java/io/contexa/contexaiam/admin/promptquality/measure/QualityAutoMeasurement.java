@@ -45,7 +45,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 
 /**
- * The measurements Contexa starts by itself (plan 3.4): the version that decides outside the release gate (the one the
+ * The measurements Contexa starts by itself: the version that decides outside the release gate (the one the
  * setting names, or the newest Contexa version an upgrade brought) and the version in use with no measurement right
  * after an upgrade of an installation in use are measured once. A version is measured once for its content, the case
  * set and the server settings that change an answer: not again while a measurement of it is queued, running or done,
@@ -55,7 +55,7 @@ import java.util.function.Supplier;
  * start under one lock, so one of them starts it. With nothing published in the scope, the default set of the product
  * is published first and measured on.
  *
- * <p>Plan 3.6: the version in use is measured again on schedule and when the model setting changed. Quality P32: the
+ * <p>The version in use is measured again on schedule and when the model setting changed. The
  * schedule measures it anew every time, with no kept answer used again, so a version that came out worse under the
  * same settings (the model behind them answering otherwise) is found; on the default case set that is about 210 model
  * calls a week (70 cases, 3 runs). It starts nothing while a measurement of the version waits or runs, and tries a
@@ -80,9 +80,9 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
         OUTSIDE_GATE,
         /** It is the version in use and has no measurement (right after an upgrade). */
         BASELINE,
-        /** Plan 3.6: the version in use, measured again on schedule. */
+        /** The version in use, measured again on schedule. */
         SCHEDULED,
-        /** Plan 3.6: the version in use, measured only under other settings that change an answer. */
+        /** The version in use, measured only under other settings that change an answer. */
         SETTINGS_CHANGED
     }
 
@@ -150,8 +150,8 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
     }
 
     /**
-     * Measures the version once, as plan 3.4 says, unless it is measured, waits, was tried or was shipped; on schedule
-     * (quality P32) it is measured anew, unless a measurement of it waits or runs.
+     * Measures the version once, unless it is measured, waits, was tried or was shipped; on schedule
+     * it is measured anew, unless a measurement of it waits or runs.
      */
     public Result request(String scope, String prompt, String version, Reason reason) {
         PromptQualityMeasurements runner = measurements.get();
@@ -180,7 +180,7 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
                     .filter(row -> row.caseSetId() == set.id() && row.versionContentHash().equals(record.contentHash())
                             && row.settingsHash().equals(now))
                     .toList();
-            // Quality P32: the schedule measures the version in use anew every time, with no kept answer used again,
+            // The schedule measures the version in use anew every time, with no kept answer used again,
             // so a version that came out worse under the same settings is found.
             boolean anew = reason == Reason.SCHEDULED;
             Optional<Result> already = already(taken, reason);
@@ -207,7 +207,7 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
 
     /**
      * A measurement that says the version needs none now: one done, one waiting, or one Contexa tried already. The
-     * schedule measures anew whatever is done (quality P32) and tries again a measurement it could not finish; only one
+     * schedule measures anew whatever is done and tries again a measurement it could not finish; only one
      * waiting or running stops it.
      */
     private static Optional<Result> already(List<PromptQualityMeasurements.Measure> taken, Reason reason) {
@@ -250,7 +250,7 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
         });
     }
 
-    /** Plan 3.4: a version found deciding outside the gate without a measurement here is measured. */
+    /** A version found deciding outside the gate without a measurement here is measured. */
     @Override
     public void decidesOutsideGate(String prompt, String version, PromptBundleSelectionSource source,
                                    QualityMeasurementState state) {
@@ -260,9 +260,9 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
     }
 
     /**
-     * Plan 3.4, at the start of the application: in the platform scope and each scope with a label of the security
+     * At the start of the application: in the platform scope and each scope with a label of the security
      * decision, the version deciding outside the gate is measured, and so is a labelled version with no measurement on
-     * the case set (right after an upgrade). Plan 3.6: a labelled version measured under other settings only is
+     * the case set (right after an upgrade). A labelled version measured under other settings only is
      * measured again, once.
      */
     public List<Result> measureDecidingVersions() {
@@ -289,7 +289,7 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
                 results.add(request(scope, prompt, version, Reason.BASELINE));
             }
             else if (state == QualityMeasurementState.STALE) {
-                // Plan 3.6: the model setting changed since it was measured, so it is measured again.
+                // The model setting changed since it was measured, so it is measured again.
                 log.warn("[PromptQualityAutoMeasure] {} {}, used for decisions in {}, was measured under other server"
                         + " settings only: it is measured again", prompt, version, scope);
                 results.add(request(scope, prompt, version, Reason.SETTINGS_CHANGED));
@@ -299,7 +299,7 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
     }
 
     /**
-     * Plan 3.6: the version each scope decides with, measured again for the reason: on schedule, every one; after a
+     * The version each scope decides with, measured again for the reason: on schedule, every one; after a
      * change of the model setting, the labelled ones measured under other settings only (a version outside the gate
      * is measured under the present settings by {@link #measureDecidingVersions()}).
      */

@@ -29,7 +29,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Quality plan 3.6: the right answer an administrator sets when a decision of the operation is made a case, as the
+ * The right answer an administrator sets when a decision of the operation is made a case, as the
  * input window of "add as a case" sends it from the sealed evidence, the trials and the decision detail: the actions
  * that are right, the one preferred among them, what the decision is and who acts, why, and the case's grade. The
  * reason is kept in the language of the administrator who wrote it.

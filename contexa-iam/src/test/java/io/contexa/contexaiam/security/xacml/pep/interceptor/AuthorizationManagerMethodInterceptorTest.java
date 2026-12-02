@@ -313,7 +313,7 @@ class AuthorizationManagerMethodInterceptorTest {
 
     // Sample service used for method reflection in tests
     @Nested
-    @DisplayName("Stored decision before an asynchronous Protectable (W1-5)")
+    @DisplayName("Stored decision before an asynchronous Protectable")
     class AsyncStoredDecisionTests {
 
         @Test
@@ -368,7 +368,7 @@ class AuthorizationManagerMethodInterceptorTest {
     }
 
     @Nested
-    @DisplayName("Console design 7.5: each protected call is counted, and how it is settled here, once")
+    @DisplayName("Each protected call is counted, and how it is settled here, once")
     class CoverageCountTests {
 
         private ZeroTrustCoverageCounter coverage;
@@ -395,6 +395,7 @@ class AuthorizationManagerMethodInterceptorTest {
         }
 
         @Test
+        @DisplayName("A call whose event is published is a protected call and nothing else")
         void aCallWhoseEventIsPublishedIsAProtectedCallAndNothingElse() throws Throwable {
             when(methodInvocation.proceed()).thenReturn("ok");
 
@@ -405,6 +406,7 @@ class AuthorizationManagerMethodInterceptorTest {
         }
 
         @Test
+        @DisplayName("A rapid re-entry is a skip")
         void aRapidReEntryIsASkip() throws Throwable {
             when(rapidReentryGuard.tryAcquire(eq(authentication), eq(methodInvocation), anyString())).thenReturn(false);
             when(methodInvocation.proceed()).thenReturn("ok");
@@ -417,6 +419,7 @@ class AuthorizationManagerMethodInterceptorTest {
         }
 
         @Test
+        @DisplayName("A restriction in force that stops the call is a reuse")
         void aRestrictionInForceThatStopsTheCallIsAReuse() {
             mode(SecurityZeroTrustProperties.EnforcementMode.ENFORCE,
                     new SynchronousProtectableDecisionService.AsyncProtectableGate(ZeroTrustAction.CHALLENGE, false,
@@ -430,6 +433,7 @@ class AuthorizationManagerMethodInterceptorTest {
 
         /** In SHADOW the call runs and its event is published: the listener counts the answer, not the interceptor. */
         @Test
+        @DisplayName("A restriction in force in shadow is left to the listener")
         void aRestrictionInForceInShadowIsLeftToTheListener() throws Throwable {
             when(methodInvocation.proceed()).thenReturn("ok");
             mode(SecurityZeroTrustProperties.EnforcementMode.SHADOW,
@@ -443,6 +447,7 @@ class AuthorizationManagerMethodInterceptorTest {
         }
 
         @Test
+        @DisplayName("A pass that follows the leading request is a skip")
         void aPassThatFollowsTheLeadingRequestIsASkip() throws Throwable {
             when(methodInvocation.proceed()).thenReturn("ok");
             mode(SecurityZeroTrustProperties.EnforcementMode.ENFORCE,
@@ -456,6 +461,7 @@ class AuthorizationManagerMethodInterceptorTest {
         }
 
         @Test
+        @DisplayName("A refusal of the method policies is a skip")
         void aRefusalOfTheMethodPoliciesIsASkip() {
             doThrow(new AuthorizationDeniedException("denied")).when(authorizationManager)
                     .protectable(any(), eq(methodInvocation));
@@ -467,6 +473,7 @@ class AuthorizationManagerMethodInterceptorTest {
         }
 
         @Test
+        @DisplayName("A mode without analysis counts no protected call")
         void aModeWithoutAnalysisCountsNoProtectedCall() throws Throwable {
             when(methodInvocation.proceed()).thenReturn("ok");
             SecurityZeroTrustProperties disabled = new SecurityZeroTrustProperties();
@@ -481,7 +488,7 @@ class AuthorizationManagerMethodInterceptorTest {
     }
 
     @Nested
-    @DisplayName("RL-12: an agent's request that passes before its verdict, and one the analysis cannot take in")
+    @DisplayName("An agent's request that passes before its verdict, and one the analysis cannot take in")
     class AgentRequestsInNumbersTests {
 
         private void enforceWith(SynchronousProtectableDecisionService.AsyncProtectableGate gate,
@@ -541,7 +548,7 @@ class AuthorizationManagerMethodInterceptorTest {
     }
 
     @Nested
-    @DisplayName("A1-5: an agent request with no decision on record at an asynchronous Protectable")
+    @DisplayName("An agent request with no decision on record at an asynchronous Protectable")
     class UnrecordedAgentRequestTests {
 
         private void enforceWithGate(SecurityZeroTrustProperties.EnforcementMode mode) {
@@ -656,7 +663,7 @@ class AuthorizationManagerMethodInterceptorTest {
     }
 
     @Nested
-    @DisplayName("A store that does not answer (Q-7, PR-51, PR-55, PR-56, PR-84)")
+    @DisplayName("A store that does not answer")
     class StoreOutageTests {
 
         private void enforcing() {
@@ -821,7 +828,7 @@ class AuthorizationManagerMethodInterceptorTest {
     }
 
     @Nested
-    @DisplayName("Authorization result and execution outcome (W1-6)")
+    @DisplayName("Authorization result and execution outcome")
     class AuthorizationResultTests {
 
         @Test

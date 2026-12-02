@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K142 on the drawn list screens of groups, address rules, permissions, role hierarchies, roles and sessions: with
+ * On the drawn list screens of groups, address rules, permissions, role hierarchies, roles and sessions: with
  * millions of rows each draws the policy list's pagination (the first, the previous, the pages near the current one,
  * the next and the last), never a link per page, every link inside the list and keeping the screen's filters.
  */

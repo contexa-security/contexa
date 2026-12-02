@@ -17,6 +17,7 @@ package io.contexa.autoconfigure.core.autonomous;
 
 import io.contexa.contexacore.autonomous.service.UnanalysedRequestRecorder;
 import io.contexa.contexacore.autonomous.service.VerificationLearningService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * N-LRN-3: the recorder of the requests that reached no analysis reaches the learning after a verification, which
+ * The recorder of the requests that reached no analysis reaches the learning after a verification, which
  * learns the first request sent again after a passed step-up of those a web filter stopped under the challenge.
  */
 class ResentRequestLearningWiringTest {
@@ -40,6 +41,7 @@ class ResentRequestLearningWiringTest {
     private final VerificationLearningService verification = mock(VerificationLearningService.class);
 
     @Test
+    @DisplayName("The recorder of unanalysed requests reaches the verification learning")
     void theUnanalysedRequestRecorderReachesTheVerificationLearning() throws Exception {
         Object recorder = invoke(new CoreAutonomousAutoConfiguration(), "unanalysedRequestRecorder");
 

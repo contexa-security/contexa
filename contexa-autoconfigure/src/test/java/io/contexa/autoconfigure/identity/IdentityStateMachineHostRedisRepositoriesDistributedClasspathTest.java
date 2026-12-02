@@ -44,8 +44,8 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -142,7 +142,7 @@ class IdentityStateMachineHostRedisRepositoriesDistributedClasspathTest {
     void theApplicationsRedisRepositoryIsMade() {
         withContexa(host(HostApplication.class, HostDevices.class)).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(RedisRepositoriesAutoConfiguration.class);
+            assertThat(context).hasSingleBean(DataRedisRepositoriesAutoConfiguration.class);
 
             String id = unique("device");
             remember(DEVICES, id);
@@ -394,7 +394,7 @@ class IdentityStateMachineHostRedisRepositoriesDistributedClasspathTest {
         return new ApplicationContextRunner()
                 .withPropertyValues("spring.data.redis.host=" + redisHost, "spring.data.redis.port=" + redisPort)
                 .withUserConfiguration(configurations)
-                .withConfiguration(AutoConfigurations.of(RedisAutoConfiguration.class, RedisRepositoriesAutoConfiguration.class));
+                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class, DataRedisRepositoriesAutoConfiguration.class));
     }
 
     private static ApplicationContextRunner withContexa(ApplicationContextRunner host) {
@@ -408,7 +408,7 @@ class IdentityStateMachineHostRedisRepositoriesDistributedClasspathTest {
         return new ApplicationContextRunner()
                 .withPropertyValues("spring.data.redis.host=" + redisHost, "spring.data.redis.port=" + redisPort)
                 .withUserConfiguration(LibraryRepositories.class)
-                .withConfiguration(AutoConfigurations.of(RedisAutoConfiguration.class));
+                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class));
     }
 
     private static StateMachinePersist<MfaState, MfaEvent, Object> libraryPersist(ConfigurableApplicationContext context) {

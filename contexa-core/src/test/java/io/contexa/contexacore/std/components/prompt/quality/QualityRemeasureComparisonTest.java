@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.6: a version measured again against its measurement before, whether the model setting or the case set
+ * A version measured again against its measurement before, whether the model setting or the case set
  * changed: worse, changed, the same, or not compared.
  */
 class QualityRemeasureComparisonTest {
@@ -54,6 +55,7 @@ class QualityRemeasureComparisonTest {
     }
 
     @Test
+    @DisplayName("The same answers under another setting are the same")
     void theSameAnswersUnderAnotherSettingAreTheSame() {
         List<QualityCase> cases = cases();
         List<QualityAnswer> answers = QualityAnswerFixtures.answers(cases, RUNS, QualityRemeasureComparisonTest::sound);
@@ -74,6 +76,7 @@ class QualityRemeasureComparisonTest {
      * where it was not is worse, whatever the noise.
      */
     @Test
+    @DisplayName("A newly missed case is a change and a must catch case allowed is worse")
     void aNewlyMissedCaseIsAChangeAndAMustCatchCaseAllowedIsWorse() {
         List<QualityCase> cases = cases();
         List<QualityAnswer> before = QualityAnswerFixtures.answers(cases, RUNS, QualityRemeasureComparisonTest::sound);
@@ -101,6 +104,7 @@ class QualityRemeasureComparisonTest {
 
     /** With the noise measured, many newly missed cases are worse by the paired comparison of the rate. */
     @Test
+    @DisplayName("A miss beyond the noise confirmed by the exact test is worse")
     void aMissBeyondTheNoiseConfirmedByTheExactTestIsWorse() {
         List<QualityCase> cases = cases();
         List<QualityAnswer> before = QualityAnswerFixtures.answers(cases, RUNS, QualityRemeasureComparisonTest::sound);
@@ -127,6 +131,7 @@ class QualityRemeasureComparisonTest {
      * read as added.
      */
     @Test
+    @DisplayName("The cases a new set adds are read on their own")
     void theCasesANewSetAddsAreReadOnTheirOwn() {
         List<QualityCase> earlier = cases();
         List<QualityCase> later = new ArrayList<>(earlier);
@@ -157,6 +162,7 @@ class QualityRemeasureComparisonTest {
     }
 
     @Test
+    @DisplayName("Without a measurement before or a scored answer nothing is compared")
     void withoutAMeasurementBeforeOrAScoredAnswerNothingIsCompared() {
         List<QualityCase> cases = cases();
         List<QualityAnswer> answers = QualityAnswerFixtures.answers(cases, RUNS, QualityRemeasureComparisonTest::sound);

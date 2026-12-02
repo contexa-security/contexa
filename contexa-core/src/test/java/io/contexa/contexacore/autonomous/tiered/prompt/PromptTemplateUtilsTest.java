@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W2-2: a URL template variable reads as the host declared it; any other brace still becomes a parenthesis. */
+/** A URL template variable reads as the host declared it; any other brace still becomes a parenthesis. */
 class PromptTemplateUtilsTest {
 
     @Test

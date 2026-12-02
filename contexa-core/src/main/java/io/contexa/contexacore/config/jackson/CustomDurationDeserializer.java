@@ -15,17 +15,16 @@
  */
 package io.contexa.contexacore.config.jackson;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import java.io.IOException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 import java.time.Duration;
 
-public class CustomDurationDeserializer extends JsonDeserializer<Duration> {
+public class CustomDurationDeserializer extends ValueDeserializer<Duration> {
 
     @Override
-    public Duration deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-        String value = p.getText();
+    public Duration deserialize(JsonParser p, DeserializationContext ctxt) {
+        String value = p.getString();
         if (value == null || value.trim().isEmpty()) {
             return null;
         }

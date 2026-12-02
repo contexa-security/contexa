@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A5-7, F-1: an agent's calls are limited for its delegation and across the people it acts for; past a
+ * An agent's calls are limited for its delegation and across the people it acts for; past a
  * limit it is slowed down or stopped; an agent refused unusually often raises an alarm; an ALLOW answers an agent's
  * later requests only for the same operation and a few resources. People and requests within the limits are as before.
  */
@@ -59,6 +60,7 @@ class AgentCallLimitsTest {
     private final InMemoryAgentNoticeStore notices = new InMemoryAgentNoticeStore();
 
     @Test
+    @DisplayName("Past its delegations limit an agent is slowed down and within it nothing changes")
     void pastItsDelegationsLimitAnAgentIsSlowedDownAndWithinItNothingChanges() {
         AgentCallGuard guard = guard(limits(3, 100, SecurityZeroTrustProperties.CallLimit.OnExceed.THROTTLE));
 
@@ -82,10 +84,11 @@ class AgentCallLimitsTest {
     }
 
     /**
-     * docs/agent CF-26: the wait the slowdown asks for is how long until enough of the counted calls leave the minute
+     * The wait the slowdown asks for is how long until enough of the counted calls leave the minute
      * for the next request to be within the limit, not only the oldest one; an agent that waits it is let on.
      */
     @Test
+    @DisplayName("The wait asked for lets the next request on when more than one call must leave the minute")
     void theWaitAskedForLetsTheNextRequestOnWhenMoreThanOneCallMustLeaveTheMinute() {
         AgentCallGuard guard = guard(limits(3, 100, SecurityZeroTrustProperties.CallLimit.OnExceed.THROTTLE));
         for (int call = 1; call <= 3; call++) {
@@ -106,6 +109,7 @@ class AgentCallLimitsTest {
     }
 
     @Test
+    @DisplayName("Past its own limit across people an agent is stopped when the limit stops")
     void pastItsOwnLimitAcrossPeopleAnAgentIsStoppedWhenTheLimitStops() {
         AgentContainmentService containment = mock(AgentContainmentService.class);
         when(containment.onBlock(any(ZeroTrustSubject.class), any(), any(), anyString(), any()))
@@ -126,6 +130,7 @@ class AgentCallLimitsTest {
     }
 
     @Test
+    @DisplayName("An agent refused unusually often raises an alarm once per window")
     void anAgentRefusedUnusuallyOftenRaisesAnAlarmOncePerWindow() {
         AgentCallGuard guard = guard(limits(100, 100, SecurityZeroTrustProperties.CallLimit.OnExceed.THROTTLE));
         for (int call = 0; call < 9; call++) {
@@ -146,8 +151,9 @@ class AgentCallLimitsTest {
         assertThat(notices.forRecipient("bob", 10)).isEmpty();
     }
 
-    /** docs/agent G-9: in the report-only mode a passed limit is recorded as observed and nothing is slowed down. */
+    /** In the report-only mode a passed limit is recorded as observed and nothing is slowed down. */
     @Test
+    @DisplayName("In the report only mode a passed limit is observed only")
     void inTheReportOnlyModeAPassedLimitIsObservedOnly() {
         AgentContainmentService containment = mock(AgentContainmentService.class);
         AgentCallGuard guard = guard(limits(1, 100, SecurityZeroTrustProperties.CallLimit.OnExceed.STOP));
@@ -164,6 +170,7 @@ class AgentCallLimitsTest {
     }
 
     @Test
+    @DisplayName("Off the limits count nothing")
     void offTheLimitsCountNothing() {
         SecurityZeroTrustProperties.CallLimit off = limits(1, 1, SecurityZeroTrustProperties.CallLimit.OnExceed.STOP);
         off.setEnabled(false);
@@ -179,6 +186,7 @@ class AgentCallLimitsTest {
     }
 
     @Test
+    @DisplayName("An allow answers an agents requests of the same operation for a few resources")
     void anAllowAnswersAnAgentsRequestsOfTheSameOperationForAFewResources() {
         AgentAllowReuse reuse = new AgentAllowReuse(10, 3, clock);
         String key = ALICE_AGENT.storageKey();

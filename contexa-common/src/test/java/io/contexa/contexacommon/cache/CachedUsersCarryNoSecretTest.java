@@ -17,11 +17,8 @@ package io.contexa.contexacommon.cache;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +28,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-87: a user's copy in the caches, in memory and on the real Redis ({@code CONTEXA_BACKLOG_REDIS_PORT}, unique
+ * A user's copy in the caches, in memory and on the real Redis ({@code CONTEXA_BACKLOG_REDIS_PORT}, unique
  * keys). What leaves the process is JSON, so the password hash never reaches it, and a copy written before this was so
  * is still read.
  */
@@ -73,11 +73,12 @@ class CachedUsersCarryNoSecretTest {
     }
 
     @Test
-    @DisplayName("PR-87: no mapper the stores use writes the password hash of a user")
-    void noMapperWritesThePasswordHash() throws JsonProcessingException {
-        ObjectMapper everyField = new ObjectMapper();
-        everyField.findAndRegisterModules();
-        everyField.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
+    @DisplayName("No mapper the stores use writes the password hash of a user")
+    void noMapperWritesThePasswordHash() {
+        ObjectMapper everyField = ContexaJsonMappers.builderWithModules()
+                .changeDefaultVisibility(visibility -> visibility.withVisibility(PropertyAccessor.ALL,
+                        JsonAutoDetect.Visibility.ANY))
+                .build();
 
         for (ObjectMapper mapper : List.of(ContexaCacheAutoConfiguration.ownObjectMapper(), everyField)) {
             assertThat(mapper.writeValueAsString(user())).doesNotContain("password\"").doesNotContain(HASH)
@@ -86,11 +87,11 @@ class CachedUsersCarryNoSecretTest {
     }
 
     @Test
-    @DisplayName("PR-87: a copy written before keeps being read, and its password hash does not come back with it")
-    void aCopyWrittenBeforeIsReadWithoutItsHash() throws JsonProcessingException {
+    @DisplayName("A copy written before keeps being read, and its password hash does not come back with it")
+    void aCopyWrittenBeforeIsReadWithoutItsHash() {
         String written = "{\"id\":7,\"username\":\"kim\",\"password\":\"" + HASH + "\",\"mfaEnabled\":true}";
-        ObjectMapper strict = ContexaCacheAutoConfiguration.ownObjectMapper()
-                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
+        ObjectMapper strict = ContexaCacheAutoConfiguration.ownObjectMapper().rebuild()
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true).build();
 
         Users copy = strict.readValue(written, USERS_TYPE);
 
@@ -100,7 +101,7 @@ class CachedUsersCarryNoSecretTest {
     }
 
     @Test
-    @DisplayName("PR-87: the memory cache keeps no hash, and the copy it answers with holds none")
+    @DisplayName("The memory cache keeps no hash, and the copy it answers with holds none")
     void theMemoryCacheKeepsNoHash() {
         ContexaCacheProperties properties = new ContexaCacheProperties();
         LocalContexaCacheService cache = new LocalContexaCacheService(properties,
@@ -129,7 +130,7 @@ class CachedUsersCarryNoSecretTest {
     @ParameterizedTest
     @EnumSource(value = ContexaCacheProperties.CacheType.class, names = {"REDIS", "HYBRID"})
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
-    @DisplayName("PR-87: Redis keeps no hash under the production key, in both distributed cache types")
+    @DisplayName("Redis keeps no hash under the production key, in both distributed cache types")
     void redisKeepsNoHash(ContexaCacheProperties.CacheType type) {
         ContexaCacheProperties properties = new ContexaCacheProperties();
         properties.setType(type);
@@ -154,7 +155,7 @@ class CachedUsersCarryNoSecretTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
-    @DisplayName("PR-87: a copy with a hash already in Redis is still read, without the hash")
+    @DisplayName("A copy with a hash already in Redis is still read, without the hash")
     void aCopyAlreadyInRedisIsReadWithoutItsHash() {
         ContexaCacheProperties properties = new ContexaCacheProperties();
         RedisContexaCacheService cache = new RedisContexaCacheService(properties, strings,

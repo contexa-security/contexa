@@ -15,13 +15,13 @@
  */
 package io.contexa.contexacore.config;
 
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.beans.factory.BeanFactory;
 import io.contexa.contexacommon.repository.GroupRolePermissionRepository;
 import io.contexa.contexacommon.security.HeldBean;
 import io.contexa.contexacommon.repository.RolePermissionRepository;
 import io.contexa.contexacommon.repository.UserRolePermissionRepository;
 import io.contexa.contexacommon.security.authority.AuthorityResolver;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -55,7 +55,7 @@ public class CoreSecurityAutoConfiguration {
                 && beanFactory.getBean("contexaRoleHierarchy") instanceof HeldBean<?> held
                 && held.get() instanceof RoleHierarchy contexaOwn
                 ? contexaOwn
-                : new RoleHierarchyImpl();
+                : new ReloadableRoleHierarchy();
         return new AuthorityResolver(userRolePermissionRepository, groupRolePermissionRepository,
                 rolePermissionRepository, roleHierarchy);
     }

@@ -25,7 +25,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W3-7: fact values stay whole because the dictionary forbids cutting them, not because a budget profile exists. */
+/** Fact values stay whole because the dictionary forbids cutting them, not because a budget profile exists. */
 class SecurityDecisionPromptSectionsLosslessTest {
 
     @Test
@@ -44,7 +44,7 @@ class SecurityDecisionPromptSectionsLosslessTest {
         assertThat(SecurityDecisionPromptSections.factValuesStayWhole(noTextMayBeCut)).isTrue();
     }
 
-    /** W3-7: the budget counts the system prompt as the model gets it, its output format included when not native. */
+    /** The budget counts the system prompt as the model gets it, its output format included when not native. */
     @Test
     void theBudgetCountsTheSystemPromptAsTheModelGetsIt() {
         String converter = SecurityDecisionPromptSections.modelSystemPrompt("RULES\n", StructuredOutputMode.VALIDATED_CONVERTER);

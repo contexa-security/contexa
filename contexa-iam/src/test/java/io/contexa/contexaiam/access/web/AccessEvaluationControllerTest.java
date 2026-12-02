@@ -5,6 +5,7 @@ import io.contexa.contexacore.autonomous.access.AccessEvaluation;
 import io.contexa.contexacore.autonomous.access.AccessEvaluationRequest;
 import io.contexa.contexacore.autonomous.access.AccessEvaluationService;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent B4: the AuthZEN endpoints answer only an authenticated enforcement point holding the configured
+ * The AuthZEN endpoints answer only an authenticated enforcement point holding the configured
  * authority, in the AuthZEN shape (decision and context), with the caller's request identifier.
  */
 class AccessEvaluationControllerTest {
@@ -40,6 +41,7 @@ class AccessEvaluationControllerTest {
             "SCOPE_contexa.authzen");
 
     @Test
+    @DisplayName("Only an authenticated enforcement point with the authority is answered")
     void onlyAnAuthenticatedEnforcementPointWithTheAuthorityIsAnswered() {
         assertThat(controller.evaluate(body(), null, "r-1").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(controller.evaluate(body(), new AnonymousAuthenticationToken("k", "anonymous",
@@ -53,6 +55,7 @@ class AccessEvaluationControllerTest {
     }
 
     @Test
+    @DisplayName("An evaluation is answered in the AuthZEN shape with the request identifier")
     void anEvaluationIsAnsweredInTheAuthzenShapeWithTheRequestIdentifier() {
         when(evaluations.evaluate(any(), eq("gateway-client"), eq("r-3"))).thenReturn(new AccessEvaluation(false,
                 ZeroTrustAction.CHALLENGE, 0.64, "Outside the delegated objective", "rq-9", true, null, null));
@@ -80,6 +83,7 @@ class AccessEvaluationControllerTest {
     }
 
     @Test
+    @DisplayName("A batch takes its defaults, stops by its semantic and answers an invalid item closed")
     void aBatchTakesItsDefaultsStopsByItsSemanticAndAnswersAnInvalidItemClosed() {
         when(evaluations.evaluateOrError(any(), any(), any())).thenReturn(new AccessEvaluation(false,
                 ZeroTrustAction.BLOCK, 0.9, null, "rq-1", true, null, null));
@@ -110,6 +114,7 @@ class AccessEvaluationControllerTest {
     }
 
     @Test
+    @DisplayName("The metadata names the decision point and its absolute endpoints")
     void theMetadataNamesTheDecisionPointAndItsAbsoluteEndpoints() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/.well-known/authzen-configuration");
         request.setScheme("https");

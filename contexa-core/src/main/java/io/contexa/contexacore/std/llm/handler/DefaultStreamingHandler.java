@@ -44,10 +44,10 @@ public class DefaultStreamingHandler implements StreamingHandler {
         return Flux.defer(() -> {
             try {
 
-                ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(selectedModel);
+                ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
                 Prompt prompt = ProviderAwareChatOptionsFactory.normalizePromptOptions(context.getPrompt(), context, selectedModel);
                 var promptSpec = chatClient.prompt(prompt);
-                promptSpec = applyExecutionOptions(promptSpec, context, selectedModel);
+                promptSpec = applyExecutionOptions(promptSpec, context, selectedModel, prompt);
 
                 Flux<String> rawResponseFlux = promptSpec.stream().content();
 
@@ -141,10 +141,10 @@ public class DefaultStreamingHandler implements StreamingHandler {
                                                           ChatModel selectedModel) {
 
         try {
-            ProviderAwareChatOptionsFactory.normalizeModelDefaultOptionsInPlace(selectedModel);
+            ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
             Prompt prompt = ProviderAwareChatOptionsFactory.normalizePromptOptions(context.getPrompt(), context, selectedModel);
             var promptSpec = chatClient.prompt(prompt);
-            promptSpec = applyExecutionOptions(promptSpec, context, selectedModel);
+            promptSpec = applyExecutionOptions(promptSpec, context, selectedModel, prompt);
             // The tool providers' tools go to the model, which calls them while it answers.
             promptSpec = promptSpec.tools(context.getToolProviders().toArray());
 
@@ -164,32 +164,35 @@ public class DefaultStreamingHandler implements StreamingHandler {
         }
     }
 
+    /**
+     * The stream's options, as the orchestrator hands a call's: merged by Spring AI's ChatClient over the model's
+     * default options, with what Contexa leaves out of its own instance's defaults taken out of the merged options.
+     */
     private ChatClient.ChatClientRequestSpec applyExecutionOptions(ChatClient.ChatClientRequestSpec promptSpec,
                                                                    ExecutionContext context,
-                                                                   ChatModel selectedModel) {
+                                                                   ChatModel selectedModel,
+                                                                   Prompt prompt) {
 
         if (context.getChatOptions() != null) {
-            return promptSpec.options(ProviderAwareChatOptionsFactory.normalizeExplicitOptions(
-                    context.getChatOptions(),
-                    context,
-                    selectedModel));
+            return ProviderAwareChatOptionsFactory.applyOptions(promptSpec,
+                    ProviderAwareChatOptionsFactory.normalizeExplicitOptions(context.getChatOptions(), context, selectedModel),
+                    selectedModel);
         }
 
         if (ProviderAwareChatOptionsFactory.requiresProviderSpecificOptions(context, selectedModel)) {
-            return promptSpec.options(ProviderAwareChatOptionsFactory.buildRuntimeOptions(
-                    context,
-                    selectedModel,
-                    tieredLLMProperties));
+            return ProviderAwareChatOptionsFactory.applyOptions(promptSpec,
+                    ProviderAwareChatOptionsFactory.buildRuntimeOptions(context, selectedModel, tieredLLMProperties),
+                    selectedModel);
         }
 
         if (!hasRuntimeOptions(context)) {
-            return promptSpec;
+            return ProviderAwareChatOptionsFactory.leaveOutOfDefaults(promptSpec,
+                    prompt != null ? prompt.getOptions() : null, selectedModel);
         }
 
-        return promptSpec.options(ProviderAwareChatOptionsFactory.buildRuntimeOptions(
-                context,
-                selectedModel,
-                tieredLLMProperties));
+        return ProviderAwareChatOptionsFactory.applyOptions(promptSpec,
+                ProviderAwareChatOptionsFactory.buildRuntimeOptions(context, selectedModel, tieredLLMProperties),
+                selectedModel);
     }
 
     private boolean hasRuntimeOptions(ExecutionContext context) {

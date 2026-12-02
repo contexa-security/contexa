@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The console's and the admin API's control of what an agent learned (docs/agent A3-8): an administrator quarantines,
+ * The console's and the admin API's control of what an agent learned: an administrator quarantines,
  * releases or removes the learning of an agent or of one of its delegations, with a reason, and every action is
  * audited. Without the autonomous security plane there is no learning to control and every action is refused.
  */

@@ -29,10 +29,10 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Whose account a sign-in is (docs/agent/운영모드-정상화-구현계획.md): Contexa's console signs Contexa's accounts in everywhere,
+ * Whose account a sign-in is: Contexa's console signs Contexa's accounts in everywhere,
  * and the application's users are Contexa's accounts only where Contexa's main chain signs them in with Contexa's own store.
  */
-@DisplayName("Contexa 계정 로그인 판단: 콘솔 요청이거나 FULL+CONTEXA_OWNED일 때만 Contexa 계정이다")
+@DisplayName("Whose account a sign-in is: a Contexa account only for a console request or with FULL+CONTEXA_OWNED")
 class ContexaAccountRequestsTest {
 
     @AfterEach
@@ -42,7 +42,7 @@ class ContexaAccountRequestsTest {
 
     @ParameterizedTest(name = "{0} {1} -> {2}")
     @CsvSource({"SANDBOX,HOST_OWNED,false", "SANDBOX,CONTEXA_OWNED,false", "FULL,HOST_OWNED,false", "FULL,CONTEXA_OWNED,true"})
-    @DisplayName("콘솔이 아닌 요청의 로그인은 FULL+CONTEXA_OWNED에서만 Contexa 계정이다")
+    @DisplayName("A sign-in outside the console is a Contexa account only with FULL+CONTEXA_OWNED")
     void outsideTheConsoleOnlyFullWithContexaOwnedSignsContexasAccountsIn(String mode, String ownership, boolean contexas) {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest("POST", "/login")));
 
@@ -51,7 +51,7 @@ class ContexaAccountRequestsTest {
 
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"SANDBOX,HOST_OWNED", "SANDBOX,CONTEXA_OWNED", "FULL,HOST_OWNED", "FULL,CONTEXA_OWNED"})
-    @DisplayName("콘솔 요청의 로그인은 어느 조합에서나 Contexa 계정이다")
+    @DisplayName("A sign-in on a console request is a Contexa account in every combination")
     void inTheConsoleEveryCombinationSignsContexasAccountsIn(String mode, String ownership) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/contexa/admin/login");
         ConsoleSession.mark(request);
@@ -62,7 +62,7 @@ class ContexaAccountRequestsTest {
 
     @ParameterizedTest(name = "{0} {1} -> {2}")
     @CsvSource({"SANDBOX,HOST_OWNED,false", "FULL,CONTEXA_OWNED,true"})
-    @DisplayName("요청 밖의 로그인 이벤트는 앱 사용자 규칙만 따른다")
+    @DisplayName("A sign-in event outside a request follows the rule of the application's users only")
     void withoutARequestOnlyTheRuleOfTheApplicationsUsersCounts(String mode, String ownership, boolean contexas) {
         assertThat(ContexaAccountRequests.of(environment(mode, ownership)).getAsBoolean()).isEqualTo(contexas);
     }

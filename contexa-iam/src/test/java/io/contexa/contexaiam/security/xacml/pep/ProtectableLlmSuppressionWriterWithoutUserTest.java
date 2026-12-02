@@ -1,9 +1,10 @@
 /* Copyright 2026 The Contexa Project */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -22,7 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-10: a protected method that ran with no user leaves a row a reader can find, and a job that runs every second does not
+ * A protected method that ran with no user leaves a row a reader can find, and a job that runs every second does not
  * write a row every second into a table it does not own.
  */
 class ProtectableLlmSuppressionWriterWithoutUserTest {
@@ -30,7 +31,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     private final JdbcOperations jdbc = mock(JdbcOperations.class);
     private final AtomicLong now = new AtomicLong(1_000L);
     private final ProtectableLlmSuppressionWriter writer =
-            new ProtectableLlmSuppressionWriter(() -> jdbc, new ObjectMapper(), null, now::get);
+            new ProtectableLlmSuppressionWriter(() -> jdbc, ContexaJsonMappers.mapper(), null, now::get);
     private final MethodInvocation invocation = mock(MethodInvocation.class);
 
     @BeforeEach
@@ -46,6 +47,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("The row says which method ran and that it had no user")
     void theRowSaysWhichMethodRanAndThatItHadNoUser() {
         writer.recordRanWithoutUser(invocation, "ENFORCE");
 
@@ -57,6 +59,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("Calls close together share one row")
     void callsCloseTogetherShareOneRow() {
         writer.recordRanWithoutUser(invocation, "ENFORCE");
         writer.recordRanWithoutUser(invocation, "ENFORCE");
@@ -66,6 +69,7 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("The next row counts the calls since the last one")
     void theNextRowCountsTheCallsSinceTheLastOne() {
         writer.recordRanWithoutUser(invocation, "ENFORCE");
         writer.recordRanWithoutUser(invocation, "ENFORCE");
@@ -80,9 +84,10 @@ class ProtectableLlmSuppressionWriterWithoutUserTest {
     }
 
     @Test
+    @DisplayName("Without a database nothing is written and nothing fails")
     void withoutADatabaseNothingIsWrittenAndNothingFails() {
         ProtectableLlmSuppressionWriter noDatabase =
-                new ProtectableLlmSuppressionWriter(() -> null, new ObjectMapper(), null, now::get);
+                new ProtectableLlmSuppressionWriter(() -> null, ContexaJsonMappers.mapper(), null, now::get);
 
         noDatabase.recordRanWithoutUser(invocation, "ENFORCE");
 

@@ -15,10 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
@@ -36,6 +32,10 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionVerdict;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.Map;
@@ -44,7 +44,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.0 (plan 2.3 A20 to A27, D3): a v1.0 package is inspected as a dictionary prompt with its variant's dictionary; the
+ * A v1.0 package is inspected as a dictionary prompt with its variant's dictionary; the
  * lines v1.0 adds, the conclusion lines of a variant with the decision rules and the similar case lines are compared with
  * the sealed sources the render drew them from.
  */
@@ -149,12 +149,12 @@ class SecurityDecisionV1InspectionTest {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         JsonNode a1 = golden.cases().stream().filter(item -> "A1".equals(item.path("caseKey").asText())).findFirst()
                 .orElseThrow();
-        ObjectNode input = a1.deepCopy();
+        ObjectNode input = (ObjectNode) a1.deepCopy();
         ArrayNode documents = (ArrayNode) input.path("ragResults").path("relatedDocuments");
         ObjectNode sealedRetrieval = ((ObjectNode) a1.path("ragResults")).deepCopy();
         ArrayNode sealedSimilar = sealedRetrieval.putArray(SimilarCases.SEALED_KEY);
         for (int index = 0; index < similarCases; index++) {
-            ObjectNode copy = documents.get(index).deepCopy();
+            ObjectNode copy = (ObjectNode) documents.get(index).deepCopy();
             copy.put("id", "similar-case-" + index);
             copy.put("eventId", "similar-event-" + index);
             if (index == 0) {

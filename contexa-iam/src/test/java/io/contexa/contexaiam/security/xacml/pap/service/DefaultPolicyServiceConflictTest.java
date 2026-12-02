@@ -107,14 +107,14 @@ class DefaultPolicyServiceConflictTest {
                 .build();
     }
 
-    // ── 1. CRITICAL 충돌 시 생성 차단 ───────────────────────────
+    // ── 1. Creation blocked on a CRITICAL conflict ──────────────
 
     @Nested
-    @DisplayName("CRITICAL 충돌 시 생성 차단")
+    @DisplayName("Creation blocked on a CRITICAL conflict")
     class CriticalConflictBlocking {
 
         @Test
-        @DisplayName("CRITICAL 충돌 시 createPolicy가 PolicyConflictException을 발생시킴")
+        @DisplayName("createPolicy throws PolicyConflictException on a CRITICAL conflict")
         void createPolicyBlockedByCriticalConflict() {
             PolicyDto dto = buildPolicyDto("allow-users", Policy.Effect.ALLOW);
 
@@ -136,7 +136,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("CRITICAL 충돌 시 updatePolicy가 PolicyConflictException을 발생시킴")
+        @DisplayName("updatePolicy throws PolicyConflictException on a CRITICAL conflict")
         void updatePolicyBlockedByCriticalConflict() {
             PolicyDto dto = buildPolicyDto("allow-users", Policy.Effect.ALLOW);
             dto.setId(10L);
@@ -155,14 +155,14 @@ class DefaultPolicyServiceConflictTest {
         }
     }
 
-    // ── 2. CRITICAL 미만 충돌은 경고만 발생 ─────────────────────
+    // ── 2. Conflicts below CRITICAL only warn ───────────────────
 
     @Nested
-    @DisplayName("HIGH 이상 충돌은 생성 차단")
+    @DisplayName("Creation blocked on a conflict of HIGH or above")
     class HighConflictBlocking {
 
         @Test
-        @DisplayName("HIGH 충돌은 생성을 차단하고 PolicyConflictException을 발생시킴")
+        @DisplayName("A HIGH conflict blocks creation and throws PolicyConflictException")
         void highConflictBlocksCreation() {
             PolicyDto dto = buildPolicyDto("allow-path", Policy.Effect.ALLOW);
 
@@ -179,11 +179,11 @@ class DefaultPolicyServiceConflictTest {
     }
 
     @Nested
-    @DisplayName("MEDIUM 이하 충돌은 경고만 발생")
+    @DisplayName("A conflict of MEDIUM or below only warns")
     class MediumConflictWarning {
 
         @Test
-        @DisplayName("MEDIUM 충돌은 생성을 허용함")
+        @DisplayName("A MEDIUM conflict allows creation")
         void mediumConflictAllowsCreation() {
             PolicyDto dto = buildPolicyDto("allow-get", Policy.Effect.ALLOW);
 
@@ -205,14 +205,14 @@ class DefaultPolicyServiceConflictTest {
         }
     }
 
-    // ── 3. 충돌 없을 때 정상 흐름 ───────────────────────────────
+    // ── 3. Normal flow without conflicts ────────────────────────
 
     @Nested
-    @DisplayName("충돌 없을 때 정상 흐름")
+    @DisplayName("Normal flow without conflicts")
     class NoConflictFlow {
 
         @Test
-        @DisplayName("충돌 없으면 정책이 생성되고 인가 시스템이 리로드됨")
+        @DisplayName("Without conflicts the policy is created and the authorization system reloads")
         void noConflictsNormalCreation() {
             PolicyDto dto = buildPolicyDto("safe-policy", Policy.Effect.ALLOW);
 
@@ -237,11 +237,11 @@ class DefaultPolicyServiceConflictTest {
     // ── 4. detectConflicts API ───────────────────────────────────
 
     @Nested
-    @DisplayName("detectConflicts API 조회")
+    @DisplayName("detectConflicts API lookup")
     class DetectConflictsApi {
 
         @Test
-        @DisplayName("detectConflicts는 분석 결과만 반환하고 저장하지 않음")
+        @DisplayName("detectConflicts returns the analysis only and saves nothing")
         void detectConflictsReturnsResults() {
             PolicyDto dto = buildPolicyDto("check-policy", Policy.Effect.ALLOW);
             List<PolicyConflictDto> expected = List.of(
@@ -258,7 +258,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("수정 시나리오에서 detectConflicts가 정책 ID를 설정함")
+        @DisplayName("detectConflicts sets the policy ID in the update scenario")
         void detectConflictsSetsIdForUpdate() {
             PolicyDto dto = buildPolicyDto("update-check", Policy.Effect.ALLOW);
             dto.setId(7L);
@@ -273,14 +273,14 @@ class DefaultPolicyServiceConflictTest {
         }
     }
 
-    // ── 5. 분산 캐시 브로드캐스트 ───────────────────────────────
+    // ── 5. Distributed cache broadcast ──────────────────────────
 
     @Nested
-    @DisplayName("분산 캐시 브로드캐스트")
+    @DisplayName("Distributed cache broadcast")
     class DistributedBroadcast {
 
         @Test
-        @DisplayName("정책 생성 후 리로드 신호를 브로드캐스트함")
+        @DisplayName("A reload signal is broadcast after a policy is created")
         void createPolicyBroadcasts() {
             PolicyDto dto = buildPolicyDto("broadcast-policy", Policy.Effect.ALLOW);
 
@@ -298,7 +298,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("정책 삭제 후 리로드 신호를 브로드캐스트함")
+        @DisplayName("A reload signal is broadcast after a policy is deleted")
         void deletePolicyBroadcasts() {
             Policy policy = Policy.builder().id(101L).name("broadcast-test").effect(Policy.Effect.ALLOW).priority(100).isActive(true).build();
             when(policyRepository.findByIdWithDetails(101L)).thenReturn(Optional.of(policy));
@@ -309,7 +309,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("PolicyReloadBroadcaster가 없어도 정상 동작함")
+        @DisplayName("Works without a PolicyReloadBroadcaster")
         void worksWithoutBroadcaster() {
             DefaultPolicyService serviceWithoutBroadcast = new DefaultPolicyService(
                     policyRepository, policyRetrievalPoint, authorizationManager,
@@ -333,7 +333,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("정책 승인 후 리로드 신호를 브로드캐스트함")
+        @DisplayName("A reload signal is broadcast after a policy is approved")
         void approvePolicyBroadcasts() {
             Policy policy = Policy.builder()
                     .id(3L).name("ai-policy").effect(Policy.Effect.ALLOW).priority(100)
@@ -350,14 +350,14 @@ class DefaultPolicyServiceConflictTest {
         }
     }
 
-    // ── 6. 혼합 심각도 충돌 ─────────────────────────────────────
+    // ── 6. Mixed severity conflicts ─────────────────────────────
 
     @Nested
-    @DisplayName("혼합 심각도 충돌 처리")
+    @DisplayName("Mixed severity conflicts")
     class MixedSeverity {
 
         @Test
-        @DisplayName("CRITICAL + HIGH 혼합 시 예외에 전체 충돌 목록이 포함됨")
+        @DisplayName("With CRITICAL and HIGH mixed, the exception holds every conflict")
         void criticalAndHighConflicts() {
             PolicyDto dto = buildPolicyDto("mixed-policy", Policy.Effect.ALLOW);
 
@@ -378,7 +378,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("HIGH + MEDIUM 혼합 시 HIGH 때문에 예외 발생")
+        @DisplayName("With HIGH and MEDIUM mixed, the HIGH conflict throws")
         void highAndMediumBlocksByHigh() {
             PolicyDto dto = buildPolicyDto("warn-policy", Policy.Effect.ALLOW);
 
@@ -399,14 +399,14 @@ class DefaultPolicyServiceConflictTest {
         }
     }
 
-    // ── 7. 버전 자동 생성 ───────────────────────────────────────
+    // ── 7. Automatic version creation ───────────────────────────
 
     @Nested
-    @DisplayName("정책 변경 시 버전 자동 생성")
+    @DisplayName("Automatic version creation on policy changes")
     class VersionAutoCreation {
 
         @Test
-        @DisplayName("정책 생성 시 CREATED 버전이 저장됨")
+        @DisplayName("A CREATED version is saved when a policy is created")
         void createPolicyCreatesVersion() {
             PolicyDto dto = buildPolicyDto("versioned", Policy.Effect.ALLOW);
             dto.setChangeReason("initial creation");
@@ -424,7 +424,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("정책 수정 시 변경 전 상태가 UPDATED 버전으로 저장됨")
+        @DisplayName("On update, the state before the change is saved as an UPDATED version")
         void updatePolicyCreatesVersion() {
             PolicyDto dto = buildPolicyDto("update-ver", Policy.Effect.ALLOW);
             dto.setId(10L);
@@ -445,7 +445,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("정책 삭제 시 버전 이력도 함께 삭제됨")
+        @DisplayName("Deleting a policy deletes its version history too")
         void deletePolicyDeletesVersions() {
             Policy existing = Policy.builder()
                     .id(5L).name("to-delete").effect(Policy.Effect.ALLOW).priority(100).build();
@@ -458,7 +458,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("changeReason 없이 삭제해도 정상 동작")
+        @DisplayName("Deleting without a changeReason works")
         void deletePolicyWithoutReason() {
             Policy existing = Policy.builder()
                     .id(6L).name("to-delete").effect(Policy.Effect.ALLOW).priority(100).build();
@@ -471,14 +471,14 @@ class DefaultPolicyServiceConflictTest {
         }
     }
 
-    // ── 8. 롤백 ─────────────────────────────────────────────────
+    // ── 8. Rollback ─────────────────────────────────────────────
 
     @Nested
-    @DisplayName("정책 롤백")
+    @DisplayName("Policy rollback")
     class Rollback {
 
         @Test
-        @DisplayName("롤백 시 ROLLBACK 버전 1건만 생성됨 (UPDATED 중복 생성 안 됨)")
+        @DisplayName("A rollback creates a single ROLLBACK version (no extra UPDATED version)")
         void rollbackCreatesOnlyRollbackVersion() {
             PolicyDto snapshotDto = buildPolicyDto("rollback-target", Policy.Effect.ALLOW);
             PolicyVersion version = PolicyVersion.builder()
@@ -495,12 +495,12 @@ class DefaultPolicyServiceConflictTest {
 
             service.rollbackPolicy(10L, 1, "revert mistake");
 
-            // ROLLBACK 1건만 생성되어야 함 (UPDATED 중복 없음)
+            // Only one ROLLBACK version is created (no extra UPDATED version)
             verify(policyVersionService, times(1)).createVersion(
                     any(Policy.class),
                     eq(PolicyVersion.ChangeType.ROLLBACK),
                     contains("msg.policy.version.rollback.reason"));
-            // UPDATED 버전은 생성되지 않아야 함
+            // No UPDATED version is created
             verify(policyVersionService, never()).createVersion(
                     any(Policy.class),
                     eq(PolicyVersion.ChangeType.UPDATED),
@@ -508,7 +508,7 @@ class DefaultPolicyServiceConflictTest {
         }
 
         @Test
-        @DisplayName("존재하지 않는 버전으로 롤백 시 예외 발생")
+        @DisplayName("Rolling back to a version that does not exist throws")
         void rollbackNonExistentVersion() {
             when(policyVersionService.getVersion(10L, 99)).thenReturn(Optional.empty());
 

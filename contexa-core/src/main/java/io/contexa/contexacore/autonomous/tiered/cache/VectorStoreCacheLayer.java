@@ -49,7 +49,7 @@ public class VectorStoreCacheLayer {
     private final VectorStore vectorStore;
     private final TieredStrategyProperties tieredStrategyProperties;
     /**
-     * D-40: a search that keeps failing (the embedding service or the vector store is down) fails for every decision;
+     * A search that keeps failing (the embedding service or the vector store is down) fails for every decision;
      * it is logged with its trace once per interval, as the store failure of SecurityDecisionPostProcessor is.
      */
     private final ErrorLogThrottle searchFailureLog = new ErrorLogThrottle(Duration.ofMinutes(1));
@@ -59,7 +59,7 @@ public class VectorStoreCacheLayer {
         this.tieredStrategyProperties = tieredStrategyProperties;
     }
 
-    /** A cache whose searches run with the pgvector settings they need (W2-15). */
+    /** A cache whose searches run with the pgvector settings they need. */
     public VectorStoreCacheLayer(VectorStore vectorStore, TieredStrategyProperties tieredStrategyProperties,
                                  PgVectorSearchSettings searchSettings) {
         this.vectorStore = vectorStore;
@@ -69,7 +69,7 @@ public class VectorStoreCacheLayer {
 
     /**
      * After a write, clears the cached searches the written documents can change: their users', their organisations'
-     * and those that require neither (W2-15). Other users' searches stay cached.
+     * and those that require neither. Other users' searches stay cached.
      */
     public void invalidateAfterWrite(Collection<Document> documents) {
         if (!tieredStrategyProperties.getVectorCache().isEnabled()
@@ -81,7 +81,7 @@ public class VectorStoreCacheLayer {
         invalidateMatching(search -> written.stream().anyMatch(scope -> scope.reaches(search)));
     }
 
-    /** After a user's records are purged, clears that user's cached searches and those that require no user (W2-15). */
+    /** After a user's records are purged, clears that user's cached searches and those that require no user. */
     public void invalidateForUser(String userId) {
         if (!tieredStrategyProperties.getVectorCache().isEnabled() || userId == null) {
             return;
@@ -100,7 +100,7 @@ public class VectorStoreCacheLayer {
     }
 
     private static final VectorSearchScope UNSCOPED = new VectorSearchScope(null, null);
-    /** PR-91: the documents kept may take a thirty-second of the maximum heap, within these bounds. */
+    /** The documents kept may take a thirty-second of the maximum heap, within these bounds. */
     private static final int CACHE_HEAP_SHARE_DIVISOR = 32;
     private static final long MIN_CACHE_BYTES = 8L * 1024 * 1024;
     private static final long MAX_CACHE_BYTES = 128L * 1024 * 1024;
@@ -108,7 +108,7 @@ public class VectorStoreCacheLayer {
     private static final long DOCUMENT_BYTES = 256;
 
     private Cache<String, List<Document>> cache;
-    /** The scope of each cached search, so that a write clears only the searches it can change (W2-15). */
+    /** The scope of each cached search, so that a write clears only the searches it can change. */
     private final ConcurrentHashMap<String, VectorSearchScope> scopes = new ConcurrentHashMap<>();
     private PgVectorSearchSettings searchSettings;
 
@@ -116,7 +116,7 @@ public class VectorStoreCacheLayer {
     public void init() {
         TieredStrategyProperties.VectorCache vectorCache = tieredStrategyProperties.getVectorCache();
 
-        // PR-91: a search weighs its documents and at least its share of the budget, so that the number of searches
+        // A search weighs its documents and at least its share of the budget, so that the number of searches
         // set for the cache holds as well: a search kept or not gives the same documents, one not kept is searched again.
         int maxSearches = vectorCache.getMaxSize();
         long budget = maxSearches > 0 ? defaultCacheBudgetBytes(Runtime.getRuntime().maxMemory()) : 0;
@@ -209,7 +209,7 @@ public class VectorStoreCacheLayer {
         }
     }
 
-    /** The store's search, with the pgvector settings the request needs when the store is pgvector (W2-15). */
+    /** The store's search, with the pgvector settings the request needs when the store is pgvector. */
     private List<Document> search(SearchRequest request) {
         return searchSettings != null ? searchSettings.search(vectorStore, request) : vectorStore.similaritySearch(request);
     }
@@ -262,7 +262,7 @@ public class VectorStoreCacheLayer {
     }
 
     /**
-     * PR-91: the limit of the documents kept for a maximum heap of {@code maxHeapBytes}: a thirty-second of it, between
+     * The limit of the documents kept for a maximum heap of {@code maxHeapBytes}: a thirty-second of it, between
      * 8 MiB and 128 MiB. A 512 MiB heap gives 16 MiB, 2 GiB 64 MiB, 4 GiB or more 128 MiB.
      */
     static long defaultCacheBudgetBytes(long maxHeapBytes) {
@@ -279,7 +279,7 @@ public class VectorStoreCacheLayer {
         return bytes;
     }
 
-    /** The bytes the documents kept are counted at (PR-91). */
+    /** The bytes the documents kept are counted at. */
     long cachedBytes() {
         cache.cleanUp();
         return cache.policy().eviction().orElseThrow().weightedSize().orElseThrow();

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.verification.evidence;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 3.6: which decisions are sealed. The window after a change and the share of the requests seal as before; beside
+ * Which decisions are sealed. The window after a change and the share of the requests seal as before; beside
  * them a decision that stopped the request is sealed, and an allowed one with a sign of risk, while the day's packages
  * are under the daily limit the store counts.
  */
@@ -250,7 +250,7 @@ class DecisionPriorityCaptureSamplingTest {
     @Test
     void theWindowAfterAChangeIsSealedInFullWhateverTheLimit() {
         DecisionPriorityCaptureSampling sampling = new DecisionPriorityCaptureSampling(
-                new VersionChangeCaptureSampling(1, 5, new ObjectMapper()), 2, UNKNOWN_FACTS, since -> stored.get(),
+                new VersionChangeCaptureSampling(1, 5, ContexaJsonMappers.mapper()), 2, UNKNOWN_FACTS, since -> stored.get(),
                 clock);
 
         // Five allowed decisions without a sign of risk: the window seals all of them, past the limit of two.

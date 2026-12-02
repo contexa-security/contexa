@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * Where an answer put down to a cause is fixed (quality plan 3.5): each cause names the part to change.
+ * Where an answer put down to a cause is fixed: each cause names the part to change.
  */
 public enum QualityCauseFix {
     /** The integration of the host: the facts that were missing are named, so that the host supplies them. */

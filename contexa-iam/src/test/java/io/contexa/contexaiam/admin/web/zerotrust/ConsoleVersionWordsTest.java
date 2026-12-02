@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
@@ -29,19 +30,20 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K55: the screens name a prompt's version by the word the version screens use (plan 3.2: "버전", "version"), the
- * Zero Trust console and the prompt inspection included: no value they show says bundle (번들, 묶음, bundle). The keys
- * keep their names; "묶음" stays where it means a group of reasons, a batch or a set of policies.
+ * The screens name a prompt's version by the word the version screens use, the Zero Trust console and the
+ * prompt inspection included: no value they show says bundle, in Korean or in English. The keys keep their
+ * names; the Korean word for a group stays where it means a group of reasons, a batch or a set of policies.
  */
 class ConsoleVersionWordsTest {
 
-    /** The values of "묶음" that do not mean a prompt's version. */
+    /** The values with the Korean word for a group that do not mean a prompt's version. */
     private static final Set<String> OTHER_GROUPS = Set.of("zt.console.ui.overview.reasons.aside",
             "zt.console.ui.overview.reasons.aside.shadow", "zt.console.ui.overview.noDecisionReason.BATCH_REQUEUE_EXHAUSTED",
             "zt.console.ui.operations.noDecisionReason.BATCH_REQUEUE_EXHAUSTED");
     private static final List<String> SCREENS = List.of("zt.console.", "promptInspection.");
 
     @Test
+    @DisplayName("No value the console shows says bundle")
     void noValueTheConsoleShowsSaysBundle() throws IOException {
         Properties english = bundle("contexa/i18n/messages.properties");
         Properties korean = bundle("contexa/i18n/messages_ko.properties");

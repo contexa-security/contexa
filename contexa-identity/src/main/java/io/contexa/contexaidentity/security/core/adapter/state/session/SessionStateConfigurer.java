@@ -33,7 +33,7 @@ public class SessionStateConfigurer extends AbstractHttpConfigurer<SessionStateC
     }
 
     @Override
-    public void init(HttpSecurity http) throws Exception {
+    public void init(HttpSecurity http) {
         http.sessionManagement(session -> session
                 .sessionFixation(SessionManagementConfigurer.SessionFixationConfigurer::changeSessionId)
         );
@@ -46,7 +46,7 @@ public class SessionStateConfigurer extends AbstractHttpConfigurer<SessionStateC
     }
 
     @Override
-    public void configure(HttpSecurity http) throws Exception {
+    public void configure(HttpSecurity http) {
 
     }
 }

@@ -5,9 +5,8 @@
  */
 package io.contexa.springbootstartercontexa;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -34,13 +33,15 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.CookieManager;
@@ -74,6 +75,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * address is given in CONTEXA_TEST_MAILPIT_API and its SMTP port in CONTEXA_TEST_MAILPIT_SMTP_PORT): the administrator
  * signs in with the password and the code from the mailbox, whether the application has no mail sender, one, or
  * several, and with {@code spring.mail.host} set or not. Given a throwaway PostgreSQL in CONTEXA_TEST_DB_URL (pgvector image).
+ * <p>
+ * A redirect's location is read against the application's address: Spring Boot 4 redirects with relative locations by
+ * default (server.tomcat.servlet.use-relative-redirects).
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 @ExtendWith(OutputCaptureExtension.class)
@@ -90,7 +94,7 @@ class MfaCodeSenderChoiceIntegrationTest {
     private static final Pattern CODE = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?<![0-9])[0-9]{6}(?![0-9])");
     private static final Pattern CSRF_META = Pattern.compile("<meta name=\"_csrf\" content=\"([^\"]+)\"");
     private static final Pattern CSRF_INPUT = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     /** The port the senders of the application are given: the mail server when they are to be used, a dead one when not. */
     private static int hostSenderPort;
@@ -216,7 +220,8 @@ class MfaCodeSenderChoiceIntegrationTest {
             mail.mode(FakeSmtpServer.Mode.ANSWERS);
             HttpResponse<String> sent = signIn.sendCode();
             assertThat(sent.statusCode()).as(sent.body()).isEqualTo(302);
-            assertThat(sent.headers().firstValue("Location")).hasValue(app.base() + CODE_PAGE);
+            assertThat(sent.headers().firstValue("Location").map(location -> URI.create(app.base() + "/").resolve(location).toString()))
+                    .hasValue(app.base() + CODE_PAGE);
             assertThat(mail.messages()).hasSizeGreaterThan(mailedBefore);
             String body = FakeSmtpServer.body(mail.messages().get(mail.messages().size() - 1));
             Matcher found = CODE.matcher(body);
@@ -240,7 +245,8 @@ class MfaCodeSenderChoiceIntegrationTest {
         HttpResponse<String> sent = signIn.sendCode();
 
         assertThat(sent.statusCode()).as(sent.body()).isEqualTo(302);
-        assertThat(sent.headers().firstValue("Location")).hasValue(app.base() + CODE_PAGE);
+        assertThat(sent.headers().firstValue("Location").map(location -> URI.create(app.base() + "/").resolve(location).toString()))
+                .hasValue(app.base() + CODE_PAGE);
         String code = Mailpit.codeOfTheOnlyMessage(ADDRESS);
         HttpResponse<String> verified = signIn.verify(code);
         assertThat(verified.statusCode()).as(verified.body()).isEqualTo(200);

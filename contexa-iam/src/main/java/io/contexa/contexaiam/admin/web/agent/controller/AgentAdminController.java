@@ -55,11 +55,11 @@ import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 
 /**
- * The console's agent screens (A1-6): the list (AM-1) and one agent (AM-2). They show the registry's values as they
+ * The console's agent screens: the list and one agent. They show the registry's values as they
  * are and compute nothing. An agent is opened by query parameters because agent identifiers may hold any character.
- * On one agent an administrator quarantines, releases or removes what the agent learned (docs/agent A3-8), and reads
- * and revokes the delegations people gave it (docs/agent OC-1). Agents are registered with their OAuth2 client, and
- * retired, from here too (docs/agent OC-3).
+ * On one agent an administrator quarantines, releases or removes what the agent learned, and reads
+ * and revokes the delegations people gave it. Agents are registered with their OAuth2 client, and
+ * retired, from here too.
  */
 @Slf4j
 @Controller
@@ -69,7 +69,7 @@ public class AgentAdminController {
 
     /** The most agents one list shows; the latest seen come first. */
     static final int LIST_LIMIT = 500;
-    /** The most delegations read to count the ones that hold for each agent (A5-2). */
+    /** The most delegations read to count the ones that hold for each agent. */
     static final int ACTIVE_DELEGATION_SCAN = 5000;
     /** The most delegations one agent's screen shows; the latest started come first. */
     static final int DELEGATION_LIMIT = 50;
@@ -81,7 +81,7 @@ public class AgentAdminController {
     private final AgentDelegationService delegationService;
     private final AgentProvisioning provisioning;
     private final Clock clock;
-    /** docs/agent A5-5: the decision records the agent screens show; none without an audit store. */
+    /** The decision records the agent screens show; none without an audit store. */
     private AuditLogRepository decisionRecords;
 
     public AgentAdminController(AgentRegistry agentRegistry, MessageSource messageSource,
@@ -101,7 +101,7 @@ public class AgentAdminController {
         this.clock = clock;
     }
 
-    /** docs/agent A5-5: the audit store whose decision records show each agent's latest decisions (AM-1, AM-2). */
+    /** The audit store whose decision records show each agent's latest decisions, on the list and on one agent. */
     public void setDecisionRecords(AuditLogRepository decisionRecords) {
         this.decisionRecords = decisionRecords;
     }
@@ -150,7 +150,7 @@ public class AgentAdminController {
     }
 
     /**
-     * docs/agent A5-2 (AM-1): how many delegations of people hold for each agent now, by agent ID; empty when they
+     * How many delegations of people hold for each agent now, by agent ID; empty when they
      * cannot be read.
      */
     private ActiveDelegationCounts activeDelegations() {
@@ -199,7 +199,7 @@ public class AgentAdminController {
         }
     }
 
-    /** docs/agent A3-8: quarantines, releases or removes the learning of the agent, or of one of its delegations. */
+    /** Quarantines, releases or removes the learning of the agent, or of one of its delegations. */
     @PostMapping("/learning")
     public String learning(@RequestParam("agentId") String agentId,
                            @RequestParam(value = "tenant", required = false) String tenant,
@@ -225,7 +225,7 @@ public class AgentAdminController {
         return "redirect:/contexa/admin/agents/detail";
     }
 
-    /** docs/agent OC-3: the registration form. */
+    /** The registration form. */
     @GetMapping("/new")
     public String registrationForm(Model model) {
         model.addAttribute("provisioningAvailable", provisioning.available());
@@ -233,7 +233,7 @@ public class AgentAdminController {
     }
 
     /**
-     * docs/agent OC-3: registers the agent with its OAuth2 client (and its account) and shows the secrets once; the
+     * Registers the agent with its OAuth2 client (and its account) and shows the secrets once; the
      * page is never cached.
      */
     @PostMapping("/register")
@@ -270,7 +270,7 @@ public class AgentAdminController {
         }
     }
 
-    /** docs/agent OC-3: gives the agent's client a new secret and shows it once. */
+    /** Gives the agent's client a new secret and shows it once. */
     @PostMapping("/manage/secret")
     public String rotateSecret(@RequestParam("agentId") String agentId,
                                @RequestParam(value = "tenant", required = false) String tenant,
@@ -282,7 +282,7 @@ public class AgentAdminController {
         }
     }
 
-    /** docs/agent OC-3: makes another person accountable for the agent. */
+    /** Makes another person accountable for the agent. */
     @PostMapping("/manage/sponsor")
     public String transferSponsor(@RequestParam("agentId") String agentId,
                                   @RequestParam(value = "tenant", required = false) String tenant,
@@ -296,7 +296,7 @@ public class AgentAdminController {
         }
     }
 
-    /** docs/agent OC-3: deregisters the agent with the administrator's reason; its tokens are revoked. */
+    /** Deregisters the agent with the administrator's reason; its tokens are revoked. */
     @PostMapping("/manage/deregister")
     public String deregister(@RequestParam("agentId") String agentId,
                              @RequestParam(value = "tenant", required = false) String tenant,
@@ -310,7 +310,7 @@ public class AgentAdminController {
         }
     }
 
-    /** docs/agent OC-3: removes the agent, its client, its tokens and its account for good. */
+    /** Removes the agent, its client, its tokens and its account for good. */
     @PostMapping("/manage/remove")
     public String remove(@RequestParam("agentId") String agentId,
                          @RequestParam(value = "tenant", required = false) String tenant,
@@ -370,7 +370,7 @@ public class AgentAdminController {
     }
 
     /**
-     * docs/agent OC-1: revokes a delegation of the agent at once, with the administrator's reason. An agent holding an
+     * Revokes a delegation of the agent at once, with the administrator's reason. An agent holding an
      * administrator's token is refused, as the admin API refuses it.
      */
     @PostMapping("/delegations/revoke")

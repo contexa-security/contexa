@@ -15,9 +15,11 @@
  */
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacommon.security.baseline.BaselineVector;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
@@ -36,7 +38,6 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackageReposit
 import io.contexa.contexacore.verification.replay.SealedDecisionReplayService;
 import org.springframework.lang.Nullable;
 
-import java.io.IOException;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -48,7 +49,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The operator's replay of a sealed decision (docs/agent OC-5): the decision's sealed inputs drawn again with a chosen
+ * The operator's replay of a sealed decision: the decision's sealed inputs drawn again with a chosen
  * bundle and asked once, through the engine's prompt template, pipeline and first-layer options, and when it answers
  * ESCALATE, the second pass with each model asked for. The baselines are those the caller gives; without them those the
  * package sealed with its decision (the ones the decision read, or that it found none); and for a package sealed before
@@ -79,9 +80,9 @@ public class SealedDecisionReplays {
      *                             null for the one the package sealed, or the one kept now when it sealed none
      * @param organizationBaseline the organization's, likewise
      * @param configuredSecondPass whether the second pass is also asked with the second layer's own model, the one the
-     *                             server is set to, before the named ones (quality plan 3.3); null or false for the
+     *                             server is set to, before the named ones; null or false for the
      *                             named models only
-     * @param scope                quality plan 3.2: the registry scope the version is a version of (a measurement's
+     * @param scope                the registry scope the version is a version of (a measurement's
      *                             scope); null for the platform scope
      */
     public record ReplayRequest(String bundleVersion, @Nullable List<String> secondPassModels,
@@ -109,7 +110,7 @@ public class SealedDecisionReplays {
 
     /**
      * What the replay answered, with the baselines it was drawn with and the state of the sealed package it was drawn
-     * from: an answer drawn from a package changed after its seal is no fact about the decision (PR-77). The state is
+     * from: an answer drawn from a package changed after its seal is no fact about the decision. The state is
      * null for a decision given in memory ({@link #replayGiven}): it was never sealed, so there is no seal to tell of.
      */
     public record Replayed(SealedDecisionReplayService.Result result, Baselines baselines,
@@ -145,7 +146,7 @@ public class SealedDecisionReplays {
     }
 
     /**
-     * Plan 3.9: the replays of the versions of the database ({@code v2.0}).
+     * The replays of the versions of the database ({@code v2.0}).
      *
      * @param versions the versions of the database; a supplier of none without the version tables
      */
@@ -157,13 +158,13 @@ public class SealedDecisionReplays {
         this.service = Objects.requireNonNull(service, "service");
         this.baselines = baselines;
         this.audit = audit;
-        this.json = objectMapper.copy().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        this.json = objectMapper.rebuild().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
         this.integrity = Objects.requireNonNull(integrity, "integrity");
         this.versions = versions != null ? versions : PromptVersionCatalog::none;
     }
 
     /**
-     * The versions a replay may name (plan 3.8 10, 3.9): the security decision's versions of the database that are not
+     * The versions a replay may name: the security decision's versions of the database that are not
      * hidden, newest first; without the version tables, the bundle of this build.
      */
     public List<String> bundles() {
@@ -183,8 +184,8 @@ public class SealedDecisionReplays {
 
     /**
      * Whether a replay may name the release: a version of the database in the scope, hidden or not (a sealed decision
-     * and its replay name the version it ran, plan 3.3; a measurement names a version of its own scope, quality plan
-     * 3.2), or a bundle this build runs.
+     * and its replay name the version it ran; a measurement names a version of its own scope), or a
+     * bundle this build runs.
      */
     private boolean replayable(String scope, String release) {
         if (PromptBundleCatalog.isVersionName(release)) {
@@ -211,7 +212,7 @@ public class SealedDecisionReplays {
     }
 
     /**
-     * Quality plan 3.2, 5 stage 3: the replay of a decision that is in no store, given in the form of a sealed package
+     * The replay of a decision that is in no store, given in the form of a sealed package
      * (its canonical context, request facts, authentication state, baseline snapshot and retrieval results): a
      * labelled case is kept apart from the sealed decisions and built in memory for its replay. Everything the prompt
      * is drawn from comes with it: the baselines are those the request gives, else those its baseline snapshot keeps;
@@ -233,7 +234,7 @@ public class SealedDecisionReplays {
 
     /**
      * The replay of a given decision as {@link #replayGiven(String, SealedEvidencePackage, String, ReplayRequest)},
-     * drawn in the time zone the decision fixes (quality plan 3.2: a labelled case is the same input whatever the time
+     * drawn in the time zone the decision fixes (a labelled case is the same input whatever the time
      * zone of the server is).
      *
      * @param timeZone the id of the time zone the prompt's times are drawn in; null for the time zone of the events of
@@ -279,7 +280,7 @@ public class SealedDecisionReplays {
         }
         List<String> models = request.secondPassModels() == null ? List.of() : request.secondPassModels().stream()
                 .filter(Objects::nonNull).map(String::trim).filter(model -> !model.isEmpty()).distinct().toList();
-        // Quality plan 3.3: the second layer's own model is one more second pass, asked under no name.
+        // The second layer's own model is one more second pass, asked under no name.
         boolean configured = Boolean.TRUE.equals(request.configuredSecondPass());
         if (models.size() + (configured ? 1 : 0) > SECOND_PASS_LIMIT) {
             throw new IllegalArgumentException("At most " + SECOND_PASS_LIMIT + " second-pass models may be asked");
@@ -309,7 +310,7 @@ public class SealedDecisionReplays {
     }
 
     /**
-     * What a drawing of a sealed decision gave (plan 3.10 (2)), with the baselines it was drawn with and the state of
+     * What a drawing of a sealed decision gave, with the baselines it was drawn with and the state of
      * the sealed package it was drawn from.
      */
     public record Drawn(SealedDecisionReplayService.Drawing drawing, Baselines baselines,
@@ -317,7 +318,7 @@ public class SealedDecisionReplays {
     }
 
     /**
-     * Plan 3.10 (2): the prompts the sealed decision of the package draws with the version, the model not asked, on the
+     * The prompts the sealed decision of the package draws with the version, the model not asked, on the
      * baselines a replay that is given none draws them with (those the package sealed, else those kept now); empty when
      * there is no such package. Nothing is asked, so nothing is audited.
      *
@@ -350,7 +351,7 @@ public class SealedDecisionReplays {
     }
 
     /**
-     * K71 (plan 3.10 (2)): the state of the sealed package, as a replay of it tells it; empty when there is no such
+     * The state of the sealed package, as a replay of it tells it; empty when there is no such
      * package. It needs no decision pipeline: the version screen shows it beside the user prompt of the package, drawn
      * again or as it was drawn.
      */
@@ -408,12 +409,12 @@ public class SealedDecisionReplays {
             return null;
         }
         try {
-            if (value.isTextual()) {
-                String text = value.asText();
+            if (value.isString()) {
+                String text = JsonNodeValues.asText(value);
                 return text.isBlank() ? null : json.readValue(text, BaselineVector.class);
             }
             return json.treeToValue(value, BaselineVector.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("A baseline could not be read: " + e.getMessage(), e);
         }
     }
@@ -425,10 +426,10 @@ public class SealedDecisionReplays {
             return null;
         }
         try {
-            String organization = json.readTree(sealed.getCanonicalContextJson()).path("actor").path("organizationId")
-                    .asText(null);
+            String organization = JsonNodeValues.asText(
+                    json.readTree(sealed.getCanonicalContextJson()).path("actor").path("organizationId"), null);
             return organization == null || organization.isBlank() ? null : organization;
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }
@@ -452,7 +453,7 @@ public class SealedDecisionReplays {
         details.put("outcome", String.valueOf(result.outcome()));
         details.put("replayId", String.valueOf(result.replayId()));
         details.put("action", String.valueOf(result.action()));
-        // Quality plan 3.7: the sealed evidence lists the replays of a decision with the time each took.
+        // The sealed evidence lists the replays of a decision with the time each took.
         details.put("elapsedMs", result.elapsedMs());
         if (result.failure() != null) {
             details.put("failure", result.failure());

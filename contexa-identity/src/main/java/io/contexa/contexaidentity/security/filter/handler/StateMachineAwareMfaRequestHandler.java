@@ -15,8 +15,9 @@
  */
 package io.contexa.contexaidentity.security.filter.handler;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.properties.MfaSettings;
@@ -52,7 +53,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.lang.Nullable;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
-
+
 @Slf4j
 public class StateMachineAwareMfaRequestHandler implements MfaRequestHandler {
 
@@ -474,7 +475,7 @@ public class StateMachineAwareMfaRequestHandler implements MfaRequestHandler {
         }
         try {
             String body = new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            return body.isBlank() ? null : new ObjectMapper().readTree(body);
+            return body.isBlank() ? null : ContexaJsonMappers.mapper().readTree(body);
         } catch (Exception e) {
             log.error("Failed to parse JSON body for factor selection", e);
             return null;
@@ -490,9 +491,9 @@ public class StateMachineAwareMfaRequestHandler implements MfaRequestHandler {
 
         if ((selectedFactor == null || selectedFactor.trim().isEmpty()) && jsonBody != null) {
             if (jsonBody.has("factorType")) {
-                selectedFactor = jsonBody.get("factorType").asText();
+                selectedFactor = JsonNodeValues.asText(jsonBody.get("factorType"));
             } else if (jsonBody.has("factor")) {
-                selectedFactor = jsonBody.get("factor").asText();
+                selectedFactor = JsonNodeValues.asText(jsonBody.get("factor"));
             }
         }
 
@@ -557,7 +558,7 @@ public class StateMachineAwareMfaRequestHandler implements MfaRequestHandler {
             return true;
         }
         return jsonBody != null
-                && jsonBody.path(MfaPasskeyRegistrationIntent.REQUEST_PARAMETER).asBoolean(false);
+                && JsonNodeValues.asBoolean(jsonBody.path(MfaPasskeyRegistrationIntent.REQUEST_PARAMETER), false);
     }
 
     private void handleFactorSelectionSuccess(HttpServletRequest request, HttpServletResponse response,

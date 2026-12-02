@@ -15,8 +15,9 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -70,6 +71,7 @@ import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -141,7 +143,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * The OAuth2 state on a real Spring Security chain (A1-2, A1-10, A1-12, CF-06): Contexa's state adapter and
+ * The OAuth2 state on a real Spring Security chain: Contexa's state adapter and
  * configurer, Contexa's keys, decoder and token customizer, Spring's authorization and resource server, and a session
  * chain ordered after the token-scoped OAuth2 chain.
  */
@@ -154,7 +156,7 @@ class OAuth2TokenChainIntegrationTest {
     private static final String TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange";
     private static final String ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";
 
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = ContexaJsonMappers.mapper();
     private AnnotationConfigWebApplicationContext context;
     private MockMvc mvc;
 
@@ -166,6 +168,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("An approved agent's own token calls the API through the token chain")
     void anApprovedAgentsOwnTokenCallsTheApiThroughTheTokenChain() throws Exception {
         start(true);
 
@@ -181,6 +184,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("Requests without a token are left to the session chain")
     void requestsWithoutATokenAreLeftToTheSessionChain() throws Exception {
         start(true);
 
@@ -194,6 +198,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("Token exchange issues the agent a delegated token naming the person and the actor")
     void tokenExchangeIssuesTheAgentADelegatedTokenNamingThePersonAndTheActor() throws Exception {
         start(true);
         String userToken = userToken();
@@ -233,6 +238,7 @@ class OAuth2TokenChainIntegrationTest {
      * all that tells the agent. The bridge reads it so, and the delegation API takes it for the agent it is.
      */
     @Test
+    @DisplayName("An exchange without an actor token is still the agent's and records no delegation for the person")
     void anExchangeWithoutAnActorTokenIsStillTheAgentsAndRecordsNoDelegationForThePerson() throws Exception {
         start(true);
 
@@ -277,6 +283,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("Token exchange is refused when turned off")
     void tokenExchangeIsRefusedWhenTurnedOff() throws Exception {
         start(false);
         String userToken = userToken();
@@ -293,6 +300,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("A DPoP proof gets a sender-constrained token")
     void aDpopProofGetsASenderConstrainedToken() throws Exception {
         start(true);
         ECKey proofKey = new ECKeyGenerator(Curve.P_256).generate();
@@ -306,8 +314,9 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("A token refused by the token checks never reaches Contexa")
     void aTokenRefusedByTheTokenChecksNeverReachesContexa() throws Exception {
-        // A1-7: this application serves tokens issued to the internal client only.
+        // This application serves tokens issued to the internal client only.
         start(true, List.of(INTERNAL_CLIENT));
         AfterBearerRecorder recorder = context.getBean(AfterBearerRecorder.class);
         String agentToken = clientCredentials(null).get("access_token").asText();
@@ -326,6 +335,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("Contexa cannot widen what the token's scope grants")
     void contexaCannotWidenWhatTheTokensScopeGrants() throws Exception {
         start(true);
         String agentToken = clientCredentials(null).get("access_token").asText();
@@ -337,6 +347,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("The user token keeps Contexa's claims")
     void theUserTokenKeepsContexasClaims() throws Exception {
         start(true);
 
@@ -354,6 +365,7 @@ class OAuth2TokenChainIntegrationTest {
      * still finds exactly one, runs Contexa's checks first and keeps what the application adds.
      */
     @Test
+    @DisplayName("The application's token customizers run after Contexa's on the real token endpoint")
     void anApplicationsTokenCustomizersRunAfterContexasOnTheRealTokenEndpoint() throws Exception {
         start(true, List.of(), ApplicationTokenCustomizers.class);
 
@@ -367,6 +379,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("An exchange beyond the scope of the exchanged token is refused, also when the application customizes tokens")
     void anExchangeBeyondTheScopeOfTheTokenExchangedIsRefusedAlsoWhenTheApplicationCustomizesTokens() throws Exception {
         start(true, List.of(), ApplicationTokenCustomizers.class);
 
@@ -388,6 +401,7 @@ class OAuth2TokenChainIntegrationTest {
      * token go on. The agent is served again once the status can be read.
      */
     @Test
+    @DisplayName("An agent whose suspension is known or cannot be read is stopped, and a person is not")
     void anAgentWhoseSuspensionIsKnownOrCannotBeReadIsStoppedAndAPersonIsNot() throws Exception {
         start(true, List.of(), ApplicationTokenCustomizers.class, SwitchableDirectory.class);
         DirectoryState state = context.getBean(DirectoryState.class);
@@ -422,6 +436,7 @@ class OAuth2TokenChainIntegrationTest {
      * application made of it.
      */
     @Test
+    @DisplayName("An application customizer cannot lengthen an exchanged token beyond the token it exchanges")
     void anApplicationCustomizerCannotLengthenAnExchangedTokenBeyondTheTokenItExchanges() throws Exception {
         start(true, List.of(), ApplicationLifetimeCustomizer.class);
         String userToken = userToken();
@@ -445,6 +460,7 @@ class OAuth2TokenChainIntegrationTest {
      * never offers a token to the customizer. Contexa's checks and claims still apply to what the generator issues.
      */
     @Test
+    @DisplayName("A suspended agent gets no token, also when the application has a token generator of its own")
     void aSuspendedAgentGetsNoTokenAlsoWhenTheApplicationHasATokenGeneratorOfItsOwn() throws Exception {
         start(true, List.of(), ApplicationTokenGenerator.class, SwitchableDirectory.class);
         DirectoryState state = context.getBean(DirectoryState.class);
@@ -473,6 +489,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("The tokens of an application's generator carry Contexa's claims, so the resource server reads them as before")
     void theTokensOfAnApplicationsGeneratorCarryContexasClaimsSoTheResourceServerReadsThemAsBefore() throws Exception {
         start(true, List.of(), ApplicationTokenGenerator.class);
 
@@ -489,6 +506,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("An exchange through the application's generator keeps Contexa's rules")
     void anExchangeThroughTheApplicationsGeneratorKeepsContexasRules() throws Exception {
         start(true, List.of(), ApplicationTokenGenerator.class);
         String userToken = userToken();
@@ -517,6 +535,7 @@ class OAuth2TokenChainIntegrationTest {
      * (it has not the key) and its resource server cannot verify one, so the application keeps working with them as before.
      */
     @Test
+    @DisplayName("A generator that signs with a key of its own still issues the login and the agent's token, and is still checked")
     void aGeneratorThatSignsWithAKeyOfItsOwnStillIssuesTheLoginAndTheAgentsTokenAndIsStillChecked() throws Exception {
         start(true, List.of(), ApplicationOwnKeyTokenGenerator.class, SwitchableDirectory.class);
         DirectoryState state = context.getBean(DirectoryState.class);
@@ -550,6 +569,7 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("An exchange through a generator with a key of its own is issued as it was and refused beyond the scope")
     void anExchangeThroughAGeneratorWithAKeyOfItsOwnIsIssuedAsItWasAndIsRefusedBeyondTheScope() throws Exception {
         start(true, List.of(), ApplicationOwnKeyTokenGenerator.class);
         IssuedTokens issued = context.getBean(IssuedTokens.class);
@@ -684,7 +704,7 @@ class OAuth2TokenChainIntegrationTest {
             return contexaOAuth2.jwtDecoder(keys);
         }
 
-        /** P-8: decoders of the application for purposes of its own, which neither check Contexa's tokens nor stop the chain. */
+        /** Decoders of the application for purposes of its own, which neither check Contexa's tokens nor stop the chain. */
         @Bean
         JwtDecoder applicationDecoderOne() {
             return token -> {
@@ -776,7 +796,7 @@ class OAuth2TokenChainIntegrationTest {
 
         @Bean(name = "contexaObjectMapper")
         ObjectMapper objectMapper() {
-            return new ObjectMapper().findAndRegisterModules();
+            return ContexaJsonMappers.mapperWithModules();
         }
 
         @Bean
@@ -787,7 +807,7 @@ class OAuth2TokenChainIntegrationTest {
         /** The agents' flow: OAuth2 state with the token request scope, ordered first. */
         @Bean
         @Order(1)
-        SecurityFilterChain agentTokenChain(HttpSecurity http, ApplicationContext context) throws Exception {
+        SecurityFilterChain agentTokenChain(HttpSecurity http, ApplicationContext context) {
             AuthenticationProcessingOptions rest = mock(AuthenticationProcessingOptions.class);
             when(rest.getLoginProcessingUrl()).thenReturn("/api/agent/login");
             AuthenticationStepConfig step = new AuthenticationStepConfig("rest_flow", AuthType.REST.name(), 50, false);
@@ -814,7 +834,7 @@ class OAuth2TokenChainIntegrationTest {
         /** The people's flow: a session chain that takes every other request. */
         @Bean
         @Order(2)
-        SecurityFilterChain sessionChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain sessionChain(HttpSecurity http) {
             http.authorizeHttpRequests(authorize -> authorize.anyRequest().authenticated())
                     .formLogin(Customizer.withDefaults());
             return http.build();

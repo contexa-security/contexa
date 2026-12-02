@@ -15,7 +15,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W7-14: the behaviour difference of the version comparison on PostgreSQL: the sealed decisions of a period per bundle
+ * The behaviour difference of the version comparison on PostgreSQL: the sealed decisions of a period per bundle
  * version, stage (the applied decision or a shadow run) and action, with the verdicts of their latest inspection; the
  * bundles not asked for and the packages outside the period are not counted.
  */

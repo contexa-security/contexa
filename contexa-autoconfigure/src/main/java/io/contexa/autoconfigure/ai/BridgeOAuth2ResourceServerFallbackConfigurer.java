@@ -32,7 +32,7 @@ import java.lang.reflect.Field;
 public class BridgeOAuth2ResourceServerFallbackConfigurer extends AbstractHttpConfigurer<BridgeOAuth2ResourceServerFallbackConfigurer, HttpSecurity> {
 
     @Override
-    public void init(HttpSecurity http) throws Exception {
+    public void init(HttpSecurity http) {
         ApplicationContext applicationContext = http.getSharedObject(ApplicationContext.class);
         if (applicationContext == null || !ContexaPlatformActivation.isActive(applicationContext.getEnvironment())) {
             return;

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.contexa.contexaiam.admin.promptquality.measure.PromptQualityResourceClasses;
 import org.springframework.lang.Nullable;
 
@@ -23,9 +23,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * What the screen of the labelled cases (quality plan 3.2) reads and sends: the list with the published bundle, how
- * many cases there are against the targets, the cases by resource class beside the decisions of the operation (quality
- * P46) and every case; a case with its answer, a summary of its input, its results and the changes of its answer; and
+ * What the screen of the labelled cases reads and sends: the list with the published bundle, how
+ * many cases there are against the targets, the cases by resource class beside the decisions of the operation and
+ * every case; a case with its answer, a summary of its input, its results and the changes of its answer; and
  * the forms of the changes.
  */
 public final class PromptQualityCaseViews {
@@ -56,7 +56,7 @@ public final class PromptQualityCaseViews {
     }
 
     /**
-     * Quality plan 3.2: whether there are cases enough to tell versions apart, counted by distinct root cases.
+     * Whether there are cases enough to tell versions apart, counted by distinct root cases.
      *
      * @param power         the chance to tell a version that misses 10 points less, at the roots there are; null with
      *                      no root to stop
@@ -147,7 +147,7 @@ public final class PromptQualityCaseViews {
     }
 
     /**
-     * Quality plan 3.2: what changing the answer did, apart from what the versions did: the answers measured on the
+     * What changing the answer did, apart from what the versions did: the answers measured on the
      * case, right on the present answer and wrong on the first one (better), and the reverse (worse).
      */
     public record Improved(int measurements, int answers, int better, int worse) {

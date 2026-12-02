@@ -40,7 +40,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * PR-32: the agent started in a command line runner, after the web server was taking requests. What came in between was
+ * The agent once started in a command line runner, after the web server was taking requests. What came in between was
  * refused three times within milliseconds and dropped, so the first user after a start passed without a decision.
  */
 class SecurityPlaneAgentStartTest {

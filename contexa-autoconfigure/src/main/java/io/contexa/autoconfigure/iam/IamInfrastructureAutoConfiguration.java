@@ -15,11 +15,13 @@
  */
 package io.contexa.autoconfigure.iam;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.security.HeldBean;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import io.contexa.contexacommon.security.bridge.web.BridgeResolutionFilter;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.repository.ProtectableRapidReentryRepository;
@@ -49,7 +51,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.Import;
@@ -58,7 +60,6 @@ import org.springframework.context.annotation.Role;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -69,7 +70,7 @@ public class IamInfrastructureAutoConfiguration {
 
     /**
      * Contexa's query factory over Contexa's own database, in every way of running Contexa and beside a query factory of the
-     * application's, which it never replaces: it is no autowire candidate, and Contexa's repositories take it by its name (F-02).
+     * application's, which it never replaces: it is no autowire candidate, and Contexa's repositories take it by its name.
      */
     @Bean(name = "contexaJpaQueryFactory", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaJpaQueryFactory")
@@ -105,7 +106,7 @@ public class IamInfrastructureAutoConfiguration {
      * first call): resolving them at its creation made their whole graph (the decision service, the language models,
      * the data sources) miss the post-processors not yet registered, and left @Protectable methods among them
      * unprotected. It is an infrastructure bean, as Spring Security's method advisors are. The bridge's resolution of the
-     * request resolves, at the decision, a user the application made known after Contexa's request filters (R-10).
+     * request resolves, at the decision, a user the application made known after Contexa's request filters.
      */
     @Bean(name = "contexaProtectableAuthorizationAdvisor")
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
@@ -152,7 +153,7 @@ public class IamInfrastructureAutoConfiguration {
     @Bean(name = "contexaProtectableRefusalFilterRegistration")
     @ConditionalOnMissingBean(name = "contexaProtectableRefusalFilterRegistration")
     public FilterRegistrationBean<ProtectableRefusalFilter> protectableRefusalFilterRegistration(
-            ObjectProvider<SecurityProperties> securityProperties) {
+            ObjectProvider<SecurityFilterProperties> securityProperties) {
         FilterRegistrationBean<ProtectableRefusalFilter> registration =
                 new FilterRegistrationBean<>(new ProtectableRefusalFilter());
         registration.setName("contexaProtectableRefusalFilter");
@@ -174,7 +175,7 @@ public class IamInfrastructureAutoConfiguration {
             @Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperationsProvider,
             @Qualifier("contexaObjectMapper") ObjectProvider<ObjectMapper> objectMapperProvider,
             @Qualifier("contexaTransactionManager") PlatformTransactionManager transactionManager) {
-        ObjectMapper objectMapper = objectMapperProvider.getIfAvailable(ObjectMapper::new);
+        ObjectMapper objectMapper = objectMapperProvider.getIfAvailable(ContexaJsonMappers::mapper);
         return new ProtectableLlmSuppressionWriter(
                 jdbcOperationsProvider::getIfAvailable,
                 objectMapper,
@@ -194,8 +195,8 @@ public class IamInfrastructureAutoConfiguration {
      */
     @Bean(name = "contexaRoleHierarchy")
     @ConditionalOnMissingBean(name = "contexaRoleHierarchy")
-    public HeldBean<RoleHierarchyImpl> roleHierarchy() {
-        return new HeldBean<>(new RoleHierarchyImpl());
+    public HeldBean<ReloadableRoleHierarchy> roleHierarchy() {
+        return new HeldBean<>(new ReloadableRoleHierarchy());
     }
 
 }

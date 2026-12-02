@@ -50,13 +50,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
- * W6-9 (P6-CHANGE-6): the shadow run of a prompt release. On a sampled request whose scope has a shadow release, the
+ * The shadow run of a prompt release. On a sampled request whose scope has a shadow release, the
  * event as it came is copied before the decision (its own event and request ids, the candidate release chosen, marked
  * as a shadow run and as a shadow decision boundary); after the decision the copy is analysed apart on its own
  * executor, within a daily call cap, and sealed as the SHADOW stage. The copy never reaches the enforcement handler,
  * so nothing is enforced or learned; a marked event adds nothing to the session context and makes no other shadow run.
  *
- * <p>Plan 3.9: the candidate is a version of the database ({@code v2.0}), or a bundle this build runs. A candidate that
+ * <p>The candidate is a version of the database ({@code v2.0}), or a bundle this build runs. A candidate that
  * is the version the request's decision runs is not run again. The registry row of the shadow release sets its sample
  * share and its daily limit; where it sets none, the configured ones run.
  */
@@ -145,14 +145,14 @@ public class PromptShadowRunner {
                 : candidate.version();
         limits.put(drawn, candidate.dailyLimit() != null ? candidate.dailyLimit() : dailyCallCap);
         Map<String, Object> metadata = copyOf(event.getMetadata() != null ? event.getMetadata() : Map.of());
-        // Plan 3.4: the copy's decision is drawn with the version fixed on it, as every decision is; the prompt reads the
+        // The copy's decision is drawn with the version fixed on it, as every decision is; the prompt reads the
         // content hash of that version again.
         metadata.put(BUNDLE_VERSION, drawn);
         metadata.put(BUNDLE_SOURCE, PromptBundleSelectionSource.SHADOW.name());
         metadata.remove(BUNDLE_CONTENT_HASH);
         metadata.put(SHADOW_RUN, true);
         metadata.put("decisionBoundaryMode", SHADOW_STAGE);
-        // N-SHD-1: the copy names the request its decision is sealed under, so its seal is paired with the decision's.
+        // The copy names the request its decision is sealed under, so its seal is paired with the decision's.
         metadata.put(PromptShadowRun.ORIGINAL_REQUEST_ID, PromptShadowRun.requestIdOf(event));
         metadata.put("requestId", "shadow-" + UUID.randomUUID());
         // The decision's identities key its prompt trace and its seal; the copy is traced and sealed by its own request id.

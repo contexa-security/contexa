@@ -52,10 +52,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 /**
- * Q-7 (PR-51, PR-55, PR-56) on a real database that stops, runs out of connections, holds a lock and freezes. A request
- * waits about a second once and then not at all; the engine keeps the pool's own wait; and everything comes back by
- * itself. The pool here waits three seconds, as the one of an application waits a minute, and asks a connection that
- * rested whether it lives for a second, as Contexa's own pool does (PR-198).
+ * On a real database that stops, runs out of connections, holds a lock and freezes: a request waits about a second
+ * once and then not at all; the engine keeps the pool's own wait; and everything comes back by itself. The pool here
+ * waits three seconds, as the one of an application waits a minute, and asks a connection that rested whether it
+ * lives for a second, as Contexa's own pool does.
  */
 class RequestBoundDataSourceOutageTest {
 
@@ -297,7 +297,7 @@ class RequestBoundDataSourceOutageTest {
     }
 
     @Test
-    @DisplayName("a database that froze while the pool's connections rested costs one request about a second, the next none (PR-198)")
+    @DisplayName("a database that froze while the pool's connections rested costs one request about a second, the next none")
     void aDatabaseThatFrozeWhileTheConnectionsRested() throws Exception {
         onARequestThread();
         // The pool asks a connection whether it lives once it rested for half a second, and waits for that answer.

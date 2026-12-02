@@ -40,11 +40,15 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-9: a stream Contexa runs on a chat model it was handed as the application has it, with and without tools, leaves the
+ * A stream Contexa runs on a chat model it was handed as the application has it, with and without tools, leaves the
  * model's default options as the application set them (a Claude model that takes only the default sampling, whose
  * defaults hold Spring AI's temperature and a top-k).
+ * <p>
+ * The sampling values the tests set stand for an application that still sets them through Spring AI's deprecated
+ * option methods.
  */
-@DisplayName("Contexa 스트리밍 호출은 앱 채팅 모델의 기본 옵션을 바꾸지 않는다")
+@SuppressWarnings("removal")
+@DisplayName("Contexa's streaming calls leave the default options of the application's chat model as they are")
 class StreamingApplicationModelDefaultsTest {
 
     static class ApprovalTools {
@@ -56,7 +60,7 @@ class StreamingApplicationModelDefaultsTest {
     }
 
     @Test
-    @DisplayName("도구 없는 스트림과 도구 스트림 뒤에도 앱 모델의 기본 옵션은 그대로다")
+    @DisplayName("The application model's default options stay as they were after a stream without tools and one with tools")
     void aStreamKeepsTheApplicationsDefaultOptions() {
         ApplicationsStreamingModel model = new ApplicationsStreamingModel();
         TieredLLMProperties properties = new TieredLLMProperties();
@@ -93,8 +97,8 @@ class StreamingApplicationModelDefaultsTest {
         }
 
         @Override
-        public ChatOptions getDefaultOptions() {
-            return defaultOptions.copy();
+        public ChatOptions getOptions() {
+            return defaultOptions.mutate().build();
         }
     }
 

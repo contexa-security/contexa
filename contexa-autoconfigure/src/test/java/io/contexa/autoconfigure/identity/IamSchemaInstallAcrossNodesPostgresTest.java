@@ -49,10 +49,10 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * D-34 of the Seumstone rehearsal: the nodes of one application that start together against one empty Contexa database.
+ * The nodes of one application that start together against one empty Contexa database.
  * Each node runs the IAM schema initializer as a start does ({@code contexaIamSeedDataInitializer}), on a thread of its
  * own and with a data source of its own, so each holds database sessions of its own as a separate process does. Nothing
- * else of the application or of the rehearsal takes part: no harness, no gateway, no container restart.
+ * else of the application takes part: no gateway, no container restart.
  * <p>
  * The first test is the baseline: one node alone on an empty database. The two others are the same start with a second
  * node that comes while the first one installs, and with several nodes that start at once; Contexa's own upgrade step
@@ -60,7 +60,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * Runs on the PostgreSQL with pgvector that {@code CONTEXA_TEST_DB_URL} names, in empty databases of its own
  * ({@link PostgresTestDatabase}); the pgvector extension is created before any node starts, so no node meets another on
- * the extension. The sample accounts are left out, as in the rehearsal.
+ * the extension. The sample accounts are left out.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class IamSchemaInstallAcrossNodesPostgresTest {

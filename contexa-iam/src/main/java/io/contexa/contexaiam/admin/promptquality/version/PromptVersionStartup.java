@@ -26,7 +26,7 @@ import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 
 /**
- * What a node does with the versions once it has started (plan 3.3, 3.8 8, 6-3 7): it registers the product documents
+ * What a node does with the versions once it has started: it registers the product documents
  * of its build for the platform scope (the first installation's v1.0, an upgrade's next numbers), retires the registry
  * rows of earlier bundles, and, with a document folder, reads the folder then and every minute after. Every node does
  * it; the unique origin of a version keeps a document registered once. A failure is logged and the node goes on: the
@@ -36,7 +36,7 @@ public class PromptVersionStartup {
 
     private static final Logger log = LoggerFactory.getLogger(PromptVersionStartup.class);
 
-    /** How often the folder is read after the start (plan 3.8, 8). */
+    /** How often the folder is read after the start. */
     public static final Duration FOLDER_INTERVAL = Duration.ofMinutes(1);
 
     private final PromptVersionService versions;

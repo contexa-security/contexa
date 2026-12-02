@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRepository;
 import io.contexa.contexaiam.admin.promptquality.cases.PromptQualityCases;
 import io.contexa.contexaiam.admin.promptquality.cases.QualityCaseDecisionController;
@@ -50,11 +50,13 @@ import io.contexa.contexaiam.admin.promptquality.report.PromptQualityReportContr
 import io.contexa.contexaiam.admin.promptquality.report.PromptQualityReports;
 import io.contexa.contexaiam.admin.promptquality.status.PromptQualityStatus;
 import io.contexa.contexaiam.admin.promptquality.status.PromptQualityStatusController;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 
@@ -62,7 +64,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Plan 6-6: the prompt version screens stand on the versions of the database: with the version service, the console
+ * The prompt version screens stand on the versions of the database: with the version service, the console
  * and its controller are registered, and the trials when the sealed decision replay is there too; without the version service, or with prompt governance off, none of them is.
  * The labelled cases of the quality measurement stand on the version service too, with the two-person confirmation
  * on unless it is turned off, and the measurements on the cases and the replay, in the line of the trials, with the
@@ -73,10 +75,11 @@ class PromptVersionConsoleAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PromptVersionConsoleAutoConfiguration.class))
             .withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> mock(JdbcTemplate.class))
-            .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new)
+            .withBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper)
             .withBean("messageSource", StaticMessageSource.class, StaticMessageSource::new);
 
     @Test
+    @DisplayName("The screens stand on the version service")
     void theScreensStandOnTheVersionService() {
         runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
                 .withBean(SealedDecisionReplays.class, () -> mock(SealedDecisionReplays.class))
@@ -91,31 +94,31 @@ class PromptVersionConsoleAutoConfigurationTest {
                     assertThat(context).hasSingleBean(PromptQualityMeasurements.class);
                     assertThat(context.getBean(PromptQualityMeasurements.class).settings())
                             .isEqualTo(PromptQualityMeasurements.Settings.DEFAULTS);
-                    // Quality plan 3.4: the store of measurements the quality gate reads, and the measurements
+                    // The store of measurements the quality gate reads, and the measurements
                     // Contexa starts by itself once the application is ready.
                     assertThat(context).hasSingleBean(MeasuredQualityGateSource.class);
                     assertThat(context).hasSingleBean(QualityAutoMeasurement.class);
                     assertThat(context).hasBean("contexaQualityAutoMeasurementStart");
                     assertThat(context).hasSingleBean(QualityShippedMeasurements.class);
-                    // Quality plan 3.5: the causes of the wrong answers.
+                    // The causes of the wrong answers.
                     assertThat(context).hasSingleBean(PromptQualityCauses.class);
-                    // Quality P46: the cases and the metrics by resource class.
+                    // The cases and the metrics by resource class.
                     assertThat(context).hasSingleBean(PromptQualityResourceClasses.class);
-                    // Quality plan 3.8: the menu bar of the group with its counts, and the two new screens.
+                    // The menu bar of the group with its counts, and the two new screens.
                     assertThat(context).hasSingleBean(PromptQualityNavCounts.class);
                     assertThat(context).hasSingleBean(PromptQualityNavAdvice.class);
                     assertThat(context).hasSingleBean(PromptQualityPageController.class);
-                    // Quality plan 3.2, 3.3: what the two screens show, and their JSON.
+                    // What the two screens show, and their JSON.
                     assertThat(context).hasSingleBean(PromptQualityCaseScreen.class);
                     assertThat(context).hasSingleBean(PromptQualityCaseApiController.class);
                     assertThat(context).hasSingleBean(PromptQualityMeasureScreen.class);
                     assertThat(context).hasSingleBean(PromptQualityMeasureApiController.class);
-                    // Quality plan 3.5: the view of the wrong cases and their causes, and its JSON.
+                    // The view of the wrong cases and their causes, and its JSON.
                     assertThat(context).hasSingleBean(PromptQualityCauseScreen.class);
                     assertThat(context).hasSingleBean(PromptQualityCauseApiController.class);
-                    // Quality plan 3.6: the decisions of a trial made cases, refused when there are no seals.
+                    // The decisions of a trial made cases, refused when there are no seals.
                     assertThat(context).hasSingleBean(QualityCasePromotionController.class);
-                    // Quality plan 3.6: a decision of the Zero Trust console evaluated and made a case in one step.
+                    // A decision of the Zero Trust console evaluated and made a case in one step.
                     assertThat(context).hasSingleBean(QualityCaseDecisionController.class);
                     assertThat(context.getBean(PromptQualityMeasureScreen.class).band().model()).isNull();
                     assertThat(context.getBean(PromptQualityNavCounts.class)
@@ -124,10 +127,11 @@ class PromptVersionConsoleAutoConfigurationTest {
     }
 
     /**
-     * Quality plan 3.6: the decisions are made cases with the store of sealed packages, and the version in use is
+     * The decisions are made cases with the store of sealed packages, and the version in use is
      * measured again on schedule, which an installation turns off with "-".
      */
     @Test
+    @DisplayName("The quality operations stand on the cases, the seals and the measurer")
     void theOperationsOfTheQualityStandOnTheCasesTheSealsAndTheMeasurer() {
         runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
                 .withBean(SealedDecisionReplays.class, () -> mock(SealedDecisionReplays.class))
@@ -137,9 +141,9 @@ class PromptVersionConsoleAutoConfigurationTest {
                     assertThat(context).hasSingleBean(QualityScheduledMeasurement.class);
                     assertThat(context.getBean(QualityScheduledMeasurement.class).nextScheduled()).isNotNull();
                     assertThat(context).hasSingleBean(PromptQualityStatus.class);
-                    // Quality plan 3.7: the quality report, on the state of quality and the quality gate's source.
+                    // The quality report, on the state of quality and the quality gate's source.
                     assertThat(context).hasSingleBean(PromptQualityReports.class);
-                    // Quality plan 3.6 to 3.8: the screen of the state of quality and the report it exports.
+                    // The screen of the state of quality and the report it exports.
                     assertThat(context).hasSingleBean(PromptQualityStatusController.class);
                     assertThat(context).hasSingleBean(PromptQualityReportController.class);
                 });
@@ -152,6 +156,7 @@ class PromptVersionConsoleAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The measurements take their settings")
     void theMeasurementsTakeTheirSettings() {
         runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
                 .withBean(SealedDecisionReplays.class, () -> mock(SealedDecisionReplays.class))
@@ -167,6 +172,7 @@ class PromptVersionConsoleAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The two-person confirmation of the cases can be turned off")
     void theTwoPersonConfirmationOfTheCasesCanBeTurnedOff() {
         runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
                 .withPropertyValues("contexa.pqa.oss.quality.two-person-confirmation=false")
@@ -175,6 +181,7 @@ class PromptVersionConsoleAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the sealed decision replay there are no trials")
     void withoutTheSealedDecisionReplayThereAreNoTrials() {
         runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
                 .run(context -> {
@@ -185,7 +192,7 @@ class PromptVersionConsoleAutoConfigurationTest {
                     // The decisions rated inadequate are put down to their causes without the replay too.
                     assertThat(context).hasSingleBean(PromptQualityCauses.class);
                     assertThat(context).hasSingleBean(PromptQualityResourceClasses.class);
-                    // Quality plan 3.4: without the replay nothing can be measured, which the gate warns of only.
+                    // Without the replay nothing can be measured, which the gate warns of only.
                     assertThat(context.getBean(MeasuredQualityGateSource.class)
                             .read("PLATFORM_GLOBAL", "cortex.security-decision", "v2.0", "v1.0"))
                             .satisfies(reading -> {
@@ -197,6 +204,7 @@ class PromptVersionConsoleAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the version service, or with governance off, there are no screens")
     void withoutTheVersionServiceOrWithGovernanceOffThereAreNoScreens() {
         runner.run(context -> {
             assertThat(context).doesNotHaveBean(PromptVersionConsole.class);

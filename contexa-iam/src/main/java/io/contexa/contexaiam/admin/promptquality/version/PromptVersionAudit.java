@@ -16,7 +16,7 @@
 package io.contexa.contexaiam.admin.promptquality.version;
 
 /**
- * Where what was done to a version is recorded (plan 3.7): made, hidden, imported, registered from the folder, used for
+ * Where what was done to a version is recorded: made, hidden, imported, registered from the folder, used for
  * decisions and the other label moves. The audit log of the console writes it; a test may count it.
  */
 @FunctionalInterface
@@ -38,7 +38,7 @@ public interface PromptVersionAudit {
     String QUALITY_GATE_OVERRIDDEN = "PROMPT_VERSION_QUALITY_GATE_OVERRIDDEN";
 
     /*
-     * Quality plan 3.9: what is done to the labelled cases and their published sets. They name a case or a set, not a
+     * What is done to the labelled cases and their published sets. They name a case or a set, not a
      * version, so their names do not start like the version actions the history of a version reads: the version is
      * the case's key or the set's version.
      */
@@ -47,7 +47,7 @@ public interface PromptVersionAudit {
     String CASE_CONFIRMED = "PROMPT_QUALITY_CASE_CONFIRMED";
     String CASE_SET_PUBLISHED = "PROMPT_QUALITY_CASE_SET_PUBLISHED";
 
-    /** Who the product's versions are registered by at start (plan 3.3): the product, no person. */
+    /** Who the product's versions are registered by at start: the product, no person. */
     String PRODUCT_ACTOR = "contexa";
     /** The start of who a version registered from a node's document folder is made by: the folder an operator filled. */
     String FOLDER_ACTOR = "folder:";

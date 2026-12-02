@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 
 /**
- * W6-9 (P6-CHANGE-6): seals a shadow run as its own package (its own correlation id, the SHADOW stage), from the prompt
+ * Seals a shadow run as its own package (its own correlation id, the SHADOW stage), from the prompt
  * trace its copy left, as the capture handler seals a decision.
  */
 public class SealedEvidenceShadowSealer implements BiConsumer<SecurityEvent, ProcessingResult> {

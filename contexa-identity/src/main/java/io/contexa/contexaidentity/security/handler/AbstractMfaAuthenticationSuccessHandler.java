@@ -166,7 +166,7 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
         // is persisted, so the session no longer has to be restricted to MFA progress requests.
         MfaPendingSessionMarker.clear(request);
 
-        // N-MFA-1: the success URL follows the settings of this flow; the state machine is released below, so the
+        // The success URL follows the settings of this flow; the state machine is released below, so the
         // request keeps the context the handler was given for the flow lookup.
         if (factorContext != null && request.getAttribute("io.contexa.mfa.FactorContext") == null) {
             request.setAttribute("io.contexa.mfa.FactorContext", factorContext);
@@ -719,7 +719,7 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
         ChallengeResolution resolution = new ChallengeResolution(actionRedisRepository, securityLearningService,
                 this::verificationLearningService, () -> applicationContext.getBean(SecurityContextDataStore.class),
                 blockingSignalBroadcaster, blockedUserRecorder, blockMfaStateStore);
-        // Console design 7.3: a passed challenge is recorded as the decision's outcome.
+        // A passed challenge is recorded as the decision's outcome.
         resolution.setDecisionOutcomes(decisionOutcomes());
         return resolution;
     }
@@ -750,7 +750,7 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
         // Bind to the session the client uses next: MFA success has already rotated the session id.
         String contextBindingHash = SessionFingerprintUtil.generateNextRequestContextBindingHash(
                 request, tokenSessionOf(stateType, finalAuthentication));
-        // Q-87 (N-P3-1): an ESCALATE waits for a review (an approved override, or BLOCK when it lapses); a
+        // An ESCALATE waits for a review (an approved override, or BLOCK when it lapses); a
         // verification of the user neither lifts it nor releases the user.
         if (challengeResolution().releaseChallenge(userId, contextBindingHash, request, originalIp)) {
             updateSecurityContextAction(ZeroTrustAction.ALLOW);

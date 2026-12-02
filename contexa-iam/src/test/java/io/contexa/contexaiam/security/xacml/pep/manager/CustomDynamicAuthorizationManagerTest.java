@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pep.manager;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.metrics.AuthorizationMetrics;
@@ -47,6 +46,7 @@ import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -261,7 +261,7 @@ class CustomDynamicAuthorizationManagerTest {
             RequestAuthorizationContext rac = new RequestAuthorizationContext(request);
             Supplier<Authentication> authSupplier = () -> authentication;
 
-            AuthorizationDecision decision = authorizationManager.check(authSupplier, rac);
+            AuthorizationDecision decision = authorizationManager.authorize(authSupplier, rac);
 
             assertThat(decision.isGranted()).isTrue();
         }
@@ -308,7 +308,7 @@ class CustomDynamicAuthorizationManagerTest {
             when(contextHandler.create(authentication, request)).thenReturn(ctx);
 
             RequestAuthorizationContext rac = new RequestAuthorizationContext(request);
-            AuthorizationDecision decision = authorizationManager.check(() -> authentication, rac);
+            AuthorizationDecision decision = authorizationManager.authorize(() -> authentication, rac);
 
             assertThat(decision.isGranted()).isTrue();
             verify(centralAuditFacade).recordAsync(any());

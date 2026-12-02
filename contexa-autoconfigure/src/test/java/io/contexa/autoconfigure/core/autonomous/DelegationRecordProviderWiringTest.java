@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.context.enricher.DelegationContextProvi
 import io.contexa.contexacore.autonomous.context.enricher.DelegationRecordLookup;
 import io.contexa.contexacore.autonomous.context.enricher.RecordedDelegationContextProvider;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -33,12 +34,13 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A1-4, docs/agent OC-1: every agent request is decided with its delegation record, read from the delegations Contexa
+ * Every agent request is decided with its delegation record, read from the delegations Contexa
  * keeps unless the host declares its own lookup.
  */
 class DelegationRecordProviderWiringTest {
 
     @Test
+    @DisplayName("The provider is always made, and the host's lookup replaces Contexa's delegations")
     void theProviderIsAlwaysMadeAndTheHostsLookupReplacesContexasDelegations() throws Exception {
         Method provider = CoreAutonomousAutoConfiguration.class.getDeclaredMethod(
                 "recordedDelegationContextProvider", DelegationRecordLookup.class);
@@ -61,6 +63,7 @@ class DelegationRecordProviderWiringTest {
     }
 
     @Test
+    @DisplayName("The provider uses the host's lookup and is a delegation provider")
     void theProviderUsesTheHostsLookupAndIsADelegationProvider() {
         DelegationRecordLookup lookup = query -> Optional.empty();
 

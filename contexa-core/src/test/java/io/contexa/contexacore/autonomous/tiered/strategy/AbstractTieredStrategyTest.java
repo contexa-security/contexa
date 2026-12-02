@@ -157,7 +157,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("the strategy reads a change of device or network within the session the event carries (W2-14)")
+    @DisplayName("the strategy reads a change of device or network within the session the event carries")
     void hydrate_readsTheSessionsChangedPartsFromTheEvent() {
         SecurityEvent event = SecurityEvent.builder().eventId("evt-moved").build();
         event.addMetadata("sessionDeviceChange", "Chrome/140 on WINDOWS -> Safari/17 on MAC");
@@ -393,8 +393,9 @@ class AbstractTieredStrategyTest {
         assertThat(event.getMetadata()).isInstanceOf(LinkedHashMap.class);
     }
 
-    /** W4-7 (inventory 6 bundle 30): the provider call time is kept once, and the layer copy under the same name. */
+    /** The provider call time is kept once, and the layer copy under the same name. */
     @Test
+    @DisplayName("The provider call time is kept once and its layer copy under the same name")
     void theProviderCallTimeIsKeptOnceAndItsLayerCopyUnderTheSameName() {
         SecurityEvent event = SecurityEvent.builder().metadata(new LinkedHashMap<>()).build();
         SecurityDecisionResponse response = new SecurityDecisionResponse();
@@ -409,8 +410,9 @@ class AbstractTieredStrategyTest {
                 .doesNotContainKeys("openAiCallMs", "testlayerOpenAiCallMs");
     }
 
-    /** N-OUT-1 (G1-2): the raw answers reach the event, and a new run clears them first. */
+    /** The raw answers reach the event, and a new run clears them first. */
     @Test
+    @DisplayName("The raw answers reach the event and a new run clears them")
     void theRawAnswersReachTheEventAndANewRunClearsThem() {
         SecurityEvent event = SecurityEvent.builder().metadata(new LinkedHashMap<>()).build();
         SecurityDecisionResponse response = new SecurityDecisionResponse();
@@ -429,11 +431,12 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * N-OUT-3: the output retries of every layer stay with the event in the order they were asked, each naming its
+     * The output retries of every layer stay with the event in the order they were asked, each naming its
      * layer, when the next layer clears the telemetry of the one before; the single retry fields hold the last layer's
-     * (P8 N-OUT-2 host, N2A: the first layer's truncated retry, then the second layer's corrective retry).
+     * (here the first layer's truncated retry, then the second layer's corrective retry).
      */
     @Test
+    @DisplayName("The output retries of every layer stay with the event in their order")
     void theOutputRetriesOfEveryLayerStayWithTheEventInTheirOrder() {
         SecurityEvent event = SecurityEvent.builder().metadata(new LinkedHashMap<>()).build();
         SecurityDecisionResponse first = new SecurityDecisionResponse();
@@ -462,10 +465,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * K17 (D11): the decision rule a layer's answer still broke after its retry stays with the event, beside the other
+     * The decision rule a layer's answer still broke after its retry stays with the event, beside the other
      * layer's; the layer running again replaces its entry, and a run of it without a broken rule removes it.
      */
     @Test
+    @DisplayName("The rule each layers answer still broke stays with the event")
     void theRuleEachLayersAnswerStillBrokeStaysWithTheEvent() {
         SecurityEvent event = SecurityEvent.builder().metadata(new LinkedHashMap<>()).build();
         SecurityDecisionResponse first = new SecurityDecisionResponse();
@@ -617,10 +621,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * T9: the layer's Anthropic thinking settings travel as platform parameters (always the mode and the allowance, the
+     * The layer's Anthropic thinking settings travel as platform parameters (always the mode and the allowance, the
      * budget and effort when set); the event's metadata cannot set them, and the call's own keys never travel.
      */
     @Test
+    @DisplayName("The layer Anthropic thinking settings travel as platform parameters only")
     void theLayerAnthropicThinkingSettingsTravelAsPlatformParametersOnly() {
         Binder binder = new Binder(new MapConfigurationPropertySource(Map.of(
                 "contexa.security.tiered.layer1.anthropic-thinking", "BUDGET",
@@ -662,8 +667,9 @@ class AbstractTieredStrategyTest {
         assertThat(defaults.getParameter("platformAnthropicThinkingBudgetTokens", Integer.class)).isNull();
     }
 
-    /** P3-EXTRA-9: the Layer1 model call limit travels as a platform parameter to the provider call. */
+    /** The Layer1 model call limit travels as a platform parameter to the provider call. */
     @Test
+    @DisplayName("The layer one model call limit travels with the request")
     void theLayerOneModelCallLimitTravelsWithTheRequest() {
         tieredStrategyProperties.getLayer1().getTimeout().setLlmMs(1500);
         SecurityEvent event = SecurityEvent.builder()
@@ -681,10 +687,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * R4-L4: the former verification runtime keys are event text; they neither turn the layer OpenAI options off nor
+     * The former verification runtime keys are event text; they neither turn the layer OpenAI options off nor
      * travel into the request.
      */
     @Test
+    @DisplayName("The former verification runtime keys neither skip the layer options nor reach the request")
     void theFormerVerificationRuntimeKeysNeitherSkipTheLayerOptionsNorReachTheRequest() {
         tieredStrategyProperties.getLayer1().setOpenAiReasoningEffort("minimal");
         tieredStrategyProperties.getLayer1().setOpenAiVerbosity("low");
@@ -752,8 +759,9 @@ class AbstractTieredStrategyTest {
                 .isIn(StructuredOutputMode.NATIVE_STRUCTURED.name(), StructuredOutputMode.VALIDATED_CONVERTER.name());
     }
 
-    /** W4-2: a request with native structured output asks the provider to enforce the output contract v5. */
+    /** A request with native structured output asks the provider to enforce the output contract v5. */
     @Test
+    @DisplayName("A request with native structured output carries the output contract schema")
     void aRequestWithNativeStructuredOutputCarriesTheOutputContractSchema() {
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-w42-native")
@@ -772,10 +780,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * W4-2 on the real server: a security decision names no model (the request's model hint is ignored), so the
+     * In a live deployment a security decision names no model (the request's model hint is ignored), so the
      * request is judged by the chat model the analysis will run on; an OpenAI model takes the output contract schema.
      */
     @Test
+    @DisplayName("A request that names no model is judged by the chat model the analysis runs on")
     void aRequestThatNamesNoModelIsJudgedByTheChatModelTheAnalysisRunsOn() {
         strategy.setModelSelectionStrategy(() -> selecting(chatModel(OpenAiChatOptions.builder().model("gpt-6-luna").build())));
         SecurityEvent event = SecurityEvent.builder().eventId("event-w42-selected").metadata(new LinkedHashMap<>()).build();
@@ -793,10 +802,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * W4-2: a chat model whose options cannot carry a schema and a prompt profile with native structured output turned
+     * A chat model whose options cannot carry a schema and a prompt profile with native structured output turned
      * off keep the schema in the system text (no provider schema).
      */
     @Test
+    @DisplayName("A model without schema options or a profile without native output keeps the system text schema")
     void aModelWithoutSchemaOptionsOrAProfileWithoutNativeOutputKeepsTheSystemTextSchema() {
         SecurityEvent plain = SecurityEvent.builder().eventId("event-w42-plain").metadata(new LinkedHashMap<>()).build();
         when(promptTemplate.promptBundle(plain)).thenReturn(SecurityDecisionPromptBundles.V1);
@@ -810,7 +820,7 @@ class AbstractTieredStrategyTest {
         assertThat(nativeSchema(off)).isNull();
     }
 
-    /** Plan 6-2: the event runs the one bundle with the version that makes the measured variant (decision D6). */
+    /** The event runs the one bundle with the version that makes the measured variant. */
     private void chooses(SecurityEvent event, MeasuredVariant variant) {
         when(promptTemplate.promptBundle(event)).thenReturn(SecurityDecisionPromptBundles.V1);
         when(promptTemplate.promptVersion(event)).thenReturn(variant.version());
@@ -833,7 +843,7 @@ class AbstractTieredStrategyTest {
             }
 
             @Override
-            public ChatOptions getDefaultOptions() {
+            public ChatOptions getOptions() {
                 return defaults;
             }
         };
@@ -858,8 +868,9 @@ class AbstractTieredStrategyTest {
         };
     }
 
-    /** N-OUT-1 (G1-8): a security decision runs on its layer's tier and its model is selected on that tier. */
+    /** A security decision runs on its layer's tier and its model is selected on that tier. */
     @Test
+    @DisplayName("A security decision runs on its layers tier")
     void aSecurityDecisionRunsOnItsLayersTier() {
         List<Integer> tiers = new ArrayList<>();
         ChatModel luna = chatModel(OpenAiChatOptions.builder().model("gpt-6-luna").build());
@@ -892,10 +903,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * W4-7 (inventory 6 bundle 1): the request names the model the analysis runs on as the prompt estimation hint,
+     * The request names the model the analysis runs on as the prompt estimation hint,
      * selected once for the request.
      */
     @Test
+    @DisplayName("The request names the model the analysis runs on for the prompt estimate")
     void theRequestNamesTheModelTheAnalysisRunsOnForThePromptEstimate() {
         List<Integer> tiers = new ArrayList<>();
         ChatModel luna = chatModel(OpenAiChatOptions.builder().model("gpt-6-luna").build());
@@ -927,8 +939,9 @@ class AbstractTieredStrategyTest {
         assertThat(tiers).hasSize(1);
     }
 
-    /** W4-6: the request carries the platform's determinism settings. */
+    /** The request carries the platform's determinism settings. */
     @Test
+    @DisplayName("The request carries the platform determinism settings")
     void theRequestCarriesThePlatformDeterminismSettings() {
         SecurityEvent event = SecurityEvent.builder().eventId("event-w46-determinism").metadata(new LinkedHashMap<>()).build();
 
@@ -940,8 +953,9 @@ class AbstractTieredStrategyTest {
         assertThat(request.getParameter("platformDeterminismSeed", Integer.class)).isEqualTo(1);
     }
 
-    /** W4-6: a determinism setting left empty is not carried, and the request is still built. */
+    /** A determinism setting left empty is not carried, and the request is still built. */
     @Test
+    @DisplayName("A determinism setting left empty is not carried")
     void aDeterminismSettingLeftEmptyIsNotCarried() {
         tieredStrategyProperties.getDeterminism().setSeed(null);
         SecurityEvent event = SecurityEvent.builder().eventId("event-w46-no-seed").metadata(new LinkedHashMap<>()).build();
@@ -954,8 +968,9 @@ class AbstractTieredStrategyTest {
         assertThat(request.getParameter("platformDeterminismTemperature", Double.class)).isEqualTo(0.0d);
     }
 
-    /** W4-5: the request carries the minimum action mode and settings the response check enforces. */
+    /** The request carries the minimum action mode and settings the response check enforces. */
     @Test
+    @DisplayName("The request carries the minimum action mode and settings")
     void theRequestCarriesTheMinimumActionModeAndSettings() {
         MinimumActionRules.Settings settings = new MinimumActionRules.Settings(true, 3, "CRITICAL", false, true, "CHALLENGE");
         strategy.setMinimumActionSettings(settings, "ENFORCE");
@@ -969,8 +984,9 @@ class AbstractTieredStrategyTest {
         assertThat(request.getParameter("minimumActionSettings", MinimumActionRules.Settings.class)).isEqualTo(settings);
     }
 
-    /** W4-2: without native structured output the system text states the schema, and the request carries none. */
+    /** Without native structured output the system text states the schema, and the request carries none. */
     @Test
+    @DisplayName("A request without native structured output carries no schema")
     void aRequestWithoutNativeStructuredOutputCarriesNoSchema() {
         SecurityEvent converter = SecurityEvent.builder()
                 .eventId("event-w42-converter")
@@ -990,7 +1006,7 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * D3: the similarity search of the similar cases runs beside the exact lookup; its failure is kept in the one audit
+     * The similarity search of the similar cases runs beside the exact lookup; its failure is kept in the one audit
      * of both searches, whose requested count is both searches' (this store has no exact lookup either).
      */
     @Test
@@ -1022,7 +1038,7 @@ class AbstractTieredStrategyTest {
                         "EXACT_PAST_RECORD_LOOKUP_UNAVAILABLE");
     }
 
-    /** D3: both searches refuse an event without a user, and the one audit of both keeps the reason. */
+    /** Both searches refuse an event without a user, and the one audit of both keeps the reason. */
     @Test
     @DisplayName("searchRelatedContextBase should capture prompt audit fallback when userId is missing")
     void searchRelatedContextBase_missingUserId_capturesPromptAuditFallback() {
@@ -1051,7 +1067,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("a tenant is not taken for the organization of the past-record search (W5-5)")
+    @DisplayName("a tenant is not taken for the organization of the past-record search")
     void searchRelatedContextBase_tenantOnly_hasNoOrganization() {
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-tenant-only")
@@ -1075,7 +1091,7 @@ class AbstractTieredStrategyTest {
 
         strategy.callSearchRelatedContextBase(event, 3, 0.7d);
 
-        // D3: the similarity search of the similar cases reads the baseline on its copy of the event.
+        // The similarity search of the similar cases reads the baseline on its copy of the event.
         verify(baselineLearningService).describeBaselineMaturity(ArgumentMatchers.eq("persona_tenant_only"),
                 ArgumentMatchers.isNull(), ArgumentMatchers.argThat(copy -> copy != null
                         && "event-tenant-only".equals(copy.getEventId())));
@@ -1084,7 +1100,7 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * D3: the similarity search of the similar cases falls back to the same user's baseline when its strict searches
+     * The similarity search of the similar cases falls back to the same user's baseline when its strict searches
      * find nothing; what it finds reaches the prompt as a similar case, and the event keeps the exact lookup's state.
      */
     @Test
@@ -1123,7 +1139,7 @@ class AbstractTieredStrategyTest {
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class)))
                 .thenAnswer(invocation -> {
                     SearchRequest req = invocation.getArgument(0);
-                    // N-RAG-1: the user scope is the filter's; the query holds no user ID. Only the baseline
+                    // The user scope is the filter's; the query holds no user ID. Only the baseline
                     // fallback (threshold 0) finds the learned context, as the strict searches return zero.
                     if (req != null && req.getSimilarityThreshold() == 0.0d
                             && String.valueOf(req.getFilterExpression()).contains("persona_fin_lead")) {
@@ -1179,7 +1195,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("N-RAG-1: the search queries hold no user or tenant ID, so two users' same request is the same query")
+    @DisplayName("The search queries hold no user or tenant ID, so two users' same request is the same query")
     void searchRelatedContextBase_queriesHoldNoUserOrTenantId() {
         when(eventEnricher.getTargetResource(any(SecurityEvent.class)))
                 .thenReturn(Optional.of("/api/projects/GB-500/exports"));
@@ -1296,14 +1312,14 @@ class AbstractTieredStrategyTest {
 
         ArgumentCaptor<SearchRequest> searchRequestCaptor = ArgumentCaptor.forClass(SearchRequest.class);
         verify(unifiedVectorService, Mockito.atLeastOnce()).searchSimilar(searchRequestCaptor.capture());
-        // Past records of any project's export match the query, as the stored records name the template (W2-2).
+        // Past records of any project's export match the query, as the stored records name the template.
         assertThat(searchRequestCaptor.getAllValues()).extracting(SearchRequest::getQuery)
                 .allSatisfy(query -> assertThat(query).doesNotContain("pathFamily: /api/projects/GB-500"))
                 .anySatisfy(query -> assertThat(query).contains("pathFamily: /api/projects/{projectKey}/exports"));
     }
 
     @Test
-    @DisplayName("searchRelatedContextBase should never name a family hint's word as the request's class (W2-10)")
+    @DisplayName("searchRelatedContextBase should never name a family hint's word as the request's class")
     void searchRelatedContextBase_neverNamesAFamilyHintAsTheClass() {
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-release-class")
@@ -1506,8 +1522,9 @@ class AbstractTieredStrategyTest {
                 .isEqualTo(BaselineEvidenceStatus.MISSING_USER_ID);
     }
 
-    /** W4-3: the reason codes of the model response stay on the decision. */
+    /** The reason codes of the model response stay on the decision. */
     @Test
+    @DisplayName("Apply security decision runtime telemetry should keep the reason codes")
     void applySecurityDecisionRuntimeTelemetry_shouldKeepTheReasonCodes() {
         SecurityDecision decision = SecurityDecision.builder().action(ZeroTrustAction.CHALLENGE).build();
         SecurityDecisionResponse response = new SecurityDecisionResponse();
@@ -1518,8 +1535,9 @@ class AbstractTieredStrategyTest {
         assertThat(decision.getReasonCodes()).containsExactly(new SecurityDecisionOutputContract.Citation("DEVIATION_TIME", "F1"));
     }
 
-    /** W4-4: in observe mode a decision weaker than a minimum-action rule is recorded and kept as it is. */
+    /** In observe mode a decision weaker than a minimum-action rule is recorded and kept as it is. */
     @Test
+    @DisplayName("Apply minimum action rules records a weaker decision and keeps it")
     void applyMinimumActionRules_recordsAWeakerDecisionAndKeepsIt() {
         CanonicalSecurityContext canonical = CanonicalSecurityContext.builder()
                 .resource(CanonicalSecurityContext.Resource.builder().resourceClass("SENSITIVE").actionFamily("READ").build())
@@ -1565,10 +1583,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * N-OUT-1 (G1-3): a response whose JSON broke but whose action was read is the model's decision, not a technical
+     * A response whose JSON broke but whose action was read is the model's decision, not a technical
      * fallback; the format defect stays in the telemetry.
      */
     @Test
+    @DisplayName("A format only defect keeps the models decision")
     void aFormatOnlyDefectKeepsTheModelsDecision() {
         for (String category : List.of("MALFORMED_JSON", "TRUNCATED_JSON")) {
             SecurityDecision decision = SecurityDecision.builder()
@@ -1619,10 +1638,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * Plan 2.3 B2 (D1, D6): a version with the decision rules takes the canonical ALLOW explanation (the sentence the
+     * A version with the decision rules takes the canonical ALLOW explanation (the sentence the
      * response rules fix); a version without them keeps the model's explanation.
      */
     @Test
+    @DisplayName("The canonical explanation is taken by a version with the decision rules only")
     void theCanonicalExplanationIsTakenByAVersionWithTheDecisionRulesOnly() {
         SecurityDecision fallback = SecurityDecision.builder().action(ZeroTrustAction.ALLOW)
                 .reasoning("MFA verified in historical signals.").llmDecisionPresent(true)
@@ -1646,10 +1666,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * Plan 2.3 B3: a v1.0 decision records the minimum action rules its conclusions meet, read from the conclusions the
+     * A v1.0 decision records the minimum action rules its conclusions meet, read from the conclusions the
      * context kept beside the records its prompt states.
      */
     @Test
+    @DisplayName("A v1 decision records the minimum action rules of its conclusions")
     void aV1DecisionRecordsTheMinimumActionRulesOfItsConclusions() {
         DecisionFacts conclusions = new DecisionFacts(List.of(), List.of(),
                 new PolicySatisfaction(false, null, List.of(), "no approval", List.of()), List.of());
@@ -1739,8 +1760,9 @@ class AbstractTieredStrategyTest {
         assertThat(decision.getFieldProvenance()).containsEntry("reasoning", "MODEL");
     }
 
-    /** W4-3 (Q-57 decision 2): the product version keeps the model's reason; no fixed sentence replaces it. */
+    /** The product version keeps the model's reason; no fixed sentence replaces it. */
     @Test
+    @DisplayName("Apply canonical decision reasoning keeps the reason of the product version")
     void applyCanonicalDecisionReasoning_keepsTheReasonOfTheProductVersion() {
         SecurityDecision decision = SecurityDecision.builder()
                 .action(ZeroTrustAction.ALLOW)
@@ -1762,7 +1784,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("records of the same method on another project are not same-resource RAG (W2-8)")
+    @DisplayName("records of the same method on another project are not same-resource RAG")
     void applyCanonicalDecisionReasoning_anotherProjectIsNotTheSameResource() {
         SecurityDecision decision = SecurityDecision.builder()
                 .action(ZeroTrustAction.ALLOW)
@@ -1788,7 +1810,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("a same-resource claim without such records and without a baseline gets the limited sentence (W2-8)")
+    @DisplayName("a same-resource claim without such records and without a baseline gets the limited sentence")
     void applyCanonicalDecisionReasoning_aSameResourceClaimWithoutRecordsOrBaseline() {
         SecurityDecision decision = SecurityDecision.builder()
                 .action(ZeroTrustAction.ALLOW)
@@ -1811,7 +1833,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("past records leave out the current session, records held back from promotion (W2-8) and quarantined ones (A3-8)")
+    @DisplayName("past records leave out the current session, records held back from promotion and quarantined ones")
     void searchRelatedContextBase_leavesOutTheCurrentSessionAndHeldRecords() {
         SimpleVectorStore store = SimpleVectorStore.builder(new ConstantEmbeddingModel()).build();
         Document otherSession = behaviorRecord("other-session", Map.of("sessionId", stored("session-1")));
@@ -1862,7 +1884,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("past records written under the ids the session had before a step-up check are its own (P2 correction 5)")
+    @DisplayName("past records written under the ids the session had before a step-up check are its own")
     void searchRelatedContextBase_leavesOutTheSessionsRecordsUnderItsEarlierIds() {
         SimpleVectorStore store = SimpleVectorStore.builder(new ConstantEmbeddingModel()).build();
         store.add(List.of(
@@ -1906,7 +1928,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("a request without a session keeps every learned record of the user (W2-8)")
+    @DisplayName("a request without a session keeps every learned record of the user")
     void searchRelatedContextBase_withoutASessionLeavesOutOnlyHeldRecords() {
         SecurityEvent event = SecurityEvent.builder()
                 .eventId("event-no-session")
@@ -1943,7 +1965,7 @@ class AbstractTieredStrategyTest {
                 "httpMethod", "POST"));
     }
 
-    /** Q-11: how a record keeps a session. */
+    /** How a record keeps a session. */
     private static String stored(String sessionId) {
         return RequestFactRedaction.sessionReference(sessionId);
     }
@@ -1989,10 +2011,11 @@ class AbstractTieredStrategyTest {
     private static final String GB500 = "/api/projects/GB-500/exports";
 
     /**
-     * W3-18: a version without the similar cases reads its past records by the exact lookup of the request's action
+     * A version without the similar cases reads its past records by the exact lookup of the request's action
      * family, without a similarity search.
      */
     @Test
+    @DisplayName("An exact version reads its past records by the exact lookup of its action family")
     void anExactVersionReadsItsPastRecordsByTheExactLookupOfItsActionFamily() {
         SecurityEvent event = exportEvent("event-w318-exact", true);
         chooses(event, MeasuredVariant.RECORD_EXACT);
@@ -2023,7 +2046,7 @@ class AbstractTieredStrategyTest {
         assertThat(PastRecordCounts.fromMetadata(event.getMetadata().get("ragPastRecordCounts"))).isEqualTo(
                 new PastRecordCounts("EXPORT", "POST " + EXPORTS, 2, LocalDateTime.of(2026, 10, 12, 11, 0), 1,
                         LocalDateTime.of(2026, 10, 11, 9, 0), 0, 3));
-        // W6-12: how the records were chosen goes with the event to the seal.
+        // How the records were chosen goes with the event to the seal.
         @SuppressWarnings("unchecked")
         Map<String, Object> searchScope = (Map<String, Object>) event.getMetadata().get("ragSearchScope");
         assertThat(searchScope).containsEntry("userId", "alice")
@@ -2037,10 +2060,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * W3-19 (one fact, one source): the candidates of an exact lookup are the records it counted, not the ones it read
+     * One fact, one source: the candidates of an exact lookup are the records it counted, not the ones it read
      * up to its limit, so the state line and the counts state one number of past records.
      */
     @Test
+    @DisplayName("The candidates of an exact lookup are the records it counted not the ones it read")
     void theCandidatesOfAnExactLookupAreTheRecordsItCountedNotTheOnesItRead() {
         SecurityEvent event = exportEvent("event-w319-candidates", true);
         chooses(event, MeasuredVariant.RECORD_EXACT);
@@ -2064,6 +2088,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
+    @DisplayName("An exact version without an exact lookup says the past records were not retrieved")
     void anExactVersionWithoutAnExactLookupSaysThePastRecordsWereNotRetrieved() {
         SecurityEvent event = exportEvent("event-w318-unavailable", true);
         chooses(event, MeasuredVariant.RECORD_EXACT);
@@ -2077,6 +2102,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
+    @DisplayName("An exact version without an action family is not looked up")
     void anExactVersionWithoutAnActionFamilyIsNotLookedUp() {
         SecurityEvent event = exportEvent("event-w318-no-action", false);
         chooses(event, MeasuredVariant.RECORD_EXACT);
@@ -2092,10 +2118,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * v1.0 (D3): a version with the similar cases adds the similarity search beside the exact lookup. The event's state
+     * v1.0: a version with the similar cases adds the similarity search beside the exact lookup. The event's state
      * stays the exact lookup's, the similar cases it did not find come marked, and one audit holds every document.
      */
     @Test
+    @DisplayName("A v1 similar case request adds the similarity search beside the exact lookup")
     void aV1SimilarCaseRequestAddsTheSimilaritySearchBesideTheExactLookup() {
         SecurityEvent event = exportEvent("event-v1-similar", true);
         when(promptTemplate.promptBundle(any(SecurityEvent.class)))
@@ -2127,6 +2154,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
+    @DisplayName("A v1 exact request reads only the exact lookup")
     void aV1ExactRequestReadsOnlyTheExactLookup() {
         SecurityEvent event = exportEvent("event-v1-exact", true);
         when(promptTemplate.promptBundle(any(SecurityEvent.class))).thenReturn(SecurityDecisionPromptBundles.V1);
@@ -2141,6 +2169,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
+    @DisplayName("A failed similar case search leaves the exact records and one audit")
     void aFailedSimilarCaseSearchLeavesTheExactRecordsAndOneAudit() {
         SecurityEvent event = exportEvent("event-v1-similar-failed", true);
         when(promptTemplate.promptBundle(any(SecurityEvent.class))).thenReturn(SecurityDecisionPromptBundles.V1);
@@ -2166,7 +2195,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("the exact lookup leaves the user's recent decisions that did not allow on the event (W5-4)")
+    @DisplayName("the exact lookup leaves the user's recent decisions that did not allow on the event")
     void theRecentDecisionsThatDidNotAllowAreLeftForThePastRecordsBlock() {
         SecurityEvent event = exportEvent("event-w54-denied", true);
         event.setTimestamp(Instant.parse("2026-10-14T03:17:00Z"));
@@ -2218,10 +2247,11 @@ class AbstractTieredStrategyTest {
 
     /** A past record query that keeps what it was asked. */
     /**
-     * docs/agent A3-1, A3-2: an agent's request reads the records of its own subject and tenant, and its recent denied
+     * An agent's request reads the records of its own subject and tenant, and its recent denied
      * records pass the document authorization the records shown pass.
      */
     @Test
+    @DisplayName("An agents request reads its own records of its tenant and its denied records pass the authorization")
     void anAgentsRequestReadsItsOwnRecordsOfItsTenantAndItsDeniedRecordsPassTheAuthorization() {
         SecurityEvent event = exportEvent("event-a32", true);
         event.addMetadata("tenantId", "t-1");
@@ -2263,11 +2293,12 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * QF-15a: a decision record is written with the organisation named by organizationId or orgId (SecurityDecisionPostProcessor),
+     * A decision record is written with the organisation named by organizationId or orgId (SecurityDecisionPostProcessor),
      * so the next request must name its organisation from every key the record can be written with, or a host that sends orgId
      * alone never finds the records it wrote.
      */
     @Test
+    @DisplayName("A request names its organisation from every key a record is written with")
     void aRequestNamesItsOrganisationFromEveryKeyARecordIsWrittenWith() {
         for (String key : List.of("organizationId", "organization_id", "orgId")) {
             SecurityEvent event = exportEvent("event-org-" + key, true);
@@ -2362,7 +2393,7 @@ class AbstractTieredStrategyTest {
 
         @Override
         protected List<String> previousSessionIds(String sessionId) {
-            // Q-11: the context store keeps the ids; a record keeps their references.
+            // The context store keeps the ids; a record keeps their references.
             return previousIds.getOrDefault(sessionId, List.of());
         }
 
@@ -2467,7 +2498,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("searchRelatedContextBase asks a margin more and keeps the same past records whatever order the store returns (W3-3)")
+    @DisplayName("searchRelatedContextBase asks a margin more and keeps the same past records whatever order the store returns")
     void searchRelatedContextBase_ranksPastRecordsByFixedKeysWithAMargin() {
         List<Document> stored = new ArrayList<>();
         for (int index = 1; index <= 6; index++) {
@@ -2509,7 +2540,7 @@ class AbstractTieredStrategyTest {
     }
 
     @Test
-    @DisplayName("searchRelatedContextBase keeps one copy of a record that more than one search found, whatever its document ID (W3-3)")
+    @DisplayName("searchRelatedContextBase keeps one copy of a record that more than one search found, whatever its document ID")
     void searchRelatedContextBase_keepsOneCopyOfARecordFoundByMoreThanOneSearch() {
         AtomicInteger copies = new AtomicInteger();
         when(unifiedVectorService.searchSimilar(any(SearchRequest.class)))
@@ -2541,10 +2572,11 @@ class AbstractTieredStrategyTest {
     }
 
     /**
-     * N-MISS-1 (D8): a search after one that timed out on the same event (Layer2 after Layer1) writes what it found and
-     * keeps the earlier timeout as a fact of its own. The past record lookup writes the event's state (D3).
+     * A search after one that timed out on the same event (Layer2 after Layer1) writes what it found and
+     * keeps the earlier timeout as a fact of its own. The past record lookup writes the event's state.
      */
     @Test
+    @DisplayName("A search after a timed out search writes what it found and keeps the timeout apart")
     void aSearchAfterATimedOutSearchWritesWhatItFoundAndKeepsTheTimeoutApart() {
         SecurityEvent event = pastRecordEvent("event-after-timeout");
         event.getMetadata().put("ragTimedOut", true);
@@ -2567,8 +2599,9 @@ class AbstractTieredStrategyTest {
                 .doesNotContainKey("ragAbsenceReason");
     }
 
-    /** N-MISS-1 (D8): a search whose own wait ran out while it ran does not write its late records over the timeout. */
+    /** A search whose own wait ran out while it ran does not write its late records over the timeout. */
     @Test
+    @DisplayName("A search that timed out while running does not write its late records")
     void aSearchThatTimedOutWhileRunningDoesNotWriteItsLateRecords() {
         SecurityEvent event = pastRecordEvent("event-late");
         event.getMetadata().put("ragTimedOut", false);
@@ -2590,8 +2623,9 @@ class AbstractTieredStrategyTest {
                 .doesNotContainKey("ragEarlierRetrievalState");
     }
 
-    /** N-MISS-1 (D8): a search that a newer one on the same event overtook does not write over what the newer found. */
+    /** A search that a newer one on the same event overtook does not write over what the newer found. */
     @Test
+    @DisplayName("A search that a newer one overtook does not write over it")
     void aSearchThatANewerOneOvertookDoesNotWriteOverIt() {
         SecurityEvent event = pastRecordEvent("event-overtaken");
         AtomicBoolean newerStarted = new AtomicBoolean();
@@ -2680,8 +2714,9 @@ class AbstractTieredStrategyTest {
         return event;
     }
 
-    /** QF-55: the metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */
+    /** The metadata of an attempt is a guarded map; a step that makes it writable keeps it, with its lock. */
     @Test
+    @DisplayName("A guarded metadata is kept and not replaced by a map without a lock")
     void aGuardedMetadataIsKeptAndNotReplacedByAMapWithoutALock() {
         Map<String, Object> guarded = Collections.synchronizedMap(new LinkedHashMap<>());
         guarded.put("kept", "yes");
@@ -2696,6 +2731,7 @@ class AbstractTieredStrategyTest {
 
     /** The rule stays as it was for a map that is not writable: a writable copy is set on the event. */
     @Test
+    @DisplayName("A map that cannot be written to is still replaced by a writable copy")
     void aMapThatCannotBeWrittenToIsStillReplacedByAWritableCopy() {
         SecurityEvent event = SecurityEvent.builder().metadata(Map.of("kept", "yes")).build();
 

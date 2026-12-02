@@ -34,7 +34,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** K73: a tracked session that ends is no longer active; one that ended without a word goes after its idle limit. */
+/** A tracked session that ends is no longer active; one that ended without a word goes after its idle limit. */
 class ActiveSessionEndListenerTest {
 
     private final SessionManagementService sessions = mock(SessionManagementService.class);
@@ -42,6 +42,7 @@ class ActiveSessionEndListenerTest {
     private final ActiveSessionEndListener listener = new ActiveSessionEndListener(sessions, marks);
 
     @Test
+    @DisplayName("A tracked session that ends is marked expired")
     void aTrackedSessionThatEndsIsMarkedExpired() {
         MockHttpSession session = new MockHttpSession(null, "sess-ended");
         marks.trackDue(RequestFactRedaction.sessionReference("sess-ended"));
@@ -58,7 +59,7 @@ class ActiveSessionEndListenerTest {
      * tracked it. Its end is recorded by its row, not by what this node remembers.
      */
     @Test
-    @DisplayName("다른 노드가 추적한 세션이 이 노드에서 끝나도 그 행을 끝낸다(분산 구성)")
+    @DisplayName("A session another node tracked has its row ended when it ends on this node (distributed setup)")
     void aSessionAnotherNodeTrackedIsEndedWhereItEnds() {
         listener.sessionDestroyed(new HttpSessionEvent(new MockHttpSession(null, "sess-elsewhere")));
 
@@ -66,7 +67,7 @@ class ActiveSessionEndListenerTest {
     }
 
     @Test
-    @DisplayName("다른 노드가 추적한 세션의 id가 이 노드에서 바뀌어도 옛 id의 행을 끝낸다(분산 구성)")
+    @DisplayName("A session another node tracked has its old ID's row ended when its ID changes on this node (distributed setup)")
     void aReplacedIdOfASessionAnotherNodeTrackedEndsTheOldRow() {
         listener.sessionIdChanged(new HttpSessionEvent(new MockHttpSession(null, "sess-new")), "sess-elsewhere-old");
 
@@ -75,6 +76,7 @@ class ActiveSessionEndListenerTest {
     }
 
     @Test
+    @DisplayName("A replaced ID ends the old row and the session is tracked again at once")
     void aReplacedIdEndsTheOldRowAndTheSessionIsTrackedAgainAtOnce() {
         MockHttpSession session = new MockHttpSession(null, "sess-new");
         marks.trackDue(RequestFactRedaction.sessionReference("sess-old"));
@@ -88,9 +90,9 @@ class ActiveSessionEndListenerTest {
         assertThat(marks.trackDue(RequestFactRedaction.sessionReference("sess-old"))).as("the old id's marks went").isTrue();
     }
 
-    /** R-8: the end of a session is read from its id; nothing is read from or written into the application's session. */
+    /** The end of a session is read from its id; nothing is read from or written into the application's session. */
     @Test
-    @DisplayName("세션이 끝날 때 앱 세션의 값을 읽거나 지우지 않는다(R-8)")
+    @DisplayName("The end of a session neither reads nor removes the values of the application's session")
     void theEndOfASessionLeavesTheApplicationsSessionAsItIs() {
         MockHttpSession session = new MockHttpSession(null, "sess-new");
         session.setAttribute("cart", "3 items");
@@ -102,6 +104,7 @@ class ActiveSessionEndListenerTest {
     }
 
     @Test
+    @DisplayName("A database that cannot be written does not stop the session's end")
     void aDatabaseThatCannotBeWrittenDoesNotStopTheSessionsEnd() {
         MockHttpSession session = new MockHttpSession(null, "sess-ended");
         marks.trackDue(RequestFactRedaction.sessionReference("sess-ended"));
@@ -113,6 +116,7 @@ class ActiveSessionEndListenerTest {
     }
 
     @Test
+    @DisplayName("The cleanup ends the sessions idle beyond their limit and the expired ones past their retention")
     void theCleanupEndsTheSessionsIdleBeyondTheirLimitAndTheExpiredOnesPastTheirRetention() {
         when(sessions.endIdleSessions(any())).thenReturn(2);
 
@@ -123,6 +127,7 @@ class ActiveSessionEndListenerTest {
     }
 
     @Test
+    @DisplayName("The container's default limit applies without one, and none for sessions that never time out")
     void theContainersDefaultLimitWithoutOneAndNoneForSessionsThatNeverTimeOut() {
         new ActiveSessionCleanupScheduler(sessions, null).cleanup();
         verify(sessions).endIdleSessions(Duration.ofMinutes(32));

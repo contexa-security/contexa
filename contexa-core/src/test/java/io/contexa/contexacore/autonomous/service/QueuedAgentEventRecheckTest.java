@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.agent.AgentAllowReuse;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -35,7 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * RL-12 (QD): an agent's event that waited its turn in the queue is read against the stored state again when the turn
+ * An agent's event that waited its turn in the queue is read against the stored state again when the turn
  * comes. A restriction stored meanwhile, or an ALLOW anchor that now reaches it, answers it without a new analysis.
  */
 class QueuedAgentEventRecheckTest {
@@ -61,8 +62,8 @@ class QueuedAgentEventRecheckTest {
                 .metadata(metadata).build();
     }
 
-    // QD-01
     @Test
+    @DisplayName("A restriction stored before its turn answers the event without an analysis")
     void aRestrictionStoredBeforeItsTurnAnswersTheEventWithoutAnAnalysis() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.BLOCK);
         SecurityEvent event = event("DELEGATED_AGENT", "/api/projects/GB-500/exports", "SENSITIVE");
@@ -73,6 +74,7 @@ class QueuedAgentEventRecheckTest {
     }
 
     @Test
+    @DisplayName("Every restriction answers and a pending or expired state does not")
     void everyRestrictionAnswersAndAPendingOrExpiredStateDoesNot() {
         for (ZeroTrustAction restriction : new ZeroTrustAction[] {ZeroTrustAction.BLOCK, ZeroTrustAction.CHALLENGE,
                 ZeroTrustAction.ESCALATE}) {
@@ -84,8 +86,8 @@ class QueuedAgentEventRecheckTest {
         assertThat(recheck.answeredWithoutAnalysis(event("AUTONOMOUS_AGENT", "/api/docs/1", null))).isFalse();
     }
 
-    // QD-02
     @Test
+    @DisplayName("An allow anchor that reaches the event now answers it without an analysis")
     void anAllowAnchorThatReachesTheEventNowAnswersItWithoutAnAnalysis() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
         reuse.decided(SUBJECT, CONTEXT, ActionFamily.READ, "/api/docs/1", false);
@@ -98,6 +100,7 @@ class QueuedAgentEventRecheckTest {
 
     /** The ALLOW of a sensitive record named in the query answers that record's event and leaves another's to analysis. */
     @Test
+    @DisplayName("An allow of a sensitive record answers only the event of that record")
     void anAllowOfASensitiveRecordAnswersOnlyTheEventOfThatRecord() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
         SecurityEvent record = event("DELEGATED_AGENT", "/api/customers", "SENSITIVE");
@@ -111,8 +114,8 @@ class QueuedAgentEventRecheckTest {
         assertThat(recheck.answeredWithoutAnalysis(another)).isFalse();
     }
 
-    // QD-03
     @Test
+    @DisplayName("An event nothing answers is analysed")
     void anEventNothingAnswersIsAnalysed() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
         reuse.decided(SUBJECT, CONTEXT, ActionFamily.READ, "/api/docs/1", false);
@@ -137,8 +140,9 @@ class QueuedAgentEventRecheckTest {
         return event;
     }
 
-    // PR-82: a person's calls that waited their turn cost one decision, not one each.
+    // A person's calls that waited their turn cost one decision, not one each.
     @Test
+    @DisplayName("A decision in force answers a persons request that waited its turn")
     void aDecisionInForceAnswersAPersonsRequestThatWaitedItsTurn() {
         for (ZeroTrustAction decision : new ZeroTrustAction[] {ZeroTrustAction.BLOCK, ZeroTrustAction.CHALLENGE,
                 ZeroTrustAction.ESCALATE, ZeroTrustAction.ALLOW}) {
@@ -152,14 +156,16 @@ class QueuedAgentEventRecheckTest {
     }
 
     @Test
+    @DisplayName("A persons request nothing answers is analysed")
     void aPersonsRequestNothingAnswersIsAnalysed() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.PENDING_ANALYSIS);
 
         assertThat(recheck.answeredWithoutAnalysis(personsRequest())).isFalse();
     }
 
-    /** Q-5: only the model ends a CHALLENGE no model decided, so the next analysis is what the user waits for. */
+    /** Only the model ends a CHALLENGE no model decided, so the next analysis is what the user waits for. */
     @Test
+    @DisplayName("A challenge no model decided answers no persons request")
     void aChallengeNoModelDecidedAnswersNoPersonsRequest() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.CHALLENGE);
         when(repository.isTechnicalChallenge(SUBJECT)).thenReturn(true);
@@ -169,6 +175,7 @@ class QueuedAgentEventRecheckTest {
 
     /** A sign-in is what it is whatever is in force: it is analysed, as it always was. */
     @Test
+    @DisplayName("A persons sign in is analysed whatever is in force")
     void aPersonsSignInIsAnalysedWhateverIsInForce() {
         when(repository.getCurrentAction(any(), any())).thenReturn(ZeroTrustAction.BLOCK);
         SecurityEvent signIn = event("HUMAN_USER", "/login", null);
@@ -181,6 +188,7 @@ class QueuedAgentEventRecheckTest {
 
     /** A person's request left out of the user's share ran without a verdict: it stays a fact of the session. */
     @Test
+    @DisplayName("A request left out of the users share is kept in its session")
     void aRequestLeftOutOfTheUsersShareIsKeptInItsSession() {
         SecurityEvent event = personsRequest();
 
@@ -190,6 +198,7 @@ class QueuedAgentEventRecheckTest {
     }
 
     @Test
+    @DisplayName("A refused request left out is not kept as passed")
     void aRefusedRequestLeftOutIsNotKeptAsPassed() {
         SecurityEvent event = personsRequest();
         event.addMetadata("methodExecutionOutcome", "NOT_RUN");
@@ -200,6 +209,7 @@ class QueuedAgentEventRecheckTest {
     }
 
     @Test
+    @DisplayName("An unreadable state leaves the event to its analysis")
     void anUnreadableStateLeavesTheEventToItsAnalysis() {
         when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenThrow(new IllegalStateException("store down"));
 
@@ -207,6 +217,7 @@ class QueuedAgentEventRecheckTest {
     }
 
     @Test
+    @DisplayName("An event without a context or a user is analysed")
     void anEventWithoutAContextOrAUserIsAnalysed() {
         SecurityEvent noUser = SecurityEvent.builder().eventId("e").metadata(Map.of("executionSubjectKind",
                 "DELEGATED_AGENT")).build();

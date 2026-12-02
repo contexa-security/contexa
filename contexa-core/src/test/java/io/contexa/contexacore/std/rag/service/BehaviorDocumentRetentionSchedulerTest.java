@@ -38,7 +38,7 @@ class BehaviorDocumentRetentionSchedulerTest {
                 filter.in("documentType", "behavior", "behavior_analysis", "suspicious", "threat", "ambiguous"),
                 filter.lt("timestamp", "2026-07-07")).build();
         verify(vectorStore).delete(expected);
-        // W2-15: a deletion across users clears every cached search.
+        // A deletion across users clears every cached search.
         verify(cacheLayer).invalidateAll();
     }
 

@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.core.autonomous;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
 import io.contexa.contexacore.autonomous.SecurityEventProcessor;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
@@ -149,7 +149,7 @@ public class CoreAutonomousEventAutoConfiguration {
             KafkaSecurityEventPublisher publisher =
                     new KafkaSecurityEventPublisher(contexaKafkaTemplate, securityKafkaProperties);
             publisher.setCoverageCounter(coverageCounter.getIfAvailable());
-            // Q-26: what Kafka does not take is analysed on this node.
+            // What Kafka does not take is analysed on this node.
             publisher.setLocalAnalysis(event -> kafkaSecurityEventCollector.ifAvailable(
                     collector -> collector.analyseHere(event)));
             return publisher;
@@ -229,7 +229,7 @@ public class CoreAutonomousEventAutoConfiguration {
         return listener;
     }
 
-    /** docs/agent F-1: how far an ALLOW in force answers an agent's later requests without a new decision. */
+    /** How far an ALLOW in force answers an agent's later requests without a new decision. */
     @Bean(name = "contexaAgentAllowReuse")
     @ConditionalOnMissingBean
     public AgentAllowReuse agentAllowReuse(SecurityZeroTrustProperties securityZeroTrustProperties) {
@@ -239,7 +239,7 @@ public class CoreAutonomousEventAutoConfiguration {
     }
 
     /**
-     * docs/agent RL-12: one agent's requests that come in numbers are analysed once per question, under a limit of
+     * One agent's requests that come in numbers are analysed once per question, under a limit of
      * analyses running at once. contexa.security.zerotrust.agent.flight.*; off by default.
      */
     @Bean(name = "contexaAgentDecisionFlights")
@@ -292,9 +292,9 @@ public class CoreAutonomousEventAutoConfiguration {
             ObjectProvider<SecurityColdPathProperties> securityColdPathProperties) {
         ColdPathEventProcessor processor = new ColdPathEventProcessor(contexaContextualStrategy, contexaExpertStrategy,
                 contexaLlmAnalysisEventListener);
-        // W6-9: the shadow run after the decision, when one is configured.
+        // The shadow run after the decision, when one is configured.
         processor.setShadowRunner(promptShadowRunner.getIfAvailable());
-        // QF-42: the bound on escalation protection windows.
+        // The bound on escalation protection windows.
         SecurityColdPathProperties coldPath = securityColdPathProperties.getIfAvailable();
         if (coldPath != null) {
             processor.setMaxEscalationWindows(coldPath.getMaxEscalationWindows());
@@ -354,7 +354,7 @@ public class CoreAutonomousEventAutoConfiguration {
     }
 
     /**
-     * Console design 7.5: this node's counts of the protected calls, the calls a decision in force answered and the
+     * This node's counts of the protected calls, the calls a decision in force answered and the
      * calls the analysis skipped, under the node's host name.
      */
     @Bean(name = "contexaZeroTrustCoverageCounter")
@@ -365,7 +365,7 @@ public class CoreAutonomousEventAutoConfiguration {
                 null);
     }
 
-    /** Console design 7.3: what became of a decision afterwards (step-up, release, review). */
+    /** What became of a decision afterwards (step-up, release, review). */
     @Bean(name = "contexaZeroTrustDecisionOutcomes")
     @ConditionalOnMissingBean
     public ZeroTrustDecisionOutcomes zeroTrustDecisionOutcomes(
@@ -373,7 +373,7 @@ public class CoreAutonomousEventAutoConfiguration {
         return new ZeroTrustDecisionOutcomes(jdbcOperationsProvider::getIfAvailable);
     }
 
-    /** Console design 7.4 and 7.5: the hourly decision table, and the coverage counts each node adds. */
+    /** The hourly decision table, and the coverage counts each node adds. */
     @Bean(name = "contexaZeroTrustHourlyStats")
     @ConditionalOnMissingBean
     public ZeroTrustHourlyStats zeroTrustHourlyStats(
@@ -384,7 +384,7 @@ public class CoreAutonomousEventAutoConfiguration {
                 coverageCounter.getIfAvailable(), null);
     }
 
-    /** Console design 7.6: the decision rows and the aggregates past their retention go. */
+    /** The decision rows and the aggregates past their retention go. */
     @Bean(name = "contexaZeroTrustConsoleRetention")
     @ConditionalOnMissingBean
     public ZeroTrustConsoleRetention zeroTrustConsoleRetention(
@@ -394,7 +394,7 @@ public class CoreAutonomousEventAutoConfiguration {
     }
 
     /**
-     * Console decision 11.3, quality plan 3.6: the decisions of a day an administrator is asked to review: the stopped
+     * The decisions of a day an administrator is asked to review: the stopped
      * ones, and the allowed ones by risk and at random. The signs of risk are those the sealing of allowed decisions
      * chooses by, with its threshold of unknown facts; while the sealed evidence capture runs, only sealed decisions
      * are drawn.
@@ -422,13 +422,13 @@ public class CoreAutonomousEventAutoConfiguration {
         if (chatProvider != null) {
             return chatProvider;
         }
-        if (hasText(environment.getProperty("spring.ai.openai.chat.options.model"))) {
+        if (hasText(chatModel(environment, "openai"))) {
             return "openai";
         }
-        if (hasText(environment.getProperty("spring.ai.anthropic.chat.options.model"))) {
+        if (hasText(chatModel(environment, "anthropic"))) {
             return "anthropic";
         }
-        if (hasText(environment.getProperty("spring.ai.ollama.chat.options.model"))) {
+        if (hasText(chatModel(environment, "ollama"))) {
             return "ollama";
         }
         return null;
@@ -440,12 +440,21 @@ public class CoreAutonomousEventAutoConfiguration {
         }
         String chatProvider = chatProvider(environment);
         if (chatProvider != null) {
-            return environment.getProperty("spring.ai." + chatProvider + ".chat.options.model");
+            return chatModel(environment, chatProvider);
         }
         return firstText(
-                environment.getProperty("spring.ai.openai.chat.options.model"),
-                environment.getProperty("spring.ai.anthropic.chat.options.model"),
-                environment.getProperty("spring.ai.ollama.chat.options.model"));
+                chatModel(environment, "openai"),
+                chatModel(environment, "anthropic"),
+                chatModel(environment, "ollama"));
+    }
+
+    /**
+     * The chat model of the provider as Spring AI 2 reads it: spring.ai.&lt;provider&gt;.chat.model, then its deprecated
+     * alias spring.ai.&lt;provider&gt;.chat.options.model.
+     */
+    private static String chatModel(Environment environment, String provider) {
+        String model = environment.getProperty("spring.ai." + provider + ".chat.model");
+        return hasText(model) ? model : environment.getProperty("spring.ai." + provider + ".chat.options.model");
     }
 
     /**
@@ -459,7 +468,7 @@ public class CoreAutonomousEventAutoConfiguration {
         }
         String provider = configured.trim().toLowerCase(Locale.ROOT);
         return List.of("openai", "anthropic", "ollama").contains(provider)
-                && hasText(environment.getProperty("spring.ai." + provider + ".chat.options.model")) ? provider : null;
+                && hasText(chatModel(environment, provider)) ? provider : null;
     }
 
     private static String firstText(String... values) {
@@ -514,11 +523,11 @@ public class CoreAutonomousEventAutoConfiguration {
         handler.setVerificationLearningService(verificationLearningService.getIfAvailable());
         handler.setLearningPromotionService(learningPromotionService.getIfAvailable());
         handler.setDeletedAccountWriteFence(deletedAccountWriteFence.getIfAvailable());
-        // docs/agent A5-3: a BLOCK on an agent's request stops that agent.
+        // A BLOCK on an agent's request stops that agent.
         handler.setAgentContainment(agentContainment.getIfAvailable());
-        // docs/agent A5-4: a decision on an agent's request may narrow its later requests.
+        // A decision on an agent's request may narrow its later requests.
         handler.setAgentScopes(agentScopes.getIfAvailable());
-        // docs/agent A5-8: the host's emitters of risk level changes, none by default.
+        // The host's emitters of risk level changes, none by default.
         handler.setRiskSignalEmitters(riskSignalEmitters.orderedStream().toList());
         // What a result that names no final action ends as, the Layer2 terminal policy.
         handler.setEscalateTerminalAction(tieredStrategyProperties.getLayer2().escalateTerminalAction());
@@ -526,7 +535,7 @@ public class CoreAutonomousEventAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-4: the default narrowing, to reading for a period after a risky decision on an agent's request
+     * The default narrowing, to reading for a period after a risky decision on an agent's request
      * ({@code contexa.security.zerotrust.agent.scope-narrowing}); off, nothing is narrowed. An application declares
      * its own {@link AgentScopeNarrower} to narrow otherwise.
      */
@@ -549,7 +558,7 @@ public class CoreAutonomousEventAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-3: stops and releases agents: the delegation and tokens of an agent a BLOCK stopped, the agent's
+     * Stops and releases agents: the delegation and tokens of an agent a BLOCK stopped, the agent's
      * suspension, the kill switch, and the notice to the accountable person.
      */
     @Bean(name = "contexaAgentContainmentService")

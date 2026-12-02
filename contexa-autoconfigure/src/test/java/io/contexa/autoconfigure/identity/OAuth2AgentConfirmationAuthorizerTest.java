@@ -24,6 +24,7 @@ import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
 import io.contexa.contexaidentity.security.agent.OAuth2AgentConfirmationAuthorizer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,7 +46,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * docs/agent A5-2: a person's approval is an authorization of Contexa's authorization server, granted by the person
+ * A person's approval is an authorization of Contexa's authorization server, granted by the person
  * to the agent's client and naming the approved request; it verifies until its one use, and a changed approval does
  * not verify. An agent whose client the server does not register has its approval signed instead.
  */
@@ -88,6 +89,7 @@ class OAuth2AgentConfirmationAuthorizerTest {
     }
 
     @Test
+    @DisplayName("The approval is an authorization of the authorization server, used once")
     void theApprovalIsAnAuthorizationOfTheServerUsedOnce() {
         AgentConfirmation decided = approved("report-agent", null);
         String authorization = authorizer.authorize(decided);
@@ -112,6 +114,7 @@ class OAuth2AgentConfirmationAuthorizerTest {
     }
 
     @Test
+    @DisplayName("An agent the authorization server does not register has its approval signed")
     void anAgentTheServerDoesNotRegisterHasItsApprovalSigned() {
         AgentConfirmation decided = approved("outside-agent", null);
         String authorization = authorizer.authorize(decided);

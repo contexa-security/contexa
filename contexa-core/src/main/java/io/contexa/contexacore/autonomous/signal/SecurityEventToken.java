@@ -21,7 +21,7 @@ import java.time.Instant;
 import java.util.Map;
 
 /**
- * A verified Security Event Token (RFC 8417) a transmitter pushed (docs/agent A5-8; OpenID SSF 1.0, CAEP 1.0, RISC):
+ * A verified Security Event Token (RFC 8417) a transmitter pushed (OpenID SSF 1.0, CAEP 1.0, RISC):
  * who sent it, which subject it names, and its events by event type URI.
  *
  * @param issuer    the transmitter

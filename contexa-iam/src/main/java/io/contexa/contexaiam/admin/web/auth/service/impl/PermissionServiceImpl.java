@@ -58,7 +58,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
     private final PolicyRepository policyRepository;
     private final MessageSource messageSource;
     private final LastAdministratorGuard lastAdministratorGuard;
-    /** K75: a change of a permission is audited; without the facade nothing is recorded. */
+    /** A change of a permission is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
 
     /** The lengths of the columns of a permission. */
@@ -72,7 +72,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
     }
 
-    /** K75: records the changes of the permissions. */
+    /** Records the changes of the permissions. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
     }

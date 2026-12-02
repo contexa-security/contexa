@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.admin.web.auth.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.SystemSettings;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.repository.SystemSettingsRepository;
@@ -57,6 +56,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authorization.AuthorizationDecision;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -133,7 +133,7 @@ class SystemSettingsRuntimeApplierTest {
     }
 
     private boolean urlGranted() {
-        return urlManager.check(() -> user,
+        return urlManager.authorize(() -> user,
                 new RequestAuthorizationContext(new MockHttpServletRequest("GET", "/api/reports"))).isGranted();
     }
 
@@ -231,7 +231,7 @@ class SystemSettingsRuntimeApplierTest {
     }
 
     /**
-     * G33 (console design 7.6): an operator's change of the mode is an audit event; the same stored mode applied again
+     * An operator's change of the mode is an audit event; the same stored mode applied again
      * by a start, with no person, and a mode that does not change record nothing.
      */
     @Test
@@ -261,7 +261,7 @@ class SystemSettingsRuntimeApplierTest {
         assertThat(recorded.getValue().getPrincipalName()).isEqualTo("admin");
         assertThat(recorded.getValue().getDecision()).isEqualTo("ENFORCE");
         assertThat(recorded.getValue().getDetails()).containsEntry("previousMode", "SHADOW")
-                // console design 6.5: the operator's reason for the change
+                // the operator's reason for the change
                 .containsEntry("reason", "pilot done");
     }
 
@@ -310,7 +310,7 @@ class SystemSettingsRuntimeApplierTest {
         assertThat(urlManager.getNoMatchingUrlPolicyDecision()).isEqualTo(NoPolicyDecision.AUTHENTICATED);
         Authentication nobody = new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
-        AuthorizationDecision anonymous = urlManager.check(() -> nobody,
+        AuthorizationDecision anonymous = urlManager.authorize(() -> nobody,
                 new RequestAuthorizationContext(new MockHttpServletRequest("GET", "/api/reports")));
         assertThat(anonymous.isGranted()).isFalse();
         assertThat(urlGranted()).as("a signed-in user passes").isTrue();

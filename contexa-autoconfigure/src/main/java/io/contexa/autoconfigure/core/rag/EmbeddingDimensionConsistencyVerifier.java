@@ -110,7 +110,7 @@ public class EmbeddingDimensionConsistencyVerifier implements SmartInitializingS
     }
 
     /**
-     * BR-S2: the embedding model the store's vectors are made with, as {@code provider/model}, resolved as the start-up
+     * The embedding model the store's vectors are made with, as {@code provider/model}, resolved as the start-up
      * check resolves it; null when the provider or the model is not known.
      */
     public String activeEmbeddingModel() {
@@ -193,8 +193,8 @@ public class EmbeddingDimensionConsistencyVerifier implements SmartInitializingS
         }
         return """
 
-                A store made by an earlier Contexa keeps its vectors with spring.ai.openai.embedding.options.model=text-embedding-3-small
-                and spring.ai.openai.embedding.options.dimensions=%d.""".formatted(tableDimension);
+                A store made by an earlier Contexa keeps its vectors with spring.ai.openai.embedding.model=text-embedding-3-small
+                and spring.ai.openai.embedding.dimensions=%d.""".formatted(tableDimension);
     }
 
     private OptionalInt readExistingPgVectorTableDimension() {

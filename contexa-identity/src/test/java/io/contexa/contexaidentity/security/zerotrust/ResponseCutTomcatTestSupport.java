@@ -34,22 +34,26 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.SpringProperties;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
@@ -89,12 +93,28 @@ import static org.mockito.Mockito.when;
 
 /**
  * Responses cut on a real servlet container (embedded Tomcat on a random port) through the access filter, with the
- * BLOCK made by the decision enforcement itself (docs/showcase/응답차단-수정계획.md RT-6): a synchronous stream, an
+ * BLOCK made by the decision enforcement itself: a synchronous stream, an
  * asynchronous {@link StreamingResponseBody} and a character stream are cut right after the BLOCK, a response cut before
  * its commit sends 403 and the marker only, two responses of the user in flight are both cut, and a signal left from an
  * earlier block does not cut a new response. Subclasses give the decision store and the broadcaster (memory, Redis).
+ * <p>
+ * Since Spring Framework 7.0.6 the body a {@link StreamingResponseBody} writes to ignores its flushes unless
+ * {@code spring.http.response.flush.enabled} is set (ServletServerHttpResponse): the rows of the asynchronous stream would
+ * stay in the container's buffer and reach the client at the end. The streams here stand for an application that sends
+ * its rows as it writes them, so the flag is on for these tests; with it off, Contexa cuts the response before its
+ * commit, which {@code anAsynchronousResponseCutBeforeItsCommit} covers.
  */
 abstract class ResponseCutTomcatTestSupport {
+
+    @BeforeAll
+    static void streamsSendTheirRowsAsTheyAreWritten() {
+        SpringProperties.setFlag(ServletServerHttpResponse.FLUSH_ENABLED_PROPERTY_NAME);
+    }
+
+    @AfterAll
+    static void streamsBackToTheFrameworkDefault() {
+        SpringProperties.setProperty(ServletServerHttpResponse.FLUSH_ENABLED_PROPERTY_NAME, null);
+    }
 
     static final String USER_HEADER = "X-Cut-User";
     static final String MARKER = "__CONTEXA_RESPONSE_BLOCKED__:BLOCK";
@@ -151,7 +171,7 @@ abstract class ResponseCutTomcatTestSupport {
     }
 
     /**
-     * R-12 (real server, 2026-10-20 07:46, A3 run-600d38a0d9dd): a BLOCK decided in the request, before any response,
+     * A BLOCK decided in the request, before any response,
      * is answered by the engine's own deny response (ZeroTrustExceptionHandler); it reaches the client whole.
      */
     @Test
@@ -275,7 +295,7 @@ abstract class ResponseCutTomcatTestSupport {
         assertThat(reading.broken()).isFalse();
     }
 
-    // ---- a response started while an ALLOW was in force (K8, PR-63) ----
+    // ---- a response started while an ALLOW was in force ----
 
     private String allowedUser() {
         String user = newUser();
@@ -291,7 +311,7 @@ abstract class ResponseCutTomcatTestSupport {
     }
 
     @Test
-    @DisplayName("an asynchronous stream started under an ALLOW is cut right after the BLOCK (the shape K8 measured)")
+    @DisplayName("an asynchronous stream started under an ALLOW is cut right after the BLOCK (the shape seen on a real server)")
     void anAsynchronousStreamStartedUnderAnAllowIsCut() throws Exception {
         assertCutRightAfterTheBlock("/cut/async", allowedUser());
     }
@@ -519,17 +539,21 @@ abstract class ResponseCutTomcatTestSupport {
             }
         }
 
+        /**
+         * Writes and flushes one row at a time. A row counts as written once its write has handed it to the response: a
+         * BLOCK that comes between the write and the flush sends that row with the marker and fails the flush.
+         */
         private static void rows(OutputStream out, int rows, long everyMs, Progress progress) throws IOException {
             for (int n = 1; n <= rows; n++) {
                 long start = System.nanoTime();
                 try {
                     out.write(row(n));
+                    progress.written.add(start);
                     out.flush();
                 } catch (IOException e) {
                     progress.failed = true;
                     throw e;
                 }
-                progress.written.add(start);
                 pause(everyMs);
             }
         }
@@ -549,6 +573,7 @@ abstract class ResponseCutTomcatTestSupport {
             return ResponseEntity.ok().contentType(MediaType.APPLICATION_NDJSON).body(body);
         }
 
+        /** The character form of {@link #rows}: a row counts as written once {@code println} has handed it to the response. */
         @GetMapping(value = "/cut/writer", produces = MediaType.TEXT_PLAIN_VALUE)
         void writer(@RequestParam("rows") int rows, @RequestParam("everyMs") long everyMs, @RequestParam("id") String id,
                     HttpServletResponse response) throws IOException {
@@ -559,12 +584,12 @@ abstract class ResponseCutTomcatTestSupport {
                 long start = System.nanoTime();
                 try {
                     writer.println("<p>row " + n + "</p>");
+                    written.written.add(start);
                     writer.flush();
                 } catch (RuntimeException e) {
                     written.failed = true;
                     throw e;
                 }
-                written.written.add(start);
                 pause(everyMs);
             }
         }
@@ -627,7 +652,7 @@ abstract class ResponseCutTomcatTestSupport {
     }
 
     @SpringBootConfiguration
-    @ImportAutoConfiguration({ServletWebServerFactoryAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
+    @ImportAutoConfiguration({TomcatServletWebServerAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
             WebMvcAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class,
             TaskExecutionAutoConfiguration.class})
     static class Web {

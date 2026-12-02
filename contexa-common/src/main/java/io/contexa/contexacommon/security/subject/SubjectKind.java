@@ -16,7 +16,7 @@
 package io.contexa.contexacommon.security.subject;
 
 /**
- * Who a request acts as (A1-3, AG-1d). Each kind keeps the subject type, execution mode and lineage values Contexa
+ * Who a request acts as. Each kind keeps the subject type, execution mode and lineage values Contexa
  * already records, so existing readers see the values they know: both agent kinds are {@code AGENT_RUNTIME} and the
  * execution mode tells an agent acting for a person from one acting on its own, as an access token's {@code act}
  * claim or Microsoft Entra's {@code idtyp} does. {@link SubjectClassifier} decides the kind.
@@ -31,7 +31,7 @@ public enum SubjectKind {
     AUTONOMOUS_AGENT("AGENT_RUNTIME", "AUTONOMOUS_AGENT", "DIRECT"),
     /** A service or workload that is neither a person nor an agent, such as a client using its own token. */
     SERVICE_CLIENT("SERVICE_CLIENT", "DIRECT_USER", "DIRECT"),
-    /** A person in Contexa's console, signed in apart from the application: its decisions are its own (Q-17). */
+    /** A person in Contexa's console, signed in apart from the application: its decisions are its own. */
     CONSOLE_ADMIN("HUMAN_USER", "DIRECT_USER", "DIRECT");
 
     private final String subjectType;

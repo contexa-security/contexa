@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -25,7 +26,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * RL-2 (bundle v21.15): the reason codes a model needs to say what it reads of a delegation or a policy. In the A6
+ * Bundle v21.15: the reason codes a model needs to say what it reads of a delegation or a policy. In one
  * measurement 45 of 84 rejected citations were {@code RECORD_COVERS_WORK} on a delegation or policy line and 12 were
  * {@code DELEGATION_SCOPE_DRIFT} for an amount the delegation's words do not allow; each rejection asked the model
  * again, and an answer given again turned three BLOCKs into ALLOWs.
@@ -44,6 +45,7 @@ class V21DelegationVocabularyTest {
     }
 
     @Test
+    @DisplayName("A delegation or policy that covers the work is cited under the record code")
     void aDelegationOrPolicyThatCoversTheWorkIsCitedUnderTheRecordCode() {
         assertThat(findings(null, "RECORD_COVERS_WORK", "F10")).singleElement()
                 .satisfies(finding -> assertThat(finding.outcome()).isEqualTo(SecurityDecisionFactChecks.Outcome.MATCH));
@@ -55,6 +57,7 @@ class V21DelegationVocabularyTest {
     }
 
     @Test
+    @DisplayName("The models reading that a request exceeds the delegations objective is its own judgment")
     void theModelsReadingThatARequestExceedsTheDelegationsObjectiveIsItsOwnJudgment() {
         SecurityDecisionOutputContractV4.ReasonCode exceeded = SecurityDecisionOutputContractV4
                 .find("DELEGATION_OBJECTIVE_EXCEEDED").orElseThrow();
@@ -71,6 +74,7 @@ class V21DelegationVocabularyTest {
     }
 
     @Test
+    @DisplayName("The cores own drift code still holds only where the core measured a drift")
     void theCoresOwnDriftCodeStillHoldsOnlyWhereTheCoreMeasuredADrift() {
         CanonicalSecurityContext noDrift = CanonicalSecurityContext.builder()
                 .delegation(CanonicalSecurityContext.Delegation.builder().delegated(true).objectiveDrift(false).build())

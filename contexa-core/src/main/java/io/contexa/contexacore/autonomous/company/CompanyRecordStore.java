@@ -22,7 +22,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Where Contexa keeps the company's records (docs/agent OC-2). Records are kept per tenant (null for the deployment's
+ * Where Contexa keeps the company's records. Records are kept per tenant (null for the deployment's
  * own records) and per kind under their key ({@code key()} of each record): putting a record again replaces it and
  * keeps its place. Records keep the order in which the company first gave them; among records equally close to a
  * request, the one given first is weighed first.

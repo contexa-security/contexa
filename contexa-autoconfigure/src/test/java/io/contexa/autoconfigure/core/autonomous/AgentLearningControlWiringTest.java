@@ -23,6 +23,7 @@ import io.contexa.contexacore.autonomous.baseline.store.BaselineDataStore;
 import io.contexa.contexacore.autonomous.baseline.store.InMemoryBaselineDataStore;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A3-8: the control of what an agent learned is a bean of the core configuration on the security context
+ * The control of what an agent learned is a bean of the core configuration on the security context
  * store, and the baseline learning reads the quarantine it keeps.
  */
 class AgentLearningControlWiringTest {
@@ -43,6 +44,7 @@ class AgentLearningControlWiringTest {
     private final InMemoryBaselineDataStore baselineStore = new InMemoryBaselineDataStore(Duration.ofDays(30));
 
     @Test
+    @DisplayName("A quarantine taken by the control keeps the agent's baseline from being read")
     void aQuarantineTakenByTheControlKeepsTheBaselineOfTheAgentFromBeingRead() {
         AgentLearningControl control = configuration.agentLearningControl(provider(contextStore),
                 provider(baselineStore), provider(null));
@@ -63,6 +65,7 @@ class AgentLearningControlWiringTest {
     }
 
     @Test
+    @DisplayName("Without a security context store the control refuses and the learning goes on")
     void withoutASecurityContextStoreTheControlRefusesAndTheLearningGoesOn() {
         AgentLearningControl control = configuration.agentLearningControl(provider(null), provider(null),
                 provider(null));

@@ -74,7 +74,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The verification-only step-up of mode SANDBOX, with either ownership (ownership design S-2). The application signs
+ * The verification-only step-up of mode SANDBOX, with either ownership. The application signs
  * its users in itself; Contexa checks a
  * factor of the signed-in user and records the result as a decision (the CHALLENGE becomes ALLOW, or a BLOCK an
  * administrator let the user release by MFA is released), through the same {@link ChallengeResolution} as Contexa's own
@@ -159,7 +159,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     /** How long a user waits before the next code is mailed (the earlier one is good for minutes still). */
     static final Duration CODE_RESEND_INTERVAL = Duration.ofSeconds(30);
 
-    /** How long ago the application's own MFA sign-in may lie to confirm the user for a passkey (Q-13). */
+    /** How long ago the application's own MFA sign-in may lie to confirm the user for a passkey. */
     static final Duration RECENT_HOST_SIGN_IN = Duration.ofMinutes(5);
 
     /** Longer than a code lives, so a spent code is never accepted again, by a race or later. */
@@ -336,7 +336,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         options.clearCount(CODE_ANSWERS + context);
     }
 
-    /** A one-time code answers a verification that waits, or confirms the user for a first passkey (Q-13). */
+    /** A one-time code answers a verification that waits, or confirms the user for a first passkey. */
     private static boolean codeAnswers(@Nullable Situation situation) {
         return situation != null && situation.oneTimeCode()
                 && (situation.purpose() != null || situation.passkeyEnrollable());
@@ -358,11 +358,11 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
             return false;
         }
         OneTimeToken token = options.holds(CODE_DISCARDED + fingerprint(code.trim())) ? null
-                : stepUpCodes.consume(OneTimeTokenAuthenticationToken.unauthenticated(code.trim()));
+                : stepUpCodes.consume(new OneTimeTokenAuthenticationToken(code.trim()));
         if (token == null || !codeKey(situation.user()).equals(token.getUsername())) {
             if (answer == maxCodeAnswers) {
                 discardCodes(context, situation);
-                // Console design 7.3: the challenge's answers are used up; it failed.
+                // The challenge's answers are used up; it failed.
                 if (situation.purpose() == Purpose.CHALLENGE && resolution != null) {
                     resolution.recordChallengeFailure(situation.decisionKey());
                 }
@@ -448,7 +448,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         if (address == null) {
             return false;
         }
-        OneTimeToken token = stepUpCodes.consume(OneTimeTokenAuthenticationToken.unauthenticated(answer));
+        OneTimeToken token = stepUpCodes.consume(new OneTimeTokenAuthenticationToken(answer));
         if (token == null || !addressCodeKey(situation.user()).equals(token.getUsername())
                 || !options.claim(CODE_SPENT + token.getTokenValue(), CODE_SPENT_HOLD)) {
             return false;
@@ -694,7 +694,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
 
     /**
      * The bridge's copy of the application's user; only bridge-managed users, and only one. A copy is kept under the
-     * user's decision key (bridge v2 B5-1, decision 7); a copy an older version kept under the id as given is found until
+     * user's decision key; a copy an older version kept under the id as given is found until
      * its next synchronisation moves it.
      */
     @Nullable
@@ -739,8 +739,8 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     }
 
     /**
-     * A code can go to the user's address, and the address of a copy of an application's user is that user's alone
-     * (decision 5 of the bridge v2 standard): a code mailed to an address other users share proves nothing of this user.
+     * A code can go to the user's address, and the address of a copy of an application's user is that user's alone:
+     * a code mailed to an address other users share proves nothing of this user.
      * An address that cannot be checked is treated as shared. One of Contexa's own accounts has an address no other
      * account has (the partial unique index), and the code goes to it.
      */
@@ -790,7 +790,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     @Nullable
     private Instant challengedAt(String decisionKey) {
         try {
-            // Q-12: another session's answer replaced the decision, and this session still has the CHALLENGE to answer.
+            // Another session's answer replaced the decision, and this session still has the CHALLENGE to answer.
             Instant heldSince = actions.challengeHeldSince(decisionKey);
             if (heldSince != null) {
                 return heldSince;

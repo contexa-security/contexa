@@ -15,8 +15,8 @@
  */
 package io.contexa.contexacore.autonomous.saas;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.saas.dto.PromptContextAuditPayload;
 import io.contexa.contexacore.autonomous.saas.mapper.PromptContextAuditPayloadMapper;
@@ -122,7 +122,7 @@ public class PromptContextAuditForwardingService implements PromptContextAuditRe
         try {
             return objectMapper.readValue(payloadJson, PromptContextAuditPayload.class);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to deserialize prompt context audit payload", e);
         }
     }
@@ -131,7 +131,7 @@ public class PromptContextAuditForwardingService implements PromptContextAuditRe
         try {
             return objectMapper.writeValueAsString(payload);
         }
-        catch (JsonProcessingException e) {
+        catch (JacksonException e) {
             throw new IllegalStateException("Failed to serialize prompt context audit payload", e);
         }
     }

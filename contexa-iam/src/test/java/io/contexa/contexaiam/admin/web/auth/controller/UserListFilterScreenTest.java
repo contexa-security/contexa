@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * K92 and K100 on the drawn list of users: each number of the dashboard opens its filter, chosen among the console's
+ * On the drawn list of users: each number of the dashboard opens its filter, chosen among the console's
  * filter chips with how many users it holds; a user's row opens that user by exact name, never the word search; and the
  * pages keep the filter or the name the list was opened with. A search for a word is what it was.
  */
@@ -92,7 +92,7 @@ class UserListFilterScreenTest {
     }
 
     @Test
-    @DisplayName("K92: a filter of the dashboard opens chosen, with how many users it holds, and stays on the pages")
+    @DisplayName("A filter of the dashboard opens chosen, with how many users it holds, and stays on the pages")
     void aFilterOpensChosenAndStaysOnThePages() throws Exception {
         String page = page("filter=LOCKED", Locale.KOREAN);
 
@@ -106,7 +106,7 @@ class UserListFilterScreenTest {
     }
 
     @Test
-    @DisplayName("K100: a user's row opens that user by exact name, named on the list, and the pages keep the name")
+    @DisplayName("A user's row opens that user by exact name, named on the list, and the pages keep the name")
     void aUserOpensByExactName() throws Exception {
         String page = page("user=alice", Locale.KOREAN);
 
@@ -129,7 +129,7 @@ class UserListFilterScreenTest {
     }
 
     @Test
-    @DisplayName("S10: millions of users draw the pages near the current one, the first and the last, the filter kept")
+    @DisplayName("Millions of users draw the pages near the current one, the first and the last, the filter kept")
     void millionsOfUsersDrawTheNearPagesOnly() throws Exception {
         Page<Long> ids = new PageImpl<>(List.of(1L), PageRequest.of(4000, 15), 9_999_999);
         when(filters.ids(Filter.DORMANT, 4000, 15)).thenReturn(ids);

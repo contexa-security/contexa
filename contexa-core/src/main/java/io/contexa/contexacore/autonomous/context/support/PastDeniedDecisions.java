@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The user's recent decisions that did not allow, as the past records block states them (W5-4, Q-57 decision 4): the
+ * The user's recent decisions that did not allow, as the past records block states them: the
  * suspicious, threat and ambiguous records of the request's action family in the last {@value #WINDOW_DAYS} days,
  * outside the request's session, the latest first, at most {@value #LIMIT}. They are facts only; nothing is learned
  * from them.
@@ -39,7 +39,7 @@ public record PastDeniedDecisions(List<Entry> entries) {
 
     /**
      * The event metadata key of the decisions; its 'rag' prefix brings it back from the copy of the event the Layer1 past
-     * record search runs on, as the past record counts are (W5-4).
+     * record search runs on, as the past record counts are.
      */
     public static final String EVENT_METADATA_KEY = "ragPastDeniedDecisions";
     public static final int LIMIT = 3;
@@ -70,7 +70,7 @@ public record PastDeniedDecisions(List<Entry> entries) {
 
     /**
      * The stored IDs the record of the request's decision that did not allow may have, one per record kind (the store
-     * keeps one record per kind and event, W2-15); empty without the event.
+     * keeps one record per kind and event); empty without the event.
      */
     public static List<String> documentIds(String eventId) {
         if (eventId == null || eventId.isBlank()) {

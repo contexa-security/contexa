@@ -27,7 +27,7 @@ import org.springframework.lang.Nullable;
 import java.util.Map;
 
 /**
- * Whose learning a request belongs to (docs/agent A3-1). A person's request learns and reads that person's baseline,
+ * Whose learning a request belongs to. A person's request learns and reads that person's baseline,
  * work profile and past records under the person's own key. An agent's request, for a person or on its own, learns and
  * reads under a key of its own ({@code <user>::agent::<agent id>}), so that an agent's activity never becomes a person's
  * usual behaviour and a person's history is never read as an agent's.
@@ -44,7 +44,7 @@ public record LearningSubject(@Nullable String tenantId, String userId, @Nullabl
 
     /** What joins a user and an agent in an agent's learning key. */
     public static final String AGENT_KEY = "::agent::";
-    /** The decision document metadata the subject is written under (A3-1). */
+    /** The decision document metadata the subject is written under. */
     public static final String SUBJECT_KIND = "subjectKind";
     public static final String AGENT_ID = "agentId";
     public static final String DELEGATION_ID = "delegationId";
@@ -73,8 +73,8 @@ public record LearningSubject(@Nullable String tenantId, String userId, @Nullabl
     }
 
     /**
-     * The tenant every learning of the request is kept under, its baseline, work profile and held requests alike
-     * (QF-22): {@code tenantId}, then {@code tenant_id}, as the canonical actor and the sealed evidence read it; null
+     * The tenant every learning of the request is kept under, its baseline, work profile and held requests alike:
+     * {@code tenantId}, then {@code tenant_id}, as the canonical actor and the sealed evidence read it; null
      * without one. An organization the host names is the organization of the organization baseline, not a tenant.
      */
     @Nullable
@@ -85,7 +85,7 @@ public record LearningSubject(@Nullable String tenantId, String userId, @Nullabl
 
     /**
      * The key the subject's learning is kept under within its tenant ({@code tenant::key}), the key alone without a
-     * tenant, as the personal baseline's key is written (W5-10 D9, QF-29).
+     * tenant, as the personal baseline's key is written.
      */
     public String tenantKey() {
         return BaselineDataStore.userKey(tenantId, key());

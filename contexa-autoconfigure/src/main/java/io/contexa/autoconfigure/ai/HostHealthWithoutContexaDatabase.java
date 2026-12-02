@@ -16,11 +16,11 @@
 package io.contexa.autoconfigure.ai;
 
 import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.boot.actuate.health.CompositeHealthContributor;
-import org.springframework.boot.actuate.health.HealthContributor;
-import org.springframework.boot.actuate.health.HealthContributorRegistry;
-import org.springframework.boot.actuate.health.NamedContributor;
-import org.springframework.boot.actuate.jdbc.DataSourceHealthIndicator;
+import org.springframework.boot.health.contributor.CompositeHealthContributor;
+import org.springframework.boot.health.contributor.HealthContributor;
+import org.springframework.boot.health.contributor.HealthContributors;
+import org.springframework.boot.health.registry.HealthContributorRegistry;
+import org.springframework.boot.jdbc.health.DataSourceHealthIndicator;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -59,9 +59,9 @@ final class HostHealthWithoutContexaDatabase implements SmartInitializingSinglet
 
     private void withoutContexa(CompositeHealthContributor composite) {
         Map<String, HealthContributor> kept = new LinkedHashMap<>();
-        for (NamedContributor<HealthContributor> member : composite) {
-            if (!CONTEXA_MEMBER.equals(member.getName())) {
-                kept.put(member.getName(), member.getContributor());
+        for (HealthContributors.Entry member : composite) {
+            if (!CONTEXA_MEMBER.equals(member.name())) {
+                kept.put(member.name(), member.contributor());
             }
         }
         if (composite.getContributor(CONTEXA_MEMBER) == null) {

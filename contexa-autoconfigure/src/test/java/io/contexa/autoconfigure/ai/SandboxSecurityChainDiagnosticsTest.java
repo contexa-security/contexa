@@ -20,7 +20,8 @@ import io.contexa.contexacommon.operating.ContexaOperatingProfileException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -36,7 +37,8 @@ import static org.mockito.Mockito.mock;
 class SandboxSecurityChainDiagnosticsTest {
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(SecurityAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(SecurityAutoConfiguration.class,
+                    ServletWebSecurityAutoConfiguration.class))
             .withBean(SandboxSecurityChainDiagnostics.class);
 
     /** Every request would ask for a sign-in that nobody can complete, and there is no user for a decision to be about. */
@@ -86,7 +88,7 @@ class SandboxSecurityChainDiagnosticsTest {
     static class HostChainConfiguration {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll()).build();
         }
     }

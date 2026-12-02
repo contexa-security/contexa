@@ -1,9 +1,11 @@
 package io.contexa.contexacore.autonomous.baseline;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.baseline.BaselineViewCalculator.Observation;
 import io.contexa.contexacore.autonomous.tiered.prompt.BaselineLineValues;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -15,13 +17,14 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
-/** W2-3: one window, one decay and one rule for what is usual, with the evidence grade and its causes. */
+/** One window, one decay and one rule for what is usual, with the evidence grade and its causes. */
 class BaselineViewTest {
 
     private static final ZoneId UTC = ZoneOffset.UTC;
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 7, 3, 17);
 
     @Test
+    @DisplayName("The last seven days describe the subject only with the minimum sample")
     void theLastSevenDaysDescribeTheSubjectOnlyWithTheMinimumSample() {
         List<Observation> history = new ArrayList<>();
         for (int day = 1; day <= 4; day++) {
@@ -33,7 +36,7 @@ class BaselineViewTest {
 
         BaselineView view = calculate(history);
 
-        // A-19: four observations in the last week no longer stand for the subject; the month does.
+        // Four observations in the last week no longer stand for the subject; the month does.
         assertThat(view.windowDays()).isEqualTo(30);
         assertThat(view.observations()).isEqualTo(20);
         assertThat(view.windowBasis()).isEqualTo(
@@ -47,6 +50,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("Old hours fade from the usual hours but stay seen")
     void oldHoursFadeFromTheUsualHoursButStaySeen() {
         List<Observation> history = new ArrayList<>();
         for (int day = 24; day <= 29; day++) {
@@ -58,14 +62,15 @@ class BaselineViewTest {
 
         BaselineView view = calculate(history);
 
-        // H-9: six requests at 03:00 a month ago weigh about a quarter each; nine at 10:00 yesterday carry over 80% of
-        // the weight. By count alone (9 of 15) 03:00 would still be usual. Every hour stays seen, in order (E-1).
+        // Six requests at 03:00 a month ago weigh about a quarter each; nine at 10:00 yesterday carry over 80% of
+        // the weight. By count alone (9 of 15) 03:00 would still be usual. Every hour stays seen, in order.
         assertThat(view.windowDays()).isEqualTo(30);
         assertThat(view.usualHours()).containsExactly(10);
         assertThat(view.seenHours()).containsExactly(3, 10);
     }
 
     @Test
+    @DisplayName("An observation learned after a verification counts at its weight")
     void anObservationLearnedAfterAVerificationCountsAtItsWeight() {
         List<Observation> whole = new ArrayList<>();
         List<Observation> weighted = new ArrayList<>();
@@ -82,7 +87,7 @@ class BaselineViewTest {
 
         // Counted whole, two requests at 03:00 keep 10:00 below 80% of the weight (7 of 9): 03:00 is usual.
         assertThat(calculate(whole).usualHours()).containsExactly(3, 10);
-        // W5-2: learned after a verification at a quarter of the weight, they no longer make 03:00 usual (7 of 7.5);
+        // Learned after a verification at a quarter of the weight, they no longer make 03:00 usual (7 of 7.5);
         // they are still observations and the hour is still seen.
         BaselineView view = calculate(weighted);
         assertThat(view.usualHours()).containsExactly(10);
@@ -91,6 +96,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The targets are the template variables of the request path")
     void theTargetsAreTheTemplateVariablesOfTheRequestPath() {
         assertThat(BaselineViewCalculator.target("/api/projects/{projectKey}/exports", "/api/projects/PLM-OPS/exports"))
                 .isEqualTo("projectKey=PLM-OPS");
@@ -115,6 +121,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("Actions are counted in one vocabulary with their shares")
     void actionsAreCountedInOneVocabularyWithTheirShares() {
         List<Observation> history = new ArrayList<>();
         for (int index = 0; index < 20; index++) {
@@ -144,13 +151,14 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The evidence grade says its cause")
     void theEvidenceGradeSaysItsCause() {
         List<Observation> inferred = new ArrayList<>();
         for (int index = 0; index < 25; index++) {
             inferred.add(observation(NOW.minusDays(1 + index % 5).withHour(10), "READ", "protectableMethod", true));
         }
         BaselineView limited = calculate(inferred);
-        // S-21: a work profile read from method names is limited, and the view says so with the count.
+        // A work profile read from method names is limited, and the view says so with the count.
         assertThat(limited.evidenceGrade()).isEqualTo(BaselineView.EvidenceGrade.LIMITED);
         assertThat(limited.evidenceCauses())
                 .containsExactly("action family inferred from protectableMethod in 25 of 25 observations");
@@ -167,6 +175,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The usual session length is the median span of sessions with two or more requests")
     void theUsualSessionLengthIsTheMedianSpanOfSessionsWithTwoOrMoreRequests() {
         List<Observation> history = new ArrayList<>();
         LocalDateTime start = NOW.minusDays(1).withHour(9).withMinute(0);
@@ -194,6 +203,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The usual export size comes from the exports that stated their count")
     void theUsualExportSizeComesFromTheExportsThatStatedTheirCount() {
         List<Observation> history = new ArrayList<>();
         int[] counts = {40, 60, 25};
@@ -206,12 +216,13 @@ class BaselineViewTest {
         history.add(new Observation(at(NOW.minusDays(1).withHour(12)), "READ", "host", false, "INTERNAL", null,
                 "/api/reports/R-1", null, true, 900));
 
-        // W2-6: three exports said their count (25, 40, 60); an export without one and a read do not count.
+        // Three exports said their count (25, 40, 60); an export without one and a read do not count.
         assertThat(calculate(history).exportSize()).isEqualTo(new BaselineView.ExportSize(3, 40, 60));
         assertThat(calculate(history.subList(3, 5)).exportSize()).isNull();
     }
 
     @Test
+    @DisplayName("The activity period being judged is not part of the usual behaviour")
     void theActivityPeriodBeingJudgedIsNotPartOfTheUsualBehaviour() {
         Observation older = inSession(NOW.minusMinutes(80), "s1");
         Observation chained = inSession(NOW.minusMinutes(45), "s1");
@@ -228,6 +239,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The view counts how often each hour day and target was seen and the busiest hour")
     void theViewCountsHowOftenEachHourDayAndTargetWasSeenAndTheBusiestHour() {
         List<Observation> history = new ArrayList<>();
         LocalDateTime tuesday = NOW.minusDays(1).withHour(10).withMinute(0);
@@ -240,7 +252,7 @@ class BaselineViewTest {
 
         BaselineView view = calculate(history);
 
-        // W2-5: a decision fact says how often a value was seen ("time 03 seen 0 of 4").
+        // A decision fact says how often a value was seen ("time 03 seen 0 of 4").
         assertThat(view.counts().hours()).containsExactly(entry(10, 3), entry(14, 1));
         assertThat(view.counts().days()).containsExactly(entry(1, 1), entry(2, 3));
         assertThat(view.counts().targets()).containsExactly(entry("projectKey=HX-200", 1),
@@ -253,6 +265,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("A day as frequent as the usual ones is usual though the decay makes it lightest")
     void aDayAsFrequentAsTheUsualOnesIsUsualThoughTheDecayMakesItLightest() {
         // Sealed package 4087: five requests on each weekday of the last week, judged on a Wednesday at 03:17. The
         // Wednesday a week ago is the oldest and weighs least, yet it was seen as often as every usual day.
@@ -276,6 +289,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The day of the week reads several weeks while the other dimensions read the window")
     void theDayOfTheWeekReadsSeveralWeeksWhileTheOtherDimensionsReadTheWindow() {
         List<Observation> history = new ArrayList<>();
         for (int index = 0; index < 6; index++) {
@@ -299,14 +313,15 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The activity period being judged includes the sessions requests under an earlier key")
     void theActivityPeriodBeingJudgedIncludesTheSessionsRequestsUnderAnEarlierKey() {
         List<Observation> history = new ArrayList<>();
         history.add(inSession(NOW.minusDays(1).withHour(10), "key-old"));
         history.add(inSession(NOW.minusMinutes(5), "key-old"));
         history.add(inSession(NOW.minusMinutes(2), "key-new"));
 
-        // A step-up check replaced the session id 3 minutes ago: the request 5 minutes ago is the same period
-        // (P2 correction 5); yesterday's request of the same session key is not.
+        // A step-up check replaced the session id 3 minutes ago: the request 5 minutes ago is the same period;
+        // yesterday's request of the same session key is not.
         List<Observation> usual = BaselineViewCalculator.withoutCurrentSessionPeriod(history,
                 Observation::timestampMs, Observation::sessionKey, List.of("key-new", "key-old"), at(NOW));
         assertThat(usual).hasSize(1);
@@ -315,6 +330,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("No observation is a weak view that says why")
     void noObservationIsAWeakViewThatSaysWhy() {
         BaselineView view = calculate(List.of());
 
@@ -329,6 +345,7 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The networks devices and logins are counted from the observations like the other dimensions")
     void theNetworksDevicesAndLoginsAreCountedFromTheObservationsLikeTheOtherDimensions() {
         List<Observation> history = new ArrayList<>();
         LocalDateTime tuesday = NOW.minusDays(1).withHour(10).withMinute(0);
@@ -337,7 +354,8 @@ class BaselineViewTest {
                     "PASSWORD"));
         }
         history.add(identified(NOW.minusDays(2).withHour(14), "203.0.113.0/24", "Safari/18 on MAC", "SSO"));
-        // An observation stored before W5-9 holds no identity and is not counted for these dimensions.
+        // An observation stored before observations kept the request's network, device and login holds no identity and
+        // is not counted for these dimensions.
         history.add(read(NOW.minusDays(2).withHour(15)));
 
         BaselineView view = calculate(history);
@@ -351,7 +369,7 @@ class BaselineViewTest {
         assertThat(view.usualBrowsers()).containsExactly("Chrome/140", "Safari/18");
         assertThat(view.usualOperatingSystems()).containsExactly("MAC", "WINDOWS");
         assertThat(view.usualLoginMethods()).containsExactly("PASSWORD", "SSO");
-        // W5-9: the long-term baseline adds its state; the three dimensions stay the view's own.
+        // The long-term baseline adds its state; the three dimensions stay the view's own.
         BaselineView personal = view.withPersonalBaselineState(BaselineView.State.ESTABLISHED, 25L);
         assertThat(personal.state()).isEqualTo(BaselineView.State.ESTABLISHED);
         assertThat(personal.usualNetworks()).isEqualTo(view.usualNetworks());
@@ -359,8 +377,9 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("An observation holding a value the vocabulary table no longer reads is left out and counted")
     void anObservationHoldingAValueTheVocabularyTableNoLongerReadsIsLeftOutAndCounted() {
-        // W5-7 D4: observations of another vocabulary are read through the table (a network learned as a prefix is
+        // Observations of another vocabulary are read through the table (a network learned as a prefix is
         // today's band); one holding a login method today's table reads as nothing is left out of the three dimensions
         // and counted, the others in today's vocabulary as they are.
         List<Observation> history = new ArrayList<>();
@@ -385,8 +404,9 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("A password stored before the login kept every method is not comparable")
     void aPasswordStoredBeforeTheLoginKeptEveryMethodIsNotComparable() {
-        // W5-10 D6 with W5-7 D4: an observation of the first vocabulary holding PASSWORD may have been a login with a
+        // An observation of the first vocabulary holding PASSWORD may have been a login with a
         // second factor; it is left out of the three dimensions and counted.
         List<Observation> history = new ArrayList<>();
         LocalDateTime tuesday = NOW.minusDays(1).withHour(10).withMinute(0);
@@ -402,8 +422,9 @@ class BaselineViewTest {
     }
 
     @Test
+    @DisplayName("The requests own values are counted with their days and their first and last times")
     void theRequestsOwnValuesAreCountedWithTheirDaysAndTheirFirstAndLastTimes() {
-        // W5-10 D1~D3: for the request's own value of each dimension, how many of the window's observations holding
+        // For the request's own value of each dimension, how many of the window's observations holding
         // the dimension held it, on how many of their dates, first and last; a value the window does not hold reads its
         // last time in the retention, or none when it was never seen.
         List<Observation> history = new ArrayList<>();
@@ -427,51 +448,56 @@ class BaselineViewTest {
         assertThat(seen.get("DEVICE")).isEqualTo(new BaselineView.Seen("Chrome/140 on WINDOWS", 12, 12, 6, 6,
                 at(LocalDateTime.of(2026, 10, 1, 10, 0)), at(LocalDateTime.of(2026, 10, 6, 10, 30)),
                 at(LocalDateTime.of(2026, 10, 6, 10, 30))));
-        // The day of the week reads several weeks (W2-5): 13 observations on 7 dates, never a Wednesday.
+        // The day of the week reads several weeks: 13 observations on 7 dates, never a Wednesday.
         assertThat(seen.get("DAY")).isEqualTo(new BaselineView.Seen("Wed", 0, 13, 0, 7, null, null, null));
         // The request itself is not part of the view.
         assertThat(view.observations()).isEqualTo(12);
     }
 
     @Test
+    @DisplayName("The usual rate is the median and the ninety fifth percentile of the counts of the hour up to each request")
     void theUsualRateIsTheMedianAndTheNinetyFifthPercentileOfTheCountsOfTheHourUpToEachRequest() {
-        // N-RATE-1 (W5-10 D5): each request of the window counts the window's requests of the 60 minutes up to it, as
+        // Each request of the window counts the window's requests of the 60 minutes up to it, as
         // the decision facts count the request being judged.
         assertThat(calculate(fiveBusyHoursAndQuietDays()).counts().rate()).isEqualTo(new BaselineView.Rate(60, 1, 7));
     }
 
     @Test
+    @DisplayName("The usual rate line states the counts of the hour up to each request and how many were counted")
     void theUsualRateLineStatesTheCountsOfTheHourUpToEachRequestAndHowManyWereCounted() {
-        // N-RATE-1: the line states the definition the decision facts compare the request's rate with.
+        // The line states the definition the decision facts compare the request's rate with.
         assertThat(BaselineLineValues.of(calculate(fiveBusyHoursAndQuietDays())).get("UsualRequestRate"))
                 .isEqualTo("median 1, 95th percentile 7 requests in the 60 min up to a request (60 requests)");
     }
 
     /**
-     * N-FRIC-2, administrator A's week (seal 9134): requests at 11:25, 11:59 and 12:07 of one day, 42 minutes, and
-     * single requests hours apart, 18 counts. The 95th percentile of fewer than 60 counts is one of the three highest,
-     * so a quiet week's busiest moment would set what is usual (P8: 3 requests within 10 minutes against a 95th
-     * percentile of 2 from 21 counts were a difference): the view holds no usual rate and draws no rate line.
+     * Administrator A's week, taken from a recorded decision: requests at 11:25, 11:59 and 12:07 of one day, 42 minutes,
+     * and single requests hours apart, 18 counts. The 95th percentile of fewer than 60 counts is one of the three
+     * highest, so a quiet week's busiest moment would set what is usual (3 requests within 10 minutes against a 95th
+     * percentile of 2 from 21 counts were once a difference): the view holds no usual rate and draws no rate line.
      */
     @Test
+    @DisplayName("A window of fewer than sixty counts holds no usual rate and draws no rate line")
     void aWindowOfFewerThanSixtyCountsHoldsNoUsualRateAndDrawsNoRateLine() {
         BaselineView view = calculate(administratorAWeek());
 
         assertThat(view.observed()).isTrue();
         assertThat(view.counts().rate()).isNull();
         assertThat(BaselineLineValues.of(view)).doesNotContainKey("UsualRequestRate");
-        // The clock hour that held the most requests is a count of its own (W2-5), not the usual rate.
+        // The clock hour that held the most requests is a count of its own, not the usual rate.
         assertThat(view.counts().busiestActiveHourRequests()).isEqualTo(2);
     }
 
     /**
-     * N-RATE-1: a view sealed before holds a rate of clock hours ({"activeHours":17,...}): its median and 95th
-     * percentile are of another definition and it counted no request, so the view read again holds no usual rate and
-     * draws no rate line (the dictionary's missing notation stands); a rate of this definition reads as it was written.
+     * A view sealed before the rate was counted per request holds a rate of clock hours ({"activeHours":17,...}): its
+     * median and 95th percentile are of another definition and it counted no request, so the view read again holds no
+     * usual rate and draws no rate line (the dictionary's missing notation stands); a rate of this definition reads as
+     * it was written.
      */
     @Test
+    @DisplayName("A rate sealed under the clock hour definition reads as no usual rate and draws no rate line")
     void aRateSealedUnderTheClockHourDefinitionReadsAsNoUsualRateAndDrawsNoRateLine() throws Exception {
-        ObjectMapper json = new ObjectMapper();
+        ObjectMapper json = ContexaJsonMappers.mapper();
         BaselineView view = calculate(fiveBusyHoursAndQuietDays());
         String written = json.writeValueAsString(view);
         String clockHours = written.replace("\"requests\":" + view.counts().rate().requests(), "\"activeHours\":17");
@@ -489,7 +515,7 @@ class BaselineViewTest {
     /**
      * Five days hold 1, 2, 2, 3 and 10 requests a minute apart at 10:00, and six days seven single requests two hours
      * or more apart: the counts of the 60 minutes up to each request are 1; 1, 2; 1, 2; 1, 2, 3; 1 to 10; and 42 times
-     * 1, so 60 counts of median 1 and 95th percentile 7 (N-RATE-1, N-FRIC-2).
+     * 1, so 60 counts of median 1 and 95th percentile 7.
      */
     private static List<Observation> fiveBusyHoursAndQuietDays() {
         List<Observation> history = new ArrayList<>();

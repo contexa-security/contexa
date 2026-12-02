@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R1b-8 (plan 2 C2): one fact the prompt states twice has one value. A REQUEST, SESSION or usual line and the past
+ * One fact the prompt states twice has one value. A REQUEST, SESSION or usual line and the past
  * record state are compared with what the sealed decision facts and past record counts say of the same fact: the values
  * the differences, same and counts lines drew from them.
  */
@@ -47,7 +47,7 @@ class PromptInspectionSameFactTest {
         assertThat(learned).isPositive();
     }
 
-    /** Plan 6-2 (decision D7): the showcase engine's v20 packages are of a bundle this build no longer ships. */
+    /** The showcase engine's v20 packages are of a bundle this build no longer ships. */
     @Test
     void theShowcaseEnginesV20PackagesAreNotReadAgain() {
         assertThat(EarlierBundleInspection.assertNotReadAgain(INSPECTOR, InspectionGolden.showcaseSealed())).isPositive();

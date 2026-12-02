@@ -84,8 +84,9 @@ class SessionTrackingFilterTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** PR-65: a session forced out kept reaching these paths of the application. */
+    /** A session forced out once kept reaching these paths of the application. */
     @ParameterizedTest
+    @DisplayName("A path of the application meets the forced invalidation")
     @ValueSource(strings = {"/favicon-report", "/faviconreport", "/actuator/env", "/demo/export", "/webjars-report",
             "/contexa/js/..;/..;/owners/1", "/contexa/admin/api/guided-audit"})
     void aPathOfTheApplicationMeetsTheForcedInvalidation(String path) {
@@ -93,6 +94,7 @@ class SessionTrackingFilterTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A file or a path of Contexa's is not tracked")
     @ValueSource(strings = {"/favicon.ico", "/contexa/js/toast.js", "/contexa/css/main.css", "/contexa/img/logo.png",
             "/webjars/app.js", "/contexa/admin/test/guided", "/contexa/admin/api/guided/run"})
     void aFileOrAPathOfContexasIsNotTracked(String path) {
@@ -100,6 +102,7 @@ class SessionTrackingFilterTest {
     }
 
     @Test
+    @DisplayName("The context path is not part of the path")
     void theContextPathIsNotPartOfThePath() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/app/favicon.ico");
         request.setContextPath("/app");
@@ -109,6 +112,7 @@ class SessionTrackingFilterTest {
 
     /** The tracked sessions are kept by their references: the session the console forced out is found by its own. */
     @Test
+    @DisplayName("A session the console forced out is found by its reference and forced out")
     void aSessionTheConsoleForcedOutIsFoundByItsReferenceAndForcedOut() throws Exception {
         SecurityContextHolder.setContext(new SecurityContextImpl(new TestingAuthenticationToken("admin", "x",
                 "ROLE_ADMIN")));
@@ -129,6 +133,7 @@ class SessionTrackingFilterTest {
 
     /** A session is tracked by its reference, never by the value its cookie carries. */
     @Test
+    @DisplayName("A session is tracked by its reference never by the value its cookie carries")
     void aSessionIsTrackedByItsReferenceNeverByTheValueItsCookieCarries() throws Exception {
         SecurityContextHolder.setContext(new SecurityContextImpl(new TestingAuthenticationToken("admin", "x",
                 "ROLE_ADMIN")));
@@ -143,8 +148,9 @@ class SessionTrackingFilterTest {
         verify(sessions, never()).trackSession(eq(RAW), anyString(), anyString(), anyString(), any());
     }
 
-    /** PR-196: the tracked sessions are read and written as Contexa's own work; the application's part of the request is not. */
+    /** The tracked sessions are read and written as Contexa's own work; the application's part of the request is not. */
     @Test
+    @DisplayName("The tracked sessions are read and written as Contexa's own work and the application runs outside it")
     void theTrackedSessionsAreReadAndWrittenAsContexasOwnWorkAndTheApplicationRunsOutsideIt() throws Exception {
         SecurityContextHolder.setContext(new SecurityContextImpl(new TestingAuthenticationToken("admin", "x",
                 "ROLE_ADMIN")));
@@ -166,9 +172,9 @@ class SessionTrackingFilterTest {
         assertThat(RequestPathScope.inContexaWork()).isFalse();
     }
 
-    /** R-8: the tracking observes the session's id only; what it keeps to spare the database is Contexa's, not the session's. */
+    /** The tracking observes the session's id only; what it keeps to spare the database is Contexa's, not the session's. */
     @Test
-    @DisplayName("세션 추적은 앱 세션에 아무 값도 쓰지 않는다(R-8)")
+    @DisplayName("Session tracking writes no value into the application's session")
     void theTrackingWritesNothingIntoTheApplicationsSession() throws Exception {
         SecurityContextHolder.setContext(new SecurityContextImpl(new TestingAuthenticationToken("alice", "x",
                 "ROLE_USER")));
@@ -182,9 +188,9 @@ class SessionTrackingFilterTest {
         assertThat(Collections.list(session.getAttributeNames())).isEmpty();
     }
 
-    /** A legacy application's user, known to Contexa from the bridge alone (R-10), has its session tracked as well. */
+    /** A legacy application's user, known to Contexa from the bridge alone, has its session tracked as well. */
     @Test
-    @DisplayName("Spring 사용자 없이 bridge 신원만 있는 레거시 요청의 세션도 그 사용자로 추적한다")
+    @DisplayName("The session of a legacy request with a bridge identity and no Spring user is tracked as that user")
     void theSessionOfALegacyUserTheBridgeResolvedIsTracked() throws Exception {
         MockHttpServletRequest request = request();
         TestingAuthenticationToken legacyUser = new TestingAuthenticationToken("E1001", null, "ROLE_USER");
@@ -198,11 +204,11 @@ class SessionTrackingFilterTest {
     }
 
     /**
-     * bridge v2: a user the application signed in with a principal object of its own and named with its
+     * A user the application signed in with a principal object of its own and named with its
      * {@code ContexaSubjectMapper} is listed under that name, never under the text of the object Contexa does not read.
      */
     @Test
-    @DisplayName("앱 고유 principal 객체로 로그인하고 매퍼가 이름 지은 사용자의 세션은 그 ID로 추적한다")
+    @DisplayName("The session of a user signed in with the application's own principal object and named by the mapper is tracked by that ID")
     void theSessionOfAUserTheApplicationsMapperNamedIsTrackedUnderThatName() throws Exception {
         LegacyMember member = new LegacyMember("kim01", "secret-hash");
         Authentication application = UsernamePasswordAuthenticationToken.authenticated(member, null,
@@ -210,7 +216,7 @@ class SessionTrackingFilterTest {
         SecurityContextHolder.setContext(new SecurityContextImpl(application));
         MockHttpServletRequest request = request();
         ContexaSubjectMapper mapper = authentication -> authentication.getPrincipal() instanceof LegacyMember legacy
-                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@seum.example").build())
+                ? Optional.of(ContexaSubject.of(legacy.empNo(), legacy.empNo() + "@corp.example").build())
                 : Optional.empty();
         ContexaIdentity identity = new IdentityResolution(IdentityResolution.Settings.defaults(), null, mapper, null,
                 IdentityResolution.Accounts.NONE, new IdentityDiagnostics()).resolve(request, application);
@@ -231,7 +237,7 @@ class SessionTrackingFilterTest {
 
     /** The marks on Contexa's side spare the database as the marks in the session did: a read every 10 seconds, a write every 30. */
     @Test
-    @DisplayName("만료 확인은 세션마다 10초에, 활동 기록은 30초에 한 번만 저장소에 간다")
+    @DisplayName("Per session, the expiry check reaches the store once every 10 seconds and the activity record once every 30 seconds")
     void theDatabaseIsReadEveryTenSecondsAndWrittenEveryThirtyPerSession() throws Exception {
         SecurityContextHolder.setContext(new SecurityContextImpl(new TestingAuthenticationToken("alice", "x",
                 "ROLE_USER")));
@@ -257,7 +263,7 @@ class SessionTrackingFilterTest {
 
     /** A sign-in that replaces the session's id during the request: the session is tracked under the id it has now. */
     @Test
-    @DisplayName("요청 중에 세션 id가 바뀌면 바뀐 id로 추적하고, 옛 id가 끝나면 그 행을 끝낸다")
+    @DisplayName("A session ID changed during the request is tracked under the new ID, and the old ID's row ends when the old ID ends")
     void aSessionWhoseIdTheRequestReplacedIsTrackedUnderItsNewId() throws Exception {
         MockHttpSession anonymous = new MockHttpSession(null, RAW);
         MockHttpSession signedIn = new MockHttpSession(null, "SIGNED-IN-SESSION");
@@ -283,7 +289,7 @@ class SessionTrackingFilterTest {
     /** A session nobody signed in to has no tracked row: an application's anonymous sessions cost Contexa's database nothing. */
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @DisplayName("인증이 없거나 익명 인증인 요청의 세션은 확인·기록하지 않는다")
+    @DisplayName("The session of a request without authentication or with anonymous authentication is neither checked nor recorded")
     void theSessionOfARequestNobodySignedInToIsNeitherReadNorWritten(boolean anonymousAuthentication) throws Exception {
         if (anonymousAuthentication) {
             SecurityContextHolder.setContext(new SecurityContextImpl(new AnonymousAuthenticationToken("key", "anonymousUser",
@@ -300,7 +306,7 @@ class SessionTrackingFilterTest {
 
     /** The application's user whose session the console ended: the application answers its unauthenticated request its own way. */
     @Test
-    @DisplayName("강제 종료된 앱 사용자의 화면 GET은 같은 주소로 다시 보낸다")
+    @DisplayName("A page GET of a forced-out application user is redirected to the same address")
     void theApplicationsUserForcedOutOnAPageIsSentBackToTheSameAddress() throws Exception {
         forcedOut();
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/shop/orders");
@@ -319,7 +325,7 @@ class SessionTrackingFilterTest {
     }
 
     @Test
-    @DisplayName("강제 종료된 앱 사용자의 화면 HEAD도 GET처럼 같은 주소로 다시 보낸다")
+    @DisplayName("A page HEAD of a forced-out application user is redirected to the same address, like a GET")
     void theApplicationsUserForcedOutOnAPageHeadIsSentBackToTheSameAddress() throws Exception {
         forcedOut();
         MockHttpServletRequest request = new MockHttpServletRequest("HEAD", "/orders");
@@ -337,7 +343,7 @@ class SessionTrackingFilterTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"POST", "API", "AJAX"})
-    @DisplayName("강제 종료된 앱 사용자의 GET 아닌 요청과 API·AJAX 요청은 401을 받는다")
+    @DisplayName("A non-GET request and an API or AJAX request of a forced-out application user receive 401")
     void theApplicationsUserForcedOutOnAnythingButAPageGetsUnauthorized(String kind) throws Exception {
         forcedOut();
         MockHttpServletRequest request = new MockHttpServletRequest("POST".equals(kind) ? "POST" : "GET", "/orders");
@@ -358,7 +364,7 @@ class SessionTrackingFilterTest {
     }
 
     @Test
-    @DisplayName("강제 종료된 콘솔 세션은 관리자 로그인으로 보낸다")
+    @DisplayName("A forced-out console session is sent to the administrator sign-in")
     void aConsoleSessionForcedOutGoesToTheAdministratorsSignIn() throws Exception {
         forcedOut();
         MockHttpServletRequest request = request();
@@ -373,7 +379,7 @@ class SessionTrackingFilterTest {
 
     /** The address a session is listed under is read as everything else of Contexa reads it: past trusted proxies only. */
     @Test
-    @DisplayName("기록하는 주소는 신뢰 프록시 기준으로 읽는다")
+    @DisplayName("The recorded address is read against the trusted proxies")
     void theAddressIsReadPastTrustedProxiesOnly() throws Exception {
         TieredStrategyProperties properties = new TieredStrategyProperties();
         properties.getSecurity().setTrustedProxies(List.of("127.0.0.1"));

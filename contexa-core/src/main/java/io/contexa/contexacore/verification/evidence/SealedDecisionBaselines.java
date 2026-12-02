@@ -15,10 +15,10 @@
  */
 package io.contexa.contexacore.verification.evidence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import io.contexa.contexacommon.security.baseline.BaselineVector;
 import io.contexa.contexacore.autonomous.baseline.DecisionBaselines;
 
@@ -73,7 +73,7 @@ public final class SealedDecisionBaselines {
             }
             return Optional.of(new DecisionBaselines(vector(kept.get(PERSONAL), mapper),
                     vector(kept.get(ORGANIZATION), mapper)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("The baselines sealed in package " + sealed.getPackageId()
                     + " could not be read: " + e.getOriginalMessage(), e);
         }
@@ -87,7 +87,7 @@ public final class SealedDecisionBaselines {
         }
     }
 
-    private static BaselineVector vector(JsonNode node, ObjectMapper mapper) throws JsonProcessingException {
+    private static BaselineVector vector(JsonNode node, ObjectMapper mapper) {
         return node == null || node.isNull() ? null : mapper.treeToValue(node, BaselineVector.class);
     }
 }

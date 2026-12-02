@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.context.prompt;
 
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDictionary;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -28,6 +29,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     private final PromptRuntimeGovernanceRuleApplier applier = new PromptRuntimeGovernanceRuleApplier();
 
     @Test
+    @DisplayName("Returns original prompt when no rules exist")
     void returnsOriginalPromptWhenNoRulesExist() {
         PromptRuntimeGovernanceRuleApplicationResult result = applier.apply("ActionFamily: READ\n", List.of());
 
@@ -36,6 +38,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Add narrative appends db backed rendered text and records application")
     void addNarrativeAppendsDbBackedRenderedTextAndRecordsApplication() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-add-narrative",
@@ -55,6 +58,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Add slot appends db backed rendered slot text")
     void addSlotAppendsDbBackedRenderedSlotText() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-add-slot",
@@ -68,6 +72,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Add limitation appends db backed limitation text")
     void addLimitationAppendsDbBackedLimitationText() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-add-limitation",
@@ -81,6 +86,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Update slot value replaces existing slot with db backed value")
     void updateSlotValueReplacesExistingSlotWithDbBackedValue() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-update-slot",
@@ -100,6 +106,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Update slot value normalizes equivalent prompt labels together")
     void updateSlotValueNormalizesEquivalentPromptLabelsTogether() {
         PromptRuntimeGovernanceRule pathRule = rule(
                 "rule-update-path",
@@ -150,6 +157,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Suppress slot removes matching prompt line")
     void suppressSlotRemovesMatchingPromptLine() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-suppress",
@@ -167,6 +175,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Reorder slot moves target line before anchor line")
     void reorderSlotMovesTargetLineBeforeAnchorLine() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-reorder",
@@ -190,6 +199,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Raise priority uses db backed placement rule")
     void raisePriorityUsesDbBackedPlacementRule() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-raise-priority",
@@ -212,6 +222,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Forbid truncation appends configured text without detecting test fault")
     void forbidTruncationAppendsConfiguredTextWithoutDetectingTestFault() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-forbid-truncation",
@@ -229,6 +240,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Replace section policy replaces existing section policy line")
     void replaceSectionPolicyReplacesExistingSectionPolicyLine() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-replace-section-policy",
@@ -248,6 +260,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Replace section policy does not append when target is missing")
     void replaceSectionPolicyDoesNotAppendWhenTargetIsMissing() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-replace-section-policy-missing",
@@ -264,6 +277,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Recollect input does not mutate prompt because input resolution owns that action")
     void recollectInputDoesNotMutatePromptBecauseInputResolutionOwnsThatAction() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-recollect-input",
@@ -278,6 +292,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Records skipped reason when rule has no renderable payload")
     void recordsSkippedReasonWhenRuleHasNoRenderablePayload() {
         PromptRuntimeGovernanceRule rule = rule(
                 "rule-empty",
@@ -293,6 +308,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path applies only a unique contracted slot inside its section")
     void strictRuntimePathAppliesOnlyAUniqueContractedSlotInsideItsSection() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-strict-update",
@@ -323,6 +339,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path resolves canonical section key through standard section catalog")
     void strictRuntimePathResolvesCanonicalSectionKeyThroughStandardSectionCatalog() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-canonical-section",
@@ -351,6 +368,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path uses unique rendered label when stored location is not a section header")
     void strictRuntimePathUsesUniqueRenderedLabelWhenStoredLocationIsNotASectionHeader() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-stored-location",
@@ -387,6 +405,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path rejects stored location fallback when rendered label is duplicated")
     void strictRuntimePathRejectsStoredLocationFallbackWhenRenderedLabelIsDuplicated() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-stored-location-duplicate",
@@ -419,6 +438,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Section scoped novelty rule ignores the same label inside RAG evidence")
     void sectionScopedNoveltyRuleIgnoresTheSameLabelInsideRagEvidence() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-novelty-user-profile",
@@ -462,6 +482,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path reports missing section mismatch and duplicate slots")
     void strictRuntimePathReportsMissingSectionMismatchAndDuplicateSlots() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-strict-invalid",
@@ -498,6 +519,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path allows additive rule for semantic slot without rendered label")
     void strictRuntimePathAllowsAdditiveRuleForSemanticSlotWithoutRenderedLabel() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-semantic-limitation",
@@ -523,6 +545,7 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     @Test
+    @DisplayName("Strict runtime path rejects mutation rule for semantic slot without rendered label")
     void strictRuntimePathRejectsMutationRuleForSemanticSlotWithoutRenderedLabel() {
         PromptRuntimeGovernanceRule rule = ruleWithSlot(
                 "rule-semantic-update",
@@ -580,8 +603,9 @@ class PromptRuntimeGovernanceRuleApplierTest {
             UntrustedText2: source=past record target (requester); "documentId=D-7"
             """;
 
-    /** W3-14: a rule of a section label (its section slot key) does not change a dictionary prompt. */
+    /** A rule of a section label (its section slot key) does not change a dictionary prompt. */
     @Test
+    @DisplayName("A section rule leaves the dictionary prompt as it is")
     void aSectionRuleLeavesTheDictionaryPromptAsItIs() {
         PromptRuntimeGovernanceRule path = ruleWithSlot("rule-section-path", "UPDATE_SLOT_VALUE",
                 "user_currentrequest_label_requestpath_3f2a9c1d0b7e",
@@ -599,8 +623,9 @@ class PromptRuntimeGovernanceRuleApplierTest {
         assertThat(result.applications()).noneMatch(PromptRuntimeGovernanceRuleApplication::changedPrompt);
     }
 
-    /** W3-14: a dictionary rule changes its entry inside its block, whose header carries a qualifier. */
+    /** A dictionary rule changes its entry inside its block, whose header carries a qualifier. */
     @Test
+    @DisplayName("A dictionary rule changes its entry only inside its block")
     void aDictionaryRuleChangesItsEntryOnlyInsideItsBlock() {
         String prompt = DICTIONARY_PROMPT + "UntrustedText3: source=request body (requester); \"Action: WRITE\"\n";
         PromptRuntimeGovernanceRule action = ruleWithSlot("rule-entry-action", "UPDATE_SLOT_VALUE", "REQUEST.Action",
@@ -618,8 +643,9 @@ class PromptRuntimeGovernanceRuleApplierTest {
         assertThat(result.applications().get(0).resultState()).isEqualTo("APPLIED");
     }
 
-    /** W3-14: a record and comparison line keeps its fact id when a rule replaces or removes it. */
+    /** A record and comparison line keeps its fact id when a rule replaces or removes it. */
     @Test
+    @DisplayName("A fact line keeps its ID when a rule replaces its value")
     void aFactLineKeepsItsIdWhenARuleReplacesItsValue() {
         PromptRuntimeGovernanceRule policy = ruleWithSlot("rule-entry-policy", "UPDATE_SLOT_VALUE",
                 "DECISION FACTS.Policy", Map.of("label", "Policy", "renderedValue",
@@ -639,8 +665,9 @@ class PromptRuntimeGovernanceRuleApplierTest {
                 .containsExactly("APPLIED", "APPLIED");
     }
 
-    /** W3-14: a rule writes only a value of its entry's form (or the entry's missing text), as the dictionary requires. */
+    /** A rule writes only a value of its entry's form (or the entry's missing text), as the dictionary requires. */
     @Test
+    @DisplayName("A rule writes only a value of the entry form")
     void aRuleWritesOnlyAValueOfTheEntryForm() {
         PromptRuntimeGovernanceRule word = ruleWithSlot("rule-entry-word", "UPDATE_SLOT_VALUE",
                 "DECISION FACTS.Policy", Map.of("label", "Policy", "renderedValue", "approved"));
@@ -658,8 +685,9 @@ class PromptRuntimeGovernanceRuleApplierTest {
                 .containsExactly("APPLIED", "SKIPPED_VALUE_NOT_IN_ENTRY_FORM");
     }
 
-    /** W3-14: a rule of a numbered entry changes the numbered line its label names; without one it is ambiguous. */
+    /** A rule of a numbered entry changes the numbered line its label names; without one it is ambiguous. */
     @Test
+    @DisplayName("A numbered entry rule changes the line its label names")
     void aNumberedEntryRuleChangesTheLineItsLabelNames() {
         String record = "09-28 Mon 11:40 (2 days before this request) / READ / /api/documents/{documentId} / target in "
                 + "UNTRUSTED TEXT / items not recorded / class INTERNAL / 10.40.12.0/24 zone OFFICE / Chrome 140 on Windows "
@@ -682,10 +710,11 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     /**
-     * W3-14: every line of a dictionary block is a dictionary entry, so an adding rule adds only a line of its slot's
+     * Every line of a dictionary block is a dictionary entry, so an adding rule adds only a line of its slot's
      * entry in the entry's form; free text (a narrative, a limitation, a section label line) is not added.
      */
     @Test
+    @DisplayName("An adding rule adds only a line of its entry")
     void anAddingRuleAddsOnlyALineOfItsEntry() {
         PromptRuntimeGovernanceRule size = ruleWithSlot("rule-entry-size", "ADD_SLOT", "REQUEST.Size",
                 Map.of("renderedValue", "Size: 4,831 items"));
@@ -713,11 +742,12 @@ class PromptRuntimeGovernanceRuleApplierTest {
     }
 
     /**
-     * W3-14: the section prompt's applier wrote one value on every alias line of a fact and dropped the repeats
-     * (459-469). A dictionary fact has one name, so the rule writes its value on the entry's line and drops repeated
+     * The section prompt's applier wrote one value on every alias line of a fact and dropped the repeats. A
+     * dictionary fact has one name, so the rule writes its value on the entry's line and drops repeated
      * lines of the entry in its block.
      */
     @Test
+    @DisplayName("An update rule leaves one line of its entry in the block")
     void anUpdateRuleLeavesOneLineOfItsEntryInTheBlock() {
         String prompt = DICTIONARY_PROMPT.replace("ResourceClass: INTERNAL\n", "ResourceClass: INTERNAL\n"
                 + "Action: WRITE (declared) POST (template /admin/api/security-test/sensitive/runtime-slot-fault)\n");

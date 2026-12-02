@@ -1,7 +1,7 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRepository;
 import io.contexa.contexacore.verification.inspection.InspectedPrompt;
@@ -160,7 +160,7 @@ public class PromptInspectionConsole {
     }
 
     /**
-     * The findings of the first list not in the second, compared by kind (W3-20: a stored result keeps its findings as
+     * The findings of the first list not in the second, compared by kind (a stored result keeps its findings as
      * kinds with their lines, not the lines' numbers and values), each match taking one finding out.
      */
     private static List<PromptInspectionFinding> without(List<PromptInspectionFinding> findings,

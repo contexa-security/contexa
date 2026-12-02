@@ -67,7 +67,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 3.4, 5 step 5: the quality gate in the release gate. It applies to the security decision alone, when a version
+ * The quality gate in the release gate. It applies to the security decision alone, when a version
  * is used for decisions or started as a canary; it blocks in the blocking mode and warns in the warning mode, keeping
  * the verdict; an operator overrides a blocking quality gate with a reason, which the workflow records, and a blank
  * reason is refused; the override passes over the quality gate alone; going back to a version the scope used for
@@ -79,7 +79,7 @@ class PromptGovernanceReleaseGateQualityTest {
 
     private static final String SCOPE = PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE;
     private static final String KEY = SecurityDecisionPromptDocument.PROMPT;
-    /** A versioned prompt other than the security decision, whose product declares its policy (plan 3.11). */
+    /** A versioned prompt other than the security decision, whose product declares its policy. */
     private static final String OTHER = QueryTransformPrompt.ALL.get(0).prompt();
     private static final String TEMPLATE = "SecurityDecisionStandard";
 
@@ -185,7 +185,7 @@ class PromptGovernanceReleaseGateQualityTest {
         assertThat(state(KEY, "v2.0")).isEqualTo("ACTIVE");
     }
 
-    /** Plan 3.4: the five states a source answers with, in the blocking mode. */
+    /** The five states a source answers with, in the blocking mode. */
     @ParameterizedTest
     @EnumSource(QualityMeasurementState.class)
     void eachStateOfTheMeasurementsIsAppliedAsThePlanSays(QualityMeasurementState state) {

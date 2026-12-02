@@ -17,7 +17,7 @@ package io.contexa.contexacommon.cache;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +31,7 @@ class ContexaCacheDistributedOrderTest {
     private ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
                 .withPropertyValues("contexa.infrastructure.mode=distributed", "spring.data.redis.host=127.0.0.1", "spring.data.redis.port=6399")
-                .withConfiguration(AutoConfigurations.of(ContexaCacheAutoConfiguration.class, RedisAutoConfiguration.class));
+                .withConfiguration(AutoConfigurations.of(ContexaCacheAutoConfiguration.class, DataRedisAutoConfiguration.class));
     }
 
     @Test

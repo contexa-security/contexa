@@ -26,7 +26,7 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 
 /**
- * The OpenAI model capabilities the options factory reads. R-9: the default options of the chat models are set on
+ * The OpenAI model capabilities the options factory reads. The default options of the chat models are set on
  * Contexa's own instances ({@link ContexaChatModelCopies}), not on the application's beans.
  */
 @AutoConfiguration(beforeName = "org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration")
@@ -41,8 +41,9 @@ public class OpenAiChatModelOptionsAutoConfiguration {
                             OpenAiModelCapabilitiesProperties.PREFIX,
                             Bindable.of(OpenAiModelCapabilitiesProperties.class))
                     .orElseGet(OpenAiModelCapabilitiesProperties::new);
+            String model = environment.getProperty("spring.ai.openai.chat.model");
             ProviderAwareChatOptionsFactory.configureModelCapabilities(
-                    environment.getProperty("spring.ai.openai.chat.options.model"),
+                    model != null && !model.isBlank() ? model : environment.getProperty("spring.ai.openai.chat.options.model"),
                     capabilities.getMaxCompletionTokenPatterns(),
                     capabilities.getDefaultSamplingOnlyPatterns(),
                     environment.getProperty("contexa.llm.model-capabilities.ollama.disable-thinking-patterns"));

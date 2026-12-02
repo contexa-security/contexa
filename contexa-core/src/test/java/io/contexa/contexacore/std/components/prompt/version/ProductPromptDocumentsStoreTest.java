@@ -24,7 +24,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * N3: the store of a prompt's product documents finds every release the build ships by its own name, as a decision on
+ * The store of a prompt's product documents finds every release the build ships by its own name, as a decision on
  * an earlier product release asks for it without the version tables; before, only the latest release was found.
  */
 class ProductPromptDocumentsStoreTest {

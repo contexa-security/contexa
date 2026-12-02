@@ -1,5 +1,6 @@
 package io.contexa.contexacore.std.llm.gate;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -16,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * O-1: every call to one model server passes one gate. It caps the calls running at once, lets embeddings in before
+ * Every call to one model server passes one gate. It caps the calls running at once, lets embeddings in before
  * waiting chats, switches a self-hosted server's model only when the calls of the loaded model are done, and keeps
  * a server that signalled overload closed for a while.
  */
@@ -25,6 +26,7 @@ class ModelServerGateTest {
     private static final ModelServer LOCAL = ModelServer.of("ollama", "http://localhost:11434");
 
     @Test
+    @DisplayName("No more calls run at once than the server takes")
     void noMoreCallsRunAtOnceThanTheServerTakes() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ZERO);
         AtomicInteger running = new AtomicInteger();
@@ -53,6 +55,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("A waiting embedding goes in before chats that came earlier")
     void aWaitingEmbeddingGoesInBeforeChatsThatCameEarlier() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         List<String> order = new CopyOnWriteArrayList<>();
@@ -75,8 +78,9 @@ class ModelServerGateTest {
         assertThat(order).containsExactly("embedding", "chat");
     }
 
-    /** Q-23: the first decision of a session goes in before the calls of sessions that have one, not before embeddings. */
+    /** The first decision of a session goes in before the calls of sessions that have one, not before embeddings. */
     @Test
+    @DisplayName("A first decision goes in before chats that came earlier in the order the first decisions came")
     void aFirstDecisionGoesInBeforeChatsThatCameEarlierInTheOrderTheFirstDecisionsCame() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         List<String> order = new CopyOnWriteArrayList<>();
@@ -114,10 +118,11 @@ class ModelServerGateTest {
     }
 
     /**
-     * Plan 3.10 (4): a trial of a prompt version shares the server's slots, but goes in only when no decision waits: a
+     * A trial of a prompt version shares the server's slots, but goes in only when no decision waits: a
      * decision that came after it goes first, and the trial is never cut once it is in.
      */
     @Test
+    @DisplayName("Work behind the decisions goes in after every decision waiting even one that came later")
     void workBehindTheDecisionsGoesInAfterEveryDecisionWaitingEvenOneThatCameLater() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         List<String> order = new CopyOnWriteArrayList<>();
@@ -144,6 +149,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("Work behind the decisions goes in at once when nothing waits")
     void workBehindTheDecisionsGoesInAtOnceWhenNothingWaits() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         ModelCallTimer timer = ModelCallTimer.start(1_000L).behindDecisions(true);
@@ -165,6 +171,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("A timer inside one of a first decision is one too")
     void aTimerInsideOneOfAFirstDecisionIsOneToo() {
         ModelCallTimer outer = ModelCallTimer.start(1_000L).firstInLine(true);
 
@@ -173,6 +180,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("A self hosted server switches its model only when the loaded models calls are done")
     void aSelfHostedServerSwitchesItsModelOnlyWhenTheLoadedModelsCallsAreDone() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, true, Duration.ZERO);
         List<String> order = new CopyOnWriteArrayList<>();
@@ -203,6 +211,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("Calls of the loaded model share the server")
     void callsOfTheLoadedModelShareTheServer() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, true, Duration.ZERO);
         try (ModelServerGate.Permit first = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
@@ -213,6 +222,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("A call that cannot get in within its wait ends as server busy")
     void aCallThatCannotGetInWithinItsWaitEndsAsServerBusy() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         try (ModelServerGate.Permit ignored = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L)) {
@@ -226,6 +236,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("An interrupted waiter leaves the line")
     void anInterruptedWaiterLeavesTheLine() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         ModelServerGate.Permit held = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
@@ -253,6 +264,7 @@ class ModelServerGateTest {
      * dropped the first instead left the middle one's entry at its head, and nobody went in until the next timeout.
      */
     @Test
+    @DisplayName("A waiter that times out in the middle of the line leaves the ones around it in place")
     void aWaiterThatTimesOutInTheMiddleOfTheLineLeavesTheOnesAroundItInPlace() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         ModelServerGate.Permit held = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
@@ -289,6 +301,7 @@ class ModelServerGateTest {
 
     /** The same for a waiter interrupted in the middle of the line. */
     @Test
+    @DisplayName("A waiter interrupted in the middle of the line leaves the ones around it in place")
     void aWaiterInterruptedInTheMiddleOfTheLineLeavesTheOnesAroundItInPlace() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         ModelServerGate.Permit held = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
@@ -326,6 +339,7 @@ class ModelServerGateTest {
 
     /** How long a chat call holds its slot is measured, so that the analyses can be sized to what the server serves. */
     @Test
+    @DisplayName("The time a chat call holds its slot is kept as a moving average")
     void theTimeAChatCallHoldsItsSlotIsKeptAsAMovingAverage() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ZERO);
         assertThat(gate.chatCallMillis()).isZero();
@@ -338,6 +352,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("A call under a millisecond counts as one so that zero says none has ended")
     void aCallUnderAMillisecondCountsAsOneSoThatZeroSaysNoneHasEnded() {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ZERO);
 
@@ -348,6 +363,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("A chat call that ends sets the time it held its slot")
     void aChatCallThatEndsSetsTheTimeItHeldItsSlot() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ZERO);
 
@@ -359,6 +375,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("An embedding an overloaded call and a call inside a call do not count")
     void anEmbeddingAnOverloadedCallAndACallInsideACallDoNotCount() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ZERO);
 
@@ -386,6 +403,7 @@ class ModelServerGateTest {
 
     /** A server that has taken no chat call, an embedding server, is told from one that has: it does not bound the analyses. */
     @Test
+    @DisplayName("A gate knows whether it has taken a chat call")
     void aGateKnowsWhetherItHasTakenAChatCall() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ZERO);
         assertThat(gate.chatCallsSeen()).isFalse();
@@ -398,6 +416,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("An overload signal keeps the server closed for a while")
     void anOverloadSignalKeepsTheServerClosedForAWhile() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 2, false, Duration.ofMillis(300));
         ModelServerGate.Permit failed = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
@@ -415,6 +434,7 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("The wait is left out of the callers time limits")
     void theWaitIsLeftOutOfTheCallersTimeLimits() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);
         ModelServerGate.Permit held = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
@@ -443,6 +463,7 @@ class ModelServerGateTest {
      * call that waits for it.
      */
     @Test
+    @DisplayName("A call made inside a call that is in goes in under its slot")
     void aCallMadeInsideACallThatIsInGoesInUnderItsSlot() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, true, Duration.ZERO);
         ModelServerGate.Permit outer = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);

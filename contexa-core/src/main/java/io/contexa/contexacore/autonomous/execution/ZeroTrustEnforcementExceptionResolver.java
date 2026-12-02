@@ -15,11 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.execution;
 
-import com.fasterxml.jackson.core.json.JsonWriteFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustExceptionHandler.ZeroTrustErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,6 +26,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
+import tools.jackson.core.json.JsonWriteFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +37,7 @@ import java.nio.charset.StandardCharsets;
  * Answers the zero-trust decisions made at a protected method before any exception handler of the application can.
  * {@link ZeroTrustExceptionHandler} comes first among advices only as far as an order can put it: an application's advice
  * of the same order goes ahead of it by bean order and a handler inside a controller goes ahead of every advice, and a
- * catch-all of theirs then turns a CHALLENGE into its own 200 and a BLOCK into a response the cut ends (PR-47). A resolver
+ * catch-all of theirs then turns a CHALLENGE into its own 200 and a BLOCK into a response the cut ends. A resolver
  * runs ahead of all of those; {@link PriorityOrdered} puts this one ahead of an application's resolver of the same order.
  * <p>
  * The answer is that handler's. It is written here rather than through the application's message converters: what the
@@ -51,9 +50,8 @@ public class ZeroTrustEnforcementExceptionResolver implements HandlerExceptionRe
 
     private static final int MAX_CAUSES = 16;
     /** ASCII only: a controller that opened the writer leaves its charset, which is no longer this class's to set. */
-    private static final ObjectMapper ANSWERS = JsonMapper.builder()
-            .addModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+    private static final ObjectMapper ANSWERS = ContexaJsonMappers.builder()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
             .enable(JsonWriteFeature.ESCAPE_NON_ASCII)
             .build();
 

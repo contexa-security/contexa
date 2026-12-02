@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.OAuth2ServerMode;
 import io.contexa.contexacommon.enums.StateType;
@@ -43,6 +42,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 
@@ -57,7 +57,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-10: an OAuth2 flow with the token request scope narrows its chain to token requests and its authentication
+ * An OAuth2 flow with the token request scope narrows its chain to token requests and its authentication
  * URLs; without the option the chain is left as it was.
  */
 @ExtendWith(MockitoExtension.class)
@@ -74,7 +74,7 @@ class OAuth2StateRequestScopeTest {
     private final AuthContextProperties properties = new AuthContextProperties();
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         properties.setOauth2ServerMode(OAuth2ServerMode.RESOURCE_SERVER);
         when(http.getSharedObject(ApplicationContext.class)).thenReturn(applicationContext);
         when(applicationContext.getBean(AuthContextProperties.class)).thenReturn(properties);
@@ -134,7 +134,7 @@ class OAuth2StateRequestScopeTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void adapterAppliesTheFlowsOauth2Customizer() throws Exception {
+    void adapterAppliesTheFlowsOauth2Customizer() {
         PlatformContext platformContext = mock(PlatformContext.class);
         when(platformContext.applicationContext()).thenReturn(applicationContext);
         when(applicationContext.getBean(ObjectMapper.class)).thenReturn(mock(ObjectMapper.class));

@@ -15,13 +15,13 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
 import io.contexa.contexacore.std.llm.client.StructuredOutputMode;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,7 +40,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-1 (Q1) and 6-2: the prompts of the product version v1.0 are the ones the code drew before their sentences moved
+ * The prompts of the product version v1.0 are the ones the code drew before their sentences moved
  * to the product prompt document, and before the earlier bundles went. Every golden case is rendered for the first pass
  * of both profiles and for the second pass, and an agent's request, a timed-out past record search and a provider with
  * structured output are rendered as well; the sha-256 of each system and user prompt must be the one recorded from the
@@ -142,19 +142,14 @@ class PromptDocumentRenderIdentityTest {
         CanonicalSecurityContext context = InspectionGolden.SERIALIZER
                 .deserialize(goldenCase.path("canonicalContext").toString());
         change.accept(context);
-        ObjectNode changed = goldenCase.deepCopy();
-        try {
-            changed.set("canonicalContext", InspectionGolden.JSON.readTree(InspectionGolden.SERIALIZER.serialize(context)));
-        }
-        catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
+        changed.set("canonicalContext", InspectionGolden.JSON.readTree(InspectionGolden.SERIALIZER.serialize(context)));
         return changed;
     }
 
     /** The case when its past record search timed out, as the inspection golden draws one. */
     private static JsonNode timedOutSearch(JsonNode goldenCase) {
-        ObjectNode changed = goldenCase.deepCopy();
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
         ObjectNode rag = (ObjectNode) changed.path("ragResults");
         rag.put("ragRetrievalState", "TIMEOUT").put("ragAbsenceReason", "TIMEOUT").put("ragTimedOut", true)
                 .put("ragUnavailable", true).put("ragZeroResults", false).put("ragSearchExecuted", true)

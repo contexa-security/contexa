@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * The counted facts of a request's past allowed records of its action family (W3-18): on the request's target, on
+ * The counted facts of a request's past allowed records of its action family: on the request's target, on
  * other targets (a record whose target cannot be compared is counted apart), and through the request's entry point,
  * the path template with the HTTP method. The same target is the same path, or the same values of the template's
  * variables through another entry point ({@link PastRecordRelevance#sameTarget}). The counts come from an exact

@@ -22,23 +22,20 @@ import io.contexa.contexacore.std.llm.client.ExecutionContext;
 import io.contexa.contexacore.std.llm.client.ProviderAwareChatOptionsFactory;
 import io.contexa.contexacore.std.llm.client.UnifiedLLMOrchestrator;
 import io.contexa.contexacore.std.pipeline.streaming.JsonStreamingProcessor;
-import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.anthropic.AnthropicCacheStrategy;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
-import org.springframework.ai.anthropic.api.AnthropicCacheStrategy;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
-import org.springframework.ai.retry.RetryUtils;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -54,17 +51,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * R-9: Contexa adjusts the default options of the chat model it calls for the model that runs (sampling values the
+ * Contexa adjusts the default options of the chat model it calls for the model that runs (sampling values the
  * newest models refuse, the token limit field of OpenAI's reasoning models, the system prompt cache). It does so on an
  * instance of its own; the application's chat model beans keep the options the application gave them, and the
  * application's own calls send what they send without Contexa.
+ * <p>
+ * The sampling values the tests set stand for an application that still sets them through Spring AI's deprecated
+ * option methods.
  */
-@DisplayName("Spring AI 모델 옵션 조정은 Contexa 인스턴스에만 적용된다")
+@SuppressWarnings("removal")
+@DisplayName("Spring AI model option adjustments apply only to Contexa's instances")
 class ApplicationChatModelOptionsScopeTest {
 
     private static final String ANSWER = "{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\","
             + "\"model\":\"claude-haiku-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}],"
-            + "\"stop_reason\":\"end_turn\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}";
+            + "\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}";
 
     private static ApplicationContextRunner runner() {
         return new ApplicationContextRunner()
@@ -76,32 +77,28 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     private static AnthropicChatModel applicationsAnthropicModel(String baseUrl) {
-        AnthropicApi.Builder api = AnthropicApi.builder().apiKey("test");
-        if (baseUrl != null) {
-            api.baseUrl(baseUrl);
-        }
-        return AnthropicChatModel.builder().anthropicApi(api.build())
-                .defaultOptions(AnthropicChatOptions.builder().model("claude-haiku-5-5").temperature(0.8d).topK(5)
-                        .maxTokens(500).build())
+        return AnthropicChatModel.builder()
+                .options(AnthropicChatOptions.builder().apiKey("test").baseUrl(baseUrl).model("claude-haiku-5-5")
+                        .temperature(0.8d).topK(5).maxTokens(500).build())
                 .build();
     }
 
-    private static OpenAiChatModel applicationsOpenAiModel() {
+    private static OpenAiChatModel applicationsOpenAiModel(String baseUrl) {
         return OpenAiChatModel.builder()
-                .openAiApi(OpenAiApi.builder().apiKey("test").build())
-                .defaultOptions(OpenAiChatOptions.builder().model("gpt-5-nano").temperature(0.7d).maxTokens(100).build())
+                .options(OpenAiChatOptions.builder().apiKey("test").baseUrl(baseUrl).model("gpt-5-nano")
+                        .temperature(0.7d).maxTokens(100).build())
                 .build();
     }
 
     @Test
-    @DisplayName("앱의 Anthropic 모델 빈은 Contexa가 있어도 앱이 준 기본 옵션 그대로다")
+    @DisplayName("The application's Anthropic model bean keeps the default options the application gave it")
     void theApplicationsAnthropicModelKeepsItsOptions() {
         runner().withBean("anthropicChatModel", ChatModel.class, () -> applicationsAnthropicModel(null))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     context.getBean("contexaPrimaryChatModel");
                     AnthropicChatOptions defaults =
-                            (AnthropicChatOptions) context.getBean("anthropicChatModel", ChatModel.class).getDefaultOptions();
+                            (AnthropicChatOptions) context.getBean("anthropicChatModel", ChatModel.class).getOptions();
                     assertThat(defaults.getTemperature()).isEqualTo(0.8d);
                     assertThat(defaults.getTopK()).isEqualTo(5);
                     assertThat(defaults.getCacheOptions() == null
@@ -110,23 +107,27 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("앱의 OpenAI 모델 빈은 Contexa가 있어도 앱이 준 기본 옵션 그대로다")
+    @DisplayName("The application's OpenAI model bean keeps the default options the application gave it")
     void theApplicationsOpenAiModelKeepsItsOptions() {
         runner().withPropertyValues("contexa.llm.selection.chat.priority=openai")
-                .withBean("openAiChatModel", ChatModel.class, ApplicationChatModelOptionsScopeTest::applicationsOpenAiModel)
+                .withBean("openAiChatModel", ChatModel.class, () -> applicationsOpenAiModel(null))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     context.getBean("contexaPrimaryChatModel");
                     OpenAiChatOptions defaults =
-                            (OpenAiChatOptions) context.getBean("openAiChatModel", ChatModel.class).getDefaultOptions();
+                            (OpenAiChatOptions) context.getBean("openAiChatModel", ChatModel.class).getOptions();
                     assertThat(defaults.getTemperature()).isEqualTo(0.7d);
                     assertThat(defaults.getMaxTokens()).isEqualTo(100);
                     assertThat(defaults.getMaxCompletionTokens()).isNull();
                 });
     }
 
+    /**
+     * Contexa's copy carries the application's connection settings (API key, address, retries, time limit) and runs on
+     * an Anthropic client of its own built from them, so its calls have a connection pool and dispatcher of their own.
+     */
     @Test
-    @DisplayName("Contexa가 부르는 Anthropic 모델은 앱 빈의 복사본이고 Contexa의 조정이 붙으며 앱의 클라이언트와 재시도를 그대로 쓴다")
+    @DisplayName("The Anthropic model Contexa calls is a copy of the application's bean with Contexa's adjustments on a client of its own with the same connection settings")
     void contexaCallsACopyOfTheApplicationsAnthropicModel() {
         runner().withBean("anthropicChatModel", ChatModel.class, () -> applicationsAnthropicModel(null))
                 .run(context -> {
@@ -134,62 +135,66 @@ class ApplicationChatModelOptionsScopeTest {
                     ChatModel contexas = context.getBean("contexaPrimaryChatModel", ChatModel.class);
 
                     assertThat(contexas).isInstanceOf(AnthropicChatModel.class).isNotSameAs(application);
-                    AnthropicChatOptions defaults = (AnthropicChatOptions) contexas.getDefaultOptions();
+                    AnthropicChatOptions defaults = (AnthropicChatOptions) contexas.getOptions();
                     assertThat(defaults.getModel()).isEqualTo("claude-haiku-5-5");
                     assertThat(defaults.getTemperature()).isNull();
                     assertThat(defaults.getTopK()).isNull();
                     assertThat(defaults.getMaxTokens()).isEqualTo(500);
                     assertThat(defaults.getCacheOptions().getStrategy()).isEqualTo(AnthropicCacheStrategy.SYSTEM_ONLY);
-                    assertThat(ReflectionTestUtils.getField(contexas, "anthropicApi"))
-                            .isSameAs(ReflectionTestUtils.getField(application, "anthropicApi"));
-                    assertThat(ReflectionTestUtils.getField(contexas, "retryTemplate"))
-                            .isSameAs(ReflectionTestUtils.getField(application, "retryTemplate"));
+                    AnthropicChatOptions applications = (AnthropicChatOptions) application.getOptions();
+                    assertThat(defaults.getApiKey()).isEqualTo(applications.getApiKey());
+                    assertThat(defaults.getBaseUrl()).isEqualTo(applications.getBaseUrl());
+                    assertThat(defaults.getMaxRetries()).isEqualTo(applications.getMaxRetries());
+                    assertThat(defaults.getTimeout()).isEqualTo(applications.getTimeout());
+                    assertThat(((AnthropicChatModel) contexas).getAnthropicClient())
+                            .isNotSameAs(((AnthropicChatModel) application).getAnthropicClient());
                 });
     }
 
+    /**
+     * Contexa's copy of an application's OpenAI model whose options carry its credentials runs on clients of its own
+     * built from them, with the same connection settings.
+     */
     @Test
-    @DisplayName("Contexa가 부르는 OpenAI 모델은 앱 빈의 복사본이고 추론 모델의 토큰 한도 필드와 샘플링 조정이 복사본에만 붙는다")
+    @DisplayName("The OpenAI model Contexa calls is a copy of the application's bean with the reasoning model token field and sampling adjustment only on the copy, on clients of its own")
     void contexaCallsACopyOfTheApplicationsOpenAiModel() {
         runner().withPropertyValues("contexa.llm.selection.chat.priority=openai")
-                .withBean("openAiChatModel", ChatModel.class, ApplicationChatModelOptionsScopeTest::applicationsOpenAiModel)
+                .withBean("openAiChatModel", ChatModel.class, () -> applicationsOpenAiModel(null))
                 .run(context -> {
                     ChatModel application = context.getBean("openAiChatModel", ChatModel.class);
                     ChatModel contexas = context.getBean("contexaPrimaryChatModel", ChatModel.class);
 
                     assertThat(contexas).isInstanceOf(OpenAiChatModel.class).isNotSameAs(application);
-                    OpenAiChatOptions defaults = (OpenAiChatOptions) contexas.getDefaultOptions();
+                    OpenAiChatOptions defaults = (OpenAiChatOptions) contexas.getOptions();
                     assertThat(defaults.getModel()).isEqualTo("gpt-5-nano");
                     assertThat(defaults.getTemperature()).isNull();
                     assertThat(defaults.getMaxTokens()).isNull();
                     assertThat(defaults.getMaxCompletionTokens()).isEqualTo(100);
-                    assertThat(ReflectionTestUtils.getField(contexas, "openAiApi"))
-                            .isSameAs(ReflectionTestUtils.getField(application, "openAiApi"));
+                    OpenAiChatOptions applications = (OpenAiChatOptions) application.getOptions();
+                    assertThat(defaults.getApiKey()).isEqualTo(applications.getApiKey());
+                    assertThat(defaults.getBaseUrl()).isEqualTo(applications.getBaseUrl());
+                    assertThat(defaults.getMaxRetries()).isEqualTo(applications.getMaxRetries());
+                    assertThat(defaults.getTimeout()).isEqualTo(applications.getTimeout());
+                    assertThat(ReflectionTestUtils.getField(contexas, "openAiClient"))
+                            .isNotSameAs(ReflectionTestUtils.getField(application, "openAiClient"));
+                    assertThat(ReflectionTestUtils.getField(contexas, "openAiClientAsync"))
+                            .isNotSameAs(ReflectionTestUtils.getField(application, "openAiClientAsync"));
                 });
     }
 
     /**
-     * What goes over the wire: the application's call through its own bean, with options of its own, sends the
-     * temperature it set and marks no cache, as without Contexa; Contexa's call, with the options Contexa builds from the
-     * model it calls, sends no sampling value and marks the system prompt.
+     * What goes over the wire: the application's call through its own bean, with options of its own, marks no cache, as
+     * without Contexa (Spring AI 2.1 sends no sampling value to any Claude model, the application's own call included);
+     * Contexa's call, with the options Contexa builds from the model it calls, sends no sampling value and marks the
+     * system prompt.
      */
     @Test
-    @DisplayName("앱의 호출 본문은 Contexa가 없을 때와 같고 Contexa의 호출 본문에만 조정이 실린다")
+    @DisplayName("The application's call body is the one without Contexa and only Contexa's call body carries the adjustment")
     void onlyContexasCallCarriesTheAdjustment() throws Exception {
-        List<String> bodies = new CopyOnWriteArrayList<>();
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", exchange -> {
-            bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] answer = ANSWER.getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, answer.length);
-            try (OutputStream out = exchange.getResponseBody()) {
-                out.write(answer);
-            }
-        });
-        server.start();
+        FakeProviders providers = FakeProviders.start();
         try {
-            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
-            runner().withBean("anthropicChatModel", ChatModel.class, () -> applicationsAnthropicModel(baseUrl))
+            runner().withBean("anthropicChatModel", ChatModel.class,
+                            () -> applicationsAnthropicModel(providers.baseUrl()))
                     .run(context -> {
                         List<Message> messages = List.of(new SystemMessage("You decide."), new UserMessage("hello"));
                         context.getBean("anthropicChatModel", ChatModel.class)
@@ -200,29 +205,31 @@ class ApplicationChatModelOptionsScopeTest {
                                 ExecutionContext.from(prompt), contexas)));
                     });
         } finally {
-            server.stop(0);
+            providers.stop();
         }
 
-        assertThat(bodies).hasSize(2);
-        assertThat(bodies.get(0)).as("the application's call").contains("\"temperature\":0.8")
+        assertThat(providers.bodies).hasSize(2);
+        assertThat(providers.bodies.get(0)).as("the application's call").doesNotContain("\"temperature\"")
                 .doesNotContain("cache_control");
-        assertThat(bodies.get(1)).as("Contexa's call").doesNotContain("\"temperature\"").contains("cache_control");
+        assertThat(providers.bodies.get(1)).as("Contexa's call").doesNotContain("\"temperature\"")
+                .contains("cache_control");
     }
 
     /**
-     * A subclass of the provider's model is no class Contexa makes a copy of: Contexa calls the application's bean as it
-     * is. Its calls through Contexa's orchestrator, the path that took the refused defaults out of the model they were
-     * handed, leave the bean's default options as the application gave them, and the application's own call sends the
-     * body it sends without Contexa; Contexa's call carries what Contexa asks for in its request.
+     * A chat model of the application's own class around a provider's model (Spring AI 2's provider model classes are
+     * final, so this is the model Contexa makes no copy of): Contexa calls the application's bean as it is. Its calls
+     * through Contexa's orchestrator leave the bean's default options as the application gave them, and the
+     * application's own call sends the body it sends without Contexa; Contexa's call carries what Contexa asks for in its
+     * request.
      */
     @Test
-    @DisplayName("복사할 수 없는 앱 Anthropic 하위 클래스 모델도 Contexa 호출 뒤 앱 호출 본문이 Contexa가 없을 때와 같다")
-    void anApplicationsAnthropicSubclassSendsTheBodyOfWithoutContexa() throws Exception {
+    @DisplayName("After a Contexa call on an application Anthropic model of a class of its own, the application's call body is the one without Contexa")
+    void anApplicationsAnthropicModelOfItsOwnClassSendsTheBodyOfWithoutContexa() throws Exception {
         FakeProviders providers = FakeProviders.start();
         try {
-            String withoutContexa = providers.callAnthropic(providers.applicationsAnthropicSubclass());
+            String withoutContexa = providers.callAnthropic(providers.applicationsAnthropicModelOfItsOwnClass());
             List<String> inContext = new ArrayList<>();
-            runner().withBean("anthropicChatModel", ChatModel.class, providers::applicationsAnthropicSubclass)
+            runner().withBean("anthropicChatModel", ChatModel.class, providers::applicationsAnthropicModelOfItsOwnClass)
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         ChatModel application = context.getBean("anthropicChatModel", ChatModel.class);
@@ -231,7 +238,7 @@ class ApplicationChatModelOptionsScopeTest {
                         contexasCall(context.getBean(UnifiedLLMOrchestrator.class));
                         inContext.add(providers.bodies.get(providers.bodies.size() - 1));
                         inContext.add(providers.callAnthropic(application));
-                        AnthropicChatOptions defaults = (AnthropicChatOptions) application.getDefaultOptions();
+                        AnthropicChatOptions defaults = (AnthropicChatOptions) application.getOptions();
                         assertThat(defaults.getTemperature()).isEqualTo(0.8d);
                         assertThat(defaults.getTopK()).isEqualTo(5);
                     });
@@ -246,14 +253,14 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     @Test
-    @DisplayName("복사할 수 없는 앱 OpenAI 하위 클래스 모델도 Contexa 호출 뒤 앱 호출 본문이 Contexa가 없을 때와 같다")
-    void anApplicationsOpenAiSubclassSendsTheBodyOfWithoutContexa() throws Exception {
+    @DisplayName("After a Contexa call on an application OpenAI model of a class of its own, the application's call body is the one without Contexa")
+    void anApplicationsOpenAiModelOfItsOwnClassSendsTheBodyOfWithoutContexa() throws Exception {
         FakeProviders providers = FakeProviders.start();
         try {
-            String withoutContexa = providers.callOpenAi(providers.applicationsOpenAiSubclass());
+            String withoutContexa = providers.callOpenAi(providers.applicationsOpenAiModelOfItsOwnClass());
             List<String> inContext = new ArrayList<>();
             runner().withPropertyValues("contexa.llm.selection.chat.priority=openai")
-                    .withBean("openAiChatModel", ChatModel.class, providers::applicationsOpenAiSubclass)
+                    .withBean("openAiChatModel", ChatModel.class, providers::applicationsOpenAiModelOfItsOwnClass)
                     .run(context -> {
                         assertThat(context).hasNotFailed();
                         ChatModel application = context.getBean("openAiChatModel", ChatModel.class);
@@ -262,7 +269,7 @@ class ApplicationChatModelOptionsScopeTest {
                         contexasCall(context.getBean(UnifiedLLMOrchestrator.class));
                         inContext.add(providers.bodies.get(providers.bodies.size() - 1));
                         inContext.add(providers.callOpenAi(application));
-                        OpenAiChatOptions defaults = (OpenAiChatOptions) application.getDefaultOptions();
+                        OpenAiChatOptions defaults = (OpenAiChatOptions) application.getOptions();
                         assertThat(defaults.getTemperature()).isEqualTo(0.7d);
                         assertThat(defaults.getMaxTokens()).isEqualTo(100);
                         assertThat(defaults.getMaxCompletionTokens()).isNull();
@@ -281,28 +288,30 @@ class ApplicationChatModelOptionsScopeTest {
     private static void contexasCall(UnifiedLLMOrchestrator orchestrator) {
         ExecutionContext call = ExecutionContext.from(
                 new Prompt(List.of(new SystemMessage("You decide."), new UserMessage("hello"))));
-        call.setRequestId("application-subclass");
+        call.setRequestId("application-own-class");
         call.setMaxTokens(300);
         call.setTemperature(0.0d);
         call.addMetadata("disableRetries", true);
         orchestrator.execute(call).block();
     }
 
-    /** An application's Anthropic model of a class of its own. */
-    static final class ApplicationsAnthropicModel extends AnthropicChatModel {
+    /** An application's chat model of a class of its own that calls a provider's model. */
+    static final class ApplicationsChatModel implements ChatModel {
 
-        ApplicationsAnthropicModel(AnthropicApi api, AnthropicChatOptions options) {
-            super(api, options, ToolCallingManager.builder().build(), RetryUtils.DEFAULT_RETRY_TEMPLATE,
-                    ObservationRegistry.NOOP);
+        private final ChatModel provider;
+
+        ApplicationsChatModel(ChatModel provider) {
+            this.provider = provider;
         }
-    }
 
-    /** An application's OpenAI model of a class of its own. */
-    static final class ApplicationsOpenAiModel extends OpenAiChatModel {
+        @Override
+        public ChatResponse call(Prompt prompt) {
+            return provider.call(prompt);
+        }
 
-        ApplicationsOpenAiModel(OpenAiApi api, OpenAiChatOptions options) {
-            super(api, options, ToolCallingManager.builder().build(), RetryUtils.DEFAULT_RETRY_TEMPLATE,
-                    ObservationRegistry.NOOP);
+        @Override
+        public ChatOptions getOptions() {
+            return provider.getOptions();
         }
     }
 
@@ -311,8 +320,8 @@ class ApplicationChatModelOptionsScopeTest {
 
         private static final String OPENAI_ANSWER = "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion\",\"created\":1,"
                 + "\"model\":\"gpt-5-nano\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\","
-                + "\"content\":\"ok\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":1,"
-                + "\"completion_tokens\":1,\"total_tokens\":2}}";
+                + "\"content\":\"ok\",\"refusal\":null},\"logprobs\":null,\"finish_reason\":\"stop\"}],"
+                + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}";
 
         private final List<String> bodies = new CopyOnWriteArrayList<>();
         private final HttpServer server;
@@ -342,15 +351,12 @@ class ApplicationChatModelOptionsScopeTest {
             return "http://127.0.0.1:" + server.getAddress().getPort();
         }
 
-        ApplicationsAnthropicModel applicationsAnthropicSubclass() {
-            return new ApplicationsAnthropicModel(AnthropicApi.builder().apiKey("test").baseUrl(baseUrl()).build(),
-                    AnthropicChatOptions.builder().model("claude-haiku-5-5").temperature(0.8d).topK(5).maxTokens(500)
-                            .build());
+        ApplicationsChatModel applicationsAnthropicModelOfItsOwnClass() {
+            return new ApplicationsChatModel(applicationsAnthropicModel(baseUrl()));
         }
 
-        ApplicationsOpenAiModel applicationsOpenAiSubclass() {
-            return new ApplicationsOpenAiModel(OpenAiApi.builder().apiKey("test").baseUrl(baseUrl()).build(),
-                    OpenAiChatOptions.builder().model("gpt-5-nano").temperature(0.7d).maxTokens(100).build());
+        ApplicationsChatModel applicationsOpenAiModelOfItsOwnClass() {
+            return new ApplicationsChatModel(applicationsOpenAiModel(baseUrl()));
         }
 
         /** The application's own call through its model, with options of its own; the body it sent. */

@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.components.prompt.quality;
 import java.util.Locale;
 
 /**
- * An action a security decision ends in, as the quality measurement grades it (plan 3.3). Only these four are
+ * An action a security decision ends in, as the quality measurement grades it. Only these four are
  * decisions; anything else an answer carries is read as no action.
  */
 public enum QualityAction {

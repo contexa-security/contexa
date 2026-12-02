@@ -35,10 +35,10 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.domain.EntityScan;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
@@ -56,7 +56,7 @@ class CoreDataAutoConfigurationTest {
             "hibernate.jdbc.use_scrollable_resultset"
     };
 
-    /** Contexa's query factory as the start declares it: by its name, and no autowire candidate (F-02). */
+    /** Contexa's query factory as the start declares it: by its name, and no autowire candidate. */
     private static final String CONTEXA_QUERY_FACTORY = "contexaJpaQueryFactory";
 
     private static PostgresTestDatabase applicationDatabase;
@@ -102,7 +102,7 @@ class CoreDataAutoConfigurationTest {
                 .containsEntry("hibernate.physical_naming_strategy",
                         "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy")
                 .containsEntry("hibernate.implicit_naming_strategy",
-                        "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy")
+                        "org.springframework.boot.hibernate.SpringImplicitNamingStrategy")
                 .containsEntry("hibernate.hbm2ddl.auto", "validate")
                 .containsEntry("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
     }

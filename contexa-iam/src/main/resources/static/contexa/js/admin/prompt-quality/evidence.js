@@ -1,5 +1,5 @@
 /*
- * Prompt quality assurance: the sealed evidence (quality plan 3.7, 3.8), the two sealed prompt screens joined. The list
+ * Prompt quality assurance: the sealed evidence, the two sealed prompt screens joined. The list
  * answers which decisions were sealed and whether their record is whole: the band (the period, the sealed count), four
  * key numbers, the filter box and the list with the three checks of the evidence audit. A decision answers what it was
  * made from: "replay" and "add as a case", the decision beside the audit of its record, what went into it (the prompt,
@@ -25,7 +25,7 @@
     const replayApi = root.dataset.replayApi;
     const packageId = root.dataset.packageId;
 
-    /** The checks of the evidence audit in their order (plan 2.1): the code, the list's column and the key card's icon. */
+    /** The checks of the evidence audit in their order: the code, the list's column and the key card's icon. */
     const CHECKS = [{code: 'SEAL_INTEGRITY', column: 'integrity', icon: 'fa-fingerprint'},
         {code: 'BUNDLE_TRACE', column: 'trace', icon: 'fa-route'},
         {code: 'SOURCE_TRUTH', column: 'source', icon: 'fa-database'}];
@@ -254,9 +254,9 @@
 
     // ===== a sealed decision =====
 
-    // Plan 3.12 D7: the engine says a package of a version this build no longer ships cannot be inspected again; the
+    // The engine says a package of a version this build no longer ships cannot be inspected again; the
     // reader sees it in their words, as the sealed prompt detail showed it.
-    const EARLIER_VERSION = '(decision D7)';
+    const EARLIER_VERSION = 'so it cannot be inspected again';
 
     /** The engine's reason of a finding, in the reader's words where the screens have them. */
     function reasonText(reason) {
@@ -317,7 +317,7 @@
     }
 
     /**
-     * K230, as PV.fold does on the version screens: what a folded part holds is out of the page until it is opened,
+     * As PV.fold does on the version screens: what a folded part holds is out of the page until it is opened,
      * since a closed details still lays it out under its summary in some browsers, here over the card's foot. It comes
      * back each time the part opens. The parts it hides have no display of their own, so their hidden holds.
      */
@@ -332,7 +332,7 @@
     }
 
     /**
-     * K230: the stored results as rows of the card's own kind, as its checks are: each result's time with its
+     * The stored results as rows of the card's own kind, as its checks are: each result's time with its
      * inspector, dictionary, counts and start in words beside its verdict badge, wrapping in the card's width. A table
      * of seven columns cannot keep its numbers and heads whole in a third of the screen.
      */
@@ -564,7 +564,7 @@
         }
     }
 
-    /** The right answer of the decision as a labelled case (plan 3.6); a decision that is not sealed is refused. */
+    /** The right answer of the decision as a labelled case; a decision that is not sealed is refused. */
     async function promoteDecision(detail) {
         const answer = global.PQA_CASE_ANSWER.fields({action: detail.action});
         const asked = await P.dialog({title: m('promote.title'),

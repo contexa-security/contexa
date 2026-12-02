@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.version;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.prompt.PromptContextComposer;
@@ -62,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -87,7 +88,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 6-6 on a database with the schema of a new installation: what the version screens show of the versions, the
+ * Run on a database with the schema of a new installation: what the version screens show of the versions, the
  * labels and the checks, and what their changes do: a new version saved from the screen's form, used for decisions
  * through the release gate, hidden, a canary and a shadow started and stopped, changes carried onto a newer product
  * version, and the history the audit log keeps.
@@ -99,7 +100,7 @@ class PromptVersionConsolePostgresTest {
     private static final Map<String, PromptVersionService.RegistryTarget> TARGETS = Map.of(PROMPT,
             new PromptVersionService.RegistryTarget("SecurityDecisionStandard", "CORTEX_PROMPT_CONTRACT_V5",
                     "SecurityDecisionStandardPromptTemplate", "contexa-cortex-core"));
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-17T09:00:00Z"), ZoneOffset.UTC);
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
@@ -248,7 +249,7 @@ class PromptVersionConsolePostgresTest {
         assertThat(untitled.checks()).filteredOn(row -> row.key().equals("CONTENT")).singleElement()
                 .satisfies(row -> assertThat(row.passed()).isFalse());
 
-        // K67: a reference block under the title of a standard block fails the content row with its problem.
+        // A reference block under the title of a standard block fails the content row with its problem.
         CheckView standardTitle = console.check(null, form(1, List.of(),
                 List.of(add("org-closing", "Decision facts", CLOSING, "REQUEST"))));
         assertThat(standardTitle.passed()).isFalse();
@@ -384,8 +385,8 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * K134 (plan 3.3): carried onto a newer product version, a version on a chain of organization versions brings the
-     * changes of the whole chain: the block an earlier version added with the words a later one gave it (K131), the
+     * Carried onto a newer product version, a version on a chain of organization versions brings the
+     * changes of the whole chain: the block an earlier version added with the words a later one gave it, the
      * block added after it, and the change of a part the newer product fixed, shown as one that cannot be carried. The
      * version saved from the draft draws the blocks as the version it came from did.
      */
@@ -436,7 +437,7 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * Plan 3.3: the label stays on an older Contexa version when a newer one is registered; the list says so, and the
+     * The label stays on an older Contexa version when a newer one is registered; the list says so, and the
      * newer one is used as it is (nothing to carry).
      */
     @Test
@@ -459,7 +460,7 @@ class PromptVersionConsolePostgresTest {
         });
     }
 
-    /** Plan 3.5: a prepared part the base put in can be taken out again in the next version. */
+    /** A prepared part the base put in can be taken out again in the next version. */
     @Test
     void aPreparedPartTheBaseIncludedCanBeTakenOutInTheNextVersion() {
         console.create(null, form(1, List.of(new FormPart("decision-rules", "INCLUDE", null, null, null)), List.of()),
@@ -482,7 +483,7 @@ class PromptVersionConsolePostgresTest {
         return line.substring("release:".length()).trim();
     }
 
-    /** The confirmation of "use for decisions" shows the gate's answer for the version in use (plan 3.9). */
+    /** The confirmation of "use for decisions" shows the gate's answer for the version in use. */
     @Test
     void theConfirmationOfUsingAVersionShowsTheGatesAnswer() {
         console.create(null, form(1, List.of(change("how-to-judge", "Weigh the duty roster first.")), List.of()), "admin");
@@ -501,8 +502,8 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * Plan 2.1: the conditions a version inherits from the policy of its product are named apart from the blockers the
-     * customers act on; plan 3.4: a target without a quality gate (the gate leaves it out) has none to show.
+     * The conditions a version inherits from the policy of its product are named apart from the blockers the
+     * customers act on; a target without a quality gate (the gate leaves it out) has none to show.
      */
     @Test
     void theConfirmationNamesTheConditionsOfTheProductPolicyApart() {
@@ -524,7 +525,7 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * Plan 3.4: "save and measure": a saved version of the security decision is measured at once, and asking to use it
+     * "Save and measure": a saved version of the security decision is measured at once, and asking to use it
      * at once (the earlier "save and use for decisions") measures it too instead of using it. A measurement that cannot
      * start leaves the version saved and says why.
      */
@@ -618,7 +619,7 @@ class PromptVersionConsolePostgresTest {
             + CLOSING + "\n";
 
     /**
-     * K64: the checks of the new version screen count a block added to the user prompt in the size and in the decision
+     * The checks of the new version screen count a block added to the user prompt in the size and in the decision
      * time they estimate, as the prompt draws it with its header.
      */
     @Test
@@ -644,7 +645,7 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * K69 (plan 3.10 (2)): the size of a version counts the blocks it adds to the user prompt with its system prompt, as
+     * The size of a version counts the blocks it adds to the user prompt with its system prompt, as
      * the prompt draws them, against its base, and the decision time that size is estimated to add counts them too.
      */
     @Test
@@ -695,7 +696,7 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * Plan 3.10 (2): the finished prompt of a version shows the latest sealed decision drawn with that version, the
+     * The finished prompt of a version shows the latest sealed decision drawn with that version, the
      * blocks it adds at their places, even when no decision ran it yet; the decision a version drew is shown as it was
      * drawn. A decision that cannot be drawn again is shown as it was drawn, with why and the added blocks beside it;
      * without any sealed decision there is no user prompt.
@@ -718,7 +719,7 @@ class PromptVersionConsolePostgresTest {
         assertThat(product.user()).isEqualTo("the user prompt v1.0 drew");
         assertThat(product.drawnWithThisVersion()).isTrue();
         assertThat(product.drawnAgain()).isFalse();
-        // K71: the state of the sealed package, as the replay screen tells it.
+        // The state of the sealed package, as the replay screen tells it.
         assertThat(product.integrity()).isEqualTo("VERIFIED");
 
         String productDrawn = replays.drawPackage("pkg-1", "v1.0").orElseThrow().drawing().userPrompt();
@@ -731,7 +732,7 @@ class PromptVersionConsolePostgresTest {
         assertThat(organization.notDrawn()).isNull();
         assertThat(organization.integrity()).isEqualTo("VERIFIED");
 
-        // K71: a package changed after its seal is still drawn, and the preview says so as the replay does.
+        // A package changed after its seal is still drawn, and the preview says so as the replay does.
         jdbc.update("update ctxa_sealed_evidence_package set decision_json = '{\"action\":\"BLOCK\"}' where"
                 + " package_id = 'pkg-1'");
         assertThat(console.version(null, PROMPT, 1).orElseThrow().preview().integrity()).isEqualTo("MISMATCH");
@@ -787,7 +788,7 @@ class PromptVersionConsolePostgresTest {
     }
 
     /**
-     * K131 (plan 3.5): a block added in one version, changed in the next, changed again in the one after and deleted at
+     * A block added in one version, changed in the next, changed again in the one after and deleted at
      * last is counted in each version's size and drawn in its finished prompt with its latest words, the decision drawn
      * again as a replay draws it; shown as it was drawn, the block this version draws is listed beside it; deleted, it
      * is counted and drawn no more.

@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The rules every {@link DelegationRegistry} follows (docs/agent OC-1): what a delegation must state, how it is
+ * The rules every {@link DelegationRegistry} follows: what a delegation must state, how it is
  * normalised, and which delegation a request runs under.
  */
 public final class AgentDelegations {
@@ -116,7 +116,7 @@ public final class AgentDelegations {
     /**
      * The delegation an agent's request runs under, read the way the decision's own lookup reads it
      * ({@link RegistryDelegationRecordLookup}): the delegation the request names when it is the person's to that
-     * agent, else the current one in the request's tenant, else (CF-13) the current one recorded without a tenant.
+     * agent, else the current one in the request's tenant, else the current one recorded without a tenant.
      */
     public static Optional<AgentDelegation> forRequest(DelegationRegistry registry, @Nullable String tenantId,
                                                        String delegatorId, String agentId,

@@ -126,11 +126,11 @@ class ZeroTrustEventListenerTest {
     }
 
     /**
-     * R4-L3: a request path and a scenario are the client's own text, so an authorization event that names the former
+     * A request path and a scenario are the client's own text, so an authorization event that names the former
      * verification probe path or scenario is filtered like any other; nothing in it forces an analysis.
      */
     @Test
-    @DisplayName("docs/agent A5-1: an agent acting for the user is answered by its own decision, not the user's")
+    @DisplayName("An agent acting for the user is answered by its own decision, not the user's")
     void anAgentsRequestIsAnsweredByTheAgentsOwnDecision() {
         ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("test")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
@@ -155,9 +155,9 @@ class ZeroTrustEventListenerTest {
     }
 
     /**
-     * docs/agent A5-1 (ZeroTrustSubject): the person's BLOCK stops an agent acting for the person. A synchronous request
-     * of the agent with no decision of its own was analysed in place and let through by the analysis while the person
-     * was blocked (ownership harness 2026-11-03, finding F-5); the BLOCK in force answers it instead, as it does an
+     * The person's BLOCK stops an agent acting for the person (ZeroTrustSubject). A synchronous request of the agent
+     * with no decision of its own was analysed in place and let through by the analysis while the person was blocked;
+     * the BLOCK in force answers it instead, as it does an
      * asynchronous one.
      */
     @Test
@@ -184,6 +184,7 @@ class ZeroTrustEventListenerTest {
     }
 
     @Test
+    @DisplayName("An authorization event naming the probe path is filtered like any other")
     void anAuthorizationEventNamingTheProbePathIsFilteredLikeAnyOther() {
         ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("test")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
@@ -248,8 +249,8 @@ class ZeroTrustEventListenerTest {
     }
 
     /**
-     * docs/agent A7-2 (2026-10-23, user approval): an ALLOW in force answers an asynchronous request of its session
-     * without analysis (N-SES-1) but not a synchronous one, which is decided itself; a restriction in force answers
+     * An ALLOW in force answers an asynchronous request of its session
+     * without analysis but not a synchronous one, which is decided itself; a restriction in force answers
      * both, and a decision waiting for its audit record is not asked again for either.
      */
     @Test
@@ -287,10 +288,11 @@ class ZeroTrustEventListenerTest {
     }
 
     /**
-     * Console design 7.5: a protected call the decision in force answers is a reuse, one held back by a decision waiting
+     * A protected call the decision in force answers is a reuse, one held back by a decision waiting
      * for its audit record is a skip, and one sent to the analysis is counted by its decision row instead.
      */
     @Test
+    @DisplayName("The calls settled here are counted for the coverage")
     void theCallsSettledHereAreCountedForTheCoverage() {
         ZeroTrustCoverageCounter coverage = new ZeroTrustCoverageCounter(null, "node", null);
         listener.setCoverageCounter(coverage);
@@ -372,8 +374,9 @@ class ZeroTrustEventListenerTest {
         verify(securityEventPublisher, never()).publishGenericSecurityEvent(any());
     }
 
-    /** PR-21: a mode that allows no analysis stopped the method interceptor only; a sign-in still reached the model. */
+    /** A mode that allows no analysis once stopped the method interceptor only, and a sign-in still reached the model. */
     @ParameterizedTest
+    @DisplayName("A mode without analysis sends nothing to the analysis")
     @EnumSource(value = SecurityZeroTrustProperties.EnforcementMode.class, names = {"DISABLED", "OBSERVE"})
     void aModeWithoutAnalysisSendsNothingToTheAnalysis(SecurityZeroTrustProperties.EnforcementMode mode) {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
@@ -394,6 +397,7 @@ class ZeroTrustEventListenerTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A mode with analysis sends a second factor but not a sign in to it")
     @EnumSource(value = SecurityZeroTrustProperties.EnforcementMode.class, names = {"SHADOW", "ENFORCE"})
     void aModeWithAnalysisSendsASecondFactorButNotASignInToIt(SecurityZeroTrustProperties.EnforcementMode mode) {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
@@ -440,7 +444,7 @@ class ZeroTrustEventListenerTest {
     }
 
     @Test
-    @DisplayName("a request answered by the decision in force is kept in its session without analysis (N-SES-1)")
+    @DisplayName("a request answered by the decision in force is kept in its session without analysis")
     void authorizationEvent_decisionInForce_isRecordedWithoutAnalysis() {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         listener.setUnanalysedRequestRecorder(unanalysed);
@@ -462,7 +466,7 @@ class ZeroTrustEventListenerTest {
     }
 
     @Test
-    @DisplayName("a request that goes to analysis is not recorded by the listener (N-SES-1)")
+    @DisplayName("a request that goes to analysis is not recorded by the listener")
     void authorizationEvent_pendingAnalysis_isNotRecordedByTheListener() {
         UnanalysedRequestRecorder unanalysed = mock(UnanalysedRequestRecorder.class);
         listener.setUnanalysedRequestRecorder(unanalysed);

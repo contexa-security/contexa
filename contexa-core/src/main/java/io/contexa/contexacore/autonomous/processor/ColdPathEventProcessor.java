@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @RequiredArgsConstructor
 public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStore {
 
-    /** W6-9 (P6-CHANGE-6): the shadow run of a candidate bundle after the decision; none when not configured. */
+    /** The shadow run of a candidate bundle after the decision; none when not configured. */
     private PromptShadowRunner shadowRunner;
 
     /** The shadow run's analysis: the same layers, publishing nothing and keeping its own escalation windows. */
@@ -67,7 +67,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
     private static final int ESCALATE_SAMPLE_WINDOW = 100;
     private static final Duration ESCALATION_WINDOW_IDLE_TTL = Duration.ofHours(24);
     private static final double ESCALATE_RATE_THRESHOLD = 0.5;
-    /** QF-42: the most escalation protection windows kept unless configured otherwise. */
+    /** The most escalation protection windows kept unless configured otherwise. */
     public static final int DEFAULT_MAX_ESCALATION_WINDOWS = 10_000;
     private final ConcurrentMap<String, EscalationProtectionWindow> escalationProtectionWindows = new ConcurrentHashMap<>();
     private volatile int maxEscalationWindows = DEFAULT_MAX_ESCALATION_WINDOWS;
@@ -86,7 +86,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
                 );
             }
 
-            // W6-9: the shadow run's copy is the event as it came, before the decision writes into it.
+            // The shadow run's copy is the event as it came, before the decision writes into it.
             SecurityEvent shadowCopy = shadowRunner != null ? shadowRunner.prepare(event) : null;
             String requestPath = extractRequestPath(event);
             Map<String, Object> listenerMetadata = buildListenerMetadata(event, requestPath);
@@ -98,8 +98,8 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
                     .success(true)
                     .build();
             ThreatAnalysisResult analysisResult = performTieredAIAnalysis(event, riskScore, listenerMetadata);
-            // N-L2-1: the first prompt was kept only for the second pass; N-RSN-1: so were the first reason codes,
-            // and (V-3) the explanations it weighed.
+            // The first prompt was kept only for the second pass; so were the first reason codes,
+            // and the explanations it weighed.
             if (event.getMetadata() != null) {
                 event.getMetadata().remove(PromptRuntimeTelemetrySupport.FIRST_PASS_USER_PROMPT);
                 event.getMetadata().remove(PromptRuntimeTelemetrySupport.FIRST_PASS_REASON_CODES);
@@ -198,7 +198,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
                 Map<String, Object> layer1Snapshot = buildAssessmentSnapshot(layer1Assessment, "LAYER1");
                 result.setLayer1AssessmentSnapshot(layer1Snapshot);
                 putAssessmentSnapshot(event, "layer1Assessment", layer1Snapshot);
-                // N-RSN-1: the first pass's reason codes stay for the Layer2 second pass (the snapshot keeps none); a
+                // The first pass's reason codes stay for the Layer2 second pass (the snapshot keeps none); a
                 // second pass that keeps the first verdict without a model call keeps them with it.
                 putFirstPassReasonCodes(event, layer1Assessment);
                 Map<String, Object> pipelineMetadata = buildPipelineMetadata(event, requestPath);
@@ -447,7 +447,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
     }
 
     /**
-     * W6-9: sets the shadow run. Its copy is analysed by the same layers on a processor of its own, so the user's live
+     * Sets the shadow run. Its copy is analysed by the same layers on a processor of its own, so the user's live
      * analysis shows only the decision and the decision's escalation windows count only decisions.
      */
     public void setShadowRunner(PromptShadowRunner shadowRunner) {
@@ -460,7 +460,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
     }
 
     /**
-     * QF-42: the most escalation protection windows kept, at least one; past it the sweep releases the windows idle the
+     * The most escalation protection windows kept, at least one; past it the sweep releases the windows idle the
      * longest first, on top of the day an idle window is kept. A released window starts its count anew, as one idle for
      * a day does. The shadow run's windows keep the same bound.
      */
@@ -486,7 +486,7 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
     }
 
     /**
-     * QF-42: keeps at most {@link #maxEscalationWindows} windows, releasing the ones idle the longest first. One pass
+     * Keeps at most {@link #maxEscalationWindows} windows, releasing the ones idle the longest first. One pass
      * chooses them; a window recorded since it was chosen stays.
      */
     private void releaseLongestIdleEscalationWindows() {
@@ -620,9 +620,9 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
         private String reasoning;
         private String llmReasoning;
         private List<SecurityDecisionOutputContract.Citation> reasonCodes;
-        /** V-3: the explanations a v21 model weighed; none before v21. */
+        /** The explanations a v21 model weighed; none before v21. */
         private List<Map<String, Object>> hypotheses;
-        /** Quality plan 3.6: what the response check found of the reason codes of the answer that was kept. */
+        /** What the response check found of the reason codes of the answer that was kept. */
         private SecurityDecisionCitationCheck citationCheck;
         private Boolean llmDecisionPresent;
         private Boolean technicalFallbackApplied;
@@ -1026,12 +1026,12 @@ public class ColdPathEventProcessor implements IPathProcessor, ExpiringStateStor
         event.getMetadata().put(key, snapshot);
     }
 
-    /** N-RSN-1: the first pass's reason codes for the Layer2 second pass, under their own key; none without codes. */
+    /** The first pass's reason codes for the Layer2 second pass, under their own key; none without codes. */
     private void putFirstPassReasonCodes(SecurityEvent event, ThreatAssessment layer1Assessment) {
         if (event == null || event.getMetadata() == null) {
             return;
         }
-        // V-3: the explanations a v21 first pass weighed go with its verdict as its reason codes do.
+        // The explanations a v21 first pass weighed go with its verdict as its reason codes do.
         List<Map<String, Object>> hypotheses = layer1Assessment != null ? layer1Assessment.getHypotheses() : null;
         if (hypotheses == null || hypotheses.isEmpty()) {
             event.getMetadata().remove(PromptRuntimeTelemetrySupport.FIRST_PASS_HYPOTHESES);

@@ -7,7 +7,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The action family of a request comes from one order of sources (W2-1): a declared value, the protected method's
+ * The action family of a request comes from one order of sources: a declared value, the protected method's
  * name, the fixed words of the URL template, the HTTP method. The result says which source decided it and whether it
  * was declared or inferred.
  */
@@ -33,7 +33,7 @@ class ActionFamilyResolverTest {
         ActionFamilyResolver.Resolution requestFirst = ActionFamilyResolver.resolve(Map.of(
                 "actionFamily", "READ", "protectableActionFamily", "EXPORT"));
 
-        // W2-11: the descriptor of the protected method is a host declaration, below what the request declares.
+        // The descriptor of the protected method is a host declaration, below what the request declares.
         assertThat(declared.family()).isEqualTo(ActionFamily.EXPORT);
         assertThat(declared.source()).isEqualTo("host:protectableActionFamily");
         assertThat(requestFirst.family()).isEqualTo(ActionFamily.READ);

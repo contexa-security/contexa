@@ -26,7 +26,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Records every agent request in the {@link AgentRegistry} (A1-6), so an agent is known from its first request, with
+ * Records every agent request in the {@link AgentRegistry}, so an agent is known from its first request, with
  * its tenant, subject kind and client. The same agent is written at most once an interval; a failed write is logged
  * and retried with the next request, and never fails the request.
  */

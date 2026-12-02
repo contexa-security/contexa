@@ -102,7 +102,6 @@
 
         /**
          * Create or retrieve Device ID
-         * Legacy: same code was duplicated across 7 of 8 files
          */
         getDeviceId() {
             const storageKey = 'deviceId';
@@ -118,7 +117,6 @@
 
         /**
          * Convert Base64URL to ArrayBuffer (required by WebAuthn)
-         * Legacy: same code was duplicated across 3 files
          */
         base64UrlToArrayBuffer(base64Url) {
             if (!base64Url) return new ArrayBuffer(0);
@@ -139,7 +137,6 @@
 
         /**
          * Convert ArrayBuffer to Base64URL (required by WebAuthn)
-         * Legacy: same code was duplicated across 3 files
          */
         arrayBufferToBase64Url(buffer) {
             if (!buffer) return '';
@@ -156,8 +153,7 @@
         },
 
         /**
-         * Build common fetch headers (P0 fix: add X-MFA-Step-Id)
-         * Legacy: header build logic was duplicated across 8 files
+         * Build common fetch headers, X-MFA-Step-Id included
          */
         createHeaders(options = {}) {
             const contentType = options.contentType || 'application/json';
@@ -191,7 +187,7 @@
         /**
          * Logging utility
          */
-        /** A copy of a server answer without its tokens, for the console (CL-9). */
+        /** A copy of a server answer without its tokens, for the console. */
         redact(data) {
             if (!data || typeof data !== 'object' || data instanceof Error) {
                 return data;
@@ -361,7 +357,6 @@
 
         /**
          * Update state machine state from server response
-         * Legacy: mfa-state-tracker.js:11-36
          */
         updateFromServerResponse(response) {
             if (!response) return;
@@ -394,7 +389,6 @@
 
         /**
          * Validate whether transition to a given state is allowed
-         * Legacy: mfa-state-tracker.js:38-54
          */
         canTransitionTo(targetState) {
             if (!this.currentState) return true;
@@ -406,8 +400,7 @@
         }
 
         /**
-         * P1 fix: verify terminal state (extended from 3 to 8)
-         * Legacy: mfa-state-tracker.js:56-69
+         * Verify terminal state (all eight terminal states)
          * Aligned exactly with server-side MfaState.isTerminal()
          */
         isTerminalState(state = this.currentState) {
@@ -425,8 +418,7 @@
         }
 
         /**
-         * P2 added: check waiting-for-user-action state
-         * Legacy: mfa-state-tracker.js:71-76
+         * Check waiting-for-user-action state
          * Aligned with server-side MfaState.isWaitingForUserAction()
          */
         isWaitingForUserAction() {
@@ -435,8 +427,7 @@
         }
 
         /**
-         * P2 added: check in-progress state
-         * Legacy: mfa-state-tracker.js:78-83
+         * Check in-progress state
          * Synchronized with server MfaState.isProcessing()
          */
         isProcessing() {
@@ -446,8 +437,7 @@
         }
 
         /**
-         * P2 added: persist to session
-         * Legacy: mfa-state-tracker.js:90-98
+         * Persist to session
          */
         saveToSession() {
             try {
@@ -471,8 +461,7 @@
         }
 
         /**
-         * P2 added: restore from session
-         * Legacy: mfa-state-tracker.js:100-112
+         * Restore from session
          */
         restoreFromSession() {
             try {
@@ -495,7 +484,6 @@
 
         /**
          * Reset state
-         * Legacy: mfa-state-tracker.js:114-122
          */
         reset() {
             this.currentState = null;
@@ -757,7 +745,6 @@
 
         /**
          * Select factor
-         * Legacy: mfa-select-factor.js:119-159
          * @param {string} factorType - Factor to select
          * @param {Object} [options] - Selection options
          * @param {boolean} [options.registerPasskeyAfterMfa] - Ask to be sent to passkey registration
@@ -794,7 +781,6 @@
 
         /**
          * Request OTT code resend
-         * Legacy: mfa-ott-request-code.js (partial), mfa-verity-ott.js:98-150
          */
         async requestOttCode() {
             await this.init();
@@ -837,8 +823,7 @@
         },
 
         /**
-         * P0 fix: OTT code verification (Content-Type corrected)
-         * Legacy: mfa-verity-ott.js:156-291
+         * OTT code verification (form-encoded Content-Type)
          *
          * CRITICAL: Spring Security oneTimeTokenLogin()
          * requires application/x-www-form-urlencoded format
@@ -858,7 +843,7 @@
             const response = await fetch(this.endpoints.ott.loginProcessing, {
                 method: 'POST',
                 headers: ContexaMFAUtils.createHeaders({
-                    contentType: 'application/x-www-form-urlencoded'  // P0 fix
+                    contentType: 'application/x-www-form-urlencoded'
                 }),
                 body: formData.toString()
             });
@@ -1060,7 +1045,6 @@
 
         /**
          * Select factor (High-level API)
-         * Legacy: mfa-select-factor.js consolidated entire logic
          *
          * Note: autoRedirect logic removed (prevents race condition)
          * Caller must inspect result and redirect explicitly
@@ -1088,7 +1072,6 @@
 
         /**
          * OTT verification (High-level API)
-         * Legacy: mfa-verity-ott.js consolidated entire logic
          *
          * Note: autoRedirect logic removed (prevents race condition)
          * Caller must inspect result and redirect explicitly
@@ -1135,8 +1118,6 @@
          *
          * Note: Because MfaFactorProcessingSuccessHandler completes all state machine processing,
          *       the SDK does not need a separate notifyFactorComplete() call.
-         *
-         * Legacy: mfa-verity-passkey.js consolidated entire logic
          */
         async verifyPasskey() {
             try {
@@ -1889,7 +1870,7 @@
 
         class InterceptedXHR extends OriginalXHR {
             /**
-             * CL-12: an XHR gets the access token as a fetch does (attachAuthorization), and is sent after a renewal
+             * An XHR gets the access token as a fetch does (attachAuthorization), and is sent after a renewal
              * when the token is known to have run out. An XHR already answered 401 cannot be sent again behind the
              * application's back: the token is renewed then, so that the next request is answered for the person.
              */

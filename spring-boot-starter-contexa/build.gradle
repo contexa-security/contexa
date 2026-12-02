@@ -4,24 +4,26 @@ dependencies {
     api project(':contexa-common')
     api project(':contexa-identity')
     api project(':contexa-iam')
-    api 'org.springframework:spring-jcl:6.1.12'
 
     // BOMs (transitive to consumer projects for version management)
-    // the version the core modules are built and tested against (root build.gradle); a consumer of the starter gets the same one (BR-S3)
-    api platform("org.springframework.ai:spring-ai-bom:1.1.8")
-    api platform("org.springframework.statemachine:spring-statemachine-bom:4.0.0")
+    // the version the core modules are built and tested against (root build.gradle); a consumer of the starter gets the same one
+    api platform("org.springframework.ai:spring-ai-bom:2.1.0")
+    api platform("org.springframework.statemachine:spring-statemachine-bom:4.0.2")
 
     // Spring Boot secures an application when Spring Security's configuration support is on its class path, so that stays
     // out: adding this starter changes nothing in an application, and the application declares
     // spring-boot-starter-security when it decides to apply security with @EnableAISecurity.
+    // Spring Boot 4's OAuth2 starters depend on spring-boot-starter-security, so the OAuth2 support comes from the modules
+    // those starters wrap (and the JOSE library the client starter adds), not from the starters.
     compileOnly 'org.springframework.boot:spring-boot-starter-security'
-    api('org.springframework.boot:spring-boot-starter-oauth2-resource-server') {
+    api('org.springframework.boot:spring-boot-security-oauth2-resource-server') {
         exclude group: 'org.springframework.security', module: 'spring-security-config'
     }
-    api('org.springframework.boot:spring-boot-starter-oauth2-client') {
+    api('org.springframework.boot:spring-boot-security-oauth2-client') {
         exclude group: 'org.springframework.security', module: 'spring-security-config'
     }
-    api('org.springframework.security:spring-security-oauth2-authorization-server:1.5.1') {
+    api 'org.springframework.security:spring-security-oauth2-jose'
+    api('org.springframework.security:spring-security-oauth2-authorization-server') {
         exclude group: 'org.springframework.security', module: 'spring-security-config'
     }
     api 'org.thymeleaf.extras:thymeleaf-extras-springsecurity6'
@@ -40,12 +42,17 @@ dependencies {
 
     testImplementation 'org.springframework.boot:spring-boot-starter-security'
     testImplementation 'org.springframework.security:spring-security-test'
+    // the passkey scenario reads the stores Spring Security 7 keeps in its own WebAuthn module
+    testImplementation 'org.springframework.security:spring-security-webauthn'
     testImplementation 'org.springframework.boot:spring-boot-starter-webflux'
-    testImplementation 'org.awaitility:awaitility:4.2.0'
+    testImplementation 'org.awaitility:awaitility'
     // the clients of the distributed mode, for the test that reads the threads Contexa starts in it
-    testImplementation 'org.redisson:redisson:3.48.0'
-    testImplementation 'org.springframework.statemachine:spring-statemachine-data-redis:4.0.0'
+    testImplementation 'org.redisson:redisson:4.8.0'
+    testImplementation 'org.springframework.statemachine:spring-statemachine-data-redis'
     testImplementation 'org.springframework.kafka:spring-kafka'
+    // the dependency-only isolation test expects Boot's Kafka auto-configuration among the candidates, as
+    // spring-boot-autoconfigure always offered it before Spring Boot 4 split it into its own module
+    testImplementation 'org.springframework.boot:spring-boot-kafka'
 }
 
 // The boot jar is the standalone Contexa platform image (PostgreSQL + Ollama, see the repository Dockerfile).
@@ -74,9 +81,9 @@ configurations {
 dependencies {
     standaloneImage 'org.springframework.boot:spring-boot-starter-security'
     standaloneImage 'org.springframework.ai:spring-ai-starter-model-ollama'
-    standaloneImage 'io.opentelemetry:opentelemetry-api:1.32.0'
-    standaloneImage 'io.opentelemetry:opentelemetry-sdk:1.32.0'
-    standaloneImage 'io.opentelemetry:opentelemetry-exporter-otlp:1.32.0'
+    standaloneImage 'io.opentelemetry:opentelemetry-api'
+    standaloneImage 'io.opentelemetry:opentelemetry-sdk'
+    standaloneImage 'io.opentelemetry:opentelemetry-exporter-otlp'
     standaloneImage 'io.opentelemetry.instrumentation:opentelemetry-reactor-3.1:1.32.0-alpha'
     standaloneImage 'org.springframework.ai:spring-ai-starter-vector-store-pgvector'
 }

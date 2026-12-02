@@ -17,9 +17,9 @@ package io.contexa.autoconfigure.iam.xacml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.ai.ContexaSlotFilterRegistration;
 import io.contexa.autoconfigure.ai.ContexaServletFilterOrder;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.operating.ConditionalOnMode;
 import io.contexa.contexacommon.operating.ConditionalOnOwnership;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
@@ -36,9 +36,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.access.expression.SecurityExpressionHandler;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Tests IamXacmlPepAutoConfiguration annotation structure and bean definitions.
@@ -98,7 +99,7 @@ class IamXacmlPepAutoConfigurationTest {
         }
 
         @Test
-        @DisplayName("Should define exactly 6 bean methods (A1-8 added the delegator authority, R-7 the URL policy filter)")
+        @DisplayName("Should define exactly 6 bean methods (the delegator authority and the URL policy filter among them)")
         void shouldHaveSixBeanMethods() {
             long beanCount = Arrays.stream(IamXacmlPepAutoConfiguration.class.getDeclaredMethods())
                     .filter(m -> m.getAnnotation(Bean.class) != null)
@@ -108,21 +109,21 @@ class IamXacmlPepAutoConfigurationTest {
         }
     }
 
-    /** R-7 of docs/agent/운영모드-정상화-구현계획.md: the URL policies on the application's requests. */
+    /** The URL policies on the application's requests. */
     @Nested
-    @DisplayName("고객 경로의 URL 정책 필터(R-7)")
+    @DisplayName("The URL policy filter on the application's requests")
     class UrlPolicyEnforcement {
 
         @Test
-        @DisplayName("운영 방식과 무관하게 모든 경로에서, Contexa 필터 슬롯 안에서 Contexa의 다른 집행 뒤에 돈다(R-10)")
+        @DisplayName("It runs on every path whatever the way of running, inside Contexa's filter slot after Contexa's other enforcement")
         void runsInEveryWayOfRunningBehindTheChainAndContexasOtherEnforcement() throws Exception {
             Method bean = IamXacmlPepAutoConfiguration.class.getDeclaredMethod("urlPolicyEnforcementFilterRegistration",
                     CustomDynamicAuthorizationManager.class, ObjectMapper.class, ObjectProvider.class, ListableBeanFactory.class);
             DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
 
             ContexaSlotFilterRegistration<UrlPolicyEnforcementFilter> registration = new IamXacmlPepAutoConfiguration()
-                    .urlPolicyEnforcementFilterRegistration(mock(CustomDynamicAuthorizationManager.class), new ObjectMapper(),
-                            beanFactory.getBeanProvider(SecurityProperties.class), beanFactory);
+                    .urlPolicyEnforcementFilterRegistration(mock(CustomDynamicAuthorizationManager.class), ContexaJsonMappers.mapper(),
+                            beanFactory.getBeanProvider(SecurityFilterProperties.class), beanFactory);
 
             assertThat(Arrays.asList(bean.getParameterTypes())).doesNotContain(BridgeProperties.class);
             assertThat(bean.getAnnotation(ConditionalOnMode.class)).isNull();
@@ -133,8 +134,8 @@ class IamXacmlPepAutoConfigurationTest {
             assertThat(registration.getUrlPatterns()).containsExactly("/*");
             assertThat(registration.getFilter()).isInstanceOf(UrlPolicyEnforcementFilter.class);
             assertThat(registration.getOrder())
-                    .isEqualTo(SecurityProperties.DEFAULT_FILTER_ORDER + ContexaServletFilterOrder.URL_POLICY)
-                    .isGreaterThan(SecurityProperties.DEFAULT_FILTER_ORDER + ContexaServletFilterOrder.USER_PATH_GUARD);
+                    .isEqualTo(SecurityFilterProperties.DEFAULT_FILTER_ORDER + ContexaServletFilterOrder.URL_POLICY)
+                    .isGreaterThan(SecurityFilterProperties.DEFAULT_FILTER_ORDER + ContexaServletFilterOrder.USER_PATH_GUARD);
         }
     }
 }

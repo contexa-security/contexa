@@ -11,8 +11,6 @@ import lombok.extern.slf4j.Slf4j;
  *
  * This ensures the snapshot includes the final event state after
  * post-processing, vector storage, and baseline learning have completed.
- *
- * Production-grade equivalent of TDD's OfficialVerificationLayer1CompletionAspect.
  */
 @Slf4j
 public class SealedEvidenceLayer1CompletionAspect {

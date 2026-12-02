@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.GroupRole;
 import io.contexa.contexacommon.entity.Group;
 import io.contexa.contexacommon.entity.Role;
@@ -67,6 +66,7 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -164,7 +164,7 @@ class PolicySimulatorRuntimeParityTest {
         manager.setNoMatchingUrlPolicyDecision(settings.getNoMatchingUrlPolicyDecision());
         manager.reload();
         MockHttpServletRequest request = new MockHttpServletRequest("GET", REQUEST_PATH);
-        return manager.check(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
+        return manager.authorize(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
     }
 
     // ---------------------------------------------------------------- runtime: METHOD

@@ -10,6 +10,7 @@ import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleElementSt
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleHashes;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleManifest;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -42,6 +43,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     @Test
+    @DisplayName("Record evaluation marks prompt ready for production when all required scenarios and gates pass")
     void recordEvaluationMarksPromptReadyForProductionWhenAllRequiredScenariosAndGatesPass() {
         when(registryRepository.findFirstByRegistryScopeAndPromptKeyAndPromptVersionOrderByUpdatedAtDesc(
                 PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE,
@@ -80,6 +82,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     @Test
+    @DisplayName("Get snapshot shows canary only when coverage is partial but no gate failure exists")
     void getSnapshotShowsCanaryOnlyWhenCoverageIsPartialButNoGateFailureExists() {
         when(registryRepository.findByRegistryScopeOrderByUpdatedAtDesc(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE))
                 .thenReturn(List.of(registryRecord()));
@@ -118,8 +121,9 @@ class PromptGovernanceEmpiricalEvalServiceTest {
         assertThat(snapshot.prompts().get(0).coveredScenarioFamilies()).containsExactly("PROMPT_INJECTION", "TOOL_MISUSE");
     }
 
-    // N-GOV-2: a bundle whose manifest declares its evaluation scenario families needs those families only.
+    // A bundle whose manifest declares its evaluation scenario families needs those families only.
     @Test
+    @DisplayName("A bundle that declares its scenario families is ready for production when it covers them")
     void aBundleThatDeclaresItsScenarioFamiliesIsReadyForProductionWhenItCoversThem() {
         PromptGovernanceEmpiricalEvalService declared = serviceWith(List.of("PROMPT_INJECTION", "MEMORY_POISONING"));
         stubRecording();
@@ -137,6 +141,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     @Test
+    @DisplayName("A family the bundle does not declare is not counted as covered")
     void aFamilyTheBundleDoesNotDeclareIsNotCountedAsCovered() {
         PromptGovernanceEmpiricalEvalService declared = serviceWith(List.of("PROMPT_INJECTION", "MEMORY_POISONING"));
         stubRecording();
@@ -154,6 +159,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     @Test
+    @DisplayName("A bundle that declares no scenario families needs the default families")
     void aBundleThatDeclaresNoScenarioFamiliesNeedsTheDefaultFamilies() {
         PromptGovernanceEmpiricalEvalService undeclared = serviceWith(List.of());
         stubRecording();
@@ -170,6 +176,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     @Test
+    @DisplayName("A version without an evaluation shows the family count its manifest declares")
     void aVersionWithoutAnEvaluationShowsTheFamilyCountItsManifestDeclares() {
         when(registryRepository.findByRegistryScopeOrderByUpdatedAtDesc(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE))
                 .thenReturn(List.of(registryRecord()));
@@ -186,10 +193,11 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     /**
-     * N-GOV-3: the view names the families the bundle requires (its manifest declares them) and the required ones
+     * The view names the families the bundle requires (its manifest declares them) and the required ones
      * the evaluation left uncovered; without an evaluation every required family is uncovered.
      */
     @Test
+    @DisplayName("The view names the required and uncovered scenario families")
     void theViewNamesTheRequiredAndUncoveredScenarioFamilies() {
         when(registryRepository.findByRegistryScopeOrderByUpdatedAtDesc(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE))
                 .thenReturn(List.of(registryRecord()));
@@ -211,7 +219,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
         PromptGovernanceView.PromptGovernanceEmpiricalEvalItem item = declared
                 .getSnapshot(PromptGovernanceRegistryService.PLATFORM_GLOBAL_SCOPE, 10).prompts().get(0);
 
-        // The required names are normalised and sorted (N-GOV-2), so the uncovered ones follow that order.
+        // The required names are normalised and sorted, so the uncovered ones follow that order.
         assertThat(item.requiredScenarioFamilies()).containsExactly("MEMORY_POISONING", "PROMPT_INJECTION");
         assertThat(item.coveredScenarioFamilies()).containsExactly("PROMPT_INJECTION");
         assertThat(item.uncoveredScenarioFamilies()).containsExactly("MEMORY_POISONING");
@@ -226,6 +234,7 @@ class PromptGovernanceEmpiricalEvalServiceTest {
     }
 
     @Test
+    @DisplayName("The required families are the declared names once in upper case or else the default families")
     void theRequiredFamiliesAreTheDeclaredNamesOnceInUpperCaseOrElseTheDefaultFamilies() {
         assertThat(PromptGovernanceEmpiricalEvalService.requiredScenarioFamilies(
                 manifest(List.of(" memory_poisoning", "PROMPT_INJECTION", "MEMORY_POISONING", " "))))

@@ -28,7 +28,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-12 (PR-62): the code the victim passes does not free the attacker's session. Each test uses a user of its own, so
+ * The code the victim passes does not free the attacker's session. Each test uses a user of its own, so
  * the Redis store runs beside other tests.
  */
 abstract class AbstractZeroTrustActionRepositoryChallengeHoldContractTest {

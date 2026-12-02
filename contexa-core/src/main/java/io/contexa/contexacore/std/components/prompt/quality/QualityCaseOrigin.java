@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * Where a labelled case comes from (plan 3.2).
+ * Where a labelled case comes from.
  */
 public enum QualityCaseOrigin {
 

@@ -17,11 +17,10 @@ package io.contexa.autoconfigure.core.autonomous;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.SecurityEventContext;
@@ -55,7 +54,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
+import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -63,7 +62,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.listener.MessageListenerContainer;
@@ -103,13 +102,13 @@ class ContexaDecidedRecordBrokerTest {
     private static RedisTemplate<String, Object> redis;
 
     /** The event of the record's value: its id, then the user and the session. */
-    private static final class RecordReader extends ObjectMapper {
+    private static final class RecordReader extends JsonMapper {
         @Override
         @SuppressWarnings("unchecked")
-        public <T> T readValue(String content, Class<T> valueType) throws JsonProcessingException {
+        public <T> T readValue(String content, Class<T> valueType) {
             String[] parts = content.split("\\|");
             if (parts.length < 3) {
-                throw new JsonParseException(null, "Not an event: " + content);
+                throw new StreamReadException(null, "Not an event: " + content);
             }
             return (T) ZeroTrustSpringEvent.builder(new Object()).category(ZeroTrustEventCategory.AUTHENTICATION)
                     .eventType(ZeroTrustSpringEvent.TYPE_AUTHENTICATION_SUCCESS).userId(parts[1]).sessionId(parts[2])
@@ -121,7 +120,7 @@ class ContexaDecidedRecordBrokerTest {
     @Configuration(proxyBeanMethods = false)
     static class ContexaSide {
         @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-        ObjectMapper contexaObjectMapper() {
+        JsonMapper contexaObjectMapper() {
             return new RecordReader();
         }
 
@@ -210,12 +209,12 @@ class ContexaDecidedRecordBrokerTest {
         connections = new LettuceConnectionFactory(new RedisStandaloneConfiguration(
                 "127.0.0.1", Integer.parseInt(System.getenv("CONTEXA_TEST_REDIS_PORT"))));
         connections.afterPropertiesSet();
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        mapper.setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        GenericJackson2JsonRedisSerializer values =
-                new ContexaJsonRedisSerializer(ContexaJsonRedisSerializer.activateDefaultTyping(mapper));
+        JsonMapper.Builder mapper = ContexaJsonMappers.builder()
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .changeDefaultVisibility(visibility ->
+                        visibility.withVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY));
+        GenericJacksonJsonRedisSerializer values =
+                new ContexaJsonRedisSerializer(ContexaJsonRedisSerializer.activateDefaultTyping(mapper).build());
         redis = new RedisTemplate<>();
         redis.setConnectionFactory(connections);
         redis.setKeySerializer(new StringRedisSerializer());

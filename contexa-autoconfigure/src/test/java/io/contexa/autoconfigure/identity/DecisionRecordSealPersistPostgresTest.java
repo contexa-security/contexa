@@ -15,9 +15,9 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacommon.enums.AuditEventCategory;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
@@ -57,9 +57,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K144: a decision record the audit facade seals and the store writes through JPA reads as sealed. The record's time is
+ * A decision record the audit facade seals and the store writes through JPA reads as sealed. The record's time is
  * the one its hash covers: the store keeps it as the record states it (to the microsecond) and does not set it to the
- * time of the write. Before K144 the auditing listener set it again on persist and every record read as a mismatch.
+ * time of the write. Previously the auditing listener set it again on persist and every record read as a mismatch.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
 class DecisionRecordSealPersistPostgresTest {
@@ -86,7 +86,7 @@ class DecisionRecordSealPersistPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         transactions = new TransactionTemplate(new JpaTransactionManager(entityManagers.getObject()));
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
@@ -109,7 +109,7 @@ class DecisionRecordSealPersistPostgresTest {
         HmacEvidenceSigner signer = new HmacEvidenceSigner(Map.of("k1", "0123456789abcdef0123456789abcdef"
                 .getBytes(StandardCharsets.UTF_8)), "k1");
         CentralAuditFacade facade = new CentralAuditFacade(auditLog, event -> {
-        }, new ObjectMapper());
+        }, ContexaJsonMappers.mapper());
         facade.setEvidenceSigner(signer);
         LocalDateTime decided = LocalDateTime.now().minusSeconds(3);
 

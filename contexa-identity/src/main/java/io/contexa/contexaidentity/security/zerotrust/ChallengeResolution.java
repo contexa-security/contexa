@@ -39,7 +39,7 @@ import java.util.function.Supplier;
 
 /**
  * What a completed step-up changes in the decision store: a CHALLENGE becomes ALLOW for the session that answered it and
- * stays in force for the user's other sessions (Q-12), the challenged request is learned as normal behaviour, the user
+ * stays in force for the user's other sessions, the challenged request is learned as normal behaviour, the user
  * is marked as verified, a BLOCK an administrator let the user release by MFA is released. It is the same in every way of
  * running Contexa: the MFA completion of Contexa's own flows (the main flow of mode FULL, the flow of Contexa's
  * administrators) and the verification-only step-up of mode SANDBOX call it, and only Contexa's MFA completion also
@@ -55,7 +55,7 @@ public class ChallengeResolution {
     private final BlockingSignalBroadcaster blockingSignalBroadcaster;
     private final IBlockedUserRecorder blockedUserRecorder;
     private final BlockMfaStateStore blockMfaStateStore;
-    /** Console design 7.3: the passed challenge is the decision's outcome; null records none. */
+    /** The passed challenge is the decision's outcome; null records none. */
     private ZeroTrustDecisionOutcomes decisionOutcomes;
 
     public ChallengeResolution(ZeroTrustActionRepository actionRepository,
@@ -92,10 +92,10 @@ public class ChallengeResolution {
 
     /**
      * Releases the CHALLENGE in force for the decision key in the given context, and no other: it becomes ALLOW bound to
-     * that context, the user's other sessions keep it until they answer it themselves (Q-12), and the request it stopped
+     * that context, the user's other sessions keep it until they answer it themselves, and the request it stopped
      * is learned as normal behaviour. A session a CHALLENGE answered elsewhere still holds is released the same way, with
      * nothing to learn: its request was learned when the CHALLENGE was first answered. An ESCALATE waits for a review and
-     * is not lifted by a verification of the user (Q-87, N-P3-1); nothing changes then and false is returned. Otherwise
+     * is not lifted by a verification of the user; nothing changes then and false is returned. Otherwise
      * the unblock signal goes out and true is returned. An answer that cannot be kept to its session releases no one.
      *
      * @param contextBindingHash the context the ALLOW is bound to: the one the client uses next
@@ -112,12 +112,12 @@ public class ChallengeResolution {
                 return false;
             }
             if (currentAction == ZeroTrustAction.CHALLENGE) {
-                // The request the challenge stopped, read before the ALLOW replaces the decision that names it (W5-2).
+                // The request the challenge stopped, read before the ALLOW replaces the decision that names it.
                 String challengedRequestId = challengedRequestId(userId);
                 actionRepository.holdChallengeForOtherSessions(userId, contextBindingHash);
                 actionRepository.saveActionWithPrevious(userId, ZeroTrustAction.ALLOW, contextBindingHash);
                 learnStepUp(userId, request, originalIp, challengedRequestId);
-                // Console design 7.3: the account owner answered the challenge; a session that holds a challenge
+                // The account owner answered the challenge; a session that holds a challenge
                 // answered elsewhere (below) adds no outcome of its own.
                 if (decisionOutcomes != null) {
                     decisionOutcomes.record(challengedRequestId, userId, null,
@@ -139,7 +139,7 @@ public class ChallengeResolution {
     }
 
     /**
-     * Q-16: the decisions after the step-up are told of it. It is kept for the context the client goes on in, so that
+     * The decisions after the step-up are told of it. It is kept for the context the client goes on in, so that
      * the session that passed it reads as verified and another session of the user does not.
      */
     private void keepAsAFactOfTheContext(String userId, String contextBindingHash, HttpServletRequest request) {
@@ -156,7 +156,7 @@ public class ChallengeResolution {
     }
 
     /**
-     * Console design 7.3: the user used up the answers of the challenge in force without passing it, which is the
+     * The user used up the answers of the challenge in force without passing it, which is the
      * decision's outcome. Nothing is recorded when no challenge is in force for the user: a failed sign-in MFA is no
      * answer to a decision.
      */
@@ -222,7 +222,7 @@ public class ChallengeResolution {
     }
 
     /**
-     * Learns the request the challenge stopped from its own facts at a reduced weight (W5-2). Without kept facts the
+     * Learns the request the challenge stopped from its own facts at a reduced weight. Without kept facts the
      * step-up is learned as before, from the step-up request.
      */
     private void learnStepUp(String userId, HttpServletRequest request, @Nullable String originalIp,
@@ -262,7 +262,7 @@ public class ChallengeResolution {
                     .timestamp(observedAt != null ? observedAt : Instant.now())
                     .description("LLM-challenged MFA success - learning")
                     .build();
-            // The baseline is kept under the request's tenant (W5-10 D9).
+            // The baseline is kept under the request's tenant.
             String tenantId = RequestInfoExtractor.extractTenantId(request);
             if (tenantId != null) {
                 event.addMetadata("tenantId", tenantId);

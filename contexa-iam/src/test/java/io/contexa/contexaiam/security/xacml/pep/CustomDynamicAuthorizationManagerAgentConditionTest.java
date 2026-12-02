@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
@@ -41,6 +40,7 @@ import io.contexa.contexaiam.security.xacml.prp.PolicyRetrievalPoint;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.hierarchicalroles.NullRoleHierarchy;
@@ -48,6 +48,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -63,7 +64,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-9 (AG-11d): URL policies can state who the request acts as (an agent for a person, an agent on its own, a
+ * URL policies can state who the request acts as (an agent for a person, an agent on its own, a
  * person), which agent, for whom, through how many delegations and within which delegated scope; a policy without
  * these conditions decides as before.
  */
@@ -95,6 +96,7 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
     }
 
     @Test
+    @DisplayName("A maximum delegation chain depth refuses longer chains")
     void aMaximumDelegationChainDepthRefusesLongerChains() {
         CustomDynamicAuthorizationManager manager = manager(
                 "!isAgent() or delegationChainDepthAtMost(1)");
@@ -105,6 +107,7 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
     }
 
     @Test
+    @DisplayName("An agent is kept within the delegated scope")
     void anAgentIsKeptWithinTheDelegatedScope() {
         CustomDynamicAuthorizationManager manager = manager(
                 "!isDelegatedAgent() or (delegationAllowsOperation('export') and delegationAllowsResource('/api/reports/export'))");
@@ -116,6 +119,7 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
     }
 
     @Test
+    @DisplayName("An agent is named and told from a person or an agent on its own")
     void anAgentIsNamedAndToldFromAPersonOrAnAgentOnItsOwn() {
         CustomDynamicAuthorizationManager onlyReportBotForAlice = manager(
                 "isDelegatedAgent() and isAgentIn('report-bot') and getDelegatorId() == 'alice'");
@@ -128,6 +132,7 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
     }
 
     @Test
+    @DisplayName("A delegation that requires approval can be refused by policy")
     void aDelegationThatRequiresApprovalCanBeRefusedByPolicy() {
         CustomDynamicAuthorizationManager manager = manager("!delegationRequiresApproval()");
         DelegationStamp needsApproval = new DelegationStamp("alice", "report-bot", true, null, null, null,
@@ -137,8 +142,9 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
         assertThat(granted(manager, delegated("report-bot", 1, List.of(), List.of()))).isTrue();
     }
 
-    /** docs/agent A5-2: the person's confirmation of the very request is a fact a policy can let it through on. */
+    /** The person's confirmation of the very request is a fact a policy can let it through on. */
     @Test
+    @DisplayName("A delegation that requires approval is let through once the person confirmed the request")
     void aDelegationThatRequiresApprovalIsLetThroughOnceThePersonConfirmedTheRequest() {
         CustomDynamicAuthorizationManager manager = manager("!delegationRequiresApproval() or agentRequestConfirmed()");
         DelegationStamp needsApproval = new DelegationStamp("alice", "report-bot", true, null, null, null,
@@ -148,8 +154,9 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
         assertThat(granted(manager, needsApproval, "confirmation-1")).isTrue();
     }
 
-    /** docs/agent A5-2: a confirmed request answers the agent's CHALLENGE for that request; a BLOCK stays. */
+    /** A confirmed request answers the agent's CHALLENGE for that request; a BLOCK stays. */
     @Test
+    @DisplayName("A confirmed agent request reads the CHALLENGE as allowed")
     void aConfirmedAgentRequestReadsTheChallengeAsAllowed() {
         CustomDynamicAuthorizationManager manager = manager("isAllowed()");
         when(actions.getCurrentAction("alice")).thenReturn(ZeroTrustAction.ALLOW);
@@ -162,8 +169,9 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
         assertThat(granted(manager, agent, "confirmation-1")).isFalse();
     }
 
-    /** docs/agent A5-7 (A1-9): a policy can cap an agent's calls per minute, as the call limits counted them. */
+    /** A policy can cap an agent's calls per minute, as the call limits counted them. */
     @Test
+    @DisplayName("A policy caps an agent's calls per minute")
     void aPolicyCapsAnAgentsCallsPerMinute() {
         CustomDynamicAuthorizationManager manager = manager("agentCallsInLastMinuteAtMost(30)");
         DelegationStamp agent = delegated("report-bot", 1, List.of(), List.of());
@@ -179,10 +187,11 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
             request.setAttribute(BridgeRequestAttributes.DELEGATION_STAMP, stamp);
         }
         request.setAttribute(BridgeRequestAttributes.AGENT_RECENT_CALLS, calls);
-        return manager.check(() -> caller, new RequestAuthorizationContext(request)).isGranted();
+        return manager.authorize(() -> caller, new RequestAuthorizationContext(request)).isGranted();
     }
 
     @Test
+    @DisplayName("A policy without agent conditions decides as before")
     void aPolicyWithoutAgentConditionsDecidesAsBefore() {
         CustomDynamicAuthorizationManager manager = manager("hasRole('USER')");
 
@@ -202,7 +211,7 @@ class CustomDynamicAuthorizationManagerAgentConditionTest {
         if (confirmation != null) {
             request.setAttribute(BridgeRequestAttributes.AGENT_CONFIRMATION, confirmation);
         }
-        return manager.check(() -> caller, new RequestAuthorizationContext(request)).isGranted();
+        return manager.authorize(() -> caller, new RequestAuthorizationContext(request)).isGranted();
     }
 
     private static DelegationStamp delegated(String agentId, int depth, List<String> operations, List<String> resources) {

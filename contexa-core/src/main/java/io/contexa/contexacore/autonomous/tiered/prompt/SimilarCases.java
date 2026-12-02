@@ -26,7 +26,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * v1.0 (D3, from v19 A14 and B7): the similar cases a v1.0 bundle with the similarity search adds to the exact past
+ * v1.0: the similar cases a v1.0 bundle with the similarity search adds to the exact past
  * record lookup. The similarity search's documents carry a mark; the PAST RECORDS lines, counts and state stay the exact
  * lookup's, and the marked documents are drawn apart as SimilarCase lines.
  */

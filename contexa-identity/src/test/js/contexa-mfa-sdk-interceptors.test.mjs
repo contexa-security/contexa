@@ -1,5 +1,5 @@
-// The SDK's fetch and XHR interceptors around a response cut by a BLOCK (docs/showcase/응답차단-수정계획.md RT-8,
-// R-6 to R-10). Runs on Node 22 with its own fetch Response, ReadableStream and AbortController; XMLHttpRequest is a
+// The SDK's fetch and XHR interceptors around a response cut by a BLOCK.
+// Runs on Node 22 with its own fetch Response, ReadableStream and AbortController; XMLHttpRequest is a
 // test double with the browser's constants. Run: node --test contexa-identity/src/test/js
 // CONTEXA_MFA_SDK=<path> runs it on another copy of the SDK.
 import { test } from 'node:test';

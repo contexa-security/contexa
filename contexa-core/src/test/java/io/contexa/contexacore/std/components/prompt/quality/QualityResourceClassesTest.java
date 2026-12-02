@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Quality P46: the cases and the metrics by the resource class of the cases. Each class is checked against a hand
+ * The cases and the metrics by the resource class of the cases. Each class is checked against a hand
  * count and against the scoring of its cases alone; a class without a case is shown without numbers; the comparison
  * of a class can say worse where the whole set says the same; the coverage marks the classes the operation decides in
  * without enough cases.

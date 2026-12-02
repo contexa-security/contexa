@@ -46,7 +46,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.6 on a database with the schema of a new installation: the review sample draws the stopped decisions,
+ * On a database with the schema of a new installation: the review sample draws the stopped decisions,
  * the allowed decisions by risk and the allowed decisions at random, from the sealed decisions while the capture runs.
  * The signs of risk read from the decision rows are the same as the sealing reads from a decision's columns.
  */

@@ -24,7 +24,7 @@ import java.util.Set;
 import java.util.function.ToIntFunction;
 
 /**
- * Makes a version of a prompt (plan 3.5 and 3.8): the product document as it is, or a base version with an
+ * Makes a version of a prompt: the product document as it is, or a base version with an
  * organization's document applied. Before it applies a document it checks it: a fixed part changed or deleted, a part
  * or a place the base does not have, an added part without a title or a text, a key twice, and a finished prompt too
  * long for the model are refused, every one named. A version is made only from a document without a problem.
@@ -35,10 +35,10 @@ public final class PromptAssembler {
     static final Set<String> GROUPS = Set.of(AssembledPrompt.JUDGMENT, "output", "format");
 
     /**
-     * The longest finished prompt allowed (plan 3.5 check 4): the model's context in tokens, the tokens of the answer
+     * The longest finished prompt allowed: the model's context in tokens, the tokens of the answer
      * and of the longest recent user prompt.
      *
-     * @param longestUserPromptAddedTokens K70: the tokens of the blocks an organization added that the longest recent
+     * @param longestUserPromptAddedTokens the tokens of the blocks an organization added that the longest recent
      *                                     user prompt holds, as the version it was drawn with draws them; a new version
      *                                     is measured with its own blocks in their place, whatever its base
      */
@@ -54,7 +54,7 @@ public final class PromptAssembler {
     /**
      * What the check of a document found: its problems (none when it can be saved), and the estimated tokens of the
      * base and of the new version (shown, never refused for themselves): their system prompts, and the blocks an
-     * organization added to their user prompts as the prompt draws them (K64).
+     * organization added to their user prompts as the prompt draws them.
      */
     public record Check(List<PromptVersionProblem> problems, int baseSystemTokens, int systemTokens,
                         int baseAddedUserTokens, int addedUserTokens) {
@@ -138,7 +138,7 @@ public final class PromptAssembler {
     }
 
     /**
-     * The check of an organization's document on its base (plan 3.5, the checks before saving, and 3.6), with the
+     * The check of an organization's document on its base (the checks before saving), with the
      * blocks added to the user prompt counted as a prompt draws its user parts ({@link #addedUserTokens}).
      */
     public Check check(AssembledPrompt base, PromptVersionDocument changes, LengthLimit limit) {
@@ -147,9 +147,9 @@ public final class PromptAssembler {
 
     /**
      * As {@link #check(AssembledPrompt, PromptVersionDocument, LengthLimit)}, with the tokens of the blocks an
-     * organization added to a version's user prompt counted as the prompt draws them (K64). The finished prompt the
+     * organization added to a version's user prompt counted as the prompt draws them. The finished prompt the
      * limit holds is the new version's system prompt, the longest recent user prompt with the blocks it was drawn with
-     * taken out and the new version's added blocks put in (K70: the version it was drawn with need not be the base),
+     * taken out and the new version's added blocks put in (the version it was drawn with need not be the base),
      * and the answer; without a recent user prompt, the new version's added blocks are the input.
      *
      * @param addedUserTokens the estimated tokens of the blocks an organization added to a version's user prompt
@@ -357,7 +357,7 @@ public final class PromptAssembler {
     }
 
     /**
-     * K64: the estimated tokens of the blocks an organization added to a version's user prompt (a quarter of the
+     * The estimated tokens of the blocks an organization added to a version's user prompt (a quarter of the
      * characters), as a prompt draws its user parts: each after a blank line, under its title, its text ending with a
      * line break.
      */

@@ -32,15 +32,15 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * How far an ALLOW in force answers an agent's later requests without a new decision (docs/agent F-1). A person's
+ * How far an ALLOW in force answers an agent's later requests without a new decision. A person's
  * requests seconds apart are one piece of work, so an ALLOW answers them for its validity; an agent sends a request
  * every second or two, and an ALLOW of its first read answered the enumeration of a whole customer list. For an agent
  * the ALLOW answers only the requests of the same operation as the request it decided, for a few resources and a few
  * requests; the next one is decided again, with the session's requests in its narrative. For a sensitive resource the
- * ALLOW answers fewer distinct resources (RL-5): a customer list is enumerated one record at a time, and every record
+ * ALLOW answers fewer distinct resources: a customer list is enumerated one record at a time, and every record
  * past the first is worth its own decision.
  * <p>
- * An agent has two anchors, one for the ALLOW of a sensitive resource and one for the ALLOW of a general one (RL-12).
+ * An agent has two anchors, one for the ALLOW of a sensitive resource and one for the ALLOW of a general one.
  * They do not erase each other when decisions of both kinds come out together. The ALLOW of a general resource never
  * answers a sensitive one; the ALLOW of a sensitive resource answers general ones within the general limits, and those
  * do not use up what it keeps for its own sensitive resource. A decision recorded without its kind (the old call) keeps
@@ -119,8 +119,8 @@ public class AgentAllowReuse {
     }
 
     /**
-     * Whether the request is for a sensitive resource: the importance the host declared on the protected method
-     * (RL-14), else the sensitivity the resource declares or the request states, classified as SENSITIVE or CRITICAL.
+     * Whether the request is for a sensitive resource: the importance the host declared on the protected method,
+     * else the sensitivity the resource declares or the request states, classified as SENSITIVE or CRITICAL.
      */
     public static boolean sensitive(@Nullable Map<String, ?> payload) {
         return ResourceImportanceResolver.sensitive(payload);
@@ -133,7 +133,7 @@ public class AgentAllowReuse {
     }
 
     /**
-     * The agent's request is decided, and whether it is for a sensitive resource is stated (RL-12): its ALLOW, if it
+     * The agent's request is decided, and whether it is for a sensitive resource is stated: its ALLOW, if it
      * is one, becomes the anchor of its kind.
      */
     public void decided(String subjectKey, @Nullable String contextHash, ActionFamily operation,
@@ -166,14 +166,14 @@ public class AgentAllowReuse {
         return answers(subjectKey, contextHash, operation, resource, false);
     }
 
-    /** The same, with the limit of a sensitive resource when the request is for one (RL-5, RL-12). */
+    /** The same, with the limit of a sensitive resource when the request is for one. */
     public boolean answers(String subjectKey, @Nullable String contextHash, ActionFamily operation,
                            @Nullable String resource, boolean sensitive) {
         return answers(subjectKey, contextHash, operation, resource, sensitive, true);
     }
 
     /**
-     * Whether the ALLOW that was just decided answers a request that joined it while it was being decided (RL-12). It
+     * Whether the ALLOW that was just decided answers a request that joined it while it was being decided. It
      * asked the same question as the request that began the decision, so the request limit does not count it and it
      * leaves that limit untouched for the requests that come later; the limits of the resources, the operation and the
      * context hold as for any request.

@@ -15,8 +15,10 @@
  */
 package io.contexa.contexacore.std.pipeline.processor;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionFactChecks;
@@ -31,12 +33,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The response check of a v21 security decision (V-5): the answer is parsed, and it is asked again only when it has no
+ * The response check of a v21 security decision: the answer is parsed, and it is asked again only when it has no
  * usable form or when what it says is not what the prompt's lines state (a citation of a line the prompt did not draw or
  * that does not state the cited fact, an explanation citing a fact the prompt does not give, a claim the lines
  * contradict). The action is checked only against what the stage may answer: a second analysis (the prompt with the
  * SECOND PASS block) decides the response and no analysis follows it, so its ESCALATE is asked again for one of ALLOW,
- * CHALLENGE or BLOCK (docs/showcase/판정층-수정계획.md E-3); no boundary, no minimum action and no fallback verdict
+ * CHALLENGE or BLOCK; no boundary, no minimum action and no fallback verdict
  * follow from the facts.
  */
 public final class SecurityDecisionV21OutputInspector {
@@ -53,7 +55,7 @@ public final class SecurityDecisionV21OutputInspector {
     public static final String SECOND_PASS_ESCALATE = "SECOND_PASS_ESCALATE: this is the second analysis and no analysis"
             + " follows it, so ESCALATE hands the request to no one; choose ALLOW, CHALLENGE or BLOCK";
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = ContexaJsonMappers.mapper();
 
     private final SecurityDecisionOutputParser outputParser = new SecurityDecisionOutputParser();
 
@@ -73,7 +75,7 @@ public final class SecurityDecisionV21OutputInspector {
     /**
      * The inspection, with the explanations the answer gave as the record keeps them. {@code unsupportedCodesOnly} is
      * true when the only thing wrong is a reason code that cites a line which exists but which the code may not cite,
-     * or whose measured fact does not state what the code says (RL-4): the answer's action and explanations are
+     * or whose measured fact does not state what the code says: the answer's action and explanations are
      * sound, so asking the model again would only give it the chance to choose another action.
      */
     public record V21Inspection(Inspection inspection, List<Map<String, Object>> hypotheses,
@@ -91,7 +93,7 @@ public final class SecurityDecisionV21OutputInspector {
 
     /**
      * What the answer says wrongly, in one text (null when it says nothing wrongly), whether that is only reason codes
-     * the lines do not support, and what the check found of each reason code (quality plan 3.6).
+     * the lines do not support, and what the check found of each reason code.
      */
     private record Violation(String text, boolean unsupportedCodesOnly, SecurityDecisionCitationCheck citationCheck) {
     }
@@ -131,7 +133,7 @@ public final class SecurityDecisionV21OutputInspector {
         List<String> parts = new ArrayList<>();
         boolean otherThanCodes = false;
         boolean codesMadeUp = false;
-        // Quality plan 3.6: the findings of the reason codes are kept as they are worked out, not only their one text.
+        // The findings of the reason codes are kept as they are worked out, not only their one text.
         SecurityDecisionCitationCheck citationCheck;
         String claim = SecurityDecisionFactChecks.claimViolation(check.context(), drawn, response.getReasoning());
         if (claim != null) {
@@ -145,7 +147,7 @@ public final class SecurityDecisionV21OutputInspector {
                     : SecurityDecisionCitationCheck.skipped(List.of());
         }
         else if (check.context() != null) {
-            // Plan 6-2: without the canonical context the prompt was drawn from, its facts cannot be checked.
+            // Without the canonical context the prompt was drawn from, its facts cannot be checked.
             List<SecurityDecisionFactChecks.ReasonFinding> findings = SecurityDecisionAnswerChecks.reasonFindings(
                     check.context(), drawn, response.getReasonCodes());
             String reasons = SecurityDecisionFactChecks.reasonViolation(findings);
@@ -211,7 +213,8 @@ public final class SecurityDecisionV21OutputInspector {
     }
 
     private static String text(JsonNode node) {
-        return node != null && !node.isNull() && !node.asText().isBlank() ? node.asText().trim() : null;
+        return node != null && !node.isNull() && !JsonNodeValues.asText(node).isBlank()
+                ? JsonNodeValues.asText(node).trim() : null;
     }
 
     private static List<String> texts(JsonNode node) {

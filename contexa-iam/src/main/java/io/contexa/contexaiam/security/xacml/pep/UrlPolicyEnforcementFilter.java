@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.security.ZeroTrustScreens;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.store.RequestPathScope;
@@ -42,7 +42,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * The URL policies on the application's requests (R-7 of docs/agent/운영모드-정상화-구현계획.md): those a chain of the
+ * The URL policies on the application's requests: those a chain of the
  * application takes, or no chain, which Contexa's main chain never sees. It runs as a servlet filter behind the Spring
  * Security filter chain, so the application's chain has run first and established who makes the request, and it asks the
  * URL policies' manager of Contexa's own chain.
@@ -111,7 +111,7 @@ public class UrlPolicyEnforcementFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Who makes the request: the user Contexa decides for (R-10), the application's chain's user, else the one the bridge
+     * Who makes the request: the user Contexa decides for, the application's chain's user, else the one the bridge
      * resolved for Contexa alone; a request nobody is known for is anonymous.
      */
     private Authentication currentAuthentication(HttpServletRequest request) {

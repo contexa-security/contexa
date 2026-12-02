@@ -196,7 +196,7 @@ public class LoginPolicyService implements LoginPolicyHandler {
             LocalDateTime changedAt = user.getPasswordChangedAt();
             boolean expired = changedAt != null
                     && LocalDateTime.now().isAfter(changedAt.plusDays(policy.getPasswordExpiryDays()));
-            // K76: the account's column says what the policy read, so a reader of the account sees the same
+            // The account's column says what the policy read, so a reader of the account sees the same
             if (user.isCredentialsExpired() != expired) {
                 userRepository.markCredentialsExpired(username, expired);
             }

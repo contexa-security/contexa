@@ -112,7 +112,7 @@ class StandaloneMfaStateMachineServiceImplTest {
         when(extendedState.getVariables()).thenReturn(new HashMap<>());
         when(stateMachine.getStateMachineAccessor()).thenReturn(accessorMock);
         
-        // doWithAllRegions 모킹
+        // Mock doWithAllRegions
         doAnswer(invocation -> {
             Object function = invocation.getArgument(0);
             try {
@@ -162,12 +162,12 @@ class StandaloneMfaStateMachineServiceImplTest {
     void initializeStateMachineThrowsExceptionOnLockTimeout() throws Exception {
         FactorContext context = new FactorContext("session-1", authentication, MfaState.NONE, "test-flow");
 
-        // 강제로 다른 스레드에서 락을 획득하게 만듦
+        // Make another thread take the lock
         service.tryAcquireLock("session-1", 1, TimeUnit.SECONDS);
 
-        // 짧은 락 획득 타임아웃을 강제하는 등, 여기서는 직접 service.tryAcquireLock을 수행했으므로, 
-        // initializeStateMachine 호출 시 동일 세션 락 획득에 실패하거나 데드락 시나리오가 됨
-        // 테스트 스레드에서 바로 검증하기 위해 리액티브 타임아웃 등을 고려한 예외 발생 검증
+        // service.tryAcquireLock was called directly here instead of forcing a short lock timeout, so
+        // initializeStateMachine fails to take the lock of the same session or meets a deadlock scenario;
+        // the exception is checked on the test thread right away, reactive timeouts considered
         StandaloneMfaStateMachineServiceImpl customService = new StandaloneMfaStateMachineServiceImpl(
                 stateMachineFactory,
                 stateMachinePersister,
@@ -176,7 +176,7 @@ class StandaloneMfaStateMachineServiceImplTest {
         ) {
             @Override
             protected boolean tryAcquireLock(String sessionId, long waitTime, TimeUnit unit) {
-                return false; // 무조건 락 획득 실패
+                return false; // the lock is never taken
             }
         };
 
@@ -303,13 +303,13 @@ class StandaloneMfaStateMachineServiceImplTest {
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
 
-        // 스레드 1: 락 획득 후 대기
+        // Thread 1: takes the lock and waits
         executor.submit(() -> {
             try {
                 boolean locked = service.tryAcquireLock("session-lock", 1, TimeUnit.SECONDS);
                 if (locked) {
-                    latch1.countDown(); // 락 획득 성공을 스레드 2에게 알림
-                    latch2.await();     // 스레드 2가 락 시도를 끝낼 때까지 대기
+                    latch1.countDown(); // tells thread 2 the lock was taken
+                    latch2.await();     // waits until thread 2 finished its attempt
                     service.releaseLock("session-lock");
                 }
             } catch (Exception e) {
@@ -317,10 +317,10 @@ class StandaloneMfaStateMachineServiceImplTest {
             }
         });
 
-        // 스레드 2: 스레드 1이 락을 해제하기 전에 락 시도 (실패해야 함)
+        // Thread 2: tries the lock before thread 1 releases it (must fail)
         executor.submit(() -> {
             try {
-                latch1.await(); // 스레드 1이 락을 잡을 때까지 대기
+                latch1.await(); // waits until thread 1 holds the lock
                 boolean locked = service.tryAcquireLock("session-lock", 200, TimeUnit.MILLISECONDS);
                 lockAcquiredByThread2.set(locked);
                 latch2.countDown();

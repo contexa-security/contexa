@@ -28,7 +28,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * The lock that lets one server at a time run the measurements of the prompt quality (quality plan 3.3, 9): the gate
+ * The lock that lets one server at a time run the measurements of the prompt quality: the gate
  * of a model server is kept on each server, so measurements of two servers would not wait behind each other. The lock
  * is held for a while and extended while the measurement runs; a server that stops lets it run out, and another
  * server takes it and resumes the measurement.

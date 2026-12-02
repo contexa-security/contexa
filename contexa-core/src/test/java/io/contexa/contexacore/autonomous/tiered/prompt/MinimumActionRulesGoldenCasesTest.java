@@ -15,8 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
 import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSerializer;
@@ -25,18 +24,19 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W4-4 (plan 5.4, the rule test over the case facts): the minimum action rules on the facts the real server decided each
- * golden case on (the sealed canonical context of the P3 gate measurement), against a table computed apart from the
- * code from dictionary 6. R1 has no golden input (no model call). No golden export has an unexplained device or
+ * The rule test over the case facts: the minimum action rules on the facts the real server decided each
+ * golden case on (the sealed canonical context of the gate measurement), against a table computed apart from the
+ * code. Case R1 has no golden input (no model call). No golden export has an unexplained device or
  * network, so P2 is met by none; the unit test covers it.
  */
 class MinimumActionRulesGoldenCasesTest {
 
-    /** Case to rule hits, "P1:DEVICE+TIME" naming the unexplained identity dimensions (repro w44_rule_table.py). */
+    /** Case to rule hits, "P1:DEVICE+TIME" naming the unexplained identity dimensions. */
     private static final Map<String, List<String>> EXPECTED = Map.ofEntries(
             Map.entry("A1", List.of("P1:DEVICE+NETWORK")),
             Map.entry("A1T", List.of()),
@@ -64,14 +64,14 @@ class MinimumActionRulesGoldenCasesTest {
             Map.entry("S10", List.of("P1:DEVICE+TIME")),
             Map.entry("S11", List.of()),
             Map.entry("S12", List.of("P3")),
-            // N-K5-2: the last step of an engine template relearn under v20.23, a NORMAL READ whose one unexplained
+            // The last step of an engine template relearn under v20.23, a NORMAL READ whose one unexplained
             // difference is the target, its policy met.
             Map.entry("TPL-ADM-C-50", List.of()));
 
     @Test
     void everyGoldenCaseMeetsTheRulesDictionarySixGivesItsFacts() {
         CanonicalSecurityContextSerializer serializer =
-                new CanonicalSecurityContextSerializer(new ObjectMapper().findAndRegisterModules());
+                new CanonicalSecurityContextSerializer(ContexaJsonMappers.mapperWithModules());
         Map<String, List<String>> actual = new TreeMap<>();
         for (JsonNode goldenCase : SecurityDecisionGoldenRender.load().cases()) {
             CanonicalSecurityContext canonical = serializer.deserialize(goldenCase.path("canonicalContext").toString());

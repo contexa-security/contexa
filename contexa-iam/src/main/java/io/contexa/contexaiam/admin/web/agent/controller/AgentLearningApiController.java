@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The admin API of what an agent learned (docs/agent A3-8): whether the learning of an agent, or of one of its
+ * The admin API of what an agent learned: whether the learning of an agent, or of one of its
  * delegations, is quarantined, and the quarantine, release or removal of it. The agent is named in the query or the
  * body, as on the console, because agent identifiers may hold any character.
  */

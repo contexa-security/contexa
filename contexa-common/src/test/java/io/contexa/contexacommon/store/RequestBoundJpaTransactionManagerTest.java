@@ -48,7 +48,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-200: while Contexa's database is known to be down a request's transaction ends before it asks the pool for
+ * While Contexa's database is known to be down a request's transaction ends before it asks the pool for
  * anything, in the failure it always ended in; the engine's threads and a database that answers are left as they were.
  * A transaction whose connection broke ends in the failure that broke it, not in the rollback that could not be sent,
  * and the gate hears of the connection.

@@ -58,12 +58,12 @@ class StandaloneAutoConfigurationFilterTest {
     @DisplayName("Standalone mode filtering")
     class StandaloneModeFiltering {
 
-        /** R-9: the application's third-party auto-configuration is the application's; only Contexa's own stays out. */
+        /** The application's third-party auto-configuration is the application's; only Contexa's own stays out. */
         @Test
-        @DisplayName("standalone에서도 Spring Boot의 Redis 자동 구성은 빼지 않는다(앱의 것)")
+        @DisplayName("Standalone mode keeps Spring Boot's Redis auto-configuration (the application's)")
         void shouldKeepSpringBootsRedis() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
-            String[] classes = {"org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration"};
+            String[] classes = {"org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration"};
 
             boolean[] result = filter.match(classes, metadata);
 
@@ -76,7 +76,7 @@ class StandaloneAutoConfigurationFilterTest {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {
                     "io.contexa.autoconfigure.core.scope.ContexaScopedKafkaAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration"
+                    "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -85,7 +85,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("standalone에서도 Redisson의 자동 구성은 빼지 않는다(앱의 것)")
+        @DisplayName("Standalone mode keeps Redisson's auto-configuration (the application's)")
         void shouldKeepRedisson() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {"org.redisson.spring.starter.RedissonAutoConfiguration"};
@@ -100,8 +100,8 @@ class StandaloneAutoConfigurationFilterTest {
         void shouldAllowOtherConfigs() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {
-                    "org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration"
+                    "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration",
+                    "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -111,12 +111,12 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("모드를 적지 않으면 standalone으로 보고 Contexa 자체 Redis 자동 구성만 뺀다")
+        @DisplayName("Without a mode it counts as standalone and leaves out only Contexa's own Redis auto-configuration")
         void shouldDefaultToStandalone() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter(null);
             String[] classes = {
                     "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration"
+                    "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -134,10 +134,10 @@ class StandaloneAutoConfigurationFilterTest {
         void shouldAllowAllInDistributed() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("distributed");
             String[] classes = {
-                    "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+                    "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+                    "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
                     "org.redisson.spring.starter.RedissonAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration"
+                    "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -164,7 +164,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("대소문자와 상관없이 Contexa 자체 Redis·Kafka 자동 구성만 빼고 제3자 것은 남긴다")
+        @DisplayName("Whatever the case of the mode, only Contexa's own Redis and Kafka auto-configurations are left out and third-party ones stay")
         void shouldMatchCaseInsensitive() {
             StandaloneAutoConfigurationFilter filter = createActiveFilter("standalone");
             String[] classes = {"com.example.REDIS_Configuration", "io.contexa.example.KAFKAProducer",
@@ -189,7 +189,7 @@ class StandaloneAutoConfigurationFilterTest {
                     "io.contexa.contexacommon.cache.ContexaCacheAutoConfiguration",
                     "io.contexa.contexacore.config.CoreSecurityAutoConfiguration",
                     "io.contexa.autoconfigure.identity.IdentityAsepAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration"
+                    "org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -217,10 +217,10 @@ class StandaloneAutoConfigurationFilterTest {
         void shouldExcludeDefaultSecurityAutoConfigurationsWhenPlatformIsInactive() {
             StandaloneAutoConfigurationFilter filter = createFilter("standalone");
             String[] classes = {
-                    "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration",
-                    "org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.security.servlet.SecurityFilterAutoConfiguration"
+                    "org.springframework.boot.security.autoconfigure.SecurityAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.actuate.web.servlet.ManagementWebSecurityAutoConfiguration",
+                    "org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -233,8 +233,8 @@ class StandaloneAutoConfigurationFilterTest {
         void shouldNotFilterCustomerInfrastructureAutoConfigurationsWhenPlatformIsInactive() {
             StandaloneAutoConfigurationFilter filter = createFilter("standalone");
             String[] classes = {
-                    "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+                    "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+                    "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
                     "org.redisson.spring.starter.RedissonAutoConfiguration"
             };
 
@@ -270,8 +270,8 @@ class StandaloneAutoConfigurationFilterTest {
                     .withProperty("contexa.datasource.isolation.contexa-owned-application", "true");
             filter.setEnvironment(env);
             String[] classes = {
-                    "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
-                    "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"
+                    "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+                    "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration"
             };
 
             boolean[] result = filter.match(classes, metadata);
@@ -301,10 +301,10 @@ class StandaloneAutoConfigurationFilterTest {
     class HostApplicationInfrastructure {
 
         private final String[] infrastructureClasses = {
-                "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-                "org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration",
+                "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+                "org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration",
                 "org.redisson.spring.starter.RedissonAutoConfigurationV2",
-                "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+                "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
                 "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration",
                 "io.contexa.contexaidentity.config.ZeroTrustRedisConfig"
         };
@@ -333,7 +333,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         @Test
-        @DisplayName("Kafka만 설정한 앱도 제3자 Redis·Kafka 자동 구성을 그대로 두고 Contexa 것만 뺀다")
+        @DisplayName("An application with Kafka settings only keeps the third-party Redis and Kafka auto-configurations, and only Contexa's are left out")
         void shouldKeepHostKafkaWhenHostConfiguredKafka() {
             StandaloneAutoConfigurationFilter filter = createActiveStandaloneFilter(
                     "spring.kafka.bootstrap-servers", "kafka.host.internal:9092");
@@ -367,14 +367,14 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         /**
-         * F-06: an application that uses Redis without a connection key (a password only, Spring Session, a cache type) lost
+         * An application that uses Redis without a connection key (a password only, Spring Session, a cache type) would lose
          * Spring Boot's Redis support. Contexa brings no Redis library, so what is on the class path is the application's.
          */
         @Test
-        @DisplayName("연결 설정이 없어도 제3자 Redis 자동 구성은 앱의 것이므로 남기고 Contexa 것만 뺀다")
+        @DisplayName("Without connection settings the third-party Redis auto-configuration is still the application's and stays, and only Contexa's is left out")
         void shouldKeepThirdPartyInfrastructureWithoutHostConfiguration() {
             StandaloneAutoConfigurationFilter filter = createActiveStandaloneFilter(
-                    "spring.data.redis.password", "secret", "spring.session.redis.namespace", "app");
+                    "spring.data.redis.password", "secret", "spring.session.data.redis.namespace", "app");
 
             boolean[] result = filter.match(infrastructureClasses, metadata);
 
@@ -382,7 +382,7 @@ class StandaloneAutoConfigurationFilterTest {
         }
 
         /**
-         * RC grid start-host-redisson: the application has Spring for Apache Kafka on its class path, its own Redis settings, and
+         * Here the application has Spring for Apache Kafka on its class path, its own Redis settings, and
          * neither a Kafka setting nor a class that names Kafka. Without Contexa Spring Boot made its kafkaTemplate, factories, admin and
          * listener support; switched on in the standalone mode they were gone (19 beans), although nothing of Contexa's standalone
          * mode uses Kafka. They stay, and Contexa's own Kafka auto-configuration stays out.
@@ -393,8 +393,8 @@ class StandaloneAutoConfigurationFilterTest {
             StandaloneAutoConfigurationFilter filter = createActiveStandaloneFilter(
                     "spring.data.redis.host", "127.0.0.1", "spring.data.redis.port", "6379");
             String[] classes = {
-                    "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
-                    "org.springframework.boot.actuate.autoconfigure.metrics.KafkaMetricsAutoConfiguration",
+                    "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
+                    "org.springframework.boot.kafka.autoconfigure.metrics.KafkaMetricsAutoConfiguration",
                     "io.contexa.autoconfigure.core.scope.ContexaScopedKafkaAutoConfiguration"
             };
 

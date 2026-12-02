@@ -20,7 +20,7 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegri
 import java.util.List;
 
 /**
- * The checks the build runs over the golden inputs, in report order (plan 2.1 of the prompt quality redesign): the
+ * The checks the build runs over the golden inputs, in report order: the
  * seal integrity and the renderer's checks that read the prompt's lines (dictionary contract, decision facts, fact
  * accuracy, declared unknowns, past record notation, same fact) with the reason codes against the facts they cite.
  * The renderer is deterministic, so they run here, on what the render draws, and no longer on the sealed packages,

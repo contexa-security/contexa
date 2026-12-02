@@ -27,6 +27,7 @@ import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.Authe
 import io.contexa.contexaidentity.security.token.service.AccountTokenGuard;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.ClassPathResource;
@@ -60,7 +61,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * RC PR-44 on the database customers run. Spring's authorization service looks its columns up under the standard table
+ * On the database customers run: Spring's authorization service looks its columns up under the standard table
  * name; under the {@code ctxa_} name it found none and took every column for a BLOB. H2 reads the bytes of such a value
  * back as the text they encode, PostgreSQL stores them in a text column in its hex form ({@code \x7b22...}), so only this
  * database shows what a customer gets. The sign-ins go through Contexa's real grant provider, with its transaction.
@@ -102,8 +103,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         }
     }
 
-    // PG-01: the measurement, 200 then 500 then 500
+    // The measurement: 200, then 500, then 500
     @Test
+    @DisplayName("A user signs in again and again on the tables of the installed schema")
     void aUserSignsInAgainAndAgainOnTheTablesOfTheInstalledSchema() throws IOException {
         installCanonicalTables();
         start();
@@ -121,8 +123,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertThat(latest.<String>getAttribute("device_id")).isEqualTo("device-1");
     }
 
-    // PG-02: what the script a start runs creates is what the canonical schema creates
+    // What the script a start runs creates is what the canonical schema creates
     @Test
+    @DisplayName("A new database gets text columns whichever script creates the table")
     void aNewDatabaseGetsTextColumnsWhicheverScriptCreatesTheTable() {
         start();
 
@@ -131,8 +134,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertStoredAsWritten(signIn("alice"));
     }
 
-    // PG-03: a database whose table the script created while it still said BYTEA
+    // A database whose table the script created while it still said BYTEA
     @Test
+    @DisplayName("A table with binary token columns keeps working")
     void aTableWithBinaryTokenColumnsKeepsWorking() {
         new ResourceDatabasePopulator(new ClassPathResource(SCHEMA_SCRIPT)).execute(database.dataSource());
         for (String column : VALUE_COLUMNS) {
@@ -152,8 +156,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertThat(latest.getRefreshToken().getToken().getTokenValue()).isEqualTo(second.getRefreshToken().getTokenValue());
     }
 
-    // PG-04: rows the earlier build wrote stop neither the user nor anybody else
+    // Rows the earlier build wrote stop neither the user nor anybody else
     @Test
+    @DisplayName("A row stored in hex form neither stops the next sign-in nor survives it")
     void aRowStoredInHexFormNeitherStopsTheNextSignInNorSurvivesIt() throws IOException {
         installCanonicalTables();
         start();
@@ -173,8 +178,9 @@ class OAuth2AuthorizationStoragePostgresTest {
                 .as("another user's login").isNotNull();
     }
 
-    // PG-05: outside a transaction the read ends read-only, and the removal needs one of its own
+    // Outside a transaction the read ends read-only, and the removal needs one of its own
     @Test
+    @DisplayName("An unreadable row found outside a transaction is removed as well")
     void anUnreadableRowFoundOutsideATransactionIsRemovedAsWell() throws IOException {
         installCanonicalTables();
         start();
@@ -186,8 +192,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertThat(rowsOf("alice")).isZero();
     }
 
-    // PG-06: a table of the application under the standard name is neither read nor asked about
+    // A table of the application under the standard name is neither read nor asked about
     @Test
+    @DisplayName("The application's own table of the standard name decides nothing")
     void theApplicationsOwnTableOfTheStandardNameDecidesNothing() throws IOException {
         installCanonicalTables();
         jdbc.execute("create table oauth2_authorization (id varchar(100) primary key, attributes bytea, access_token_value bytea, "
@@ -201,8 +208,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertThat(jdbc.queryForObject("select count(*) from oauth2_authorization", Integer.class)).isEqualTo(1);
     }
 
-    // PG-07: the limit on logins reads the earlier login and writes it back
+    // The limit on logins reads the earlier login and writes it back
     @Test
+    @DisplayName("The earlier login ends when one login is allowed")
     void theEarlierLoginEndsWhenOneLoginIsAllowed() throws IOException {
         installCanonicalTables();
         properties.setAllowMultipleLogins(false);
@@ -218,8 +226,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertThat(current.getRefreshToken().isActive()).isTrue();
     }
 
-    // PG-08: what a start stored the next start reads
+    // What a start stored the next start reads
     @Test
+    @DisplayName("A new start reads what the earlier one stored")
     void aNewStartReadsWhatTheEarlierOneStored() throws IOException {
         installCanonicalTables();
         start();
@@ -231,8 +240,9 @@ class OAuth2AuthorizationStoragePostgresTest {
         assertStoredAsWritten(signIn("alice"));
     }
 
-    // PG-09: a refresh compares what the stored token names with the account, so the claim reads back as it was written
+    // A refresh compares what the stored token names with the account, so the claim reads back as it was written
     @Test
+    @DisplayName("The roles a stored token names read back for a refresh to compare")
     void theRolesAStoredTokenNamesReadBackForARefreshToCompare() throws IOException {
         installCanonicalTables();
         start();
@@ -325,7 +335,7 @@ class OAuth2AuthorizationStoragePostgresTest {
                 String.class, TABLE, column);
     }
 
-    /** docs/agent OC-1: no delegation registry and no agent directory, so no delegation claim. */
+    /** No delegation registry and no agent directory, so no delegation claim. */
     @SuppressWarnings("unchecked")
     private static <T> ObjectProvider<T> none() {
         return mock(ObjectProvider.class);

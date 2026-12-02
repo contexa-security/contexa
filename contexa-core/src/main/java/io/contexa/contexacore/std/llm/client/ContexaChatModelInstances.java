@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * R-9: the chat model instances Contexa made for its own calls: the copies and model variants of the application's chat
+ * The chat model instances Contexa made for its own calls: the copies and model variants of the application's chat
  * models ({@code ChatModelVariants}). Spring AI merges a model's default options into every request it sends, and a
  * request cannot take a default out, so what Contexa's calls must not carry (a sampling value the model refuses, the
  * max_tokens field of an OpenAI reasoning model, a field the provider refused) is left out of the defaults. Contexa does

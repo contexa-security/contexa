@@ -47,7 +47,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 @EnableConfigurationProperties(PolicyCombiningProperties.class)
 @AutoConfigureAfter(name = {
         "io.contexa.autoconfigure.core.autonomous.CoreAutonomousAutoConfiguration",
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
         "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration"
 })
 public class IamSecurityAutoConfiguration {

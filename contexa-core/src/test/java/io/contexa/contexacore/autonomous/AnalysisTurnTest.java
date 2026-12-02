@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -26,10 +27,11 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Q-23: a line of analyses: the first decision of a session first, each kind in the order it came. */
+/** A line of analyses: the first decision of a session first, each kind in the order it came. */
 class AnalysisTurnTest {
 
     @Test
+    @DisplayName("First decisions come first and each kind keeps its order")
     void firstDecisionsComeFirstAndEachKindKeepsItsOrder() {
         PriorityBlockingQueue<Runnable> line = new PriorityBlockingQueue<>(11, AnalysisTurn.ORDER);
         List<String> order = new ArrayList<>();
@@ -46,6 +48,7 @@ class AnalysisTurnTest {
     }
 
     @Test
+    @DisplayName("Work that knows no turn waits behind the turns")
     void workThatKnowsNoTurnWaitsBehindTheTurns() {
         PriorityBlockingQueue<Runnable> line = new PriorityBlockingQueue<>(11, AnalysisTurn.ORDER);
         List<String> order = new ArrayList<>();
@@ -60,6 +63,7 @@ class AnalysisTurnTest {
     }
 
     @Test
+    @DisplayName("An executor on such a line runs a first decision before work that came earlier")
     void anExecutorOnSuchALineRunsAFirstDecisionBeforeWorkThatCameEarlier() throws Exception {
         ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
                 new PriorityBlockingQueue<>(11, AnalysisTurn.ORDER));

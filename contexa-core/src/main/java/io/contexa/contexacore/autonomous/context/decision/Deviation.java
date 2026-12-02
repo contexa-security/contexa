@@ -24,7 +24,7 @@ import java.time.format.TextStyle;
 import java.util.Locale;
 
 /**
- * The request compared with the usual behaviour on one dimension (W2-5).
+ * The request compared with the usual behaviour on one dimension.
  *
  * @param dimension   the dimension
  * @param current     the request's value as the prompt names it ({@code 03}, {@code Chrome/140 on WINDOWS})
@@ -33,12 +33,12 @@ import java.util.Locale;
  * @param seen        how many observations of the usual behaviour held the value, null when not counted
  * @param of          how many observations were counted, null when not counted
  * @param usual       the usual value when a count does not say it ({@code up to 29 items per export}), else null
- * @param explanation EXPLAINED, UNEXPLAINED, NOT_ESTABLISHED while the personal baseline is still learned (LU-1) or,
+ * @param explanation EXPLAINED, UNEXPLAINED, NOT_ESTABLISHED while the personal baseline is still learned or,
  *                    without a usual behaviour, UNKNOWN; null for a value seen before
  * @param explainedBy the record that explains the difference ({@code APR-...}, a trip), null otherwise
- * @param observed    how the request's value was seen: on how many days, first, last, and last in the retention
- *                    (W5-10 D1~D3); null when the view does not say
- * @param notComparedReason why the dimension was not compared (W5-10 D1); null when compared or not known
+ * @param observed    how the request's value was seen: on how many days, first, last, and last in the
+ *                    retention; null when the view does not say
+ * @param notComparedReason why the dimension was not compared; null when compared or not known
  */
 public record Deviation(
         DeviationDimension dimension,
@@ -53,7 +53,7 @@ public record Deviation(
         BaselineView.Seen observed,
         String notComparedReason) {
 
-    /** A comparison without how the value was seen over days (before W5-10). */
+    /** A comparison without how the value was seen over days, the form before the days were counted. */
     public Deviation(DeviationDimension dimension, String current, boolean compared, boolean different, Integer seen,
                      Integer of, String usual, Explanation explanation, String explainedBy) {
         this(dimension, current, compared, different, seen, of, usual, explanation, explainedBy, null, null);
@@ -71,7 +71,7 @@ public record Deviation(
         return notCompared(dimension, current, null);
     }
 
-    /** A dimension that could not be compared, and why (W5-10 D1). */
+    /** A dimension that could not be compared, and why. */
     public static Deviation notCompared(DeviationDimension dimension, String current, String reason) {
         return new Deviation(dimension, current, false, false, null, null, null, Explanation.UNKNOWN, null, null,
                 reason);
@@ -83,8 +83,8 @@ public record Deviation(
     }
 
     /**
-     * The comparison with how the value was seen over days, its first and last time, or that it was never seen (W5-10
-     * D1~D3): {@code time 03 seen 0 of 17 on 0 of 5 days, not in the window, last 09-20 Sun (17 days before this
+     * The comparison with how the value was seen over days, its first and last time, or that it was never seen:
+     * {@code time 03 seen 0 of 17 on 0 of 5 days, not in the window, last 09-20 Sun (17 days before this
      * request) (unexplained)}. The days and times need the event clock; without it they are left out.
      */
     public String describe(Instant requestAt, ZoneId zone) {
@@ -105,7 +105,7 @@ public record Deviation(
         if (current != null) {
             text.append(' ').append(current);
         }
-        // A login that holds a usual login and more names the usual login it holds (P5-변경-17).
+        // A login that holds a usual login and more names the usual login it holds.
         boolean heldLogin = dimension == DeviationDimension.LOGIN_METHOD && usual != null;
         if (heldLogin) {
             text.append(" (holds the usual ").append(usual).append(')');
@@ -141,7 +141,7 @@ public record Deviation(
         return text.toString();
     }
 
-    /** A date of the event clock with how far it is from the request (W3-13): {@code 09-20 Sun (17 days before ...)}. */
+    /** A date of the event clock with how far it is from the request: {@code 09-20 Sun (17 days before ...)}. */
     private static String date(long epochMs, Instant requestAt, ZoneId zone) {
         LocalDateTime at = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMs), zone);
         String day = String.format(Locale.ROOT, "%02d-%02d %s", at.getMonthValue(), at.getDayOfMonth(),

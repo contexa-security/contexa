@@ -38,7 +38,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-12 (PR-62): the answer of one session releases that session. */
+/** The answer of one session releases that session. */
 class ChallengeResolutionTest {
 
     private static final String VICTIM = "context-victim";
@@ -107,6 +107,7 @@ class ChallengeResolutionTest {
 
     /** A passed MFA answers for the session that passed it, so that is what is kept. */
     @Test
+    @DisplayName("A block released by MFA is kept for its context")
     void aBlockReleasedByMfaIsKeptForItsContext() {
         BlockMfaStateStore verifications = mock(BlockMfaStateStore.class);
 
@@ -135,8 +136,9 @@ class ChallengeResolutionTest {
         assertThat(actions.getAnalysisData("mail-k5").action()).isEqualTo(ZeroTrustAction.PENDING_ANALYSIS.name());
     }
 
-    /** Console design 7.3: the account owner passing the challenge is the decision's outcome. */
+    /** The account owner passing the challenge is the decision's outcome. */
     @Test
+    @DisplayName("Passing the challenge is recorded as its outcome")
     void passingTheChallengeIsRecordedAsItsOutcome() {
         ZeroTrustDecisionOutcomes outcomes = mock(ZeroTrustDecisionOutcomes.class);
         ChallengeResolution resolution = resolution(actions);
@@ -151,6 +153,7 @@ class ChallengeResolutionTest {
 
     /** Answers used up count against a challenge in force only: a failed sign-in MFA answers no decision. */
     @Test
+    @DisplayName("A failure is recorded only under a challenge in force")
     void aFailureIsRecordedOnlyUnderAChallengeInForce() {
         ZeroTrustDecisionOutcomes outcomes = mock(ZeroTrustDecisionOutcomes.class);
         ChallengeResolution resolution = resolution(actions);

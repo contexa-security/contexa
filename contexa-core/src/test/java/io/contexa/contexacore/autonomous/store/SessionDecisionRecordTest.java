@@ -23,7 +23,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W1-11: one decision of a session is one stored line that reads back as the same record. */
+/** One decision of a session is one stored line that reads back as the same record. */
 class SessionDecisionRecordTest {
 
     private static final Instant AT = Instant.parse("2026-09-30T03:17:00Z");
@@ -96,7 +96,7 @@ class SessionDecisionRecordTest {
 
         SessionDecisionRecord record = SessionDecisionRecord.of(event, "ALLOW");
 
-        // W2-5: what the session already exported under an approval is counted by target and item count.
+        // What the session already exported under an approval is counted by target and item count.
         assertThat(record.target()).isEqualTo("projectKey=GB-500");
         assertThat(record.items()).isEqualTo(480);
         assertThat(record.encode().split("	", -1)).hasSize(8);

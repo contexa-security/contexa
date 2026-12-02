@@ -131,7 +131,7 @@ class SessionFingerprintUtilTest {
     }
 
     @Test
-    @DisplayName("A1-11: agents on one network and one user agent get their own context binding")
+    @DisplayName("agents on one network and one user agent get their own context binding")
     void agentsOnOneNetworkGetTheirOwnBinding() {
         try {
             String first = bindingFor("report-client");
@@ -152,11 +152,11 @@ class SessionFingerprintUtilTest {
 
     /**
      * A session's security context is loaded on its first read, and loading it computes the binding (the zero trust
-     * check of AISessionSecurityContextRepository). The binding read the context to find an agent's session (A1-11),
-     * which loaded it again: the people's one-time code request failed with a StackOverflowError (A7-0).
+     * check of AISessionSecurityContextRepository). The binding read the context to find an agent's session,
+     * which loaded it again: the people's one-time code request failed with a StackOverflowError.
      */
     @Test
-    @DisplayName("A1-11: computing the binding while the security context loads does not load it again")
+    @DisplayName("computing the binding while the security context loads does not load it again")
     void bindingWhileTheContextLoadsDoesNotLoadItAgain() {
         MockHttpServletRequest request = agentRequest();
         JwtAuthenticationToken agent = clientToken("report-client");
@@ -180,7 +180,7 @@ class SessionFingerprintUtilTest {
     }
 
     @Test
-    @DisplayName("A1-11: the binding of a given authentication never reads the security context")
+    @DisplayName("the binding of a given authentication never reads the security context")
     void bindingOfAGivenAuthenticationDoesNotReadTheContext() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("10.0.0.5");

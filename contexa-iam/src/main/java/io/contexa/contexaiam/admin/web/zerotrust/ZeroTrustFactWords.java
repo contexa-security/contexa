@@ -29,7 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * K122, K127: the words of a fact a reason cites, in the decision detail and its preview. The engine gives the model
+ * The words of a fact a reason cites, in the decision detail and its preview. The engine gives the model
  * each fact in its own notation, codes included ({@code action EXPORT against the scope group's actions (READ)},
  * {@code device Firefox/118 on LINUX seen 0 of 1}, {@code 5th EXPORT in this session}); the administrator reads every
  * kind of fact in plain words of the request's language: an action, a resource class, an operating system and a login
@@ -158,7 +158,7 @@ final class ZeroTrustFactWords {
             + " records; it first appeared in (?:the output of (.+?)|an earlier tool output)(?:, in the text: (.+))?$");
     private static final Pattern CONFLICT = Pattern.compile("^(.+?)(?: \\((.+)\\))?$");
 
-    // ----- K143: the v20 notation's verdict notes and policy details (CompanyRecordsEvaluator)
+    // ----- the v20 notation's verdict notes and policy details (CompanyRecordsEvaluator)
     private static final String DASH = " \u2014 ";
     private static final String NOT_COVERS = "does not cover: ";
     private static final String UNDECIDED = "not known whether it covers: ";
@@ -582,7 +582,7 @@ final class ZeroTrustFactWords {
         if (!m.matches()) {
             return null;
         }
-        // K143: a policy reads by its name, set apart as a name; a name the host writes as a code reads in words
+        // A policy reads by its name, set apart as a name; a name the host writes as a code reads in words
         String id = "company policy".equals(m.group(1)) ? message(F + "policy.company", m.group(1))
                 : message(F + "policy.named", m.group(1), hostWords(m.group(1)));
         String needs = m.group(2).equals("a covering approval") ? message(F + "policy.needs.approval", m.group(2))
@@ -637,7 +637,7 @@ final class ZeroTrustFactWords {
     }
 
     /**
-     * K143: what the engine says of the policy at the request time (v20 notation, CompanyRecordsEvaluator): the record
+     * What the engine says of the policy at the request time (v20 notation, CompanyRecordsEvaluator): the record
      * or the exception that meets it, what is not known, or what fails, each part in words.
      */
     private String satisfaction(String detail) {
@@ -748,7 +748,7 @@ final class ZeroTrustFactWords {
         return String.join(", ", words);
     }
 
-    /** K143: one note of a record check (CompanyRecordsEvaluator): a failure, or what could not be checked. */
+    /** One note of a record check (CompanyRecordsEvaluator): a failure, or what could not be checked. */
     private String note(String note) {
         Matcher state = NOTE_STATE.matcher(note);
         if (state.matches()) {
@@ -904,7 +904,7 @@ final class ZeroTrustFactWords {
     }
 
     /**
-     * K143: the approval or ticket lines, joined by "; ". A line of the v20 notation lists its notes after its dash,
+     * The approval or ticket lines, joined by "; ". A line of the v20 notation lists its notes after its dash,
      * joined by "; " too: a note goes back to the line it follows, so each line reads whole.
      */
     private String records(String value, boolean cut, boolean ticket) {
@@ -1116,7 +1116,7 @@ final class ZeroTrustFactWords {
     }
 
     /**
-     * K143: a name of the host's record, policy, cohort or trip: as the host wrote it, or, when the host wrote it as a
+     * A name of the host's record, policy, cohort or trip: as the host wrote it, or, when the host wrote it as a
      * code, in words set apart as a name ({@code EXPORT_APPROVAL} reads as "export approval").
      */
     private String hostName(String name) {

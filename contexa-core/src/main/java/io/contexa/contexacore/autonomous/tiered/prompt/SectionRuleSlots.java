@@ -30,7 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * v1.0 (A10): the runtime governance rules of the v19 bundle, written on its section labels, moved to the dictionary
+ * v1.0: the runtime governance rules of the v19 bundle, written on its section labels, moved to the dictionary
  * slots by the label place table, so a v1.0 prompt applies them to the lines the v19 facts went to. A rule of a
  * dictionary slot stays as it is; a v19 rule whose label went to no entry of the dictionary, or to several, stays as it
  * is too, and the applier leaves it out as it leaves out every v19 rule on a dictionary prompt.

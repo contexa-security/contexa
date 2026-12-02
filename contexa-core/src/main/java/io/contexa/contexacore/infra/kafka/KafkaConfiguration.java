@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.infra.kafka;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.store.ApplicationNamespace;
 import io.contexa.contexacore.autonomous.event.listener.DecidedRecordAcknowledger;
 import io.contexa.contexacore.autonomous.service.DeletedAccountWriteFence;
@@ -30,23 +30,25 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.kafka.KafkaConnectionDetails;
-import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
-import org.springframework.boot.autoconfigure.kafka.SslBundleSslEngineFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
+import org.springframework.boot.kafka.autoconfigure.SslBundleSslEngineFactory;
 import org.springframework.boot.ssl.SslBundle;
-import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.*;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DefaultErrorHandler;
-import org.springframework.kafka.support.serializer.JsonDeserializer;
-import org.springframework.kafka.support.serializer.JsonSerializer;
+import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
+import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
 import org.springframework.util.backoff.FixedBackOff;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -60,13 +62,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 public class KafkaConfiguration {
 
     private final KafkaProperties kafkaProperties;
-    private final ObjectProvider<SslBundles> sslBundles;
     private final ObjectProvider<KafkaConnectionDetails> connectionDetails;
     private final ObjectProvider<SecurityPlaneProperties> securityPlaneProperties;
 
     /**
      * How often the consumer looks for topics its pattern matches. Kafka's default is five minutes, so a topic that
-     * appeared after the consumer joined stayed unread that long (PR-73).
+     * appeared after the consumer joined stayed unread that long.
      */
     private static final int TOPIC_DISCOVERY_INTERVAL_MS = 30_000;
     private static final String CONTEXA_CLIENT_ID_SUFFIX = "-contexa";
@@ -79,7 +80,7 @@ public class KafkaConfiguration {
      */
     @Bean(name = "contexaConsumerConfigs", defaultCandidate = false)
     public Map<String, Object> consumerConfigs() {
-        Map<String, Object> props = new HashMap<>(kafkaProperties.buildConsumerProperties(sslBundles.getIfAvailable()));
+        Map<String, Object> props = new HashMap<>(kafkaProperties.buildConsumerProperties());
         KafkaConnectionDetails details = connectionDetails.getIfAvailable();
         applyConnection(props, details != null ? details.getConsumer() : null);
         props.putIfAbsent(ConsumerConfig.GROUP_ID_CONFIG, ApplicationNamespace.consumerGroup("security-plane-consumer"));
@@ -92,8 +93,8 @@ public class KafkaConfiguration {
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         props.put(ConsumerConfig.METADATA_MAX_AGE_CONFIG, TOPIC_DISCOVERY_INTERVAL_MS);
 
-        props.put(JsonDeserializer.TRUSTED_PACKAGES, "io.contexa.contexacore.*");
-        props.put(JsonDeserializer.VALUE_DEFAULT_TYPE, "io.contexa.contexacore.plane.domain.SecurityEvent");
+        props.put(JacksonJsonDeserializer.TRUSTED_PACKAGES, "io.contexa.contexacore.*");
+        props.put(JacksonJsonDeserializer.VALUE_DEFAULT_TYPE, "io.contexa.contexacore.plane.domain.SecurityEvent");
 
         return props;
     }
@@ -105,13 +106,13 @@ public class KafkaConfiguration {
      */
     @Bean(name = "contexaProducerConfigs", defaultCandidate = false)
     public Map<String, Object> producerConfigs() {
-        Map<String, Object> props = new HashMap<>(kafkaProperties.buildProducerProperties(sslBundles.getIfAvailable()));
+        Map<String, Object> props = new HashMap<>(kafkaProperties.buildProducerProperties());
         KafkaConnectionDetails details = connectionDetails.getIfAvailable();
         applyConnection(props, details != null ? details.getProducer() : null);
         keepClientIdApart(props);
         props.remove(ProducerConfig.TRANSACTIONAL_ID_CONFIG);
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
+        props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
         props.put(ProducerConfig.ACKS_CONFIG, "all");
         props.put(ProducerConfig.RETRIES_CONFIG, 3);
         props.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384);
@@ -160,9 +161,9 @@ public class KafkaConfiguration {
     }
 
     @Bean(name = "contexaProducerFactory", defaultCandidate = false)
-    public ProducerFactory<String, Object> producerFactory(@Qualifier("contexaObjectMapper") ObjectMapper objectMapper) {
+    public ProducerFactory<String, Object> producerFactory(@Qualifier("contexaObjectMapper") JsonMapper objectMapper) {
         Map<String, Object> props = new HashMap<>(producerConfigs());
-        JsonSerializer<Object> serializer = new JsonSerializer<>(objectMapper);
+        JacksonJsonSerializer<Object> serializer = new JacksonJsonSerializer<>(objectMapper);
         serializer.setAddTypeInfo(false);
         return new DefaultKafkaProducerFactory<>(props, new StringSerializer(), serializer);
     }
@@ -204,10 +205,11 @@ public class KafkaConfiguration {
             new ConcurrentKafkaListenerContainerFactory<>();
         
         Map<String, Object> props = new HashMap<>(consumerConfigs());
-        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, JsonDeserializer.class);
-        
-        ConsumerFactory<String, Object> jsonConsumerFactory = 
-            new DefaultKafkaConsumerFactory<>(props);
+        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, JacksonJsonDeserializer.class);
+
+        ConsumerFactory<String, Object> jsonConsumerFactory =
+            new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(),
+                    new JacksonJsonDeserializer<>(jsonRecordReader()));
         
         factory.setConsumerFactory(jsonConsumerFactory);
         Integer concurrency = kafkaProperties.getListener().getConcurrency() != null ? kafkaProperties.getListener().getConcurrency() : 1;
@@ -216,5 +218,17 @@ public class KafkaConfiguration {
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL_IMMEDIATE);
 
         return factory;
+    }
+
+    /**
+     * The mapper JSON records are read with: the one Spring Kafka's JSON deserializer read with by default before Jackson 3
+     * (the Jackson 2 defaults, views not included by default, unknown properties ignored). Spring Kafka's Jackson 3
+     * deserializer would otherwise read with Jackson 3's defaults.
+     */
+    private static JsonMapper jsonRecordReader() {
+        return ContexaJsonMappers.builder()
+                .disable(MapperFeature.DEFAULT_VIEW_INCLUSION)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
     }
 }

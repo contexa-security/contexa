@@ -73,14 +73,14 @@ public class BlockedUserService implements IBlockedUserRecorder {
     private VerificationLearningService verificationLearningService;
     private BlockMfaStateStore blockMfaStateStore;
     private BooleanSupplier enforcing = () -> true;
-    /** Console design 7.3: records an unblock request as the block decision's outcome; null records none. */
+    /** Records an unblock request as the block decision's outcome; null records none. */
     private ZeroTrustDecisionOutcomes decisionOutcomes;
 
     public void setDecisionOutcomes(ZeroTrustDecisionOutcomes decisionOutcomes) {
         this.decisionOutcomes = decisionOutcomes;
     }
 
-    /** Learns, after an administrator's ALLOW, the blocked request from its own facts (W5-2). */
+    /** Learns, after an administrator's ALLOW, the blocked request from its own facts. */
     public void setVerificationLearningService(VerificationLearningService verificationLearningService) {
         this.verificationLearningService = verificationLearningService;
     }
@@ -218,7 +218,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
         recordBlock(requestId, userId, username, action, reasoning, sourceIp, userAgent, null);
     }
 
-    /** docs/agent A3-3 (R-01): the block with the tenant of the blocked request, for the release's learning. */
+    /** The block with the tenant of the blocked request, for the release's learning. */
     @Override
     @Transactional(transactionManager = "contexaTransactionManager")
     public void recordBlock(String requestId, String userId, String username,
@@ -227,7 +227,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
         recordBlock(requestId, userId, username, action, reasoning, sourceIp, userAgent, tenantId, null, null);
     }
 
-    /** G27 (console design 7.7): the block with the decision's audit risk score and confidence. */
+    /** The block with the decision's audit risk score and confidence. */
     @Override
     @Transactional(transactionManager = "contexaTransactionManager")
     public void recordBlock(String requestId, String userId, String username,
@@ -384,7 +384,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
         recordUnblockRequested(blocked, reason);
     }
 
-    /** Console design 7.3: the blocked user asked to be unblocked, an outcome of the block decision. */
+    /** The blocked user asked to be unblocked, an outcome of the block decision. */
     private void recordUnblockRequested(BlockedUser blocked, String reason) {
         if (decisionOutcomes != null) {
             decisionOutcomes.record(blocked.getRequestId(), blocked.getUserId(), blocked.getTenantId(),
@@ -464,7 +464,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
 
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     /**
-     * Q-1: an administrator lifts a CHALLENGE, for a user who has no way to answer it, in every session of the user. It
+     * An administrator lifts a CHALLENGE, for a user who has no way to answer it, in every session of the user. It
      * says nothing about the request that was stopped, so nothing is learned from it. The administrator names a person;
      * a console session's CHALLENGE, kept apart from the person of that name, is named by its key.
      *
@@ -629,7 +629,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
         }
 
         blockedUserJpaRepository.delete(blocked);
-        // K130: the record of a block an administrator deletes is gone: the audit keeps whose it was and by whom
+        // The record of a block an administrator deletes is gone: the audit keeps whose it was and by whom
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("blockId", id);
         details.put("userId", blocked.getUserId());
@@ -679,7 +679,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
             String reason
     ) {
         try {
-            // An administrator's ALLOW learns the blocked request from its own facts and time (W5-2); without kept
+            // An administrator's ALLOW learns the blocked request from its own facts and time; without kept
             // facts the block context is learned as before.
             SecurityEvent heldRequest = ZeroTrustAction.ALLOW.name().equalsIgnoreCase(resolvedAction)
                     && verificationLearningService != null
@@ -695,7 +695,7 @@ public class BlockedUserService implements IBlockedUserRecorder {
                     .timestamp(Instant.now())
                     .description("Admin approved unblock - learning from block context")
                     .build();
-            // A3-3 (R-01): the block context learns within the blocked request's tenant, as its baseline is read.
+            // The block context learns within the blocked request's tenant, as its baseline is read.
             if (heldRequest == null && tenantId != null && !tenantId.isBlank()) {
                 blockEvent.addMetadata("tenantId", tenantId);
             }

@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * The closing rules of the engine as the scoring computes them from the server's settings (plan 3.3): the action a
+ * The closing rules of the engine as the scoring computes them from the server's settings: the action a
  * decision ends in after the first answer. A first answer that does not defer is the action; an ESCALATE is followed by
  * the second pass, whose action that is not one of the four is replaced by CHALLENGE, and an ESCALATE left after the
  * second pass ends in the terminal action the server is set to (none while ESCALATE is allowed to stay). The overload

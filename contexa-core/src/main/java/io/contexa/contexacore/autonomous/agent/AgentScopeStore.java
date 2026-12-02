@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 /**
- * Where the narrowed scopes of agents are kept (docs/agent A5-4), one per agent decision key. Contexa keeps them in
+ * Where the narrowed scopes of agents are kept, one per agent decision key. Contexa keeps them in
  * memory by default and in its database with the console.
  */
 public interface AgentScopeStore {

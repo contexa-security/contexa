@@ -49,7 +49,7 @@ public interface ActiveSessionRepository extends JpaRepository<ActiveSession, St
     void deleteExpiredBefore(@Param("before") LocalDateTime before);
 
     /**
-     * K73: the sessions still counted active that no request reached since the moment: their HTTP session ended without
+     * The sessions still counted active that no request reached since the moment: their HTTP session ended without
      * a word (the node that held it stopped). They go rather than being marked expired, since a mark forces out a session
      * that is still alive (SessionTrackingFilter): one that lives on under a longer idle limit of its own is tracked
      * again at its next request.

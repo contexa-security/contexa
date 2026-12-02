@@ -21,7 +21,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Console plan 5-1: the menu seed, applied as an installation applies it, to a new database and to one that still holds
+ * The menu seed, applied as an installation applies it, to a new database and to one that still holds
  * the AI monitor's menus.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
@@ -89,7 +89,7 @@ class AdminMenuSeedPostgresTest {
     }
 
     @Test
-    @DisplayName("plan 6-6: the prompt quality group holds the prompt versions, not the releases")
+    @DisplayName("The prompt quality group holds the prompt versions, not the releases")
     void thePromptQualityGroupHoldsThePromptVersions() {
         assertThat(jdbc.queryForList("""
                 SELECT m.menu_order || ' ' || m.name || ' ' || m.url
@@ -101,7 +101,7 @@ class AdminMenuSeedPostgresTest {
     }
 
     @Test
-    @DisplayName("quality plan 3.8: the prompt quality group holds its menus in the order of its screens' menu bar")
+    @DisplayName("The prompt quality group holds its menus in the order of its screens' menu bar")
     void thePromptQualityGroupHoldsItsMenusInTheOrderOfTheBar() {
         assertThat(promptQualityMenus()).containsExactly(PROMPT_QUALITY_MENUS);
         assertThat(jdbc.queryForObject("SELECT name || ' ' || menu_type FROM ctxa_admin_menu WHERE data_page = "
@@ -109,7 +109,7 @@ class AdminMenuSeedPostgresTest {
     }
 
     @Test
-    @DisplayName("quality plan 3.8: an installation of the earlier menus gets the new ones once, in the new order, its roles kept")
+    @DisplayName("An installation of the earlier menus gets the new ones once, in the new order, its roles kept")
     void anInstallationOfTheEarlierMenusGetsTheNewOnesOnce() throws Exception {
         // An installation seeded before the labelled cases and measure and compare: the sealed prompts before the
         // versions, a role on the versions.
@@ -138,7 +138,7 @@ class AdminMenuSeedPostgresTest {
         jdbc.update("DELETE FROM ctxa_admin_menu_role WHERE role_name = 'ROLE_QUALITY_REVIEWER'");
     }
 
-    /** Quality plan 3.8: the five menus of the group in the order of the screens' menu bar. */
+    /** The five menus of the group in the order of the screens' menu bar. */
     private static final String[] PROMPT_QUALITY_MENUS = {
             "1 menu.pqa.status /contexa/admin/prompt-quality/status prompt-quality-status CORE",
             "2 menu.pqa.cases /contexa/admin/prompt-quality/cases prompt-quality-cases CORE",
@@ -147,7 +147,7 @@ class AdminMenuSeedPostgresTest {
             "5 menu.pqa.evidence /contexa/admin/prompt-quality/evidence prompt-quality-evidence CORE"};
 
     @Test
-    @DisplayName("quality plan 3.6 to 3.8: an installation of the first bundle gets the quality status once and its sealed prompts become the sealed evidence, roles kept")
+    @DisplayName("An installation of the first bundle gets the quality status once and its sealed prompts become the sealed evidence, roles kept")
     void anInstallationOfTheFirstBundleGetsTheStatusAndTheSealedEvidence() throws Exception {
         // An installation seeded by the first bundle: no quality status, the sealed prompts under their own page, a
         // role on them.
@@ -190,7 +190,7 @@ class AdminMenuSeedPostgresTest {
     }
 
     @Test
-    @DisplayName("plan 6-6: an installation's releases menu becomes the prompt versions with its roles; a second run changes nothing")
+    @DisplayName("An installation's releases menu becomes the prompt versions with its roles; a second run changes nothing")
     void theReleasesMenuOfAnInstallationBecomesThePromptVersions() throws Exception {
         // An installation seeded before the version screens: its menu row is the releases', with a role on it.
         jdbc.update("UPDATE ctxa_admin_menu SET data_page = 'prompt-quality-releases', name = 'menu.pqa.releases',"

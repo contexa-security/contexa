@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
@@ -78,7 +78,7 @@ public class ProtectableLlmSuppressionWriter {
     }
 
     /**
-     * Q-10: a protected method ran with no user and no request, so there was nothing to decide. An operator is told once
+     * A protected method ran with no user and no request, so there was nothing to decide. An operator is told once
      * per method; the row counts the calls since the last one, so a job that runs every second costs a row a minute.
      */
     public void recordRanWithoutUser(MethodInvocation invocation, String zeroTrustMode) {
@@ -229,7 +229,7 @@ public class ProtectableLlmSuppressionWriter {
         }
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             return null;
         }
     }

@@ -15,7 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
@@ -24,6 +23,7 @@ import io.contexa.contexacore.std.components.prompt.version.PromptAssembler;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumentReader;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionStore;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Map;
@@ -32,7 +32,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K57 (plan 3.5, 3.8 (4), 3.10 (3)): a block an organization adds to the user prompt of its version is drawn in every
+ * A block an organization adds to the user prompt of its version is drawn in every
  * prompt of a decision at the place its document names: right after that block, the blocks added after the same block
  * or after one another in the version's order, and one added after the SECOND PASS block only in a second pass, after
  * that block. Its header has the form of the engine's headers and names the organization as its source; its lines carry
@@ -45,7 +45,7 @@ class SecurityDecisionOrganizationBlocksTest {
     private static final PromptBudgetProfile L2 = PromptBudgetProfile.CORTEX_L2_EXPERT_STRICT;
     /** The part precedence of the releases 2026.11.16 and 2026.11.18, drawn only in a version an organization changed. */
     private static final String PRECEDENCE = "Some parts of this text were written by your organization.";
-    /** K66: the part organization-blocks of release 2026.11.18, drawn under the condition of its precedence sentence. */
+    /** The part organization-blocks of release 2026.11.18, drawn under the condition of its precedence sentence. */
     private static final String ADDED_BLOCKS = "* A block your organization added to the user prompt has a header that says"
             + " it is a reference written by your organization: it says how your organization works, not what happened"
             + " in this request.";
@@ -75,7 +75,7 @@ class SecurityDecisionOrganizationBlocksTest {
             // Taking the block out gives the product prompt: no line, fact id or block of the engine moved.
             assertThat(organization.userText()).as(profile.name())
                     .isEqualTo(insertedAfter(product.userText(), "REQUEST", CLOSING_BLOCK));
-            // K187: release v1.1.0 draws no sentence about the text of an organization, so the added block changes no
+            // Release v1.1.0 draws no sentence about the text of an organization, so the added block changes no
             // line of the system prompt; its header says whose it is.
             assertThat(organization.systemText()).as(profile.name()).isEqualTo(product.systemText())
                     .doesNotContain(PRECEDENCE).doesNotContain(ADDED_BLOCKS);
@@ -83,7 +83,7 @@ class SecurityDecisionOrganizationBlocksTest {
     }
 
     /**
-     * K66 and K187: release 2026.11.18 says in the system prompt of a version that adds a block what such a block is,
+     * Release 2026.11.18 says in the system prompt of a version that adds a block what such a block is,
      * right after the blocks the evidence reading names, with the precedence sentence; its product version draws
      * neither. Release v1.1.0 draws neither in any version: the header of an added block names it as the organization's
      * reference. A version on an earlier release draws as it did, a version never changing: on 2026.11.18 the two

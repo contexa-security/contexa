@@ -34,10 +34,10 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-7 and R-16 of docs/agent/운영모드-정상화-구현계획.md: which requests are the application's, so that the URL policies are
+ * Which requests are the application's, so that the URL policies are
  * enforced on them behind the application's chain, and which are taken by one of Contexa's own chains.
  */
-@DisplayName("고객 경로와 Contexa 자기 체인 경로의 구분(R-7, R-16)")
+@DisplayName("Telling the application's requests from those of Contexa's own chains")
 class ApplicationChainRequestsTest {
 
     private static final RequestMatcher ADMIN_REALM = request -> request.getRequestURI().startsWith("/contexa/admin");
@@ -48,7 +48,7 @@ class ApplicationChainRequestsTest {
     private final SecurityFilterChain applicationChain = new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
 
     @Test
-    @DisplayName("앱 체인이 맡는 요청은 고객 경로, Contexa 관리 영역 체인이 맡는 요청은 Contexa 몫이다")
+    @DisplayName("A request the application's chain takes is the application's, and one the chain of Contexa's admin realm takes is Contexa's")
     void theApplicationsChainAndContexasRealm() {
         DefaultListableBeanFactory beanFactory = beans(new FilterChainProxy(List.of(adminRealm, ignoredStaticFiles, applicationChain)));
         beanFactory.registerSingleton("contexamfa_contexa-adminSecurityFilterChain1", adminRealm);
@@ -62,7 +62,7 @@ class ApplicationChainRequestsTest {
     }
 
     @Test
-    @DisplayName("FULL의 Contexa 주 체인이 맡는 요청은 Contexa 몫이고, 앱의 좁힌 체인이 맡는 요청은 고객 경로다")
+    @DisplayName("A request Contexa's main chain takes in FULL is Contexa's, and one the application's narrowed chain takes is the application's")
     void contexasMainChainAndTheApplicationsNarrowedChain() {
         SecurityFilterChain narrowed = new DefaultSecurityFilterChain(request -> request.getRequestURI().startsWith("/h/"));
         SecurityFilterChain mainChain = new OrderedSecurityFilterChain(Integer.MAX_VALUE, AnyRequestMatcher.INSTANCE, List.of());
@@ -76,7 +76,7 @@ class ApplicationChainRequestsTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 격리 체인은 보안 없는 앱을 대신하므로 그 요청은 고객 경로다")
+    @DisplayName("The SANDBOX isolation chain stands in for an application without security, so its requests are the application's")
     void theIsolationChainStandsInForTheApplication() {
         SecurityFilterChain isolation = new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE);
         DefaultListableBeanFactory beanFactory = beans(new FilterChainProxy(List.of(adminRealm, isolation)));
@@ -89,7 +89,7 @@ class ApplicationChainRequestsTest {
     }
 
     @Test
-    @DisplayName("어느 체인도 맡지 않는 요청과 보안 필터가 없는 앱의 요청은 고객 경로다")
+    @DisplayName("A request no chain takes, and the requests of an application without a security filter, are the application's")
     void aRequestNoChainTakesIsTheApplications() {
         DefaultListableBeanFactory beanFactory = beans(new FilterChainProxy(List.of(adminRealm)));
         beanFactory.registerSingleton("contexamfa_contexa-adminSecurityFilterChain1", adminRealm);
@@ -99,7 +99,7 @@ class ApplicationChainRequestsTest {
     }
 
     @Test
-    @DisplayName("디버그 필터로 감싼 프록시의 체인도 같은 순서로 본다")
+    @DisplayName("The chains of a proxy the debug filter wraps are read in the same order")
     void theChainsOfAProxyTheDebugFilterWraps() {
         DefaultListableBeanFactory beanFactory = beans(new DebugFilter(new FilterChainProxy(List.of(adminRealm, applicationChain))));
         beanFactory.registerSingleton("contexamfa_contexa-adminSecurityFilterChain1", adminRealm);

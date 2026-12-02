@@ -20,6 +20,7 @@ import io.contexa.contexacore.testsupport.AdjustableClock;
 import io.contexa.contexacore.testsupport.RedisTestTemplates;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
@@ -33,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Q-16 (PR-66): a passed step-up is a fact of the context it was passed in (the session, its address and its client),
+ * A passed step-up is a fact of the context it was passed in (the session, its address and its client),
  * kept for an hour, as the user's MFA mark is. Both stores answer alike: every scenario runs in memory and on a real
  * Redis (set CONTEXA_BACKLOG_REDIS_PORT), under keys of its own.
  */
@@ -81,11 +82,13 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: it is a fact of its context")
     void inMemoryItIsAFactOfItsContext() {
         assertItIsAFactOfItsContext(new InMemorySecurityContextDataStore());
     }
 
     @Test
+    @DisplayName("Redis: it is a fact of its context")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisItIsAFactOfItsContext() {
         assertItIsAFactOfItsContext(redis());
@@ -101,11 +104,13 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: two contexts keep their own")
     void inMemoryTwoContextsKeepTheirOwn() {
         assertTwoContextsKeepTheirOwn(new InMemorySecurityContextDataStore());
     }
 
     @Test
+    @DisplayName("Redis: two contexts keep their own")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisTwoContextsKeepTheirOwn() {
         assertTwoContextsKeepTheirOwn(redis());
@@ -123,11 +128,13 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
+    @DisplayName("In memory: a deleted account leaves none")
     void inMemoryADeletedAccountLeavesNone() {
         assertADeletedAccountLeavesNone(new InMemorySecurityContextDataStore());
     }
 
     @Test
+    @DisplayName("Redis: a deleted account leaves none")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisADeletedAccountLeavesNone() {
         assertADeletedAccountLeavesNone(redis());
@@ -143,17 +150,20 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
+    @DisplayName("In memory nothing is asked of no context")
     void inMemoryNothingIsAskedOfNoContext() {
         assertNothingIsAskedOfNoContext(new InMemorySecurityContextDataStore());
     }
 
     @Test
+    @DisplayName("Redis nothing is asked of no context")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisNothingIsAskedOfNoContext() {
         assertNothingIsAskedOfNoContext(redis());
     }
 
     @Test
+    @DisplayName("In memory: it lasts the time of the users MFA mark")
     void inMemoryItLastsTheTimeOfTheUsersMfaMark() {
         AdjustableClock clock = new AdjustableClock();
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore(Duration.ofHours(1),
@@ -169,6 +179,7 @@ class ChallengeVerifiedStoreTest {
     }
 
     @Test
+    @DisplayName("Redis: it lasts the time of the users MFA mark")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisItLastsTheTimeOfTheUsersMfaMark() {
         SecurityContextDataStore store = redis();
@@ -183,6 +194,7 @@ class ChallengeVerifiedStoreTest {
 
     /** A context marked long ago is past its hour although another context of the user keeps the key alive. */
     @Test
+    @DisplayName("Redis: a context past its time is gone while another keeps the key")
     @EnabledIfEnvironmentVariable(named = REDIS_PORT, matches = "[0-9]+")
     void redisAContextPastItsTimeIsGoneWhileAnotherKeepsTheKey() {
         SecurityContextDataStore store = redis();

@@ -65,7 +65,7 @@ public class IdentitySignInConfiguration {
     @Bean(name = PLACEHOLDER_CHAIN)
     @ConditionalOnMode(SecurityMode.FULL)
     @ConditionalOnMissingBean
-    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) {
         httpSecurity.securityMatcher("/" + UUID.randomUUID())
                 .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
         return httpSecurity.build();
@@ -135,7 +135,7 @@ public class IdentitySignInConfiguration {
                 contexaBlockedUserRecorder, contexaCentralAuditFacade, securityContextDataStore);
         // a failed password step goes back to the sign-in page of its own flow
         handler.setFlowUrlRegistry(mfaFlowUrlRegistry.getIfAvailable());
-        // console design 7.3: a challenge whose MFA used up its retries is recorded as failed
+        // A challenge whose MFA used up its retries is recorded as failed
         handler.setDecisionOutcomes(decisionOutcomes.getIfAvailable());
         return handler;
     }

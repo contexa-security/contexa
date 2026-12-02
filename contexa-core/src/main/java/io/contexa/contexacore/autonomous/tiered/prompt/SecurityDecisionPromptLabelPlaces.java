@@ -15,9 +15,11 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,13 +33,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The v19 labels of the security decision user prompt and their v20 places (W3-14): the place of every v19 label from
- * inventory section 1, and the two label aliases the runtime governance rule applier accepted. A place is a dictionary
+ * The v19 labels of the security decision user prompt and their v20 places: the place of every v19 label, and
+ * the two label aliases the runtime governance rule applier accepted. A place is a dictionary
  * entry ({@code BLOCK.Entry}, the block's enum name) or a place without an entry: {@code NO_FACT}, {@code SYSTEM_TEXT},
  * {@code SOURCE_GRADE}, {@code BLOCK_HEADERS}, {@code BLOCK_HEADER:<block>}, {@code BLOCK_LINES:<block>} or
- * {@code REMOVED:<decision>} (a fact the user removed under principle 14, W3-5). The runtime
- * governance rules, the rule applier and the prompt quality fault injector move their v19 labels to the v20 dictionary
- * names by this table.
+ * {@code REMOVED:<decision>} (a fact taken out of the prompt on purpose). The runtime
+ * governance rules and the rule applier move their v19 labels to the v20 dictionary names by this table.
  */
 public final class SecurityDecisionPromptLabelPlaces {
 
@@ -74,17 +75,21 @@ public final class SecurityDecisionPromptLabelPlaces {
             if (input == null) {
                 throw new IllegalStateException("Label place table is missing: " + RESOURCE);
             }
-            JsonNode root = new ObjectMapper().readTree(input);
+            JsonNode root = ContexaJsonMappers.mapper().readTree(input);
             Map<String, List<String>> places = new LinkedHashMap<>();
             for (JsonNode row : root.path("labels")) {
                 List<String> rowPlaces = new ArrayList<>();
-                row.path("places").forEach(place -> rowPlaces.add(place.asText()));
-                places.put(row.path("label").asText(), List.copyOf(rowPlaces));
+                row.path("places").forEach(place -> rowPlaces.add(JsonNodeValues.asText(place)));
+                places.put(JsonNodeValues.asText(row.path("label")), List.copyOf(rowPlaces));
             }
             return Collections.unmodifiableMap(places);
         }
         catch (IOException exception) {
             throw new UncheckedIOException("Label place table is unreadable: " + RESOURCE, exception);
+        }
+        catch (JacksonException exception) {
+            throw new UncheckedIOException("Label place table is unreadable: " + RESOURCE,
+                    new IOException(exception.getMessage(), exception));
         }
     }
 

@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * A set of labelled cases (plan 3.2). Its version is fixed by the content of its cases, so a measurement names the
+ * A set of labelled cases. Its version is fixed by the content of its cases, so a measurement names the
  * exact cases it was taken with.
  *
  * @param name  the name of the set

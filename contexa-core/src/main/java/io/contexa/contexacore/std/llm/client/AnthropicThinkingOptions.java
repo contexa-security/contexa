@@ -16,9 +16,7 @@
 package io.contexa.contexacore.std.llm.client;
 
 import io.contexa.contexacore.std.llm.client.AnthropicThinkingRules.Settings;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -28,19 +26,20 @@ import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.model.ModelOptionsUtils;
 
 /**
  * The thinking, effort and output limit an Anthropic model call carries for the layer's settings, with what the model
- * takes (the capability table), what Spring AI on the class path can send, and the fields the provider has refused for
- * the model. Spring AI 1.1 merges a request's options over the model's default options and drops a request's null, so
- * a field the model refuses is also taken out of the model's defaults in place, as the default sampling of the newest
- * Claude models already is. Every field left out or changed is recorded on the call.
+ * takes (the capability table), what Contexa sends (the thinking types it sent with Spring AI 1.1), and the
+ * fields the provider has refused for the model. Spring AI 2's options are immutable and a request cannot take a
+ * default out, so a field left out of the defaults of a model Contexa made for its own calls (a refused field, the
+ * sampling an older Claude model refuses with thinking on) is left out of the call's options and named to
+ * {@link ContexaRequestOptionsAdvisor} ({@link #leftOutOfDefaults}); Spring AI 1.1 let Contexa take it out of the
+ * defaults in place. Every field left out or changed is recorded on the call.
  */
 @Slf4j
 final class AnthropicThinkingOptions {
 
-    /** The field groups a provider refusal may name; effort is never sent through Spring AI 1.1. */
+    /** The field groups a provider refusal may name; effort is never sent. */
     static final String THINKING = "thinking";
     static final String SAMPLING = "sampling";
 
@@ -69,7 +68,10 @@ final class AnthropicThinkingOptions {
     private static final String ENABLED = "enabled";
     private static final String ADAPTIVE = "adaptive";
     private static final String BETWEEN_TOOLS = "between_tools";
-    private static final List<String> SAMPLING_FIELDS = List.of("temperature", "top_p", "top_k");
+    private static final String TEMPERATURE = "temperature";
+    private static final String TOP_P = "top_p";
+    private static final String TOP_K = "top_k";
+    private static final List<String> SAMPLING_FIELDS = List.of(TEMPERATURE, TOP_P, TOP_K);
     private static final List<String> RECORD_KEYS = List.of(
             ExecutionContext.PROVIDER_THINKING_REQUESTED,
             ExecutionContext.PROVIDER_EFFORT_REQUESTED,
@@ -94,8 +96,12 @@ final class AnthropicThinkingOptions {
     private record Thinking(String type, Integer budgetTokens) {
     }
 
-    /** A resend in flight: the model, the groups it registered as refused and the defaults it took out in place. */
-    record Resend(String model, Set<String> groups, Set<String> registered, Map<String, Object> removedDefaults) {
+    /** A resend in flight: the model and the groups it registered as refused. */
+    record Resend(String model, Set<String> groups, Set<String> registered) {
+    }
+
+    /** Options without the fields the provider refused for their model, and the fields taken out. */
+    record Removed(ChatOptions options, Set<String> fields) {
     }
 
     /** The layer settings the call carries; the defaults when it carries none. */
@@ -113,10 +119,10 @@ final class AnthropicThinkingOptions {
     }
 
     /**
-     * The options with the thinking the layer asks for as far as the model takes it and Spring AI can send it, the
-     * provider's refusals for the model left out, and the output limit raised by the thinking budget or allowance; the
-     * options are a copy the caller made for this call. The sampling an older model refuses with thinking on leaves the
-     * defaults only of a model Contexa made for its own calls; an application's chat model keeps them (R-9).
+     * The options with the thinking the layer asks for as far as the model takes it and Contexa sends it, the
+     * provider's refusals for the model left out, and the output limit raised by the thinking budget or allowance. The
+     * sampling an older model refuses with thinking on leaves the defaults only of a model Contexa made for its own
+     * calls; an application's chat model keeps them.
      */
     static ChatOptions apply(ChatOptions options, ExecutionContext context, ChatModel selectedModel, String modelName) {
         if (options == null || context == null) {
@@ -124,7 +130,7 @@ final class AnthropicThinkingOptions {
         }
         RECORD_KEYS.forEach(context.getMetadata()::remove);
         Settings settings = settingsOf(context);
-        String model = firstNonBlank(readString(options, "getModel"), modelName);
+        String model = firstNonBlank(options.getModel(), modelName);
         AnthropicThinkingCapability capability = AnthropicThinkingRules.capabilityOf(model);
         Set<String> resend = resendGroups(context);
         Set<String> refused = new LinkedHashSet<>(refusedGroups(model));
@@ -141,7 +147,7 @@ final class AnthropicThinkingOptions {
         if (effort != null && wanted != null && (DISABLED.equals(wanted.type()) || BETWEEN_TOOLS.equals(wanted.type()))
                 && capability != null && capability.getOffMaxEffort() != null
                 && effort.ordinal() > capability.getOffMaxEffort().ordinal()) {
-            // D-2: thinking off and an effort the model does not take with it; both are left out (the model default).
+            // Thinking off and an effort the model does not take with it; both are left out (the model default).
             adjustments.add(OFF_WITH_EFFORT_NOT_ACCEPTED);
             wanted = null;
             effort = null;
@@ -155,23 +161,24 @@ final class AnthropicThinkingOptions {
             rejectedFields.add(THINKING);
             wanted = null;
             springDefault = null;
-            setThinking(result, null);
+            ChatOptions withoutThinking = withThinking(result, null);
+            result = withoutThinking != null ? withoutThinking : result;
         }
         if (wanted != null && !AnthropicThinkingRules.thinkingTypeExpressible(wanted.type())) {
             adjustments.add(NOT_EXPRESSIBLE_SPRING_AI_1_1);
             wanted = null;
         }
         if (effort != null) {
-            // Spring AI 1.1 options carry no output_config.effort; the start refuses an effort setting (D-1).
             addOnce(adjustments, NOT_EXPRESSIBLE_SPRING_AI_1_1);
         }
 
         Thinking sent;
         String source;
         if (wanted != null) {
-            ChatOptions anthropic = anthropicOptions(result);
-            if (anthropic != null && setThinking(anthropic, wanted)) {
-                result = anthropic;
+            ChatOptions anthropic = anthropicOptions(result, model);
+            ChatOptions thought = anthropic != null ? withThinking(anthropic, wanted) : null;
+            if (thought != null) {
+                result = thought;
                 sent = wanted;
                 source = SOURCE_LAYER_SETTING;
             } else {
@@ -188,24 +195,91 @@ final class AnthropicThinkingOptions {
             adjustments.add(resend.contains(SAMPLING)
                     ? PROVIDER_REJECTED_RESENT_WITHOUT_SAMPLING : PROVIDER_REJECTED_EARLIER_LEFT_OUT);
             rejectedFields.addAll(samplingFields(result));
-            clearSampling(result, true);
+            result = clearSampling(result);
         }
-        if (sent != null && ENABLED.equals(sent.type()) && !ProviderAwareChatOptionsFactory.anthropicUsesDefaultSamplingOnly(model)) {
-            // The older models take no temperature or top-k with thinking on, and a top-p of 0.95 to 1 only.
-            clearSampling(result, false);
-            ChatOptions defaults = ProviderAwareChatOptionsFactory.mutableDefaultOptions(selectedModel);
-            if (sameModel(defaults, model)) {
-                clearSampling(defaults, false);
-            }
-        }
-
         Integer answerLimit = result.getMaxTokens();
         int extra = thinkingTokens(sent, settings, capability, rejectedFields.contains(THINKING));
         if (answerLimit != null && extra > 0) {
-            invokeSetter(result, "setMaxTokens", Integer.class, answerLimit + extra);
+            ChatOptions.Builder<?> raised = result.mutate();
+            raised.maxTokens(answerLimit + extra);
+            result = raised.build();
         }
         record(context, settings, sent, source, adjustments, rejectedFields, result, model);
         return result;
+    }
+
+    /**
+     * The default options of the model as Contexa has them for its calls: those of a model Contexa made for its own
+     * calls without the fields the provider refused for its model, as Spring AI 1.1 left them in place; an
+     * application's chat model's as the application set them.
+     */
+    static ChatOptions effectiveDefaults(ChatModel selectedModel) {
+        ChatOptions defaults = selectedModel != null ? selectedModel.getOptions() : null;
+        if (defaults == null || !isAnthropicOptions(defaults) || !ContexaChatModelInstances.isContexas(selectedModel)) {
+            return defaults;
+        }
+        Set<String> fields = leftOutOfDefaults(selectedModel, defaults.getModel());
+        return fields.isEmpty() ? defaults : without(defaults, fields);
+    }
+
+    /**
+     * The fields Contexa leaves out of the defaults of a model it made for its own calls: the groups the provider
+     * refused for the defaults' model. A field is left out of a call's
+     * merged options only where the defaults hold it and the call does not set it ({@link
+     * ProviderAwareChatOptionsFactory#leftOutOfDefaults}).
+     */
+    static Set<String> leftOutOfDefaults(ChatModel selectedModel, String modelName) {
+        if (selectedModel == null || !ContexaChatModelInstances.isContexas(selectedModel)) {
+            return Set.of();
+        }
+        ChatOptions defaults = selectedModel.getOptions();
+        String model = defaults != null && defaults.getModel() != null ? defaults.getModel() : modelName;
+        Set<String> fields = new LinkedHashSet<>();
+        Set<String> groups = refusedGroups(model);
+        if (groups.contains(THINKING)) {
+            fields.add(THINKING);
+        }
+        if (groups.contains(SAMPLING)) {
+            fields.addAll(SAMPLING_FIELDS);
+        }
+        return fields;
+    }
+
+    /** The options without the fields the provider refused for their model, and the fields taken out. */
+    static Removed withoutRefused(ChatOptions defaults) {
+        String model = defaults != null ? defaults.getModel() : null;
+        Set<String> groups = model != null ? REFUSED.get(key(model)) : null;
+        if (groups == null || groups.isEmpty() || !isAnthropicOptions(defaults)) {
+            return new Removed(defaults, Set.of());
+        }
+        Set<String> fields = new LinkedHashSet<>();
+        if (groups.contains(THINKING) && thinkingOf(defaults) != null) {
+            fields.add(THINKING);
+        }
+        if (groups.contains(SAMPLING)) {
+            fields.addAll(samplingFields(defaults));
+        }
+        return new Removed(fields.isEmpty() ? defaults : without(defaults, fields), Set.copyOf(fields));
+    }
+
+    private static ChatOptions without(ChatOptions options, Set<String> fields) {
+        ChatOptions.Builder<?> builder = options.mutate();
+        for (String field : fields) {
+            switch (field) {
+                case TEMPERATURE -> builder.temperature(null);
+                case TOP_P -> builder.topP(null);
+                case TOP_K -> builder.topK(null);
+                case THINKING -> {
+                    ProviderChatModelSupport support = ProviderChatModelSupports.ofOptions(options);
+                    if (support != null) {
+                        support.write(builder, ProviderOptionField.ANTHROPIC_THINKING, null);
+                    }
+                }
+                default -> {
+                }
+            }
+        }
+        return builder.build();
     }
 
     /** What the layer setting asks for the model, with the reason when the model does not take it. */
@@ -321,11 +395,11 @@ final class AnthropicThinkingOptions {
     }
 
     /**
-     * Starts the one resend without the refused groups: they count as refused for the model while it is in flight and
-     * leave the default options in place of a model Contexa made for its own calls (so the request carries none of
-     * them), and the call notes them. An application's chat model keeps its defaults (R-9).
+     * Starts the one resend without the refused groups: they count as refused for the model while it is in flight, so
+     * the resend's request carries none of them and neither do the defaults of a model Contexa made for its own calls,
+     * and the call notes them. An application's chat model keeps its defaults.
      */
-    static Resend beginResend(ExecutionContext context, ChatModel selectedModel, Set<String> groups) {
+    static Resend beginResend(ExecutionContext context, Set<String> groups) {
         String model = context != null ? text(context.getMetadata().get(REQUEST_MODEL)) : null;
         Set<String> registered = new LinkedHashSet<>();
         if (model != null) {
@@ -336,11 +410,10 @@ final class AnthropicThinkingOptions {
                 }
             }
         }
-        Map<String, Object> removed = removeRefusedInPlace(ProviderAwareChatOptionsFactory.mutableDefaultOptions(selectedModel));
         if (context != null) {
             context.addMetadata(RESEND_GROUPS, Set.copyOf(groups));
         }
-        return new Resend(model, Set.copyOf(groups), registered, removed);
+        return new Resend(model, Set.copyOf(groups), registered);
     }
 
     /** The resend was answered: the refusal stays for the model's later calls, logged once per model and group. */
@@ -354,72 +427,14 @@ final class AnthropicThinkingOptions {
         }
     }
 
-    /** The resend failed too: nothing is kept, the refusal it registered and the defaults it took out are restored. */
-    static void abandonResend(ChatModel selectedModel, Resend resend) {
+    /** The resend failed too: nothing is kept, the refusal it registered is taken back. */
+    static void abandonResend(Resend resend) {
         if (resend.model() != null) {
             Set<String> modelRefusals = REFUSED.get(key(resend.model()));
             if (modelRefusals != null) {
                 modelRefusals.removeAll(resend.registered());
             }
         }
-        ChatOptions defaults = ProviderAwareChatOptionsFactory.mutableDefaultOptions(selectedModel);
-        if (defaults == null) {
-            return;
-        }
-        resend.removedDefaults().forEach((field, value) -> {
-            switch (field) {
-                case THINKING -> {
-                    if (thinkingOf(defaults) == null) {
-                        invokeSetter(defaults, "setThinking", value.getClass(), value);
-                    }
-                }
-                case "temperature" -> {
-                    if (defaults.getTemperature() == null) {
-                        invokeSetter(defaults, "setTemperature", Double.class, value);
-                    }
-                }
-                case "top_p" -> {
-                    if (defaults.getTopP() == null) {
-                        invokeSetter(defaults, "setTopP", Double.class, value);
-                    }
-                }
-                case "top_k" -> {
-                    if (defaults.getTopK() == null) {
-                        invokeSetter(defaults, "setTopK", Integer.class, value);
-                    }
-                }
-                default -> {
-                }
-            }
-        });
-    }
-
-    /**
-     * Takes the fields the provider refused for the defaults' model out of the default options in place, returning
-     * what it took out; other models' defaults stay as they are. The caller hands it only the defaults of a model
-     * Contexa made for its own calls, or a copy (R-9).
-     */
-    static Map<String, Object> removeRefusedInPlace(ChatOptions defaults) {
-        String model = readString(defaults, "getModel");
-        Set<String> groups = model != null ? REFUSED.get(key(model)) : null;
-        if (groups == null || groups.isEmpty() || !isAnthropicOptions(defaults)) {
-            return Map.of();
-        }
-        Map<String, Object> removed = new LinkedHashMap<>();
-        if (groups.contains(THINKING)) {
-            Object thinking = invokeGetter(defaults, "getThinking");
-            if (thinking != null) {
-                removed.put(THINKING, thinking);
-                setThinking(defaults, null);
-            }
-        }
-        if (groups.contains(SAMPLING)) {
-            putIfPresent(removed, "temperature", defaults.getTemperature());
-            putIfPresent(removed, "top_p", defaults.getTopP());
-            putIfPresent(removed, "top_k", defaults.getTopK());
-            clearSampling(defaults, true);
-        }
-        return removed;
     }
 
     private static Set<String> resendGroups(ExecutionContext context) {
@@ -437,22 +452,16 @@ final class AnthropicThinkingOptions {
         return groups != null ? groups : Set.of();
     }
 
-    private static boolean sameModel(ChatOptions defaults, String model) {
-        String defaultsModel = readString(defaults, "getModel");
-        return model != null && defaultsModel != null && defaultsModel.equalsIgnoreCase(model)
-                && isAnthropicOptions(defaults);
-    }
-
     private static List<String> samplingFields(ChatOptions options) {
         List<String> fields = new ArrayList<>();
         if (options.getTemperature() != null) {
-            fields.add("temperature");
+            fields.add(TEMPERATURE);
         }
         if (options.getTopP() != null) {
-            fields.add("top_p");
+            fields.add(TOP_P);
         }
         if (options.getTopK() != null) {
-            fields.add("top_k");
+            fields.add(TOP_K);
         }
         return fields;
     }
@@ -461,84 +470,62 @@ final class AnthropicThinkingOptions {
         return !samplingFields(options).isEmpty();
     }
 
-    /** Takes out every sampling value, or with thinking on an older model those it refuses (top-p of 0.95 to 1 stays). */
-    private static void clearSampling(ChatOptions options, boolean all) {
-        if (options == null) {
-            return;
-        }
-        Double topP = options.getTopP();
-        invokeSetter(options, "setTemperature", Double.class, null);
-        invokeSetter(options, "setTopK", Integer.class, null);
-        if (all || (topP != null && (topP < 0.95d || topP > 1.0d))) {
-            invokeSetter(options, "setTopP", Double.class, null);
-        }
+    /** Takes out every sampling value. */
+    private static ChatOptions clearSampling(ChatOptions options) {
+        ChatOptions.Builder<?> builder = options.mutate();
+        builder.temperature(null);
+        builder.topK(null);
+        builder.topP(null);
+        return builder.build();
     }
 
     /** The thinking the options carry; null for none. */
     private static Thinking thinkingOf(ChatOptions options) {
-        Object thinking = invokeGetter(options, "getThinking");
-        if (thinking == null) {
+        ProviderChatModelSupport support = ProviderChatModelSupports.ofOptions(options);
+        Object thinking = support != null ? support.read(options, ProviderOptionField.ANTHROPIC_THINKING) : null;
+        return thinking instanceof ProviderThinking value && value.type() != null
+                ? new Thinking(value.type().toLowerCase(Locale.ROOT), value.budgetTokens()) : null;
+    }
+
+    /**
+     * Anthropic options with the thinking set, or taken out for null; null when the thinking cannot be sent. Options
+     * of another kind carry no thinking to take out.
+     */
+    private static ChatOptions withThinking(ChatOptions options, Thinking thinking) {
+        if (!isAnthropicOptions(options)) {
+            return thinking == null ? options : null;
+        }
+        ProviderChatModelSupport support = ProviderChatModelSupports.ofOptions(options);
+        if (support == null) {
             return null;
         }
-        Object type = invokeGetter(thinking, "type");
-        Object budget = invokeGetter(thinking, "budgetTokens");
-        String typeName = type instanceof Enum<?> constant ? constant.name().toLowerCase(Locale.ROOT)
-                : type != null ? type.toString().toLowerCase(Locale.ROOT) : null;
-        return typeName != null ? new Thinking(typeName, budget instanceof Integer tokens ? tokens : null) : null;
+        ChatOptions.Builder<?> builder = support.builder(options);
+        ProviderThinking value = thinking != null ? new ProviderThinking(thinking.type(), thinking.budgetTokens()) : null;
+        return support.write(builder, ProviderOptionField.ANTHROPIC_THINKING, value) ? builder.build() : null;
     }
 
-    /** Sets the thinking on Anthropic options, or takes it out for null; false when the type cannot be sent. */
-    private static boolean setThinking(ChatOptions options, Thinking thinking) {
-        if (!isAnthropicOptions(options)) {
-            return thinking == null;
-        }
-        try {
-            Class<?> configClass = Class.forName(AnthropicThinkingRules.THINKING_CONFIG_CLASS);
-            Object config = null;
-            if (thinking != null) {
-                Class<?> typeClass = Class.forName(AnthropicThinkingRules.THINKING_TYPE_CLASS);
-                Object type = null;
-                for (Object constant : typeClass.getEnumConstants()) {
-                    if (((Enum<?>) constant).name().replace("_", "")
-                            .equalsIgnoreCase(thinking.type().replace("_", ""))) {
-                        type = constant;
-                    }
-                }
-                if (type == null) {
-                    return false;
-                }
-                config = configClass.getConstructor(typeClass, Integer.class).newInstance(type, thinking.budgetTokens());
-            }
-            options.getClass().getMethod("setThinking", configClass).invoke(options, config);
-            return true;
-        } catch (ReflectiveOperationException | LinkageError ex) {
-            return false;
-        }
-    }
-
-    /** Anthropic options of the same values, so a thinking field can be set; null without Anthropic on the class path. */
-    @SuppressWarnings("unchecked")
-    private static ChatOptions anthropicOptions(ChatOptions options) {
+    /**
+     * Anthropic options of the same values, so a thinking field can be set; null without Anthropic on the class path.
+     * Spring AI 2's Anthropic options name a model of their own (claude-haiku-4-5) when built without one, and a request
+     * that names a model replaces the model's own, so options without a model get the model the call runs.
+     */
+    private static ChatOptions anthropicOptions(ChatOptions options, String model) {
         if (isAnthropicOptions(options)) {
             return options;
         }
-        try {
-            Class<? extends ChatOptions> anthropic = (Class<? extends ChatOptions>)
-                    Class.forName(AnthropicThinkingRules.ANTHROPIC_CHAT_OPTIONS_CLASS);
-            return ModelOptionsUtils.copyToTarget(options, ChatOptions.class, anthropic);
-        } catch (ClassNotFoundException | LinkageError | RuntimeException ex) {
+        ProviderChatModelSupport anthropic = ProviderChatModelSupports.ofProvider("anthropic");
+        if (anthropic == null) {
             return null;
         }
+        ChatOptions.Builder<?> builder = anthropic.builder(options);
+        if (options.getModel() == null && model != null && !model.isBlank()) {
+            builder.model(model);
+        }
+        return builder.build();
     }
 
     private static boolean isAnthropicOptions(Object options) {
         return options != null && options.getClass().getName().equals(AnthropicThinkingRules.ANTHROPIC_CHAT_OPTIONS_CLASS);
-    }
-
-    private static void putIfPresent(Map<String, Object> target, String key, Object value) {
-        if (value != null) {
-            target.put(key, value);
-        }
     }
 
     private static void addOnce(List<String> values, String value) {
@@ -577,30 +564,5 @@ final class AnthropicThinkingOptions {
             }
         }
         return null;
-    }
-
-    private static String readString(Object target, String method) {
-        return text(invokeGetter(target, method));
-    }
-
-    private static Object invokeGetter(Object target, String method) {
-        if (target == null) {
-            return null;
-        }
-        try {
-            Method getter = target.getClass().getMethod(method);
-            return getter.invoke(target);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            return null;
-        }
-    }
-
-    /** Sets an option; options without the setter keep their value, so the call goes out as it would have. */
-    private static void invokeSetter(Object target, String method, Class<?> type, Object value) {
-        try {
-            target.getClass().getMethod(method, type).invoke(target, value);
-        } catch (ReflectiveOperationException | RuntimeException ex) {
-            log.error("[AnthropicThinking] Cannot set chat option {} on {}", method, target.getClass().getName(), ex);
-        }
     }
 }

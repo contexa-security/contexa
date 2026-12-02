@@ -26,7 +26,7 @@ import java.util.concurrent.Executor;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R1b-6: a period is inspected again by the automatic round, so the re-inspection keeps no job list in memory and runs
+ * A period is inspected again by the automatic round, so the re-inspection keeps no job list in memory and runs
  * on no executor of its own (an executor that refused a job left it running forever).
  */
 class PromptInspectionReinspectionShapeTest {

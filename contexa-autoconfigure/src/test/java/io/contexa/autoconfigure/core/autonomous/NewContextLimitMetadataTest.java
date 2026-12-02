@@ -15,9 +15,9 @@
  */
 package io.contexa.autoconfigure.core.autonomous;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.io.InputStream;
 import java.util.HashMap;
@@ -34,7 +34,7 @@ class NewContextLimitMetadataTest {
         try (InputStream stream = getClass().getClassLoader()
                 .getResourceAsStream("META-INF/additional-spring-configuration-metadata.json")) {
             assertThat(stream).isNotNull();
-            new ObjectMapper().readTree(stream).get("properties")
+            ContexaJsonMappers.mapper().readTree(stream).get("properties")
                     .forEach(property -> properties.put(property.get("name").asText(), property));
         }
 

@@ -82,7 +82,7 @@ public class BlacklistController {
                 });
     }
 
-    /** Q-1: the way out for a user who has no factor to answer a CHALLENGE with. */
+    /** The way out for a user who has no factor to answer a CHALLENGE with. */
     @PostMapping("/challenge-release")
     public String releaseChallenge(@RequestParam("userId") String userId, @RequestParam("reason") String reason,
                                    RedirectAttributes ra) {

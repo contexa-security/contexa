@@ -26,7 +26,7 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-42: the counts of delegations and agents that stopped calling are forgotten once their window has passed (a
+ * The counts of delegations and agents that stopped calling are forgotten once their window has passed (a
  * minute for the call limits, the alarm window for the refusals), a few keys on each call and without waiting for
  * {@link AgentCallGuard#CAPACITY}; a count within its window is untouched.
  */

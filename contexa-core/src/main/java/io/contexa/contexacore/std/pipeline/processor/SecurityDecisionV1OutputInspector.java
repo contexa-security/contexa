@@ -27,8 +27,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The response check of a v1.0 security decision (plan 2.2 B6): the v21 check as it is, then what v1.0 checks besides it,
- * in this order: a reason that rests on past records of the same target the prompt does not draw (A16, from v19), the
+ * The response check of a v1.0 security decision: the v21 check as it is, then what v1.0 checks besides it,
+ * in this order: a reason that rests on past records of the same target the prompt does not draw (from v19), the
  * boundaries of the decision rules on the core's conclusions (B5, B6) and the minimum action floors when the host
  * enforces them (B4). What it finds joins the v21 findings in the one text the corrective retry names. The v21 check
  * stays a class of its own, so the v21 bundle's response check sources stay as they were.
@@ -38,12 +38,12 @@ public final class SecurityDecisionV1OutputInspector {
     /** The pipeline metadata of a v1.0 rule an answer still breaks after the retry, kept for a person's review. */
     public static final String V1_RULE_BREACH = "securityDecisionV1RuleBreach";
 
-    /** The prefix of a minimum action floor an answer breaks (W4-5), as the v20 response check names it. */
+    /** The prefix of a minimum action floor an answer breaks, as the v20 response check names it. */
     public static final String MINIMUM_ACTION_VIOLATION = "MINIMUM_ACTION_VIOLATION";
 
     /**
      * The request parameter a strategy sets when the version of the event replaces an answer that still breaks a
-     * decision rule (plan 6-2, decision D6).
+     * decision rule.
      */
     public static final String FALLBACK_PARAMETER = "securityDecisionV1FallbackOnViolation";
 
@@ -67,8 +67,8 @@ public final class SecurityDecisionV1OutputInspector {
 
     /**
      * The inspection of an answer with the explanations it gave as the record keeps them, whether the only thing wrong
-     * is reason codes the lines do not support (RL-4), the v1.0 rule (boundary or floor) it breaks, if any, and what
-     * the check found of each reason code (quality plan 3.6).
+     * is reason codes the lines do not support, the v1.0 rule (boundary or floor) it breaks, if any, and what
+     * the check found of each reason code.
      */
     public record V1Inspection(Inspection inspection, List<Map<String, Object>> hypotheses,
                                boolean unsupportedCodesOnly, String ruleViolation,
@@ -98,7 +98,7 @@ public final class SecurityDecisionV1OutputInspector {
         }
         SecurityDecisionFactChecks.DrawnPrompt drawn = SecurityDecisionFactChecks.DrawnPrompt.of(check.userPrompt());
         List<String> parts = new ArrayList<>();
-        // v1.0 (A16, from v19): a reason resting on past records of the same target the prompt does not draw.
+        // v1.0 (from v19): a reason resting on past records of the same target the prompt does not draw.
         String pastRecordClaim = SecurityDecisionFactChecks.pastRecordClaimViolation(drawn, response.getReasoning());
         if (pastRecordClaim != null) {
             parts.add(pastRecordClaim);

@@ -35,14 +35,13 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The identity Contexa resolved for a request (bridge v2): an immutable value of the request's scope with the user the
+ * The identity Contexa resolved for a request: an immutable value of the request's scope with the user the
  * application named ({@link ContexaSubject}), where it came from ({@link Source}), the outcome ({@link Outcome}) and what
  * broke the legacy integration standard ({@link SubjectProblem}). Contexa keeps it under
  * {@link BridgeRequestAttributes#SUBJECT_IDENTITY}; {@link #current} reads it.
  * <p>
- * Until the readers of an identity move to this value (bridge v2 step B4), the static methods below keep the rule of
- * R-10 of docs/agent/운영모드-정상화-구현계획.md, the user Contexa decides a request for, and the one rule that names the
- * subject of an authentication:
+ * Until the readers of an identity move to this value, the static methods below keep the rule for the user Contexa
+ * decides a request for, and the one rule that names the subject of an authentication:
  * <ul>
  *   <li>The application's signed-in user, when its security context holds one: Contexa reads it and never replaces it.</li>
  *   <li>Else the user the bridge resolved for Contexa alone ({@link BridgeRequestAttributes#IDENTITY}): a legacy
@@ -224,7 +223,7 @@ public final class ContexaIdentity {
     }
 
     /**
-     * The user id Contexa decides a request for (bridge v2): the identity it resolved for the request
+     * The user id Contexa decides a request for: the identity it resolved for the request
      * ({@link #current}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the one keyed;
      * without a resolved identity (a request the bridge filter has not seen yet, or a user the application signed in
      * after it), the subject of the request's authentication ({@link #of}, {@link #subjectId}); null when the request
@@ -285,7 +284,7 @@ public final class ContexaIdentity {
      * <p>
      * A principal of none of those kinds (an application's own object, a map) is named by its {@code toString()} only,
      * which for such an object differs from one request to the next or carries every field. Contexa does not read its
-     * fields (bridge v2): it names no subject, the application is told once for each class, and the application names
+     * fields: it names no subject, the application is told once for each class, and the application names
      * the user with a {@code ContexaSubjectMapper}.
      */
     @Nullable

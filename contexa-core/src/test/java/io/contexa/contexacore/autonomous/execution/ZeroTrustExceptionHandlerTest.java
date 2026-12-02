@@ -15,9 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.execution;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustExceptionHandler.ZeroTrustErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,6 +25,7 @@ import org.springframework.core.Ordered;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -52,7 +51,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("동기 판정의 CHALLENGE는 응답 전에 본인 확인 절차를 시작하고 이어 갈 주소를 함께 보낸다")
+    @DisplayName("A CHALLENGE of a synchronous decision starts the step-up before the response and sends the address to continue at")
     void aChallengeDecidedInTheRequestStartsTheStepUpFlow() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler(starter(Optional.of("/mfa/select-factor")));
 
@@ -67,7 +66,7 @@ class ZeroTrustExceptionHandlerTest {
 
     private JsonNode answerOf(RuntimeException decision, ZeroTrustExceptionHandler handler) throws Exception {
         new ZeroTrustEnforcementExceptionResolver(handler).resolveException(request, response, null, decision);
-        return new ObjectMapper().readTree(response.getContentAsString());
+        return ContexaJsonMappers.mapper().readTree(response.getContentAsString());
     }
 
     /** The browser SDK follows a 401 whose error names the challenge and a way on: it read nothing here before. */
@@ -109,7 +108,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("분석이 바빠 받지 못한 요청은 429와 Retry-After로 거절하고 통과시키지 않는다 (RL-12)")
+    @DisplayName("A request the busy analysis could not take is refused with 429 and Retry-After, not let through")
     void aRequestTheAnalysisCannotTakeInIsRefusedAsBusyWithRetryAfter() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler(starter(Optional.of("/mfa/select-factor")));
 
@@ -125,7 +124,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("분석 시간 초과와 분석 필요 응답은 이전 그대로다 (RL-12)")
+    @DisplayName("An analysis timeout and an analysis-required response stay as before")
     void theOtherPendingAnswersStayAsTheyWere() {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler();
 
@@ -141,7 +140,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     @Test
-    @DisplayName("CHALLENGE가 아닌 판정은 본인 확인 절차를 시작하지 않고 응답도 그대로다")
+    @DisplayName("A decision other than CHALLENGE starts no step-up and leaves the response as it was")
     void otherDecisionsDoNotStartIt() throws Exception {
         ZeroTrustExceptionHandler handler = new ZeroTrustExceptionHandler(starter(Optional.of("/mfa/select-factor")));
 
@@ -153,12 +152,12 @@ class ZeroTrustExceptionHandlerTest {
         assertThat(starts).hasValue(0);
         assertThat(blocked.getBody().getMfaUrl()).isNull();
         assertThat(review.getBody().getMfaUrl()).isNull();
-        String json = new ObjectMapper().registerModule(new JavaTimeModule()).writeValueAsString(blocked.getBody());
+        String json = ContexaJsonMappers.mapper().writeValueAsString(blocked.getBody());
         assertThat(json).as("the answer keeps its former fields only").doesNotContain("mfaUrl");
     }
 
     @Test
-    @DisplayName("시작 장치가 없거나, 시작하지 못했거나, 실패해도 응답은 이전과 같다")
+    @DisplayName("Without a starter, or when the starter does not start or fails, the response is as before")
     void theAnswerStaysAsItWasWhenNothingStarts() {
         ZeroTrustAccessDeniedException challenge = ZeroTrustAccessDeniedException.challengeRequired("Payment");
 
@@ -175,11 +174,12 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     /**
-     * CF-22 (A5-2): an agent's request a CHALLENGE decided in it stopped is answered by the confirmation gate (the
+     * An agent's request a CHALLENGE decided in it stopped is answered by the confirmation gate (the
      * accountable person is asked); the handler then writes nothing and starts no step-up. Other decisions and a
      * starter that does not answer keep the plain answer.
      */
     @Test
+    @DisplayName("An agents challenge decided in the request is answered by its confirmation")
     void anAgentsChallengeDecidedInTheRequestIsAnsweredByItsConfirmation() {
         AtomicInteger answers = new AtomicInteger();
         ZeroTrustChallengeFlowStarter agentAware = new ZeroTrustChallengeFlowStarter() {
@@ -211,7 +211,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     /**
-     * Finding F-7 (ownership harness 2026-11-03): an application's own advice for AccessDeniedException answered
+     * An application's own advice for AccessDeniedException once answered
      * Contexa's decisions with its own 403 because this advice came last. It handles Contexa's exceptions only, so it
      * goes first.
      */
@@ -224,7 +224,7 @@ class ZeroTrustExceptionHandlerTest {
     }
 
     /**
-     * Finding F-17: a browser that met a decision made inside a protected method got the error page 403 for every
+     * A browser that met a decision made inside a protected method once got the error page 403 for every
      * decision. It goes to the screen of the decision, as the request filters send it.
      */
     @Test

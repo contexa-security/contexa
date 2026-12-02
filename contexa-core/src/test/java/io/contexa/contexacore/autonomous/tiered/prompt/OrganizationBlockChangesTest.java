@@ -15,7 +15,6 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.autonomous.context.prompt.PromptBlock;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
@@ -27,6 +26,7 @@ import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumen
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionStore;
 import io.contexa.contexacore.std.rag.QueryTransformPrompt;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Map;
@@ -36,7 +36,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K131 (plan 3.5: a block an organization added can be changed or deleted by a later version): a block added in one
+ * A block an organization added can be changed or deleted by a later version: a block added in one
  * version, changed in the next and changed again or deleted in the one after is drawn with its latest title and text at
  * the place it was added, in the first prompt and the second pass alike, and counted as the organization's in the
  * length and the size; once deleted it is drawn and counted no more. A prompt other than the security decision counts
@@ -138,7 +138,7 @@ class OrganizationBlockChangesTest {
         assertThat(second.userText()).isEqualTo(first.userText().stripTrailing() + secondPassBlock + "\n" + escalation);
     }
 
-    /** Plan 3.11: a prompt other than the security decision draws and counts its changed user block alike. */
+    /** A prompt other than the security decision draws and counts its changed user block alike. */
     @Test
     void anotherPromptDrawsAndCountsItsChangedUserBlock() {
         AssembledPrompt product = QueryTransformPrompt.BEHAVIOR.product();

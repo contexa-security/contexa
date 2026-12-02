@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaidentity.security.zerotrust;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import com.github.dockerjava.api.model.ExposedPort;
 import com.github.dockerjava.api.model.PortBinding;
 import com.github.dockerjava.api.model.Ports;
@@ -38,12 +38,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
-import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -80,7 +80,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 
 /**
- * PR-84 on a real Tomcat with a real Redis that stops and freezes, on the wiring the application gets: Spring Boot's
+ * On a real Tomcat with a real Redis that stops and freezes, on the wiring the application gets: Spring Boot's
  * client with its one-minute wait, and Contexa's templates on top of it. A request of the application never waits for
  * that minute, a page no decision protects included; a restriction read before the outage stays in force; a user without
  * one goes on; and everything comes back by itself.
@@ -337,9 +337,9 @@ class RedisOutageTomcatTest {
     }
 
     @SpringBootConfiguration
-    @ImportAutoConfiguration({ServletWebServerFactoryAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
+    @ImportAutoConfiguration({TomcatServletWebServerAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
             WebMvcAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class, JacksonAutoConfiguration.class,
-            RedisAutoConfiguration.class, CommonRedisAutoConfiguration.class})
+            DataRedisAutoConfiguration.class, CommonRedisAutoConfiguration.class})
     static class Web {
 
         @Bean
@@ -356,7 +356,7 @@ class RedisOutageTomcatTest {
 
         @Bean
         RedisContexaCacheService cache(@Qualifier("contexaStringRedisTemplate") StringRedisTemplate strings) {
-            return new RedisContexaCacheService(new ContexaCacheProperties(), strings, new ObjectMapper());
+            return new RedisContexaCacheService(new ContexaCacheProperties(), strings, ContexaJsonMappers.mapper());
         }
 
         @Bean

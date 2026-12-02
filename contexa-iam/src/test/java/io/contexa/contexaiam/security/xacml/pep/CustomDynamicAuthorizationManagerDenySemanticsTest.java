@@ -16,7 +16,6 @@
 package io.contexa.contexaiam.security.xacml.pep;
 
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
@@ -53,6 +52,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -142,7 +142,7 @@ class CustomDynamicAuthorizationManagerDenySemanticsTest {
 
     private boolean granted(CustomDynamicAuthorizationManager manager, Authentication authentication, String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
-        return manager.check(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
+        return manager.authorize(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
     }
 
     @Nested
@@ -175,7 +175,7 @@ class CustomDynamicAuthorizationManagerDenySemanticsTest {
     }
 
     @Nested
-    @DisplayName("A URL policy refusal of an authenticated user is kept as a fact (W1-6)")
+    @DisplayName("A URL policy refusal of an authenticated user is kept as a fact")
     class DenialRecording {
 
         private CustomDynamicAuthorizationManager recordingManager(AuthorizationDenialRecorder recorder) {
@@ -210,53 +210,53 @@ class CustomDynamicAuthorizationManagerDenySemanticsTest {
         }
 
         /**
-         * N-ASYNC-1: the ASYNC dispatch at the end of a streaming response, and an ERROR dispatch, of a request
+         * The ASYNC dispatch at the end of a streaming response, and an ERROR dispatch, of a request
          * already granted is that request; a decision taken meanwhile that holds the user (its authorities now
          * blocked) does not decide it again, deny it or record a refusal.
          */
         @Test
-        @DisplayName("a granted request keeps its decision on its ASYNC and ERROR dispatches (N-ASYNC-1)")
+        @DisplayName("A granted request keeps its decision on its ASYNC and ERROR dispatches")
         void aGrantedRequestKeepsItsDecisionOnItsLaterDispatches() {
             AuthorizationDenialRecorder recorder = mock(AuthorizationDenialRecorder.class);
             CustomDynamicAuthorizationManager manager = recordingManager(recorder);
             MockHttpServletRequest request = new MockHttpServletRequest("GET", REQUEST_PATH);
 
-            assertThat(manager.check(() -> user, new RequestAuthorizationContext(request)).isGranted()).isTrue();
+            assertThat(manager.authorize(() -> user, new RequestAuthorizationContext(request)).isGranted()).isTrue();
             request.setDispatcherType(DispatcherType.ASYNC);
-            assertThat(manager.check(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isTrue();
+            assertThat(manager.authorize(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isTrue();
             request.setDispatcherType(DispatcherType.ERROR);
-            assertThat(manager.check(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isTrue();
+            assertThat(manager.authorize(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isTrue();
 
             verify(recorder, never()).recordRequest(any(), any());
         }
 
         /**
-         * N-ASYNC-1: the ERROR dispatch that reports a refused request is decided as before, but its refusal is not
+         * The ERROR dispatch that reports a refused request is decided as before, but its refusal is not
          * a second refusal of the user's request: the request's own refusal was recorded once.
          */
         @Test
-        @DisplayName("the ERROR dispatch of a refused request records no second refusal (N-ASYNC-1)")
+        @DisplayName("The ERROR dispatch of a refused request records no second refusal")
         void theErrorDispatchOfARefusedRequestRecordsNoSecondRefusal() {
             AuthorizationDenialRecorder recorder = mock(AuthorizationDenialRecorder.class);
             CustomDynamicAuthorizationManager manager = recordingManager(recorder);
             MockHttpServletRequest request = new MockHttpServletRequest("GET", REQUEST_PATH);
 
-            assertThat(manager.check(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isFalse();
+            assertThat(manager.authorize(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isFalse();
             request.setDispatcherType(DispatcherType.ERROR);
-            assertThat(manager.check(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isFalse();
+            assertThat(manager.authorize(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isFalse();
 
             verify(recorder, times(1)).recordRequest(eq(blockedUser), anyString());
         }
 
         @Test
-        @DisplayName("a request first decided on a later dispatch is decided as any other (N-ASYNC-1)")
+        @DisplayName("A request first decided on a later dispatch is decided as any other")
         void aRequestFirstDecidedOnALaterDispatchIsDecided() {
             AuthorizationDenialRecorder recorder = mock(AuthorizationDenialRecorder.class);
             CustomDynamicAuthorizationManager manager = recordingManager(recorder);
             MockHttpServletRequest request = new MockHttpServletRequest("GET", REQUEST_PATH);
             request.setDispatcherType(DispatcherType.ASYNC);
 
-            assertThat(manager.check(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isFalse();
+            assertThat(manager.authorize(() -> blockedUser, new RequestAuthorizationContext(request)).isGranted()).isFalse();
         }
     }
 

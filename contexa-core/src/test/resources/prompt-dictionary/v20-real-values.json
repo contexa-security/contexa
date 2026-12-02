@@ -1,5 +1,5 @@
 {
- "source": "real v20 user prompts of 2026-10-12: control D (showcase portal database) and the host sealed packages 490-502, extracted by p0/repro/w312_format_report.py; values written in the single vocabulary of their source that the W3-1 patterns did not accept (W3-12); SESSION.ChallengeVerified is the same real value (run-90090ef490a6 step 5: at 14:23, 1 min before the request) in the W3-13 relative time form; UNKNOWN.Coverage is the same real value (BUSINESS_AWARE, bridge AUTHORIZATION_CONTEXT) in the W3-5 form without the sentences that restate a level (Q-73 T2)",
+ "source": "real v20 user prompts of 2026-10-12, from a reference deployment and from the host sealed packages 490-502: values written in the single vocabulary of their source that the earlier entry patterns did not accept; SESSION.ChallengeVerified is the same real value (run-90090ef490a6 step 5: at 14:23, 1 min before the request) in the relative time form; UNKNOWN.Coverage is the same real value (BUSINESS_AWARE, bridge AUTHORIZATION_CONTEXT) in the form without the sentences that restate a level",
  "values": {
   "DECISION_FACTS.Assignment": [
    "not the account manager of CUS-0001",

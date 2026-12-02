@@ -33,7 +33,7 @@ This repository contains the open-source core platform. Commercial and enterpris
 ### Prerequisites
 
 - Java 17+
-- Gradle 8.x via the wrapper
+- Gradle 9.1 via the wrapper
 - PostgreSQL 15+
 - Docker optional for supporting services
 

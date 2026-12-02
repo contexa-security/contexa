@@ -25,7 +25,7 @@ import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Q-18: every spelling an application takes for one name reads one key. */
+/** Every spelling an application takes for one name reads one key. */
 class ZeroTrustUserKeyTest {
 
     @ParameterizedTest

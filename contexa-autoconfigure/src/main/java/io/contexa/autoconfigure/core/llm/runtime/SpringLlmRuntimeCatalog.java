@@ -20,6 +20,7 @@ import io.contexa.autoconfigure.core.llm.ContexaChatModelCopies;
 import io.contexa.autoconfigure.core.llm.CoreLLMTieredAutoConfiguration;
 import io.contexa.autoconfigure.properties.ContexaLlmBindingProperties;
 import io.contexa.autoconfigure.properties.ContexaProperties;
+import io.contexa.contexacore.std.llm.client.ProviderCollaborators;
 import io.contexa.contexacore.std.llm.runtime.LlmRuntimeBinding;
 import io.contexa.contexacore.std.llm.runtime.LlmRuntimeCatalog;
 import io.contexa.contexacore.std.llm.runtime.LlmRuntimeType;
@@ -49,7 +50,7 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
     private static final Set<String> CONTEXA_MODEL_BEANS = Set.of(
             "contexaOllamaChatModel", "contexaDedicatedOllamaEmbeddingModel", "contexaSharedOllamaEmbeddingModel");
 
-    /** R-9: the chat models Contexa calls are its own instances of the application's beans. */
+    /** The chat models Contexa calls are its own instances of the application's beans. */
     private final ContexaChatModelCopies chatModelCopies;
 
     private volatile Snapshot snapshot;
@@ -62,7 +63,8 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
         this.beanFactory = applicationContext.getBeanFactory();
         this.contexaProperties = contexaProperties;
         this.bindingProperties = bindingProperties;
-        this.chatModelCopies = new ContexaChatModelCopies(applicationContext.getEnvironment());
+        this.chatModelCopies = new ContexaChatModelCopies(applicationContext.getEnvironment(),
+                ProviderCollaborators.of(beanFactory));
     }
 
     @Override
@@ -224,7 +226,7 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
     }
 
     /**
-     * What Contexa calls for a model bean: its own instance of an application's chat model (R-9), or the bean as it is
+     * What Contexa calls for a model bean: its own instance of an application's chat model, or the bean as it is
      * (Contexa's own model beans, embedding models).
      */
     private <T> T contexas(String beanName, T bean, Class<T> beanType) {
@@ -420,34 +422,41 @@ public class SpringLlmRuntimeCatalog implements LlmRuntimeCatalog {
         return null;
     }
 
+    /**
+     * The properties naming a provider's chat model, Spring AI 2's key before its deprecated alias with ".options";
+     * an Azure OpenAI deployment's name before the model, the deployment being what an Azure application names.
+     */
     private List<String> chatModelPropertyKeys(String provider) {
         return switch (provider) {
-            case "openai" -> List.of(
-                    "spring.ai.openai.chat.options.model",
-                    "spring.ai.azure.openai.chat.options.deployment-name",
-                    "spring.ai.azure.openai.chat.options.model"
-            );
-            case "anthropic" -> List.of("spring.ai.anthropic.chat.options.model");
-            case "ollama" -> List.of("spring.ai.ollama.chat.options.model");
+            case "openai" -> openAiModelPropertyKeys(AzureOpenAiSettings.CHAT);
+            case "anthropic" -> List.of("spring.ai.anthropic.chat.model", "spring.ai.anthropic.chat.options.model");
+            case "ollama" -> List.of("spring.ai.ollama.chat.model", "spring.ai.ollama.chat.options.model");
             default -> List.of();
         };
     }
 
     private List<String> embeddingModelPropertyKeys(String provider) {
         return switch (provider) {
-            case "openai" -> List.of(
-                    "spring.ai.openai.embedding.options.model",
-                    "spring.ai.azure.openai.embedding.options.model"
-            );
-            case "ollama" -> List.of("spring.ai.ollama.embedding.options.model");
+            case "openai" -> openAiModelPropertyKeys(AzureOpenAiSettings.EMBEDDING);
+            case "ollama" -> List.of("spring.ai.ollama.embedding.model", "spring.ai.ollama.embedding.options.model");
             default -> List.of();
         };
     }
 
+    private List<String> openAiModelPropertyKeys(String kind) {
+        List<String> keys = new ArrayList<>();
+        if (AzureOpenAiSettings.isAzure(applicationContext.getEnvironment(), kind)) {
+            keys.addAll(AzureOpenAiSettings.deploymentNameKeys(kind));
+        }
+        keys.add("spring.ai.openai." + kind + ".model");
+        keys.add("spring.ai.openai." + kind + ".options.model");
+        return keys;
+    }
+
     /**
      * Stops the start where two bindings answer to a name someone chose for one of them (a bean name, a runtime id, an alias).
-     * A model id two of the application's own beans run is no such name: the application starts with them as it does alone
-     * (A-19), and the id is kept as ambiguous, so that Contexa stops only when it is asked for that id (see findBinding).
+     * A model id two of the application's own beans run is no such name: the application starts with them as it does alone,
+     * and the id is kept as ambiguous, so that Contexa stops only when it is asked for that id (see findBinding).
      *
      * @return the model ids several of the application's beans run, each with the reason a request for it is refused
      */

@@ -7,7 +7,7 @@ create table ctxa_users
     username              varchar(100)                           not null
         unique,
     -- unique among Contexa's own accounts only, whatever its case: the partial unique index ctxa_ux_users_account_email,
-    -- which ContexaUserEmailScope makes once it checked the accounts share none (bridge v2 B5-1). Copies of applications'
+    -- which ContexaUserEmailScope makes once it checked the accounts share none. Copies of applications'
     -- users may share an address, and a copy whose application shows none has none.
     email                 varchar(255),
     password              varchar(255)                           not null,
@@ -718,7 +718,7 @@ create table ctxa_blocked_user
     mfa_verified_at      timestamp(6)
 );
 
--- Agents Contexa knows (A1-6): observed from requests and registered by identity providers.
+-- Agents Contexa knows: observed from requests and registered by identity providers.
 create table if not exists ctxa_agent_registration
 (
     id                 bigserial
@@ -747,7 +747,7 @@ create unique index if not exists ctxa_ux_agent_registration_tenant_agent
 create index if not exists ctxa_idx_agent_registration_last_seen
     on ctxa_agent_registration (last_seen_at desc);
 
--- Delegations people give agents (docs/agent OC-1): what work, which operations and resources, for how long. Ended
+-- Delegations people give agents: what work, which operations and resources, for how long. Ended
 -- and revoked delegations stay, since their end is a fact an agent request is decided with.
 create table if not exists ctxa_agent_delegation_record
 (
@@ -775,7 +775,7 @@ create table if not exists ctxa_agent_delegation_record
     max_items_total           integer
 );
 
--- RL-6: the quantity limits a delegation states, for a table created before them.
+-- The quantity limits a delegation states, for a table created before them.
 alter table ctxa_agent_delegation_record add column if not exists max_items_per_request integer;
 alter table ctxa_agent_delegation_record add column if not exists max_items_total integer;
 
@@ -785,7 +785,7 @@ create index if not exists ctxa_idx_agent_delegation_record_delegator_agent
 create index if not exists ctxa_idx_agent_delegation_record_agent
     on ctxa_agent_delegation_record (tenant_key, agent_id, valid_from desc);
 
--- docs/agent A5-3, A5-2: the notices to the people accountable for agents (AgentNoticeStore): an agent stopped, a
+-- The notices to the people accountable for agents (AgentNoticeStore): an agent stopped, a
 -- request waiting for confirmation, a confirmation expired. Every notice is kept for the console.
 create table if not exists ctxa_agent_notice
 (
@@ -811,7 +811,7 @@ create index if not exists ctxa_idx_agent_notice_recipient
 create index if not exists ctxa_idx_agent_notice_tenant
     on ctxa_agent_notice (tenant_key, created_at desc);
 
--- docs/agent A5-2, A5-9: the confirmations of agents' requests by the people accountable for them
+-- The confirmations of agents' requests by the people accountable for them
 -- (AgentConfirmationStore), one row per request asked; a decision and the use of an approval are made once.
 create table if not exists ctxa_agent_confirmation
 (
@@ -854,7 +854,7 @@ create index if not exists ctxa_idx_agent_confirmation_due
 -- body itself is never kept. A database installed before it gains the column here at the next start.
 alter table ctxa_agent_confirmation add column if not exists body_bytes bigint;
 
--- docs/agent A5-4: the narrowed scopes of agents' later requests (AgentScopeStore), one row per agent decision key;
+-- The narrowed scopes of agents' later requests (AgentScopeStore), one row per agent decision key;
 -- a narrowing only intersects the operations in force and ends at until_at.
 create table if not exists ctxa_agent_scope_restriction
 (
@@ -876,7 +876,7 @@ create index if not exists ctxa_idx_agent_scope_restriction_until
 create index if not exists ctxa_idx_agent_scope_restriction_user
     on ctxa_agent_scope_restriction (user_id);
 
--- docs/agent OC-2: the company's records a request is judged with (CompanyRecordStore), one row per record.
+-- The company's records a request is judged with (CompanyRecordStore), one row per record.
 create table if not exists ctxa_company_record
 (
     record_seq  bigserial               not null,
@@ -1003,7 +1003,7 @@ create table ctxa_one_time_tokens
     expires_at  timestamp   not null
 );
 
--- K35: a database created while the user name was 50 characters long widens it; the start's maintenance runs this only
+-- A database created while the user name was 50 characters long widens it; the start's maintenance runs this only
 -- on a shorter column and never shortens one.
 alter table ctxa_one_time_tokens alter column username type varchar(100);
 
@@ -1459,18 +1459,18 @@ alter table ctxa_system_settings add column if not exists no_matching_url_policy
 alter table ctxa_system_settings alter column no_matching_url_policy_decision drop not null;
 alter table ctxa_system_settings alter column no_matching_url_policy_decision drop default;
 alter table ctxa_system_settings add column if not exists missing_method_policy_decision varchar(20) default 'PERMIT' not null;
--- Console plan 5-6: the Zero Trust console's settings an operator chose, as one JSON object; NULL, or a key left out,
+-- The Zero Trust console's settings an operator chose, as one JSON object; NULL, or a key left out,
 -- leaves the matching contexa.security.zerotrust.console.* property in effect.
 alter table ctxa_system_settings add column if not exists zero_trust_console_settings text;
 
--- docs/agent A3-3 (R-01): the tenant of a blocked request, so that an administrator's release learns within it.
+-- The tenant of a blocked request, so that an administrator's release learns within it.
 alter table ctxa_blocked_user add column if not exists tenant_id varchar(255);
 -- Another address the application shows for a user whose copy holds a real one; it waits for the user's proof of
 -- the address on record. A database installed before it gains the column here at the next start.
 alter table ctxa_bridge_user_profile add column if not exists pending_email varchar(255);
--- Bridge v2 B5-1 (DB-8): a copy whose application shows no address has none; no address is made up any more.
+-- A copy whose application shows no address has none; no address is made up any more.
 alter table ctxa_users alter column email drop not null;
--- docs/agent A5-5: the decision record of an agent request (AG-8): who it acted as and for, the operation, the
+-- The decision record of an agent request: who it acted as and for, the operation, the
 -- risk facts the decision cited, what was enforced and why, and the hash of the request context.
 alter table ctxa_audit_log
     add column if not exists subject_kind varchar(32),
@@ -1482,7 +1482,7 @@ alter table ctxa_audit_log
     add column if not exists enforcement_action varchar(255),
     add column if not exists enforcement_cause varchar(1024),
     add column if not exists request_context_hash varchar(64);
--- docs/agent A5-6: a decision record names its tenant, links the decision record written before it and
+-- A decision record names its tenant, links the decision record written before it and
 -- carries a keyed signature of its hash.
 alter table ctxa_audit_log
     add column if not exists tenant_id varchar(255),
@@ -1625,7 +1625,7 @@ create unique index if not exists ctxa_uq_sep_idempotency_key
 create index if not exists ctxa_idx_sep_user_id_captured_at
     on ctxa_sealed_evidence_package (user_id, captured_at);
 
--- docs/agent A5-6: a schema 3 package links the package sealed before it and carries a keyed signature.
+-- A schema 3 package links the package sealed before it and carries a keyed signature.
 alter table ctxa_sealed_evidence_package
     add column if not exists previous_package_hash varchar(128),
     add column if not exists package_signature varchar(128),
@@ -1637,12 +1637,12 @@ create index if not exists ctxa_idx_sep_tenant_id_captured_at
 create index if not exists ctxa_idx_sep_captured_at
     on ctxa_sealed_evidence_package (captured_at);
 
--- The daily retention delete reads the expiry (R4-S4).
+-- The daily retention delete reads the expiry.
 create index if not exists ctxa_idx_sep_expires_at
     on ctxa_sealed_evidence_package (expires_at);
 
 -- Prompt inspection: one result per sealed package and inspector version, removed with the package; matching items
--- are kept as counts only (prompt inspector redesign, section 5).
+-- are kept as counts only.
 create table if not exists ctxa_prompt_inspection_result (
     id BIGSERIAL PRIMARY KEY,
     package_id VARCHAR(256) NOT NULL REFERENCES ctxa_sealed_evidence_package (package_id) ON DELETE CASCADE,
@@ -1663,7 +1663,7 @@ create table if not exists ctxa_prompt_inspection_result (
 create index if not exists ctxa_idx_prompt_inspection_result_inspected_at
     on ctxa_prompt_inspection_result (inspected_at);
 
--- W3-20 (storage design A): a finding kind is the inspector version, check, outcome, block, entry and reason; the
+-- A finding kind is the inspector version, check, outcome, block, entry and reason; the
 -- packages that show it share one row with its first and last package, its counts, its latest example packages and
 -- the values of its first example. A result row lists its kinds with their lines (finding_kinds_json).
 create table if not exists ctxa_prompt_inspection_finding_kind (
@@ -1883,7 +1883,7 @@ CREATE INDEX IF NOT EXISTS ctxa_idx_ai_sec_decision_test_run
     ON ctxa_ai_security_decision_observation (test_run_id, created_at);
 
 -- ----------------------------------------------------------------
--- Zero Trust console data (console plan stage 2, design 7.1 to 7.6 and 11.3).
+-- Zero Trust console data.
 -- The console reads the hourly tables only; the decision rows are read by index for the decision list and detail.
 -- ----------------------------------------------------------------
 ALTER TABLE ctxa_ai_security_decision_observation
@@ -1909,10 +1909,10 @@ ALTER TABLE ctxa_ai_security_decision_observation
     ADD COLUMN IF NOT EXISTS user_wait_ms BIGINT,
     ADD COLUMN IF NOT EXISTS decision_summary_json TEXT;
 
--- Plan 6-3 (3.7): the content hash of the prompt version a decision ran, beside its number in prompt_bundle_version.
+-- The content hash of the prompt version a decision ran, beside its number in prompt_bundle_version.
 ALTER TABLE ctxa_ai_security_decision_observation ADD COLUMN IF NOT EXISTS prompt_content_hash VARCHAR(64);
 
--- Quality plan 3.6, 3.9: what the response check found of the reason codes of the answer a decision kept, so that the
+-- What the response check found of the reason codes of the answer a decision kept, so that the
 -- citation accuracy can be counted on every decision: (citation_present_count - citation_flagged_count) /
 -- citation_cited_count over the rows whose citation_check_state is CHECKED. SKIPPED is a decision whose citations
 -- could not be checked (no canonical context); NULL is a row without a model answer, or one written before these.
@@ -2033,7 +2033,7 @@ CREATE TABLE IF NOT EXISTS ctxa_zt_stats_hourly (
 CREATE INDEX IF NOT EXISTS ctxa_idx_zt_stats_hourly_bucket
     ON ctxa_zt_stats_hourly (bucket_start);
 
--- Console design 6.2: the time from a decision to its release by an administrator, in buckets (15 minutes to 7 days
+-- The time from a decision to its release by an administrator, in buckets (15 minutes to 7 days
 -- and past), so the median of any period is read from this table. A database installed before gains them here.
 ALTER TABLE ctxa_zt_stats_hourly
     ADD COLUMN IF NOT EXISTS release_le_15m BIGINT NOT NULL DEFAULT 0,
@@ -2046,9 +2046,9 @@ ALTER TABLE ctxa_zt_stats_hourly
     ADD COLUMN IF NOT EXISTS release_le_72h BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS release_le_7d BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS release_gt_7d BIGINT NOT NULL DEFAULT 0,
-    -- Console design 6.2: the challenges whose owner was mailed a code (the funnel's code requested)
+    -- The challenges whose owner was mailed a code (the funnel's code requested)
     ADD COLUMN IF NOT EXISTS challenge_code_requested_count BIGINT NOT NULL DEFAULT 0,
-    -- Console design 6.1 (K81): the blocks no administrator released, kept or evaluated, each counted once
+    -- The blocks no administrator released, kept or evaluated, each counted once
     ADD COLUMN IF NOT EXISTS block_unreviewed_count BIGINT NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS ctxa_zt_coverage_hourly (
@@ -2077,7 +2077,7 @@ CREATE TABLE IF NOT EXISTS ctxa_zt_review_queue (
 CREATE INDEX IF NOT EXISTS ctxa_idx_zt_review_queue_day
     ON ctxa_zt_review_queue (sample_day, review_status);
 
--- K17 (decision D11): why a decision waits for review: the daily sample, or a decision rule its model answer still
+-- Why a decision waits for review: the daily sample, or a decision rule its model answer still
 -- broke after the retry. A database installed before it gains the column at the next start.
 ALTER TABLE ctxa_zt_review_queue
     ADD COLUMN IF NOT EXISTS review_reason VARCHAR(32) NOT NULL DEFAULT 'SAMPLE';
@@ -2125,7 +2125,7 @@ CREATE TABLE IF NOT EXISTS ctxa_zt_latency_hourly (
 CREATE INDEX IF NOT EXISTS ctxa_idx_zt_latency_hourly_bucket
     ON ctxa_zt_latency_hourly (bucket_start);
 
--- Plan step 9 (N20): the admin dashboard's refused requests of signed-in users (the URL authorization's
+-- The admin dashboard's refused requests of signed-in users (the URL authorization's
 -- AUTHORIZATION_DENIED records), by hour, counted by resource and by user. They name users, so they are kept as long
 -- as the decision rows. A database installed before it gains the table at the next start.
 CREATE TABLE IF NOT EXISTS ctxa_dashboard_denial_hourly (
@@ -2140,7 +2140,7 @@ CREATE TABLE IF NOT EXISTS ctxa_dashboard_denial_hourly (
 CREATE INDEX IF NOT EXISTS ctxa_idx_dashboard_denial_hourly_dimension
     ON ctxa_dashboard_denial_hourly (dimension, bucket_start);
 
--- Plan step 9 (N7): the seal check of the decision records, by hour: how many were checked, how many did not match
+-- The seal check of the decision records, by hour: how many were checked, how many did not match
 -- their seal and how many could not be verified. The hours checked longest ago are checked again.
 CREATE TABLE IF NOT EXISTS ctxa_dashboard_seal_hourly (
     bucket_start TIMESTAMP(6) NOT NULL PRIMARY KEY,
@@ -2153,7 +2153,7 @@ CREATE TABLE IF NOT EXISTS ctxa_dashboard_seal_hourly (
 CREATE INDEX IF NOT EXISTS ctxa_idx_dashboard_seal_hourly_computed
     ON ctxa_dashboard_seal_hourly (computed_at);
 
--- K92: the decision records the hourly seal check found not matching their seal, one row each, written with the hour's
+-- The decision records the hourly seal check found not matching their seal, one row each, written with the hour's
 -- counts: the security event log lists them, the records the dashboard's broken seals count.
 CREATE TABLE IF NOT EXISTS ctxa_dashboard_seal_mismatch (
     audit_id BIGINT NOT NULL PRIMARY KEY,
@@ -2250,23 +2250,16 @@ create table ctxa_shedlock
 -- ----------------------------------------------------------------
 
 -- ============================================================
--- Contexa Core sealed evidence and prompt governance schema transcript
+-- Contexa Core sealed evidence and prompt governance schema
 --
--- Source: Enterprise PQA original migration files from
--- D:/contexa-enterprise/contexa-core-enterprise/src/main/resources/db/migration
---
--- Purpose: Phase 1 original-storage migration. This file keeps the
--- sealed evidence, prompt governance and prompt version DB contract in
--- Core without moving Enterprise-only resolution/governance/certificate/
--- promotion tables. The official verification tables of those migrations
--- went with the official verification: a new installation does not create
--- them, and an installed database keeps them until
--- META-INF/contexa/db/drop-retired-official-verification.sql is run.
+-- The sealed evidence, prompt governance and prompt version tables of the
+-- core. The resolution, governance, certificate and promotion tables that
+-- only the Enterprise edition uses are not part of it.
 -- ============================================================
 
 
 -- ------------------------------------------------------------
--- Source migration: V20260501_02__official_verification_jsonb_evidence_shadows.sql
+-- The JSONB shadows of the sealed evidence
 -- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION contexa_safe_jsonb(value TEXT)
 RETURNS JSONB
@@ -2296,7 +2289,7 @@ ALTER TABLE ctxa_sealed_evidence_package
 ALTER TABLE ctxa_sealed_evidence_package
     ADD COLUMN IF NOT EXISTS decision_jsonb JSONB;
 
--- R4-S3: queries read only the request facts and decision shadows, and only with ->> and #>>; the other four
+-- Queries read only the request facts and decision shadows, and only with ->> and #>>; the other four
 -- shadow columns stay but are no longer filled, and no GIN index is kept (no query uses @> or ?).
 UPDATE ctxa_sealed_evidence_package
    SET request_facts_jsonb = COALESCE(request_facts_jsonb, contexa_safe_jsonb(request_facts_json)),
@@ -2328,13 +2321,13 @@ FOR EACH ROW
 EXECUTE FUNCTION contexa_sync_sealed_evidence_jsonb();
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_10__sealed_evidence_package_identifier_width.sql
+-- The width of the sealed evidence package identifier
 -- ------------------------------------------------------------
 alter table ctxa_sealed_evidence_package
     alter column package_id set data type varchar(256);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql
+-- The prompt governance registry
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_registry (
     id bigserial primary key,
@@ -2358,12 +2351,12 @@ create table if not exists ctxa_prompt_governance_registry (
     updated_at timestamp(6) not null default current_timestamp
 );
 
--- W3-16: the share of a scope's requests a CANARY release runs for; null is the whole scope.
+-- The share of a scope's requests a CANARY release runs for; null is the whole scope.
 alter table ctxa_prompt_governance_registry add column if not exists canary_percent integer check (canary_percent between 0 and 100);
--- W6-9 (P6-CHANGE-6): a canary release's target tenants and resource families (comma separated, none is every one).
+-- A canary release's target tenants and resource families (comma separated, none is every one).
 alter table ctxa_prompt_governance_registry add column if not exists canary_tenants varchar(2000);
 alter table ctxa_prompt_governance_registry add column if not exists canary_resource_families varchar(2000);
--- Plan 3.4: the share of requests and the daily runs of a version running alongside the decisions (its shadow);
+-- The share of requests and the daily runs of a version running alongside the decisions (its shadow);
 -- empty, the shadow runner keeps the values of its configuration.
 alter table ctxa_prompt_governance_registry add column if not exists shadow_sample_percent integer check (shadow_sample_percent between 0 and 100);
 alter table ctxa_prompt_governance_registry add column if not exists shadow_daily_limit integer check (shadow_daily_limit >= 0);
@@ -2378,7 +2371,7 @@ create index if not exists ctxa_idx_prompt_governance_registry_release
     on ctxa_prompt_governance_registry (registry_scope, release_status, updated_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql, V20260723_01__prompt_runtime_governance_descriptor_integrity.sql
+-- The prompt governance release ledger, with the integrity of the runtime governance descriptor
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_release_ledger (
     id bigserial primary key,
@@ -2407,7 +2400,7 @@ create index if not exists ctxa_idx_prompt_governance_release_current
     on ctxa_prompt_governance_release_ledger (registry_scope, prompt_key, updated_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql
+-- The prompt governance release workflow
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_release_workflow (
     id bigserial primary key,
@@ -2432,7 +2425,7 @@ create index if not exists ctxa_idx_prompt_release_workflow_prompt_created
     on ctxa_prompt_governance_release_workflow (registry_scope, prompt_key, created_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql, V20260724_02__remove_obsolete_prompt_budget_fields.sql
+-- The prompt governance budget profile, without the obsolete prompt budget fields
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_budget_profile (
     id bigserial primary key,
@@ -2459,7 +2452,7 @@ create index if not exists ctxa_idx_prompt_budget_profile_current
     on ctxa_prompt_governance_budget_profile (registry_scope, prompt_key, updated_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql
+-- The prompt governance model compatibility
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_model_compatibility (
     id bigserial primary key,
@@ -2485,7 +2478,7 @@ create index if not exists ctxa_idx_prompt_model_compatibility_current
     on ctxa_prompt_governance_model_compatibility (registry_scope, prompt_key, updated_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql
+-- The prompt governance change ledger
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_change_ledger (
     id bigserial primary key,
@@ -2510,7 +2503,7 @@ create index if not exists ctxa_idx_prompt_governance_change_current
     on ctxa_prompt_governance_change_ledger (registry_scope, prompt_key, updated_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql
+-- The prompt governance evaluation ledger
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_eval_ledger (
     id bigserial primary key,
@@ -2543,12 +2536,12 @@ create unique index if not exists ctxa_idx_prompt_governance_eval_identity
 create index if not exists ctxa_idx_prompt_governance_eval_current
     on ctxa_prompt_governance_eval_ledger (registry_scope, prompt_key, updated_at);
 
--- W6-8 (PV-5, PV-6): an evaluation names the bundle hash it ran and the runs it counted.
+-- An evaluation names the bundle hash it ran and the runs it counted.
 alter table ctxa_prompt_governance_eval_ledger add column if not exists bundle_hash varchar(64);
 alter table ctxa_prompt_governance_eval_ledger add column if not exists run_reference varchar(256);
 
 -- ------------------------------------------------------------
--- Source migration: V20260504_03__prompt_governance_jpa_schema.sql
+-- The prompt governance rollback ledger
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_rollback_ledger (
     id bigserial primary key,
@@ -2570,7 +2563,7 @@ create table if not exists ctxa_prompt_governance_rollback_ledger (
 create unique index if not exists ctxa_idx_prompt_governance_rollback_identity
     on ctxa_prompt_governance_rollback_ledger (registry_scope, prompt_key, prompt_version);
 
--- W6-10 (P6-CHANGE-7): every rollback execution, refused ones included, with the conditions it was checked against.
+-- Every rollback execution, refused ones included, with the conditions it was checked against.
 -- The rollback ledger keeps one row per bundle, and an execution is a new row here.
 create table if not exists ctxa_prompt_governance_rollback_execution (
     execution_key varchar(64) primary key,
@@ -2595,7 +2588,7 @@ create index if not exists ctxa_idx_prompt_governance_rollback_current
     on ctxa_prompt_governance_rollback_ledger (registry_scope, prompt_key, updated_at);
 
 -- ------------------------------------------------------------
--- Source migration: V20260427_06__prompt_governance_runtime_cache_invalidation.sql, V20260723_01__prompt_runtime_governance_descriptor_integrity.sql
+-- The prompt governance runtime cache invalidation, with the integrity of the runtime governance descriptor
 -- ------------------------------------------------------------
 create table if not exists ctxa_prompt_governance_runtime_cache_invalidation (
     id bigserial primary key,
@@ -2619,7 +2612,7 @@ create index if not exists ctxa_idx_prompt_governance_cache_invalidation_pending
     on ctxa_prompt_governance_runtime_cache_invalidation (consumed, published_at desc);
 
 -- ------------------------------------------------------------
--- Plan 6-3 (3.7): prompt versions. A version is a snapshot that does not change once made: the product document of
+-- Prompt versions. A version is a snapshot that does not change once made: the product document of
 -- a Contexa release, or the changes of an organization to a base version. Its number counts up within its scope and
 -- prompt (v1.0, v2.0 and so on). The document it was made from is kept as it was read; its parts are written out from
 -- it for the screens. A version is hidden, never deleted: decision records, sealed evidence and replays name it.
@@ -2683,7 +2676,7 @@ create table if not exists ctxa_prompt_version_folder_scan (
 create index if not exists ctxa_idx_prompt_version_folder_scan_at
     on ctxa_prompt_version_folder_scan (scanned_at desc);
 
--- Quality plan 3.2, 3.9: the labelled cases of the prompt quality measurement, kept apart from the sealed decisions.
+-- The labelled cases of the prompt quality measurement, kept apart from the sealed decisions.
 -- A case is a decision input and its right answer. The default set Contexa ships is read from the product and never
 -- copied here; these are the cases an administrator promoted from a sealed decision (OPERATION) or made from another
 -- case (CUSTOMER). The input does not change once kept: a case with other values is a new case whose root is the
@@ -2726,7 +2719,7 @@ create index if not exists ctxa_idx_prompt_version_case_subject
 create index if not exists ctxa_idx_prompt_version_case_package
     on ctxa_prompt_version_case (sealed_package_id);
 
--- Quality plan 3.6: a case promoted from a decision the second analysis decided is marked and counted apart: its
+-- A case promoted from a decision the second analysis decided is marked and counted apart: its
 -- package holds the second analysis's input, so the first pass replayed from it may read another input than the
 -- decision's first pass did.
 alter table ctxa_prompt_version_case
@@ -2791,7 +2784,7 @@ create table if not exists ctxa_prompt_version_case_set_member (
 create index if not exists ctxa_idx_prompt_version_case_set_member_case
     on ctxa_prompt_version_case_set_member (case_id);
 
--- Quality plan 3.3: a measurement is a prompt version under a model setting, on a published case set, repeated. The
+-- A measurement is a prompt version under a model setting, on a published case set, repeated. The
 -- server that runs it keeps a heartbeat; any server may resume it, case by case and run by run.
 create table if not exists ctxa_prompt_version_measure (
     id bigserial primary key,
@@ -2823,7 +2816,7 @@ create table if not exists ctxa_prompt_version_measure (
     finished_at timestamp(6)
 );
 
--- Quality P32: a measurement taken anew uses no answer kept from another and asks the model for every one, so the
+-- A measurement taken anew uses no answer kept from another and asks the model for every one, so the
 -- difference of two of them of one version is the noise the quality gate reads. A database installed before gains it
 -- here.
 alter table ctxa_prompt_version_measure
@@ -2835,7 +2828,7 @@ create index if not exists ctxa_idx_prompt_version_measure_version
 create index if not exists ctxa_idx_prompt_version_measure_status
     on ctxa_prompt_version_measure (status, created_at);
 
--- Quality plan 3.6: why Contexa started a measurement by itself (outside the gate, the baseline, the schedule, a
+-- Why Contexa started a measurement by itself (outside the gate, the baseline, the schedule, a
 -- changed model setting; none for an administrator's), and for one measured again on schedule or after the model
 -- setting changed, its comparison with the version's measurement before: the measurement compared with, the verdict
 -- (WORSE, CHANGED, SAME, NOT_COMPARED), its figures and when it was made. A database installed before gains them here.
@@ -2902,7 +2895,7 @@ create table if not exists ctxa_prompt_version_measure_prompt (
     primary key (registry_scope, prompt_hash)
 );
 
--- Quality plan 3.5: the cause a wrong answer of a measurement or a decision rated inadequate is put down to.
+-- The cause a wrong answer of a measurement or a decision rated inadequate is put down to.
 create table if not exists ctxa_prompt_version_case_cause (
     id bigserial primary key,
     registry_scope varchar(128) not null,
@@ -2926,9 +2919,9 @@ create index if not exists ctxa_idx_prompt_version_case_cause_measure
 create index if not exists ctxa_idx_prompt_version_case_cause_request
     on ctxa_prompt_version_case_cause (registry_scope, request_id);
 
--- Quality plan 3.5 (stage 6): what the classification of the causes keeps beside the columns above. A decision is named
+-- What the classification of the causes keeps beside the columns above. A decision is named
 -- by its decision row, as the administrator's evaluation names it, since a request may have more than one; a measured
--- answer by which of its actions is wrong (plan 3.3: the first answer, the final action, or both); a correction by the
+-- answer by which of its actions is wrong (the first answer, the final action, or both); a correction by the
 -- category it replaced.
 alter table ctxa_prompt_version_case_cause
     add column if not exists observation_id varchar(64),
@@ -2942,7 +2935,7 @@ create unique index if not exists ctxa_uq_prompt_version_case_cause_answer
 create unique index if not exists ctxa_uq_prompt_version_case_cause_decision
     on ctxa_prompt_version_case_cause (observation_id) where observation_id is not null;
 
--- Plan 6-5 (3.10 4): a trial decides recent sealed decisions again with a candidate and a reference version.
+-- A trial decides recent sealed decisions again with a candidate and a reference version.
 create table if not exists ctxa_prompt_version_trial (
     id bigserial primary key,
     registry_scope varchar(128) not null,
@@ -2978,7 +2971,7 @@ create table if not exists ctxa_prompt_version_trial_case (
 create index if not exists ctxa_idx_prompt_version_trial_case_trial
     on ctxa_prompt_version_trial_case (trial_id, version_number);
 
--- Quality plan 3.3, 3.10: a trial is resumed as a measurement is. It keeps the sealed decisions it chose (a JSON array
+-- A trial is resumed as a measurement is. It keeps the sealed decisions it chose (a JSON array
 -- of their package ids), and the server that runs it keeps a heartbeat on it, so the server that takes the lock of the
 -- measurements next resumes it where it stopped. Each replay keeps its final action under the closing rules, after the
 -- second pass of an ESCALATE, beside its first action. A database installed before gains them here. A trial of a

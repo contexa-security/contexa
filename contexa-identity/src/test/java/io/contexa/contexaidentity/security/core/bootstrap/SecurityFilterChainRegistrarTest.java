@@ -148,7 +148,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("registerSecurityFilterChains should register bean for each flow")
-        void registerCreatesBeansForFlows() throws Exception {
+        void registerCreatesBeansForFlows() {
             FlowContext fc = createMockFlowContext("FORM", 0, List.of());
             DefaultSecurityFilterChain builtChain = new DefaultSecurityFilterChain(
                     AnyRequestMatcher.INSTANCE, Collections.emptyList());
@@ -171,7 +171,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("buildAndRegisterFilters should register filters in ConfiguredFactorFilterProvider")
-        void buildRegistersFiltersInProvider() throws Exception {
+        void buildRegistersFiltersInProvider() {
             Filter mockFilter = mock(Filter.class);
             stepFilterClasses.put("ott", mockFilter.getClass());
 
@@ -197,7 +197,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("MFA flow should skip primary step (order 0) during filter registration")
-        void mfaFlowSkipsPrimaryStep() throws Exception {
+        void mfaFlowSkipsPrimaryStep() {
             Filter secondaryFilter = mock(Filter.class);
             stepFilterClasses.put("ott", secondaryFilter.getClass());
 
@@ -233,7 +233,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("Step without stepId should be skipped with error log")
-        void stepWithoutStepIdIsSkipped() throws Exception {
+        void stepWithoutStepIdIsSkipped() {
             AuthenticationStepConfig stepWithoutId = new AuthenticationStepConfig();
             stepWithoutId.setType("ott");
             // stepId is not set
@@ -255,7 +255,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("Step with unconfigured filter class should throw IllegalStateException")
-        void unconfiguredFilterClassThrows() throws Exception {
+        void unconfiguredFilterClassThrows() {
             AuthenticationStepConfig step = new AuthenticationStepConfig();
             step.setStepId("form:unknown:1");
             step.setType("unknown");
@@ -276,7 +276,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("buildAndRegisterFilters should preserve the order of filters returned from HttpSecurity")
-        void buildPreservesFilterOrder() throws Exception {
+        void buildPreservesFilterOrder() {
             Filter firstFilter = mock(Filter.class);
             Filter secondFilter = mock(Filter.class);
 
@@ -294,13 +294,13 @@ class SecurityFilterChainRegistrarTest {
             // the chain's own filters, in their order, between the two that open and close Contexa's work
             List<Filter> filters = result.getFilters();
             assertThat(filters.subList(1, filters.size() - 1)).containsExactly(firstFilter, secondFilter);
-            // R-14: a flow that takes every request stands last, after every chain narrowed to its own paths
+            // A flow that takes every request stands last, after every chain narrowed to its own paths
             assertThat(result.getOrder()).isEqualTo(Ordered.LOWEST_PRECEDENCE);
         }
 
         @Test
-        @DisplayName("좁힌 흐름은 자기 순서대로 앞에 서고, 모든 요청을 받는 흐름은 맨 끝에 선다(R-14)")
-        void aNarrowedFlowKeepsItsOrderAheadOfTheOneThatTakesEveryRequest() throws Exception {
+        @DisplayName("A narrowed flow keeps its order ahead, and the flow that takes every request stands last")
+        void aNarrowedFlowKeepsItsOrderAheadOfTheOneThatTakesEveryRequest() {
             FlowContext fc = createMockFlowContext("FORM", 10, List.of());
             RequestMatcher narrowed = request -> false;
             when(fc.http().build()).thenReturn(new DefaultSecurityFilterChain(narrowed, List.of(mock(Filter.class))));
@@ -313,7 +313,7 @@ class SecurityFilterChainRegistrarTest {
     }
 
     @Nested
-    @DisplayName("Contexa's work in its own chain (PR-201)")
+    @DisplayName("Contexa's work in its own chain")
     class ContexaWorkTests {
 
         private final List<String> seen = new ArrayList<>();
@@ -353,7 +353,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("The application's failure comes back through the chain as Contexa's work and leaves no mark")
-        void theApplicationsFailureLeavesNoMark() throws Exception {
+        void theApplicationsFailureLeavesNoMark() {
             OrderedSecurityFilterChain chain = chainOf(marks("filter"));
 
             assertThatThrownBy(() -> new FilterChainProxy(chain).doFilter(new MockHttpServletRequest("GET", "/"),
@@ -367,7 +367,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("A filter of the chain that fails leaves no mark")
-        void aFailingFilterLeavesNoMark() throws Exception {
+        void aFailingFilterLeavesNoMark() {
             OrderedSecurityFilterChain chain = chainOf((request, response, next) -> {
                 throw new IllegalStateException("the store did not answer");
             });
@@ -380,7 +380,7 @@ class SecurityFilterChainRegistrarTest {
             assertThat(RequestPathScope.inContexaWork()).isFalse();
         }
 
-        private OrderedSecurityFilterChain chainOf(Filter... filters) throws Exception {
+        private OrderedSecurityFilterChain chainOf(Filter... filters) {
             FlowContext fc = createMockFlowContext("FORM", 10, List.of());
             when(fc.http().build()).thenReturn(new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, List.of(filters)));
             return registrar.buildAndRegisterFilters(fc, applicationContext);
@@ -405,7 +405,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("Non-passkey flow should not attempt handler replacement")
-        void nonPasskeyFlowSkipsReplacement() throws Exception {
+        void nonPasskeyFlowSkipsReplacement() {
             AuthenticationStepConfig formStep = new AuthenticationStepConfig();
             formStep.setStepId("form:form:0");
             formStep.setType("form");
@@ -430,7 +430,7 @@ class SecurityFilterChainRegistrarTest {
     }
 
     @Nested
-    @DisplayName("Unreachable flow report (A1-10)")
+    @DisplayName("Unreachable flow report")
     class UnreachableFlowTests {
 
         private final RequestMatcher tokenRequests = request -> request.getHeader("Authorization") != null;
@@ -458,7 +458,7 @@ class SecurityFilterChainRegistrarTest {
 
         @Test
         @DisplayName("registerSecurityFilterChains reports nothing for a single flow")
-        void registrationWithOneFlowStillRegisters() throws Exception {
+        void registrationWithOneFlowStillRegisters() {
             FlowContext fc = createMockFlowContext("FORM", 0, List.of());
             when(fc.http().build()).thenReturn(new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, List.of()));
 
@@ -475,7 +475,7 @@ class SecurityFilterChainRegistrarTest {
         @Test
         @DisplayName("is taken out of the chain before the chain is built")
         @SuppressWarnings({"rawtypes", "unchecked"})
-        void isTakenOutOfAnMfaChain() throws Exception {
+        void isTakenOutOfAnMfaChain() {
             FlowContext fc = createMockFlowContext("mfa", 0, List.of());
             when(fc.http().getConfigurer(FormLoginConfigurer.class)).thenReturn(mock(FormLoginConfigurer.class));
             when(fc.http().build()).thenReturn(new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, List.of()));
@@ -490,7 +490,7 @@ class SecurityFilterChainRegistrarTest {
         @Test
         @DisplayName("stays in the chain of a flow that asks for no factors")
         @SuppressWarnings({"rawtypes", "unchecked"})
-        void staysInAChainWithoutFactors() throws Exception {
+        void staysInAChainWithoutFactors() {
             FlowContext fc = createMockFlowContext("rest", 0, List.of());
             when(fc.http().getConfigurer(FormLoginConfigurer.class)).thenReturn(mock(FormLoginConfigurer.class));
             when(fc.http().build()).thenReturn(new DefaultSecurityFilterChain(AnyRequestMatcher.INSTANCE, List.of()));

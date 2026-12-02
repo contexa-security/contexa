@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.promptquality.screen;
 
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens.Count;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -40,10 +41,10 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.8: the two new screens draw their title, their question and the menu bar of the group, the bar as the
- * mockups draw it: the policy center's tab bar with an icon, a name and a count badge for each menu in the order of
- * PromptQualityScreens, the screen's own menu lit up, the count in full in the badge's tooltip, the scope kept on the
- * links; in Korean and in English.
+ * The two new screens draw their title, their question and the menu bar of the group, the bar drawn like the
+ * policy center's tab bar with an icon, a name and a count badge for each menu in the order of
+ * PromptQualityScreens, the screen's own menu lit up, the count in full in the badge's tooltip, the scope kept on
+ * the links; in Korean and in English.
  */
 class PromptQualityNavTemplateTest {
 
@@ -67,6 +68,7 @@ class PromptQualityNavTemplateTest {
     }
 
     @Test
+    @DisplayName("The cases screen draws its title and the bar with its own menu lit in Korean")
     void theCasesScreenDrawsItsTitleAndTheBarWithItsOwnMenuLitInKorean() {
         String page = render("cases", Locale.KOREAN, nav(null, Locale.KOREAN));
         List<Drawn> tabs = tabs(page);
@@ -96,6 +98,7 @@ class PromptQualityNavTemplateTest {
     }
 
     @Test
+    @DisplayName("The measure screen lights its own menu and keeps the scope in English")
     void theMeasureScreenLightsItsOwnMenuAndKeepsTheScopeInEnglish() {
         String page = render("measure", Locale.ENGLISH, nav("tenant-a", Locale.ENGLISH));
         List<Drawn> tabs = tabs(page);
@@ -117,6 +120,7 @@ class PromptQualityNavTemplateTest {
     }
 
     @Test
+    @DisplayName("A count not read has no badge and a page without the bar draws none")
     void aCountNotReadHasNoBadgeAndAPageWithoutTheBarDrawsNone() {
         counts.remove(Count.MEASUREMENTS);
         List<Drawn> tabs = tabs(render("cases", Locale.ENGLISH, nav(null, Locale.ENGLISH)));

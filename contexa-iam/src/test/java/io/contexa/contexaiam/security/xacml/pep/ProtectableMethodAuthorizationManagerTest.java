@@ -62,7 +62,7 @@ class ProtectableMethodAuthorizationManagerTest {
 
     @Test
     void conditionThatCannotBeEvaluatedDeniesTheCallInsteadOfFailing() {
-        // D68: a function no context has, under PERMIT_OVERRIDES with a policy that would grant
+        // A function no context has, under PERMIT_OVERRIDES with a policy that would grant
         ProtectableMethodAuthorizationManager manager = manager(new MethodPolicyPlan(
                 List.of(parser.parseExpression("#notAFunction()"), parser.parseExpression("missing.value")),
                 CombiningAlgorithm.PERMIT_OVERRIDES,

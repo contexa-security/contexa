@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * Which action of an answer the metrics are counted on (plan 3.3). The scoring is the same for both; only the column
+ * Which action of an answer the metrics are counted on. The scoring is the same for both; only the column
  * differs.
  */
 public enum QualityActionBasis {

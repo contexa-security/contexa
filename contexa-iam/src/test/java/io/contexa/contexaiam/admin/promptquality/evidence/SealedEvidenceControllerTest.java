@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.evidence;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseClass;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseExpectation;
@@ -29,6 +29,7 @@ import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNavAdvice;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityNavCounts;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionConsoleController;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.support.StaticMessageSource;
@@ -68,7 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Quality plan 3.7, 3.8: the sealed evidence opens its list and a decision for an administrator only, with the menu
+ * The sealed evidence opens its list and a decision for an administrator only, with the menu
  * bar and the addresses its script calls; its list reads the period asked for (the last 7 days without one) with the
  * filter; a decision missing is not found; a sealed decision is made a case with the answer set, and a decision not
  * sealed, an answer that is no case or cases that are not here are refused with their reason.
@@ -95,11 +96,12 @@ class SealedEvidenceControllerTest {
         PromptQualityNavCounts counts = new PromptQualityNavCounts(() -> null, () -> null, () -> null, () -> null,
                 () -> null, null);
         mvc = MockMvcBuilders.standaloneSetup(new SealedEvidenceController(queries, details, promoting::get, messages,
-                        new ObjectMapper(), Clock.fixed(NOW, ZoneOffset.UTC)))
+                        ContexaJsonMappers.mapper(), Clock.fixed(NOW, ZoneOffset.UTC)))
                 .setControllerAdvice(new PromptQualityNavAdvice(counts)).build();
     }
 
     @Test
+    @DisplayName("The list and a decision open for an administrator with the bar and the addresses the script calls")
     void theListAndADecisionOpenForAnAdministratorWithTheBarAndTheAddressesTheScriptCalls() throws Exception {
         for (String address : List.of(PromptQualityScreens.EVIDENCE, PromptQualityScreens.EVIDENCE + "/")) {
             MvcResult result = mvc.perform(get(address).principal(admin).locale(Locale.KOREAN))
@@ -117,7 +119,7 @@ class SealedEvidenceControllerTest {
                     .isInstanceOf(PromptQualityNav.class);
             assertThat((String) result.getModelAndView().getModel().get("scriptMessagesJson"))
                     .contains("\"pqa.evidence.list.title\":\"봉인 목록\"")
-                    // The window that makes a case says what of the person it keeps (quality plan 3.2, P-6).
+                    // The window that makes a case says what of the person it keeps.
                     .contains("\"pqa.cases.detail.privacyLine\":\"실제 사용자\"");
         }
         mvc.perform(get(PromptQualityScreens.EVIDENCE + "/p-1").principal(admin))
@@ -127,6 +129,7 @@ class SealedEvidenceControllerTest {
     }
 
     @Test
+    @DisplayName("The list reads the period asked for with the filter or the last seven days")
     void theListReadsThePeriodAskedForWithTheFilterOrTheLastSevenDays() throws Exception {
         when(queries.evidence(any(), anyInt(), anyInt())).thenReturn(new JdbcPromptInspectionQueries.EvidencePage(1, 2,
                 20, List.of(new JdbcPromptInspectionQueries.EvidenceRow("p-1", NOW, "alice", "GET", "/a", "BLOCK",
@@ -161,6 +164,7 @@ class SealedEvidenceControllerTest {
     }
 
     @Test
+    @DisplayName("A period that ends before it starts, or an unknown result, is a bad request")
     void aPeriodThatEndsBeforeItStartsOrAResultUnknownIsABadRequest() throws Exception {
         mvc.perform(get(SealedEvidenceController.API).param("from", "2026-11-08T00:00:00Z")
                 .param("to", "2026-11-01T00:00:00Z").principal(admin)).andExpect(status().isBadRequest());
@@ -170,12 +174,14 @@ class SealedEvidenceControllerTest {
     }
 
     @Test
+    @DisplayName("A decision is read or not found")
     void aDecisionIsReadOrNotFound() throws Exception {
         when(details.detail("missing")).thenReturn(Optional.empty());
         mvc.perform(get(SealedEvidenceController.API + "/missing").principal(admin)).andExpect(status().isNotFound());
     }
 
     @Test
+    @DisplayName("A sealed decision is made a case with the answer set")
     void aSealedDecisionIsMadeACaseWithTheAnswerSet() throws Exception {
         PromptQualityCases.Kept kept = mock(PromptQualityCases.Kept.class);
         when(kept.key()).thenReturn("op-1");
@@ -205,6 +211,7 @@ class SealedEvidenceControllerTest {
     }
 
     @Test
+    @DisplayName("A decision not sealed, an answer that is no case or no cases are refused with their reason")
     void aDecisionNotSealedAnAnswerThatIsNoCaseOrNoCasesAreRefusedWithTheirReason() throws Exception {
         String answer = "{\"allowedActions\":[\"ALLOW\"],\"classification\":\"NORMAL\",\"kind\":\"NORMAL_WORK\","
                 + "\"rationale\":\"usual work\"}";
@@ -235,6 +242,7 @@ class SealedEvidenceControllerTest {
     }
 
     @Test
+    @DisplayName("The screen, its data and its cases are an administrator's alone")
     void theScreenItsDataAndItsCasesAreAnAdministratorsAlone() throws Exception {
         for (String address : List.of(PromptQualityScreens.EVIDENCE, PromptQualityScreens.EVIDENCE + "/p-1",
                 SealedEvidenceController.API, SealedEvidenceController.API + "/p-1")) {

@@ -22,7 +22,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Registering and retiring agents from the console and the admin API (docs/agent OC-3): an agent comes with the OAuth2
+ * Registering and retiring agents from the console and the admin API: an agent comes with the OAuth2
  * client its tokens are issued to and, when it signs in with its own account, that account. The default implementation
  * works with Contexa's authorization server ({@link OAuth2AgentProvisioning}); without one, registration is refused.
  */

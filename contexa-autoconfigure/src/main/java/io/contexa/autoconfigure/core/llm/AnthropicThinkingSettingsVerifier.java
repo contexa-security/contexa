@@ -35,7 +35,7 @@ import org.springframework.context.EnvironmentAware;
 import org.springframework.core.env.Environment;
 
 /**
- * Design 4.5-A: stops the start on Anthropic thinking settings that cannot work, and warns about those the model call
+ * Stops the start on Anthropic thinking settings that cannot work, and warns about those the model call
  * adjusts. The settings alone are checked (a budget below the Claude API's minimum, a value Spring AI 1.1 cannot send),
  * and with each layer's Claude model, when it is known, what its capability row says the model refuses. A layer's model
  * is the one {@code contexa.security.tiered.llm.layerN.model} names (resolved as the model call resolves it when the
@@ -128,6 +128,6 @@ public class AnthropicThinkingSettingsVerifier implements SmartInitializingSingl
     }
 
     private static String claudeModelOf(ChatModel model) {
-        return model.getDefaultOptions() instanceof AnthropicChatOptions options ? options.getModel() : null;
+        return model.getOptions() instanceof AnthropicChatOptions options ? options.getModel() : null;
     }
 }

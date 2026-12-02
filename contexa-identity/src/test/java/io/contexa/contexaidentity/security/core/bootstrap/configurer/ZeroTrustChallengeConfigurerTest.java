@@ -136,11 +136,11 @@ class ZeroTrustChallengeConfigurerTest {
     }
 
     /**
-     * R-13 of docs/agent/운영모드-정상화-구현계획.md: the flow of Contexa's administrators joins an application's own flows. It
+     * The flow of Contexa's administrators joins an application's own flows. It
      * is the console's procedure, and no procedure for the application's users.
      */
     @Test
-    @DisplayName("관리 흐름은 콘솔의 추가 인증 절차로만 세고, 앱 사용자의 절차로는 세지 않는다(R-13)")
+    @DisplayName("The administrators' flow counts as the console's step-up procedure only, never as one of the application's users")
     void theAdministratorsFlowIsTheConsolesProcedureOnly() {
         AuthenticationFlowConfig form = mock(AuthenticationFlowConfig.class);
         when(form.getTypeName()).thenReturn("form_flow");

@@ -21,6 +21,7 @@ import io.contexa.contexacore.std.llm.gate.ModelServerResolver;
 import org.springframework.core.env.Environment;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -64,9 +65,16 @@ public class SpringModelServerResolver implements ModelServerResolver {
             return known;
         }
         String provider = providerOf(model);
+        if ("openai".equals(provider) && AzureOpenAiSettings.isAzure(environment, kindOf(kind))) {
+            provider = "azure-openai";
+        }
         return ModelServer.of(provider, baseUrlOf(provider, kind));
     }
 
+    /**
+     * The embedding model's name, as Spring AI 2 reads it: its key before the deprecated alias with ".options";
+     * an Azure OpenAI deployment's name before the model.
+     */
     @Override
     public String embeddingModelName(Object embeddingModel) {
         String known = modelNames.get(embeddingModel);
@@ -74,11 +82,24 @@ public class SpringModelServerResolver implements ModelServerResolver {
             return known;
         }
         return switch (providerOf(embeddingModel)) {
-            case "ollama" -> property("spring.ai.ollama.embedding.options.model", "spring.ai.ollama.embedding.model");
-            case "openai" -> property("spring.ai.openai.embedding.options.model");
-            case "azure-openai" -> property("spring.ai.azure.openai.embedding.options.deployment-name");
+            case "ollama" -> property("spring.ai.ollama.embedding.model", "spring.ai.ollama.embedding.options.model");
+            case "openai", "azure-openai" -> openAiEmbeddingModelName();
             default -> null;
         };
+    }
+
+    private String openAiEmbeddingModelName() {
+        List<String> keys = new ArrayList<>();
+        if (AzureOpenAiSettings.isAzure(environment, AzureOpenAiSettings.EMBEDDING)) {
+            keys.addAll(AzureOpenAiSettings.deploymentNameKeys(AzureOpenAiSettings.EMBEDDING));
+        }
+        keys.add("spring.ai.openai.embedding.model");
+        keys.add("spring.ai.openai.embedding.options.model");
+        return property(keys.toArray(new String[0]));
+    }
+
+    private static String kindOf(CallKind kind) {
+        return kind == CallKind.EMBEDDING ? AzureOpenAiSettings.EMBEDDING : AzureOpenAiSettings.CHAT;
     }
 
     static String providerOf(Object model) {
@@ -102,7 +123,9 @@ public class SpringModelServerResolver implements ModelServerResolver {
                     ? property("spring.ai.openai.embedding.base-url", "spring.ai.openai.base-url")
                     : property("spring.ai.openai.chat.base-url", "spring.ai.openai.base-url"), "https://api.openai.com");
             case "anthropic" -> orDefault(property("spring.ai.anthropic.base-url"), "https://api.anthropic.com");
-            case "azure-openai" -> property("spring.ai.azure.openai.endpoint");
+            case "azure-openai" -> embedding
+                    ? property("spring.ai.openai.embedding.base-url", "spring.ai.openai.base-url")
+                    : property("spring.ai.openai.chat.base-url", "spring.ai.openai.base-url");
             case "mistral" -> orDefault(property("spring.ai.mistralai.base-url"), "https://api.mistral.ai");
             default -> null;
         };

@@ -39,7 +39,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-10: the OAuth2 chain of a token-scoped flow takes token requests, its authorization server endpoints and its
+ * The OAuth2 chain of a token-scoped flow takes token requests, its authorization server endpoints and its
  * authentication URLs, and leaves every other request to the session flow after it.
  */
 class TokenRequestScopeTest {
@@ -148,7 +148,7 @@ class TokenRequestScopeTest {
     /**
      * An agents' MFA flow under /agent beside the people's flow: its options keep the unprefixed defaults of the
      * people's sign-in (/api/mfa/login, the one-time code URLs), which stay with the people's flow; the agents' flow
-     * takes its prefix and the URLs under it (A7-0, found when the people's sign-in answered 404).
+     * takes its prefix and the URLs under it (found when the people's sign-in answered 404).
      */
     @Test
     void aPrefixedFlowTakesOnlyThePathsUnderItsPrefix() {

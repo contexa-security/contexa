@@ -72,7 +72,7 @@ public class BridgeProperties implements EnvironmentAware {
     private StepUp stepUp = new StepUp();
 
     /**
-     * bridge v2: where the identity of a request comes from, tried in this order; a source that has nothing for the
+     * Where the identity of a request comes from, tried in this order; a source that has nothing for the
      * request is skipped. {@code spring-security} reads the signed-in user of the application's Spring Security,
      * {@code resolver} asks the application's {@code ContexaSubjectResolver} bean, {@code request-attribute} reads the
      * {@code ContexaSubject} the application put under {@code ctxa.subject}.
@@ -80,7 +80,7 @@ public class BridgeProperties implements EnvironmentAware {
     private List<String> identitySources = List.of("spring-security", "resolver", "request-attribute");
 
     /**
-     * bridge v2: where the mail address of a Spring Security user comes from, tried in this order: {@code claim:<name>}
+     * Where the mail address of a Spring Security user comes from, tried in this order: {@code claim:<name>}
      * reads a claim of the user's token or OAuth2 login, {@code provider} asks the application's
      * {@code BridgeUserEmailProvider} bean.
      */
@@ -156,12 +156,12 @@ public class BridgeProperties implements EnvironmentAware {
         private Token token = new Token();
 
         /**
-         * The delegation an OAuth2 access token states (A1-1, AG-11a). An agent arrives in one of several token forms:
+         * The delegation an OAuth2 access token states. An agent arrives in one of several token forms:
          * an RFC 8693 actor claim; the agent as the authorized party ({@code client_id}/{@code azp}) and the user as
          * {@code sub} (IETF WIMSE AIMS, Microsoft Entra Agent ID); snake_case delegation claims. RFC 9396
          * {@code authorization_details} carry the delegated operations and resources. A token that names no agent states
          * no delegation; an approved agent signed in with its own account, or the delegation of a {@code ContexaSubject},
-         * may still state one (bridge v2).
+         * may still state one.
          */
         @Data
         public static class Token {
@@ -190,7 +190,7 @@ public class BridgeProperties implements EnvironmentAware {
             private List<String> tenantClaims = List.of("tid", "tenant_id");
             /**
              * Claims naming the delegation a token belongs to; recorded as the delegation ID and, when the token
-             * carries no login session ({@code sid}), the session an agent's requests are grouped by (A1-11).
+             * carries no login session ({@code sid}), the session an agent's requests are grouped by.
              */
             private List<String> delegationIdClaims = List.of("delegation_id", "delegationId");
             /** Claims stating whether the subject is a user or an application (Entra {@code idtyp}, Auth0 {@code sub_profile}). */
@@ -248,7 +248,7 @@ public class BridgeProperties implements EnvironmentAware {
         private List<String> trustedProxies = List.of();
     }
 
-    /** bridge v2: how Contexa calls the application's {@code ContexaSubjectResolver}. */
+    /** How Contexa calls the application's {@code ContexaSubjectResolver}. */
     @Data
     public static class Resolver {
         /** Paths the resolver is not called for (Ant patterns on the servlet path), such as static resources. */

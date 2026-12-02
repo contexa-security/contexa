@@ -26,7 +26,7 @@ import java.util.Objects;
 import java.util.function.BiFunction;
 
 /**
- * The menu bar of one page of the prompt quality assurance group (quality plan 3.8), as the bar fragment draws it: the
+ * The menu bar of one page of the prompt quality assurance group, as the bar fragment draws it: the
  * menus of {@link PromptQualityScreens#MENUS} with their counts in the reader's language, the scope of the page kept on
  * their links. Every page of the group gets one (PromptQualityNavAdvice); the counts are read only when the page draws
  * the bar, once, so a call that answers JSON reads nothing.
@@ -44,7 +44,7 @@ public final class PromptQualityNav {
      * @param icon       the Font Awesome icon in front of the name
      * @param label      the message key of the name
      * @param count      the count beside the name, or null for none
-     * @param shortCount the count as the badge writes it (12,345 becomes 1.2만 or 12.3K)
+     * @param shortCount the count as the badge writes it (12,345 becomes 12.3K, or the short form of the reader's language)
      * @param fullCount  the count in full, for the tooltip
      * @param countLabel the message key of the tooltip, which takes the count in full
      */

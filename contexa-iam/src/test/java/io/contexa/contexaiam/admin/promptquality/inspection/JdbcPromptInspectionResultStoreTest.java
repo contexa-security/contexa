@@ -1,6 +1,6 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.verification.inspection.PromptInspectionCheckResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
@@ -47,7 +47,7 @@ class JdbcPromptInspectionResultStoreTest {
             jdbc.execute(statement);
         }
         store = new JdbcPromptInspectionResultStore(jdbc,
-                new TransactionTemplate(new DataSourceTransactionManager(database.dataSource())), new ObjectMapper());
+                new TransactionTemplate(new DataSourceTransactionManager(database.dataSource())), ContexaJsonMappers.mapper());
     }
 
     @AfterEach
@@ -90,7 +90,7 @@ class JdbcPromptInspectionResultStoreTest {
         assertThat(record.resultId()).isNotNull();
         assertThat(record.trigger()).isEqualTo(PromptInspectionTrigger.OPERATOR);
         assertThat(record.inspectedAt()).isEqualTo(at);
-        // W3-20: a stored result keeps its counts and its findings as kinds with their lines; the lines' numbers and
+        // A stored result keeps its counts and its findings as kinds with their lines; the lines' numbers and
         // values were of this package only and are not stored.
         assertThat(record.result().verdict()).isEqualTo(given.verdict());
         assertThat(record.result().checks()).extracting(PromptInspectionCheckResult::checkCode,
@@ -175,7 +175,7 @@ class JdbcPromptInspectionResultStoreTest {
         assertThat(store.findUninspectedPackageIds(VERSION, 10, 100)).containsExactly("p1");
     }
 
-    /** R1b-6: a period's results of this version are removed with their findings; other versions are kept. */
+    /** A period's results of this version are removed with their findings; other versions are kept. */
     @Test
     void aPeriodsResultsOfThisVersionAreRemovedSoTheRoundInspectsThemAgain() {
         seal("p1", T0.plusSeconds(10));
@@ -196,12 +196,12 @@ class JdbcPromptInspectionResultStoreTest {
                 .isEqualTo(new PromptInspectionResultStore.PeriodCount(2, 2));
         assertThat(store.findAll("p2")).extracting(record -> record.result().inspectorVersion())
                 .containsExactly("prompt-inspector/0");
-        // W3-20: the kind the removed results showed is left with the one package that still shows it.
+        // The kind the removed results showed is left with the one package that still shows it.
         assertThat(jdbc.queryForObject("select package_count from ctxa_prompt_inspection_finding_kind", Long.class))
                 .isEqualTo(1);
     }
 
-    /** R1b-6: outside the round's sample nothing is removed, since the round would not inspect it again. */
+    /** Outside the round's sample nothing is removed, since the round would not inspect it again. */
     @Test
     void aPeriodsRemovalKeepsToTheRoundsSample() {
         for (int index = 0; index < 200; index++) {

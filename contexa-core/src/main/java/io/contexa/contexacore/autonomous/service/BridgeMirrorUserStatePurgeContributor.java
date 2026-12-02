@@ -68,7 +68,7 @@ public class BridgeMirrorUserStatePurgeContributor implements UserStatePurgeCont
         BridgeUserProfileRepository profileRepository = profiles.getIfAvailable();
         UserRolePermissionRepository rolePermissionRepository = rolePermissions.getIfAvailable();
         // The purge runs after the deletion committed (UserAccountDeletionListener, AFTER_COMMIT), where joining the
-        // finished transaction would run the deletes without one (CF-21): the mirrors go in a transaction of their own.
+        // finished transaction would run the deletes without one: the mirrors go in a transaction of their own.
         TransactionTemplate template = new TransactionTemplate(transactions);
         template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         template.executeWithoutResult(status -> {
@@ -86,7 +86,7 @@ public class BridgeMirrorUserStatePurgeContributor implements UserStatePurgeCont
     }
 
     /**
-     * The mirrors of the principal: those kept under its decision key (bridge v2 B5-1, decision 7), then those an older
+     * The mirrors of the principal: those kept under its decision key, then those an older
      * version kept under the name as given; a mirror found both ways is one.
      */
     private static List<Users> mirrorsOf(UserRepository userRepository, String userId) {

@@ -43,8 +43,8 @@ import org.redisson.api.RedissonClient;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -225,7 +225,7 @@ class IdentityStateMachineHostRedissonDistributedClasspathTest {
      * (StandaloneAutoConfigurationFilter).
      */
     private static Class<?>[] autoConfigurations(boolean distributed) {
-        List<Class<?>> classes = new ArrayList<>(List.of(RedisAutoConfiguration.class, CoreInfrastructureAutoConfiguration.class,
+        List<Class<?>> classes = new ArrayList<>(List.of(DataRedisAutoConfiguration.class, CoreInfrastructureAutoConfiguration.class,
                 IdentityStateMachineAutoConfiguration.class));
         if (distributed) {
             classes.add(CommonRedisAutoConfiguration.class);
@@ -289,7 +289,7 @@ class IdentityStateMachineHostRedissonDistributedClasspathTest {
     }
 
     /** The shape of the Redisson starter's configuration: ahead of Spring Boot's Redis, and only without a client. */
-    @AutoConfiguration(before = RedisAutoConfiguration.class)
+    @AutoConfiguration(before = DataRedisAutoConfiguration.class)
     static class ApplicationRedissonStarter {
 
         @Bean(destroyMethod = "")

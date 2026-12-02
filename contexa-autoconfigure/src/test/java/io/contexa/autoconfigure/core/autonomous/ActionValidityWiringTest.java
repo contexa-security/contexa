@@ -38,11 +38,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * K-1: the decision stores take how long a CHALLENGE, an ESCALATE and a CHALLENGE no model decided last from
- * contexa.security.zerotrust, as they take the time of an ALLOW (Q-28); without a setting, or without the properties,
+ * The decision stores take how long a CHALLENGE, an ESCALATE and a CHALLENGE no model decided last from
+ * contexa.security.zerotrust, as they take the time of an ALLOW; without a setting, or without the properties,
  * they keep the production times.
  */
-@DisplayName("K-1 판정 유지 시간 설정의 자동설정 연결")
+@DisplayName("Auto-configuration wiring of the decision validity time settings")
 class ActionValidityWiringTest {
 
     private static final Duration PRODUCTION_CHALLENGE = Duration.ofSeconds(1800);
@@ -61,7 +61,7 @@ class ActionValidityWiringTest {
     }
 
     @Test
-    @DisplayName("설정 키 세 개가 시간으로 묶이고, 설정하지 않으면 지금 값(1800초, 300초, 60초)이다")
+    @DisplayName("The three setting keys bind as durations and default to the current values (1800s, 300s, 60s)")
     void theSettingsBindByTheirNamesAndDefaultToTheProductionTimes() {
         SecurityZeroTrustProperties defaults = new SecurityZeroTrustProperties();
         assertThat(defaults.getChallengeValidity()).isEqualTo(PRODUCTION_CHALLENGE);
@@ -82,7 +82,7 @@ class ActionValidityWiringTest {
     }
 
     @Test
-    @DisplayName("단독 모드: 메모리 판정 저장소와 문맥 저장소가 설정한 시간을 받고, 설정이나 속성이 없으면 지금 값이다")
+    @DisplayName("Standalone mode: the in-memory decision and context stores take the configured times, and the current values without a setting or the properties")
     void theStandaloneStoresTakeTheTimesSet() {
         CoreAutonomousAutoConfiguration configuration = new CoreAutonomousAutoConfiguration();
         ObjectProvider<SecurityPlaneProperties> noPlaneProperties = absent(SecurityPlaneProperties.class);
@@ -117,7 +117,7 @@ class ActionValidityWiringTest {
     }
 
     @Test
-    @DisplayName("분산 모드: Redis 판정 저장소와 문맥 저장소가 설정한 시간을 받고, 설정이나 속성이 없으면 지금 값이다")
+    @DisplayName("Distributed mode: the Redis decision and context stores take the configured times, and the current values without a setting or the properties")
     @SuppressWarnings("unchecked")
     void theDistributedStoresTakeTheTimesSet() {
         CoreAutonomousAutoConfiguration.DistributedRepositoryConfiguration configuration =

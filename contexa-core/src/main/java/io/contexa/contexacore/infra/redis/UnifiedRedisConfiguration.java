@@ -16,9 +16,8 @@
 package io.contexa.contexacore.infra.redis;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.store.ApplicationNamespace;
 import io.contexa.contexacore.autonomous.notification.SoarApprovalNotifier;
@@ -36,8 +35,9 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Configuration
@@ -64,7 +64,7 @@ public class UnifiedRedisConfiguration {
         template.setConnectionFactory(connectionFactory);
 
         ObjectMapper objectMapper = createObjectMapper();
-        GenericJackson2JsonRedisSerializer serializer = new ContexaJsonRedisSerializer(objectMapper);
+        GenericJacksonJsonRedisSerializer serializer = new ContexaJsonRedisSerializer(objectMapper);
 
         template.setKeySerializer(new StringRedisSerializer());
         template.setValueSerializer(serializer);
@@ -76,11 +76,8 @@ public class UnifiedRedisConfiguration {
     }
 
     private ObjectMapper createObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-
-        objectMapper.registerModule(new JavaTimeModule());
-
-        return ContexaJsonRedisSerializer.activateDefaultTyping(objectMapper, JsonTypeInfo.As.PROPERTY);
+        return ContexaJsonRedisSerializer.activateDefaultTyping(ContexaJsonMappers.builder(), JsonTypeInfo.As.PROPERTY)
+                .build();
     }
 
     @Bean(name = "contexaRedisMessageListenerContainer")

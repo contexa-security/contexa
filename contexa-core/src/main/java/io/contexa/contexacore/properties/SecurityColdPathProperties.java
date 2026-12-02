@@ -28,7 +28,7 @@ public class SecurityColdPathProperties {
     private ConfidenceSettings confidence = new ConfidenceSettings();
 
     /**
-     * QF-42: the most escalation protection windows the cold path keeps (one for each scope and scenario); past it the
+     * The most escalation protection windows the cold path keeps (one for each scope and scenario); past it the
      * windows idle the longest go first, on top of the day an idle window is kept.
      */
     private int maxEscalationWindows = ColdPathEventProcessor.DEFAULT_MAX_ESCALATION_WINDOWS;

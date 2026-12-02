@@ -33,7 +33,7 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
 
     private final boolean analysisTimeout;
 
-    /** RL-12: the engine could not take the request in; it is refused, not passed. Zero when the exception is no such answer. */
+    /** The engine could not take the request in; it is refused, not passed. Zero when the exception is no such answer. */
     private final int busyRetryAfterSeconds;
 
     public ZeroTrustAccessDeniedException(String action, String resourceId,
@@ -71,7 +71,7 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
     }
 
     /**
-     * RL-12: an agent's request the engine had no place or time to analyse (the agent already has its limit of analyses
+     * An agent's request the engine had no place or time to analyse (the agent already has its limit of analyses
      * running, the queue is full, or the wait ran out), or a person's request to a sensitive resource from a changed
      * context while a store is down. The request is refused with HTTP 429 and a {@code Retry-After}. It is never let
      * through for lack of an answer.

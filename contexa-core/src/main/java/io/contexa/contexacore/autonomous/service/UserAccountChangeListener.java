@@ -29,7 +29,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Carries a change of accounts to the sessions that are open, once it has committed (Q-14): a session reading its
+ * Carries a change of accounts to the sessions that are open, once it has committed: a session reading its
  * account before the commit would keep the old account under the new version, and a change rolled back changes nothing.
  */
 @Slf4j

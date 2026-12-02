@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * through one thread in the order they were asked for (the session's narrative is a list the records are appended to),
  * and sessions are spread over a few threads. A thread with nothing to record is given back after a minute.
  *
- * <p>PR-187: a line that is full, or stopped, drops the record and counts it. The thread that asks is the application's
+ * <p>A line that is full, or stopped, drops the record and counts it. The thread that asks is the application's
  * request, which has been answered by the decision in force and must not wait for work that is Contexa's own; the
  * record only feeds the decisions that come later. How many were dropped is told once and then a line a minute.
  */

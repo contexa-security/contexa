@@ -29,7 +29,7 @@ public class VertexLikeChatModel implements ChatModel {
     }
 
     @Override
-    public ChatOptions getDefaultOptions() {
+    public ChatOptions getOptions() {
         return ChatOptions.builder().model("gemini-2.5-flash").build();
     }
 }

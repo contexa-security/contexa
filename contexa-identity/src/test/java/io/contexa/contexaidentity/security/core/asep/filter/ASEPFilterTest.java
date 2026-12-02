@@ -32,7 +32,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.core.Ordered;
 import org.springframework.http.converter.HttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -66,7 +66,7 @@ class ASEPFilterTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        List<HttpMessageConverter<?>> converters = List.of(new MappingJackson2HttpMessageConverter());
+        List<HttpMessageConverter<?>> converters = List.of(new JacksonJsonHttpMessageConverter());
         filter = new ASEPFilter(handlerRegistry, handlerInvoker, converters);
 
         when(request.getRequestURI()).thenReturn("/test/path");

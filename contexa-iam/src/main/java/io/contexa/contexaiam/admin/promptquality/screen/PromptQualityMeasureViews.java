@@ -21,10 +21,10 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * What the screen of measure and compare (quality plan 3.3, 3.8) reads and sends: its views (the list and the start of
+ * What the screen of measure and compare reads and sends: its views (the list and the start of
  * the measurements, the result of one measurement, the comparison of two versions, the trial of the version screens
  * on the latest sealed decisions), the measurements in one list, a measurement's metrics on both bases and by resource
- * class (quality P46), and the comparison the quality gate reads, metric by metric, grade by grade and case by case.
+ * class, and the comparison the quality gate reads, metric by metric, grade by grade and case by case.
  */
 public final class PromptQualityMeasureViews {
 
@@ -133,7 +133,7 @@ public final class PromptQualityMeasureViews {
      * @param reference  the version a trial compared with
      * @param pairs      the decisions both versions of a trial answered
      * @param same       how many of them kept their action
-     * @param anew       whether a measurement on cases was taken anew, with no kept answer used again (quality P32):
+     * @param anew       whether a measurement on cases was taken anew, with no kept answer used again:
      *                   two such measurements of one version give the quality gate its noise
      */
     public record RunRow(String kind, long id, String version, @Nullable String model, String status,
@@ -190,7 +190,7 @@ public final class PromptQualityMeasureViews {
      *
      * @param none      why there is no value: ONE_RUN (consistency needs two runs or more) or NO_CASES
      * @param median    the median decision time in milliseconds (the time row only)
-     * @param anyCases  quality plan 3.3: the cases where it happened in at least one run, shown beside the rate only;
+     * @param anyCases  the cases where it happened in at least one run, shown beside the rate only;
      *                  null with one run, for the consistency and the time row, which it does not apply to
      * @param anyOf     the cases with a trial that {@code anyCases} is out of; null when {@code anyCases} is
      */
@@ -200,7 +200,7 @@ public final class PromptQualityMeasureViews {
                          @Nullable Integer anyCases, @Nullable Integer anyOf) {
     }
 
-    /** Plan 9: the default bundle and our cases seen apart, by their misses. */
+    /** The default bundle and our cases seen apart, by their misses. */
     public record Split(Part contexa, Part ours) {
     }
 
@@ -208,7 +208,7 @@ public final class PromptQualityMeasureViews {
     }
 
     /**
-     * Quality plan 3.2: the cases added after the version was made, which its author could not see.
+     * The cases added after the version was made, which its author could not see.
      *
      * @param worse the misses there are worse than over every case beyond their 95% interval
      */

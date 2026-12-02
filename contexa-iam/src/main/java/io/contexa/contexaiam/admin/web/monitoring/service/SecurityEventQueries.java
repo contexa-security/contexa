@@ -34,7 +34,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * The security event log's list (K138): every filter of the screen in one statement, so a user name and a subject kind
+ * The security event log's list: every filter of the screen in one statement, so a user name and a subject kind
  * narrow every list: a category, a filter, and the addresses the records came from. A read answers the IDs of a page;
  * the screen reads the records of the page. The audit log keeps local times, and the moments are local times.
  */
@@ -46,11 +46,11 @@ public class SecurityEventQueries {
     public static final String DECISION_ALLOW = "DECISION_ALLOW";
     public static final String DECISION_DENY = "DECISION_DENY";
     /**
-     * K105: the overrides the "admin override" card counts (countAdminOverridesBetween): a refused one none, the
+     * The overrides the "admin override" card counts (countAdminOverridesBetween): a refused one none, the
      * screen's period [since, until).
      */
     public static final String ADMIN_OVERRIDE_APPLIED = "ADMIN_OVERRIDE_APPLIED";
-    /** K92: the decision records the dashboard's broken seals count. */
+    /** The decision records the dashboard's broken seals count. */
     public static final String SEAL_MISMATCH = "SEAL_MISMATCH";
 
     private static final String ADDRESS = "a.client_ip IS NOT NULL AND a.client_ip <> ''";

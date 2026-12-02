@@ -24,7 +24,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import java.util.Optional;
 
 /**
- * The delegator's authority as the application's {@link UserDetailsService} knows the person (A1-8). A disabled or
+ * The delegator's authority as the application's {@link UserDetailsService} knows the person. A disabled or
  * locked account delegates nothing.
  */
 public class UserDetailsDelegatorAuthoritySource implements DelegatorAuthoritySource {

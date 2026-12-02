@@ -16,8 +16,8 @@
 package io.contexa.contexacore.verification.inspection;
 
 /**
- * A source outside the sealed package that a check reads (such as the prompt release registry) cannot be read now
- * (R1b-5). The inspection is not finished and leaves no result: the automatic round stops and tries the package again
+ * A source outside the sealed package that a check reads (such as the prompt release registry) cannot be read now.
+ * The inspection is not finished and leaves no result: the automatic round stops and tries the package again
  * in a later round, instead of storing a lasting error for a passing outage.
  */
 public class PromptInspectionUnavailableException extends RuntimeException {

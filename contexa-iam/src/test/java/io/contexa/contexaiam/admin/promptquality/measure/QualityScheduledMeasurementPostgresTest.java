@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.measure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCaseGrade;
@@ -37,11 +37,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -65,7 +67,7 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.6 on a database with the schema of a new installation: the version in use is measured again on
+ * On a database with the schema of a new installation: the version in use is measured again on
  * schedule only for what is new (a case set with new cases, settings that change an answer), a changed model setting
  * is measured once, one server queues each, and a measurement taken again is compared once with the one before.
  * Nothing is replayed: the runners never take the lock of the measurements.
@@ -78,7 +80,7 @@ class QualityScheduledMeasurementPostgresTest {
     private static final Map<String, PromptVersionService.RegistryTarget> TARGETS = Map.of(PROMPT,
             new PromptVersionService.RegistryTarget("SecurityDecisionStandard", "CORTEX_PROMPT_CONTRACT_V5",
                     "SecurityDecisionStandardPromptTemplate", "contexa-cortex-core"));
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final Clock CLOCK = Clock.systemUTC();
     private static final Map<String, String> SETTINGS = Map.of("layer1.model", "model-a");
     private static final Map<String, String> OTHER_SETTINGS = Map.of("layer1.model", "model-b");
@@ -143,11 +145,12 @@ class QualityScheduledMeasurementPostgresTest {
     }
 
     /**
-     * Quality P32: the schedule measures the version in use anew each time, with no kept answer used again, though the
+     * The schedule measures the version in use anew each time, with no kept answer used again, though the
      * version, the case set and the settings were measured already; it starts nothing while a measurement of the
      * version waits, measures on the set published latest, and tries again a measurement it could not finish.
      */
     @Test
+    @DisplayName("The schedule measures anew and starts nothing while one waits")
     void theScheduleMeasuresAnewAndStartsNothingWhileOneWaits() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet first = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -185,6 +188,7 @@ class QualityScheduledMeasurementPostgresTest {
      * application does the same.
      */
     @Test
+    @DisplayName("A changed model setting is measured once")
     void aChangedModelSettingIsMeasuredOnce() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -206,6 +210,7 @@ class QualityScheduledMeasurementPostgresTest {
 
     /** Two servers asking at once queue one measurement; the schedule and the watch hold locks of their own. */
     @Test
+    @DisplayName("Two servers on schedule queue one measurement")
     void twoServersOnScheduleQueueOneMeasurement() throws Exception {
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
         measured(set, NOW(), "admin", null, QualityScheduledMeasurementPostgresTest::sound);
@@ -234,6 +239,7 @@ class QualityScheduledMeasurementPostgresTest {
      * change, kept with its figures; a measurement without one before is not compared; an administrator's is left.
      */
     @Test
+    @DisplayName("A measurement taken again is compared once with the one before")
     void aMeasurementTakenAgainIsComparedOnceWithTheOneBefore() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -275,12 +281,13 @@ class QualityScheduledMeasurementPostgresTest {
     }
 
     /**
-     * Quality P65 (supplement P-3): the comparison reads the noise of the version from the newest two of its
+     * The comparison reads the noise of the version from the newest two of its
      * measurements done before the two compared whose answers are their own, as the gate reads it; a rate that came out
      * worse beyond that noise, confirmed by the exact test, is worse, and the detail names the two. Without two such
      * measurements (one used answers kept from another) the noise is not known and the same difference is a change.
      */
     @Test
+    @DisplayName("A rate worse beyond the noise of the measurements before is worse")
     void aRateWorseBeyondTheNoiseOfTheMeasurementsBeforeIsWorse() {
         List<QualityCase> picked = new ArrayList<>();
         Set<String> roots = new HashSet<>();
@@ -321,6 +328,7 @@ class QualityScheduledMeasurementPostgresTest {
     }
 
     @Test
+    @DisplayName("The next scheduled measurement is read from the schedule")
     void theNextScheduledMeasurementIsReadFromTheSchedule() {
         Clock wednesday = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC);
         PromptQualityMeasurements runner = measurements();

@@ -58,11 +58,13 @@ class HostOwnedPasskeyStoresTest {
     }
 
     @Test
+    @DisplayName("By default the step-up keeps its own passkeys beside the application's")
     void theStepUpKeepsItsOwnPasskeysBesideTheApplicationsByDefault() {
         assertThat(chosen(false, true)).isSameAs(contexa);
     }
 
     @Test
+    @DisplayName("The application can share the passkeys it already has")
     void theApplicationCanShareThePasskeysItAlreadyHas() {
         ContexaPasskeyStores shared = chosen(true, true);
 
@@ -71,6 +73,7 @@ class HostOwnedPasskeyStoresTest {
     }
 
     @Test
+    @DisplayName("Sharing without stores to share stays with Contexa's")
     void sharingWithoutStoresToShareStaysWithContexas() {
         assertThat(chosen(true, false)).isSameAs(contexa);
     }
@@ -88,6 +91,7 @@ class HostOwnedPasskeyStoresTest {
     }
 
     @Test
+    @DisplayName("Under HOST_OWNED no repository of a shared type is there for the application's WebAuthn to find")
     void underHostOwnedNoRepositoryOfASharedTypeIsThereForTheApplicationsWebAuthnToFind() {
         webAuthnConfiguration("HOST_OWNED").run(context -> {
             assertThat(context).hasSingleBean(ContexaPasskeyStores.class);
@@ -99,10 +103,10 @@ class HostOwnedPasskeyStoresTest {
     /**
      * Contexa's main chain calls webAuthn() in FULL, and Spring Security finds repositories only as beans, so there they stay
      * beans of their types; Contexa's own stores are held in every way of running Contexa, for the flows that sign Contexa's
-     * accounts in (R-17). The ownership changes neither.
+     * accounts in. The ownership changes neither.
      */
     @Test
-    @DisplayName("패스키 저장소는 FULL에서만 타입 빈이고, Contexa의 보유 객체 contexaPasskeyStores는 네 조합 모두에 있다")
+    @DisplayName("The passkey repositories are beans by type in FULL only, and Contexa's holder contexaPasskeyStores is in all four combinations")
     void inFullTheRepositoriesAreBeansAndContexasStoresAreHeldInEveryMode() {
         for (String mode : List.of("FULL", "SANDBOX")) {
             for (String ownership : List.of("HOST_OWNED", "CONTEXA_OWNED")) {

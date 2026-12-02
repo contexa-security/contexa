@@ -33,7 +33,6 @@ import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.RestOptions;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaFlowTypeUtils;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.http.HttpMessageConverters;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -55,13 +54,13 @@ public final class AsepConfigurer implements SecurityConfigurer {
             SecurityExceptionHandlerMethodRegistry methodRegistry,
             List<SecurityHandlerMethodArgumentResolver> defaultArgumentResolvers,
             List<SecurityHandlerMethodReturnValueHandler> defaultReturnValueHandlers,
-            HttpMessageConverters httpMessageConverters,
+            List<HttpMessageConverter<?>> messageConverters,
             Map<String, Class<? extends BaseAsepAttributes>> dslAttributesMapping) {
 
         this.methodRegistry = Objects.requireNonNull(methodRegistry, "SecurityExceptionHandlerMethodRegistry cannot be null");
         this.defaultArgumentResolvers = defaultArgumentResolvers != null ? List.copyOf(defaultArgumentResolvers) : Collections.emptyList();
         this.defaultReturnValueHandlers = defaultReturnValueHandlers != null ? List.copyOf(defaultReturnValueHandlers) : Collections.emptyList();
-        this.messageConverters = Objects.requireNonNull(httpMessageConverters, "HttpMessageConverters cannot be null").getConverters();
+        this.messageConverters = Objects.requireNonNull(messageConverters, "HttpMessageConverters cannot be null");
         this.dslAttributesMapping = dslAttributesMapping != null ? Map.copyOf(dslAttributesMapping) : Collections.emptyMap();
         this.order = Ordered.LOWEST_PRECEDENCE - 1000;
 

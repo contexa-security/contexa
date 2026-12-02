@@ -1,6 +1,6 @@
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.core.CoreDataAutoConfiguration;
 import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSerializer;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegrity;
@@ -22,8 +22,8 @@ import java.time.Duration;
 
 /**
  * The sealed evidence store, its integrity hashing and the canonical context serializer: what capture, retention and
- * the automatic prompt inspection round need, apart from the old official verification runtime (R4a). Enterprise
- * registers its own integrity and serializer first and uses this store.
+ * the automatic prompt inspection round need. Enterprise registers its own integrity and serializer first and uses
+ * this store.
  */
 @AutoConfiguration(after = CoreDataAutoConfiguration.class,
         afterName = "io.contexa.autoconfigure.enterprise.iam.IamEnterpriseAutoConfiguration")
@@ -35,7 +35,7 @@ public class SealedEvidenceStoreAutoConfiguration {
     @ConditionalOnMissingBean(SealedEvidencePackageIntegrity.class)
     public SealedEvidencePackageIntegrity pqaSealedEvidencePackageIntegrity(
             ObjectProvider<EvidenceSigner> evidenceSigner) {
-        // docs/agent A5-6: a schema 3 package is signed and its signature checked.
+        // A schema 3 package is signed and its signature checked.
         return new SealedEvidencePackageIntegrity(evidenceSigner.getIfAvailable());
     }
 
@@ -51,9 +51,9 @@ public class SealedEvidenceStoreAutoConfiguration {
         Duration keptAtLeast = retention.getCleanPeriod().compareTo(retention.getPeriod()) < 0
                 ? retention.getCleanPeriod() : retention.getPeriod();
         integrity.ifAvailable(found -> {
-            // docs/agent A5-6: a schema 3 package is linked after the package stored before it.
+            // A schema 3 package is linked after the package stored before it.
             repository.setIntegrity(found);
-            // Q-21: the integrity reads what is kept around a package from the store it seals into.
+            // The integrity reads what is kept around a package from the store it seals into.
             found.setChain(repository, keptAtLeast, Clock.systemUTC());
         });
         return repository;

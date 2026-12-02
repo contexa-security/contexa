@@ -501,7 +501,7 @@ class PromptGeneratorTest {
         }
     }
 
-    /** W3-2: the generator sends the dictionary blocks and the system text of the product version, and states the layout. */
+    /** The generator sends the dictionary blocks and the system text of the product version, and states the layout. */
     @Test
     void generatePromptSendsTheDictionaryBlocksAndStatesTheLayout() {
         SecurityDecisionStandardPromptTemplate template = new SecurityDecisionStandardPromptTemplate(

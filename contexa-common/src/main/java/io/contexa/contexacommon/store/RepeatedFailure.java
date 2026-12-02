@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
 /**
- * The same failure, told once and then counted (PR-200). A store that stays away fails every request the same way; a
+ * The same failure, told once and then counted. A store that stays away fails every request the same way; a
  * line with its stack for each of them fills the application's log and its disk and says nothing the first did not. The
  * first failure is due a line at once, and after it one line a minute that speaks for the failures since.
  */

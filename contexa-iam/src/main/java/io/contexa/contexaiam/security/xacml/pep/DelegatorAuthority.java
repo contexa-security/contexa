@@ -25,7 +25,7 @@ import org.springframework.security.core.Authentication;
 import java.util.Optional;
 
 /**
- * Whether the person a delegated agent acts for may make the agent's request (A1-8, AG-11c). An agent acting for a
+ * Whether the person a delegated agent acts for may make the agent's request. An agent acting for a
  * person never gets more than that person may do: the request's policies are evaluated a second time as the delegator,
  * and a request the delegator could not make is refused before any Contexa decision. A request that authenticated as
  * the delegator (an exchanged token whose subject is the person) was already evaluated as the delegator.

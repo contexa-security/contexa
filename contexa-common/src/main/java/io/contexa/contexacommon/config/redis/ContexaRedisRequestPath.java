@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * How Contexa's Redis templates reach Redis. Spring Boot's client waits a minute for a command, and queues commands while
  * it is disconnected, so a stopped Redis held every request that reads a decision, the pages no decision protects
- * included, a minute for each read (PR-84).
+ * included, a minute for each read.
  * <p>
  * The application's client is the application's: its settings are not touched. A request of the application reaches
  * Redis through a client of Contexa's own, made from the same connection settings, that refuses a command at once while

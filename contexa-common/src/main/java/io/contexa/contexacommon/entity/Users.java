@@ -46,7 +46,7 @@ public class Users {
     @Column(length = 255)
     private String email;
 
-    /** Stays out of JSON: copies of a user go to the caches and to Redis, and nothing reads the hash from a copy (PR-87). */
+    /** Stays out of JSON: copies of a user go to the caches and to Redis, and nothing reads the hash from a copy. */
     @Column(length = 255, nullable = false)
     @JsonIgnore
     private String password;

@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * A labelled case (plan 3.2): the input of a decision and its right answer, with what the measurement needs to know
+ * A labelled case: the input of a decision and its right answer, with what the measurement needs to know
  * about the case.
  *
  * @param key         the name of the case, unique in its set
@@ -57,7 +57,7 @@ public record QualityCase(String key, QualityCaseInput input, QualityCaseExpecta
         }
     }
 
-    /** The root the case counts under: its original, or the case itself when it is one (plan 3.2). */
+    /** The root the case counts under: its original, or the case itself when it is one. */
     public String rootKey() {
         return rootCaseKey != null ? rootCaseKey : key;
     }

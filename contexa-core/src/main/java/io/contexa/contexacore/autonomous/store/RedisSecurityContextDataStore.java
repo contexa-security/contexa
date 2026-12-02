@@ -56,8 +56,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private volatile DefaultRedisScript<Long> verifyStoppedRequestsScript =
             verifyStoppedRequestsScript(ZeroTrustAction.ALLOW.getDefaultTtl());
     /**
-     * A request a filter stopped waits for the step-up while the challenge that stopped it is in force (N-LRN-3), as
-     * long as an installation lets a CHALLENGE last (K-1).
+     * A request a filter stopped waits for the step-up while the challenge that stopped it is in force, as
+     * long as an installation lets a CHALLENGE last.
      */
     private volatile Duration stoppedRequestTtl = ZeroTrustAction.CHALLENGE.getDefaultTtl();
     private volatile DefaultRedisScript<Long> holdStoppedRequestScript =
@@ -70,17 +70,17 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private static final Duration SESSION_RISK_TTL = Duration.ofHours(1);
     private static final Duration ACTIVITY_TTL = Duration.ofMinutes(10);
     private static final Duration SESSION_NARRATIVE_TTL = ACTIVITY_TTL;
-    /** A block can wait days for an administrator, so the facts of a stopped request are kept for a month (W5-2). */
+    /** A block can wait days for an administrator, so the facts of a stopped request are kept for a month. */
     private static final Duration VERIFICATION_LEARNING_TTL = Duration.ofDays(30);
-    /** The record of a stopped request is stored moments after its decision; a day covers a delayed store (W5-4). */
+    /** The record of a stopped request is stored moments after its decision; a day covers a delayed store. */
     private static final Duration VERIFICATION_OUTCOME_TTL = Duration.ofDays(1);
     private static final Duration PROMOTION_LEARNING_TTL = Duration.ofDays(30);
-    /** A verified stopped request is sent again under the ALLOW the step-up writes (N-LRN-3). */
+    /** A verified stopped request is sent again under the ALLOW the step-up writes. */
     private static final int MAX_STOPPED_REQUESTS = 20;
-    /** The member that marks a user's stopped requests verified; a request member is serialized text (N-LRN-3). */
+    /** The member that marks a user's stopped requests verified; a request member is serialized text. */
     private static final String STOPPED_REQUESTS_VERIFIED = "@verified";
     private static final Duration WORK_PROFILE_TTL = Duration.ofDays(30);
-    /** docs/agent A3-8: the scopes whose learning an operator quarantined. */
+    /** The scopes whose learning an operator quarantined. */
     private static final String LEARNING_QUARANTINE_NAME = "security:autonomous:learning:quarantine";
 
     private static String learningQuarantineKey() {
@@ -107,7 +107,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             Long.class);
     /**
      * Records a session's last request (KEYS[1] its time, KEYS[2] when given its path) unless a later request is
-     * already recorded (N-SES-1); the stored time is read as the number it holds.
+     * already recorded; the stored time is read as the number it holds.
      */
     private static final DefaultRedisScript<Long> RECORD_SESSION_LAST_REQUEST_SCRIPT = new DefaultRedisScript<>(
             "local current = redis.call('get', KEYS[1]) "
@@ -122,7 +122,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     + "return 1",
             Long.class);
     /**
-     * Keeps a request a filter stopped under the user's challenge (N-LRN-3): a stop after a verification keeps the
+     * Keeps a request a filter stopped under the user's challenge: a stop after a verification keeps the
      * stopped requests anew, the first stop sets how long they are kept, and only the first distinct ones are kept.
      */
     private static DefaultRedisScript<Long> holdStoppedRequestScript(Duration stoppedRequestTtl) {
@@ -141,7 +141,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     }
     /**
      * Marks the user's stopped requests verified while the ALLOW the step-up writes is in force, leaving out ARGV[1]
-     * when given (N-LRN-3); requests already verified stay as they are.
+     * when given; requests already verified stay as they are.
      */
     private static DefaultRedisScript<Long> verifyStoppedRequestsScript(Duration verifiedTtl) {
         return new DefaultRedisScript<>(
@@ -154,7 +154,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                 Long.class);
     }
 
-    /** Takes the user's verified stopped requests when the request is one of them, once per verification (N-LRN-3). */
+    /** Takes the user's verified stopped requests when the request is one of them, once per verification. */
     private static final DefaultRedisScript<Long> TAKE_VERIFIED_STOPPED_REQUEST_SCRIPT = new DefaultRedisScript<>(
             "if redis.call('sismember', KEYS[1], '" + STOPPED_REQUESTS_VERIFIED + "') == 1 "
                     + "and redis.call('sismember', KEYS[1], ARGV[1]) == 1 then "
@@ -230,7 +230,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private volatile ScheduledExecutorService aliveTimer;
     private boolean closed;
     private volatile Duration loginFailureRetention = LOGIN_FAILURE_MINIMUM_RETENTION;
-    /** BR-C14: how many work profile and role scope observations each scope keeps. */
+    /** How many work profile and role scope observations each scope keeps. */
     private volatile int observationCapacity = DEFAULT_OBSERVATION_CAPACITY;
 
     @Override
@@ -306,7 +306,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     SESSION_RISK_TTL);
             moveValue(ZeroTrustRedisKeys.sessionFirstClient(fromSessionId),
                     ZeroTrustRedisKeys.sessionFirstClient(toSessionId), SESSION_NARRATIVE_TTL);
-            // The new id remembers the ids the session had, newest first (P2 correction 5).
+            // The new id remembers the ids the session had, newest first.
             String previousIds = ZeroTrustRedisKeys.sessionPreviousIds(toSessionId);
             moveList(ZeroTrustRedisKeys.sessionPreviousIds(fromSessionId), previousIds, SESSION_NARRATIVE_TTL);
             redisTemplate.opsForList().leftPush(previousIds, fromSessionId);
@@ -1136,7 +1136,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
         if (userId == null || userId.isBlank() || deletedAt == null || retention == null) {
             return;
         }
-        // Not caught: the purge reports a deletion it could not mark (Q-15).
+        // Not caught: the purge reports a deletion it could not mark.
         redisTemplate.opsForValue().set(ZeroTrustRedisKeys.accountDeletion(userId),
                 Long.toString(deletedAt.toEpochMilli()), retention);
     }
@@ -1276,7 +1276,7 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                 ZeroTrustRedisKeys.authenticationMfaVerified(userKey),
                 ZeroTrustRedisKeys.authenticationChallengeVerified(userKey),
                 ZeroTrustRedisKeys.userSessions(userId),
-                // QF-57: the session ids Zero Trust tracks for the user, which used to share the list above.
+                // The session ids Zero Trust tracks for the user, which used to share the list above.
                 ZeroTrustRedisKeys.userSessionDeadlines(userId),
                 ZeroTrustRedisKeys.userUntimedSessions(userId),
                 ZeroTrustRedisKeys.userWorkProfileObservations(userKey),
@@ -1286,15 +1286,15 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
         keys.addAll(usersKeysOfTenants(ZeroTrustRedisKeys.userWorkProfileObservations(anyTenantScope), userKey));
         keys.addAll(usersKeysOfTenants(ZeroTrustRedisKeys.userPermissionChangeObservations(anyTenantScope), userKey));
         keys.addAll(usersKeysOfTenants(ZeroTrustRedisKeys.userAuthorizationScopeState(anyTenantScope), userKey));
-        // QF-29: the user's held requests are kept within each tenant.
+        // The user's held requests are kept within each tenant.
         keys.addAll(usersKeysOfTenants(ZeroTrustRedisKeys.promotionLearning(anyTenantScope), userKey));
-        // docs/agent A3-1: what the agents acting for the user learned, under their learning keys in every tenant.
+        // What the agents acting for the user learned, under their learning keys in every tenant.
         String agentKeys = ZeroTrustRedisKeys.globLiteral(userKey) + LearningSubject.AGENT_KEY + "*";
         keys.addAll(scanKeys(ZeroTrustRedisKeys.userWorkProfileObservations(agentKeys)));
         keys.addAll(scanKeys(ZeroTrustRedisKeys.userWorkProfileObservations("*::" + agentKeys)));
         keys.addAll(scanKeys(ZeroTrustRedisKeys.promotionLearning(agentKeys)));
         keys.addAll(scanKeys(ZeroTrustRedisKeys.promotionLearning("*::" + agentKeys)));
-        // docs/agent F-6 (CF-27): and the authorization state the agents' requests are compared with.
+        // And the authorization state the agents' requests are compared with.
         keys.addAll(scanKeys(ZeroTrustRedisKeys.userPermissionChangeObservations(agentKeys)));
         keys.addAll(scanKeys(ZeroTrustRedisKeys.userPermissionChangeObservations("*::" + agentKeys)));
         keys.addAll(scanKeys(ZeroTrustRedisKeys.userAuthorizationScopeState(agentKeys)));
@@ -1366,13 +1366,13 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
 
         Long size = redisTemplate.opsForList().size(key);
         if (size != null && size > maxSize) {
-            // The newest maxSize stay, also when a smaller capacity was set over a longer list (BR-C14).
+            // The newest maxSize stay, also when a smaller capacity was set over a longer list.
             redisTemplate.opsForList().trim(key, -maxSize, -1);
         }
     }
 
     /**
-     * BR-C14: how many work profile and role scope observations each scope keeps, at least one;
+     * How many work profile and role scope observations each scope keeps, at least one;
      * {@link #DEFAULT_OBSERVATION_CAPACITY} unless set.
      */
     public void setObservationCapacity(int capacity) {
@@ -1388,12 +1388,12 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
      * Sets how long login failures stay countable: the longest window any reader queries, at least five minutes. Older
      * failures are trimmed when a new one arrives, and the key outlives the window by a margin.
      */
-    /** Q-28: a verified stopped request is sent again under the ALLOW the step-up writes, so it lasts as long. */
+    /** A verified stopped request is sent again under the ALLOW the step-up writes, so it lasts as long. */
     public void setAllowValidity(Duration allowValidity) {
         this.verifyStoppedRequestsScript = verifyStoppedRequestsScript(ZeroTrustAction.allowValidity(allowValidity));
     }
 
-    /** K-1: a stopped request waits as long as the CHALLENGE that stopped it lasts. */
+    /** A stopped request waits as long as the CHALLENGE that stopped it lasts. */
     public void setChallengeValidity(Duration challengeValidity) {
         Duration ttl = ZeroTrustActionPrecedence.validity(challengeValidity, ZeroTrustAction.CHALLENGE.getDefaultTtl());
         this.stoppedRequestTtl = ttl;

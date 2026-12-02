@@ -24,6 +24,7 @@ import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContract;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -34,10 +35,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-/** docs/agent A5-5: the decision record an agent request leaves. */
+/** The decision record an agent request leaves. */
 class AuditingHandlerTest {
 
     @Test
+    @DisplayName("An agents decision leaves the decision record fields and its correlation")
     void anAgentsDecisionLeavesTheDecisionRecordFieldsAndItsCorrelation() {
         CentralAuditFacade facade = mock(CentralAuditFacade.class);
         SecurityEvent event = SecurityEvent.builder()
@@ -68,7 +70,7 @@ class AuditingHandlerTest {
         ArgumentCaptor<AuditRecord> captor = ArgumentCaptor.forClass(AuditRecord.class);
         verify(facade).recordSync(captor.capture());
         AuditLog row = captor.getValue().toAuditLog(null);
-        // Q-11 (PR-59): a decision record names the session by its reference.
+        // A decision record names the session by its reference.
         assertThat(row.getSessionId()).isEqualTo(RequestFactRedaction.sessionReference(event.getSessionId()));
         assertThat(row.getSessionId()).isNotEqualTo(event.getSessionId());
         assertThat(row.getDecision()).isEqualTo("BLOCK");
@@ -83,8 +85,9 @@ class AuditingHandlerTest {
         assertThat(row.getRequestContextHash()).isEqualTo(AgentDecisionRecord.requestContextHash(event));
     }
 
-    /** G26 (console design 7.7): without a decision score the record keeps the model's audit score and confidence. */
+    /** Without a decision score the record keeps the model's audit score and confidence. */
     @Test
+    @DisplayName("The record keeps the models audit score when the decision has none")
     void theRecordKeepsTheModelsAuditScoreWhenTheDecisionHasNone() {
         CentralAuditFacade facade = mock(CentralAuditFacade.class);
         SecurityEvent event = SecurityEvent.builder().userId("alice").build();

@@ -87,7 +87,7 @@ public class SealedEvidenceCaptureHandler implements SecurityEventHandler {
         this(assembler, repository, captureExecutor, securityContextDataStore, SealedEvidenceCaptureSampling.ALL);
     }
 
-    /** R4-S6: seals only the packages the sampling keeps; the four-argument constructor seals every package. */
+    /** Seals only the packages the sampling keeps; the four-argument constructor seals every package. */
     public SealedEvidenceCaptureHandler(
             SealedEvidencePackageAssembler assembler,
             SealedEvidencePackageRepository repository,

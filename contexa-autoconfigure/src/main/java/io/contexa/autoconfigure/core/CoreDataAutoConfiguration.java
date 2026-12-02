@@ -25,9 +25,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.jdbc.DatabaseDriver;
 import org.springframework.context.EnvironmentAware;
@@ -55,7 +55,7 @@ import java.util.Set;
 
 @AutoConfiguration
 @AutoConfigureAfter({DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class,
-        JpaRepositoriesAutoConfiguration.class})
+        DataJpaRepositoriesAutoConfiguration.class})
 @ConditionalOnClass(name = "jakarta.persistence.EntityManager")
 @ConditionalOnBean(PlatformConfig.class)
 @EnableConfigurationProperties(ContexaDataSourceProperties.class)
@@ -64,7 +64,7 @@ public class CoreDataAutoConfiguration implements EnvironmentAware {
     /**
      * Registers the Contexa repositories while this auto-configuration is processed, so auto-configurations
      * ordered after it see them in {@code @ConditionalOnBean}. Ordered after
-     * {@link JpaRepositoriesAutoConfiguration} so the Contexa repository factory beans do not make Spring Boot
+     * {@link DataJpaRepositoriesAutoConfiguration} so the Contexa repository factory beans do not make Spring Boot
      * back off from registering the application's own repositories.
      */
     @Configuration(proxyBeanMethods = false)
@@ -101,7 +101,7 @@ public class CoreDataAutoConfiguration implements EnvironmentAware {
     public CoreDataAutoConfiguration() {
     }
 
-    /** The stores Contexa's requests read, and the record of the calls that went on without a decision (Q-7). */
+    /** The stores Contexa's requests read, and the record of the calls that went on without a decision. */
     @Bean(name = "contexaStores")
     @ConditionalOnMissingBean
     public ContexaStores contexaStores() {
@@ -190,7 +190,7 @@ public class CoreDataAutoConfiguration implements EnvironmentAware {
         properties.put("hibernate.implicit_naming_strategy",
                 environment.getProperty(
                         "contexa.jpa.properties.hibernate.implicit_naming_strategy",
-                        "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                        "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         String ddlAuto = environment.getProperty("contexa.jpa.hibernate.ddl-auto");
         if (StringUtils.hasText(ddlAuto)) {
             properties.put("hibernate.hbm2ddl.auto", ddlAuto);

@@ -17,7 +17,7 @@ package io.contexa.autoconfigure.iam.xacml;
 
 import org.springframework.beans.factory.BeanFactory;
 import io.contexa.autoconfigure.core.ContexaOwnBeans;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacommon.repository.UserRepository;
@@ -74,7 +74,7 @@ import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 @AutoConfiguration
 @AutoConfigureAfter(name = {
         "org.redisson.spring.starter.RedissonAutoConfiguration",
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
         "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration",
         "io.contexa.autoconfigure.core.infra.CoreInfrastructureAutoConfiguration"
 })

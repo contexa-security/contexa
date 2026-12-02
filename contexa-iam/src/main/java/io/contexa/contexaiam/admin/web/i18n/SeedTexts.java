@@ -36,7 +36,7 @@ import org.springframework.lang.Nullable;
 
 /**
  * The texts the seed data puts in the database (the names and descriptions of the groups, roles, permissions, policies
- * and the role hierarchy) in each language (IAM-D31). A column holds one language, so a console in another language
+ * and the role hierarchy) in each language. A column holds one language, so a console in another language
  * showed them as they were stored; a stored text that is one of these is shown in the language of the page instead.
  * A text an administrator changed is no longer one of them and is shown as it is.
  *

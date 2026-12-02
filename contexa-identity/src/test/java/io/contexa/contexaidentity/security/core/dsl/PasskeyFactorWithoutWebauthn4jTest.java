@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaidentity.security.core.dsl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
@@ -31,6 +30,7 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.context.ApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.config.Customizer;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 class PasskeyFactorWithoutWebauthn4jTest {
 
     private static final ClassLoader WITHOUT_WEBAUTHN4J = new FilteredClassLoader("com.webauthn4j");
-    private static final ClassLoader WITHOUT_CBOR = new FilteredClassLoader("com.fasterxml.jackson.dataformat.cbor");
+    private static final ClassLoader WITHOUT_CBOR = new FilteredClassLoader("tools.jackson.dataformat.cbor");
 
     private static IdentityDslRegistry<?> registry(ClassLoader loader) {
         ApplicationContext context = mock(ApplicationContext.class);

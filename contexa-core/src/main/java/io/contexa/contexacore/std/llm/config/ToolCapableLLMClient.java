@@ -29,8 +29,24 @@ public interface ToolCapableLLMClient extends LLMClient {
     Mono<String> callTools(Prompt prompt, List<Object> toolProviders);
     Mono<String> callToolCallbacks(Prompt prompt, ToolCallback[] toolCallbacks);
 
+    /** The whole response of a call with these tools; the tools the model asks for run, as {@code runTools} true. */
     Mono<ChatResponse> callToolsResponse(Prompt prompt, List<Object> toolProviders);
+
+    /**
+     * The whole response of a call with these tools. With {@code runTools} false the model's tool calls come back in the
+     * response and none of them runs, for a caller that runs them itself (for example after an approval); in Spring AI 1
+     * such a caller turned the model's tool execution off on the prompt options, an option Spring AI 2 no longer has.
+     */
+    Mono<ChatResponse> callToolsResponse(Prompt prompt, List<Object> toolProviders, boolean runTools);
+
+    /** The whole response of a call with these tools; the tools the model asks for run, as {@code runTools} true. */
     Mono<ChatResponse> callToolCallbacksResponse(Prompt prompt, ToolCallback[] toolCallbacks);
+
+    /**
+     * The whole response of a call with these tool callbacks. With {@code runTools} false the model's tool calls come
+     * back in the response and none of them runs, as in {@link #callToolsResponse(Prompt, List, boolean)}.
+     */
+    Mono<ChatResponse> callToolCallbacksResponse(Prompt prompt, ToolCallback[] toolCallbacks, boolean runTools);
 
     Flux<String> streamTools(Prompt prompt, List<Object> toolProviders);
     Flux<String> streamToolCallbacks(Prompt prompt, ToolCallback[] toolCallbacks);

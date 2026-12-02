@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
@@ -40,6 +39,7 @@ import io.contexa.contexaiam.security.xacml.pip.context.ResourceDetails;
 import io.contexa.contexaiam.security.xacml.prp.PolicyRetrievalPoint;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.hierarchicalroles.NullRoleHierarchy;
@@ -47,6 +47,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -62,7 +63,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A1-8 (AG-11c): a delegated agent's request the URL policies grant is evaluated again as the person the agent acts
+ * A delegated agent's request the URL policies grant is evaluated again as the person the agent acts
  * for and refused when that person could not make it; every other request is decided as before.
  */
 class CustomDynamicAuthorizationManagerDelegatorTest {
@@ -100,37 +101,41 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
     }
 
     @Test
+    @DisplayName("An agent acting for a person who may not make the request is refused")
     void anAgentActingForAPersonWhoMayNotMakeTheRequestIsRefused() {
         CustomDynamicAuthorizationManager manager = manager(new DelegatorAuthority(people), true);
         MockHttpServletRequest request = request(stamp("alice", true));
 
-        assertThat(manager.check(() -> agent, new RequestAuthorizationContext(request)).isGranted()).isFalse();
+        assertThat(manager.authorize(() -> agent, new RequestAuthorizationContext(request)).isGranted()).isFalse();
         assertThat(request.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isEqualTo("DENIED");
     }
 
     @Test
+    @DisplayName("An agent acting for a person who may make the request is decided as before")
     void anAgentActingForAPersonWhoMayMakeTheRequestIsDecidedAsBefore() {
         CustomDynamicAuthorizationManager manager = manager(new DelegatorAuthority(people), true);
         MockHttpServletRequest request = request(stamp("bob", true));
 
-        assertThat(manager.check(() -> agent, new RequestAuthorizationContext(request)).isGranted()).isTrue();
+        assertThat(manager.authorize(() -> agent, new RequestAuthorizationContext(request)).isGranted()).isTrue();
         assertThat(request.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isEqualTo("PERMITTED");
     }
 
     @Test
+    @DisplayName("An unknown delegator refuses and a missing source only records")
     void anUnknownDelegatorRefusesAndAMissingSourceOnlyRecords() {
         MockHttpServletRequest unknown = request(stamp("mallory", true));
         assertThat(manager(new DelegatorAuthority(people), true)
-                .check(() -> agent, new RequestAuthorizationContext(unknown)).isGranted()).isFalse();
+                .authorize(() -> agent, new RequestAuthorizationContext(unknown)).isGranted()).isFalse();
         assertThat(unknown.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isEqualTo("UNKNOWN");
 
         MockHttpServletRequest unchecked = request(stamp("alice", true));
         assertThat(manager(new DelegatorAuthority(null), true)
-                .check(() -> agent, new RequestAuthorizationContext(unchecked)).isGranted()).isTrue();
+                .authorize(() -> agent, new RequestAuthorizationContext(unchecked)).isGranted()).isTrue();
         assertThat(unchecked.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isEqualTo("UNAVAILABLE");
     }
 
     @Test
+    @DisplayName("A request authenticated as the delegator is not evaluated twice")
     void aRequestAuthenticatedAsTheDelegatorIsNotEvaluatedTwice() {
         Authentication bobsExchangedToken = UsernamePasswordAuthenticationToken.authenticated(
                 "bob", "n/a", AuthorityUtils.createAuthorityList("ROLE_ANALYST"));
@@ -140,27 +145,29 @@ class CustomDynamicAuthorizationManagerDelegatorTest {
         };
 
         assertThat(manager(new DelegatorAuthority(neverAsked), true)
-                .check(() -> bobsExchangedToken, new RequestAuthorizationContext(request)).isGranted()).isTrue();
+                .authorize(() -> bobsExchangedToken, new RequestAuthorizationContext(request)).isGranted()).isTrue();
         assertThat(request.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isEqualTo("CARRIED");
     }
 
     @Test
+    @DisplayName("Shadow mode records the refusal without enforcing it")
     void shadowModeRecordsTheRefusalWithoutEnforcingIt() {
         MockHttpServletRequest request = request(stamp("alice", true));
 
         assertThat(manager(new DelegatorAuthority(people), false)
-                .check(() -> agent, new RequestAuthorizationContext(request)).isGranted()).isTrue();
+                .authorize(() -> agent, new RequestAuthorizationContext(request)).isGranted()).isTrue();
         assertThat(request.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isEqualTo("DENIED");
     }
 
     @Test
+    @DisplayName("People and agents acting on their own are decided as before")
     void peopleAndAgentsActingOnTheirOwnAreDecidedAsBefore() {
         CustomDynamicAuthorizationManager manager = manager(new DelegatorAuthority(people), true);
         MockHttpServletRequest person = new MockHttpServletRequest("GET", REQUEST_PATH);
         MockHttpServletRequest autonomous = request(stamp("report-bot", false));
 
-        assertThat(manager.check(() -> agent, new RequestAuthorizationContext(person)).isGranted()).isTrue();
-        assertThat(manager.check(() -> agent, new RequestAuthorizationContext(autonomous)).isGranted()).isTrue();
+        assertThat(manager.authorize(() -> agent, new RequestAuthorizationContext(person)).isGranted()).isTrue();
+        assertThat(manager.authorize(() -> agent, new RequestAuthorizationContext(autonomous)).isGranted()).isTrue();
         assertThat(person.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isNull();
         assertThat(autonomous.getAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY)).isNull();
     }

@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * What an access token's claims say about an agent (A1-1, A1-2, AG-11a): one reading shared by the delegation stamp
+ * What an access token's claims say about an agent: one reading shared by the delegation stamp
  * resolver and the resource server's token converter, so both recognise the same tokens.
  *
  * <p>Token forms, in the order they are recognised:
@@ -104,7 +104,7 @@ public final class AgentTokenClaims {
         String agentId;
         if (actor != null) {
             // The actor of an exchanged token is named by its actor token's subject: for an agent's own token, its
-            // client, which an approved agent is registered under (A1-12).
+            // client, which an approved agent is registered under.
             String actorParty = firstNonBlank(text(actor.get("sub")), text(actor.get("client_id")));
             agentId = firstNonBlank(registeredAgent(claims, actorParty, config, directory), actorParty, agentIdClaim,
                     clientId);

@@ -18,7 +18,7 @@ package io.contexa.contexacore.std.components.prompt.version;
 import java.util.Objects;
 
 /**
- * One product document a build ships (plan 3.3): the prompt it is for, the Contexa release and the document's text.
+ * One product document a build ships: the prompt it is for, the Contexa release and the document's text.
  * The releases of a prompt are listed oldest first; a first installation registers the newest, an upgrade the ones
  * newer than those it registered.
  *

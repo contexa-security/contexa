@@ -28,12 +28,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
-import org.springframework.boot.autoconfigure.web.servlet.ServletWebServerFactoryAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
+import org.springframework.boot.tomcat.autoconfigure.servlet.TomcatServletWebServerAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -51,14 +51,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-10 of docs/agent/운영모드-정상화-구현계획.md on a real servlet container: Contexa's filters behind the Spring Security
+ * On a real servlet container: Contexa's filters behind the Spring Security
  * filter chain run in one place, mapped after every filter of the application's, so a filter of the application's,
  * whatever its order, has run before all of them and never runs between two.
  */
-@DisplayName("실제 Tomcat에서 Contexa 필터 슬롯: 고객 필터는 순서와 상관없이 모두 먼저 돌고, 사이에 끼어들지 못한다(R-10)")
+@DisplayName("Contexa's filter slot on a real Tomcat: the application's filters all run first whatever their order, and none runs in between")
 class ContexaFilterSlotTomcatTest {
 
-    private static final int CHAIN = SecurityProperties.DEFAULT_FILTER_ORDER;
+    private static final int CHAIN = SecurityFilterProperties.DEFAULT_FILTER_ORDER;
 
     private static ServletWebServerApplicationContext context;
     private static Calls calls;
@@ -86,7 +86,7 @@ class ContexaFilterSlotTomcatTest {
     }
 
     @Test
-    @DisplayName("고객 필터를 옛 Contexa 필터 순서 사이나 맨 끝 순서에 두어도, 고객 필터가 모두 돈 뒤 Contexa 필터가 정해진 순서로 이어 돈다")
+    @DisplayName("Even with the application's filters ordered between the old Contexa filter orders or last, Contexa's filters run in their fixed order after all of the application's")
     void everyApplicationFilterRunsBeforeContexasFilters() throws Exception {
         HttpResponse<String> answer = get("/orders");
 
@@ -96,7 +96,7 @@ class ContexaFilterSlotTomcatTest {
     }
 
     @Test
-    @DisplayName("Contexa 필터가 응답을 끝내면 뒤의 Contexa 필터와 고객 필터·처리는 돌지 않는다")
+    @DisplayName("When a Contexa filter ends the response, the later Contexa filters and the application's filters and handler do not run")
     void aRefusalOfContexasEndsTheRequestThere() throws Exception {
         HttpResponse<String> answer = get("/contexa/step-up");
 
@@ -107,7 +107,7 @@ class ContexaFilterSlotTomcatTest {
     }
 
     @Test
-    @DisplayName("서블릿 컨테이너에는 Contexa의 체인 뒤 필터가 슬롯 하나로만 매핑된다")
+    @DisplayName("The servlet container maps Contexa's filters behind the chain as the one slot only")
     void theContainerMapsContexasFiltersAsTheOneSlot() {
         Set<String> registered = context.getServletContext().getFilterRegistrations().keySet();
 
@@ -128,7 +128,7 @@ class ContexaFilterSlotTomcatTest {
      * imported beside it, leaves out every class of Contexa's then.
      */
     @Configuration(proxyBeanMethods = false)
-    @ImportAutoConfiguration(ServletWebServerFactoryAutoConfiguration.class)
+    @ImportAutoConfiguration(TomcatServletWebServerAutoConfiguration.class)
     static class Application {
 
         @Bean

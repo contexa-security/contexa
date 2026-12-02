@@ -25,7 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * How a decision on an agent's request narrows the scope of its later requests (docs/agent A5-4). The default
+ * How a decision on an agent's request narrows the scope of its later requests. The default
  * narrows to reading for a period after a decision that found the request risky ({@link ReadOnlyAgentScopeNarrower});
  * an application declares its own bean to narrow otherwise. Whatever it answers, a scope is only ever narrowed: the
  * operations it allows are intersected with the ones in force.

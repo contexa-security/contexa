@@ -110,12 +110,12 @@ class EmailServiceSenderChoiceTest {
     }
 
     /**
-     * Contexa's administrators reach the console by the code it mails in every way of running Contexa (R-13, R-17), so the
+     * Contexa's administrators reach the console by the code it mails in every way of running Contexa, so the
      * rule of FULL holds where the application signs its own users in as well: its one sender is used, and with none or
      * several of them Contexa mails with a sender it builds from spring.mail.*, which only the service holds.
      */
     @Test
-    @DisplayName("SANDBOX와 모드를 적지 않은 앱도 FULL과 같다: 앱의 발송기가 하나면 그것, 없거나 여럿이면 spring.mail.*로 Contexa가 만든 발송기")
+    @DisplayName("SANDBOX and an application without a mode are as FULL: the application's one mail sender, or with none or several, the sender Contexa makes from spring.mail.*")
     void whereTheApplicationSignsInContexaMailsAsInFull() throws Exception {
         int dead = deadPort();
         String[] host = {"spring.mail.host=127.0.0.1", "spring.mail.port=" + dead};

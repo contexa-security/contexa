@@ -76,7 +76,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     private static final String SERIALIZATION_VERSION_V4 = "v4";
     private static final String SERIALIZATION_VERSION_V5 = "v5";
     private static final String SERIALIZATION_VERSION_V6 = "v6";
-    /** docs/agent A4-1, A4-6: an agent's observation is the v6 form with the agent's facts after it. */
+    /** An agent's observation is the v6 form with the agent's facts after it. */
     private static final String SERIALIZATION_VERSION_V7 = "v7";
     private static final String PROFILE_KEY = "PERSONAL_WORK_PROFILE";
     private static final String COLLECTOR_ID = "PROTECTABLE_WORK_PROFILE_COLLECTOR";
@@ -101,7 +101,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     /**
      * The subject's work profile before this request. The collector only reads; the request's observation joins the
-     * usual behaviour only when an enforced decision allows the request (W2-7, A-15), and resolving the same request
+     * usual behaviour only when an enforced decision allows the request, and resolving the same request
      * again records nothing more.
      */
     @Override
@@ -122,13 +122,13 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
         String tenantId = resolveTenantId(event);
         String userId = event.getUserId().trim();
-        // docs/agent A3-1: an agent's request reads and learns the work profile of the agent, never the person's.
+        // An agent's request reads and learns the work profile of the agent, never the person's.
         LearningSubject subject = LearningSubject.of(event, userId);
-        // docs/agent A4-1, A4-6: an agent's observation also states its client and the operation before it.
+        // An agent's observation also states its client and the operation before it.
         WorkProfileObservation currentObservation = subject != null && subject.agent()
                 ? createdObservation.withAgent(agentFacts(event, createdObservation)) : createdObservation;
         String learningKey = subject != null ? subject.key() : userId;
-        // docs/agent A3-8: a quarantined agent's work profile is neither read nor learned.
+        // A quarantined agent's work profile is neither read nor learned.
         boolean quarantined = AgentLearningControl.learningQuarantined(dataStore, subject);
         // The usual behaviour is compared with the activity period of this request, so it leaves that period out.
         List<WorkProfileObservation> history = BaselineViewCalculator.withoutCurrentSessionPeriod(
@@ -137,10 +137,10 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
                 WorkProfileObservation::sessionKey,
                 sessionKeysOf(event, currentObservation.sessionKey()),
                 currentObservation.timestampMs());
-        // The snapshot and its usual-behaviour view describe the same window (W2-3, A-19).
+        // The snapshot and its usual-behaviour view describe the same window.
         List<WorkProfileObservation> baseline = BaselineViewCalculator.windowed(
                 history, WorkProfileObservation::timestampMs, currentObservation.timestampMs());
-        // W5-10 D1~D3: the request's own values are counted against the view, not into it.
+        // The request's own values are counted against the view, not into it.
         BaselineView view = BaselineViewCalculator.calculate(
                 history.stream().map(this::viewObservation).toList(),
                 currentObservation.timestampMs(),
@@ -155,7 +155,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
         String observation = shouldPersist(currentObservation) && !quarantined ? serialize(currentObservation) : null;
         recorder.stage(event, ContextObservationRecorder.WORK_PROFILE, snapshot.orElse(null), commit -> {
-            // A request the enforcement holds for promotion is learned when it is promoted, not here (W5-1).
+            // A request the enforcement holds for promotion is learned when it is promoted, not here.
             if (observation != null && commit.learnable() && !heldForPromotion(event)) {
                 commit.dataStore().addWorkProfileObservation(tenantId, learningKey, observation);
             }
@@ -164,7 +164,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     }
 
     private List<WorkProfileObservation> loadHistory(String tenantId, String userId, long currentTimestampMs) {
-        // BR-C14: the usual behaviour is read from as many observations as the store keeps in a scope.
+        // The usual behaviour is read from as many observations as the store keeps in a scope.
         List<String> rawObservations = dataStore.getRecentWorkProfileObservations(tenantId, userId,
                 dataStore.observationCapacity());
         if (rawObservations.isEmpty()) {
@@ -209,7 +209,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     /**
      * Records a request a restriction stopped, once the user was verified, as an observation at the given weight and
-     * at the request's own time (W5-2).
+     * at the request's own time.
      */
     @Override
     public void recordVerified(SecurityEvent event, double weight) {
@@ -220,7 +220,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         if (!shouldPersist(observation)) {
             return;
         }
-        // docs/agent A3-1: an agent's verified request is the agent's usual behaviour, never the person's.
+        // An agent's verified request is the agent's usual behaviour, never the person's.
         LearningSubject subject = LearningSubject.of(event);
         if (AgentLearningControl.learningQuarantined(dataStore, subject)) {
             return;
@@ -232,9 +232,9 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     }
 
     /**
-     * The classification value the observation holds: its sensitivity, which carries a classifying type too (W2-11),
-     * else its family when that came from the type (observations stored before W2-11). A family hint the host declared
-     * names a business category and never decides the class (W2-10).
+     * The classification value the observation holds: its sensitivity, which carries a classifying type too,
+     * else its family when that came from the type (observations an earlier version stored). A family hint the host
+     * declared names a business category and never decides the class.
      */
     private static boolean heldForPromotion(SecurityEvent event) {
         return event.getMetadata() != null && VectorDocumentMetadata.LEARNING_STATE_HELD.equals(
@@ -280,7 +280,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         }
 
         // Time, action and rate come from the usual-behaviour view, so that the work profile and the user profile say
-        // the same usual hours (W2-3, B-9).
+        // the same usual hours.
         int observationCount = observations.size();
         int daysCovered = view.daysCovered();
         int windowDays = view.windowDays();
@@ -334,7 +334,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     /**
      * The view with the trust profile's other cautions as causes of its grade, so that the evidence state and the
-     * cautions of the same work profile never disagree (W2-3, B-2). The action field's caution is the view's own
+     * cautions of the same work profile never disagree. The action field's caution is the view's own
      * inference cause when it has one.
      */
     private BaselineView withFieldCautions(BaselineView view, ContextTrustProfile trustProfile) {
@@ -803,7 +803,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     }
 
     /**
-     * docs/agent A4-1, A4-6: what an agent's request states beyond a person's: its OAuth client (the credential's
+     * What an agent's request states beyond a person's: its OAuth client (the credential's
      * client id, none for an agent signed in with its own account), the digest of its user agent and the operation
      * before it in its session (the session narrative's latest recorded operation; this request's own is recorded
      * once its decision is known).
@@ -824,7 +824,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     /**
      * The vocabulary the observation's values are in and its request's network, device and login, read the way the
-     * baseline learns them (W5-7, W5-9).
+     * baseline learns them.
      */
     private WorkProfileObservation.Identity identityOf(SecurityEvent event) {
         Map<String, Object> metadata = event.getMetadata();
@@ -849,7 +849,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
                         metadata != null ? metadata.get("authenticationType") : null));
     }
 
-    /** How many items the request asks for, as the host counted them; null when it did not say (W2-6). */
+    /** How many items the request asks for, as the host counted them; null when it did not say. */
     private Integer resolveRequestedItems(Map<String, Object> metadata) {
         Object value = metadata != null ? metadata.get("requestItems") : null;
         if (value instanceof Number number) {
@@ -866,7 +866,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         return null;
     }
 
-    /** The URL template the host matched for this request, kept to bind the request's targets (W2-3). */
+    /** The URL template the host matched for this request, kept to bind the request's targets. */
     private String resolvePathTemplate(Map<String, Object> metadata) {
         return firstText(
                 metadata != null ? metadata.get("protectableResourceUrl") : null,
@@ -893,7 +893,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     /**
      * The keys the request's session is observed under: its current key and the keys of the ids it had before its
-     * id was replaced (P2 correction 5), so the activity period being judged is left out whole.
+     * id was replaced, so the activity period being judged is left out whole.
      */
     private List<String> sessionKeysOf(SecurityEvent event, String currentKey) {
         if (currentKey == null) {
@@ -916,7 +916,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         return System.currentTimeMillis();
     }
 
-    /** QF-22: the tenant the user's baseline is kept under, so the work profile and the baseline share one key. */
+    /** The tenant the user's baseline is kept under, so the work profile and the baseline share one key. */
     private String resolveTenantId(SecurityEvent event) {
         return LearningSubject.tenantOf(event);
     }
@@ -948,7 +948,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     }
 
     private ResolvedSignal resolveResourceFamily(Map<String, Object> metadata) {
-        // The official field first, the unprefixed hints, the protected method's descriptor, then the type (W2-11).
+        // The official field first, the unprefixed hints, the protected method's descriptor, then the type.
         return resolveSignal(metadata,
                 true,
                 "resourceCategory",
@@ -968,7 +968,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
     }
 
     /**
-     * The request's sensitivity, else a classification value its type states (W2-11): the canonical class reads both,
+     * The request's sensitivity, else a classification value its type states: the canonical class reads both,
      * and the type is no longer the observation's family once a category is declared.
      */
     private ResolvedSignal resolveSensitivity(Map<String, Object> metadata) {
@@ -1086,7 +1086,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
 
     /**
      * Every observation is stored in the v6 form: the v5 fields with its weight, then the vocabulary of its values and
-     * its request's network, device and login (W5-7, W5-9).
+     * its request's network, device and login.
      */
     private String serialize(WorkProfileObservation observation) {
         WorkProfileObservation.Identity identity = observation.identity();
@@ -1133,7 +1133,7 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
         String[] parts = raw.split("\\|", -1);
         try {
             // v3 adds the URL template and the session key, v4 the item count, v5 the weight of a request learned
-            // after a verification (W5-2); older observations read without them, counted whole.
+            // after a verification; older observations read without them, counted whole.
             boolean v7 = SERIALIZATION_VERSION_V7.equals(parts[0]) && parts.length == 30;
             boolean v6 = v7 || SERIALIZATION_VERSION_V6.equals(parts[0]) && parts.length == 27;
             boolean v5 = v6 || SERIALIZATION_VERSION_V5.equals(parts[0]) && parts.length == 23;
@@ -1430,14 +1430,14 @@ public class DefaultProtectableWorkProfileCollector implements ProtectableWorkPr
             AgentBaselineView.Facts agent) {
 
         /**
-         * The vocabulary of the observation's values and its request's network, device and login (W5-7, W5-9); none
+         * The vocabulary of the observation's values and its request's network, device and login; none
          * for an observation stored before them.
          */
         private record Identity(String vocabularyVersion, String network, String device, String loginMethod) {
             private static final Identity NONE = new Identity(null, null, null, null);
         }
 
-        /** An observation of a person, or of an agent stored before docs/agent A4-1. */
+        /** An observation of a person, or of an agent stored before the v7 form carried the agent's facts. */
         private WorkProfileObservation(String observationId, long timestampMs, String requestPath,
                                        String requestPathSourceKey, boolean requestPathFallback, String resourceFamily,
                                        String resourceFamilySourceKey, boolean resourceFamilyFallback,

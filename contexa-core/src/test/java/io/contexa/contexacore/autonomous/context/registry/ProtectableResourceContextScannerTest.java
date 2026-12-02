@@ -22,6 +22,7 @@ import ch.qos.logback.core.read.ListAppender;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.annotation.ResourceImportance;
 import io.contexa.contexacore.autonomous.context.model.ResourceContextDescriptor;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
@@ -31,10 +32,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The startup scan puts every {@code @Protectable} method in the resource registry (W2-11). */
+/** The startup scan puts every {@code @Protectable} method in the resource registry. */
 class ProtectableResourceContextScannerTest {
 
     @Test
+    @DisplayName("A protected method is registered with what its annotation declares")
     void aProtectedMethodIsRegisteredWithWhatItsAnnotationDeclares() {
         InMemoryResourceContextRegistry registry = scanned(new Operations());
 
@@ -48,6 +50,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("A method that declares nothing is registered and states nothing")
     void aMethodThatDeclaresNothingIsRegisteredAndStatesNothing() {
         InMemoryResourceContextRegistry registry = scanned(new Operations());
 
@@ -62,6 +65,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("A class level annotation protects every public method")
     void aClassLevelAnnotationProtectsEveryPublicMethod() {
         InMemoryResourceContextRegistry registry = scanned(new AdminOperations());
 
@@ -72,6 +76,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("An interface proxy is registered under the interface method it calls")
     void anInterfaceProxyIsRegisteredUnderTheInterfaceMethodItCalls() {
         CustomerLookup proxy = (CustomerLookup) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[] {CustomerLookup.class}, (target, method, args) -> null);
@@ -82,8 +87,9 @@ class ProtectableResourceContextScannerTest {
                 .resourceCategory()).isEqualTo("CUSTOMER_RECORDS");
     }
 
-    /** RL-14, IM-01: a method that says nothing about its importance is unspecified, and the annotation defaults so. */
+    /** A method that says nothing about its importance is unspecified, and the annotation defaults so. */
     @Test
+    @DisplayName("A method that declares no importance is unspecified")
     void aMethodThatDeclaresNoImportanceIsUnspecified() throws Exception {
         assertThat(Operations.class.getMethod("readDocument").getAnnotation(Protectable.class).importance())
                 .isEqualTo(ResourceImportance.UNSPECIFIED);
@@ -96,8 +102,9 @@ class ProtectableResourceContextScannerTest {
                 .importance()).isEqualTo(ResourceImportance.UNSPECIFIED);
     }
 
-    /** RL-14, IM-10: the descriptor carries the importance the annotation declares, on a method, a class and a proxy. */
+    /** The descriptor carries the importance the annotation declares, on a method, a class and a proxy. */
     @Test
+    @DisplayName("The descriptor carries the importance the annotation declares")
     void theDescriptorCarriesTheImportanceTheAnnotationDeclares() {
         InMemoryResourceContextRegistry registry = scanned(new ImportanceOperations());
 
@@ -111,7 +118,7 @@ class ProtectableResourceContextScannerTest {
         InMemoryResourceContextRegistry classLevel = scanned(new SensitiveClass());
         assertThat(classLevel.findByResourceId(SensitiveClass.class.getName() + "#readRecord").orElseThrow()
                 .importance()).isEqualTo(ResourceImportance.SENSITIVE);
-        // IM-09: the method's own declaration is the one the publisher finds, so it wins over the class's.
+        // The method's own declaration is the one the publisher finds, so it wins over the class's.
         assertThat(classLevel.findByResourceId(SensitiveClass.class.getName() + "#listTitles").orElseThrow()
                 .importance()).isEqualTo(ResourceImportance.NON_SENSITIVE);
 
@@ -123,6 +130,7 @@ class ProtectableResourceContextScannerTest {
 
     /** A descriptor built the old way, without an importance, states none. */
     @Test
+    @DisplayName("A descriptor built without an importance states none")
     void aDescriptorBuiltWithoutAnImportanceStatesNone() {
         ResourceContextDescriptor descriptor = new ResourceContextDescriptor("resource", null, null, "CATEGORY",
                 "INTERNAL", List.of(), List.of("READ"), null, null);
@@ -131,6 +139,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("A descriptor the host defines replaces the scanned one")
     void aDescriptorTheHostDefinesReplacesTheScannedOne() {
         DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
         beanFactory.registerSingleton("operations", new Operations());
@@ -149,8 +158,9 @@ class ProtectableResourceContextScannerTest {
         assertThat(registry.findByResourceId(Operations.class.getName() + "#readDocument")).isPresent();
     }
 
-    /** PR-13: a call of a final method runs on the proxy itself: the application answered 500 and the start said nothing. */
+    /** A call of a final method runs on the proxy itself: the application answered 500 and the start said nothing. */
     @Test
+    @DisplayName("The start names a protected method that is final")
     void theStartNamesAProtectedMethodThatIsFinal() {
         List<String> warnings = warningsOf(new WithFinalMethods());
 
@@ -159,6 +169,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("The start names a final method of a protected class that is not annotated itself")
     void theStartNamesAFinalMethodOfAProtectedClassThatIsNotAnnotatedItself() {
         List<String> warnings = warningsOf(new WithFinalMethods());
 
@@ -166,6 +177,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("The start names a final method of a class protected as a whole")
     void theStartNamesAFinalMethodOfAClassProtectedAsAWhole() {
         List<String> warnings = warningsOf(new ProtectedAsAWhole());
 
@@ -173,6 +185,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("The start names a final method the class inherits")
     void theStartNamesAFinalMethodTheClassInherits() {
         List<String> warnings = warningsOf(new InheritsAFinalMethod());
 
@@ -181,6 +194,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("What a proxy has no need to intercept is not named")
     void whatAProxyHasNoNeedToInterceptIsNotNamed() {
         List<String> warnings = warningsOf(new WithFinalMethods());
 
@@ -191,12 +205,14 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("A class without protection is not named")
     void aClassWithoutProtectionIsNotNamed() {
         assertThat(warningsOf(new NotProtected())).isEmpty();
     }
 
-    /** PR-26: a word outside the vocabulary was dropped without a word and the HTTP method gave the action family. */
+    /** A word outside the vocabulary was dropped without a word and the HTTP method gave the action family. */
     @Test
+    @DisplayName("The start names an action outside the vocabulary")
     void theStartNamesAnActionOutsideTheVocabulary() {
         List<String> warnings = warningsOf(new WithActions());
 
@@ -206,6 +222,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("An action of the vocabulary is not named")
     void anActionOfTheVocabularyIsNotNamed() {
         List<String> warnings = warningsOf(new WithActions());
 
@@ -215,6 +232,7 @@ class ProtectableResourceContextScannerTest {
     }
 
     @Test
+    @DisplayName("An action outside the vocabulary stays declared as it was written")
     void anActionOutsideTheVocabularyStaysDeclaredAsItWasWritten() {
         ResourceContextDescriptor change = scanned(new WithActions())
                 .findByResourceId(WithActions.class.getName() + "#changeOwner").orElseThrow();

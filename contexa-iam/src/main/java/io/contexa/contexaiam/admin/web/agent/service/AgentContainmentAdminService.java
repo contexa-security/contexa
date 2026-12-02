@@ -15,8 +15,9 @@
  */
 package io.contexa.contexaiam.admin.web.agent.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
@@ -40,14 +41,14 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The console's agent stops (docs/agent A5-3, AM-4): the agents suspended, the agents stopped while they acted for a
+ * The console's agent stops: the agents suspended, the agents stopped while they acted for a
  * person, why (the decision a stop names), the release of either, the kill switch and the history. Every action is
  * done by the core containment and leaves an audit record.
  */
 public class AgentContainmentAdminService {
 
     static final int LIST_LIMIT = 500;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     static final List<String> STOP_CATEGORIES = List.of("AGENT_STOPPED", "AGENT_RELEASED", "AGENT_KILL_SWITCH");
     private static final String ALL_AGENTS = "*";
 
@@ -66,7 +67,7 @@ public class AgentContainmentAdminService {
 
     private AgentScopeService scopes;
 
-    /** docs/agent A5-4: the narrowed scopes, shown with the stops. */
+    /** The narrowed scopes, shown with the stops. */
     public void setScopes(@Nullable AgentScopeService scopes) {
         this.scopes = scopes;
     }
@@ -86,7 +87,7 @@ public class AgentContainmentAdminService {
         return blockedUsers != null && blockedUsers.underOwnBlock(adminId);
     }
 
-    /** docs/agent A5-4: the agents whose scope a decision narrowed and that are still narrowed. */
+    /** The agents whose scope a decision narrowed and that are still narrowed. */
     public List<AgentScopeRestriction> narrowedAgents() {
         return scopes != null ? scopes.inForce() : List.of();
     }
@@ -203,7 +204,7 @@ public class AgentContainmentAdminService {
         try {
             Object steps = JSON.readValue(row.getDetails(), Map.class).get("steps");
             return steps != null && StringUtils.hasText(steps.toString()) ? steps.toString() : null;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }

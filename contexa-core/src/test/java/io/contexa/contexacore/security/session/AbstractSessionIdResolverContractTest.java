@@ -69,7 +69,7 @@ abstract class AbstractSessionIdResolverContractTest {
                 .isTrue();
     }
 
-    /** Z-16 (4.3, F8): both modes read the session id from the same request attributes. */
+    /** Both modes read the session id from the same request attributes. */
     @ParameterizedTest
     @ValueSource(strings = {"org.springframework.session.SessionRepository.CURRENT_SESSION_ID", "CONTEXA_SESSION_ID",
             "sessionId"})

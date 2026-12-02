@@ -15,16 +15,19 @@
  */
 package io.contexa.autoconfigure.core;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.concurrent.Executor;
 
@@ -41,8 +44,8 @@ class SharedTypeIsolationTest {
     static class LibraryBeans {
 
         @Bean(name = "libraryObjectMapper", defaultCandidate = false)
-        ObjectMapper libraryObjectMapper() {
-            return new ObjectMapper();
+        JsonMapper libraryObjectMapper() {
+            return ContexaJsonMappers.mapper();
         }
 
         @Bean(name = "libraryExecutor", defaultCandidate = false)
@@ -71,11 +74,16 @@ class SharedTypeIsolationTest {
         }
     }
 
+    /**
+     * The application replaces Boot's mapper and marks it primary, as Boot's own does: the passkey library Contexa brings
+     * (webauthn4j) brings Jackson's CBOR format, and Spring Boot 4.2 then adds a CBOR mapper that is not primary.
+     */
     @Configuration(proxyBeanMethods = false)
     static class ApplicationWithItsOwn {
         @Bean
-        ObjectMapper applicationMapper() {
-            return new ObjectMapper();
+        @Primary
+        JsonMapper applicationMapper() {
+            return new JsonMapper();
         }
 
         @Bean
@@ -101,7 +109,7 @@ class SharedTypeIsolationTest {
         runner(ApplicationWithNone.class).run(context -> {
             assertThat(context).hasNotFailed();
             ApplicationUser user = context.getBean(ApplicationUser.class);
-            assertThat(user.mapper()).isSameAs(context.getBean("jacksonObjectMapper"));
+            assertThat(user.mapper()).isSameAs(context.getBean("jacksonJsonMapper"));
             assertThat(user.executor()).isSameAs(context.getBean("applicationTaskExecutor"));
             assertThat(user.mapper()).isNotSameAs(context.getBean("libraryObjectMapper"));
             assertThat(user.executor()).isNotSameAs(context.getBean("libraryExecutor"));

@@ -22,7 +22,7 @@ import java.time.ZoneId;
 
 /**
  * The REQUEST values a v20 prompt draws from the sealed canonical context: the same functions the render uses, for
- * the prompt inspector to compare the drawn lines with the sealed sources (R1b-2), whole lines included (R1b-7). A part
+ * the prompt inspector to compare the drawn lines with the sealed sources, whole lines included. A part
  * the render may take from a source the package does not seal is a parameter the caller gives.
  */
 public final class RequestLineValues {
@@ -45,22 +45,22 @@ public final class RequestLineValues {
         return SecurityDecisionPromptValues.targetHead(resource);
     }
 
-    /** Where the target's business label is, or null without a label: its text is an UNTRUSTED TEXT line (N-INJ-3). */
+    /** Where the target's business label is, or null without a label: its text is an UNTRUSTED TEXT line. */
     public static String targetLabel(CanonicalSecurityContext.Resource resource) {
         return SecurityDecisionPromptValues.targetLabel(resource);
     }
 
-    /** What the target line states of the category: a token as it is, else where its text is (N-INJ-4), or null. */
+    /** What the target line states of the category: a token as it is, else where its text is, or null. */
     public static String targetCategory(CanonicalSecurityContext.Resource resource) {
         return SecurityDecisionPromptValues.targetCategory(resource);
     }
 
-    /** The scope the host's records hold the target in, as its v21 line states it, or null (finding 7). */
+    /** The scope the host's records hold the target in, as its v21 line states it, or null. */
     public static String targetScope(CanonicalSecurityContext.Resource resource) {
         return SecurityDecisionPromptValues.targetScope(resource);
     }
 
-    /** The category's text when it is not a token and so an UNTRUSTED TEXT line (N-INJ-4), else null. */
+    /** The category's text when it is not a token and so an UNTRUSTED TEXT line, else null. */
     public static String untrustedCategory(CanonicalSecurityContext.Resource resource) {
         return SecurityDecisionPromptValues.untrustedCategory(resource);
     }

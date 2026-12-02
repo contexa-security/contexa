@@ -15,14 +15,16 @@
  */
 package io.contexa.autoconfigure.core;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.config.ApplicationConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -48,11 +50,16 @@ class ContexaObjectMapperIsolationTest {
         }
     }
 
+    /**
+     * The application replaces Boot's mapper and marks it primary, as Boot's own does: the passkey library Contexa brings
+     * (webauthn4j) brings Jackson's CBOR format, and Spring Boot 4.2 then adds a CBOR mapper that is not primary.
+     */
     @Configuration(proxyBeanMethods = false)
     static class ApplicationWithItsOwnMapper {
         @Bean
-        ObjectMapper applicationsMapper() {
-            return new ObjectMapper();
+        @Primary
+        JsonMapper applicationsMapper() {
+            return new JsonMapper();
         }
 
         @Bean
@@ -75,8 +82,8 @@ class ContexaObjectMapperIsolationTest {
             ObjectMapper contexas = context.getBean("contexaObjectMapper", ObjectMapper.class);
 
             assertThat(context.getBean(Consumer.class).mapper).as("the application's request for a mapper").isNotSameAs(contexas);
-            assertThat(context).as("Spring Boot's own mapper is there").hasBean("jacksonObjectMapper");
-            assertThat(context.getBean(Consumer.class).mapper).isSameAs(context.getBean("jacksonObjectMapper"));
+            assertThat(context).as("Spring Boot's own mapper is there").hasBean("jacksonJsonMapper");
+            assertThat(context.getBean(Consumer.class).mapper).isSameAs(context.getBean("jacksonJsonMapper"));
         });
     }
 

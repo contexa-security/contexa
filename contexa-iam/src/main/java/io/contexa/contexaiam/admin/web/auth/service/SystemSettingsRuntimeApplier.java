@@ -53,7 +53,7 @@ public class SystemSettingsRuntimeApplier
     private final ObjectProvider<SecurityZeroTrustProperties> zeroTrustPropertiesProvider;
     private final ObjectProvider<PolicyCombiningProperties> policyCombiningPropertiesProvider;
     private final ObjectProvider<CustomDynamicAuthorizationManager> authorizationManagerProvider;
-    /** Records a mode an operator changed (console design 7.6); null records nothing. */
+    /** Records a mode an operator changed; null records nothing. */
     private CentralAuditFacade centralAuditFacade;
 
     public SystemSettingsRuntimeApplier(
@@ -97,7 +97,7 @@ public class SystemSettingsRuntimeApplier
         apply(null);
     }
 
-    /** Applies all stored settings; a mode the operator changed is audited with the reason given (design 6.5). */
+    /** Applies all stored settings; a mode the operator changed is audited with the reason given. */
     public void apply(String modeChangeReason) {
         SecurityZeroTrustProperties zeroTrustProperties = zeroTrustPropertiesProvider.getIfAvailable();
         if (zeroTrustProperties != null) {
@@ -116,7 +116,7 @@ public class SystemSettingsRuntimeApplier
     }
 
     /**
-     * Console design 7.6: a mode an operator changed in the console is an audit event, so the adoption screen can tell
+     * A mode an operator changed in the console is an audit event, so the adoption screen can tell
      * since when a mode has been in effect. Only the operator's own save is recorded: the other nodes and a start apply
      * the same stored mode again without a person, and recording them would repeat the change.
      */

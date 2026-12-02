@@ -16,8 +16,9 @@
 package io.contexa.contexaiam.aiam.web;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.std.streaming.DefaultStandardStreamingService;
 import org.springframework.context.MessageSource;
 import org.springframework.http.codec.ServerSentEvent;
@@ -30,7 +31,7 @@ final class PolicyStreamErrors {
 
     static final String MESSAGE_PREFIX = "aiPolicy.generation.error.";
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     /** The error event's body: a code and a message, whatever else it carries. */
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -57,7 +58,7 @@ final class PolicyStreamErrors {
                     .event(DefaultStandardStreamingService.ERROR_EVENT)
                     .data(JSON.writeValueAsString(new Failure(code, message)))
                     .build();
-        } catch (JsonProcessingException unreadable) {
+        } catch (JacksonException unreadable) {
             return event;
         }
     }

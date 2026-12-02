@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.verification.evidence;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import org.springframework.ai.document.Document;
 
@@ -27,7 +28,7 @@ import java.util.Map;
 
 /**
  * A past record as the sealed package keeps it ({@code ragResultsJson.relatedDocuments}): written by the assembler from
- * the record the render read, and read back into that record for the prompt inspector (R1b-3: the one place of the
+ * the record the render read, and read back into that record for the prompt inspector (the one place of the
  * summary's keys).
  */
 public final class SealedPastRecordSummary {
@@ -41,8 +42,8 @@ public final class SealedPastRecordSummary {
      * The record metadata keys the summary keeps: the audit fields, and every key a past record line reads (the path,
      * path template, method and target keys of PastRecordRelevance, the line fields of PastRecordLines, the time, ids and
      * scores of PastRecordRanking), and the hour and day of week the baseline comparison reads of the record (the
-     * closest past record of the learning evidence, N-SEAL-1), and the two keys a v21 line reads of how the record was
-     * learned and which arguments came from a tool's output (BR-C6).
+     * closest past record of the learning evidence), and the two keys a v21 line reads of how the record was
+     * learned and which arguments came from a tool's output.
      */
     private static final List<String> KEPT_KEYS = List.of(VectorDocumentMetadata.ID, VectorDocumentMetadata.TIMESTAMP,
             VectorDocumentMetadata.EVENT_ID, "documentType", "userId", "tenantId", "organizationId", "resourceId",
@@ -53,7 +54,7 @@ public final class SealedPastRecordSummary {
             "userAgentBrowser", "userAgentOS", "deviceBrowser", "deviceOs", "authenticationType", "autonomousAction",
             "hour", "dayOfWeek", VectorDocumentMetadata.SIMILARITY_SCORE, "distance",
             VectorDocumentMetadata.LEARNED_BY, VectorDocumentMetadata.ARG_SOURCES);
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
     };
 
@@ -63,7 +64,7 @@ public final class SealedPastRecordSummary {
     /**
      * The summary the sealed package keeps of a past record the render read. The fields a past record line draws are kept
      * as the record holds them, with no fallback or derived value, so that the record read back draws the line the render
-     * drew (R1b-3, P3 extra 38: a fallback authorization, a class from the sensitivity and a derived path template made the
+     * drew (a fallback authorization, a class from the sensitivity and a derived path template once made the
      * read-back record draw other fields).
      */
     public static Map<String, Object> of(Document document) {
@@ -104,7 +105,7 @@ public final class SealedPastRecordSummary {
         return records(ragResultsJson, "relatedDocuments");
     }
 
-    /** As above, for the summaries under the given key (v1.0 D3: the similar cases, sealed apart). */
+    /** As above, for the summaries under the given key (v1.0: the similar cases, sealed apart). */
     public static List<Document> records(String ragResultsJson, String listKey) {
         List<Document> documents = new ArrayList<>();
         Object related = read(ragResultsJson).get(listKey);

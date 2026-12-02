@@ -22,6 +22,7 @@ import io.contexa.contexacore.properties.SecurityKafkaProperties;
 import org.apache.kafka.common.errors.TimeoutException;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.mockito.ArgumentCaptor;
@@ -51,7 +52,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PR-79: a publication never holds the thread of the request it is made for. A producer waits up to its limit for a
+ * A publication never holds the thread of the request it is made for. A producer waits up to its limit for a
  * topic it cannot find; that wait, and a send's failure, belong to the publisher's own thread.
  */
 @Timeout(value = 20, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -81,6 +82,7 @@ class KafkaSecurityEventPublisherHandOffTest {
     }
 
     @Test
+    @DisplayName("A send that holds its thread does not hold the caller")
     void aSendThatHoldsItsThreadDoesNotHoldTheCaller() {
         sendsHoldTheirThreadUntilReleased();
         publisher = new KafkaSecurityEventPublisher(template, properties);
@@ -95,6 +97,7 @@ class KafkaSecurityEventPublisherHandOffTest {
 
     /** What KafkaTemplate throws for a topic the producer does not find within its limit. */
     @Test
+    @DisplayName("A send refused before it left is counted and goes to the dead letter topic")
     void aSendRefusedBeforeItLeftIsCountedAndGoesToTheDeadLetterTopic() {
         when(template.send(anyString(), anyString(), any())).thenThrow(new KafkaException("Send failed",
                 new TimeoutException("Topic security.events.authentication.success not present in metadata after 3000 ms")));
@@ -109,6 +112,7 @@ class KafkaSecurityEventPublisherHandOffTest {
     }
 
     @Test
+    @DisplayName("A full queue neither holds nor fails the caller")
     void aFullQueueNeitherHoldsNorFailsTheCaller() {
         sendsHoldTheirThreadUntilReleased();
         publisher = new KafkaSecurityEventPublisher(template, properties);
@@ -124,11 +128,12 @@ class KafkaSecurityEventPublisherHandOffTest {
         assertThat(took).isLessThan(Duration.ofSeconds(2));
         long failed = (long) publisher.getStatistics().get("publish_failed_count");
         assertThat(failed).as("those the queue had no room for").isGreaterThanOrEqualTo(9L);
-        // Console design 7.5: each protected call whose event never left the node is a skip.
+        // Each protected call whose event never left the node is a skip.
         assertThat(coverage.pendingSkipped(ZeroTrustCoverageCounter.PUBLISH_QUEUE_FULL)).isEqualTo(failed);
     }
 
     @Test
+    @DisplayName("Events leave in the order they came")
     void eventsLeaveInTheOrderTheyCame() {
         List<String> sent = new CopyOnWriteArrayList<>();
         when(template.send(anyString(), anyString(), any())).thenAnswer(call -> {
@@ -144,6 +149,7 @@ class KafkaSecurityEventPublisherHandOffTest {
     }
 
     @Test
+    @DisplayName("An event is published on the topic of its category and type")
     void anEventIsPublishedOnTheTopicOfItsCategoryAndType() {
         when(template.send(anyString(), anyString(), any())).thenReturn(CompletableFuture.completedFuture(null));
         publisher = new KafkaSecurityEventPublisher(template, properties);
@@ -156,6 +162,7 @@ class KafkaSecurityEventPublisherHandOffTest {
 
     /** A callback runs on the producer's own thread, which a send that waits for metadata would stop. */
     @Test
+    @DisplayName("A failure reported by the producer sends the dead letter from the publishers thread")
     void aFailureReportedByTheProducerSendsTheDeadLetterFromThePublishersThread() {
         CompletableFuture<Object> delivery = new CompletableFuture<>();
         doReturnDelivery(delivery);
@@ -182,6 +189,7 @@ class KafkaSecurityEventPublisherHandOffTest {
 
     /** An event that waited past a send's own limit would be analysed as a moment long gone. */
     @Test
+    @DisplayName("An event that waited longer than a send may take is not sent")
     void anEventThatWaitedLongerThanASendMayTakeIsNotSent() {
         sendsHoldTheirThreadUntilReleased();
         MovableClock clock = new MovableClock();
@@ -200,6 +208,7 @@ class KafkaSecurityEventPublisherHandOffTest {
     }
 
     @Test
+    @DisplayName("Events waiting at shutdown are still sent")
     void eventsWaitingAtShutdownAreStillSent() {
         when(template.send(anyString(), anyString(), any())).thenReturn(CompletableFuture.completedFuture(null));
         publisher = new KafkaSecurityEventPublisher(template, properties);
@@ -215,6 +224,7 @@ class KafkaSecurityEventPublisherHandOffTest {
     }
 
     @Test
+    @DisplayName("A publication after shutdown fails without reaching the caller")
     void aPublicationAfterShutdownFailsWithoutReachingTheCaller() {
         publisher = new KafkaSecurityEventPublisher(template, properties);
         publisher.destroy();

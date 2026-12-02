@@ -182,7 +182,7 @@ class PasswordPolicyControllerTest {
                         && policy.getHistoryCount() == 5));
     }
 
-    /** IAM-D23: a value that is not a whole number is a refusal that names the value, not a general error page. */
+    /** A value that is not a whole number is a refusal that names the value, not a general error page. */
     @Test
     @DisplayName("updatePolicy refuses a value that is not a whole number, and keeps nothing")
     void refusesAValueThatIsNotAWholeNumber() throws Exception {

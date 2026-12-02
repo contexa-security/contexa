@@ -21,7 +21,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * A delegation to record (docs/agent OC-1). The delegator, the agent and the end are required; the start and the
+ * A delegation to record. The delegator, the agent and the end are required; the start and the
  * record's time default to now and its writer to the delegator. An integration that copies delegations from the
  * application's own records states who wrote each and when.
  */
@@ -44,7 +44,7 @@ public record AgentDelegationRequest(
         @Nullable Integer maxItemsPerRequest,
         @Nullable Integer maxItemsTotal) {
 
-    /** A delegation that states no quantity limit (the form before RL-6). */
+    /** A delegation that states no quantity limit (the form before delegations stated quantity limits). */
     public AgentDelegationRequest(@Nullable String tenantId, String delegatorId, String agentId,
                                   @Nullable String objectiveId, @Nullable String objectiveFamily,
                                   @Nullable String objectiveSummary, @Nullable List<String> allowedOperations,

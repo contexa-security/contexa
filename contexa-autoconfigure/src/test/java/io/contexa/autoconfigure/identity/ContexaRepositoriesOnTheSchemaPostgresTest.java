@@ -18,9 +18,10 @@ package io.contexa.autoconfigure.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.contexa.autoconfigure.core.CoreDataAutoConfiguration;
 import io.contexa.contexacommon.entity.behavior.UserBehaviorProfile;
@@ -80,7 +81,7 @@ class ContexaRepositoriesOnTheSchemaPostgresTest {
 
     private static final String SCHEMA = "META-INF/contexa/db/schema.sql";
     private static final String SCHEMA_BEFORE_THE_PREFIX = "db/schema-before-ctxa-prefix.sql";
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private static PostgresTestDatabase installed;
     private static PostgresTestDatabase upgraded;
@@ -356,7 +357,7 @@ class ContexaRepositoriesOnTheSchemaPostgresTest {
     private static JsonNode json(String text) {
         try {
             return JSON.readTree(text);
-        } catch (JsonProcessingException failure) {
+        } catch (JacksonException failure) {
             throw new IllegalStateException(failure);
         }
     }

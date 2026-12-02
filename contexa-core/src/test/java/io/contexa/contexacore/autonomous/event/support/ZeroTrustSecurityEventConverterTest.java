@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.event.support;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -36,8 +37,9 @@ class ZeroTrustSecurityEventConverterTest {
                 .build();
     }
 
-    /** PR-24: a sign-in has no request id of its own, so its rows had only the event id and a search by request found none. */
+    /** A sign-in has no request id of its own, so its rows had only the event id and a search by request found none. */
     @Test
+    @DisplayName("An event without a request ID is found by its event ID")
     void anEventWithoutARequestIdIsFoundByItsEventId() {
         SecurityEvent event = ZeroTrustSecurityEventConverter.convert(signIn(new HashMap<>()));
 
@@ -48,6 +50,7 @@ class ZeroTrustSecurityEventConverterTest {
     }
 
     @Test
+    @DisplayName("A request ID the event carries stays")
     void aRequestIdTheEventCarriesStays() {
         Map<String, Object> payload = new HashMap<>();
         payload.put("eventId", "event-1");
@@ -62,6 +65,7 @@ class ZeroTrustSecurityEventConverterTest {
     }
 
     @Test
+    @DisplayName("An event that carries one of the two keeps it and the other follows")
     void anEventThatCarriesOneOfTheTwoKeepsItAndTheOtherFollows() {
         Map<String, Object> payload = new HashMap<>();
         payload.put("correlationId", "correlation-1");

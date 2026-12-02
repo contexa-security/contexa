@@ -17,8 +17,8 @@ package io.contexa.contexaiam.security.xacml.pap.service;
 
 import java.util.Objects;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.domain.dto.PolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
@@ -59,7 +59,7 @@ public class PolicyVersionService {
         try {
             PolicyDto dto = modelMapper.map(policy, PolicyDto.class);
             snapshot = objectMapper.writeValueAsString(dto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to serialize policy snapshot for policy ID: {}", policy.getId(), e);
             snapshot = "{}";
         }
@@ -101,7 +101,7 @@ public class PolicyVersionService {
         try {
             PolicyDto dto = objectMapper.readValue(version.getSnapshotJson(), PolicyDto.class);
             return Optional.of(dto);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to deserialize policy snapshot for version: {}", version.getId(), e);
             return Optional.empty();
         }
@@ -138,7 +138,7 @@ public class PolicyVersionService {
                 }
             }
             return changes;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Failed to compare versions {} and {} for policy {}", v1, v2, policyId, e);
             return List.of();
         }

@@ -32,8 +32,8 @@ import org.redisson.api.RedissonClient;
 import org.redisson.config.Config;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -113,7 +113,7 @@ class PolicyReloadHostRedissonDistributedClasspathTest {
                 .withPropertyValues("spring.data.redis.host=" + redisHost, "spring.data.redis.port=" + redisPort,
                         "contexa.infrastructure.mode=distributed")
                 .withUserConfiguration(ContexaSide.class)
-                .withConfiguration(AutoConfigurations.of(RedisAutoConfiguration.class, CommonRedisAutoConfiguration.class,
+                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class, CommonRedisAutoConfiguration.class,
                         CoreInfrastructureAutoConfiguration.class, PolicyReload.class));
     }
 

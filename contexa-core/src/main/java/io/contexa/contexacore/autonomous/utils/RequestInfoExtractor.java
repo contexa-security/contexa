@@ -216,7 +216,7 @@ public final class RequestInfoExtractor {
                 .build();
     }
 
-    /** bridge v2: the user of a resolved identity, whose tenant and organization come before those of the stamp. */
+    /** The user of a resolved identity, whose tenant and organization come before those of the stamp. */
     @Nullable
     private static ContexaSubject resolvedSubject(@Nullable ContexaIdentity identity) {
         return identity != null && identity.isResolved() ? identity.getSubject() : null;
@@ -288,7 +288,7 @@ public final class RequestInfoExtractor {
 
     /**
      * The tenant the request belongs to: the official context's, else the one the user of the request's resolved
-     * identity states (bridge v2, {@link ContexaSubject#getTenantId()}), else the authentication stamp's.
+     * identity states ({@link ContexaSubject#getTenantId()}), else the authentication stamp's.
      */
     public static String extractTenantId(HttpServletRequest request) {
         Map<String, Object> officialContextFields = OfficialContextRequestAttributes.extractSnapshot(request);
@@ -697,7 +697,7 @@ public final class RequestInfoExtractor {
         private final String resourceAuthorText;
         /** The scope the host's records hold the target in ({@code key=value}), a host fact. */
         private final String resourceScope;
-        /** A record the requester names in the request as covering it, as written (docs/agent OC-2). */
+        /** A record the requester names in the request as covering it, as written. */
         private final String claimedRecord;
         private final Integer requestItems;
         private final String resourceId;
@@ -720,7 +720,7 @@ public final class RequestInfoExtractor {
         private final Long lastRequestIntervalMs;
         private final String userRoles;
         private final BridgeResolutionResult bridgeResolutionResult;
-        /** bridge v2: the identity the bridge resolved for the request; null when the bridge has not seen it. */
+        /** The identity the bridge resolved for the request; null when the bridge has not seen it. */
         private final ContexaIdentity identity;
 
         private final String geoCountry;

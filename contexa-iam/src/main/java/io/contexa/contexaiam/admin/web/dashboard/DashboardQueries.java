@@ -38,24 +38,24 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The dashboard's own reads of the console's tables (plan step 9, N3 to N20): counts in one statement each, so the
+ * The dashboard's own reads of the console's tables: counts in one statement each, so the
  * dashboard never loads the rows it counts. The accounts of people are the enabled ones of Contexa's own that are no
  * agent's: a bridge copy of an application's user and an agent's account are left out. The audit log keeps local times,
  * so a period's instants are passed as timestamps of the server's zone, as every audit read does.
  */
 public class DashboardQueries {
 
-    /** The consecutive failed logins from which a user is one to look at (the approved rule: three). */
+    /** The consecutive failed logins from which a user is one to look at (the rule: three). */
     public static final int LOGIN_FAILURES_AT_LEAST = 3;
 
-    /** The categories of the admin changes and the kind each belongs to (N19). */
+    /** The categories of the admin changes and the kind each belongs to. */
     static final Map<String, String> CHANGE_KINDS = changeKinds();
 
     /** A failed automatic policy synchronisation is recorded under POLICY_CREATED: it changed nothing. */
     static final String AUTO_POLICY_SYNC_BLOCKED = "AUTO_POLICY_SYNC_BLOCKED";
 
     /**
-     * K109: the names, in lower case, the system's own records of those categories are written under: SYSTEM where no
+     * The names, in lower case, the system's own records of those categories are written under: SYSTEM where no
      * one is signed in (the role, user and policy services at start and the policy synchronisation), system (a prompt
      * version record without an actor) and the product's prompt versions registered at start. A version registered from
      * a node's document folder ({@link PromptVersionAudit#FOLDER_ACTOR} and the node) is an operator's: the operator put
@@ -64,14 +64,14 @@ public class DashboardQueries {
     static final List<String> SYSTEM_ACTORS = List.of("system", PromptVersionAudit.PRODUCT_ACTOR);
 
     /**
-     * K114: what a version made from a document is recorded under beside its creation: registered from the folder,
+     * What a version made from a document is recorded under beside its creation: registered from the folder,
      * imported on the screen. The two records of one version are one change, read by the second.
      */
     static final List<String> VERSION_FROM_A_DOCUMENT = List.of(PromptVersionAudit.FOLDER_REGISTERED,
             PromptVersionAudit.IMPORTED);
 
     /**
-     * What makes a record of those categories an admin change (N19, K109, K114): a refused administrator change, a
+     * What makes a record of those categories an admin change: a refused administrator change, a
      * failed policy synchronisation, a record the system wrote on its own, or under no name, and the creation of a
      * version that is recorded again as made from a document (by the same actor) are none.
      */
@@ -86,7 +86,7 @@ public class DashboardQueries {
             """.formatted(AUTO_POLICY_SYNC_BLOCKED, quoted(SYSTEM_ACTORS), PromptVersionAudit.CREATED,
             quoted(VERSION_FROM_A_DOCUMENT));
 
-    /** K92: the accounts of people as the list of users filters them too. */
+    /** The accounts of people as the list of users filters them too. */
     private static final String ACCOUNTS_OF_PEOPLE = AccountsOfPeople.CONDITION;
     private static final String AGENT_MAIL = AccountsOfPeople.AGENT_MAIL;
 
@@ -120,7 +120,7 @@ public class DashboardQueries {
         for (String category : List.of("ROLE_CREATED", "ROLE_UPDATED", "ROLE_DELETED")) {
             kinds.put(category, "ROLE");
         }
-        // K75: the changes of the console that had no audit record before
+        // The changes of the console that had no audit record before
         for (String category : List.of("GROUP_CREATED", "GROUP_UPDATED", "GROUP_DELETED")) {
             kinds.put(category, "GROUP");
         }
@@ -132,7 +132,7 @@ public class DashboardQueries {
         kinds.put("PASSWORD_POLICY_CHANGED", "PASSWORD");
         kinds.put("MENU_CHANGED", "MENU");
         kinds.put("SYSTEM_SETTINGS_CHANGED", "SETTINGS");
-        // K130: the other changes of the console that had no audit record
+        // The other changes of the console that had no audit record
         kinds.put("IP_ACCESS_RULE_CHANGED", "IP");
         kinds.put("SESSION_INVALIDATED", "SESSION");
         kinds.put("RESOURCE_MANAGEMENT_CHANGED", "RESOURCE");
@@ -152,7 +152,7 @@ public class DashboardQueries {
         return String.join(", ", values.stream().map(value -> "'" + value + "'").toList());
     }
 
-    // ----- accounts (N3, N4, N18) -----
+    // ----- accounts -----
 
     /** The enabled accounts of people now, and how many of them use MFA, are locked, dormant or past their password. */
     public record Accounts(long active, long mfaEnabled, long locked, long dormant, long expired) {
@@ -184,7 +184,7 @@ public class DashboardQueries {
     }
 
     /**
-     * N18: the accounts of people locked now or with at least {@link #LOGIN_FAILURES_AT_LEAST} consecutive failed logins,
+     * The accounts of people locked now or with at least {@link #LOGIN_FAILURES_AT_LEAST} consecutive failed logins,
      * the most failures first, at most {@code limit}; each with its latest failed authentication in the audit log.
      */
     public List<AccountSignal> accountSignals(Instant now, int limit) {
@@ -226,7 +226,7 @@ public class DashboardQueries {
         return last;
     }
 
-    // ----- blocks (N6) -----
+    // ----- blocks -----
 
     /** A user's block in force: the latest record of the user, not resolved. */
     public record BlockRow(String userId, @Nullable String username, String status, @Nullable Instant blockedAt,
@@ -260,7 +260,7 @@ public class DashboardQueries {
                 limit);
     }
 
-    // ----- sessions (N8) -----
+    // ----- sessions -----
 
     /** The sessions used since the moment: a session that ended without being marked is not counted once idle. */
     public long sessionsSince(Instant since) {
@@ -273,7 +273,7 @@ public class DashboardQueries {
         return count == null ? 0 : count;
     }
 
-    // ----- the audit log (N14, N15, N16, N19) -----
+    // ----- the audit log -----
 
     /** The audit records of the category in the period. */
     public long count(String category, Instant from, Instant to) {
@@ -296,7 +296,7 @@ public class DashboardQueries {
 
     /**
      * The admin changes of the categories on each day from the first day to the moment, every day listed, as the recent
-     * admin changes count them (K109): a failed policy synchronisation and the system's own records are left out.
+     * admin changes count them: a failed policy synchronisation and the system's own records are left out.
      */
     public List<DayCount> changesByDay(List<String> categories, LocalDate firstDay, Instant firstMoment, Instant to) {
         return byDay(categories, ADMIN_CHANGE, firstDay, firstMoment, to);
@@ -332,7 +332,7 @@ public class DashboardQueries {
     public record Alarm(long count, @Nullable Instant lastAt) {
     }
 
-    /** N16: the period's records of each of the categories, with the latest time of each. */
+    /** The period's records of each of the categories, with the latest time of each. */
     public Map<String, Alarm> alarms(List<String> categories, Instant from, Instant to) {
         Map<String, Alarm> alarms = new LinkedHashMap<>();
         categories.forEach(category -> alarms.put(category, new Alarm(0, null)));
@@ -357,7 +357,7 @@ public class DashboardQueries {
                                @Nullable String resource, @Nullable String decision) {
     }
 
-    /** N19: the period's admin changes counted by kind, every kind listed. */
+    /** The period's admin changes counted by kind, every kind listed. */
     public Map<String, Long> changesByKind(Instant from, Instant to) {
         Map<String, Long> kinds = new LinkedHashMap<>();
         CHANGE_KINDS.values().forEach(kind -> kinds.putIfAbsent(kind, 0L));
@@ -375,7 +375,7 @@ public class DashboardQueries {
         return kinds;
     }
 
-    /** N19: the period's latest admin changes, the latest first, at most {@code limit}. */
+    /** The period's latest admin changes, the latest first, at most {@code limit}. */
     public List<ChangeRecord> recentChanges(Instant from, Instant to, int limit) {
         JdbcOperations operations = jdbc.get();
         if (operations == null || limit <= 0) {
@@ -388,10 +388,10 @@ public class DashboardQueries {
                         rs.getString(4), rs.getString(5), rs.getString(6)), timestamp(from), timestamp(to), limit);
     }
 
-    // ----- the dashboard's hourly tables (N7, N20) -----
+    // ----- the dashboard's hourly tables -----
 
     /**
-     * N7, K141: the decision records of the period whose seal check found a mismatch, from the hour the period starts
+     * The decision records of the period whose seal check found a mismatch, from the hour the period starts
      * in: the records the audit log still keeps, the ones the security event log lists by its seal filter.
      */
     public long sealMismatches(Instant from, Instant to) {
@@ -404,7 +404,7 @@ public class DashboardQueries {
         return count == null ? 0 : count;
     }
 
-    /** N20: the refused requests of signed-in users in the period. */
+    /** The refused requests of signed-in users in the period. */
     public long denials(Instant from, Instant to) {
         JdbcOperations operations = jdbc.get();
         if (operations == null) {
@@ -416,7 +416,7 @@ public class DashboardQueries {
         return count == null ? 0 : count;
     }
 
-    /** N20: the resources or the users refused most in the period, the most first and a tie by name. */
+    /** The resources or the users refused most in the period, the most first and a tie by name. */
     public List<Count> topDenials(String dimension, Instant from, Instant to, int limit) {
         JdbcOperations operations = jdbc.get();
         if (operations == null || limit <= 0) {

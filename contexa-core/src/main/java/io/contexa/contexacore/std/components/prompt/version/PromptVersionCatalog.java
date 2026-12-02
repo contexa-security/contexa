@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The versions of the prompts the database keeps, as the release machinery reads them (plan 3.9): the release gate,
+ * The versions of the prompts the database keeps, as the release machinery reads them: the release gate,
  * the rollback, the runnability of a release, the shadow run and the replay of a sealed decision read a version here,
  * where they read a manifest of the build for a bundle. The database implementation lives beside the registry; without
  * it there is no version, and every name reads as none.
@@ -85,20 +85,20 @@ public interface PromptVersionCatalog {
     Optional<AssembledPrompt> assembled(String scope, String prompt, String name);
 
     /**
-     * The version the decisions of the scope run now (plan 3.4), apart from a canary: the label of the scope, else the
+     * The version the decisions of the scope run now, apart from a canary: the label of the scope, else the
      * label of the platform, else the version the setting names, else the newest Contexa version. Empty when the
      * database has no version of the prompt.
      */
     Optional<String> deciding(String scope, String prompt);
 
     /**
-     * Whether a trial decided recent sealed decisions again with the version and finished (plan 3.10 4): the evidence
+     * Whether a trial decided recent sealed decisions again with the version and finished: the evidence
      * of its content, as a version cannot change.
      */
     boolean trialFinished(String scope, String prompt, String name);
 
     /**
-     * Whether the version was used for decisions in the scope (plan 3.4): going back to such a version takes no
+     * Whether the version was used for decisions in the scope: going back to such a version takes no
      * quality condition, and the emergency rollback goes to such a version alone. Without a record of it, none was.
      */
     default boolean usedForDecisions(String scope, String prompt, String name) {

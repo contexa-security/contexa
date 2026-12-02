@@ -112,9 +112,9 @@ import io.contexa.contexaidentity.security.signal.JwtSecurityEventTokenVerifier;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 
 /**
- * A1-6: the agent registry kept in the Contexa database, and the console's agent screens. It runs before the core
+ * The agent registry kept in the Contexa database, and the console's agent screens. It runs before the core
  * configuration so its registry replaces the in-memory default; without the Contexa database the in-memory registry
- * is used here as well. The control of what an agent learned (docs/agent A3-8) works when the autonomous security
+ * is used here as well. The control of what an agent learned works when the autonomous security
  * plane runs; without it the console and the admin API refuse every action.
  */
 @AutoConfiguration(before = CoreAutonomousAutoConfiguration.class)
@@ -127,7 +127,7 @@ public class IamAgentRegistryAutoConfiguration {
         return operations != null ? new JdbcAgentRegistry(operations) : new InMemoryAgentRegistry();
     }
 
-    /** docs/agent OC-1: the delegations kept in the Contexa database; without it the core keeps them in memory. */
+    /** The delegations kept in the Contexa database; without it the core keeps them in memory. */
     @Bean(name = "contexaDelegationRegistry")
     @ConditionalOnMissingBean(DelegationRegistry.class)
     public DelegationRegistry delegationRegistry(@Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperations,
@@ -139,7 +139,7 @@ public class IamAgentRegistryAutoConfiguration {
                 : new InMemoryDelegationRegistry(maxValidity, null);
     }
 
-    /** docs/agent A5-3, A5-2: the notices kept in the Contexa database when it is there, else in memory. */
+    /** The notices kept in the Contexa database when it is there, else in memory. */
     @Bean(name = "contexaAgentNoticeStore")
     @ConditionalOnMissingBean(AgentNoticeStore.class)
     public AgentNoticeStore agentNoticeStore(@Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperations) {
@@ -147,14 +147,14 @@ public class IamAgentRegistryAutoConfiguration {
         return jdbc != null ? new JdbcAgentNoticeStore(jdbc) : new InMemoryAgentNoticeStore();
     }
 
-    /** docs/agent A5-3, A5-2: notices delivered by the application's channel and kept for the console. */
+    /** Notices delivered by the application's channel and kept for the console. */
     @Bean(name = "contexaAgentNotices")
     @ConditionalOnMissingBean
     public AgentNotices agentNotices(AgentNoticeStore contexaAgentNoticeStore, ObjectProvider<AgentNoticeChannel> channel) {
         return new AgentNotices(contexaAgentNoticeStore, channel.getIfAvailable());
     }
 
-    /** docs/agent A5-4: the narrowed scopes of agents kept in the Contexa database, else in memory. */
+    /** The narrowed scopes of agents kept in the Contexa database, else in memory. */
     @Bean(name = "contexaAgentScopeStore")
     @ConditionalOnMissingBean(AgentScopeStore.class)
     public AgentScopeStore agentScopeStore(@Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperations) {
@@ -163,7 +163,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-2~A5-4: an account's deletion also removes the narrowed scopes of the agents that acted for the
+     * An account's deletion also removes the narrowed scopes of the agents that acted for the
      * person, the confirmations of their requests and the person's notices.
      */
     @Bean(name = "contexaAgentRequestStatePurgeContributor")
@@ -174,7 +174,7 @@ public class IamAgentRegistryAutoConfiguration {
         return new AgentRequestStatePurgeContributor(contexaAgentScopeStore, contexaAgentConfirmationStore, contexaAgentNoticeStore);
     }
 
-    /** docs/agent A5-2: the confirmations of agents' requests kept in the Contexa database, else in memory. */
+    /** The confirmations of agents' requests kept in the Contexa database, else in memory. */
     @Bean(name = "contexaAgentConfirmationStore")
     @ConditionalOnMissingBean(AgentConfirmationStore.class)
     public AgentConfirmationStore agentConfirmationStore(
@@ -184,7 +184,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-2, A5-9, F-2: the confirmation of agents' requests by the people accountable for them. A report
+     * The confirmation of agents' requests by the people accountable for them. A report
      * stops the agent through the autonomous security plane's containment when it runs.
      */
     @Bean(name = "contexaAgentConfirmationService")
@@ -207,7 +207,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-7: the call limits of agents and delegations and the denial alarm. Past a limit that stops, the
+     * The call limits of agents and delegations and the denial alarm. Past a limit that stops, the
      * autonomous security plane's containment stops the agent when it runs.
      */
     @Bean(name = "contexaAgentCallGuard")
@@ -221,20 +221,20 @@ public class IamAgentRegistryAutoConfiguration {
         AgentCallGuard guard = new AgentCallGuard(agent.getCallLimit(), agent.getDenialAlarm(), contexaAgentNotices,
                 contexaAgentRegistry, auditFacade.getIfAvailable(), null);
         guard.setContainment(containment.getIfAvailable());
-        // docs/agent G-9: in the report-only mode a passed limit is recorded, not acted on.
+        // In the report-only mode a passed limit is recorded, not acted on.
         SecurityZeroTrustProperties zeroTrust = properties.getIfAvailable(SecurityZeroTrustProperties::new);
         guard.setEnforcing(zeroTrust::isEnforcementEnabled);
         return guard;
     }
 
-    /** docs/agent A5-2: the confirmations not decided or used in time are refused and recorded on schedule. */
+    /** The confirmations not decided or used in time are refused and recorded on schedule. */
     @Bean(name = "contexaAgentConfirmationExpiry")
     @ConditionalOnMissingBean
     public AgentConfirmationExpiry agentConfirmationExpiry(AgentConfirmationService contexaAgentConfirmationService) {
         return new AgentConfirmationExpiry(contexaAgentConfirmationService);
     }
 
-    /** docs/agent OC-2: the company records kept in the Contexa database; without it the core keeps them in memory. */
+    /** The company records kept in the Contexa database; without it the core keeps them in memory. */
     @Bean(name = "contexaCompanyRecordStore")
     @ConditionalOnMissingBean(CompanyRecordStore.class)
     public CompanyRecordStore companyRecordStore(
@@ -243,7 +243,7 @@ public class IamAgentRegistryAutoConfiguration {
         return operations != null ? new JdbcCompanyRecordStore(operations) : new InMemoryCompanyRecordStore();
     }
 
-    /** docs/agent OC-2: the admin API and the console of company records. */
+    /** The admin API and the console of company records. */
     @Bean(name = "contexaCompanyRecordsAdminService")
     @ConditionalOnMissingBean
     public CompanyRecordsAdminService companyRecordsAdminService(CompanyRecordStore contexaCompanyRecordStore,
@@ -271,7 +271,7 @@ public class IamAgentRegistryAutoConfiguration {
         return new AgentLearningAdminService(control.getIfAvailable(), auditFacade.getIfAvailable());
     }
 
-    /** docs/agent OC-1: records and revokes delegations for the APIs and the console, audited. */
+    /** Records and revokes delegations for the APIs and the console, audited. */
     @Bean(name = "contexaAgentDelegationService")
     @ConditionalOnMissingBean
     public AgentDelegationService agentDelegationService(DelegationRegistry contexaDelegationRegistry,
@@ -304,12 +304,12 @@ public class IamAgentRegistryAutoConfiguration {
         AgentAdminController controller = new AgentAdminController(contexaAgentRegistry, messageSource,
                 contexaAgentLearningAdminService, contexaAgentDelegationService,
                 agentProvisioning.getIfAvailable(AgentProvisioning::unavailable));
-        // docs/agent A5-5: the agents' latest decisions, from the decision records.
+        // The agents' latest decisions, from the decision records.
         auditLogRepository.ifAvailable(controller::setDecisionRecords);
         return controller;
     }
 
-    /** docs/agent OC-3: the admin API of agent registration. */
+    /** The admin API of agent registration. */
     @Bean(name = "contexaAgentRegistrationApiController")
     @ConditionalOnMissingBean
     public AgentRegistrationApiController agentRegistrationApiController(
@@ -319,7 +319,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-8: the push endpoint of revocation and risk signals, on when
+     * The push endpoint of revocation and risk signals, on when
      * {@code contexa.security.zerotrust.risk-signals.receiver-enabled} is true: the configured transmitters' tokens
      * invalidate the decisions of the subjects they name.
      */
@@ -359,7 +359,7 @@ public class IamAgentRegistryAutoConfiguration {
         }
 
         /**
-         * The decision key of the user a risk signal names by an address (bridge v2 B5-1): one of Contexa's own accounts
+         * The decision key of the user a risk signal names by an address: one of Contexa's own accounts
          * is its name; otherwise the one copy of an application's user with the address is that user's decision key (the
          * copy's own name is a hash no decision is kept under). An address copies share names no one.
          */
@@ -381,7 +381,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-3, A5-2: what Contexa's identity module adds to agent notices and stops: mail through the
+     * What Contexa's identity module adds to agent notices and stops: mail through the
      * application's mail sender, and the revocation of the tokens its authorization server issued.
      */
     @Configuration(proxyBeanMethods = false)
@@ -397,9 +397,9 @@ public class IamAgentRegistryAutoConfiguration {
         }
 
         /**
-         * docs/agent A5-2: an approval is recorded as an authorization of Contexa's authorization server when it runs
+         * An approval is recorded as an authorization of Contexa's authorization server when it runs
          * here and registers the agent's client; otherwise as a keyed signature. Contexa's store and clients are taken by
-         * their names: wherever the application could take them they are held (R-17 of docs/agent/운영모드-정상화-구현계획.md),
+         * their names: wherever the application could take them they are held,
          * and by type this would find the application's.
          */
         @Bean(name = "contexaAgentConfirmationAuthorizer")
@@ -418,7 +418,7 @@ public class IamAgentRegistryAutoConfiguration {
                     : signed;
         }
 
-        /** Ends the tokens of Contexa's authorization server; its store and clients are taken by their names (R-17). */
+        /** Ends the tokens of Contexa's authorization server; its store and clients are taken by their names. */
         @Bean(name = "contexaAgentTokenRevoker")
         @ConditionalOnMissingBean(AgentTokenRevoker.class)
         AgentTokenRevoker agentTokenRevoker(BeanFactory beanFactory) {
@@ -434,14 +434,14 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent OC-3: agents are registered with Contexa's authorization server when it runs: their OAuth2 client,
+     * Agents are registered with Contexa's authorization server when it runs: their OAuth2 client,
      * their registry entry and, when asked, their account.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository")
     static class AgentProvisioningConfiguration {
 
-        /** Contexa's clients are taken by their name: wherever the application could take them they are held (R-17). */
+        /** Contexa's clients are taken by their name: wherever the application could take them they are held. */
         @Bean(name = "contexaAgentProvisioning")
         @ConditionalOnMissingBean(AgentProvisioning.class)
         AgentProvisioning agentProvisioning(AgentRegistry contexaAgentRegistry,
@@ -465,7 +465,7 @@ public class IamAgentRegistryAutoConfiguration {
                     groups.getIfAvailable(), auditFacade.getIfAvailable(),
                     properties.getIfAvailable(SecurityZeroTrustProperties::new).getAgent().getClientTokenLifetime());
             provisioning.setEngineStatePurger(engineStatePurger.getIfAvailable());
-            // IAM-D67: a value too long for its column is refused in the administrator's language.
+            // A value too long for its column is refused in the administrator's language.
             provisioning.setMessageSource(messageSource.getIfAvailable());
             return provisioning;
         }
@@ -478,7 +478,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-3 (AM-4): the console's agent stops. Acting on them needs the autonomous security plane's
+     * The console's agent stops. Acting on them needs the autonomous security plane's
      * containment; without it the stops are shown and every action is refused.
      */
     @Bean(name = "contexaAgentContainmentAdminService")
@@ -489,7 +489,7 @@ public class IamAgentRegistryAutoConfiguration {
             ObjectProvider<AgentScopeService> scopes, ObjectProvider<BlockedUserService> blockedUsers) {
         AgentContainmentAdminService service = new AgentContainmentAdminService(containment.getIfAvailable(),
                 contexaAgentRegistry, auditLogRepository.getIfAvailable(), contexaAgentNoticeStore);
-        // docs/agent A5-4: the agents still narrowed, shown with the stops.
+        // The agents still narrowed, shown with the stops.
         service.setScopes(scopes.getIfAvailable());
         service.setBlockedUsers(blockedUsers.getIfAvailable());
         return service;
@@ -509,7 +509,7 @@ public class IamAgentRegistryAutoConfiguration {
     }
 
     /**
-     * docs/agent A5-2 (AC-1~AC-3): the pages a person confirms an agent's request on, and where the agent follows its
+     * The pages a person confirms an agent's request on, and where the agent follows its
      * confirmation. They need the confirmation of the autonomous security plane.
      */
     @Bean(name = "contexaAgentConfirmationController")
@@ -525,7 +525,7 @@ public class IamAgentRegistryAutoConfiguration {
         controller.setDelegations(delegations.getIfAvailable());
         controller.setDecisionRecords(auditLogRepository.getIfAvailable());
         controller.setNotices(contexaAgentNoticeStore);
-        // docs/agent A5-3: the accountable person releases their own stopped agent too.
+        // The accountable person releases their own stopped agent too.
         controller.setStops(stops.getIfAvailable());
         return controller;
     }
@@ -536,9 +536,9 @@ public class IamAgentRegistryAutoConfiguration {
             AgentConfirmationService contexaAgentConfirmationService, ObjectProvider<AgentCallGuard> agentCallGuard,
             ObjectProvider<SecurityZeroTrustProperties> properties) {
         AgentConfirmationApiController controller = new AgentConfirmationApiController(contexaAgentConfirmationService);
-        // docs/agent A5-7: an agent's asks count against its call limits, as its other calls do at the gate.
+        // An agent's asks count against its call limits, as its other calls do at the gate.
         controller.setCallGuard(agentCallGuard.getIfAvailable());
-        // docs/agent A5-2: the mail of an agent's own ask links where the gate's mails link.
+        // The mail of an agent's own ask links where the gate's mails link.
         controller.setLinkBaseUrl(properties.getIfAvailable(SecurityZeroTrustProperties::new).getAgent()
                 .getConfirmationLinkBaseUrl());
         return controller;

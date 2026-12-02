@@ -1,9 +1,8 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.SecurityEventProcessor;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
@@ -38,6 +37,7 @@ import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import org.aopalliance.intercept.MethodInvocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,6 +49,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import javax.tools.ToolProvider;
 import java.lang.reflect.Method;
@@ -72,8 +74,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Q-11 (PR-59, PR-64): what a request leaves in the rows PostgreSQL keeps, read as measurement M11 reads them: the whole
- * row as text. The request goes through what it goes through in an application: the publisher makes its event from the
+ * What a request leaves in the rows PostgreSQL keeps, each whole row read as text. The request goes through what it
+ * goes through in an application: the publisher makes its event from the
  * servlet request and the protected call, the agent takes it from the batch, the canonical context is drawn from it, and
  * the assembler and the observation writer store it. Only the model is left out. A test of one writer sees the columns
  * that writer names; the canonical context copies every metadata key of the event, and the observation keeps that copy
@@ -99,7 +101,7 @@ class StoredRecordsOfARequestTest {
             }
             """;
 
-    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper json = ContexaJsonMappers.mapperWithModules();
     private final SealedEvidencePromptTraceStore traceStore = new SealedEvidencePromptTraceStore();
     private final ExecutorService analysis = Executors.newCachedThreadPool();
     private final AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -152,6 +154,7 @@ class StoredRecordsOfARequestTest {
     }
 
     @Test
+    @DisplayName("A request leaves no live session ID and no secret value in the rows")
     void aRequestLeavesNoLiveSessionIdAndNoSecretValueInTheRows() throws Exception {
         decide();
 
@@ -167,6 +170,7 @@ class StoredRecordsOfARequestTest {
 
     /** What a decision reads stays: which session, what was called and with which argument names and plain facts. */
     @Test
+    @DisplayName("The records keep what a decision reads")
     void theRecordsKeepWhatADecisionReads() throws Exception {
         decide();
 
@@ -188,6 +192,7 @@ class StoredRecordsOfARequestTest {
 
     /** The seal stays whole and a replay reads what was sealed. */
     @Test
+    @DisplayName("The seal holds and a replay reads what was sealed")
     void theSealHoldsAndAReplayReadsWhatWasSealed() throws Exception {
         decide();
 

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the quality gate found for one condition (plan 3.4): its result and the numbers behind it.
+ * What the quality gate found for one condition: its result and the numbers behind it.
  *
  * @param condition   the condition
  * @param status      passed, a warning, blocked, or not evaluated

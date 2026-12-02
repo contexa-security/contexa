@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * In-memory copies of authentications for asynchronous work. Z-16 (F7): as in the Redis provider, each record is a copy
+ * In-memory copies of authentications for asynchronous work. As in the Redis provider, each record is a copy
  * of its own (a Redis key holds its own serialized value), and a refresh keeps the user's record and the session's two
- * records another day while it rewrites only the user's. The records are {@link ExpiringKeySpace}s (N-1) of 10,000
+ * records another day while it rewrites only the user's. The records are {@link ExpiringKeySpace}s of 10,000
  * keys each, the record written the longest ago going first past them, as Redis {@code volatile-ttl} evicts. The sweep
  * releases the records past their day.
  */

@@ -1,9 +1,9 @@
-/* TailwindCSS 지시어 */
+/* TailwindCSS directives */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* 루트 변수 정의 - 다크 테마 기본 */
+/* Root variables - dark theme by default */
 :root {
     --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     --gradient-secondary: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
@@ -15,7 +15,7 @@
     --shadow-card: 0 20px 40px -12px rgba(0, 0, 0, 0.5);
 }
 
-/* 기본 body 스타일 - 다크 테마 그라디언트 배경 */
+/* Base body style - dark theme gradient background */
 body {
     @apply font-sans antialiased;
     background: linear-gradient(135deg, #050810 0%, #0a0f1c 25%, #0f172a 50%, #0a0f1c 75%, #050810 100%);
@@ -25,7 +25,7 @@ body {
     color: #e2e8f0;
 }
 
-/* 배경에 노이즈 텍스처 효과 추가 */
+/* Noise texture over the background */
 body::before {
     content: '';
     position: fixed;
@@ -41,7 +41,7 @@ body::before {
     z-index: -1;
 }
 
-/* 애니메이션 정의 */
+/* Animations */
 @keyframes float {
     0%, 100% { transform: translateY(0px); }
     50% { transform: translateY(-20px); }
@@ -62,13 +62,13 @@ body::before {
     50% { border-color: rgba(102, 126, 234, 1); }
 }
 
-/* 컨테이너 - 글래스모피즘 효과 */
+/* Container - glassmorphism effect */
 .app-layout-container {
     @apply container mx-auto px-4 sm:px-6 lg:px-8;
     animation: slideInFromTop 0.6s ease-out;
 }
 
-/* 버튼 - 3D 효과와 그라디언트 */
+/* Buttons - 3D effect and gradient */
 .btn {
     @apply inline-flex items-center justify-center px-6 py-3 border border-transparent
     text-sm font-medium rounded-xl shadow-sm focus:outline-none
@@ -123,7 +123,7 @@ body::before {
     box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);
 }
 
-/* 폼 입력 - 다크 테마 글래스모피즘 */
+/* Form inputs - dark theme glassmorphism */
 .form-input {
     @apply block w-full px-4 py-3 border rounded-xl
     shadow-sm placeholder-gray-500
@@ -149,7 +149,7 @@ body::before {
     letter-spacing: 0.5px;
 }
 
-/* 카드 컴포넌트 - 다크 글래스모피즘 */
+/* Card component - dark glassmorphism */
 .card {
     @apply rounded-2xl p-6;
     background: var(--glass-bg);
@@ -165,7 +165,7 @@ body::before {
     border-color: rgba(99, 102, 241, 0.3);
 }
 
-/* Toast 메시지 - 다크 테마 스타일 */
+/* Toast messages - dark theme style */
 .toast-message {
     padding: 1rem 1.25rem;
     margin-bottom: 0.5rem;
@@ -213,7 +213,7 @@ body::before {
     color: white;
 }
 
-/* MFA 단계 - 부드러운 전환 */
+/* MFA steps - smooth transitions */
 .mfa-step {
     transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
     transform-origin: center;
@@ -231,7 +231,7 @@ body::before {
     width: 100%;
 }
 
-/* 테이블 - 다크 모던 스타일 */
+/* Tables - dark modern style */
 table {
     @apply rounded-xl overflow-hidden;
     background: rgba(30, 41, 59, 0.6);
@@ -257,7 +257,7 @@ tbody tr:hover {
     transform: scale(1.001);
 }
 
-/* 링크 - 현대적 효과 */
+/* Links - modern effect */
 a {
     @apply transition-all duration-300;
     position: relative;
@@ -283,21 +283,21 @@ a:hover::after {
     width: 100%;
 }
 
-/* 사이드바 - 다크 글래스모피즘 */
+/* Sidebar - dark glassmorphism */
 aside nav {
     background: linear-gradient(180deg, rgba(10, 15, 28, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
     backdrop-filter: blur(20px);
     border-right: 1px solid rgba(71, 85, 105, 0.3);
 }
 
-/* 헤더 - 그라디언트와 그림자 */
+/* Header - gradient and shadow */
 header {
     background: var(--gradient-dark);
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
     backdrop-filter: blur(10px);
 }
 
-/* 애니메이션 로딩 효과 */
+/* Animated loading effect */
 .loading-skeleton {
     background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
     background-size: 200% 100%;
@@ -309,7 +309,7 @@ header {
     100% { background-position: -200% 0; }
 }
 
-/* 스크롤바 커스터마이징 */
+/* Scrollbar customization */
 ::-webkit-scrollbar {
     width: 10px;
     height: 10px;
@@ -329,7 +329,7 @@ header {
     background: linear-gradient(180deg, #818cf8, #6366f1);
 }
 
-/* 워크벤치 특별 스타일 */
+/* Workbench-specific styles */
 .explorer-item {
     @apply p-3 rounded-lg cursor-pointer transition-all duration-300;
     background: rgba(30, 41, 59, 0.5);
@@ -348,7 +348,7 @@ header {
     box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
 }
 
-/* 액션 버튼 - 플로팅 효과 */
+/* Action buttons - floating effect */
 .action-button {
     @apply inline-flex items-center px-4 py-2 rounded-lg text-white font-medium transition-all duration-300;
     background: var(--gradient-accent);
@@ -361,7 +361,7 @@ header {
     box-shadow: 0 6px 20px rgba(79, 172, 254, 0.6);
 }
 
-/* 모바일 반응형 개선 */
+/* Mobile layout improvements */
 @media (max-width: 768px) {
     .btn {
         @apply text-sm py-2 px-4;
@@ -376,7 +376,7 @@ header {
     }
 }
 
-/* 페이지별 특별 스타일 - 필요시 사용 */
+/* Page-specific styles - use when needed */
 .page-dashboard {
     background: transparent !important;
 }
@@ -385,39 +385,39 @@ header {
     background: transparent !important;
 }
 
-/* 관리자 페이지 레이아웃 */
-/* 사이드바 페이지의 main 태그 기본 스타일 */
+/* Admin page layout */
+/* Base style of the main element on pages with a sidebar */
 aside + main {
     @apply flex-1 p-6 lg:p-8 overflow-y-auto;
     max-width: none !important;
 }
 
-/* 사이드바 콘텐츠 래퍼 */
+/* Sidebar content wrapper */
 .admin-content-wrapper {
     @apply w-full;
-    /* 사이드바 있을 때 여백 고려하여 전체 너비 사용 */
+    /* With a sidebar, use the full width while leaving room for it */
 }
 
-/* 768px 이상에서만 사이드바 여백 적용 */
+/* Apply the sidebar margin from 768px up only */
 @media (min-width: 768px) {
-    /* 사이드바가 있는 main 태그에 여백 적용 */
+    /* Margin on the main element of pages with a sidebar */
     aside + main,
     aside + .main-content {
         margin-left: 6rem !important;
     }
     
-    /* 스튜디오 페이지는 제외 */
+    /* Except the studio page */
     aside + main#studio-main {
         margin-left: 0 !important;
     }
     
-    /* 더 구체적인 선택자로 강제 적용 */
+    /* Enforced with a more specific selector */
     .flex aside + main,
     .flex aside + .main-content {
         margin-left: 6rem !important;
     }
     
-    /* 스튜디오는 제외 */
+    /* Except the studio */
     .flex aside + main#studio-main {
         margin-left: 0 !important;
     }
@@ -426,13 +426,13 @@ aside + main {
 @media (max-width: 767px) {
     aside + main,
     aside + .main-content {
-        margin-left: 0 !important; /* 모바일에서는 사이드바 숨김 */
+        margin-left: 0 !important; /* The sidebar is hidden on mobile */
     }
 }
 
-/* Tailwind 충돌 방지를 위한 추가 규칙 */
+/* Extra rules that keep Tailwind from overriding these */
 @media (min-width: 768px) {
-    /* 사이드바 여백 최우선 적용 */
+    /* The sidebar margin takes precedence */
     html body aside + main,
     html body aside + .main-content {
         margin-left: 6rem !important;
@@ -443,14 +443,14 @@ aside + main {
         margin-left: 6rem !important;
     }
     
-    /* 스튜디오는 제외 */
+    /* Except the studio */
     html body aside + main#studio-main,
     html body .flex aside + main#studio-main {
         margin-left: 0 !important;
     }
 }
 
-/* 다크 테마 카드 */
+/* Dark theme cards */
 .dark-card {
     @apply rounded-xl p-6;
     background: rgba(15, 23, 42, 0.8) !important;
@@ -464,7 +464,7 @@ aside + main {
     border-bottom: 1px solid rgba(71, 85, 105, 0.3) !important;
 }
 
-/* 다크 테마 테이블 */
+/* Dark theme tables */
 .dark-table {
     @apply w-full text-sm;
     min-width: 100% !important;
@@ -505,7 +505,7 @@ aside + main {
     color: #e2e8f0 !important;
 }
 
-/* 다크 테마 폼 요소 */
+/* Dark theme form elements */
 .dark-input {
     @apply block w-full px-4 py-3 rounded-xl transition-all duration-300;
     background: rgba(30, 41, 59, 0.6) !important;
@@ -552,7 +552,7 @@ aside + main {
     border-color: #6366f1 !important;
 }
 
-/* 다크 테마 버튼 */
+/* Dark theme buttons */
 .dark-btn-primary {
     @apply px-6 py-3 rounded-xl font-semibold transition-all duration-300;
     background: linear-gradient(135deg, #6366f1, #4f46e5) !important;
@@ -580,7 +580,7 @@ aside + main {
     transform: translateY(-1px) !important;
 }
 
-/* 액션 링크 */
+/* Action links */
 .dark-action-link {
     @apply px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-300 inline-block;
     background: rgba(99, 102, 241, 0.2) !important;
@@ -607,7 +607,7 @@ aside + main {
     box-shadow: 0 2px 8px rgba(239, 68, 68, 0.3) !important;
 }
 
-/* 상태 뱃지 */
+/* Status badges */
 .dark-badge {
     @apply px-3 py-1 rounded-full text-xs font-semibold;
 }
@@ -630,13 +630,13 @@ aside + main {
     border: 1px solid rgba(59, 130, 246, 0.3) !important;
 }
 
-/* 섹션 구분선 */
+/* Section divider */
 .dark-divider {
     @apply my-6;
     border-top: 1px solid rgba(71, 85, 105, 0.3) !important;
 }
 
-/* 스크롤 영역 */
+/* Scroll area */
 .dark-scroll {
     @apply overflow-y-auto;
     scrollbar-width: thin;
@@ -661,7 +661,7 @@ aside + main {
     background: #64748b;
 }
 
-/* 체크박스 그룹 */
+/* Checkbox group */
 .dark-checkbox-group {
     @apply p-4 rounded-lg;
     background: rgba(30, 41, 59, 0.4) !important;
@@ -676,7 +676,7 @@ aside + main {
     background: rgba(99, 102, 241, 0.1) !important;
 }
 
-/* 텍스트 색상 유틸리티 */
+/* Text colour utilities */
 .text-dark-primary {
     color: #e2e8f0 !important;
 }
@@ -689,7 +689,7 @@ aside + main {
     color: #94a3b8 !important;
 }
 
-/* 유틸리티 클래스 */
+/* Utility classes */
 .text-gradient {
     @apply bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent;
 }
@@ -704,17 +704,17 @@ aside + main {
 }
 
 /* ============================= 
- * 🧠 AI Studio 전문적 리포트 스타일
+ * AI Studio professional report styles
  * ============================= */
 
-/* 전문적 리포트 컨테이너 */
+/* Professional report container */
 .professional-report {
     @apply space-y-6;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     line-height: 1.6;
 }
 
-/* 리포트 헤더 */
+/* Report header */
 .report-header {
     @apply bg-gradient-to-r from-slate-800 to-slate-700 rounded-xl p-6 border border-slate-600;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -745,7 +745,7 @@ aside + main {
     @apply text-sm font-semibold text-slate-200;
 }
 
-/* 리포트 섹션 */
+/* Report section */
 .report-section {
     @apply bg-slate-800/30 rounded-xl border border-slate-700/50 overflow-hidden;
     backdrop-filter: blur(10px);
@@ -767,7 +767,7 @@ aside + main {
     @apply p-6;
 }
 
-/* 요약 박스 */
+/* Summary box */
 .summary-box {
     @apply bg-slate-800/40 rounded-lg p-4 border border-slate-700/30;
 }
@@ -780,7 +780,7 @@ aside + main {
     @apply text-slate-300;
 }
 
-/* 사용자 접근 목록 스타일 */
+/* User access list style */
 .user-access-list {
     @apply mt-3 space-y-3;
 }
@@ -826,7 +826,7 @@ aside + main {
     @apply mt-4 p-3 bg-slate-800/20 rounded-lg border border-slate-700/20 text-sm text-slate-300;
 }
 
-/* 권장사항 실행 버튼 */
+/* Button that applies a recommendation */
 .recommendation-buttons {
     @apply mt-4 flex flex-wrap gap-3;
 }
@@ -854,7 +854,7 @@ aside + main {
     @apply bg-red-600 hover:bg-red-700 border-red-500;
 }
 
-/* 분석 항목 */
+/* Analysis items */
 .analysis-list {
     @apply space-y-4;
 }
@@ -914,7 +914,7 @@ aside + main {
     @apply font-medium text-green-400;
 }
 
-/* 메트릭 그리드 */
+/* Metric grid */
 .metrics-grid {
     @apply grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4;
 }
@@ -937,7 +937,7 @@ aside + main {
     @apply text-xs text-slate-400 uppercase tracking-wider;
 }
 
-/* 권장사항 */
+/* Recommendations */
 .recommendations-list {
     @apply space-y-4;
 }
@@ -1001,7 +1001,7 @@ aside + main {
     @apply flex items-center gap-2 text-sm text-slate-300;
 }
 
-/* 부록 그리드 */
+/* Appendix grid */
 .appendix-grid {
     @apply grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4;
 }
@@ -1018,7 +1018,7 @@ aside + main {
     @apply text-sm font-semibold text-slate-200;
 }
 
-/* 신뢰도 관련 스타일 */
+/* Confidence styles */
 .meta-value.high-confidence {
     @apply text-green-400;
 }
@@ -1031,7 +1031,7 @@ aside + main {
     @apply text-red-400;
 }
 
-/* 우선순위 배지 색상 */
+/* Priority badge colours */
 .priority-badge.bg-red-600 {
     @apply bg-red-600 text-white;
 }
@@ -1044,7 +1044,7 @@ aside + main {
     @apply bg-green-600 text-white;
 }
 
-/* 반응형 개선 */
+/* Responsive improvements */
 @media (max-width: 768px) {
     .report-meta {
         @apply grid-cols-1 gap-3;
@@ -1065,7 +1065,7 @@ aside + main {
 }
 
 /* ============================= */
-/* 🧠 AI-Native 분석 결과 스타일링 */
+/* AI-Native analysis result styling */
 /* ============================= */
 
 .analysis-section {
@@ -1213,7 +1213,7 @@ aside + main {
     color: #94a3b8;
 }
 
-/* 인사이트 타입별 색상 */
+/* Colours by insight type */
 .insight-icon-blue { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
 .insight-icon-red { background: rgba(239, 68, 68, 0.2); color: #f87171; }
 .insight-icon-yellow { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
@@ -1222,12 +1222,12 @@ aside + main {
 .insight-icon-indigo { background: rgba(99, 102, 241, 0.2); color: #818cf8; }
 .insight-icon-default { background: rgba(71, 85, 105, 0.2); color: #94a3b8; }
 
-/* 이상 탐지 심각도 */
+/* Anomaly detection severity */
 .anomaly-low { border-left: 4px solid #4ade80; }
 .anomaly-medium { border-left: 4px solid #fbbf24; }
 .anomaly-high { border-left: 4px solid #f87171; }
 
-/* 복잡도 및 위험도 */
+/* Complexity and risk */
 .complexity-low { color: #4ade80; }
 .complexity-medium { color: #fbbf24; }
 .complexity-high { color: #f87171; }
@@ -1236,7 +1236,7 @@ aside + main {
 .risk-medium { color: #fb923c; }
 .risk-high { color: #ef4444; }
 
-/* 중요도 및 우선순위 */
+/* Importance and priority */
 .importance-low { color: #4ade80; }
 .importance-medium { color: #fbbf24; }
 .importance-high { color: #f87171; }
@@ -1245,12 +1245,12 @@ aside + main {
 .priority-medium { color: #fbbf24; }
 .priority-high { color: #f87171; }
 
-/* 심각도 */
+/* Severity */
 .severity-low { color: #4ade80; }
 .severity-medium { color: #fbbf24; }
 .severity-high { color: #f87171; }
 
-/* AI-Native 메트릭 */
+/* AI-Native metrics */
 .ai-metrics {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1309,7 +1309,7 @@ aside + main {
     color: #94a3b8;
 }
 
-/* 🎨 AI-Native 시각화 하이라이트 효과 */
+/* AI-Native visualization highlight effect */
 .mermaid-container .insight-highlight {
     stroke: #60a5fa !important;
     stroke-width: 3px !important;
@@ -1364,7 +1364,7 @@ aside + main {
     }
 }
 
-/* 🔥 인터랙티브 카드 애니메이션 */
+/* Interactive card animation */
 .analysis-card .card-content .expanded-content {
     max-height: 0;
     overflow: hidden;
@@ -1427,7 +1427,7 @@ aside + main {
     background: rgba(34, 197, 94, 0.3);
 }
 
-/* 🎯 사용자 접근 권한 리스트 */
+/* User access permission list */
 .user-access-list {
     display: flex;
     flex-direction: column;
@@ -1501,7 +1501,7 @@ aside + main {
     font-weight: 600;
 }
 
-/* 🌟 고급 AI 메트릭 카드 */
+/* Advanced AI metric cards */
 .ai-metrics-advanced {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -1622,7 +1622,7 @@ aside + main {
     color: #94a3b8;
 }
 
-/* 🎯 AI-Native 반응형 설정 */
+/* AI-Native responsive settings */
 @media (max-width: 768px) {
     .analysis-content {
         grid-template-columns: 1fr;
@@ -1654,10 +1654,10 @@ aside + main {
 }
 
 /* ========================================
-   🚀 AI 진단 시각화 전용 스타일
+   Styles of the AI diagnosis visualization
    ========================================== */
 
-/* AI 시각화 오버레이 애니메이션 */
+/* AI visualization overlay animation */
 @keyframes slideInFromLeft {
     from {
         opacity: 0;
@@ -1698,7 +1698,7 @@ aside + main {
     }
 }
 
-/* AI 시각화 컨테이너 */
+/* AI visualization container */
 .ai-visualization-overlay {
     position: absolute;
     z-index: 1000;
@@ -1713,7 +1713,7 @@ aside + main {
     transform: translateY(-2px);
 }
 
-/* AI 인사이트 오버레이 */
+/* AI insight overlay */
 .ai-insight-overlay {
     position: absolute;
     z-index: 1000;
@@ -1723,7 +1723,7 @@ aside + main {
     transition: all 0.3s ease;
 }
 
-/* AI 진단 Mermaid 다이어그램 스타일 */
+/* AI diagnosis Mermaid diagram style */
 .mermaid svg {
     background: radial-gradient(circle at center, rgba(15, 23, 42, 0.9) 0%, rgba(5, 8, 16, 0.95) 100%);
     border-radius: 12px;
@@ -1731,7 +1731,7 @@ aside + main {
     border: 1px solid rgba(71, 85, 105, 0.3);
 }
 
-/* AI 고위험 노드 스타일 */
+/* AI high-risk node style */
 .node.ai-high-risk {
     animation: aiPulse 2s infinite, aiHighRiskGlow 3s infinite;
     filter: drop-shadow(0 0 10px rgba(255, 107, 107, 0.8));
@@ -1772,7 +1772,7 @@ aside + main {
     }
 }
 
-/* AI 인사이트 노드 특수 스타일 */
+/* AI insight node style */
 .node.ai-insight-node {
     animation: aiInsightPulse 2s infinite;
     position: relative;
@@ -1798,7 +1798,7 @@ aside + main {
     }
 }
 
-/* AI 분석 엣지 스타일 */
+/* AI analysis edge style */
 .edgePath path {
     stroke-width: 2px;
     filter: drop-shadow(0 0 5px rgba(66, 165, 245, 0.5));
@@ -1837,7 +1837,7 @@ aside + main {
     50% { stroke-dashoffset: -20px; }
 }
 
-/* AI 토스트 알림 스타일 */
+/* AI toast notification style */
 .toast.ai-insight {
     background: linear-gradient(135deg, rgba(156, 39, 176, 0.95), rgba(123, 31, 162, 0.95));
     border-left: 4px solid #9c27b0;
@@ -1850,7 +1850,7 @@ aside + main {
     animation: slideInFromTop 0.4s ease-out;
 }
 
-/* AI 노드 분석 팝업 */
+/* AI node analysis popup */
 .ai-node-analysis {
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95));
     border: 1px solid rgba(99, 102, 241, 0.4);
@@ -1907,7 +1907,7 @@ aside + main {
     top: 0;
 }
 
-/* AI 캔버스 효과 */
+/* AI canvas effect */
 .canvas-container {
     position: relative;
     overflow: hidden;
@@ -1938,7 +1938,7 @@ aside + main {
     }
 }
 
-/* AI 로딩 애니메이션 */
+/* AI loading animation */
 .ai-loading {
     display: inline-block;
     width: 20px;
@@ -1955,7 +1955,7 @@ aside + main {
     }
 }
 
-/* AI 진단 버튼 특수 스타일 */
+/* AI diagnosis button style */
 .btn.ai-diagnosis {
     background: linear-gradient(135deg, #10b981 0%, #059669 100%);
     box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
@@ -1997,7 +1997,7 @@ aside + main {
     animation: float 1s infinite;
 }
 
-/* 반응형 AI 시각화 */
+/* Responsive AI visualization */
 @media (max-width: 768px) {
     .ai-visualization-overlay,
     .ai-insight-overlay {
@@ -2016,7 +2016,7 @@ aside + main {
     }
 }
 
-/* AI 진단 완료 상태 표시 */
+/* AI diagnosis completed state */
 .ai-diagnosis-complete {
     animation: aiSuccessGlow 2s ease-in-out;
 }
@@ -2033,14 +2033,14 @@ aside + main {
     }
 }
 
-/* AI 인사이트 카드 호버 효과 */
+/* AI insight card hover effect */
 .ai-insight-card:hover {
     transform: translateY(-5px);
     box-shadow: 0 10px 30px rgba(156, 39, 176, 0.3);
     animation: aiInsightPulse 1s infinite;
 }
 
-/* AI 분석 결과 섹션 */
+/* AI analysis result section */
 .ai-analysis-section {
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.8), rgba(30, 41, 59, 0.8));
     border: 1px solid rgba(99, 102, 241, 0.2);
@@ -2080,7 +2080,7 @@ aside + main {
     animation: aiPulse 2s infinite;
 }
 
-/* AI 권장사항 특수 스타일 */
+/* AI recommendation style */
 .ai-recommendation {
     background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1));
     border-left: 4px solid #6366f1;
@@ -2130,7 +2130,7 @@ aside + main {
     color: #22c55e;
 }
 
-/* AI 스캔 효과 */
+/* AI scan effect */
 .ai-scanning {
     position: relative;
     overflow: hidden;
@@ -2147,7 +2147,7 @@ aside + main {
     animation: aiScanline 1.5s infinite;
 }
 
-/* AI 진단 상태 표시 */
+/* AI diagnosis state */
 .ai-status-indicator {
     display: inline-flex;
     align-items: center;
@@ -2188,7 +2188,7 @@ aside + main {
     animation: aiPulse 0.5s infinite;
 }
 
-/* AI Studio - 간소화된 사용자 카드 스타일 */
+/* AI Studio - simplified user card style */
 .user-card-compact {
     background: linear-gradient(145deg, #1e293b, #334155);
     border: 1px solid #475569;
@@ -2305,7 +2305,7 @@ aside + main {
     transform: translateY(-1px);
 }
 
-/* 개선된 모달 스타일 */
+/* Improved modal style */
 .user-detail-modal-overlay {
     position: fixed;
     top: 0;
@@ -2432,7 +2432,7 @@ aside + main {
     transform: translateY(-1px);
 }
 
-/* Mermaid 다이어그램 개선 스타일 */
+/* Improved Mermaid diagram style */
 #mermaid-container, #fullscreen-mermaid-container {
     background: #0f172a;
     border-radius: 12px;
@@ -2445,7 +2445,7 @@ aside + main {
     border-radius: 8px;
 }
 
-/* 반응형 디자인 */
+/* Responsive design */
 @media (max-width: 768px) {
     .user-card-compact {
         padding: 0.75rem;
@@ -2470,7 +2470,7 @@ aside + main {
         flex-direction: column;
     }
 }
-/* docs/agent F-8: a console screen's main column (a flex item) may be narrower than its widest table, so the
+/* A console screen's main column (a flex item) may be narrower than its widest table, so the
    table scrolls in its own region instead of widening the page. A block that is no flex item is unchanged. */
 main {
     min-width: 0;
@@ -2482,7 +2482,7 @@ main {
     min-width: 12rem;
 }
 
-/* S10, K142: the pagination of the list screens (the first, the previous, the pages near the current one, the next and
+/* The pagination of the list screens (the first, the previous, the pages near the current one, the next and
    the last), the values of the policy list (policy-center.css), which loads them too. */
 .modern-pagination {
     display: flex;

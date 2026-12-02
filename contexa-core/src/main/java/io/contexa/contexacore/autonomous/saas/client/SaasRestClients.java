@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.saas.client;
 
 import io.contexa.contexacore.infra.ContexaReactorResources;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.web.client.RestClient;
 
@@ -43,7 +43,7 @@ final class SaasRestClients {
         return RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(ContexaReactorResources.onContexaLoops(ClientHttpRequestFactoryBuilder.detect()).build(
-                        ClientHttpRequestFactorySettings.defaults().withConnectTimeout(connectTimeout).withReadTimeout(readTimeout)))
+                        HttpClientSettings.defaults().withConnectTimeout(connectTimeout).withReadTimeout(readTimeout)))
                 .build();
     }
 }

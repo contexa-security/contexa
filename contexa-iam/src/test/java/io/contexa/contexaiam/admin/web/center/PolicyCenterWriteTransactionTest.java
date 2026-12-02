@@ -277,7 +277,7 @@ class PolicyCenterWriteTransactionTest {
     }
 
     @Test
-    @DisplayName("D41: the start of the application rewrites no policy expression")
+    @DisplayName("The start of the application rewrites no policy expression")
     void theStartRewritesNoExpression() {
         assertThat(Arrays.stream(PolicyCenterCommandService.class.getMethods())
                 .filter(method -> method.isAnnotationPresent(EventListener.class)))

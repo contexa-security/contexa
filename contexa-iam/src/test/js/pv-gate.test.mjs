@@ -1,4 +1,4 @@
-// Quality plan 3.4 and the approved mockup (second round): what the confirmation of "use for decisions" and of a canary
+// What the confirmation of "use for decisions" and of a canary
 // shows of the quality gate, as PV.gatePlan of the version screens' shared script computes it from the use check the
 // server answers: the state, the rows left open and the rows folded by result, the link to the comparison of the two
 // versions in place of the newly missed cases, the box to tick, the reason an override takes, and the way to measure a
@@ -117,7 +117,7 @@ const TOO_FEW = {status: 'WARNING', figures: {stopRoots: 25, stopRootsNeeded: 20
 const MUST_CATCH_FAILS = {status: 'BLOCKED', figures: {gradedCases: 10, unmeasuredCases: 0, failedCases: 1,
     failedAnswers: 1}, cases: ['VER-A1T']};
 const MISS_WORSE = {status: 'BLOCKED', figures: {worseRates: 1}, comparisons: [rate('MISS', 14 / 55, 23 / 55, 'WORSE', 0.055)]};
-/** Quality P35: the ten control cases the version in use blocks, all challenged by the candidate. */
+/** The ten control cases the version in use blocks, all challenged by the candidate. */
 const CONTROLS = ['VER-A1T', 'VER-S01', 'VER-S02', 'VER-K2', 'VER-A5T', 'VER-S03', 'VER-A3', 'VER-A6', 'VER-A1', 'VER-S04'];
 const CONTROLS_WEAKENED = {status: 'BLOCKED', figures: {gradedCases: 10, unmeasuredCases: 0, weakenedCases: 10,
     weakenedAnswers: 10, currentAlsoOutsideCases: 0, comparedWithCurrent: 1}, cases: CONTROLS};

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaidentity.security.exceptionhandling;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaidentity.domain.ErrorResponse;
 import io.contexa.contexacommon.enums.ErrorCode;
 import io.contexa.contexacommon.properties.MfaPageConfig;

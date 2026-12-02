@@ -21,7 +21,7 @@ import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ThreadPoolExecutor;
 
 /**
- * What the learning executor does with a task it has no room for (QF-25 b, R12). A {@link Deferrable} task, a decision
+ * What the learning executor does with a task it has no room for. A {@link Deferrable} task, a decision
  * document store that the enforcement hands over while it holds the request's lock, is deferred: its document is left
  * to the vector store retry, so the enforcement thread does not wait for the embedding and the store and the document
  * is not lost. Every other task runs on the thread that handed it over, as {@link ThreadPoolExecutor.CallerRunsPolicy}

@@ -57,6 +57,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.redisson.Redisson;
@@ -72,7 +73,7 @@ import org.springframework.data.redis.core.mapping.RedisMappingContext;
 import org.springframework.data.redis.repository.support.RedisRepositoryFactory;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
+import org.springframework.security.authentication.ott.OneTimeTokenAuthentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.statemachine.StateMachine;
@@ -115,7 +116,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 /**
- * PR-102: codes sent at once, through the filters, the state machine and the store of the application. The factor's own
+ * Codes sent at once, through the filters, the state machine and the store of the application. The factor's own
  * filter is the one thing stood in for: it spends the code and finishes the flow in the order of Spring's one-time token
  * filter and the success and failure handlers.
  */
@@ -196,6 +197,7 @@ class MfaDoubleClickTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A second click during the verification leaves the first to finish")
     @MethodSource("stores")
     void aSecondClickDuringTheVerificationLeavesTheFirstToFinish(Store store) throws Exception {
         build(store);
@@ -214,6 +216,7 @@ class MfaDoubleClickTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A double click never leaves the user outside")
     @MethodSource("stores")
     void aDoubleClickNeverLeavesTheUserOutside(Store store) throws Exception {
         build(store);
@@ -232,6 +235,7 @@ class MfaDoubleClickTest {
     }
 
     @ParameterizedTest
+    @DisplayName("A wrong code clicked twice leaves the next try")
     @MethodSource("stores")
     void aWrongCodeClickedTwiceLeavesTheNextTry(Store store) throws Exception {
         build(store);
@@ -253,6 +257,7 @@ class MfaDoubleClickTest {
 
     /** The limit counts the codes that were compared: one refused unread tells its sender nothing, and spends nothing. */
     @ParameterizedTest
+    @DisplayName("Wrong codes at once never get more comparisons than the limit")
     @MethodSource("stores")
     void wrongCodesAtOnceNeverGetMoreComparisonsThanTheLimit(Store store) throws Exception {
         build(store);
@@ -279,6 +284,7 @@ class MfaDoubleClickTest {
 
     /** A verification whose request died never ends: the state stays, and the user must be let back to the sign-in. */
     @ParameterizedTest
+    @DisplayName("A verification nobody finished gives way to the next request")
     @MethodSource("stores")
     void aVerificationNobodyFinishedGivesWayToTheNextRequest(Store store) throws Exception {
         build(store);
@@ -378,7 +384,7 @@ class MfaDoubleClickTest {
         String flow = "rc-fix-double-click-" + UUID.randomUUID();
         startedFlows.add(flow);
         MockHttpServletRequest request = request(flow, RIGHT);
-        FactorContext context = new FactorContext(flow, OneTimeTokenAuthenticationToken.authenticated(MfaFlowOnRedisTest.contexaUser(), ROLES), MfaState.NONE, FLOW);
+        FactorContext context = new FactorContext(flow, new OneTimeTokenAuthentication(MfaFlowOnRedisTest.contexaUser(), ROLES), MfaState.NONE, FLOW);
         context.setAttribute("challengeInitiated", true);
         context.setAttribute("challengeReason", "ZERO_TRUST_ADAPTIVE");
         integrator.initializeStateMachine(context, request, null);

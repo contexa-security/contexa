@@ -16,7 +16,6 @@
 package io.contexa.autoconfigure.properties;
 
 import io.contexa.contexacore.std.llm.client.AnthropicThinkingCapability;
-import io.contexa.contexacore.std.llm.client.ProviderAwareChatOptionsFactory;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Data;
@@ -28,9 +27,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class AnthropicModelCapabilitiesProperties {
 
     public static final String PREFIX = "contexa.llm.model-capabilities.anthropic";
-
-    /** The Claude models that refuse any sampling value but the default (regular expressions, comma separated). */
-    private String defaultSamplingOnlyPatterns = ProviderAwareChatOptionsFactory.ANTHROPIC_DEFAULT_SAMPLING_ONLY_PATTERNS;
 
     /**
      * What each Claude model takes of thinking and effort, read top down; the first row whose pattern matches the whole

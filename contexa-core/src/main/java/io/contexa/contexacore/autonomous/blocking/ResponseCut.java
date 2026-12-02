@@ -38,7 +38,7 @@ final class ResponseCut {
     private final String userId;
     private final long responseStartNanos;
     private volatile boolean cut;
-    /** R-12: the engine's own deny response of a decision made before the response; it carries no protected data. */
+    /** The engine's own deny response of a decision made before the response; it carries no protected data. */
     private volatile boolean ownDenyResponse;
     private volatile ServletOutputStream stream;
     private volatile PrintWriter writer;
@@ -71,7 +71,7 @@ final class ResponseCut {
         this.writer = writer;
     }
 
-    /** Marks the response as the engine's own deny response, which is not cut (R-12). */
+    /** Marks the response as the engine's own deny response, which is not cut. */
     void permitOwnDenyResponse() {
         ownDenyResponse = true;
     }

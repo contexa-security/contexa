@@ -42,7 +42,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The call limits and the denial alarm of agents (docs/agent A5-7, AG-11e; OWASP ASI02, ASI08; MCP rate limiting).
+ * The call limits and the denial alarm of agents (OWASP ASI02, ASI08; MCP rate limiting).
  * Every request of an agent is counted for its delegation (one person's work, the agent's decision key) and for the
  * agent across everyone it acts for, over the last minute. Past a limit the request is slowed down, or the agent is
  * stopped as a BLOCK stops it; within the limits, and for people, nothing changes. An agent whose requests are refused
@@ -62,7 +62,7 @@ public class AgentCallGuard {
 
     static final Duration MINUTE = Duration.ofMinutes(1);
     static final int CAPACITY = 20_000;
-    /** QF-42: how many keys of each count one call looks at for a count whose window has passed. */
+    /** How many keys of each count one call looks at for a count whose window has passed. */
     static final int FORGET_STEP = 4;
 
     private final SecurityZeroTrustProperties.CallLimit limits;
@@ -74,7 +74,7 @@ public class AgentCallGuard {
     private final Map<String, Deque<Instant>> calls = new ConcurrentHashMap<>();
     private final Map<String, Deque<Outcome>> outcomes = new ConcurrentHashMap<>();
     private final Map<String, Instant> lastReported = new ConcurrentHashMap<>();
-    /** Where the forgetting of idle counts goes on (QF-42); used by one call at a time. */
+    /** Where the forgetting of idle counts goes on; used by one call at a time. */
     private final ReentrantLock forgetting = new ReentrantLock();
     private Iterator<String> callKeys = Collections.emptyIterator();
     private Iterator<String> outcomeKeys = Collections.emptyIterator();
@@ -97,7 +97,7 @@ public class AgentCallGuard {
     }
 
     /**
-     * docs/agent G-9: whether limits are enforced; in the report-only mode (SHADOW) a passed limit is recorded as
+     * Whether limits are enforced; in the report-only mode (SHADOW) a passed limit is recorded as
      * {@code OBSERVED} and the request goes on.
      */
     public void setEnforcing(BooleanSupplier enforcing) {
@@ -137,7 +137,7 @@ public class AgentCallGuard {
                 : new Admission(true, admission.scope(), admission.calls(), admission.limit(), 0);
     }
 
-    /** How many requests the subject's delegation made in the last minute (A1-9 policy condition). */
+    /** How many requests the subject's delegation made in the last minute, which a policy condition reads. */
     public int recentCalls(ZeroTrustSubject subject) {
         if (subject == null || subject.agentId() == null) {
             return 0;
@@ -167,7 +167,7 @@ public class AgentCallGuard {
         }
         forgetIdle(now);
         int[] counted = new int[2];
-        // Counted within the key's entry, so forgetting an idle key cannot drop this outcome (QF-42).
+        // Counted within the key's entry, so forgetting an idle key cannot drop this outcome.
         outcomes.compute(key, (ignored, recent) -> {
             Deque<Outcome> window = recent != null ? recent : new ArrayDeque<>();
             synchronized (window) {
@@ -194,7 +194,7 @@ public class AgentCallGuard {
         forgetIdle(now);
         Instant since = now.minus(MINUTE);
         int[] counted = new int[1];
-        // Counted within the key's entry, so forgetting an idle key cannot drop this call (QF-42).
+        // Counted within the key's entry, so forgetting an idle key cannot drop this call.
         calls.compute(key, (ignored, recent) -> {
             Deque<Instant> window = recent != null ? recent : new ArrayDeque<>();
             synchronized (window) {
@@ -210,7 +210,7 @@ public class AgentCallGuard {
     }
 
     /**
-     * The seconds until the next request is within {@code limit} again (docs/agent CF-26): every counted call, the
+     * The seconds until the next request is within {@code limit} again: every counted call, the
      * refused ones too, stays in the minute, so as many of the oldest must leave it as leave one place under the
      * limit for that request. Calls made while waiting are counted and make the next wait longer.
      */
@@ -347,7 +347,7 @@ public class AgentCallGuard {
     }
 
     /**
-     * QF-42: forgets, a few keys on each call and whatever the infrastructure mode, the counts whose newest entry left
+     * Forgets, a few keys on each call and whatever the infrastructure mode, the counts whose newest entry left
      * its window (a minute for the calls, the alarm window for the outcomes) and the report times past their interval.
      * Such a count or time answers as no entry does, so no limit, alarm or report reads anything else; a call that
      * finds another one forgetting goes on without.

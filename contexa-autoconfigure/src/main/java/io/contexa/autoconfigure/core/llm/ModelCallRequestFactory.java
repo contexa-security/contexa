@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.net.URI;
 
 /**
- * K148: the request factory of an application's RestClient (the one a model client of Spring AI, OpenAI's or Anthropic's,
+ * The request factory of an application's RestClient (the one a model client of Spring AI, OpenAI's or Anthropic's,
  * is built with): a request of a model call of Contexa ({@link ModelCallScope}) goes over Contexa's Reactor Netty factory,
  * whose connection closes when the call is cut at its time limit; every other request goes over the application's factory
  * as it is. An application's blocking client (Apache HttpClient, Jetty) reads on to the end of an answer the call gave up.

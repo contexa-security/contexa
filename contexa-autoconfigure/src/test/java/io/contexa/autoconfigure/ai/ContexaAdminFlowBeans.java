@@ -15,13 +15,14 @@
  */
 package io.contexa.autoconfigure.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.ott.ContexaOneTimeTokens;
 import io.contexa.contexaidentity.security.service.ott.EmailOneTimeTokenService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.mockito.Mockito.mock;
 
@@ -44,8 +45,8 @@ class ContexaAdminFlowBeans {
     }
 
     @Bean(name = "contexaObjectMapper")
-    ObjectMapper contexaObjectMapper() {
-        return new ObjectMapper();
+    JsonMapper contexaObjectMapper() {
+        return ContexaJsonMappers.mapper();
     }
 
     @Bean(name = ContexaOneTimeTokens.BEAN_NAME)

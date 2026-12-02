@@ -24,7 +24,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K36 (decision D5): a signal the server itself confirmed, drawn on the VerifiedSignal line of the product version and
+ * A signal the server itself confirmed, drawn on the VerifiedSignal line of the product version and
  * of a version with the decision rules, is decisive evidence a BLOCK may rest on, so the response check does not ask
  * again for a BLOCK of such a request, and a version that replaces an answer breaking a rule keeps that BLOCK. A signal
  * of any other source is a requester's claim and leaves the BLOCK unsupported, as before.
@@ -56,7 +56,7 @@ class VerifiedSignalBlockEvidenceTest {
     }
 
     /**
-     * N1: the code VERIFIED_SIGNAL cites the VerifiedSignal line and holds on it; no other code may cite that line, and
+     * The code VERIFIED_SIGNAL cites the VerifiedSignal line and holds on it; no other code may cite that line, and
      * the code holds on no other line. The product version's system text names it with the line it cites.
      */
     @Test

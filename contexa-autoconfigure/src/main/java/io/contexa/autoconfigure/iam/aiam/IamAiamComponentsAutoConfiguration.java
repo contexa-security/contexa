@@ -36,7 +36,7 @@ public class IamAiamComponentsAutoConfiguration {
     @ConditionalOnMissingBean
     public PolicyGenerationTemplate policyGenerationTemplate(ObjectProvider<PromptVersionInUse> promptVersions) {
         PolicyGenerationTemplate template = new PolicyGenerationTemplate();
-        // Plan 3.11: the template draws the version the screens chose for it, else its product document.
+        // The template draws the version the screens chose for it, else its product document.
         template.setPromptVersions(promptVersions.getIfAvailable(PromptVersionInUse::productOnly));
         return template;
     }
@@ -45,7 +45,7 @@ public class IamAiamComponentsAutoConfiguration {
     @ConditionalOnMissingBean
     public PolicyGenerationStreamingTemplate policyGenerationStreamingTemplate(ObjectProvider<PromptVersionInUse> promptVersions) {
         PolicyGenerationStreamingTemplate template = new PolicyGenerationStreamingTemplate();
-        // Plan 3.11: the template draws the version the screens chose for it, else its product document.
+        // The template draws the version the screens chose for it, else its product document.
         template.setPromptVersions(promptVersions.getIfAvailable(PromptVersionInUse::productOnly));
         return template;
     }
@@ -54,7 +54,7 @@ public class IamAiamComponentsAutoConfiguration {
     @ConditionalOnMissingBean
     public ResourceNamingTemplate resourceNamingTemplate(ObjectProvider<PromptVersionInUse> promptVersions) {
         ResourceNamingTemplate template = new ResourceNamingTemplate();
-        // Plan 3.11: the template draws the version the screens chose for it, else its product document.
+        // The template draws the version the screens chose for it, else its product document.
         template.setPromptVersions(promptVersions.getIfAvailable(PromptVersionInUse::productOnly));
         return template;
     }
@@ -63,7 +63,7 @@ public class IamAiamComponentsAutoConfiguration {
     @ConditionalOnMissingBean
     public ConditionTemplatePromptTemplate conditionTemplatePromptTemplate(ObjectProvider<PromptVersionInUse> promptVersions) {
         ConditionTemplatePromptTemplate template = new ConditionTemplatePromptTemplate();
-        // Plan 3.11: the template draws the version the screens chose for it, else its product document.
+        // The template draws the version the screens chose for it, else its product document.
         template.setPromptVersions(promptVersions.getIfAvailable(PromptVersionInUse::productOnly));
         return template;
     }

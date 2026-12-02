@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.dashboard;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.admin.web.dashboard.DashboardDtos.DashboardView;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleMessages;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -35,7 +36,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * The admin dashboard (plan step 9, N1): its page and the JSON its script draws. The page carries the words of the
+ * The admin dashboard: its page and the JSON its script draws. The page carries the words of the
  * dashboard and of the Zero Trust console it reuses; the numbers come from {@code /contexa/admin/api/dashboard}. Both
  * are an administrator's, checked on each call as well as by the method security, as the Zero Trust console does.
  */
@@ -55,7 +56,7 @@ public class DashboardController {
                                @Qualifier("contexaObjectMapper") ObjectMapper objectMapper) {
         this.dashboardService = Objects.requireNonNull(dashboardService, "dashboardService");
         this.messages = messages;
-        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.objectMapper = objectMapper != null ? objectMapper : ContexaJsonMappers.mapper();
     }
 
     @GetMapping({"/contexa/admin", "/contexa/admin/", "/contexa/admin/dashboard"})

@@ -57,7 +57,7 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
  * <p>A client's own token (client credentials: the subject is the client) has no user account, whatever account carries
  * the client's name. It authenticates only for a client the {@link AgentClientDirectory} names as an approved agent in
  * service, or a client the settings list as a service client ({@code contexa.auth.oauth2.service-client-ids}), and then
- * carries the token's scopes only (A1-2, AG-12b). The internal client and every other client is refused as before, as
+ * carries the token's scopes only. The internal client and every other client is refused as before, as
  * is a token naming a user without an account.</p>
  */
 public class OAuth2JwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
@@ -138,7 +138,7 @@ public class OAuth2JwtAuthenticationConverter implements Converter<Jwt, Abstract
     }
 
     /**
-     * docs/agent A5-3: a token issued to a suspended agent is refused, its own and one it holds for a person, so the
+     * A token issued to a suspended agent is refused, its own and one it holds for a person, so the
      * suspension stops the agent whichever token it carries and whichever authorization server issued it. A directory that
      * cannot read the suspension refuses the token as well, for now.
      */

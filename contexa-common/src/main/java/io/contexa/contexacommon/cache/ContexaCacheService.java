@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.function.Supplier;
 

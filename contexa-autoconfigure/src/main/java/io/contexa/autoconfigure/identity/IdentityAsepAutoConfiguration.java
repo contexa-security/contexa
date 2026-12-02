@@ -33,11 +33,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
-import org.springframework.boot.autoconfigure.http.HttpMessageConverters;
+import org.springframework.boot.http.converter.autoconfigure.ServerHttpMessageConvertersCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.format.support.FormattingConversionService;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 
 import java.util.*;
@@ -50,14 +52,32 @@ import java.util.*;
 @Slf4j
 public class IdentityAsepAutoConfiguration {
 
-    private final HttpMessageConverters httpMessageConverters;
+    private final List<HttpMessageConverter<?>> messageConverters;
     private final ConversionService conversionService;
 
-    public IdentityAsepAutoConfiguration(ObjectProvider<HttpMessageConverters> httpMessageConvertersProvider,
+    public IdentityAsepAutoConfiguration(ObjectProvider<ServerHttpMessageConvertersCustomizer> serverConvertersCustomizers,
             ObjectProvider<ConversionService> conversionServiceProvider) {
-        this.httpMessageConverters = httpMessageConvertersProvider
-                .getIfAvailable(() -> new HttpMessageConverters(Collections.emptyList()));
+        this.messageConverters = serverMessageConverters(serverConvertersCustomizers);
         this.conversionService = conversionServiceProvider.getIfAvailable(FormattingConversionService::new);
+    }
+
+    /**
+     * The message converters of the application's Spring MVC: Spring Boot gives them to MVC through its server converter
+     * customizers, applied in their order to the builder MVC starts from. Without any customizer, the defaults of that
+     * builder, as MVC has them without Spring Boot.
+     */
+    static List<HttpMessageConverter<?>> serverMessageConverters(
+            ObjectProvider<ServerHttpMessageConvertersCustomizer> serverConvertersCustomizers) {
+        HttpMessageConverters.ServerBuilder builder = HttpMessageConverters.forServer();
+        List<ServerHttpMessageConvertersCustomizer> customizers = serverConvertersCustomizers.orderedStream().toList();
+        if (customizers.isEmpty()) {
+            builder.registerDefaults();
+        } else {
+            customizers.forEach(customizer -> customizer.customize(builder));
+        }
+        List<HttpMessageConverter<?>> converters = new ArrayList<>();
+        builder.build().forEach(converters::add);
+        return Collections.unmodifiableList(converters);
     }
 
     @Bean(name = "contexaSecurityExceptionHandlerMethodRegistry")
@@ -80,8 +100,8 @@ public class IdentityAsepAutoConfiguration {
         resolvers.add(new SecurityRequestAttributeArgumentResolver());
         resolvers.add(new SecuritySessionAttributeArgumentResolver());
 
-        if (this.httpMessageConverters != null && !this.httpMessageConverters.getConverters().isEmpty()) {
-            resolvers.add(new SecurityRequestBodyArgumentResolver(this.httpMessageConverters.getConverters()));
+        if (!this.messageConverters.isEmpty()) {
+            resolvers.add(new SecurityRequestBodyArgumentResolver(this.messageConverters));
         } else {
             log.warn(
                     "ASEP: HttpMessageConverters bean not available or empty. SecurityRequestBodyArgumentResolver will not be fully functional.");
@@ -95,9 +115,9 @@ public class IdentityAsepAutoConfiguration {
     @ConditionalOnMissingBean(name = "contexaAsepDefaultReturnValueHandlers")
     public List<SecurityHandlerMethodReturnValueHandler> asepDefaultReturnValueHandlers() {
         List<SecurityHandlerMethodReturnValueHandler> handlers = new ArrayList<>();
-        if (this.httpMessageConverters != null && !this.httpMessageConverters.getConverters().isEmpty()) {
-            handlers.add(new ResponseEntityReturnValueHandler(this.httpMessageConverters.getConverters()));
-            handlers.add(new SecurityResponseBodyReturnValueHandler(this.httpMessageConverters.getConverters()));
+        if (!this.messageConverters.isEmpty()) {
+            handlers.add(new ResponseEntityReturnValueHandler(this.messageConverters));
+            handlers.add(new SecurityResponseBodyReturnValueHandler(this.messageConverters));
         } else {
             log.warn(
                     "ASEP: HttpMessageConverters bean not available or empty. ResponseEntityReturnValueHandler and SecurityResponseBodyReturnValueHandler will not be fully functional.");
@@ -129,13 +149,12 @@ public class IdentityAsepAutoConfiguration {
             SecurityExceptionHandlerMethodRegistry methodRegistry,
             @Qualifier("contexaAsepDefaultArgumentResolvers") List<SecurityHandlerMethodArgumentResolver> defaultArgumentResolvers,
             @Qualifier("contexaAsepDefaultReturnValueHandlers") List<SecurityHandlerMethodReturnValueHandler> defaultReturnValueHandlers,
-            HttpMessageConverters httpMessageConverters,
             @Qualifier("contexaAsepDslAttributesMapping") Map<String, Class<? extends BaseAsepAttributes>> dslAttributesMapping) {
         AsepConfigurer configurer = new AsepConfigurer(
                 methodRegistry,
                 defaultArgumentResolvers,
                 defaultReturnValueHandlers,
-                httpMessageConverters,
+                this.messageConverters,
                 dslAttributesMapping);
         return configurer;
     }

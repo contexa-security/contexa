@@ -20,8 +20,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexaiam.domain.dto.PolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
@@ -42,7 +40,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.Mock;
 import org.mockito.quality.Strictness;
 import org.modelmapper.ModelMapper;
-
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PolicyVersionServiceTest {
@@ -62,15 +62,15 @@ class PolicyVersionServiceTest {
         return Policy.builder().id(id).name(name).effect(Policy.Effect.ALLOW).priority(100).build();
     }
 
-    // ── 1. 버전 생성 ────────────────────────────────────────────
+    // ── 1. Version creation ─────────────────────────────────────
 
     @Nested
-    @DisplayName("버전 생성")
+    @DisplayName("Version creation")
     class CreateVersion {
 
         @Test
-        @DisplayName("정책 생성 시 버전 번호 1로 스냅샷을 저장함")
-        void createFirstVersion() throws JsonProcessingException {
+        @DisplayName("Creating a policy saves a snapshot as version 1")
+        void createFirstVersion() {
             Policy policy = buildPolicy(10L, "test-policy");
             when(versionRepository.findMaxVersionNumber(10L)).thenReturn(0);
             when(modelMapper.map(policy, PolicyDto.class)).thenReturn(new PolicyDto());
@@ -87,8 +87,8 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("기존 버전이 있으면 다음 번호로 생성함")
-        void createNextVersion() throws JsonProcessingException {
+        @DisplayName("With an existing version the next number is created")
+        void createNextVersion() {
             Policy policy = buildPolicy(10L, "test-policy");
             when(versionRepository.findMaxVersionNumber(10L)).thenReturn(3);
             when(modelMapper.map(policy, PolicyDto.class)).thenReturn(new PolicyDto());
@@ -101,12 +101,12 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("직렬화 실패 시 빈 JSON으로 저장함")
-        void serializationFailureFallback() throws JsonProcessingException {
+        @DisplayName("A serialization failure saves an empty JSON")
+        void serializationFailureFallback() {
             Policy policy = buildPolicy(10L, "test-policy");
             when(versionRepository.findMaxVersionNumber(10L)).thenReturn(0);
             when(modelMapper.map(policy, PolicyDto.class)).thenReturn(new PolicyDto());
-            when(objectMapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("fail") {});
+            when(objectMapper.writeValueAsString(any())).thenThrow(new JacksonException("fail") {});
             when(versionRepository.save(any(PolicyVersion.class))).thenAnswer(inv -> inv.getArgument(0));
 
             PolicyVersion result = service.createVersion(policy, ChangeType.CREATED, null);
@@ -115,8 +115,8 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("changeReason이 null이어도 정상 생성됨")
-        void nullReasonAllowed() throws JsonProcessingException {
+        @DisplayName("Created normally even when changeReason is null")
+        void nullReasonAllowed() {
             Policy policy = buildPolicy(10L, "test");
             when(versionRepository.findMaxVersionNumber(10L)).thenReturn(0);
             when(modelMapper.map(policy, PolicyDto.class)).thenReturn(new PolicyDto());
@@ -130,14 +130,14 @@ class PolicyVersionServiceTest {
         }
     }
 
-    // ── 2. 버전 이력 조회 ───────────────────────────────────────
+    // ── 2. Version history lookup ───────────────────────────────
 
     @Nested
-    @DisplayName("버전 이력 조회")
+    @DisplayName("Version history lookup")
     class GetVersions {
 
         @Test
-        @DisplayName("정책 ID로 버전 이력을 내림차순 조회함")
+        @DisplayName("The version history is read by policy ID in descending order")
         void getVersionsByPolicyId() {
             PolicyVersion v2 = PolicyVersion.builder().policyId(10L).versionNumber(2).build();
             PolicyVersion v1 = PolicyVersion.builder().policyId(10L).versionNumber(1).build();
@@ -152,7 +152,7 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("버전이 없으면 빈 목록을 반환함")
+        @DisplayName("Returns an empty list without versions")
         void emptyVersions() {
             when(versionRepository.findByPolicyIdOrderByVersionNumberDesc(99L))
                     .thenReturn(List.of());
@@ -163,7 +163,7 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("특정 버전 번호로 단건 조회함")
+        @DisplayName("Reads a single version by its number")
         void getSpecificVersion() {
             PolicyVersion v = PolicyVersion.builder().policyId(10L).versionNumber(2).build();
             when(versionRepository.findByPolicyIdAndVersionNumber(10L, 2))
@@ -176,15 +176,15 @@ class PolicyVersionServiceTest {
         }
     }
 
-    // ── 3. 스냅샷 역직렬화 ──────────────────────────────────────
+    // ── 3. Snapshot deserialization ─────────────────────────────
 
     @Nested
-    @DisplayName("스냅샷 역직렬화")
+    @DisplayName("Snapshot deserialization")
     class DeserializeSnapshot {
 
         @Test
-        @DisplayName("유효한 JSON 스냅샷을 PolicyDto로 역직렬화함")
-        void deserializeValid() throws JsonProcessingException {
+        @DisplayName("A valid JSON snapshot is deserialized into a PolicyDto")
+        void deserializeValid() {
             PolicyVersion version = PolicyVersion.builder()
                     .snapshotJson("{\"name\":\"test\"}").build();
             PolicyDto dto = new PolicyDto();
@@ -198,12 +198,12 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("잘못된 JSON이면 빈 Optional을 반환함")
-        void deserializeInvalid() throws JsonProcessingException {
+        @DisplayName("Invalid JSON returns an empty Optional")
+        void deserializeInvalid() {
             PolicyVersion version = PolicyVersion.builder()
                     .id(1L).snapshotJson("invalid").build();
             when(objectMapper.readValue("invalid", PolicyDto.class))
-                    .thenThrow(new JsonProcessingException("parse error") {});
+                    .thenThrow(new JacksonException("parse error") {});
 
             Optional<PolicyDto> result = service.deserializeSnapshot(version);
 
@@ -211,16 +211,16 @@ class PolicyVersionServiceTest {
         }
     }
 
-    // ── 4. 버전 비교 ────────────────────────────────────────────
+    // ── 4. Version comparison ───────────────────────────────────
 
     @Nested
-    @DisplayName("버전 비교")
+    @DisplayName("Version comparison")
     class CompareVersions {
 
         @Test
-        @DisplayName("두 버전 간 변경된 필드를 비교함")
+        @DisplayName("Compares the fields changed between two versions")
         @SuppressWarnings("unchecked")
-        void compareDifferentVersions() throws JsonProcessingException {
+        void compareDifferentVersions() {
             PolicyVersion v1 = PolicyVersion.builder()
                     .policyId(10L).versionNumber(1).snapshotJson("{\"name\":\"old\"}").build();
             PolicyVersion v2 = PolicyVersion.builder()
@@ -242,9 +242,9 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("동일한 버전이면 변경사항이 없음")
+        @DisplayName("The same version has no changes")
         @SuppressWarnings("unchecked")
-        void compareIdenticalVersions() throws JsonProcessingException {
+        void compareIdenticalVersions() {
             PolicyVersion v1 = PolicyVersion.builder()
                     .policyId(10L).versionNumber(1).snapshotJson("{}").build();
             PolicyVersion v2 = PolicyVersion.builder()
@@ -261,7 +261,7 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("존재하지 않는 버전 비교 시 예외 발생")
+        @DisplayName("Comparing a version that does not exist throws")
         void compareNonExistentVersion() {
             when(versionRepository.findByPolicyIdAndVersionNumber(10L, 1)).thenReturn(Optional.empty());
 
@@ -271,9 +271,9 @@ class PolicyVersionServiceTest {
         }
 
         @Test
-        @DisplayName("필드가 추가되거나 제거된 경우도 감지함")
+        @DisplayName("Detects added or removed fields too")
         @SuppressWarnings("unchecked")
-        void compareWithAddedAndRemovedFields() throws JsonProcessingException {
+        void compareWithAddedAndRemovedFields() {
             PolicyVersion v1 = PolicyVersion.builder()
                     .policyId(10L).versionNumber(1).snapshotJson("v1").build();
             PolicyVersion v2 = PolicyVersion.builder()

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.measure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
@@ -40,10 +40,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -67,7 +69,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Quality plan 3.3, 3.9, 9 on a database with the schema of a new installation, the replay stood in for: a version is
+ * On a database with the schema of a new installation, the replay stood in for: a version is
  * measured on a published case set, each case run as many times as asked, and scored on the first answer and on the
  * final action the closing rules give; the measurement waits in the line of the trials and its calls wait behind the
  * decisions; an answer kept for the same case, version, model setting and run is used again; a measurement a server
@@ -79,7 +81,7 @@ class PromptQualityMeasurementsPostgresTest {
 
     private static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
     private static final String SCOPE = PromptVersionService.PLATFORM_SCOPE;
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     private static final Map<String, String> SETTINGS = Map.of("layer1.model", "stand-in-model");
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
@@ -259,7 +261,7 @@ class PromptQualityMeasurementsPostgresTest {
 
     // ----- the tests -----
 
-    /** Quality plan 5 stage 3: one version measured on the default set, and its metrics with their ranges. */
+    /** One version measured on the default set, and its metrics with their ranges. */
     @Test
     void theDefaultSetIsMeasuredRunByRunAndScoredOnBothBases() throws Exception {
         PromptQualityCases cases = cases(all.cases());
@@ -322,7 +324,7 @@ class PromptQualityMeasurementsPostgresTest {
                 id)).isEqualTo(210);
     }
 
-    /** Quality plan 3.3: the measurement waits in the line the trials wait in, one job after the other. */
+    /** The measurement waits in the line the trials wait in, one job after the other. */
     @Test
     void aMeasurementWaitsInTheLineOfTheTrials() throws Exception {
         List<QualityCase> three = all.cases().subList(0, 3);
@@ -378,10 +380,10 @@ class PromptQualityMeasurementsPostgresTest {
     }
 
     /**
-     * Quality P32: a measurement taken anew uses no kept answer, so the model is asked for every answer and the
+     * A measurement taken anew uses no kept answer, so the model is asked for every answer and the
      * estimate counts every one as a replay; it is marked, and with the first measurement of the version, whose answers
      * are its own too, it gives the quality gate its noise, which a measurement that used the kept answers again does
-     * not. Quality plan 3.2: each replay reads the version of the measurement's scope and is drawn in the time zone
+     * not. Each replay reads the version of the measurement's scope and is drawn in the time zone
      * the case fixes.
      */
     @Test
@@ -421,7 +423,7 @@ class PromptQualityMeasurementsPostgresTest {
         assertThat(askedWith).hasSize(12).containsOnly(SCOPE + "|UTC");
     }
 
-    /** Quality plan 3.3, 6: a measurement a stopped server left is resumed where it stopped, by another server. */
+    /** A measurement a stopped server left is resumed where it stopped, by another server. */
     @Test
     void aMeasurementAServerLeftIsResumedCaseByCaseAndRunByRun() throws Exception {
         List<QualityCase> three = all.cases().subList(0, 3);
@@ -461,7 +463,7 @@ class PromptQualityMeasurementsPostgresTest {
     }
 
     /**
-     * Quality plan 3.5, 3.9 (supplement U1): what follows a measurement once done is told to every listener added, in
+     * What follows a measurement once done is told to every listener added, in
      * order; one that fails leaves the measurement done and the others told.
      */
     @Test
@@ -490,7 +492,7 @@ class PromptQualityMeasurementsPostgresTest {
         assertThat(measurements.find(id).orElseThrow().status()).isEqualTo(PromptQualityMeasurements.DONE);
     }
 
-    /** Quality plan 9, 6: one server at a time runs measurements, and a cancellation on another reaches it. */
+    /** One server at a time runs measurements, and a cancellation on another reaches it. */
     @Test
     void twoServersShareOneLockAndACancellationReachesTheServerThatRuns() throws Exception {
         List<QualityCase> three = all.cases().subList(0, 3);
@@ -635,6 +637,40 @@ class PromptQualityMeasurementsPostgresTest {
         assertThat(measure.modelCalls()).isEqualTo(10);
         assertThat(measure.expectedMinCalls()).isEqualTo(9);
         assertThat(measure.callLimit()).isEqualTo(10);
+    }
+
+    /**
+     * The next case is looked at while the answer before it still runs: the stand-in waits before it answers, so the
+     * check made before the slot sees the calls of the answers already kept only. The limit is looked at again once the
+     * slot is free, and the measurement stops at it.
+     */
+    @Test
+    @DisplayName("The call limit stops the measurement at it while the answer before is still running")
+    void theCallLimitHoldsWhileThePreviousAnswerIsStillRunning() throws Exception {
+        List<QualityCase> three = all.cases().subList(0, 3);
+        PromptQualityCases cases = cases(three);
+        cases.publish(SCOPE, PROMPT, "admin");
+        PromptQualityMeasurements limited = measurements(cases, standIn(given -> {
+            pause(150);
+            return answered(given, "ESCALATE", SealedDecisionReplayService.Outcome.ANSWERED,
+                    List.of(secondPass("BLOCK", SealedDecisionReplayService.Outcome.ANSWERED)));
+        }), settings(1, 2, 10), QualityMeasureLock.local(), "server-a", SETTINGS, line());
+
+        long id = limited.start(SCOPE, PROMPT, 1, null, 3, "admin");
+        PromptQualityMeasurements.Measure measure = await(limited, id, PromptQualityMeasurements.FAILED);
+
+        assertThat(measure.failure()).startsWith("CALL_LIMIT_REACHED");
+        assertThat(measure.answered()).isEqualTo(5);
+        assertThat(measure.modelCalls()).isEqualTo(10);
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        }
+        catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Test

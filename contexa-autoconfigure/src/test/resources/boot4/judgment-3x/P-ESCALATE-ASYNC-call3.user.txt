@@ -1,0 +1,54 @@
+[user]
+=== USER BASELINE (learned; time zone UTC) ===
+Evidence: collector PERSONAL_WORK_PROFILE, window 30 days (11-01..12-01), observations 1 over 1 days, fallback 100%, unknown 0%, evidence WEAK, scope personal; causes only 1 observations in the window, below the minimum 10; the last 7 days hold 1 observations, below the minimum 10; the view uses the last 30 days; action family inferred from protectableMethod in 1 of 1 observations; workProfile.frequentProtectableResources needs caution: observations=1 | daysCovered=1 | fallback=0% | unknown=0% | evidenceState=thin coverage; workProfile.normalAccessWindow needs caution: observations=1 | daysCovered=1 | fallback=0% | unknown=0% | evidenceState=thin coverage; workProfile.protectableInvocationDensity needs caution: observations=1 | daysCovered=1 | fallback=100% | unknown=0% | evidenceState=thin coverage, fallback-derived | fallbackSources=className+methodName, collector PERSONAL_WORK_PROFILE, provenance collector=PROTECTABLE_WORK_PROFILE_COLLECTOR,window=30d,observations=1,daysCovered=1,resourceSources=requestPath,actionSources=protectableMethod,resourceFallback=0%,actionFallback=100%, warnings workProfile.frequentProtectableResources has thin or fallback-heavy evidence; observations=1 | daysCovered=1 | fallback=0% | unknown=0% | evidenceState=thin coverage; workProfile.frequentActionFamilies has thin or fallback-heavy evidence; observations=1 | daysCovered=1 | fallback=100% | unknown=0% | evidenceState=thin coverage, fallback-derived; workProfile.protectableInvocationDensity has thin or fallback-heavy evidence; observations=1 | daysCovered=1 | fallback=100% | unknown=0% | evidenceState=thin coverage, fallback-derived; Work profile baseline is thin.; Action family baseline includes fallback-derived signals., collector ROLE_SCOPE_PROFILE, provenance Scope tags READ | Scopes from scopeTags | Permissions from effectivePermissions | Allowed role-scope observations 0, warnings Role scope field roleScope.expectedResourceFamilies has thin or fallback-heavy evidence.; Role scope field roleScope.expectedActionFamilies has thin or fallback-heavy evidence.; Role scope field roleScope.recentPermissionChanges has thin or fallback-heavy evidence.; Role scope baseline is thin.
+[B1] BaselineStatus: PROVISIONAL (1 learned requests, personal baseline AVAILABLE, not established: 1 of 20 learned requests; learned on 1 of 5 dates; only 1 learnings to check that new values stopped (10 needed))
+UsualHours: 14 (seen 14)
+UsualDays: Tue
+UsualNetworks: 127.0.0.0/24
+UsualDevices: not learned
+UsualLoginMethods: not learned
+UsualTargets: not learned
+UsualActions: READ 1 (evidence WEAK: action family inferred from protectableMethod in 1 of 1 observations)
+UsualResourceClass: NORMAL 1
+UsualExportSize: not learned
+UsualRequestRate: not learned
+UsualPrivilegedActions: 0 of 1 observations
+WorkProfile: 1 protected requests in the last 30 days; protectable share 1.00
+
+=== SESSION (computed) ===
+[S1] ChallengeVerified: none
+
+=== REQUEST (time zone UTC) ===
+Subject: customer-user (HUMAN_USER, account age not known)
+[R1] Credential: user access token, not bound to a key
+[R2] Permissions: SCOPE_read, read; source host (SECURITY_CONTEXT)
+[R3] Time: Tue 14:25
+[R4] Action: READ (inferred from method name) GET (template /api/orders, method OrderService.list)
+[R5] ResourceClass: NORMAL (sensitivity MEDIUM)
+[R6] Network: 127.0.0.1 (127.0.0.0/24)
+[R7] Device: unparsed user agent
+
+=== RECORDS AND COMPARISONS (time zone UTC) ===
+[F1] DeviationsFromBaseline: 0 of 5 compared; not compared: device (the request does not state it), login method (the request does not state it), target (the request does not state it), size (the request does not state it), rate (no usual rate in the view); closest of the past records read for this action matches 1 of 1 on time, login method and browser
+[F2] SameAsBaseline: time 14 seen 1 of 1 on 1 of 1 days, first 12-01 Tue (0 min before this request), last 12-01 Tue (0 min before this request); day Tue seen 1 of 1 on 1 of 1 days, first 12-01 Tue (0 min before this request), last 12-01 Tue (0 min before this request); network 127.0.0.0/24 seen 1 of 1 on 1 of 1 days, first 12-01 Tue (0 min before this request), last 12-01 Tue (0 min before this request); action READ seen 1 of 1 on 1 of 1 days, first 12-01 Tue (0 min before this request), last 12-01 Tue (0 min before this request); class NORMAL seen 1 of 1 on 1 of 1 days, first 12-01 Tue (0 min before this request), last 12-01 Tue (0 min before this request)
+SeenCombination: this combination seen 1 times (scope PERSONAL_RETRIEVED_SUBSET; compared accessHour, actionFamily, resourceFamily, pathFamily)
+[F3] AuthorizationEffect: ALLOW (METHOD_AUTHORIZATION_CHECK)
+
+=== PAST RECORDS (scope PERSONAL_RETRIEVED_SUBSET; time zone UTC) ===
+PastRecordsState: 1 record of 1 candidates (1 authorized, 0 denied, relevance SAME_RESOURCE, PROJECTED)
+PastRecordsPermission: records filtered by the requester's permission: no
+[P1] PastRecordCounts: READ on this target 1 (last 0 min before this request); on other targets 0; entry point GET /api/orders used 1 time before
+[P2] PastRecord1: 12-01 Tue 14:24 (0 min before this request) / READ / /api/orders / no target / items not recorded / class NORMAL / 127.0.0.0/24 zone not recorded / device not recorded / login not recorded / allowed / same target: yes / learned: by the model alone / authorized as ALLOWED_USER_SCOPE (scope USER, purpose match)
+[P3] PastDeniedDecision1: 12-01 Tue 14:25 (0 min before this request) READ no-target -> BLOCK (not verified)
+
+=== UNKNOWN ===
+Coverage: context coverage SCOPE_AWARE; missing Session identity is unavailable., Effective roles are unavailable., Session MFA state is unavailable.; coverage warnings Resource business label is missing; business-purpose naming is partial, so rely more heavily on resource identity and sensitivity.; Device context is partial; client-environment comparisons remain limited.; Request intent signals are partial.; Session narrative is incomplete; sequence-based reasoning is partial.; Personal work profile evidence is WEAK: only 1 observations in the window, below the minimum 10; the last 7 days hold 1 observations, below the minimum 10; the view uses the last 30 days; action family inferred from protectableMethod in 1 of 1 observations; workProfile.frequentProtectableResources needs caution: observations=1 | daysCovered=1 | fallback=0% | unknown=0% | evidenceState=thin coverage; workProfile.normalAccessWindow needs caution: observations=1 | daysCovered=1 | fallback=0% | unknown=0% | evidenceState=thin coverage; workProfile.protectableInvocationDensity needs caution: observations=1 | daysCovered=1 | fallback=100% | unknown=0% | evidenceState=thin coverage, fallback-derived | fallbackSources=className+methodName.; Role scope profile exists but remains thin, fallback-heavy, or comparison-incomplete.; Peer cohort delta is missing.; Friction and approval history is missing.; Reasoning memory is missing.; bridge AUTHORIZATION_CONTEXT
+Unknown: not-integrated: [U1] Assignment, [U2] ClientSignals, [U3] FailedLogins, [U4] LoginMethod, [U5] MfaFailures, [U6] OnCall, [U7] PeerCohort, [U8] Policy, [U9] RecentPermissionChanges, [U10] RepeatInSession, [U11] RequestsInSession, [U12] Roles, [U13] SessionAge, [U14] Target, [U15] TemporaryElevation, [U16] Ticket, [U17] Travel; unavailable-now: [U18] RoleScope (no peers besides the user)
+
+=== UNTRUSTED TEXT (untrusted) ===
+UntrustedText1: source=user agent (requester); "Python-urllib/3.13"
+UntrustedText2: source=request path (requester); "/api/orders"
+
+=== SECOND PASS (only the facts gathered after the first pass) ===
+FirstPassVerdict: ESCALATE
+NewlyKnown: PastRecord{i}: none new (first pass: retrieved, AVAILABLE)

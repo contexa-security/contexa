@@ -16,14 +16,14 @@
 package io.contexa.autoconfigure.ai;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.actuate.health.CompositeHealthContributor;
-import org.springframework.boot.actuate.health.DefaultHealthContributorRegistry;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthContributor;
-import org.springframework.boot.actuate.health.HealthContributorRegistry;
-import org.springframework.boot.actuate.health.HealthIndicator;
-import org.springframework.boot.actuate.health.NamedContributor;
-import org.springframework.boot.actuate.jdbc.DataSourceHealthIndicator;
+import org.springframework.boot.health.contributor.CompositeHealthContributor;
+import org.springframework.boot.health.registry.DefaultHealthContributorRegistry;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthContributor;
+import org.springframework.boot.health.contributor.HealthContributors;
+import org.springframework.boot.health.registry.HealthContributorRegistry;
+import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.jdbc.health.DataSourceHealthIndicator;
 
 import javax.sql.DataSource;
 import java.util.ArrayList;
@@ -47,7 +47,9 @@ class HostHealthWithoutContexaDatabaseTest {
         if (db != null) {
             contributors.put("db", db);
         }
-        return new DefaultHealthContributorRegistry(contributors);
+        DefaultHealthContributorRegistry registry = new DefaultHealthContributorRegistry();
+        contributors.forEach(registry::registerContributor);
+        return registry;
     }
 
     private static void standAside(HealthContributorRegistry registry) {
@@ -76,8 +78,8 @@ class HostHealthWithoutContexaDatabaseTest {
         HealthContributor db = registry.getContributor("db");
         assertThat(db).isInstanceOf(CompositeHealthContributor.class);
         List<String> names = new ArrayList<>();
-        for (NamedContributor<HealthContributor> member : (CompositeHealthContributor) db) {
-            names.add(member.getName());
+        for (HealthContributors.Entry member : (CompositeHealthContributor) db) {
+            names.add(member.name());
         }
         assertThat(names).containsExactlyInAnyOrder("dataSource", "reports");
     }

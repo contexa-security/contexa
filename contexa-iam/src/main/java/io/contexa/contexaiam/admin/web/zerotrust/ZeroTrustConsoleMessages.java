@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
 import org.springframework.core.io.ClassPathResource;
@@ -86,7 +86,7 @@ public final class ZeroTrustConsoleMessages {
         }
         try {
             return objectMapper.writeValueAsString(resolved).replace("</", "<\\/");
-        } catch (JsonProcessingException unwritable) {
+        } catch (JacksonException unwritable) {
             log.error("[ZeroTrustConsole] The console's messages could not be written", unwritable);
             return "{}";
         }

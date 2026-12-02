@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
 /**
- * The output format of the security decision prompt (plan 6-2): the format part of the product prompt document with the
+ * The output format of the security decision prompt: the format part of the product prompt document with the
  * schema of the output contract v5 in place, worked out once with the product version.
  */
 final class SecurityDecisionContractSectionBuilder {

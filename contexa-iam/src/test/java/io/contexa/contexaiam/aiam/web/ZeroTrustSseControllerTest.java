@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * IAM-D04: a client that left the analysis page breaks its stream. The failed write comes back to the subscription on
+ * A client that left the analysis page breaks its stream. The failed write comes back to the subscription on
  * the async dispatch; it is the normal end of the subscription and is answered quietly, not thrown to the container
  * (which logged it as a servlet ERROR with a stack).
  */

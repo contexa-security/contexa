@@ -22,7 +22,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The security decision bundle this build runs (plan 6-2): one, the product prompt of its release. What a decision's
+ * The security decision bundle this build runs: one, the product prompt of its release. What a decision's
  * prompt says and does beyond it is the version the decision runs (its parts and their effects), not another bundle:
  * the earlier bundles v19, v20 and v21 and the measured v1.0 variants are gone, and their functions are parts of the
  * product prompt document a version includes.

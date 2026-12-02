@@ -15,8 +15,11 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,7 +32,7 @@ import java.util.Optional;
 
 /**
  * The measurements Contexa took of its own versions on the default case set before a release, shipped with the
- * product (plan 3.4). An installation uses one only for the version with the same content, on the same case set
+ * product. An installation uses one only for the version with the same content, on the same case set
  * version, under the same server settings that change an answer; any other installation measures the version itself.
  * Without the resource there is none.
  *
@@ -56,7 +59,7 @@ public final class QualityShippedMeasurements {
     /** The version of the form of the document this reader reads. */
     public static final int DOCUMENT_FORMAT = 1;
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final QualityShippedMeasurements NONE = new QualityShippedMeasurements(List.of());
 
     /**
@@ -116,30 +119,48 @@ public final class QualityShippedMeasurements {
         }
     }
 
-    /** The measurements of the document; a document of another format is refused. */
+    /**
+     * The measurements of the document; a document of another format is refused.
+     *
+     * @throws IOException when the stream cannot be read or its text is no JSON
+     */
     public static QualityShippedMeasurements read(InputStream json) throws IOException {
-        JsonNode document = JSON.readTree(json);
-        if (document == null || document.path("format").asInt(-1) != DOCUMENT_FORMAT) {
+        JsonNode document;
+        try {
+            document = JSON.readTree(json);
+        }
+        catch (JacksonException exception) {
+            throw new IOException(exception.getMessage(), exception);
+        }
+        if (document == null || JsonNodeValues.asInt(document.path("format"), -1) != DOCUMENT_FORMAT) {
             throw new IllegalArgumentException("The shipped measurements are not of format " + DOCUMENT_FORMAT);
         }
         List<Shipped> read = new ArrayList<>();
         for (JsonNode item : document.path("measurements")) {
             List<QualityAnswer> answers = new ArrayList<>();
             for (JsonNode answer : item.path("answers")) {
-                answers.add(new QualityAnswer(answer.path("caseKey").asText(null), answer.path("run").asInt(0),
-                        QualityAction.parse(answer.path("firstAction").asText(null)),
-                        QualityAction.parse(answer.path("finalAction").asText(null)),
-                        answer.path("reasked").asBoolean(false), answer.path("decidedWithoutModel").asBoolean(false),
-                        answer.path("citedFacts").asInt(0), answer.path("accurateCitedFacts").asInt(0),
-                        answer.hasNonNull("decisionMillis") ? answer.path("decisionMillis").asLong() : null,
-                        answer.hasNonNull("answerTokens") ? answer.path("answerTokens").asInt() : null,
-                        answer.path("measurementFailed").asBoolean(false), answer.path("failureReason").asText(null)));
+                answers.add(new QualityAnswer(JsonNodeValues.asText(answer.path("caseKey"), null),
+                        JsonNodeValues.asInt(answer.path("run"), 0),
+                        QualityAction.parse(JsonNodeValues.asText(answer.path("firstAction"), null)),
+                        QualityAction.parse(JsonNodeValues.asText(answer.path("finalAction"), null)),
+                        JsonNodeValues.asBoolean(answer.path("reasked"), false),
+                        JsonNodeValues.asBoolean(answer.path("decidedWithoutModel"), false),
+                        JsonNodeValues.asInt(answer.path("citedFacts"), 0),
+                        JsonNodeValues.asInt(answer.path("accurateCitedFacts"), 0),
+                        answer.hasNonNull("decisionMillis") ? JsonNodeValues.asLong(answer.path("decisionMillis")) : null,
+                        answer.hasNonNull("answerTokens") ? JsonNodeValues.asInt(answer.path("answerTokens")) : null,
+                        JsonNodeValues.asBoolean(answer.path("measurementFailed"), false),
+                        JsonNodeValues.asText(answer.path("failureReason"), null)));
             }
-            read.add(new Shipped(item.path("prompt").asText(null), item.path("release").asText(null),
-                    item.path("versionContentHash").asText(null), item.path("caseSetVersion").asText(null),
-                    item.path("settingsHash").asText(null), item.path("modelSetting").asText(null),
-                    item.path("repeats").asInt(0),
-                    item.hasNonNull("measuredAt") ? Instant.parse(item.path("measuredAt").asText()) : null, answers));
+            read.add(new Shipped(JsonNodeValues.asText(item.path("prompt"), null),
+                    JsonNodeValues.asText(item.path("release"), null),
+                    JsonNodeValues.asText(item.path("versionContentHash"), null),
+                    JsonNodeValues.asText(item.path("caseSetVersion"), null),
+                    JsonNodeValues.asText(item.path("settingsHash"), null),
+                    JsonNodeValues.asText(item.path("modelSetting"), null),
+                    JsonNodeValues.asInt(item.path("repeats"), 0),
+                    item.hasNonNull("measuredAt") ? Instant.parse(JsonNodeValues.asText(item.path("measuredAt"))) : null,
+                    answers));
         }
         return new QualityShippedMeasurements(read);
     }

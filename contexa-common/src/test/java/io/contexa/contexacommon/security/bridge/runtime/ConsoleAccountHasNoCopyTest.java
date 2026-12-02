@@ -40,12 +40,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R-12 and R-13 of docs/agent/운영모드-정상화-구현계획.md: the console's administrators sign in with Contexa's own accounts
+ * The console's administrators sign in with Contexa's own accounts
  * on a chain of their own wherever the console is apart from the application (every way of running but FULL with
  * CONTEXA_OWNED), and the bridge reads the console's requests too. Such an account is the record of the person: the bridge
  * makes no copy of it, as it makes none of an account the main chain signs in.
  */
-@DisplayName("콘솔 요청의 Contexa 계정은 사본을 만들지 않는다(R-12, R-13)")
+@DisplayName("A Contexa account of a console request makes no copy")
 class ConsoleAccountHasNoCopyTest {
 
     private final AtomicInteger copies = new AtomicInteger();
@@ -58,7 +58,7 @@ class ConsoleAccountHasNoCopyTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 콘솔 요청의 관리자 계정은 사본을 만들지 않는다")
+    @DisplayName("The administrator account of a SANDBOX console request makes no copy")
     void anAdministratorOfTheConsoleHasNoCopy() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/contexa/admin/blacklist");
         ConsoleSession.mark(request);
@@ -72,7 +72,7 @@ class ConsoleAccountHasNoCopyTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 앱 요청의 사용자는 지금처럼 사본을 가진다")
+    @DisplayName("The user of a SANDBOX application request keeps a copy, as before")
     void anApplicationsUserKeepsItsCopy() {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest("GET", "/orders")));
 

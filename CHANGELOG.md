@@ -6,6 +6,32 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ## [Unreleased]
 
+### Changed
+
+- **Contexa runs on Spring Boot 4.x.** It is built on Spring Boot 4.2.0 (Spring Framework 7.1, Spring Security 7.2
+  with its authorization server, Hibernate 7.4, Spring Data 2026.1, Spring Kafka 4.2, Jackson 3) and Spring AI 2.1.0,
+  still for Java 17 and later, and it uses only what every Spring Boot 4 line has: the application's Spring Boot
+  dependency management decides the Spring Framework, Spring Security and Spring Data versions. An application on
+  Spring Boot 3 is refused at start with the reason and what to do (upgrade to Spring Boot 4), and so is one on Spring
+  Boot 5 (not supported yet); an application whose Spring Boot version cannot be read starts.
+- **Contexa's own JSON is written with Jackson 3.** Contexa's mappers state the settings whose
+  defaults Jackson 3 changed (property order, dates, time zone, enums, unknown properties, trailing tokens), so sealed
+  evidence, decision prompts, Redis values and API answers keep their form. The application's own Spring Boot mapper
+  is left as Spring Boot 4 configures it.
+- **The MFA flows of distributed mode are stored with a registered class list.** The Kryo serializer that keeps an MFA
+  flow in Redis now requires every class to be registered (the path of CVE-2026-41862). Contexa's own types and JDK
+  values and collections are registered; an attribute value of another class that an application puts in an MFA flow
+  is left out of what is stored, and the flow goes on without it on the next server. Standalone mode does not store
+  flows this way.
+- **Cookie-carried tokens stay CSRF protected.** With Spring Security 7 the resource server's bearer token converter
+  also decides the CSRF exemption; Contexa now reads the token cookie only while the bearer token filter runs, so a
+  request authenticated by the cookie is CSRF checked, and a request with an `Authorization` header is exempt.
+- **Spring AI 2.1.** The provider clients are Spring AI 2's (the official Anthropic and OpenAI SDKs underneath).
+  Anthropic requests carry no temperature, top-p or top-k on any Claude model, as Spring AI 2.1 sends none with
+  Anthropic API version 2026-10-21, and a call records the determinism temperature it asked for as not applied.
+  Contexa reads the Spring AI 2 property names first (`spring.ai.<provider>.chat.model`, `….embedding.model`, without
+  `.options`) and the older names after them.
+
 ### Fixed
 
 - **Servers that start together on an empty database install Contexa's schema one at a time.** Each server read the

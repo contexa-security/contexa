@@ -15,13 +15,13 @@
  */
 package io.contexa.contexacommon.cache;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.concurrent.TimeUnit;
 
@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-2 (PR-84): a cache that cannot be written is a cache without an entry, as the in-memory one never fails. The write that
+ * A cache that cannot be written is a cache without an entry, as the in-memory one never fails. The write that
  * follows a lookup used to reach the authorization check as an exception, which ended the request in a 500 and was
  * recorded as a refusal.
  */
@@ -52,7 +52,7 @@ class RedisContexaCacheServiceOutageTest {
         when(values.get(anyString())).thenThrow(new QueryTimeoutException("Redis command timed out"));
         doThrow(new QueryTimeoutException("Redis command timed out")).when(values)
                 .set(anyString(), anyString(), anyLong(), eq(TimeUnit.SECONDS));
-        return new RedisContexaCacheService(new ContexaCacheProperties(), redis, new ObjectMapper());
+        return new RedisContexaCacheService(new ContexaCacheProperties(), redis, ContexaJsonMappers.mapper());
     }
 
     @Test

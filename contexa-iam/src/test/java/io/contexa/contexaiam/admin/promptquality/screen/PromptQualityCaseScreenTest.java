@@ -33,6 +33,7 @@ import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseViews.I
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseViews.InputSummary;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRepository;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -51,7 +52,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Quality plan 3.2: what the screen of the labelled cases works out itself: a case's result on the first answer, what
+ * What the screen of the labelled cases works out itself: a case's result on the first answer, what
  * changing its answer alone did, the summary of its input, the chance to tell a better version, the reading of an
  * answer the screen sends, and the refusal of a decision that is not sealed.
  */
@@ -72,6 +73,7 @@ class PromptQualityCaseScreenTest {
     }
 
     @Test
+    @DisplayName("A case is missed right off the answer or not measured")
     void aCaseIsMissedRightOffTheAnswerOrNotMeasured() {
         QualityCase item = stopCase();
         String key = item.key();
@@ -85,8 +87,9 @@ class PromptQualityCaseScreenTest {
         assertThat(PromptQualityCaseScreen.result(item, null)).isEqualTo("NONE");
     }
 
-    /** Plan 3.2: the answers right on the present answer and wrong on the first one count apart. */
+    /** The answers right on the present answer and wrong on the first one count apart. */
     @Test
+    @DisplayName("What changing the answer alone did is counted apart")
     void whatChangingTheAnswerAloneDidIsCountedApart() {
         QualityCase item = stopCase();
         QualityCaseExpectation first = item.expectation();
@@ -107,6 +110,7 @@ class PromptQualityCaseScreenTest {
     }
 
     @Test
+    @DisplayName("The input is summarized in its five views")
     void theInputIsSummarizedInItsFiveViews() {
         QualityCase item = DEFAULTS.find("S11").orElseThrow();
 
@@ -127,6 +131,7 @@ class PromptQualityCaseScreenTest {
     }
 
     @Test
+    @DisplayName("A resource is named by its method and template, else by its name")
     void aResourceIsNamedByItsMethodAndTemplateElseByItsName() {
         assertThat(PromptQualityCaseScreen.resourceName(new QualityCaseResource("CRITICAL", "a.b.Operations#export",
                 "POST", "/api/projects/{key}/exports"))).isEqualTo("POST /api/projects/{key}/exports");
@@ -135,8 +140,9 @@ class PromptQualityCaseScreenTest {
         assertThat(PromptQualityCaseScreen.resourceName(QualityCaseResource.NONE)).isNull();
     }
 
-    /** Plan 3.2: 45 independent roots tell a version 10 points better about a fifth to a third of the time. */
+    /** 45 independent roots tell a version 10 points better about a fifth to a third of the time. */
     @Test
+    @DisplayName("The chance to tell a better version grows with the roots")
     void theChanceToTellABetterVersionGrowsWithTheRoots() {
         double base = 14.0 / 45.0;
         double few = QualityCasePower.of(25, base, 0.05);
@@ -154,6 +160,7 @@ class PromptQualityCaseScreenTest {
     }
 
     @Test
+    @DisplayName("An answer the screen cannot read is invalid")
     void anAnswerTheScreenCannotReadIsInvalid() {
         AnswerForm right = new AnswerForm(List.of("BLOCK", "CHALLENGE"), "BLOCK", "THREAT", "INSIDER", "차단",
                 null, List.of("a=b", " "), "ORDINARY");
@@ -175,9 +182,10 @@ class PromptQualityCaseScreenTest {
 
     /**
      * Only a sealed decision becomes a case: an id no package has is refused as NOT_SEALED by the promotions the screen
-     * goes through (K199), as is any id where no decision is sealed in the application; nothing kept.
+     * goes through, as is any id where no decision is sealed in the application; nothing kept.
      */
     @Test
+    @DisplayName("A decision that is not sealed is refused")
     void aDecisionThatIsNotSealedIsRefused() {
         PromptQualityCases cases = mock(PromptQualityCases.class);
         SealedEvidencePackageRepository sealed = mock(SealedEvidencePackageRepository.class);
@@ -201,10 +209,11 @@ class PromptQualityCaseScreenTest {
     }
 
     /**
-     * K199: a package kept without its seal (the sealing failed) is refused as NOT_SEALED; a sealed one is kept, in the
+     * A package kept without its seal (the sealing failed) is refused as NOT_SEALED; a sealed one is kept, in the
      * scope of the screen.
      */
     @Test
+    @DisplayName("A decision whose sealing failed is refused")
     void aDecisionWhoseSealingFailedIsRefused() {
         PromptQualityCases cases = mock(PromptQualityCases.class);
         SealedEvidencePackageRepository sealed = mock(SealedEvidencePackageRepository.class);

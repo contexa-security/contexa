@@ -1,7 +1,6 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.prompt.PromptDictionaryEntry;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
@@ -14,6 +13,8 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionResult;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PromptInspectionDictionaryContractTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final PromptInspector INSPECTOR = new PromptInspector(List.of(new DictionaryContractCheck()), JSON);
     private static final List<String> RENDERS = new ArrayList<>();
 
@@ -170,7 +171,7 @@ class PromptInspectionDictionaryContractTest {
         assertThat(finding.factId()).isEqualTo("F9");
     }
 
-    /** P3 extra 12: a line a reason code cites carries its block's ID in every block that has one, not only F. */
+    /** A line a reason code cites carries its block's ID in every block that has one, not only F. */
     @Test
     void aCitedRequestLineWithoutItsIdIsPointedAt() {
         String render = render(text -> text.contains("] Time: "));
@@ -207,7 +208,7 @@ class PromptInspectionDictionaryContractTest {
 
     @Test
     void numberedLinesOutOfSequenceArePointedAt() {
-        // A numbered line may carry its block's ID (P3 extra 12), which stays where it is.
+        // A numbered line may carry its block's ID, which stays where it is.
         Pattern second = Pattern.compile("\n((?:\\[[A-Z]\\d+\\] )?)([A-Za-z]+)2: ");
         String render = render(text -> {
             Matcher matcher = second.matcher(text);
@@ -254,7 +255,7 @@ class PromptInspectionDictionaryContractTest {
     }
 
     /**
-     * R1b-7 (P3 extra 17) on real data: packages the showcase engine drew in the v20 layout under an earlier bundle are
+     * On real data: packages the showcase engine drew in the v20 layout under an earlier bundle are
      * not read against this dictionary; the check says which bundle drew them.
      */
     @Test

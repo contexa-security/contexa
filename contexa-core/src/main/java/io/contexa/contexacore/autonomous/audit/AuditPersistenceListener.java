@@ -40,13 +40,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Event listener that persists AuditRecord to database, off the thread that made the record.
  * Decouples audit recording from business logic execution.
  *
- * <p>PR-188: the records are written by a few threads of the listener's own, behind a line of a fixed length. They used
+ * <p>The records are written by a few threads of the listener's own, behind a line of a fixed length. They used
  * to go through the shared executor, which hands the work back to the thread that asks when it is full, and under load
  * the application's request threads wrote audit records to Contexa's database themselves. A record that finds the line
  * full is not written: it is counted with the others that were not, told once and then a line a minute, and stands in
  * the record of how many there were, which is written at most once a minute while the line stays full.
  *
- * <p>PR-200: a database that does not answer takes no record, and every record of the outage used to end in an error
+ * <p>A database that does not answer takes no record, and every record of the outage used to end in an error
  * with its stack, tens of thousands of them a minute in the application's log. While the database is known to be down
  * nothing is asked of it; the records it did not take are counted, told once and then a line a minute, and one record
  * of how many there were, of which kinds and between which times is written when it answers again.

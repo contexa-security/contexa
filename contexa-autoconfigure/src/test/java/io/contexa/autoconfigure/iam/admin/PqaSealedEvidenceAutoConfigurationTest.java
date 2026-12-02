@@ -1,10 +1,9 @@
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.handler.SecurityEventHandler;
 import io.contexa.contexacore.autonomous.handler.handler.SealedEvidenceCaptureHandler;
@@ -25,6 +24,7 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackageReposit
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageRetentionScheduler;
 import io.contexa.contexacore.verification.evidence.DecisionPriorityCaptureSampling;
 import io.contexa.contexacore.verification.evidence.VersionChangeCaptureSampling;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -32,6 +32,8 @@ import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.io.IOException;
@@ -71,12 +73,13 @@ class PqaSealedEvidenceAutoConfigurationTest {
                     AopAutoConfiguration.class,
                     PqaSealedEvidenceAutoConfiguration.class,
                     SealedEvidenceAdvisorAutoConfiguration.class))
-            .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new)
+            .withBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper)
             .withBean(CanonicalSecurityContextSerializer.class,
-                    () -> new CanonicalSecurityContextSerializer(new ObjectMapper()))
+                    () -> new CanonicalSecurityContextSerializer(ContexaJsonMappers.mapper()))
             .withBean(SealedEvidencePackageIntegrity.class, SealedEvidencePackageIntegrity::new);
 
     @Test
+    @DisplayName("OSS wires the real capture chain with names that do not collide with the enterprise edition")
     void ossWiresTheRealCaptureChainWithNamesThatDoNotCollideWithEnterprise() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .run(context -> {
@@ -95,10 +98,11 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     /**
-     * Plan 3.4: the shadow runner is there whenever the sealed decisions are, without a setting, so a version the screen
+     * The shadow runner is there whenever the sealed decisions are, without a setting, so a version the screen
      * runs alongside the decisions is run; without the decision's prompt template it reads no release and copies nothing.
      */
     @Test
+    @DisplayName("The shadow runner is there without a setting and copies nothing without a template")
     void theShadowRunnerIsThereWithoutASettingAndCopiesNothingWithoutATemplate() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .run(context -> {
@@ -110,6 +114,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("With the enterprise edition enabled no OSS capture or retention beans are created")
     void enterpriseEnabledCreatesNoOssCaptureOrRetentionBeans() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withBean("contexaSealedEvidencePromptTraceStore", SealedEvidencePromptTraceStore.class,
@@ -130,6 +135,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The capture can be disabled with the existing property")
     void captureCanBeDisabledWithTheExistingProperty() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.capture-enabled=false")
@@ -142,6 +148,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Nothing is wired without a sealed evidence repository")
     void nothingIsWiredWithoutASealedEvidenceRepository() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -151,6 +158,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The retention cleanup can be disabled")
     void retentionCleanupCanBeDisabled() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.retention.enabled=false")
@@ -161,8 +169,9 @@ class PqaSealedEvidenceAutoConfigurationTest {
                 });
     }
 
-    /** R4-S4 (D-C): the retention period the host sets reaches the assembler; a period that is not positive fails fast. */
+    /** The retention period the host sets reaches the assembler; a period that is not positive fails fast. */
     @Test
+    @DisplayName("The retention period the host sets reaches the assembler")
     void theRetentionPeriodTheHostSetsReachesTheAssembler() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.retention.period=30d")
@@ -177,10 +186,11 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     /**
-     * R4-S6: the handler seals a stable share (1% by default) and every decision of the window after a change. Plan
-     * 3.6: beside them the stopped and the risky allowed decisions, up to the daily limit (2000 packages by default).
+     * The handler seals a stable share (1% by default) and every decision of the window after a change.
+     * Beside them the stopped and the risky allowed decisions, up to the daily limit (2000 packages by default).
      */
     @Test
+    @DisplayName("The capture sample the host sets reaches the handler")
     void theCaptureSampleTheHostSetsReachesTheHandler() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .run(context -> {
@@ -227,10 +237,11 @@ class PqaSealedEvidenceAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed());
     }
 
-    /** The two settings of plan 3.6 are described for the host with the defaults the properties start from. */
+    /** The two sampling settings are described for the host with the defaults the properties start from. */
     @Test
+    @DisplayName("The daily limit and the unknown fact threshold are described with their defaults")
     void theDailyLimitAndTheUnknownFactThresholdAreDescribedWithTheirDefaults() throws IOException {
-        JsonNode described = new ObjectMapper().readTree(new ClassPathResource(
+        JsonNode described = ContexaJsonMappers.mapper().readTree(new ClassPathResource(
                 "META-INF/additional-spring-configuration-metadata.json").getInputStream()).path("properties");
         Map<String, JsonNode> byName = new HashMap<>();
         described.forEach(property -> byName.put(property.path("name").asText(), property));
@@ -247,6 +258,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Invalid trace store bounds fail fast")
     void invalidTraceStoreBoundsFailFast() {
         runner.withBean(SealedEvidencePackageRepository.class, () -> mock(SealedEvidencePackageRepository.class))
                 .withPropertyValues("contexa.pqa.oss.sealed-evidence.max-completed-snapshots=0")
@@ -254,6 +266,7 @@ class PqaSealedEvidenceAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("A prompt generated through the proxied generator is sealed by the decision handler")
     void promptGeneratedThroughTheProxiedGeneratorIsSealedByTheDecisionHandler() {
         SealedEvidencePackageRepository repository = mock(SealedEvidencePackageRepository.class);
         when(repository.findByCorrelationId(any())).thenReturn(Optional.empty());

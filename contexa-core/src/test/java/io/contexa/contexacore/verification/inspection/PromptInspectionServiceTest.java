@@ -1,6 +1,6 @@
 package io.contexa.contexacore.verification.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -27,7 +27,7 @@ class PromptInspectionServiceTest {
             .add(InspectionStores.sealed("p2", T0.plusSeconds(20)));
     private final InspectionStores.Results results = new InspectionStores.Results(packages);
     private final PromptInspectionService service = new PromptInspectionService(
-            new PromptInspector(PromptInspector.coreChecks(), new ObjectMapper()), packages, results,
+            new PromptInspector(PromptInspector.coreChecks(), ContexaJsonMappers.mapper()), packages, results,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -75,7 +75,7 @@ class PromptInspectionServiceTest {
             }
         };
         PromptInspectionService racing = new PromptInspectionService(
-                new PromptInspector(PromptInspector.coreChecks(), new ObjectMapper()), packages, removing,
+                new PromptInspector(PromptInspector.coreChecks(), ContexaJsonMappers.mapper()), packages, removing,
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(racing.inspectUninspected(3, 100)).isEqualTo(2);
@@ -94,12 +94,12 @@ class PromptInspectionServiceTest {
         assertThat(results.findLatest("p2")).isPresent();
     }
 
-    /** R1b-5: a source a check reads that is unavailable now stops the round; the package is tried again later. */
+    /** A source a check reads that is unavailable now stops the round; the package is tried again later. */
     @Test
     void aRoundStopsWhereASourceIsUnavailableNowAndStoresNothingForThatPackage() {
         AtomicBoolean down = new AtomicBoolean(true);
         PromptInspectionService registryDown = new PromptInspectionService(
-                new PromptInspector(List.of(unavailableFor("p2", down)), new ObjectMapper()), packages, results,
+                new PromptInspector(List.of(unavailableFor("p2", down)), ContexaJsonMappers.mapper()), packages, results,
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(registryDown.inspectUninspected(3, 100)).isEqualTo(1);
@@ -110,7 +110,7 @@ class PromptInspectionServiceTest {
         assertThat(results.saves).extracting(record -> record.result().packageId()).containsExactly("p1", "p2", "p3");
     }
 
-    /** R1b-5: a package that keeps failing is tried after the others, so it never holds the front of a round. */
+    /** A package that keeps failing is tried after the others, so it never holds the front of a round. */
     @Test
     void aPackageThatKeepsFailingIsTriedAfterTheOthersAndDoesNotHoldTheRoundsFront() {
         results.failing.add("p1");
@@ -167,7 +167,7 @@ class PromptInspectionServiceTest {
             }
         };
         new PromptInspectionScheduler(new PromptInspectionService(
-                new PromptInspector(PromptInspector.coreChecks(), new ObjectMapper()), packages, recording,
+                new PromptInspector(PromptInspector.coreChecks(), ContexaJsonMappers.mapper()), packages, recording,
                 Clock.fixed(NOW, ZoneOffset.UTC)), 50, 100).inspectUninspected();
 
         assertThat(storedOn.get()).isEqualTo(Thread.currentThread().getName());

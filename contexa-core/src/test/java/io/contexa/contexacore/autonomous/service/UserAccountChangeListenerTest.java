@@ -58,7 +58,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Q-14: a change of accounts, once committed, reaches what is open. */
+/** A change of accounts, once committed, reaches what is open. */
 class UserAccountChangeListenerTest {
 
     private final InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();

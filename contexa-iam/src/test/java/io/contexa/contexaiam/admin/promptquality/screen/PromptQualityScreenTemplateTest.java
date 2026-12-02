@@ -15,9 +15,10 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityMeasureViews.Tab;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityScreens.Count;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -45,7 +46,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality plan 3.8: the screens of the labelled cases and of measure and compare draw their frame in both languages:
+ * The screens of the labelled cases and of measure and compare draw their frame in both languages:
  * the title, the bar with their own menu lit, the addresses their scripts read, the views of measure and compare as
  * one tab bar from the screen's one list (the trial's result under "two versions"), the counts beside the tabs as the
  * bar counts them, and a page with no bar nor data still drawn. Their scripts and styles carry a version mark.
@@ -57,7 +58,7 @@ class PromptQualityScreenTemplateTest {
 
     private final ResourceBundleMessageSource messages = messages();
     private final SpringTemplateEngine engine = engine(messages);
-    private final PromptQualityPageController controller = new PromptQualityPageController(messages, new ObjectMapper());
+    private final PromptQualityPageController controller = new PromptQualityPageController(messages, ContexaJsonMappers.mapper());
     private final EnumMap<Count, Long> counts = new EnumMap<>(Count.class);
 
     PromptQualityScreenTemplateTest() {
@@ -71,6 +72,7 @@ class PromptQualityScreenTemplateTest {
     }
 
     @Test
+    @DisplayName("The cases screen draws its frame for the list and for a case in Korean")
     void theCasesScreenDrawsItsFrameForTheListAndForACaseInKorean() {
         HashMap<String, Object> list = variables("cases", "list", Locale.KOREAN, null);
         list.put("apiBase", "/contexa/admin/api/prompt-quality/cases");
@@ -91,6 +93,7 @@ class PromptQualityScreenTemplateTest {
     }
 
     @Test
+    @DisplayName("The views of measure and compare are one tab bar with the bar's count in both languages")
     void theViewsOfMeasureAndCompareAreOneTabBarWithTheBarsCountInBothLanguages() {
         HashMap<String, Object> runs = variables("measure", "runs", Locale.KOREAN, null);
         List<Drawn> korean = tabs(render("measure", Locale.KOREAN, runs));
@@ -135,6 +138,7 @@ class PromptQualityScreenTemplateTest {
 
     /** With no bar (no count read) and no data the frame is still drawn, the tabs without counts. */
     @Test
+    @DisplayName("A page without the bar or data is still drawn")
     void aPageWithoutTheBarOrDataIsStillDrawn() {
         HashMap<String, Object> variables = new HashMap<>();
         variables.put("screen", "measure");
@@ -150,10 +154,11 @@ class PromptQualityScreenTemplateTest {
 
     /** The scripts and styles of the two screens carry a version mark, so a browser never runs an older copy. */
     @Test
+    @DisplayName("The scripts and styles carry a version mark")
     void theScriptsAndStylesCarryAVersionMark() throws IOException {
-        // K197: the script of the cases changed its words of a case's input and raised its mark; K200: it draws the
-        // answer fields with the shared script, which raised its mark too; the supplement (P-6) draws the notice of
-        // the person's data with the shared script in every window that makes a case.
+        // The script of the cases changed its words of a case's input and raised its mark; it also draws the
+        // answer fields with the shared script, which raised its mark too, and draws the notice of the person's
+        // data with the shared script in every window that makes a case.
         Map<String, String> marks = Map.of("cases", "20261123-sup3", "measure", "20261123-sup2");
         for (String screen : List.of("cases", "measure")) {
             String template = read("templates/contexa/admin/prompt-quality/" + screen + ".html");
@@ -177,8 +182,9 @@ class PromptQualityScreenTemplateTest {
         assertThat(read("templates/contexa/fragments/admin-menu.html")).contains("admin-menu.js?v=20261122-s1");
     }
 
-    /** K191: the side menu's group of the prompt quality screens lights on every address of the group. */
+    /** The side menu's group of the prompt quality screens lights on every address of the group. */
     @Test
+    @DisplayName("The side menu lights the group on its screens")
     void theSideMenuLightsTheGroupOnItsScreens() throws IOException {
         String menu = read("static/contexa/js/admin-menu.js");
 

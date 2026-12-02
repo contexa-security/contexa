@@ -16,7 +16,7 @@
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
 /**
- * Which requests the security chain of an OAuth2 flow takes (A1-10, AG-12a). Set it with
+ * Which requests the security chain of an OAuth2 flow takes. Set it with
  * {@code .oauth2(oauth2 -> oauth2.requestScope(OAuth2RequestScope.TOKEN_REQUESTS))}.
  */
 public enum OAuth2RequestScope {

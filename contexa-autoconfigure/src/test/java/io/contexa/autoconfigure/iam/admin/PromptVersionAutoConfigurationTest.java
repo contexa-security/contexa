@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.std.components.prompt.version.PromptAssembler;
@@ -42,11 +42,13 @@ import io.contexa.contexaiam.admin.promptquality.version.PromptVersionFolderScan
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionResolver;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionLengthLimits;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -57,7 +59,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 6-3: the versions of the database are wired in every installation with the console's database: the version
+ * The versions of the database are wired in every installation with the console's database: the version
  * service, the store the engine reads (the database before the product documents), the resolver as the decision's
  * selector whatever {@code prompt-bundle.selector} says, the audit log and the start of a node after the registry's;
  * the document folder only with {@code contexa.prompt.versions.directory}. Without the console's database none is.
@@ -67,14 +69,14 @@ class PromptVersionAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PromptVersionAutoConfiguration.class))
             .withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> mock(JdbcTemplate.class))
-            .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new);
+            .withBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper);
 
     /** With the prompt governance: its registry and its repositories, as {@link PromptGovernanceAutoConfigurationTest}. */
     private final ApplicationContextRunner withGovernance = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PromptVersionAutoConfiguration.class,
                     PromptGovernanceAutoConfiguration.class))
             .withBean("contexaJdbcTemplate", JdbcTemplate.class, () -> mock(JdbcTemplate.class))
-            .withBean("contexaObjectMapper", ObjectMapper.class, ObjectMapper::new)
+            .withBean("contexaObjectMapper", JsonMapper.class, ContexaJsonMappers::mapper)
             .withBean(PromptGovernanceRegistryRepository.class, () -> mock(PromptGovernanceRegistryRepository.class))
             .withBean(PromptGovernanceChangeRecordRepository.class, () -> mock(PromptGovernanceChangeRecordRepository.class))
             .withBean(PromptGovernanceEvaluationRecordRepository.class,
@@ -91,11 +93,12 @@ class PromptVersionAutoConfigurationTest {
                     () -> mock(PromptGovernanceBudgetProfileRepository.class));
 
     @Test
+    @DisplayName("The versions are wired and the folder is not read without its setting")
     void theVersionsAreWiredAndTheFolderIsNotReadWithoutItsSetting() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(PromptVersionService.class);
-            // Plan 3.5 (check 4): one length limit for every save, on the screen and from the folder.
+            // One length limit for every save, on the screen and from the folder.
             assertThat(context).hasSingleBean(PromptVersionLengthLimits.class);
             assertThat(context.getBean(PromptVersionStore.class)).isInstanceOf(JdbcPromptVersionStore.class);
             assertThat(context.getBean(PromptBundleSelector.class)).isInstanceOf(PromptVersionResolver.class);
@@ -107,10 +110,11 @@ class PromptVersionAutoConfigurationTest {
     }
 
     /**
-     * Plan 6-7: the seven prompts other than the security decision run from their versions: the version service
+     * The seven prompts other than the security decision run from their versions: the version service
      * registers their product documents after the security decision's, and their calls read the version in use.
      */
     @Test
+    @DisplayName("The seven other prompts are versioned beside the security decision")
     void theSevenOtherPromptsAreVersionedBesideTheSecurityDecision() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
@@ -126,11 +130,12 @@ class PromptVersionAutoConfigurationTest {
     }
 
     /**
-     * K54: no setting declares a model's context window, so the window its capabilities carry by default is not the
+     * No setting declares a model's context window, so the window its capabilities carry by default is not the
      * model's: a model other than Ollama without a declared window has no length limit, rather than refusing every
      * save; a declared window is the limit.
      */
     @Test
+    @DisplayName("An undeclared context window is no length limit")
     void anUndeclaredContextWindowIsNoLengthLimit() {
         for (int window : new int[] {ModelDescriptor.ModelCapabilities.builder().build().getContextWindow(), 128_000}) {
             TieredLLMProperties properties = mock(TieredLLMProperties.class);
@@ -155,6 +160,7 @@ class PromptVersionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("The folder is read when the setting names one, and the audit log records with the facade")
     void theFolderIsReadWhenTheSettingNamesOneAndTheAuditLogRecordsWithTheFacade() {
         runner.withPropertyValues("contexa.prompt.versions.directory=/srv/contexa/prompt-versions")
                 .withBean(CentralAuditFacade.class, () -> mock(CentralAuditFacade.class))
@@ -166,6 +172,7 @@ class PromptVersionAutoConfigurationTest {
     }
 
     @Test
+    @DisplayName("Without the console's database nothing is wired")
     void withoutTheConsolesDatabaseNothingIsWired() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(PromptVersionAutoConfiguration.class))
@@ -182,6 +189,7 @@ class PromptVersionAutoConfigurationTest {
      * standing aside; with prompt governance turned off it is still, without the registry.
      */
     @Test
+    @DisplayName("The resolver is the one selector, with or without the registry")
     void theResolverIsTheOneSelectorWithOrWithoutTheRegistry() {
         for (String selector : List.of("registry", "configuration")) {
             withGovernance.withPropertyValues("contexa.security.tiered.prompt-bundle.selector=" + selector)
@@ -202,6 +210,7 @@ class PromptVersionAutoConfigurationTest {
 
     /** The registry's start registers the bundle row the start of the versions retires, so it runs first. */
     @Test
+    @DisplayName("The start of the versions runs after the registry's start")
     void theStartOfTheVersionsRunsAfterTheRegistrysStart() {
         withGovernance.run(context -> {
             Map<ApplicationRunner, String> names = new IdentityHashMap<>();

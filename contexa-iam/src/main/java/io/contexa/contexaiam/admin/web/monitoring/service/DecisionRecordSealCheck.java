@@ -26,8 +26,8 @@ import org.springframework.lang.Nullable;
 import java.util.function.Supplier;
 
 /**
- * docs/agent A5-6: whether a decision record is as it was sealed (VERIFIED, MISMATCH or UNVERIFIABLE), checked one way
- * for the security event log and for the dashboard's count of broken seals (N7). The oldest kept record names a previous
+ * Whether a decision record is as it was sealed (VERIFIED, MISMATCH or UNVERIFIABLE), checked one way
+ * for the security event log and for the dashboard's count of broken seals. The oldest kept record names a previous
  * record the audit retention deleted, which is no mismatch; a record that lost its seal, or names a key the signer never
  * held, while older records are sealed is one. A check that fails reads as not verifiable.
  */

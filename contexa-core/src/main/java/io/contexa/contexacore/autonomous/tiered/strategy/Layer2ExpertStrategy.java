@@ -228,9 +228,9 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
         }
 
         long startTime = System.currentTimeMillis();
-        // W3-9: the first pass, read before this pass's search and telemetry overwrite what it left.
+        // The first pass, read before this pass's search and telemetry overwrite what it left.
         Layer2SecondPass.FirstPass firstPass = Layer2SecondPass.FirstPass.of(event);
-        // W3-16: the event's first prompt decides; this pass draws the same bundle.
+        // The event's first prompt decides; this pass draws the same bundle.
         boolean secondPass = firstPass.givesASecondPass();
         long ragSearchMs = 0L;
         long sessionContextMs = 0L;
@@ -260,12 +260,12 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
             SecurityResponse response;
             SecurityDecisionResponse pipelineResponse = null;
             clearPromptRuntimeTelemetry(event);
-            // 판정층 E-4: the first pass handed the request over (ESCALATE), so this pass decides it with its own model,
+            // The first pass handed the request over (ESCALATE), so this pass decides it with its own model,
             // also when its search found nothing new; the first verdict never becomes the final one.
             if (pipelineOrchestrator != null) {
                 long pipelineStart = System.currentTimeMillis();
                 // In a second pass the block draws these past records as new only when the first pass could not
-                // retrieve its own (판정층 E-4b); otherwise the first prompt already holds the first pass's records.
+                // retrieve its own; otherwise the first prompt already holds the first pass's records.
                 SecurityDecisionRequest request = buildSecurityDecisionRequest(event, sessionCtx, behaviorCtx,
                         relatedDocuments);
                 if (secondPass) {
@@ -273,8 +273,8 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
                     request.withParameter("layer2FirstPassVerdict", firstPass.verdict());
                     request.withParameter("layer2FirstPassPastRecordsState", firstPass.pastRecordsState());
                 }
-                // N-OUT-1 (G1-7): on a thread of its own, so the budget holds when the pipeline runs synchronously.
-                // O-1 (3): the time the model call waits at its server's gate is not counted; the event's deadline
+                // On a thread of its own, so the budget holds when the pipeline runs synchronously.
+                // The time the model call waits at its server's gate is not counted; the event's deadline
                 // bounds it.
                 pipelineResponse = awaitPipeline(pipelineOrchestrator.execute(request,
                                 SECURITY_DECISION_PIPELINE_CONFIGURATION, SecurityDecisionResponse.class),
@@ -344,7 +344,7 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
         } catch (Exception e) {
             String eventId = event.getEventId() != null ? event.getEventId() : "unknown";
             if (ModelServerSignals.isTimeLimit(e)) {
-                // O-2: the analysis ended at layer2.timeout-ms; the technical failure decision is the defined outcome.
+                // The analysis ended at layer2.timeout-ms; the technical failure decision is the defined outcome.
                 log.warn("[Layer2] Expert analysis ended at its time limit for event {}: {}", eventId, e.toString());
             } else {
                 log.error("[Layer2] Expert analysis failed for event {}", eventId, e);
@@ -471,7 +471,7 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
         return searchRelatedContext(event);
     }
 
-    /** N-OUT-1 (G1-8): the model that answered, as the call recorded it; null when it is not recorded. */
+    /** The model that answered, as the call recorded it; null when it is not recorded. */
     private static String answeredModel(SecurityEvent event) {
         Map<String, Object> metadata = event != null ? event.getMetadata() : null;
         if (metadata == null) {
@@ -541,9 +541,9 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
     }
 
     private void terminalizeLayer2EscalateDecision(SecurityDecision decision, String cause) {
-        // 판정층 E-5: no analysis follows this one, so an ESCALATE left after it is terminalized in every bundle; the
-        // v21 system text and response check ask the second analysis for ALLOW, CHALLENGE or BLOCK. The v20 exception
-        // of Q-87 (an ESCALATE kept under a review floor) is withdrawn (판정층 8절 7): no person reviews a request.
+        // No analysis follows this one, so an ESCALATE left after it is terminalized in every bundle; the
+        // v21 system text and response check ask the second analysis for ALLOW, CHALLENGE or BLOCK. The former v20
+        // exception (an ESCALATE kept under a review floor) no longer applies: no person reviews a request.
         if (decision == null || tieredStrategyProperties.getLayer2().isAllowEscalateFinalAction()) {
             return;
         }
@@ -743,7 +743,7 @@ public class Layer2ExpertStrategy extends AbstractTieredStrategy {
         };
     }
 
-    /** The ids the session had before its id was replaced, from the context store (P2 correction 5). */
+    /** The ids the session had before its id was replaced, from the context store. */
     @Override
     protected List<String> previousSessionIds(String sessionId) {
         return dataStore != null ? dataStore.getSessionPreviousIds(sessionId) : List.of();

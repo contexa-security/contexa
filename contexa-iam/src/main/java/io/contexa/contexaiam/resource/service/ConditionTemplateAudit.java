@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * K130: the audit record of a classification and of a generation of the condition templates, as AdminChangeAudit
+ * The audit record of a classification and of a generation of the condition templates, as AdminChangeAudit
  * writes the console's other changes: a classification saved as it was records nothing.
  */
 public final class ConditionTemplateAudit {

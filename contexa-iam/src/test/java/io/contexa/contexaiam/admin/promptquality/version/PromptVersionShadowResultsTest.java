@@ -18,6 +18,7 @@ package io.contexa.contexaiam.admin.promptquality.version;
 import io.contexa.contexaiam.admin.promptquality.inspection.JdbcPromptInspectionQueries;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionConsoleDtos.ShadowCase;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionConsoleDtos.ShadowResults;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -32,10 +33,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan 3.9 and 6-6: the results of running alongside count the shadow pairs as the comparison of the release screens
- * did (N-SHD-1), which the version screens took over: the runs, the pairs that found their decision, those answered
- * otherwise, the requests per decision and shadow action, most first, and the pairs answered otherwise listed first.
- * The numbers are the ones the release comparison gave for the same pairs before it went (6-6 (5)).
+ * The results of running alongside count the shadow pairs as the comparison of the release screens did, which
+ * the version screens took over: the runs, the pairs that found their decision, those answered otherwise, the
+ * requests per decision and shadow action, most first, and the pairs answered otherwise listed first. The
+ * numbers are the ones the release comparison gave for the same pairs before it went.
  */
 class PromptVersionShadowResultsTest {
 
@@ -54,6 +55,7 @@ class PromptVersionShadowResultsTest {
     }
 
     @Test
+    @DisplayName("The results of running alongside count as the release comparison did")
     void theResultsOfRunningAlongsideCountAsTheReleaseComparisonDid() {
         List<JdbcPromptInspectionQueries.ShadowPair> pairs = List.of(
                 pair("r1", "ALLOW", "d1", "ALLOW"), pair("r2", "CHALLENGE", "d2", "ALLOW"),
@@ -80,7 +82,7 @@ class PromptVersionShadowResultsTest {
                 + change.requests()).containsExactly("ALLOW>CHALLENGE=2", "ALLOW>ALLOW=1", "BLOCK>BLOCK=1",
                 "CHALLENGE>ESCALATE=1");
         assertThat(results.cases()).extracting(ShadowCase::requestId).containsExactly("r2", "r3", "r6", "r1", "r4");
-        // Plan 3.9 (K56): each pair keeps its sealed packages, and the sealed decisions are counted per version, stage
+        // Each pair keeps its sealed packages, and the sealed decisions are counted per version, stage
         // and action with their inspection, as the release comparison showed them.
         assertThat(results.cases().get(0).shadowPackageId()).isEqualTo("shadow-r2");
         assertThat(results.cases().get(0).decisionPackageId()).isEqualTo("d2");

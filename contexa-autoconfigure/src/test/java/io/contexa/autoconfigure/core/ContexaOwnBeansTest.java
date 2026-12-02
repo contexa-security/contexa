@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -53,7 +53,7 @@ class ContexaOwnBeansTest {
     @DisplayName("control: a hidden bean of the shared type is still found by the frameworks' look-up when it is the only one")
     void aHiddenSoleBeanOfTheSharedTypeIsStillFound() {
         PasswordEncoder own = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-        RoleHierarchyImpl ownHierarchy = new RoleHierarchyImpl();
+        ReloadableRoleHierarchy ownHierarchy = new ReloadableRoleHierarchy();
         DefaultListableBeanFactory factory = factoryWithAHiddenEncoderAndHierarchy(own, ownHierarchy);
 
         assertThat(factory.getBeanProvider(PasswordEncoder.class).getIfUnique()).isSameAs(own);
@@ -64,7 +64,7 @@ class ContexaOwnBeansTest {
     @DisplayName("held in a HeldBean, the frameworks' look-ups find nothing and Contexa's code takes the very instance by name")
     void heldBeansAreFoundByNameOnly() {
         PasswordEncoder own = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-        RoleHierarchyImpl ownHierarchy = new RoleHierarchyImpl();
+        ReloadableRoleHierarchy ownHierarchy = new ReloadableRoleHierarchy();
         DefaultListableBeanFactory factory = factoryWithAHiddenEncoderAndHierarchy(new HeldBean<>(own), new HeldBean<>(ownHierarchy));
 
         assertThat(factory.getBeanProvider(PasswordEncoder.class).getIfUnique()).isNull();
@@ -79,8 +79,8 @@ class ContexaOwnBeansTest {
     void theApplicationsOwnBeansAreNotReplaced() {
         PasswordEncoder own = PasswordEncoderFactories.createDelegatingPasswordEncoder();
         PasswordEncoder applications = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-        RoleHierarchyImpl applicationsHierarchy = new RoleHierarchyImpl();
-        DefaultListableBeanFactory factory = factoryWithAHiddenEncoderAndHierarchy(new HeldBean<>(own), new HeldBean<>(new RoleHierarchyImpl()));
+        ReloadableRoleHierarchy applicationsHierarchy = new ReloadableRoleHierarchy();
+        DefaultListableBeanFactory factory = factoryWithAHiddenEncoderAndHierarchy(new HeldBean<>(own), new HeldBean<>(new ReloadableRoleHierarchy()));
         factory.registerSingleton("applicationsEncoder", applications);
         factory.registerSingleton("applicationsHierarchy", applicationsHierarchy);
 

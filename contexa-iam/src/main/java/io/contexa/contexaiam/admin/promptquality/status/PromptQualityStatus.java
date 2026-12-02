@@ -53,7 +53,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * Plan 3.6, 3.8: what the state of quality shows of the version the security decision decides with in a scope: its
+ * What the state of quality shows of the version the security decision decides with in a scope: its
  * latest measurement on the case set the measurements of the scope run on, with every rate as numerator, denominator
  * and 95% interval on both bases, and the operation metrics of the hourly table beside those of the version it
  * replaced; and what there is to check. It is the data the screen draws; the screen is not here.
@@ -66,7 +66,7 @@ import java.util.stream.Collectors;
  * rates.</li>
  * <li>To check: a stale measurement, a measurement missing or waited for, a version measured again that came out worse
  * or changed against the measurement before, the cases waiting for another administrator's confirmation, the
- * decisions waiting for review, and the decisions this server left unsealed (quality plan 3.6: counted, not
+ * decisions waiting for review, and the decisions this server left unsealed (counted, not
  * stored, so they are this server's since it started).</li>
  * </ul>
  */
@@ -160,7 +160,7 @@ public class PromptQualityStatus {
     }
 
     /**
-     * Quality plan 3.6: the decisions this server did not seal since it started, which it counts and does not store:
+     * The decisions this server did not seal since it started, which it counts and does not store:
      * those the capture's queue had no room for, and those left over the daily limit of the capture sampling. Each
      * server counts its own, and a restart counts from zero.
      *

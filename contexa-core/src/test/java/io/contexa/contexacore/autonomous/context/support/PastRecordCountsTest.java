@@ -24,7 +24,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * W3-18: the counted facts of a request's past allowed records of its action family, from the store's groups of one
+ * The counted facts of a request's past allowed records of its action family, from the store's groups of one
  * path template, path and HTTP method: on the request's target, on other targets, and through the request's entry point.
  */
 class PastRecordCountsTest {

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.version;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleState;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumentException;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionProblem;
@@ -67,7 +67,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
- * Plan 6-6: the prompt version screens and their API are an administrator's; every change is a POST the console's CSRF
+ * The prompt version screens and their API are an administrator's; every change is a POST the console's CSRF
  * protection covers; a refusal answers 422 with the code the screens name; the addresses of the release screens open
  * the version screens.
  */
@@ -75,7 +75,7 @@ class PromptVersionConsoleControllerTest {
 
     private static final String PAGES = "/contexa/admin/prompt-quality/versions";
     private static final String API = "/contexa/admin/api/prompt-quality/versions";
-    /** Measure and compare, where the trials moved (quality plan 3.8). */
+    /** Measure and compare, where the trials moved. */
     private static final String MEASURE = "/contexa/admin/prompt-quality/measure";
 
     private final PromptVersionConsole console = mock(PromptVersionConsole.class);
@@ -93,7 +93,7 @@ class PromptVersionConsoleControllerTest {
         // The console's filter masks the token it hands a page; the test sends it as it is, so the filter reads it plain.
         CsrfFilter filter = new CsrfFilter(csrf);
         filter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
-        mvc = MockMvcBuilders.standaloneSetup(new PromptVersionConsoleController(console, null, new ObjectMapper()))
+        mvc = MockMvcBuilders.standaloneSetup(new PromptVersionConsoleController(console, null, ContexaJsonMappers.mapper()))
                 .addFilters(filter).build();
         session = new MockHttpSession();
         MockHttpServletRequest seed = new MockHttpServletRequest();
@@ -127,7 +127,7 @@ class PromptVersionConsoleControllerTest {
     }
 
     /**
-     * Quality plan 3.8: the trials moved to measure and compare. Their start opens there with the version asked and the
+     * The trials moved to measure and compare. Their start opens there with the version asked and the
      * scope and prompt kept; a trial's result opens there by its id.
      */
     @Test
@@ -173,7 +173,7 @@ class PromptVersionConsoleControllerTest {
         verify(console, never()).use(any(), any(), anyInt(), any(), any());
     }
 
-    /** Every change of the screens is a POST that needs the console's CSRF token (plan 3.10). */
+    /** Every change of the screens is a POST that needs the console's CSRF token. */
     @Test
     void aChangeWithoutTheCsrfTokenIsRefused() throws Exception {
         for (String change : List.of(API, API + "/check", API + "/2/use", API + "/2/hide", API + "/import",
@@ -207,7 +207,7 @@ class PromptVersionConsoleControllerTest {
     }
 
     /**
-     * Plan 3.4: the confirmation of a canary reads the use check of the canary, which the quality gate looks at as it
+     * The confirmation of a canary reads the use check of the canary, which the quality gate looks at as it
      * looks at using the version; the use check is of using the version or of a canary, nothing else.
      */
     @Test
@@ -228,7 +228,7 @@ class PromptVersionConsoleControllerTest {
         verify(console, never()).useCheck(any(), any(), eq(2), eq(PromptBundleState.SHADOW));
     }
 
-    /** Plan 3.4: the reason that overrides the quality gate reaches the console; a blank one answers its refusal. */
+    /** The reason that overrides the quality gate reaches the console; a blank one answers its refusal. */
     @Test
     void theReasonThatOverridesTheQualityGateReachesTheConsole() throws Exception {
         when(console.use(any(), any(), eq(2), eq("admin"), eq("ready"), eq("urgent fix"))).thenReturn(new Receipt(true,

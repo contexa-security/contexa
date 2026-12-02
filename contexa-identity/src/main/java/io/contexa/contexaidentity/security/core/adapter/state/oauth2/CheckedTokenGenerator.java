@@ -39,7 +39,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
-import org.springframework.security.oauth2.server.authorization.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
+import org.springframework.security.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
+import org.springframework.security.oauth2.server.authorization.context.AuthorizationServerContext;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
@@ -146,7 +147,11 @@ public final class CheckedTokenGenerator implements OAuth2TokenGenerator<OAuth2T
                 || (type != null && OidcParameterNames.ID_TOKEN.equals(type.getValue()));
     }
 
-    /** The context the authorization server's own generator would have given the customizer. */
+    /**
+     * The context the authorization server's own generator would have given the customizer. The authorization server
+     * context is read as a value: since Spring Security 7, getAuthorizationServerContext() refuses a token context
+     * without one, and a context without one leaves it out as before.
+     */
     private static JwtEncodingContext encodingContext(OAuth2TokenContext context, Authentication principal,
                                                       JwtClaimsSet.Builder claims) {
         JwtEncodingContext.Builder builder = JwtEncodingContext.with(JwsHeader.with(SignatureAlgorithm.RS256), claims)
@@ -155,8 +160,9 @@ public final class CheckedTokenGenerator implements OAuth2TokenGenerator<OAuth2T
                 .authorizedScopes(context.getAuthorizedScopes())
                 .tokenType(context.getTokenType())
                 .authorizationGrantType(context.getAuthorizationGrantType());
-        if (context.getAuthorizationServerContext() != null) {
-            builder.authorizationServerContext(context.getAuthorizationServerContext());
+        AuthorizationServerContext serverContext = context.get(AuthorizationServerContext.class);
+        if (serverContext != null) {
+            builder.authorizationServerContext(serverContext);
         }
         if (context.getAuthorization() != null) {
             builder.authorization(context.getAuthorization());

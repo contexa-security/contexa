@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * Runs a vector search with the pgvector settings it needs (W2-15). pgvector applies a filter after it walks an
+ * Runs a vector search with the pgvector settings it needs. pgvector applies a filter after it walks an
  * approximate index, so a search scoped to one user reads exactly: index scans are off for its transaction and the
  * planner reads the user's rows, through the metadata index when there is one ({@link PgVectorMetadataIndex}). Other
  * searches walk the HNSW index with the configured candidate list ({@code hnsw.ef_search}) and, from pgvector 0.8.0,

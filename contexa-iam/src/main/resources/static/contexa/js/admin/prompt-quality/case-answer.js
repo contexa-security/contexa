@@ -1,6 +1,6 @@
 /*
- * Prompt quality assurance (quality plans 3.2 and 3.6): the fields of the right answer of a labelled case, the one way
- * every screen draws them (K200). A decision of the operation made a case (the sealed evidence, the result of a trial,
+ * Prompt quality assurance: the fields of the right answer of a labelled case, the one way
+ * every screen draws them. A decision of the operation made a case (the sealed evidence, the result of a trial,
  * the decision detail) takes what the decision is and who acts, the case's grade, the actions that are right and the
  * one preferred among them, and why. The screen of the labelled cases takes the same, in the order and the words of its
  * own answer card, with why in both languages and the facts that decide the case. Made of the filter box's form grid
@@ -134,7 +134,7 @@
     }
 
     /**
-     * Quality plan 3.2: a case made of a decision of the operation keeps the real user, the address and the user's
+     * A case made of a decision of the operation keeps the real user, the address and the user's
      * baselines past the sealed retention, and goes when the user is deleted; every window that makes one says so
      * before it is kept (the decision detail, the sealed evidence, a trial's result and the screen of the cases).
      */

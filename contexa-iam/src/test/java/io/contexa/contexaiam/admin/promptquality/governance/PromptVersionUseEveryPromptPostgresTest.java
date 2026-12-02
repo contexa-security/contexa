@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.governance;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.repository.prompt.PromptGovernanceBudgetProfileRepository;
 import io.contexa.contexacore.repository.prompt.PromptGovernanceChangeRecordRepository;
@@ -77,7 +77,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K79 (plan 3.9, 3.11): every prompt the build ships is used through the release gate of the screen, the security
+ * Every prompt the build ships is used through the release gate of the screen, the security
  * decision and the seven others, each with the policy its product declares, so "use" meets no blocker; the injection
  * guard stays the security decision's; a prompt whose product the gate does not know is still blocked.
  */
@@ -175,7 +175,7 @@ class PromptVersionUseEveryPromptPostgresTest {
         for (VersionedPrompt prompt : OTHERS.prompts()) {
             versions.create(null, changedPart(prompt), PromptVersionRecord.SCREEN, null, "admin", null);
         }
-        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, new ObjectMapper(),
+        resolver = new PromptVersionResolver(new JdbcPromptGovernanceDescriptorResolver(jdbc, ContexaJsonMappers.mapper(),
                 60_000L, 0L).registrySelector(), versions, () -> null, CLOCK);
     }
 

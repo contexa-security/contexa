@@ -15,9 +15,10 @@
  */
 package io.contexa.contexaiam.admin.promptquality.causes;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
@@ -62,7 +63,7 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * The causes of the wrong answers (quality plan 3.5): the wrong answers of a measurement and the decisions an
+ * The causes of the wrong answers: the wrong answers of a measurement and the decisions an
  * administrator rated inadequate are put down to a cause by the deterministic rules of {@link QualityCauseClassifier}
  * and kept in {@code ctxa_prompt_version_case_cause}, one row per answer and one per decision; an administrator may put
  * one down to another cause.
@@ -150,7 +151,7 @@ public class PromptQualityCauses {
     /**
      * How many wrong answers are put down to a cause, and for how many of them the cause's rule could not be computed.
      *
-     * @param notComputed the listed answers whose rule of this cause could not be computed (plan 3.5: the screen
+     * @param notComputed the listed answers whose rule of this cause could not be computed (the screen
      *                    states the conditions a cause is computed under)
      */
     public record Count(QualityCause cause, @Nullable QualityCauseFix fix, int count, int notComputed) {
@@ -184,7 +185,7 @@ public class PromptQualityCauses {
     private final Clock clock;
 
     /**
-     * @param timeLimitMillis the time limit of a first-layer model call of the decisions (plan 3.5: the limit of the
+     * @param timeLimitMillis the time limit of a first-layer model call of the decisions (the limit of the
      *                        decisions, not the replay's); 0 or less when it is not known
      */
     public PromptQualityCauses(Supplier<JdbcTemplate> jdbc, PromptQualityCases cases, ObjectMapper json,
@@ -204,7 +205,7 @@ public class PromptQualityCauses {
     }
 
     /**
-     * The time limit a first-layer model call of the decisions has, which tells a timeout apart (plan 3.5: the screen
+     * The time limit a first-layer model call of the decisions has, which tells a timeout apart (the screen
      * states the conditions a cause is computed under); 0 or less when it is not known.
      */
     public long timeLimitMillis() {
@@ -310,7 +311,8 @@ public class PromptQualityCauses {
         JsonNode kept = read(rs.getString("citation_findings"));
         if (kept != null) {
             kept.forEach(finding -> findings.add(new QualityCauseCitations.Finding(text(finding.path("code")),
-                    text(finding.path("fact")), text(finding.path("outcome")), finding.path("present").asBoolean())));
+                    text(finding.path("fact")), text(finding.path("outcome")),
+                    JsonNodeValues.asBoolean(finding.path("present")))));
         }
         return new QualityCauseCitations(true, rs.getInt("cited_facts"), (Integer) rs.getObject("present_facts"),
                 (Integer) rs.getObject("flagged_facts"), findings);
@@ -322,8 +324,8 @@ public class PromptQualityCauses {
         List<Long> times = new ArrayList<>();
         if (kept != null) {
             kept.forEach(call -> {
-                if (call.path("pass").asInt(1) == 1) {
-                    times.add(call.path("callMs").isNumber() ? call.path("callMs").asLong() : null);
+                if (JsonNodeValues.asInt(call.path("pass"), 1) == 1) {
+                    times.add(call.path("callMs").isNumber() ? JsonNodeValues.asLong(call.path("callMs")) : null);
                 }
             });
         }
@@ -453,7 +455,7 @@ public class PromptQualityCauses {
         List<String> unknown = new ArrayList<>();
         JsonNode summary = read(textOf(row.get("decision_summary_json")));
         if (summary != null && summary.path("unknown").isObject()) {
-            summary.path("unknown").fieldNames().forEachRemaining(unknown::add);
+            unknown.addAll(summary.path("unknown").propertyNames());
         }
         QualityCauseCitations citations = "CHECKED".equals(textOf(row.get("citation_check_state")))
                 ? new QualityCauseCitations(true, intOf(row.get("citation_cited_count")),
@@ -492,8 +494,9 @@ public class PromptQualityCauses {
             }
             for (JsonNode check : checks) {
                 if (SourceTruthCheck.CODE.equals(text(check.path("checkCode")))) {
-                    return QualityCauseDecision.SourceTruth.inspected(check.path("matched").asInt(),
-                            check.path("mismatched").asInt(), check.path("unverifiable").asInt());
+                    return QualityCauseDecision.SourceTruth.inspected(JsonNodeValues.asInt(check.path("matched")),
+                            JsonNodeValues.asInt(check.path("mismatched")),
+                            JsonNodeValues.asInt(check.path("unverifiable")));
                 }
             }
         }
@@ -605,14 +608,14 @@ public class PromptQualityCauses {
                 QualityCause cause = QualityCause.parse(text(check.path("cause")));
                 if (cause != null) {
                     List<String> details = new ArrayList<>();
-                    check.path("details").forEach(detail -> details.add(detail.asText()));
+                    check.path("details").forEach(detail -> details.add(JsonNodeValues.asText(detail)));
                     checks.add(new QualityCauseCheck(cause, QualityCauseCheck.State.valueOf(text(check.path("state"))),
                             text(check.path("reason")), details));
                 }
             });
-            basis.path("actions").fields().forEachRemaining(entry -> actions.put(entry.getKey(),
+            basis.path("actions").properties().forEach(entry -> actions.put(entry.getKey(),
                     entry.getValue().isArray() ? texts(entry.getValue())
-                            : entry.getValue().isNull() ? null : entry.getValue().asText()));
+                            : entry.getValue().isNull() ? null : JsonNodeValues.asText(entry.getValue())));
         }
         Long measureId = (Long) rs.getObject("measure_id");
         QualityCause category = QualityCause.parse(rs.getString("category"));
@@ -656,7 +659,7 @@ public class PromptQualityCauses {
         try {
             return json.writeValueAsString(value);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             throw new IllegalStateException("A cause could not be written: " + exception.getOriginalMessage(),
                     exception);
         }
@@ -670,7 +673,7 @@ public class PromptQualityCauses {
         try {
             return json.readTree(text);
         }
-        catch (JsonProcessingException exception) {
+        catch (JacksonException exception) {
             log.warn("[PromptQualityCause] A kept value could not be read and is left out: {}",
                     exception.getOriginalMessage());
             return null;
@@ -679,13 +682,13 @@ public class PromptQualityCauses {
 
     private static List<String> texts(JsonNode array) {
         List<String> values = new ArrayList<>();
-        array.forEach(value -> values.add(value.asText()));
+        array.forEach(value -> values.add(JsonNodeValues.asText(value)));
         return List.copyOf(values);
     }
 
     @Nullable
     private static String text(JsonNode node) {
-        return node == null || node.isNull() || node.isMissingNode() ? null : node.asText();
+        return node == null || node.isNull() || node.isMissingNode() ? null : JsonNodeValues.asText(node);
     }
 
     @Nullable

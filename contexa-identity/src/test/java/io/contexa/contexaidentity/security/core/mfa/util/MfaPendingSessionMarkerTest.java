@@ -29,6 +29,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionFixationProtectionStrategy;
 
+/**
+ * The MFA pending marker survives the session changes of an authentication. The requests here ask for their session,
+ * as a browser's does: since spring-test 7 a request without a requested session id is not taken as holding a valid one
+ * (as the Servlet API defines it), and the session fixation protection then changes nothing.
+ */
 class MfaPendingSessionMarkerTest {
 
     private final Authentication authentication =
@@ -96,6 +101,7 @@ class MfaPendingSessionMarkerTest {
     void markerSurvivesChangeSessionId() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MfaPendingSessionMarker.mark(request, "mfa");
+        request.setRequestedSessionId(request.getSession(false).getId());
         String originalSessionId = request.getSession(false).getId();
 
         new ChangeSessionIdAuthenticationStrategy()
@@ -110,6 +116,7 @@ class MfaPendingSessionMarkerTest {
     void markerSurvivesNewSessionWithoutAttributeMigration() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MfaPendingSessionMarker.mark(request, "mfa");
+        request.setRequestedSessionId(request.getSession(false).getId());
         HttpSession originalSession = request.getSession(false);
         originalSession.setAttribute("APPLICATION_ATTRIBUTE", "value");
 

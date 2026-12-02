@@ -19,19 +19,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.StringHttpMessageConverter;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -40,7 +40,7 @@ class SeedTextResponseAdviceTest {
     private static final String GROUP_KO = "개발본부";
 
     private final SeedTextResponseAdvice advice = new SeedTextResponseAdvice(new SeedTexts(Map.of(
-            "group.development.name", Map.of("ko", GROUP_KO, "en", "Development division"))), new ObjectMapper());
+            "group.development.name", Map.of("ko", GROUP_KO, "en", "Development division"))), ContexaJsonMappers.mapper());
 
     @AfterEach
     void resetLocale() {
@@ -48,7 +48,7 @@ class SeedTextResponseAdviceTest {
     }
 
     @Test
-    @DisplayName("D31: a list read by a page script shows the seed texts in the language of the page")
+    @DisplayName("A list read by a page script shows the seed texts in the language of the page")
     void aListReadByAPageScriptShowsTheSeedTextsInThePageLanguage() {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         Map<String, Object> group = Map.of("id", 2, "name", GROUP_KO, "tags", List.of(GROUP_KO, "other"));
@@ -67,7 +67,7 @@ class SeedTextResponseAdviceTest {
     }
 
     @Test
-    @DisplayName("D31: an answer without a seed text, and the answer of a write, are written as they are")
+    @DisplayName("An answer without a seed text, and the answer of a write, are written as they are")
     void otherAnswersAreWrittenAsTheyAre() {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         Object plain = Map.of("name", "A group an administrator named");
@@ -76,12 +76,12 @@ class SeedTextResponseAdviceTest {
         assertThat(write(plain, "GET")).isSameAs(plain);
         assertThat(write(saved, "POST")).isSameAs(saved);
         assertThat(advice.supports(null, StringHttpMessageConverter.class)).isFalse();
-        assertThat(advice.supports(null, MappingJackson2HttpMessageConverter.class)).isTrue();
+        assertThat(advice.supports(null, JacksonJsonHttpMessageConverter.class)).isTrue();
     }
 
     private Object write(Object body, String method) {
         MockHttpServletRequest request = new MockHttpServletRequest(method, "/contexa/admin/access-center/api/groups");
-        return advice.beforeBodyWrite(body, null, MediaType.APPLICATION_JSON, MappingJackson2HttpMessageConverter.class,
+        return advice.beforeBodyWrite(body, null, MediaType.APPLICATION_JSON, JacksonJsonHttpMessageConverter.class,
                 new ServletServerHttpRequest(request), new ServletServerHttpResponse(new MockHttpServletResponse()));
     }
 }

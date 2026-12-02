@@ -34,7 +34,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * O-4: Contexa's vector store, on the dedicated Contexa database, built from Contexa's own keys
+ * Contexa's vector store, on the dedicated Contexa database, built from Contexa's own keys
  * ({@code contexa.vectorstore.pgvector.*}). Spring AI's PgVectorStore auto-configuration
  * takes the application's default JdbcTemplate: its store belongs to the application, and Contexa writes nothing under Spring AI's
  * keys, so with Spring AI's defaults it creates nothing in the application's database. Contexa's decision records go only to

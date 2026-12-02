@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.event.publisher;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.execution.DelegatedExecutionContext;
 import io.contexa.contexacore.autonomous.execution.ExecutionSubjectTypes;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -25,10 +26,11 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A1-3 (AG-1d): a person, a delegated agent and an autonomous agent are recorded as different subjects. */
+/** A person, a delegated agent and an autonomous agent are recorded as different subjects. */
 class CanonicalExecutionEventMetadataSupportTest {
 
     @Test
+    @DisplayName("A persons request is recorded as a human user")
     void aPersonsRequestIsRecordedAsAHumanUser() {
         Map<String, Object> metadata = CanonicalExecutionEventMetadataSupport.enrich(Map.of("userId", "alice"));
 
@@ -39,6 +41,7 @@ class CanonicalExecutionEventMetadataSupportTest {
     }
 
     @Test
+    @DisplayName("An agent acting for a person is recorded as a delegated agent")
     void anAgentActingForAPersonIsRecordedAsADelegatedAgent() {
         Map<String, Object> metadata = CanonicalExecutionEventMetadataSupport.enrich(
                 Map.of("userId", "alice", "delegated", true, "agentId", "agent-7"));
@@ -52,6 +55,7 @@ class CanonicalExecutionEventMetadataSupportTest {
     }
 
     @Test
+    @DisplayName("An agent acting on its own is recorded as an autonomous agent")
     void anAgentActingOnItsOwnIsRecordedAsAnAutonomousAgent() {
         Map<String, Object> metadata = CanonicalExecutionEventMetadataSupport.enrich(
                 Map.of("userId", "agent-sp-1", "delegated", false, "agentId", "agent-sp-1"));
@@ -63,6 +67,7 @@ class CanonicalExecutionEventMetadataSupportTest {
     }
 
     @Test
+    @DisplayName("A clients own token is recorded as a service client")
     void aClientsOwnTokenIsRecordedAsAServiceClient() {
         Map<String, Object> metadata = CanonicalExecutionEventMetadataSupport.enrich(
                 Map.of("userId", "report-service", "principalType", "SERVICE_CLIENT"));
@@ -72,6 +77,7 @@ class CanonicalExecutionEventMetadataSupportTest {
     }
 
     @Test
+    @DisplayName("Agent facts outrank a declared person")
     void agentFactsOutrankADeclaredPerson() {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("executionSubjectType", "HUMAN_USER");
@@ -81,13 +87,14 @@ class CanonicalExecutionEventMetadataSupportTest {
 
         Map<String, Object> metadata = CanonicalExecutionEventMetadataSupport.enrich(payload);
 
-        // Before A1-3 the declared values stayed (putIfAbsent) while the subject map said agent.
+        // The declared values used to stay (putIfAbsent) while the subject map said agent.
         assertThat(metadata).containsEntry("executionSubjectType", "AGENT_RUNTIME")
                 .containsEntry("executionMode", "DELEGATED_AGENT");
         assertThat(execution(metadata)).containsEntry("executionMode", "DELEGATED_AGENT");
     }
 
     @Test
+    @DisplayName("The shared kinds carry the values core already records")
     void theSharedKindsCarryTheValuesCoreAlreadyRecords() {
         assertThat(SubjectKind.HUMAN_USER.subjectType()).isEqualTo(ExecutionSubjectTypes.HUMAN_USER);
         assertThat(SubjectKind.SERVICE_CLIENT.subjectType()).isEqualTo(ExecutionSubjectTypes.SERVICE_CLIENT);

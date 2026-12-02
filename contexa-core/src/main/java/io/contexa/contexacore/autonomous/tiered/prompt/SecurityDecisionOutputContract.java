@@ -18,10 +18,10 @@ package io.contexa.contexacore.autonomous.tiered.prompt;
 import java.util.List;
 
 /**
- * What the output contracts of the security decision share since the output contract v3 (dictionary 4 and 5, W4-2):
+ * What the output contracts of the security decision share since the output contract v3:
  * the actions, the form of a fact ID a reason cites and one reason as the model gave it. The fields, the reason codes
  * and the schema of the answer are those of the output contract the version asks for (v5, with the v4 answers the
- * response check still reads); the v3 schema, output block and reason codes went with the v20 bundle (plan 6-2).
+ * response check still reads); the v3 schema, output block and reason codes went with the v20 bundle.
  */
 public final class SecurityDecisionOutputContract {
 

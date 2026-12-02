@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.verification.inspection;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.tiered.prompt.SimilarCases;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.evidence.SealedPastRecordSummary;
@@ -30,7 +31,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The sealed sources the checks compare with besides the canonical context, read once for every check (R1b-4): the
+ * The sealed sources the checks compare with besides the canonical context, read once for every check: the
  * request facts, the authentication state and the past records the search returned, with the names of the sources that
  * were sealed but do not read (an unreadable source is left empty here and named, never read again by a check).
  */
@@ -45,7 +46,7 @@ public record PromptInspectionSources(
     public static final String AUTH_STATE = "authStateJson";
     public static final String PAST_RECORDS = "ragResultsJson";
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() {
     };
 
@@ -64,7 +65,7 @@ public record PromptInspectionSources(
         String pastRecords = evidencePackage.getRagResultsJson();
         map(pastRecords, PAST_RECORDS, unread);
         List<Document> records = unread.contains(PAST_RECORDS) ? List.of() : SealedPastRecordSummary.records(pastRecords);
-        // v1.0 (D3): the similar cases a similar-case variant drew, sealed apart from the past records.
+        // v1.0: the similar cases a similar-case variant drew, sealed apart from the past records.
         List<Document> similarCases = unread.contains(PAST_RECORDS) ? List.of()
                 : SealedPastRecordSummary.records(pastRecords, SimilarCases.SEALED_KEY);
         return new PromptInspectionSources(requestFacts, authState, records, similarCases, unread);

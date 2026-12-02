@@ -97,7 +97,7 @@ class RedisZeroTrustActionRepositoryDecisionAuditPendingTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-1: a deleted person's agents lose their decisions; the person's and others' stay")
+    @DisplayName("A deleted person's agents lose their decisions; the person's and others' stay")
     void removingThePersonsAgentDataRemovesOnlyTheirAgentKeys() {
         String userId = "agent-owner-" + UUID.randomUUID();
         String agentKey = userId + "::agent::report-agent";

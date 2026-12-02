@@ -5,6 +5,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
 import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.HeldBean;
@@ -17,6 +18,7 @@ import io.contexa.contexaidentity.security.core.dsl.IdentityDslRegistry;
 import io.contexa.contexaidentity.security.service.ott.ContexaOneTimeTokens;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -40,7 +42,7 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -144,12 +146,13 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
     }
 
     /**
-     * Where the application keeps its sign-in (SANDBOX) Contexa's provider is held, out of reach of the application's sign-in
-     * (R-17): a flow of the application's users keeps the chain's manager, as before, and the application's own sign-in
+     * Where the application keeps its sign-in (SANDBOX) Contexa's provider is held, out of reach of the application's sign-in:
+     * a flow of the application's users keeps the chain's manager, as before, and the application's own sign-in
      * answers as it did. The code service names its recipients by the realm of the request: a request of the chain of
      * Contexa's administrators from Contexa's own store, any other from the application's (HOST_OWNED).
      */
     @Test
+    @DisplayName("Where the application keeps its sign-in, none of this applies")
     void whereTheApplicationKeepsItsSignInNothingOfThisApplies() throws Exception {
         try (Running app = Running.start(ApplicationKeepsItsSignIn.class)) {
             assertThat(app.context.getBean(PROVIDER)).isInstanceOf(HeldBean.class);
@@ -174,6 +177,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("applications")
+    @DisplayName("Contexa's sign-in answers the same whatever the application declares")
     void contexasSignInAnswersTheSameWhateverTheApplicationDeclares(String shape, Class<?> application) throws Exception {
         try (Running app = Running.start(application)) {
             Map<String, String> answers = app.observedSignIns();
@@ -189,6 +193,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
      */
     @ParameterizedTest(name = "{0}")
     @MethodSource("formApplications")
+    @DisplayName("A single-step form sign-in answers the same whatever the application declares")
     void aSingleFormSignInAnswersTheSameWhateverTheApplicationDeclares(String shape, Class<?> application) throws Exception {
         try (Running app = Running.start(application)) {
             Map<String, String> answers = new LinkedHashMap<>();
@@ -504,7 +509,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
 
     /**
      * Contexa's password provider in the running application: the bean itself, or the provider it holds where it is held
-     * beside the application's stores or providers (R-17). It is the spy either way.
+     * beside the application's stores or providers. It is the spy either way.
      */
     private static Object provider(ApplicationContext context) {
         Object bean = context.getBean(PROVIDER);
@@ -538,7 +543,8 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
                 "contexa.iam.seed.admin.username=" + ADMIN,
                 "contexa.iam.seed.admin.password=" + ADMIN_PASSWORD,
                 "contexa.iam.seed.admin.email=admin@contexa.test",
-                "contexa.startup.class-path-report=false"
+                "contexa.startup.class-path-report=false",
+                SpringAiModelAutoConfigurationsOff.PROPERTY
         };
     }
 
@@ -590,7 +596,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
     static class ApplicationKeepsItsSignIn extends OneApplicationStore {
 
         @Bean
-        SecurityFilterChain applicationChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain applicationChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
                     .formLogin(Customizer.withDefaults())
                     .build();
@@ -716,7 +722,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
     /**
      * What every case has: a chat model and an embedding model that never leave the machine, a mail sender that keeps
      * the mail, a page to land on, and a spy on Contexa's provider that counts its calls and calls it as it is. Where the
-     * provider is held (R-17: beside stores or providers of the application's, or in SANDBOX), the spy is made of the
+     * provider is held (beside stores or providers of the application's, or in SANDBOX), the spy is made of the
      * provider it holds, and a holder of the spy takes the holder's place: Contexa's code unwraps it and calls the spy.
      */
     abstract static class ModelsAndMail {
@@ -731,7 +737,7 @@ class ContexaOwnedSignInBesideApplicationStoresIntegrationTest {
                 }
 
                 @Override
-                public ChatOptions getDefaultOptions() {
+                public ChatOptions getOptions() {
                     return ChatOptions.builder().build();
                 }
             };

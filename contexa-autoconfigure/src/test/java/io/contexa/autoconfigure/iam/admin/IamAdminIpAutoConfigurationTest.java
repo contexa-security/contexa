@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -34,11 +34,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * M4 of docs/agent/운영모드-정상화-구현계획.md (R-12): the address control covers the paths its setting names, every path
+ * The address control covers the paths its setting names, every path
  * unless the operator narrows them, whatever the mode and the ownership; it runs ahead of the Spring Security filter
  * chain, so an address its rules shut out reaches no chain, the application's or Contexa's.
  */
-@DisplayName("주소 통제의 적용 경로와 순서(M4)")
+@DisplayName("The paths and order of the address control")
 class IamAdminIpAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -49,7 +49,7 @@ class IamAdminIpAutoConfigurationTest {
 
     @ParameterizedTest(name = "{0} + {1}")
     @CsvSource({"SANDBOX, ''", "SANDBOX, CONTEXA_OWNED", "FULL, HOST_OWNED", "FULL, ''"})
-    @DisplayName("설정이 없으면 네 조합 모두 모든 경로에 걸린다")
+    @DisplayName("Without a setting it covers every path in all four combinations")
     void everyPathInEveryWayOfRunning(String mode, String ownership) {
         runner.withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=" + mode,
                         ContexaOperatingProfile.PROP_OWNERSHIP + "=" + ownership)
@@ -58,7 +58,7 @@ class IamAdminIpAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("운영자가 정한 경로에만 걸린다")
+    @DisplayName("It covers only the paths the operator names")
     void thePathsTheOperatorNames() {
         runner.withPropertyValues("contexa.iam.admin.ip-access.url-patterns=/contexa/*,/partner/*")
                 .run(context -> assertThat(registration(context.getBean("contexaIpAccessFilter")).getUrlPatterns())
@@ -66,14 +66,14 @@ class IamAdminIpAutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("Spring Security 필터 체인보다 앞에서 돈다")
+    @DisplayName("It runs ahead of the Spring Security filter chain")
     void aheadOfTheSpringSecurityFilterChain() {
         runner.run(context -> assertThat(registration(context.getBean("contexaIpAccessFilter")).getOrder())
-                .isLessThan(SecurityProperties.DEFAULT_FILTER_ORDER - 1));
+                .isLessThan(SecurityFilterProperties.DEFAULT_FILTER_ORDER - 1));
     }
 
     @Test
-    @DisplayName("앱이 Spring Security 필터 순서를 옮기면 그 앞을 따라간다")
+    @DisplayName("It follows when the application moves the Spring Security filter order")
     void followsAMovedSpringSecurityFilterChain() {
         runner.withPropertyValues("spring.security.filter.order=10")
                 .run(context -> assertThat(registration(context.getBean("contexaIpAccessFilter")).getOrder())
@@ -87,7 +87,7 @@ class IamAdminIpAutoConfigurationTest {
 
     /** What an application with Spring Security and Contexa binds: Boot's security settings and Contexa's bridge settings. */
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties({SecurityProperties.class, BridgeProperties.class})
+    @EnableConfigurationProperties({SecurityFilterProperties.class, BridgeProperties.class})
     static class SettingsOfTheApplication {
     }
 }

@@ -44,7 +44,7 @@ import static org.mockito.Mockito.when;
 /**
  * Contexa's password sign-in for a flow that signs Contexa's accounts in: Contexa's provider decides, once, and no other
  * provider or manager is asked; for a flow of the application's users whose components win nothing changes. The flow of
- * Contexa's administrators always signs Contexa's accounts in (R-13, R-17 of docs/agent/운영모드-정상화-구현계획.md).
+ * Contexa's administrators always signs Contexa's accounts in.
  */
 class ContexaPasswordSignInTest {
 
@@ -52,6 +52,7 @@ class ContexaPasswordSignInTest {
             .withUserConfiguration(SignInBeans.class);
 
     @Test
+    @DisplayName("Where Contexa owns the sign-in, Contexa's provider decides once and no other provider is asked")
     void whereContexaOwnsTheSignInContexasProviderDecidesOnceAndNoOtherProviderIsAsked() {
         runner.withPropertyValues("contexa.ai.security.mode=FULL").run(context -> {
             AuthenticationManager signIn = ContexaPasswordSignIn.manager(null, context);
@@ -79,18 +80,21 @@ class ContexaPasswordSignInTest {
     }
 
     @Test
+    @DisplayName("Where the application owns the sign-in, the chain's manager stays")
     void whereTheApplicationOwnsTheSignInTheChainsManagerStays() {
         runner.withPropertyValues("contexa.ai.security.mode=SANDBOX")
                 .run(context -> assertThat(ContexaPasswordSignIn.manager(null, context)).isNull());
     }
 
     @Test
+    @DisplayName("Without Contexa's provider, the chain's manager stays")
     void withoutContexasProviderTheChainsManagerStays() {
         new ApplicationContextRunner().withPropertyValues("contexa.ai.security.mode=FULL")
                 .run(context -> assertThat(ContexaPasswordSignIn.manager(null, context)).isNull());
     }
 
     @Test
+    @DisplayName("The sign-in is observed as the chain's manager is")
     void theSignInIsObservedAsTheChainsManagerIs() {
         runner.withUserConfiguration(Observation.class).withPropertyValues("contexa.ai.security.mode=FULL").run(context -> {
             AuthenticationManager signIn = ContexaPasswordSignIn.manager(null, context);
@@ -103,7 +107,7 @@ class ContexaPasswordSignInTest {
     }
 
     @Test
-    @DisplayName("관리자 흐름은 SANDBOX + HOST_OWNED에서도 Contexa 제공자 하나로 판단한다")
+    @DisplayName("The administrators' flow decides with Contexa's provider alone, under SANDBOX + HOST_OWNED as well")
     void theFlowOfContexasAdministratorsSignsContexasAccountsInWhateverTheMode() {
         runner.withPropertyValues("contexa.ai.security.mode=SANDBOX").run(context -> {
             AuthenticationManager signIn = ContexaPasswordSignIn.manager(adminFlow(), context);
@@ -115,7 +119,7 @@ class ContexaPasswordSignInTest {
     }
 
     @Test
-    @DisplayName("보유 객체로 둔 Contexa 제공자를 풀어 쓴다")
+    @DisplayName("A Contexa provider kept in a holder is taken out of it")
     void aHeldProviderIsTakenOutOfItsHolder() {
         new ApplicationContextRunner().withUserConfiguration(HeldProvider.class).withPropertyValues("contexa.ai.security.mode=SANDBOX")
                 .run(context -> {
@@ -127,7 +131,7 @@ class ContexaPasswordSignInTest {
     }
 
     @Test
-    @DisplayName("관리자 흐름은 주소 제한을 먼저 묻고 로그인 정책 이벤트를 보낸다")
+    @DisplayName("The administrators' sign-in asks the address gate first and reports to the sign-in policy")
     void theAdministratorsSignInAsksTheAddressGateFirstAndReportsToThePolicy() {
         runner.withUserConfiguration(AdminPolicy.class).withPropertyValues("contexa.ai.security.mode=SANDBOX").run(context -> {
             AuthenticationManager signIn = ContexaPasswordSignIn.manager(adminFlow(), context);

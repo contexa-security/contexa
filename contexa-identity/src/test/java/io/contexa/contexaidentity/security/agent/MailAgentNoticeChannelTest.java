@@ -19,6 +19,7 @@ import io.contexa.contexacommon.entity.Users;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacore.autonomous.agent.AgentNotice;
 import io.contexa.contexaidentity.security.service.ott.EmailService;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A5-3, A5-2: a notice reaches the person by mail through the application's mail sender, escaped; without a
+ * A notice reaches the person by mail through the application's mail sender, escaped; without a
  * mail sender or an address it is kept for the console only.
  */
 class MailAgentNoticeChannelTest {
@@ -42,6 +43,7 @@ class MailAgentNoticeChannelTest {
     private final MailAgentNoticeChannel channel = new MailAgentNoticeChannel(email, users);
 
     @Test
+    @DisplayName("A notice is mailed to the person's address, escaped")
     void aNoticeIsMailedToThePersonsAddressEscaped() {
         when(email.isMailSenderConfigured()).thenReturn(true);
         when(users.findByUsername("alice")).thenReturn(Optional.of(Users.builder().username("alice")
@@ -56,6 +58,7 @@ class MailAgentNoticeChannelTest {
     }
 
     @Test
+    @DisplayName("Without a mail sender or an address, the notice is not mailed")
     void withoutAMailSenderOrAnAddressTheNoticeIsNotMailed() {
         when(email.isMailSenderConfigured()).thenReturn(false);
         assertThat(channel.deliver(notice("alice", "Stopped", null))).isNull();

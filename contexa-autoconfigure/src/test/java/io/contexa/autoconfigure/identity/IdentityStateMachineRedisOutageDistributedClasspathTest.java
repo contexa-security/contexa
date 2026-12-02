@@ -34,7 +34,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -183,7 +183,7 @@ class IdentityStateMachineRedisOutageDistributedClasspathTest {
                 .withPropertyValues("spring.data.redis.host=127.0.0.1", "spring.data.redis.port=" + proxy.port(),
                         "contexa.infrastructure.mode=distributed")
                 .withUserConfiguration(ContexaSide.class)
-                .withConfiguration(AutoConfigurations.of(RedisAutoConfiguration.class, CommonRedisAutoConfiguration.class,
+                .withConfiguration(AutoConfigurations.of(DataRedisAutoConfiguration.class, CommonRedisAutoConfiguration.class,
                         CoreInfrastructureAutoConfiguration.class, IdentityStateMachineAutoConfiguration.class));
     }
 

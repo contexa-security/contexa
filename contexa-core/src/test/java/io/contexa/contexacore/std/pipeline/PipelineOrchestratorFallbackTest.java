@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * K123: a pipeline whose model call ran past its limit answers with the fallback of the answer's type: made by the
+ * A pipeline whose model call ran past its limit answers with the fallback of the answer's type: made by the
  * type's no-argument constructor or by its (request id, status) one with a failure status, its error set; a type of
  * neither fails as before.
  */
@@ -42,7 +42,7 @@ class PipelineOrchestratorFallbackTest {
     private final PipelineOrchestrator orchestrator = new PipelineOrchestrator(List.of(new TimedOut()));
 
     @Test
-    @DisplayName("K123: a type with a no-argument constructor answers a timed out call with its error set")
+    @DisplayName("A type with a no-argument constructor answers a timed out call with its error set")
     void aNoArgumentTypeAnswersATimedOutCall() {
         NoArgument answer = orchestrator.execute(request(), PipelineConfiguration.createPipelineConfig(),
                 NoArgument.class).block();
@@ -53,7 +53,7 @@ class PipelineOrchestratorFallbackTest {
     }
 
     @Test
-    @DisplayName("K123: a type taking a request id and a status is made with them, a failure")
+    @DisplayName("A type taking a request id and a status is made with them, a failure")
     void aRequestAndStatusTypeIsMadeWithAFailure() {
         AIRequest<Context> request = request();
 
@@ -67,7 +67,7 @@ class PipelineOrchestratorFallbackTest {
     }
 
     @Test
-    @DisplayName("K123: a type of neither constructor still fails, saying which it needs")
+    @DisplayName("A type of neither constructor still fails, saying which it needs")
     void aTypeOfNeitherFails() {
         assertThatThrownBy(() -> orchestrator.execute(request(), PipelineConfiguration.createPipelineConfig(),
                 Neither.class).block())

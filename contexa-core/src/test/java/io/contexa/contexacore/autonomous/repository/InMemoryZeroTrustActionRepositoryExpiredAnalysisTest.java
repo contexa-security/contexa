@@ -17,6 +17,7 @@ package io.contexa.contexacore.autonomous.repository;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.testsupport.AdjustableClock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -25,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * QF-48 (DD-66): an analysis past its TTL is absent to every read, as its Redis key is, so the sweep removes it at once;
+ * An analysis past its TTL is absent to every read, as its Redis key is, so the sweep removes it at once;
  * its last verified record stays its 24 h, as its Redis key does, and still answers an unresolved ESCALATE.
  */
 class InMemoryZeroTrustActionRepositoryExpiredAnalysisTest {
@@ -35,6 +36,7 @@ class InMemoryZeroTrustActionRepositoryExpiredAnalysisTest {
             new InMemoryZeroTrustActionRepository(Duration.ofHours(24), clock);
 
     @Test
+    @DisplayName("The sweep removes an analysis past its TTL and keeps its last verified record")
     void theSweepRemovesAnAnalysisPastItsTtlAndKeepsItsLastVerifiedRecord() {
         repository.saveAction("alice", ZeroTrustAction.ALLOW, Map.of("reasoning", "a long model reasoning"));
         repository.saveAction("bob", ZeroTrustAction.CHALLENGE, Map.of("reasoning", "challenged"));
@@ -50,6 +52,7 @@ class InMemoryZeroTrustActionRepositoryExpiredAnalysisTest {
     }
 
     @Test
+    @DisplayName("An unresolved escalate still reads as escalate once its analysis is removed")
     void anUnresolvedEscalateStillReadsAsEscalateOnceItsAnalysisIsRemoved() {
         repository.saveAction("carol", ZeroTrustAction.ESCALATE, Map.of());
 
@@ -62,6 +65,7 @@ class InMemoryZeroTrustActionRepositoryExpiredAnalysisTest {
     }
 
     @Test
+    @DisplayName("A logout keeps an unresolved escalate whose analysis is removed")
     void aLogoutKeepsAnUnresolvedEscalateWhoseAnalysisIsRemoved() {
         repository.saveAction("erin", ZeroTrustAction.ESCALATE, Map.of());
         clock.advance(Duration.ofMinutes(6));
@@ -74,6 +78,7 @@ class InMemoryZeroTrustActionRepositoryExpiredAnalysisTest {
     }
 
     @Test
+    @DisplayName("An analysis without TTL stays")
     void anAnalysisWithoutTtlStays() {
         repository.saveAction("dave", ZeroTrustAction.BLOCK, Map.of());
 

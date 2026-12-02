@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaidentity.security.utils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.ZeroTrustScreens;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,7 +33,7 @@ public class WebUtil {
     public static void writeError(HttpServletResponse res, int status, String code, String message) throws IOException {
         res.setStatus(status);
         res.setContentType("application/json");
-        new ObjectMapper().writeValue(res.getWriter(), Map.of(
+        ContexaJsonMappers.mapper().writeValue(res.getWriter(), Map.of(
                 "error", code,
                 "message", message
         ));

@@ -47,7 +47,7 @@ import io.contexa.contexacommon.repository.UserRoleRepository;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.testsupport.I18nTestSupport;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import io.contexa.contexaiam.admin.web.center.service.AccessCenterService;
 import java.util.List;
 import java.util.Optional;
@@ -119,7 +119,7 @@ class AccessCenterControllerTest {
                 roleService,
                 userRolePermissionRepository,
                 groupRolePermissionRepository,
-                new LastAdministratorGuard(userRepository, roleRepository, new RoleHierarchyImpl(),
+                new LastAdministratorGuard(userRepository, roleRepository, new ReloadableRoleHierarchy(),
                         I18nTestSupport.englishMessageSource())
         );
         controller = new AccessCenterController(accessCenterService);

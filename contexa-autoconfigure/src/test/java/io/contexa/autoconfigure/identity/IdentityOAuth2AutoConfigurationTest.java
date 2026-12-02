@@ -51,8 +51,8 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexaidentity.security.token.service.AccountTokenGuard;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import io.contexa.contexacommon.properties.AuthContextProperties;
@@ -217,14 +217,24 @@ class IdentityOAuth2AutoConfigurationTest {
                 .hasMessageContaining("Failed to load JWK from KeyStore");
     }
 
+    /**
+     * The contexts carry a registered client and a token type because Spring Security 7.2's token context requires both
+     * when they are read.
+     */
     @Test
     @DisplayName("The token customizer writes the login facts of the login grant, and a refreshed token keeps them")
     void tokenCustomizerWritesTheLoginFacts() {
         OAuth2TokenCustomizer<JwtEncodingContext> customizer =
                 configuration(new AuthContextProperties()).tokenCustomizer(none(), none(), none());
 
+        RegisteredClient client = RegisteredClient.withId("client-1")
+                .clientId("client-1")
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .build();
         JwtClaimsSet.Builder issuedClaims = JwtClaimsSet.builder().subject("alice");
         customizer.customize(JwtEncodingContext.with(JwsHeader.with(SignatureAlgorithm.RS256), issuedClaims)
+                .registeredClient(client)
+                .tokenType(OAuth2TokenType.ACCESS_TOKEN)
                 .authorizationGrant(new AuthenticatedUserGrantAuthenticationToken(mock(Authentication.class), "alice",
                         null, Map.of("auth_time", "1711276200", "amr", "pwd otp mfa", "acr", "AAL2",
                         "sid", "6c1f6b9e-1d2a-4c55-9b7e-0a8d5c3e2f10")))
@@ -236,10 +246,6 @@ class IdentityOAuth2AutoConfigurationTest {
                 .containsEntry("acr", "AAL2")
                 .containsEntry("sid", "6c1f6b9e-1d2a-4c55-9b7e-0a8d5c3e2f10");
 
-        RegisteredClient client = RegisteredClient.withId("client-1")
-                .clientId("client-1")
-                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
-                .build();
         OAuth2Authorization authorization = OAuth2Authorization.withRegisteredClient(client)
                 .principalName("alice")
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
@@ -251,6 +257,8 @@ class IdentityOAuth2AutoConfigurationTest {
         // A refresh request's own parameters come from the client: a claimed auth_time there is not a login fact.
         JwtClaimsSet.Builder refreshedClaims = JwtClaimsSet.builder().subject("alice");
         customizer.customize(JwtEncodingContext.with(JwsHeader.with(SignatureAlgorithm.RS256), refreshedClaims)
+                .registeredClient(client)
+                .tokenType(OAuth2TokenType.ACCESS_TOKEN)
                 .authorization(authorization)
                 .authorizationGrant(new OAuth2RefreshTokenAuthenticationToken("refresh-token", mock(Authentication.class),
                         Set.of(), Map.of("auth_time", "1999999999", "sid", "forged-session")))
@@ -263,7 +271,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("An access token names the client it was issued to (RFC 9068), so a client's own token is told from a person's (A1-2)")
+    @DisplayName("An access token names the client it was issued to (RFC 9068), so a client's own token is told from a person's")
     void accessTokenNamesTheClientItWasIssuedTo() throws Exception {
         IdentityOAuth2AutoConfiguration configuration = configuration(new AuthContextProperties());
         JwtGenerator generator = new JwtGenerator(new NimbusJwtEncoder(configuration.jwkSource()));
@@ -367,7 +375,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-3: a suspended agent's client gets no token, for itself or for a person; another client does")
+    @DisplayName("A suspended agent's client gets no token, for itself or for a person; another client does")
     @SuppressWarnings("unchecked")
     void aSuspendedAgentsClientGetsNoToken() {
         AgentClientDirectory directory = new AgentClientDirectory() {
@@ -683,7 +691,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("docs/agent F-2: an agent gets no exchanged token for a person who revoked the delegation; an expired or absent one goes on")
+    @DisplayName("An agent gets no exchanged token for a person who revoked the delegation; an expired or absent one goes on")
     @SuppressWarnings("unchecked")
     void anExchangeForARevokedDelegationIsRefused() {
         AgentClientDirectory directory = (tenantId, clientId) -> "report-client".equals(clientId)
@@ -696,7 +704,7 @@ class IdentityOAuth2AutoConfigurationTest {
         OAuth2TokenCustomizer<JwtEncodingContext> customizer =
                 configuration(new AuthContextProperties()).tokenCustomizer(delegations, agents, none());
 
-        // No delegation recorded: the exchange goes on (OC-1).
+        // No delegation recorded: the exchange goes on.
         customizer.customize(exchangeContext("alice"));
 
         AgentDelegation revoked = registry.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
@@ -710,7 +718,7 @@ class IdentityOAuth2AutoConfigurationTest {
         // Another person's exchange is not touched.
         customizer.customize(exchangeContext("bob"));
 
-        // An expired delegation goes on; the agent's request then waits for the person (A5-2).
+        // An expired delegation goes on; the agent's request then waits for the person.
         InMemoryDelegationRegistry earlier = new InMemoryDelegationRegistry(Duration.ofDays(30),
                 Clock.fixed(Instant.now().minus(Duration.ofDays(2)), ZoneOffset.UTC));
         earlier.record(new AgentDelegationRequest(null, "carol", "report-agent", null, "REPORTING", "Weekly report",
@@ -723,7 +731,7 @@ class IdentityOAuth2AutoConfigurationTest {
     }
 
     @Test
-    @DisplayName("docs/agent G-9: in the report-only mode an exchange under a revoked delegation is logged and issued")
+    @DisplayName("In the report-only mode an exchange under a revoked delegation is logged and issued")
     @SuppressWarnings("unchecked")
     void inTheReportOnlyModeAnExchangeUnderARevokedDelegationGoesOn() {
         AgentClientDirectory directory = (tenantId, clientId) -> Optional.of("report-agent");
@@ -928,19 +936,19 @@ class IdentityOAuth2AutoConfigurationTest {
         return new IdentityOAuth2AutoConfiguration(mock(TransactionTemplate.class), properties);
     }
 
-    /** docs/agent OC-1: no delegation registry and no agent directory, so no delegation claim. */
+    /** No delegation registry and no agent directory, so no delegation claim. */
     @SuppressWarnings("unchecked")
     private static <T> ObjectProvider<T> none() {
         return mock(ObjectProvider.class);
     }
 
     /**
-     * P-8 with R-17 of docs/agent/운영모드-정상화-구현계획.md: an application's decoders, one or several, neither check what Contexa
+     * An application's decoders, one or several, neither check what Contexa
      * issues nor stop the start. Contexa's decoder is a decoder bean only in mode FULL beside no decoder of the application;
      * elsewhere it is held under its name, and Contexa's validator takes it by that name.
      */
     @Test
-    @DisplayName("Contexa 토큰은 이름으로 받은 Contexa 해독기로 확인하고, 해독기 타입 빈은 FULL에서 앱에 해독기가 없을 때만 낸다")
+    @DisplayName("Contexa's tokens are checked with Contexa's decoder taken by name, and a decoder bean by type is offered only in FULL where the application has no decoder")
     void whatContexaIssuesIsCheckedWithItsOwnDecoder() throws Exception {
         Method held = Arrays.stream(IdentityOAuth2AutoConfiguration.class.getDeclaredMethods())
                 .filter(method -> method.getName().equals("heldJwtDecoder")).findFirst().orElseThrow();

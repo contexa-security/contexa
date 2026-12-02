@@ -101,8 +101,8 @@ import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -148,7 +148,16 @@ class ContexaJpaMinimumDialectPostgresTest {
             "\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?([+-]\\d{2}(:\\d{2})?|Z)?");
     private static final Pattern RANDOM_UUID = Pattern.compile(
             "(?!00000000-0000-0000-0000-000000000001)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    private static final Pattern FAILING_ROW = Pattern.compile("(?s)Detail: .*?(?=\\]|$)");
+    /**
+     * The detail of a failed statement, whose row differs between two runs on one database (their identity sequences
+     * go on). PgJDBC translates its label by the JVM's locale (42.7.14 has a Korean one), so both labels are read.
+     */
+    private static final Pattern FAILING_ROW = Pattern.compile("(?s)(?:Detail|세부 정보): .*?(?=\\]|$)");
+    /**
+     * The version of the dialect settled without reaching the database: the oldest PostgreSQL version Hibernate supports
+     * (Hibernate 7.4 PostgreSQLDialect.MINIMUM_VERSION, 14; Hibernate 6.6 had 12).
+     */
+    private static final String MINIMUM_DIALECT_VERSION = "14.0";
     private static final Pattern IDENTITY_HASH = Pattern.compile("@[0-9a-f]{4,}");
     private static final Pattern GENERATED_CLASS = Pattern.compile("\\$Proxy\\d+|\\$\\$SpringCGLIB\\$\\$\\d+|\\$HibernateProxy\\$\\w+");
 
@@ -182,7 +191,7 @@ class ContexaJpaMinimumDialectPostgresTest {
         assertThat(minimum.failure()).isNull();
         assertThat(minimum.bootConnections()).isZero();
         assertThat(minimum.hibernateLog()).noneMatch(line -> line.contains("HHH90000025"));
-        assertThat(minimum.environment()).containsEntry("dialect version", "12.0");
+        assertThat(minimum.environment()).containsEntry("dialect version", MINIMUM_DIALECT_VERSION);
 
         Observation reported = observe(false, DIALECT_OF_THE_REPORTED_VERSION);
 
@@ -235,7 +244,7 @@ class ContexaJpaMinimumDialectPostgresTest {
                         assertThat(context.getBean("&entityManagerFactory", LocalContainerEntityManagerFactoryBean.class)
                                 .getJpaPropertyMap()).doesNotContainKeys(PRODUCT_NAME_SETTINGS);
                         assertThat(dialectVersion(context.getBean("contexaEntityManagerFactory",
-                                EntityManagerFactory.class))).isEqualTo("12.0");
+                                EntityManagerFactory.class))).isEqualTo(MINIMUM_DIALECT_VERSION);
                     });
         }
         // An application that Contexa owns runs its factory on Contexa's pool; that factory still reads the database.
@@ -257,7 +266,7 @@ class ContexaJpaMinimumDialectPostgresTest {
                     assertThat(dialectVersion(context.getBean("entityManagerFactory", EntityManagerFactory.class)))
                             .startsWith(serverVersion);
                     assertThat(dialectVersion(context.getBean("contexaEntityManagerFactory",
-                            EntityManagerFactory.class))).isEqualTo("12.0");
+                            EntityManagerFactory.class))).isEqualTo(MINIMUM_DIALECT_VERSION);
                 });
     }
 
@@ -318,7 +327,7 @@ class ContexaJpaMinimumDialectPostgresTest {
         writeReport(reported, minimum, byFeature, statements, differences);
 
         assertThat(reported.environment().get("dialect version")).startsWith(serverMajorVersion() + ".");
-        assertThat(minimum.environment()).containsEntry("dialect version", "12.0");
+        assertThat(minimum.environment()).containsEntry("dialect version", MINIMUM_DIALECT_VERSION);
         assertThat(reported.calls()).hasSizeGreaterThan(400);
         assertThat(statements).isGreaterThan(400);
         assertThat(differences).isEmpty();

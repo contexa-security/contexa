@@ -33,6 +33,7 @@ import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluat
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties.NoPolicyDecision;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyAuthorizationManagerFactories;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionSandbox;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.method.CustomMethodSecurityExpressionHandler;
@@ -50,7 +51,6 @@ import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.security.access.expression.DenyAllPermissionEvaluator;
 import org.springframework.security.access.expression.SecurityExpressionRoot;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
-import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.core.Authentication;
@@ -81,7 +81,6 @@ public class PolicySimulator {
 
     private static final String METHOD_TARGET = "METHOD";
     private static final String URL_TARGET = "URL";
-    private static final String ROLE_PREFIX = "ROLE_";
     private static final SimulatedAiAssessment SIMULATED_AI_ASSESSMENT = new SimulatedAiAssessment();
     private static final MethodResolver SIMULATED_AI_RESOLVER = new SimulatedAiAssessmentResolver();
 
@@ -269,9 +268,7 @@ public class PolicySimulator {
 
     private boolean isSatisfied(String expression, Authentication authentication) {
         SimulationExpressionRoot root = new SimulationExpressionRoot(authentication);
-        root.setRoleHierarchy(roleHierarchy);
-        root.setDefaultRolePrefix(ROLE_PREFIX);
-        root.setTrustResolver(new AuthenticationTrustResolverImpl());
+        root.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(roleHierarchy));
         root.setPermissionEvaluator(new DenyAllPermissionEvaluator());
         StandardEvaluationContext context = new StandardEvaluationContext(root);
         PolicyExpressionSandbox.apply(context);
@@ -358,10 +355,14 @@ public class PolicySimulator {
      * Expression root with the Spring Security operations shared by the URL and method expression
      * roots of the enforcement points.
      */
-    private static final class SimulationExpressionRoot extends SecurityExpressionRoot {
+    private static final class SimulationExpressionRoot extends SecurityExpressionRoot<Object> {
 
+        /**
+         * The root decides on no secured object: the managers its operations ask are given {@code null}, as with the
+         * root that was built from the authentication alone.
+         */
         private SimulationExpressionRoot(Authentication authentication) {
-            super(authentication);
+            super(() -> authentication, null);
         }
     }
 

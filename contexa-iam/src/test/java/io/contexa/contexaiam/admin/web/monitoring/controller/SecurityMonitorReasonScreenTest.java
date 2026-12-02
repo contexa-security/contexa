@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * D29: the URL authorization kept its reason as the English sentence "Static rule matching", and the Korean security
+ * The URL authorization kept its reason as the English sentence "Static rule matching", and the Korean security
  * monitor showed it as it was. The reason is kept as a code and shown in the language of the screen; the sentences kept
  * before are shown the same way, and a reason written by anything else is shown as it was stored.
  */

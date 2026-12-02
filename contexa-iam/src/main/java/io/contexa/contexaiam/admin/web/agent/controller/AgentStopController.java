@@ -39,7 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Supplier;
 
 /**
- * The console's agent stops (docs/agent A5-3, AM-4), the agents tab of the block list: the agents suspended, the agents
+ * The console's agent stops, the agents tab of the block list: the agents suspended, the agents
  * stopped while they acted for a person and why, their release, the kill switch and the history.
  */
 @Slf4j

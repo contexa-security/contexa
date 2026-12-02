@@ -15,7 +15,8 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.*;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.UserRepository;
@@ -42,7 +43,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -125,7 +125,7 @@ public class PolicyBuilderServiceImpl implements PolicyBuilderService {
         try {
             PolicyDto draft = objectMapper.readValue(template.getPolicyDraftJson(), PolicyDto.class);
             return new PolicyTemplateDto(template.getTemplateId(), template.getName(), template.getDescription(), draft);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             log.error("Failed to deserialize policy draft for template ID: {}", template.getTemplateId(), e);
             return null;
         }

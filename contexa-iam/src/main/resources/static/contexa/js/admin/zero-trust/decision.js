@@ -1,15 +1,15 @@
 /*
- * Zero Trust console, one decision (console design 6.4, the detail): the conclusion first, then its grounds, then the
+ * Zero Trust console, one decision (the detail): the conclusion first, then its grounds, then the
  * raw records. (1) the reasons the model cited with the facts' values and its own sentence, (2) the explanations it
  * weighed, (3) the comparison with the usual, (4) what it did not know, (5) what came of it, (6) where the time went
- * and the records behind it; and the administrator's evaluation (console decision 11.3).
+ * and the records behind it; and the administrator's evaluation.
  */
 (function (ZT) {
     'use strict';
 
     const {t, el} = ZT;
     const P = 'zt.console.ui.decision.';
-    /** Quality plan 3.6: the parts of the confirmation and of the answer of a case, when their scripts are here. */
+    /** The parts of the confirmation and of the answer of a case, when their scripts are here. */
     const PARTS = window.PQA;
     const ANSWER = window.PQA_CASE_ANSWER;
     const D = 'zt.console.ui.decisions.';
@@ -69,7 +69,7 @@
         if (detail.mode === 'SHADOW') {
             band.append(el('span', {class: 'zt-band-note', text: t('zt.console.ui.band.shadow')}));
         }
-        // design 6.0: the standalone warning, as the band of every console screen
+        // The standalone warning, as the band of every console screen
         if (detail.standalone) {
             band.append(el('span', {class: 'zt-warning', role: 'note', text: t('zt.console.ui.band.standalone')}));
         }
@@ -105,13 +105,13 @@
         return ZT.card(t(P + 'conclusion.title'), subject || null,
             el('div', {class: 'zt-conclusion'}, ZT.chip(detail.action, t(P + 'chip.final', actionLabel(detail.action))),
                 el('div', {class: 'zt-summary'}, parts.conclusion)),
-            // design 6.4: where the decision ended, the first analysis or the second
+            // Where the decision ended, the first analysis or the second
             detail.stage ? el('div', {class: 'zt-toolbar'}, ZT.statusChip('INFO', known(P + 'stage.' + detail.stage,
                 detail.stage))) : null, grid, breaches(detail));
     }
 
     /**
-     * K17 (decision D11): the decision rules the answer of the model still broke after it was asked again, each in
+     * The decision rules the answer of the model still broke after it was asked again, each in
      * words with the analysis that broke it; the record keeps the rule as the response check named it.
      */
     function breaches(detail) {
@@ -130,7 +130,7 @@
             detail.inReview ? el('div', {text: t(P + 'breach.queued')}) : null);
     }
 
-    /** The model's own sentence, marked as its words (design 6.4); the engine's is never shown as the model's (K25). */
+    /** The model's own sentence, marked as its words; the engine's is never shown as the model's. */
     function modelWords(text) {
         if (!text) {
             return null;
@@ -140,7 +140,7 @@
     }
 
     /**
-     * K25: the engine's part in the decision, in words made of who set the action and why; the sentence the engine
+     * The engine's part in the decision, in words made of who set the action and why; the sentence the engine
      * wrote stays its record, in the title.
      */
     function engineWords(detail) {
@@ -195,7 +195,7 @@
     }
 
     /**
-     * No reason codes: an older bundle that gives none (design 6.4), or a request that got no decision. (1) and (2) say
+     * No reason codes: an older bundle that gives none, or a request that got no decision. (1) and (2) say
      * which and keep the model's sentence.
      */
     function unexplainedCard(detail) {
@@ -232,12 +232,12 @@
         const baseline = detail.baselineStatus ? known(P + 'baseline.' + detail.baselineStatus, detail.baselineStatus)
             : t(P + 'baseline.unknown');
         const context = detail.contextLevel ? known(P + 'context.' + detail.contextLevel, detail.contextLevel) : null;
-        // design 6.4 (3): the requests and days the usual behaviour was learned from
+        // The requests and days the usual behaviour was learned from
         const learnedFrom = detail.baselineLearned != null && detail.baselineDays != null
             ? t(P + 'baseline.learnedFrom', ZT.count(detail.baselineLearned), ZT.count(detail.baselineDays)) : null;
         let body;
         if (deviations.length) {
-            // K121: a phone keeps the item, this time and the reading as columns, the usual as a line under this time,
+            // A phone keeps the item, this time and the reading as columns, the usual as a line under this time,
             // and names the first column by its short head (the whole head in its title).
             const column = key => t(P + 'deviation.column.' + key);
             const head = el('tr', {},
@@ -246,7 +246,7 @@
                 el('th', {scope: 'col', class: 'zt-wide', text: column('usual')}),
                 el('th', {scope: 'col', text: column('current')}),
                 el('th', {scope: 'col', text: column('judgement')}));
-            // K26, K27: the usual and the request's values in words, as the server reads the engine's notation.
+            // The usual and the request's values in words, as the server reads the engine's notation.
             const rows = deviations.map(deviation => {
                 const dimension = known(P + 'dimension.' + deviation.dimension, deviation.dimension || '—');
                 const usual = deviation.usualText || '—';
@@ -264,7 +264,7 @@
         } else {
             body = muted(t(P + 'deviation.none'));
         }
-        // K27: a decision stored before the usual values were kept says why its usual column is mostly empty.
+        // A decision stored before the usual values were kept says why its usual column is mostly empty.
         const note = deviations.length && !detail.usualKept ? muted(t(P + 'deviation.usualNotKept')) : null;
         return ZT.card(t(P + 'comparison.title'), [baseline, learnedFrom, context].filter(Boolean).join(' · '), body, note);
     }
@@ -299,7 +299,7 @@
         if (!outcomes.length) {
             list.append(el('li', {class: 'zt-muted zt-outcome-none', text: t(P + 'outcomes.none')}));
         }
-        // design 6.4 (5): a passed step-up or a release learned the request into the user's baseline
+        // A passed step-up or a release learned the request into the user's baseline
         if (detail.learned) {
             list.append(el('li', {class: 'zt-muted', text: t(P + 'outcomes.learned')}));
         }
@@ -323,7 +323,7 @@
         } else if (detail.timing === 'NEXT_REQUEST') {
             waited = muted(t(P + 'timings.async'));
         }
-        // design 6.4 (6): the model calls, the tokens and whether the answer was asked again
+        // The model calls, the tokens and whether the answer was asked again
         const usage = ZT.valueRows([
             {label: t(P + 'usage.calls'), value: detail.modelCalls == null ? '—' : ZT.count(detail.modelCalls)},
             {label: t(P + 'usage.tokens'), value: detail.promptTokens == null && detail.outputTokens == null ? '—'
@@ -343,7 +343,7 @@
         return card;
     }
 
-    // ----- the administrator's evaluation (console decision 11.3) -----
+    // ----- the administrator's evaluation -----
 
     function choices(legend, name, options) {
         return el('fieldset', {}, el('legend', {text: legend}), options.map(([value, text]) => el('label', {},
@@ -364,7 +364,7 @@
             el('i', {class: 'fas fa-check', 'aria-hidden': 'true'}), t(P + 'evaluation.save'));
         save.disabled = true;
         const status = el('div', {class: 'zt-item', role: 'status', 'aria-live': 'polite'});
-        // Quality plan 3.6: the evaluation can make the decision a labelled case in the same step, from its seal.
+        // The evaluation can make the decision a labelled case in the same step, from its seal.
         const promote = caseChoice(detail);
         form.append(verdict, reasons, el('label', {for: noteId, text: t(P + 'evaluation.note')}), note,
             promote ? promote.node : null, el('div', {class: 'zt-toolbar'}, save), status);
@@ -422,7 +422,7 @@
         return card;
     }
 
-    // ----- quality plan 3.6: the decision made a labelled case, and an allowed request found a breach -----
+    // ----- the decision made a labelled case, and an allowed request found a breach -----
 
     /**
      * The choice to make the decision a case with its evaluation: only from its seal (a decision not sealed says so),

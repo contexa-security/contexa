@@ -16,12 +16,13 @@
 package io.contexa.contexacore.std.pipeline.processor;
 
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionFactChecks;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What the response checks share after the v19 and v20 checks went with their bundles (plan 6-2): the fallback of a
+ * What the response checks share after the v19 and v20 checks went with their bundles: the fallback of a
  * rule an answer still breaks after the corrective retry. The checks of the form and of what an answer says, and the
  * boundaries on the facts its prompt states, are the v21 check and the v1.0 rules (SecurityDecisionV21OutputInspectorTest,
  * SecurityDecisionV1ResponseCheckTest, SecurityDecisionFactChecksTest).
@@ -29,10 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SecurityDecisionRawOutputContractInspectorTest {
 
     /**
-     * N-OUT-1 (G1-1, decision A): a contract violation left after the retry falls back to ESCALATE (the code does not
+     * A contract violation left after the retry falls back to ESCALATE (the code does not
      * choose the response), unless the broken rule asks for one action ESCALATE does not give.
      */
     @Test
+    @DisplayName("The fallback of a violation left after the retry follows the rule it broke")
     void theFallbackOfAViolationLeftAfterTheRetryFollowsTheRuleItBroke() {
         assertThat(SecurityDecisionRawOutputContractInspector.fallbackActionFor("REQUIRED_BLOCK_BOUNDARY_ACTION_MISMATCH"))
                 .isEqualTo("BLOCK");

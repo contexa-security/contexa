@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.contexa.contexaiam.admin.promptquality.cases.PromptQualityCases;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseScreen.AnswerForm;
 import io.contexa.contexaiam.admin.promptquality.screen.PromptQualityCaseViews.Detail;
@@ -42,7 +42,7 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * The JSON of the screen of the labelled cases (quality plan 3.2): the list, a case and its input, and the changes:
+ * The JSON of the screen of the labelled cases: the list, a case and its input, and the changes:
  * a copy, a case promoted from a sealed decision, a new answer, a confirmation, a deletion and the publication of the
  * bundle. Every call is an administrator's; every change is a POST, which the console's CSRF protection covers. The
  * cases keep the audit of every change.

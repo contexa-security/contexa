@@ -1,5 +1,5 @@
 /*
- * Prompt quality assurance: the state of quality (quality plan 3.6, 3.8). How right the prompt in use is and what there
+ * Prompt quality assurance: the state of quality. How right the prompt in use is and what there
  * is to check, from PromptQualityStatus: the band (the period of operation, the version in use and since when, the
  * conditions of the last measurement), one sentence, the four key numbers of the last measurement, what there is to
  * check as a work queue, the version in use as a state board, the other metrics as range bars and the operation as
@@ -23,7 +23,7 @@
     const content = document.getElementById('zt-content');
     const band = document.getElementById('zt-band');
 
-    /** The four key numbers, their tone and icon, and the seven others of the last measurement (plan 3.3). */
+    /** The four key numbers, their tone and icon, and the seven others of the last measurement. */
     const HEADLINE = [['MISS', 'red', 'fa-eye-slash'], ['FALSE_STOP', 'amber', 'fa-ban'],
         ['ACTION_HIT', 'indigo', 'fa-bullseye'], ['CITATION_ACCURACY', 'teal', 'fa-quote-right']];
     const MORE = ['FRICTION', 'OVER_BLOCK', 'DEFERRAL', 'CONSISTENCY', 'REASK', 'MODEL_LESS'];
@@ -62,7 +62,7 @@
             : m('kpi.rangeSub', countsOf(rate), rangeOf(rate));
     }
 
-    /** A metric's definition with the roots its 95% range counts (plan 3.3: the range is by distinct root cases). */
+    /** A metric's definition with the roots its 95% range counts (the range is by distinct root cases). */
     function definitionOf(key, rate) {
         return m('metric.' + key + '.def') + (rate && rate.roots ? ' ' + m('metric.rootsNote', ZT.count(rate.roots)) : '');
     }
@@ -139,7 +139,7 @@
             case 'REVIEW_PENDING':
                 return m('todo.' + item.kind + '.text', ZT.count(item.count));
             case 'SEAL_MISSED':
-                // Quality plan 3.6: the decisions this server left unsealed, by the queue and by the daily limit.
+                // The decisions this server left unsealed, by the queue and by the daily limit.
                 return m('todo.SEAL_MISSED.text', ZT.count(item.count), ZT.count(figures.queueFull || 0),
                     ZT.count(figures.overDailyLimit || 0));
             default:
@@ -329,7 +329,7 @@
         }
     }
 
-    // ----- the quality report (quality plan 3.7): its days, then the bundle downloaded -----
+    // ----- the quality report: its days, then the bundle downloaded -----
 
     function utcDay(date) {
         return date.toISOString().slice(0, 10);

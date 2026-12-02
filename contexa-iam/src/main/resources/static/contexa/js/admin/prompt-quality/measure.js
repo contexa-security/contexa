@@ -1,5 +1,5 @@
 /*
- * Prompt quality assurance, measure and compare (quality plan 3.3, 3.8, quality P46): is the new version better than
+ * Prompt quality assurance, measure and compare: is the new version better than
  * the one in use. The list and the start of the measurements (on the labelled cases, or on the latest sealed decisions,
  * the trial of the version screens), the result of one measurement on both bases and by resource grade, and the
  * comparison of two versions as the quality gate makes it. The views of the screen are its tab bar, which the server
@@ -56,7 +56,7 @@
             : m('kpi.rangeSub', countsOf(value), rangeOf(value));
     }
 
-    /** A metric's definition with the roots its 95% range counts (plan 3.3: the range is by distinct root cases). */
+    /** A metric's definition with the roots its 95% range counts (the range is by distinct root cases). */
     function definitionOf(metric) {
         return m('metric.' + metric.key + '.def') + (metric.roots ? ' ' + m('metric.rootsNote', ZT.count(metric.roots))
             : '');
@@ -71,7 +71,7 @@
 
     /**
      * The model setting decisions are measured under, with the note that a measurement waits behind decisions. The
-     * model is the one that answers: a layer's own, else the primary chat model's (K196).
+     * model is the one that answers: a layer's own, else the primary chat model's.
      */
     async function band() {
         let b = null;
@@ -147,7 +147,7 @@
         const bundle = PQA.select(m('start.bundle'), s.caseSets.map(set => [set.id, m('start.bundleOption',
             String(set.version).slice(0, 8), ZT.count(set.cases))]), s.caseSets.length ? s.caseSets[0].id : '');
         const repeats = PQA.select(m('start.repeats'), s.repeats.map(n => [n, m('start.times', n)]), s.defaultRepeats);
-        // Quality P32: measured anew, no kept answer is used again; two such measurements give the gate its noise.
+        // Measured anew, no kept answer is used again; two such measurements give the gate its noise.
         const anew = el('input', {type: 'checkbox', 'data-pqa-field': 'anew'});
         const anewField = {name: m('start.answers'), node: el('span', {class: 'pv-toggle'}, anew,
             el('span', {text: m('start.anew')}))};
@@ -302,7 +302,7 @@
         } else {
             actions.append(PQA.muted('—'));
         }
-        // Quality P32: a measurement taken anew is marked, as two of them of one version give the gate its noise.
+        // A measurement taken anew is marked, as two of them of one version give the gate its noise.
         const input = sealed ? [m('input.sealedRow', ZT.count(run.requested)), m('input.against', run.reference)]
             : [m('input.casesRow', String(run.caseSetVersion).slice(0, 8)), m('start.times', run.repeats)
                 + (run.anew ? ' · ' + m('input.anew') : '')];
@@ -395,7 +395,7 @@
     function metricRow(metric) {
         const note = metricNote(metric);
         const time = metric.key === 'TIME';
-        // Quality plan 3.3: with two runs or more, the cases where it happened in at least one run, beside the rate.
+        // With two runs or more, the cases where it happened in at least one run, beside the rate.
         const anyRun = metric.anyCases != null && metric.anyOf ? el('span', {class: 'zt-muted pv-cut',
             'data-any-run': metric.key, text: m('metric.anyRun', ZT.count(metric.anyCases), ZT.count(metric.anyOf))})
             : null;
@@ -411,9 +411,9 @@
     }
 
     /**
-     * The parts of a measurement on a basis. The final action says first what its closing rules leave out (quality
-     * plan 3.3): the overload protection, which depends on the load of the moment, and the second pass of a case
-     * whose first answer found no past records, whose search cannot be replayed, so its final action is incomplete.
+     * The parts of a measurement on a basis. The final action says first what its closing rules leave out: the
+     * overload protection, which depends on the load of the moment, and the second pass of a case whose first answer
+     * found no past records, whose search cannot be replayed, so its final action is incomplete.
      */
     function basisParts(run, basis) {
         if (basis !== 'FINAL') {

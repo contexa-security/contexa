@@ -21,25 +21,25 @@ import io.contexa.contexacore.std.advisor.core.AdvisorRegistry;
 import io.contexa.contexacore.std.llm.client.ExecutionContext;
 import io.contexa.contexacore.std.llm.client.UnifiedLLMOrchestrator;
 import io.contexa.contexacore.std.pipeline.streaming.JsonStreamingProcessor;
-import io.netty.channel.EventLoopGroup;
-import io.netty.channel.SingleThreadEventLoop;
 import io.netty.handler.timeout.ReadTimeoutException;
-import io.netty.util.concurrent.EventExecutor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.autoconfigure.http.client.HttpClientAutoConfiguration;
-import org.springframework.boot.autoconfigure.http.client.reactive.ClientHttpConnectorAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.client.RestClientAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.reactive.function.client.WebClientAutoConfiguration;
+import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
+import org.springframework.boot.http.client.autoconfigure.HttpClientAutoConfiguration;
+import org.springframework.boot.http.client.autoconfigure.imperative.ImperativeHttpClientAutoConfiguration;
+import org.springframework.boot.http.client.autoconfigure.reactive.ReactiveHttpClientAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.restclient.autoconfigure.RestClientAutoConfiguration;
+import org.springframework.boot.webclient.autoconfigure.WebClientAutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -60,7 +60,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * What Contexa's model calls answer, and how they fail, on a real application context and over real HTTP to an Ollama server on
  * this machine. These hold before and after Contexa's clients were given an event loop of their own: the answer, the application's
- * read timeout ({@code spring.http.client.read-timeout}) on a call, a server that closes the connection, and the time limit of a
+ * read timeout ({@code spring.http.clients.read-timeout}) on a call, a server that closes the connection, and the time limit of a
  * stream.
  */
 @Timeout(120)
@@ -88,7 +88,7 @@ class ContexaModelCallBehaviourTest {
         properties.addAll(List.of(settings));
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class,
-                        HttpClientAutoConfiguration.class, RestClientAutoConfiguration.class, ClientHttpConnectorAutoConfiguration.class,
+                        HttpClientAutoConfiguration.class, ImperativeHttpClientAutoConfiguration.class, RestClientAutoConfiguration.class, ReactiveHttpClientAutoConfiguration.class,
                         WebClientAutoConfiguration.class, CoreLLMTieredAutoConfiguration.class))
                 .withUserConfiguration(ContexaBeans.class)
                 .withPropertyValues(properties.toArray(new String[0]));
@@ -109,9 +109,32 @@ class ContexaModelCallBehaviourTest {
     }
 
     @Test
+    @DisplayName("Without Spring Boot's RestClient module the model calls still answer and no RestClient customizer is made")
+    void withoutTheRestClientModuleTheModelCallsStillAnswer() {
+        new ApplicationContextRunner()
+                .withClassLoader(new FilteredClassLoader("org.springframework.boot.restclient"))
+                .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class,
+                        HttpClientAutoConfiguration.class, ImperativeHttpClientAutoConfiguration.class, ReactiveHttpClientAutoConfiguration.class,
+                        WebClientAutoConfiguration.class, CoreLLMTieredAutoConfiguration.class))
+                .withUserConfiguration(ContexaBeans.class)
+                .withPropertyValues(
+                        "contexa.llm.chat.ollama.base-url=" + model.baseUrl(),
+                        "contexa.llm.chat.ollama.model=qwen3:8b",
+                        "contexa.llm.embedding.ollama.model=mxbai-embed-large",
+                        "contexa.llm.selection.chat.priority=ollama",
+                        "contexa.llm.selection.embedding.priority=ollama")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean("contexaModelCallTransportCustomizer");
+                    assertThat(context.getBean(UnifiedLLMOrchestrator.class)
+                            .execute(ExecutionContext.from(new Prompt("decide"))).block(Duration.ofSeconds(30))).isEqualTo("ALLOW");
+                });
+    }
+
+    @Test
     void theApplicationsReadTimeoutStillEndsACallToASlowServer() {
         model.behave(FakeOllamaServer.Behaviour.SLOW, 3_000L);
-        contexa("spring.http.client.read-timeout=300ms").run(context -> {
+        contexa("spring.http.clients.read-timeout=300ms").run(context -> {
             OllamaApi api = context.getBean("contexaOllamaChatApi", OllamaApi.class);
 
             long started = System.nanoTime();
@@ -156,7 +179,7 @@ class ContexaModelCallBehaviourTest {
     void anApplicationWithoutBootsRestClientBuilderCallsOnContexasEventLoop() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class, HttpMessageConvertersAutoConfiguration.class,
-                        ClientHttpConnectorAutoConfiguration.class, WebClientAutoConfiguration.class, CoreLLMTieredAutoConfiguration.class))
+                        ReactiveHttpClientAutoConfiguration.class, WebClientAutoConfiguration.class, CoreLLMTieredAutoConfiguration.class))
                 .withUserConfiguration(ContexaBeans.class)
                 .withPropertyValues("contexa.llm.chat.ollama.base-url=" + model.baseUrl(), "contexa.llm.chat.ollama.model=qwen3:8b",
                         "contexa.llm.selection.chat.priority=ollama", "contexa.llm.selection.embedding.priority=ollama")
@@ -174,14 +197,7 @@ class ContexaModelCallBehaviourTest {
     }
 
     private static int channels(LoopResources resources) {
-        EventLoopGroup group = resources.onClient(LoopResources.DEFAULT_NATIVE);
-        int channels = 0;
-        for (EventExecutor executor : group) {
-            if (executor instanceof SingleThreadEventLoop loop) {
-                channels += loop.registeredChannels();
-            }
-        }
-        return channels;
+        return EventLoopChannels.of(resources);
     }
 
     private static OllamaApi.ChatRequest chatRequest() {

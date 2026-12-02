@@ -34,7 +34,7 @@ public class ConditionTemplateGenerationResponse extends AIResponse {
     private final List<String> failedIdentifiers;
 
     /**
-     * K123: the answer the pipeline fills when the model's call failed (PipelineOrchestrator's fallback, which sets its
+     * The answer the pipeline fills when the model's call failed (PipelineOrchestrator's fallback, which sets its
      * error): no template, so the caller keeps its own fallback templates.
      */
     public ConditionTemplateGenerationResponse() {

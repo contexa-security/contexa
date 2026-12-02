@@ -54,8 +54,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 /**
- * D01: a policy that is not there, an edit the service refuses and a form that cannot be bound went to a server error
- * or to the list without the cause; they go back to the screen they came from with it. D13: a refusal is logged as a
+ * A policy that is not there, an edit the service refuses and a form that cannot be bound went to a server error
+ * or to the list without the cause; they go back to the screen they came from with it. A refusal is logged as a
  * warning without a stack, a fault as an error with it.
  */
 @ExtendWith(I18nTestSupport.EnglishLocale.class)
@@ -123,7 +123,7 @@ class PolicyControllerFailureTest {
     }
 
     @Test
-    @DisplayName("N-2: a policy without rules opens with an empty rule to fill in, not with a server error")
+    @DisplayName("A policy without rules opens with an empty rule to fill in, not with a server error")
     void aPolicyWithoutRulesOpens() {
         Policy stored = Policy.builder().id(9L).name("no rules").effect(Policy.Effect.ALLOW).build();
         when(policies.findPolicy(9L)).thenReturn(Optional.of(stored));

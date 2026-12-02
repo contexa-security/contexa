@@ -24,11 +24,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.messages.part.OpaquePayload;
+import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -39,7 +41,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * T11 (design 4.5-E, BR-V3b): a Claude model that thinks more the longer its input is, and whose thinking counts against
+ * A Claude model that thinks more the longer its input is, and whose thinking counts against
  * the output limit. With thinking off nothing is cut; with the model's default thinking and no allowance the cuts grow
  * with the input and each call records them; an allowance keeps the answer's share. The fake model reads the thinking
  * field and the output limit of the options the orchestrator sends.
@@ -50,6 +52,7 @@ class AnthropicThinkingGrowthTest {
     private static final List<Integer> INPUT_CHARS = List.of(2000, 6000, 10000, 14000);
 
     @Test
+    @DisplayName("Thinking off cuts nothing while the default thinking cuts more as the input grows")
     void thinkingOffCutsNothingWhileTheDefaultThinkingCutsMoreAsTheInputGrows() {
         Map<Integer, String> off = run("OFF", 0);
         Map<Integer, String> modelDefault = run("PROVIDER_DEFAULT", 0);
@@ -62,6 +65,7 @@ class AnthropicThinkingGrowthTest {
     }
 
     @Test
+    @DisplayName("Every call records what it sent and how the provider ended")
     void everyCallRecordsWhatItSentAndHowTheProviderEnded() {
         GrowingThinkingModel model = new GrowingThinkingModel();
         ExecutionContext call = call(14000, "PROVIDER_DEFAULT", 0);
@@ -138,14 +142,14 @@ class AnthropicThinkingGrowthTest {
             ChatOptions options = prompt.getOptions();
             int limit = options != null && options.getMaxTokens() != null ? options.getMaxTokens() : 500;
             boolean off = options instanceof AnthropicChatOptions anthropic && anthropic.getThinking() != null
-                    && anthropic.getThinking().type() == AnthropicApi.ThinkingType.DISABLED;
+                    && anthropic.getThinking().isDisabled();
             int inputChars = prompt.getInstructions().stream().mapToInt(message -> message.getText().length()).sum();
             int thinkingTokens = off ? 0 : inputChars / 4;
             int answerTokens = 300;
             List<Generation> generations = new ArrayList<>();
             if (thinkingTokens > 0) {
-                generations.add(new Generation(AssistantMessage.builder().content("")
-                        .properties(Map.of("signature", "thinking-signature")).build(),
+                generations.add(new Generation(AssistantMessage.builder().part(new ReasoningPart("", null,
+                                new OpaquePayload("anthropic", "signature", "thinking-signature"), Map.of())).build(),
                         ChatGenerationMetadata.builder().finishReason(
                                 thinkingTokens >= limit ? "max_tokens" : "end_turn").build()));
             }
@@ -158,7 +162,7 @@ class AnthropicThinkingGrowthTest {
         }
 
         @Override
-        public ChatOptions getDefaultOptions() {
+        public ChatOptions getOptions() {
             return defaults;
         }
     }

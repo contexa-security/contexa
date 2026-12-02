@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * The lease of the work that decides labelled cases or sealed decisions again (quality plan 3.3, 9): the measurements
+ * The lease of the work that decides labelled cases or sealed decisions again: the measurements
  * of the prompt quality and the trials of prompt versions share it. One server at a time runs them, under the lock the
  * servers of the database share; the server that runs one keeps a heartbeat on its row, and a server that stops lets
  * both run out, so the server that takes the lock next resumes the work where it stopped. A cancellation is written to

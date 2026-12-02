@@ -115,7 +115,7 @@ class ProtectableMethodPolicySemanticsTest {
                 policyRetrievalPoint, contextHandler, mock(AuditLogRepository.class),
                 mock(ZeroTrustActionRepository.class), properties) {
             @Override
-            public EvaluationContext createEvaluationContext(Supplier<Authentication> authentication,
+            public EvaluationContext createEvaluationContext(Supplier<? extends Authentication> authentication,
                                                              MethodInvocation mi) {
                 lastContext = super.createEvaluationContext(authentication, mi);
                 return lastContext;

@@ -716,7 +716,7 @@ create table blocked_user
     mfa_verified_at      timestamp(6)
 );
 
--- Agents Contexa knows (A1-6): observed from requests and registered by identity providers.
+-- Agents Contexa knows: observed from requests and registered by identity providers.
 create table if not exists agent_registration
 (
     id                 bigserial
@@ -745,7 +745,7 @@ create unique index if not exists ux_agent_registration_tenant_agent
 create index if not exists idx_agent_registration_last_seen
     on agent_registration (last_seen_at desc);
 
--- Delegations people give agents (docs/agent OC-1): what work, which operations and resources, for how long. Ended
+-- Delegations people give agents: what work, which operations and resources, for how long. Ended
 -- and revoked delegations stay, since their end is a fact an agent request is decided with.
 create table if not exists agent_delegation_record
 (
@@ -773,7 +773,7 @@ create table if not exists agent_delegation_record
     max_items_total           integer
 );
 
--- RL-6: the quantity limits a delegation states, for a table created before them.
+-- The quantity limits a delegation states, for a table created before them.
 alter table agent_delegation_record add column if not exists max_items_per_request integer;
 alter table agent_delegation_record add column if not exists max_items_total integer;
 
@@ -783,7 +783,7 @@ create index if not exists idx_agent_delegation_record_delegator_agent
 create index if not exists idx_agent_delegation_record_agent
     on agent_delegation_record (tenant_key, agent_id, valid_from desc);
 
--- docs/agent A5-3, A5-2: the notices to the people accountable for agents (AgentNoticeStore): an agent stopped, a
+-- The notices to the people accountable for agents (AgentNoticeStore): an agent stopped, a
 -- request waiting for confirmation, a confirmation expired. Every notice is kept for the console.
 create table if not exists agent_notice
 (
@@ -809,7 +809,7 @@ create index if not exists idx_agent_notice_recipient
 create index if not exists idx_agent_notice_tenant
     on agent_notice (tenant_key, created_at desc);
 
--- docs/agent A5-2, A5-9: the confirmations of agents' requests by the people accountable for them
+-- The confirmations of agents' requests by the people accountable for them
 -- (AgentConfirmationStore), one row per request asked; a decision and the use of an approval are made once.
 create table if not exists agent_confirmation
 (
@@ -847,7 +847,7 @@ create index if not exists idx_agent_confirmation_recipient
 create index if not exists idx_agent_confirmation_due
     on agent_confirmation (status, expires_at);
 
--- docs/agent A5-4: the narrowed scopes of agents' later requests (AgentScopeStore), one row per agent decision key;
+-- The narrowed scopes of agents' later requests (AgentScopeStore), one row per agent decision key;
 -- a narrowing only intersects the operations in force and ends at until_at.
 create table if not exists agent_scope_restriction
 (
@@ -869,7 +869,7 @@ create index if not exists idx_agent_scope_restriction_until
 create index if not exists idx_agent_scope_restriction_user
     on agent_scope_restriction (user_id);
 
--- docs/agent OC-2: the company's records a request is judged with (CompanyRecordStore), one row per record.
+-- The company's records a request is judged with (CompanyRecordStore), one row per record.
 create table if not exists company_record
 (
     record_seq  bigserial               not null,
@@ -1437,9 +1437,9 @@ alter table system_settings add column if not exists mvc_resource_scanner_base_p
 alter table system_settings add column if not exists no_matching_url_policy_decision varchar(20) default 'PERMIT' not null;
 alter table system_settings add column if not exists missing_method_policy_decision varchar(20) default 'PERMIT' not null;
 
--- docs/agent A3-3 (R-01): the tenant of a blocked request, so that an administrator's release learns within it.
+-- The tenant of a blocked request, so that an administrator's release learns within it.
 alter table blocked_user add column if not exists tenant_id varchar(255);
--- docs/agent A5-5: the decision record of an agent request (AG-8): who it acted as and for, the operation, the
+-- The decision record of an agent request: who it acted as and for, the operation, the
 -- risk facts the decision cited, what was enforced and why, and the hash of the request context.
 alter table audit_log
     add column if not exists subject_kind varchar(32),
@@ -1451,7 +1451,7 @@ alter table audit_log
     add column if not exists enforcement_action varchar(255),
     add column if not exists enforcement_cause varchar(1024),
     add column if not exists request_context_hash varchar(64);
--- docs/agent A5-6: a decision record names its tenant, links the decision record written before it and
+-- A decision record names its tenant, links the decision record written before it and
 -- carries a keyed signature of its hash.
 alter table audit_log
     add column if not exists tenant_id varchar(255),
@@ -1594,7 +1594,7 @@ create unique index if not exists uq_sep_idempotency_key
 create index if not exists idx_sep_user_id_captured_at
     on sealed_evidence_package (user_id, captured_at);
 
--- docs/agent A5-6: a schema 3 package links the package sealed before it and carries a keyed signature.
+-- A schema 3 package links the package sealed before it and carries a keyed signature.
 alter table sealed_evidence_package
     add column if not exists previous_package_hash varchar(128),
     add column if not exists package_signature varchar(128),
@@ -1606,12 +1606,12 @@ create index if not exists idx_sep_tenant_id_captured_at
 create index if not exists idx_sep_captured_at
     on sealed_evidence_package (captured_at);
 
--- The daily retention delete reads the expiry (R4-S4).
+-- The daily retention delete reads the expiry.
 create index if not exists idx_sep_expires_at
     on sealed_evidence_package (expires_at);
 
 -- Prompt inspection: one result per sealed package and inspector version, removed with the package; matching items
--- are kept as counts only (prompt inspector redesign, section 5).
+-- are kept as counts only.
 create table if not exists prompt_inspection_result (
     id BIGSERIAL PRIMARY KEY,
     package_id VARCHAR(256) NOT NULL REFERENCES sealed_evidence_package (package_id) ON DELETE CASCADE,
@@ -1632,7 +1632,7 @@ create table if not exists prompt_inspection_result (
 create index if not exists idx_prompt_inspection_result_inspected_at
     on prompt_inspection_result (inspected_at);
 
--- W3-20 (storage design A): a finding kind is the inspector version, check, outcome, block, entry and reason; the
+-- A finding kind is the inspector version, check, outcome, block, entry and reason; the
 -- packages that show it share one row with its first and last package, its counts, its latest example packages and
 -- the values of its first example. A result row lists its kinds with their lines (finding_kinds_json).
 create table if not exists prompt_inspection_finding_kind (
@@ -1927,10 +1927,9 @@ create table shedlock
 -- ============================================================
 -- Contexa Core PQA official/evidence schema transcript
 --
--- Source: Enterprise PQA original migration files from
--- D:/contexa-enterprise/contexa-core-enterprise/src/main/resources/db/migration
+-- Source: the enterprise edition's original PQA migration files.
 --
--- Purpose: Phase 1 original-storage migration. This file keeps the
+-- Purpose: the original-storage migration. This file keeps the
 -- official inspection/evidence DB contract in Core without moving
 -- Enterprise-only resolution/governance/certificate/promotion tables.
 -- ============================================================
@@ -2564,7 +2563,7 @@ ALTER TABLE sealed_evidence_package
 ALTER TABLE sealed_evidence_package
     ADD COLUMN IF NOT EXISTS decision_jsonb JSONB;
 
--- R4-S3: queries read only the request facts and decision shadows, and only with ->> and #>>; the other four
+-- Queries read only the request facts and decision shadows, and only with ->> and #>>; the other four
 -- shadow columns stay but are no longer filled, and no GIN index is kept (no query uses @> or ?).
 UPDATE sealed_evidence_package
    SET request_facts_jsonb = COALESCE(request_facts_jsonb, contexa_safe_jsonb(request_facts_json)),
@@ -3947,9 +3946,9 @@ create table if not exists prompt_governance_registry (
     updated_at timestamp(6) not null default current_timestamp
 );
 
--- W3-16: the share of a scope's requests a CANARY release runs for; null is the whole scope.
+-- The share of a scope's requests a CANARY release runs for; null is the whole scope.
 alter table prompt_governance_registry add column if not exists canary_percent integer check (canary_percent between 0 and 100);
--- W6-9 (P6-CHANGE-6): a canary release's target tenants and resource families (comma separated, none is every one).
+-- A canary release's target tenants and resource families (comma separated, none is every one).
 alter table prompt_governance_registry add column if not exists canary_tenants varchar(2000);
 alter table prompt_governance_registry add column if not exists canary_resource_families varchar(2000);
 
@@ -4128,7 +4127,7 @@ create unique index if not exists idx_prompt_governance_eval_identity
 create index if not exists idx_prompt_governance_eval_current
     on prompt_governance_eval_ledger (registry_scope, prompt_key, updated_at);
 
--- W6-8 (PV-5, PV-6): an evaluation names the bundle hash it ran and the runs it counted.
+-- An evaluation names the bundle hash it ran and the runs it counted.
 alter table prompt_governance_eval_ledger add column if not exists bundle_hash varchar(64);
 alter table prompt_governance_eval_ledger add column if not exists run_reference varchar(256);
 
@@ -4155,7 +4154,7 @@ create table if not exists prompt_governance_rollback_ledger (
 create unique index if not exists idx_prompt_governance_rollback_identity
     on prompt_governance_rollback_ledger (registry_scope, prompt_key, prompt_version);
 
--- W6-10 (P6-CHANGE-7): every rollback execution, refused ones included, with the conditions it was checked against.
+-- Every rollback execution, refused ones included, with the conditions it was checked against.
 -- The rollback ledger keeps one row per bundle, and an execution is a new row here.
 create table if not exists prompt_governance_rollback_execution (
     execution_key varchar(64) primary key,

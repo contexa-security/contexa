@@ -107,14 +107,14 @@ class PolicySimulatorTest {
         return user;
     }
 
-    // ── 1. 기본 시뮬레이션 ──────────────────────────────────────
+    // ── 1. Basic simulation ─────────────────────────────────────
 
     @Nested
-    @DisplayName("기본 시뮬레이션")
+    @DisplayName("Basic simulation")
     class BasicSimulation {
 
         @Test
-        @DisplayName("후보 정책 없이 현재 정책만 평가")
+        @DisplayName("Only the current policies are evaluated without a candidate policy")
         void simulateCurrentPoliciesOnly() {
             Policy existing = buildPolicy(1L, "allow-users", Policy.Effect.ALLOW,
                     "/api/users", "hasAuthority('ROLE_USER')");
@@ -133,7 +133,7 @@ class PolicySimulatorTest {
         }
 
         @Test
-        @DisplayName("후보 DENY 정책 추가 시 ALLOW -> DENY 변경 감지")
+        @DisplayName("Adding a candidate DENY policy detects the ALLOW -> DENY change")
         void candidateDenyChangesAllowToDeny() {
             Policy existing = buildPolicy(1L, "allow-users", Policy.Effect.ALLOW,
                     "/api/data", "hasAuthority('ROLE_USER')");
@@ -190,14 +190,14 @@ class PolicySimulatorTest {
         }
     }
 
-    // ── 2. 여러 테스트 케이스 ───────────────────────────────────
+    // ── 2. Several test cases ───────────────────────────────────
 
     @Nested
-    @DisplayName("여러 테스트 케이스")
+    @DisplayName("Several test cases")
     class MultipleTestCases {
 
         @Test
-        @DisplayName("여러 사용자/경로 조합의 시뮬레이션 결과가 각각 반환됨")
+        @DisplayName("Each user and path combination gets its own simulation result")
         void multipleTestCases() {
             Policy existing = buildPolicy(1L, "allow-users", Policy.Effect.ALLOW,
                     "/api/users", "hasAuthority('ROLE_USER')");
@@ -218,14 +218,14 @@ class PolicySimulatorTest {
         }
     }
 
-    // ── 3. 사용자 미존재 ────────────────────────────────────────
+    // ── 3. Unknown users ────────────────────────────────────────
 
     @Nested
-    @DisplayName("엣지 케이스")
+    @DisplayName("Edge cases")
     class EdgeCases {
 
         @Test
-        @DisplayName("존재하지 않는 사용자 ID는 결과에서 제외됨")
+        @DisplayName("An unknown user ID is left out of the results")
         void nonExistentUserSkipped() {
             when(policyRepository.findAllWithDetails()).thenReturn(List.of());
             when(userRepository.findByIdWithGroupsRolesAndPermissions(999L)).thenReturn(Optional.empty());
@@ -237,7 +237,7 @@ class PolicySimulatorTest {
         }
 
         @Test
-        @DisplayName("빈 테스트 케이스 목록이면 빈 결과")
+        @DisplayName("An empty test case list gives an empty result")
         void emptyTestCases() {
             when(policyRepository.findAllWithDetails()).thenReturn(List.of());
 
@@ -248,7 +248,7 @@ class PolicySimulatorTest {
         }
 
         @Test
-        @DisplayName("결과에 사용자의 권한 목록이 포함됨")
+        @DisplayName("The result holds the user's authorities")
         void resultIncludesUserAuthorities() {
             Policy existing = buildPolicy(1L, "allow", Policy.Effect.ALLOW,
                     "/api/test", "hasAuthority('ROLE_USER')");
@@ -265,7 +265,7 @@ class PolicySimulatorTest {
         }
 
         @Test
-        @DisplayName("매칭된 정책 이름과 expression이 결과에 포함됨")
+        @DisplayName("The result holds the matched policy name and expression")
         void resultIncludesPolicyDetails() {
             Policy existing = buildPolicy(1L, "my-policy", Policy.Effect.ALLOW,
                     "/api/test", "hasAuthority('ROLE_USER')");

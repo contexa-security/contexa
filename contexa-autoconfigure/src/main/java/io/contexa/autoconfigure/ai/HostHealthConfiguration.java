@@ -18,7 +18,7 @@ package io.contexa.autoconfigure.ai;
 import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.ListableBeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.actuate.health.HealthContributorRegistry;
+import org.springframework.boot.health.registry.HealthContributorRegistry;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -31,7 +31,7 @@ import java.util.Arrays;
 /**
  * Contexa's database stays out of the application's health unless it is the application's database too: then that
  * application's health keeps it. Whether it is, is the profile's answer for the application's data, which the activation
- * publishes (R-11 ① of docs/agent/운영모드-정상화-구현계획.md), in either mode and with either ownership.
+ * publishes, in either mode and with either ownership.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(HealthContributorRegistry.class)

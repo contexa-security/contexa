@@ -16,17 +16,19 @@
 package io.contexa.contexacore.autonomous.context.support;
 
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A resource has a class (its sensitivity grade) and a business category, two vocabularies that never stand for each
- * other (W2-10, S-2).
+ * other.
  */
 class ResourceClassAndCategoryTest {
 
     @Test
+    @DisplayName("A category is the hosts name as a token")
     void aCategoryIsTheHostsNameAsAToken() {
         assertThat(SecuritySemanticNormalizer.normalizeResourceCategory("project documents")).isEqualTo("PROJECT_DOCUMENTS");
         assertThat(SecuritySemanticNormalizer.normalizeResourceCategory("audit-log")).isEqualTo("AUDIT_LOG");
@@ -35,6 +37,7 @@ class ResourceClassAndCategoryTest {
     }
 
     @Test
+    @DisplayName("A value made only of class words is no category")
     void aValueMadeOnlyOfClassWordsIsNoCategory() {
         assertThat(SecuritySemanticNormalizer.normalizeResourceCategory("CRITICAL")).isNull();
         assertThat(SecuritySemanticNormalizer.normalizeResourceCategory("high")).isNull();
@@ -45,12 +48,14 @@ class ResourceClassAndCategoryTest {
     }
 
     @Test
+    @DisplayName("A class word is passed over for the next value")
     void aClassWordIsPassedOverForTheNextValue() {
         assertThat(SecuritySemanticNormalizer.normalizeResourceCategory("RESTRICTED", "REPORT")).isEqualTo("REPORT");
         assertThat(SecuritySemanticNormalizer.normalizeResourceCategory(null, "SENSITIVE", "audit log")).isEqualTo("AUDIT_LOG");
     }
 
     @Test
+    @DisplayName("The class is the contexts field else the classification values")
     void theClassIsTheContextsFieldElseTheClassificationValues() {
         CanonicalSecurityContext.Resource stated = CanonicalSecurityContext.Resource.builder()
                 .resourceClass("SENSITIVE")
@@ -67,6 +72,7 @@ class ResourceClassAndCategoryTest {
     }
 
     @Test
+    @DisplayName("A category never decides the class")
     void aCategoryNeverDecidesTheClass() {
         CanonicalSecurityContext.Resource resource = CanonicalSecurityContext.Resource.builder()
                 .resourceCategory("PUBLIC_RELEASES")

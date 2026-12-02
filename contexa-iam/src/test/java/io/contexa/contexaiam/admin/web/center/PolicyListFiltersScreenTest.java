@@ -65,7 +65,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * K92 and its neighbour on the drawn policy list: the dashboard's links (waiting for approval, approved, active, the
+ * On the drawn policy list: the dashboard's links (waiting for approval, approved, active, the
  * conflicts and duplicates) open their filter chosen in the list's filter box, the policy check's filter says the counts
  * of the report the dashboard counts from, and every page link keeps every filter the list was opened with.
  */
@@ -126,7 +126,7 @@ class PolicyListFiltersScreenTest {
     }
 
     @Test
-    @DisplayName("K92: the conflicts and duplicates open the policies of the dashboard's report, with its counts")
+    @DisplayName("The conflicts and duplicates open the policies of the dashboard's report, with its counts")
     void theConflictsOpenThePoliciesOfTheReport() throws Exception {
         String korean = page("tab=list&health=ISSUES", Locale.KOREAN);
         String english = page("tab=list&health=ISSUES&activeFilter=true", Locale.ENGLISH);
@@ -138,7 +138,7 @@ class PolicyListFiltersScreenTest {
     }
 
     @Test
-    @DisplayName("K139, K140: no page link leaves the list, the first and the last pages too, and the links wrap")
+    @DisplayName("No page link leaves the list, the first and the last pages too, and the links wrap")
     void noPageLinkLeavesTheList() throws Exception {
         when(policies.searchPolicies(any(), any(), any(), any(Pageable.class))).thenAnswer(invocation ->
                 new PageImpl<>(fivePages().getContent(), invocation.getArgument(3, Pageable.class), 47));

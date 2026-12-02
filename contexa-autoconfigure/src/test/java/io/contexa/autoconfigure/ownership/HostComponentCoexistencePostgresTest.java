@@ -71,7 +71,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * M0 of the operating-mode plan (docs/agent/운영모드-정상화-구현계획.md, R-6): an application that has components of the same
+ * An application that has components of the same
  * types Contexa has keeps its own wherever it asks for them by type, and Contexa keeps its own wherever it asks for them,
  * by name, in every way of running Contexa. Neither side's components reach the other's.
  * <p>
@@ -86,7 +86,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Timeout(3600)
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
-@DisplayName("호스트 구성요소와 Contexa 구성요소 공존 계약(실제 기동)")
+@DisplayName("Contract of the host's and Contexa's components side by side (real start)")
 class HostComponentCoexistencePostgresTest {
 
     @BeforeAll
@@ -96,7 +96,7 @@ class HostComponentCoexistencePostgresTest {
 
     @ParameterizedTest(name = "{0}")
     @EnumSource(OperatingCombination.class)
-    @DisplayName("호스트의 타입 주입은 호스트 것을, Contexa 내부는 이름으로 Contexa 것을 받는다")
+    @DisplayName("The host's injection by type gets the host's components, and Contexa's code gets Contexa's by name")
     void eachSideKeepsItsOwnComponents(OperatingCombination combination) throws Exception {
         try (GridRun run = GridRun.start(SandboxWithItsComponents.class, FullWithItsComponents.class, combination, redis())) {
             Map<String, String> observed = coexistence(run, true, combination);
@@ -112,7 +112,7 @@ class HostComponentCoexistencePostgresTest {
      */
     @ParameterizedTest(name = "{0}")
     @EnumSource(OperatingCombination.class)
-    @DisplayName("보안 체인이 없는 호스트도 타입 주입은 호스트 것을, Contexa 내부는 이름으로 Contexa 것을 받는다")
+    @DisplayName("A host without a security chain also gets its own components by type, and Contexa's code gets Contexa's by name")
     void eachSideKeepsItsOwnComponentsWithoutAChainOfTheApplication(OperatingCombination combination) throws Exception {
         try (GridRun run = GridRun.start(SandboxWithItsComponentsButNoChain.class, FullWithItsComponentsButNoChain.class,
                 combination, redis())) {
@@ -160,7 +160,7 @@ class HostComponentCoexistencePostgresTest {
         expected.put("the query factory Contexa's resource repository queries with", "contexaJpaQueryFactory");
         expected.put("Contexa's lock provider, by its name", "present");
         expected.put("Contexa's user repository reads Contexa's database", "true");
-        // Contexa's OAuth2 plane, its client registrations among it, is there in mode FULL only (R-11)
+        // Contexa's OAuth2 plane, its client registrations among it, is there in mode FULL only
         expected.put("Contexa's client registrations, by its name",
                 combination.mode() == SecurityMode.FULL ? "present" : "absent");
         return expected;
@@ -215,7 +215,7 @@ class HostComponentCoexistencePostgresTest {
         }
 
         observed.put("Contexa's user store, by its name", GridRun.attempt(() -> present(context.containsBean(ContexaUserStore.BEAN_NAME))));
-        // Contexa's store is held where it is not offered by type (R-17), so it is told by being Contexa's own, not by a lookup
+        // Contexa's store is held where it is not offered by type, so it is told by being Contexa's own, not by a lookup
         observed.put("the store Contexa's sign-in reads", GridRun.attempt(() -> {
             UserDetailsService signIn = ContexaUserStore.forSignIn(context.getBeanFactory());
             return signIn == ContexaUserStore.own(context.getBeanFactory()) ? ContexaUserStore.BEAN_NAME
@@ -357,12 +357,12 @@ class HostComponentCoexistencePostgresTest {
 
     /**
      * An existing Spring Security application: those components and a chain of its own with its form sign-in, narrowed to
-     * its own paths with mode FULL ({@link GridRun#hostChain}, R-14).
+     * its own paths with mode FULL ({@link GridRun#hostChain}).
      */
     abstract static class ApplicationWithItsComponents extends ApplicationComponents {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return GridRun.hostChain(http, narrowed());
         }
 

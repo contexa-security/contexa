@@ -19,6 +19,7 @@ import io.contexa.contexacore.repository.prompt.PromptGovernanceRollbackRecordRe
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleCatalog;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleState;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -40,12 +41,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * N-GOV-4 and N-GOV-5 (P8): the release gate's transitions in the canonical states (version management decision 1 and
- * section 8). A receipt names the previous state canonically, as its target. A bundle the gate activates is the one
+ * The release gate's transitions in the canonical states. A receipt names the previous state canonically, as its
+ * target. A bundle the gate activates is the one
  * active release of its scope, prompt key and template: the active releases it replaces become DEPRECATED, each with
  * its workflow record and without a rollback (DEPRECATED is entered when another bundle becomes ACTIVE). An explicit
  * deprecation needs another active release in the bundle's place and no rollback target of its own, and the only active
- * release is not deprecated; rolling back is the rollback service's (W6-10).
+ * release is not deprecated; rolling back is the rollback service's.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -55,7 +56,7 @@ class PromptGovernanceReleaseGateStatesTest {
     private static final String KEY = "cortex.security-decision";
     private static final String TEMPLATE = "SecurityDecisionStandard";
     private static final String CONTRACT = "CORTEX_PROMPT_CONTRACT_V3";
-    /** Plan 6-2: the bundle a transition releases, the one whose manifest the build ships (D7). */
+    /** The bundle a transition releases, the one whose manifest the build ships. */
     private static final String RELEASED = "2026.11.16-v1.0";
     private static final String V19 = "2026.10.16-v19.18";
     private static final String V19_OLDER = "2026.10.15-v19.17";
@@ -91,19 +92,21 @@ class PromptGovernanceReleaseGateStatesTest {
     }
 
     @Test
+    @DisplayName("The receipt names the previous state in the canonical vocabulary")
     void theReceiptNamesThePreviousStateInTheCanonicalVocabulary() {
         records("PRODUCTION", true);
 
         PromptGovernanceReleaseGateService.ReleaseTransitionReceipt receipt = transition(RELEASED,
                 PromptBundleState.CANARY);
 
-        // N-GOV-4: the receipt named the stored value (PRODUCTION here) beside a canonical target.
+        // The receipt used to name the stored value (PRODUCTION here) beside a canonical target.
         assertThat(receipt.applied()).isTrue();
         assertThat(receipt.previousReleaseStatus()).isEqualTo("ACTIVE");
         assertThat(receipt.targetReleaseStatus()).isEqualTo("CANARY");
     }
 
     @Test
+    @DisplayName("An activation deprecates the other active releases of its scope key and template")
     void anActivationDeprecatesTheOtherActiveReleasesOfItsScopeKeyAndTemplate() {
         PromptGovernanceRegistryRecord activated = records("CANARY", true);
         PromptGovernanceRegistryRecord v19 = row(V19, "ACTIVE", TEMPLATE);
@@ -143,6 +146,7 @@ class PromptGovernanceReleaseGateStatesTest {
     }
 
     @Test
+    @DisplayName("A refused activation deprecates nothing")
     void aRefusedActivationDeprecatesNothing() {
         PromptGovernanceRegistryRecord activated = records("CANARY", false);
         PromptGovernanceRegistryRecord v19 = row(V19, "ACTIVE", TEMPLATE);
@@ -157,6 +161,7 @@ class PromptGovernanceReleaseGateStatesTest {
     }
 
     @Test
+    @DisplayName("A bundle another active release replaces is deprecated without a rollback target of its own")
     void aBundleAnotherActiveReleaseReplacesIsDeprecatedWithoutARollbackTargetOfItsOwn() {
         PromptGovernanceRegistryRecord v19 = release(V19, "ACTIVE", null);
         PromptGovernanceRegistryRecord v20 = row(RELEASED, "ACTIVE", TEMPLATE);
@@ -168,7 +173,7 @@ class PromptGovernanceReleaseGateStatesTest {
         PromptGovernanceReleaseGateService.ReleaseTransitionReceipt receipt = transition(V19,
                 PromptBundleState.DEPRECATED);
 
-        // Before N-GOV-5 a deprecation was the bundle's own rollback execution: ROLLBACK_TARGET_MISSING without one.
+        // A deprecation used to be the bundle's own rollback execution: ROLLBACK_TARGET_MISSING without one.
         assertThat(assessed.ready()).isTrue();
         assertThat(receipt.applied()).isTrue();
         assertThat(receipt.blockers()).isEmpty();
@@ -184,6 +189,7 @@ class PromptGovernanceReleaseGateStatesTest {
     }
 
     @Test
+    @DisplayName("The only active release is not deprecated")
     void theOnlyActiveReleaseIsNotDeprecated() {
         PromptGovernanceRegistryRecord v19 = release(V19, "ACTIVE", V19_OLDER);
         scope(v19, row(V19_OLDER, "DEPRECATED", TEMPLATE), row("2026.10.14-v19.13", "ACTIVE", "OtherTemplate"));
@@ -191,7 +197,7 @@ class PromptGovernanceReleaseGateStatesTest {
         PromptGovernanceReleaseGateService.ReleaseTransitionReceipt receipt = transition(V19,
                 PromptBundleState.DEPRECATED);
 
-        // Before N-GOV-5 a declared rollback target let the only active release go, and none was left to run.
+        // A declared rollback target used to let the only active release go, and none was left to run.
         assertThat(receipt.applied()).isFalse();
         assertThat(receipt.blockers()).hasSize(1);
         assertThat(receipt.blockers().get(0)).startsWith("NO_OTHER_ACTIVE_RELEASE");

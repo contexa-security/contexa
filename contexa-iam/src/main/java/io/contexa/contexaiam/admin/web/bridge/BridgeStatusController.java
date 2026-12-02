@@ -47,7 +47,7 @@ public class BridgeStatusController {
     /** The menu of the screen (data-menu.sql, AdminMenuService). */
     static final String ACTIVE_PAGE = "zero-trust-bridge";
 
-    /** bridge v2 B5-3: how many people whose copies are not merged the screen shows. */
+    /** How many people whose copies are not merged the screen shows. */
     static final int SPLIT_COPIES_SHOWN = 50;
 
     private final ObjectProvider<IdentityDiagnostics> diagnostics;

@@ -82,7 +82,7 @@ class PolicyMatrixServiceTest {
     }
 
     @Nested
-    @DisplayName("기본 매트릭스 생성")
+    @DisplayName("Basic matrix creation")
     class BasicMatrix {
 
         @Test
@@ -143,7 +143,7 @@ class PolicyMatrixServiceTest {
         }
 
         @Test
-        @DisplayName("정책과 역할이 있으면 매트릭스 셀이 생성됨")
+        @DisplayName("Matrix cells are created when there are policies and roles")
         void matrixWithPoliciesAndRoles() {
             Policy policy = buildPolicy(1L, "allow-users", Policy.Effect.ALLOW,
                     "/api/users", "hasAuthority('ROLE_USER')");
@@ -162,7 +162,7 @@ class PolicyMatrixServiceTest {
         }
 
         @Test
-        @DisplayName("정책이 없으면 빈 매트릭스")
+        @DisplayName("An empty matrix without policies")
         void emptyMatrix() {
             when(policyRepository.findAllWithDetails()).thenReturn(List.of());
             when(roleRepository.findAll()).thenReturn(List.of(buildRole(1L, "ROLE_USER")));
@@ -175,12 +175,12 @@ class PolicyMatrixServiceTest {
     }
 
     @Nested
-    @DisplayName("역할 계층 상속 반영")
+    @DisplayName("Role hierarchy inheritance")
     class HierarchyInheritance {
 
         @Test
         @SuppressWarnings("unchecked")
-        @DisplayName("ROLE_USER 정책이 ROLE_ADMIN에게 상속으로 표시됨")
+        @DisplayName("A ROLE_USER policy shows as inherited for ROLE_ADMIN")
         void inheritedAccess() {
             Policy policy = buildPolicy(1L, "allow-users", Policy.Effect.ALLOW,
                     "/api/users", "hasAuthority('ROLE_USER')");
@@ -213,11 +213,11 @@ class PolicyMatrixServiceTest {
     }
 
     @Nested
-    @DisplayName("충돌 감지")
+    @DisplayName("Conflict detection")
     class ConflictDetection {
 
         @Test
-        @DisplayName("같은 리소스에 ALLOW와 DENY가 있으면 충돌 셀이 표시됨")
+        @DisplayName("A conflict cell shows when a resource has both ALLOW and DENY")
         void conflictCellDetected() {
             Policy allow = buildPolicy(1L, "allow", Policy.Effect.ALLOW,
                     "/api/data", "hasAuthority('ROLE_USER')");
@@ -235,11 +235,11 @@ class PolicyMatrixServiceTest {
     }
 
     @Nested
-    @DisplayName("필터링")
+    @DisplayName("Filtering")
     class Filtering {
 
         @Test
-        @DisplayName("리소스 필터 적용 시 매칭되는 리소스만 표시됨")
+        @DisplayName("With a resource filter only the matching resources show")
         void resourceFilter() {
             Policy p1 = buildPolicy(1L, "p1", Policy.Effect.ALLOW, "/api/users", "hasAuthority('ROLE_USER')");
             Policy p2 = buildPolicy(2L, "p2", Policy.Effect.ALLOW, "/api/orders", "hasAuthority('ROLE_USER')");
@@ -255,7 +255,7 @@ class PolicyMatrixServiceTest {
         }
 
         @Test
-        @DisplayName("역할 필터 적용 시 매칭되는 역할만 표시됨")
+        @DisplayName("With a role filter only the matching roles show")
         void roleFilter() {
             Policy policy = buildPolicy(1L, "p1", Policy.Effect.ALLOW, "/api/users", "hasAuthority('ROLE_USER')");
             Role admin = buildRole(1L, "ROLE_ADMIN");
@@ -272,11 +272,11 @@ class PolicyMatrixServiceTest {
     }
 
     @Nested
-    @DisplayName("엣지 케이스")
+    @DisplayName("Edge cases")
     class EdgeCases {
 
         @Test
-        @DisplayName("역할이 정책 조건과 매칭되지 않으면 null 셀")
+        @DisplayName("A null cell when the role does not match the policy condition")
         void unmatchedRoleNullCell() {
             Policy policy = buildPolicy(1L, "admin-only", Policy.Effect.ALLOW,
                     "/api/admin", "hasAuthority('ROLE_ADMIN')");
@@ -291,7 +291,7 @@ class PolicyMatrixServiceTest {
         }
 
         @Test
-        @DisplayName("permitAll 조건은 모든 역할에 매칭됨")
+        @DisplayName("A permitAll condition matches every role")
         void permitAllMatchesAllRoles() {
             Policy policy = buildPolicy(1L, "public", Policy.Effect.ALLOW,
                     "/api/public", "permitAll");

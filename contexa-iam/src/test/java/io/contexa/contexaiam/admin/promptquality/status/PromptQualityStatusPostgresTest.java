@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
@@ -48,10 +48,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -75,7 +77,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * Quality plan 3.6 on a database with the schema of a new installation: the state of quality gives the latest
+ * On a database with the schema of a new installation: the state of quality gives the latest
  * measurement of the version in use with numerator and denominator, its operation metrics beside those of the
  * version it replaced from the hourly table, the second-analysis cases counted apart, and what there is to check.
  */
@@ -87,7 +89,7 @@ class PromptQualityStatusPostgresTest {
     private static final Map<String, PromptVersionService.RegistryTarget> TARGETS = Map.of(PROMPT,
             new PromptVersionService.RegistryTarget("SecurityDecisionStandard", "CORTEX_PROMPT_CONTRACT_V5",
                     "SecurityDecisionStandardPromptTemplate", "contexa-cortex-core"));
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final Instant NOW = Instant.parse("2026-11-22T12:30:00Z");
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     private static final Map<String, String> SETTINGS = Map.of("layer1.model", "model-a", "timeZone", "UTC");
@@ -157,6 +159,7 @@ class PromptQualityStatusPostgresTest {
      * six operation metrics of the week after the version took over beside the week before, each version's own.
      */
     @Test
+    @DisplayName("The measurement and the operation metrics around the change are given with their counts")
     void theMeasurementAndTheOperationMetricsAroundTheChangeAreGivenWithTheirCounts() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -207,6 +210,7 @@ class PromptQualityStatusPostgresTest {
      * came out worse comes first among the things to check; waiting cases are named.
      */
     @Test
+    @DisplayName("A stale measurement and a worse measurement taken again are to check, worst first")
     void aStaleMeasurementAndAWorseMeasurementTakenAgainAreToCheckWorstFirst() {
         PromptQualityMeasurements runner = measurements();
         PromptQualityCases.PublishedSet set = cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -238,6 +242,7 @@ class PromptQualityStatusPostgresTest {
 
     /** Without a measurement: one waiting is the baseline pending, none is missing, no runner cannot measure. */
     @Test
+    @DisplayName("Without a measurement it is waited for, missing or not measurable")
     void withoutAMeasurementItIsWaitedForMissingOrCannotBeMeasured() {
         PromptQualityMeasurements runner = measurements();
         cases.publishDefault(SCOPE, PROMPT, "admin");
@@ -256,10 +261,11 @@ class PromptQualityStatusPostgresTest {
     }
 
     /**
-     * Quality plan 3.6 (supplement P-4): the decisions this server left unsealed, by the full queue and over the daily
+     * The decisions this server left unsealed, by the full queue and over the daily
      * limit, are to check with both counts; with none missed, or nothing here that seals, there is nothing of them.
      */
     @Test
+    @DisplayName("The decisions this server left unsealed are to check")
     void theDecisionsThisServerLeftUnsealedAreToCheck() {
         PromptQualityStatus.Status missed = new PromptQualityStatus(versions, catalog(), cases, () -> null,
                 () -> null, () -> null, () -> null, () -> new PromptQualityStatus.SealMisses(2, 3))
@@ -280,6 +286,7 @@ class PromptQualityStatusPostgresTest {
 
     /** The cases promoted from a decision the second analysis decided are counted apart, with their own rates. */
     @Test
+    @DisplayName("The cases of the second analysis are counted apart in the measurement")
     void theCasesOfTheSecondAnalysisAreCountedApartInTheMeasurement() {
         PromptQualityMeasurements runner = measurements();
         QualityCase threat = cases.defaultSet().cases().stream().filter(QualityCase::shouldStop).findFirst()

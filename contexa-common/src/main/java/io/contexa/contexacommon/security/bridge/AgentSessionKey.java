@@ -25,7 +25,7 @@ import java.util.HexFormat;
 import java.util.Map;
 
 /**
- * The session an agent's or a client's token request belongs to (A1-11, AG-12c). A person's request keeps the session
+ * The session an agent's or a client's token request belongs to. A person's request keeps the session
  * of its login; an agent has no login of its own, so its requests are grouped by the login session its token carries
  * ({@code sid}), else the delegation it states, else the token itself ({@code jti}), always within that agent, so two
  * agents (or an agent and the person it acts for) never share a session. The session narrative, the context binding

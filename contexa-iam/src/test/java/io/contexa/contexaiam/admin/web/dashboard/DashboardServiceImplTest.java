@@ -55,6 +55,7 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
 import io.contexa.contexacore.autonomous.agent.AgentRegistry;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
 
@@ -85,8 +86,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Plan step 9: what the dashboard gathers from the screens' services: the users to look at (N17), the admin changes
- * (N19, N21), the blocks by latest state (N6), the policy check that could not run, and the periods it accepts.
+ * What the dashboard gathers from the screens' services: the users to look at, the admin changes, the blocks
+ * by latest state, the policy check that could not run, and the periods it accepts.
  */
 class DashboardServiceImplTest {
 
@@ -126,9 +127,10 @@ class DashboardServiceImplTest {
                 Clock.fixed(now, ZoneId.systemDefault()));
     }
 
-    // ----- the users to look at (N17) -----
+    // ----- the users to look at -----
 
     @Test
+    @DisplayName("The signals of a user are gathered from every menu into one row")
     void theSignalsOfAUserAreGatheredFromEveryMenuIntoOneRow() {
         when(queries.blocksInForce(anyInt())).thenReturn(List.of(
                 new BlockRow("u-park", "park.jiwoo", "BLOCKED", now.minusSeconds(600), 2, "req-1")));
@@ -156,6 +158,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    @DisplayName("More problem signals come first, then more warnings, then the latest, and only eight are shown")
     void moreProblemSignalsComeFirstThenMoreWarningsThenTheLatestAndOnlyEightAreShown() {
         List<BlockRow> blocks = new ArrayList<>();
         // Ten users with one warning each (a release request), the latest first.
@@ -178,6 +181,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    @DisplayName("The rule is three failed logins in a row and three step-ups in the period")
     void theRuleIsThreeFailedLoginsInARowAndThreeStepUpsInThePeriod() {
         when(queries.blocksInForce(anyInt())).thenReturn(List.of());
         when(administrators.administratorsWithoutMfa(anyInt())).thenReturn(List.of());
@@ -194,6 +198,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    @DisplayName("A source read to its limit makes the count a lower bound")
     void aSourceReadToItsLimitMakesTheCountALowerBound() {
         List<String> many = new ArrayList<>();
         for (int i = 0; i < DashboardServiceImpl.ATTENTION_READ; i++) {
@@ -210,9 +215,10 @@ class DashboardServiceImplTest {
         assertThat(attention.withSignals()).isEqualTo(DashboardServiceImpl.ATTENTION_READ);
     }
 
-    // ----- the recent admin changes (N19, N21) -----
+    // ----- the recent admin changes -----
 
     @Test
+    @DisplayName("A change is named by its action or by its kind and its target in words")
     void aChangeIsNamedByItsActionOrByItsKindAndItsTargetInWords() {
         Role role = new Role();
         role.setRoleName("ROLE_FINANCE");
@@ -255,6 +261,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    @DisplayName("The newer kinds of recorded changes are named by their kind, action and target")
     void theChangesRecordedSinceK75AreNamedByTheirKindActionAndTarget() {
         when(queries.changesByKind(any(), any())).thenReturn(Map.of("GROUP", 1L));
         when(queries.recentChanges(any(), any(), eq(DashboardServiceImpl.CHANGES_SHOWN))).thenReturn(List.of(
@@ -282,6 +289,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    @DisplayName("A version from the document folder reads as the document folder")
     void aVersionFromTheDocumentFolderReadsAsTheDocumentFolder() {
         when(queries.changesByKind(any(), any())).thenReturn(Map.of("PROMPT", 2L));
         when(queries.recentChanges(any(), any(), eq(DashboardServiceImpl.CHANGES_SHOWN))).thenReturn(List.of(
@@ -300,6 +308,7 @@ class DashboardServiceImplTest {
     // ----- the whole answer -----
 
     @Test
+    @DisplayName("The answer reads each card from its screen's service")
     void theAnswerReadsEachCardFromItsScreensService() {
         stubTheWholeAnswer();
         when(validation.validateAllForDashboard()).thenThrow(new IllegalStateException("broken policy"));
@@ -308,7 +317,7 @@ class DashboardServiceImplTest {
 
         verify(console).period("week");
         assertThat(view.period().key()).isEqualTo("week");
-        // N6: the users blocked now are the sum of their latest states.
+        // The users blocked now are the sum of their latest states.
         assertThat(view.blocked().inForce()).isEqualTo(5);
         assertThat(view.blocked().byLatestStatus()).extracting(count -> count.key())
                 .containsExactly("BLOCKED", "UNBLOCK_REQUESTED");
@@ -320,12 +329,12 @@ class DashboardServiceImplTest {
         assertThat(view.policy().resourceTotal()).isEqualTo(7);
         assertThat(view.policy().resourcePolicyConnected() + view.policy().resourcePermissionCreated()
                 + view.policy().resourceNeedsDefinition()).isEqualTo(5);
-        // N2, N4: the administrators by the console's rule, the MFA among the accounts of people.
+        // The administrators by the console's rule, the MFA among the accounts of people.
         assertThat(view.iam().admins()).isEqualTo(3);
         assertThat(view.iam().adminsWithoutMfa()).isEqualTo(1);
         assertThat(view.iam().activeAccounts()).isEqualTo(90);
         assertThat(view.iam().userCount()).isEqualTo(100);
-        // N10: the agents by status, the states nobody is in left out; no delegations without a registry.
+        // The agents by status, the states nobody is in left out; no delegations without a registry.
         assertThat(view.agents().byStatus()).extracting(count -> count.key()).containsExactly("ACTIVE");
         assertThat(view.agents().delegations()).isZero();
         assertThat(view.agents().callLimit()).isEqualTo(2);
@@ -337,6 +346,7 @@ class DashboardServiceImplTest {
     }
 
     @Test
+    @DisplayName("The dashboard's periods are the four of its chips")
     void theDashboardsPeriodsAreTheFourOfItsChips() {
         assertThatThrownBy(() -> service.dashboard("custom", Locale.ENGLISH))
                 .isInstanceOf(IllegalArgumentException.class);

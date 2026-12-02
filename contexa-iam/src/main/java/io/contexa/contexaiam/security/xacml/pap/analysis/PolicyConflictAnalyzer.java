@@ -94,7 +94,7 @@ public class PolicyConflictAnalyzer {
     }
 
     /**
-     * D65: the conflicts of every active policy with the others, exactly as {@link #analyze(Policy, List)} gives them
+     * The conflicts of every active policy with the others, exactly as {@link #analyze(Policy, List)} gives them
      * for each active policy in turn, in the same order. Comparing every policy with every other one made the dashboard
      * take eleven seconds with two thousand policies. Each policy's targets are read once, and a policy is compared
      * only with the active policies of another effect whose targets can overlap its own (see {@link OverlapIndex}).

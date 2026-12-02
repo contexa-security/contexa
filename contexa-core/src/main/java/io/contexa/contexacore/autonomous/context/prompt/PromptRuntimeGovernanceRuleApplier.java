@@ -56,7 +56,7 @@ public class PromptRuntimeGovernanceRuleApplier {
     }
 
     /**
-     * Applies the rules to a v20 user prompt (W3-14). A rule is applied only when its slot key is a slot of the
+     * Applies the rules to a v20 user prompt. A rule is applied only when its slot key is a slot of the
      * dictionary, inside the block of its entry, and it writes only lines of the entry in the entry's form; a rule of
      * the v19 bundle (v19 slot key) leaves the prompt as it is.
      */
@@ -257,8 +257,8 @@ public class PromptRuntimeGovernanceRuleApplier {
 
     /**
      * A rule on the block of its entry. The v20 counterpart of {@link #applyRule}: every line of a v20 block is a
-     * dictionary entry, so a rule writes only a line of its entry in the entry's form, and the official repair mends
-     * the faults the v20 fault injector put into the entries without adding lines of the v19 prompt.
+     * dictionary entry, so a rule writes only a line of its entry in the entry's form, without adding lines of the
+     * v19 prompt.
      */
     private AppliedRule applyDictionaryRule(
             String block,
@@ -440,7 +440,7 @@ public class PromptRuntimeGovernanceRuleApplier {
             return SlotRuleScope.invalid("SKIPPED_INVALID_SLOT_CONTRACT");
         }
         if (plan.dictionaryEntry() != null) {
-            // A rule of the v20 dictionary does not apply to a v19 section prompt (W3-14).
+            // A rule of the v20 dictionary does not apply to a v19 section prompt.
             return SlotRuleScope.invalid("SKIPPED_DICTIONARY_SLOT_ON_SECTION_PROMPT");
         }
         if (requiresRenderedSlot(rule.ruleType()) && !StringUtils.hasText(plan.labelKey())) {

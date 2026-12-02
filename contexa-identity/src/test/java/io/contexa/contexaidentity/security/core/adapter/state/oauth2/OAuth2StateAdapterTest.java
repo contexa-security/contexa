@@ -19,7 +19,6 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
@@ -59,6 +58,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import tools.jackson.databind.ObjectMapper;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
@@ -184,7 +184,7 @@ class OAuth2StateAdapterTest {
     @Test
     @DisplayName("apply when all required beans are present should apply successfully")
     @SuppressWarnings("unchecked")
-    void applyWithAllBeansSucceeds() throws Exception {
+    void applyWithAllBeansSucceeds() {
         when(applicationContext.getBean("contexaObjectMapper", ObjectMapper.class)).thenReturn(objectMapper);
         when(applicationContext.getBean(JsonAuthResponseWriter.class)).thenReturn(jsonAuthResponseWriter);
         contexasAuthorizationServerBeans();
@@ -234,7 +234,7 @@ class OAuth2StateAdapterTest {
      */
     @Test
     @DisplayName("an application's token generator is given to the chain with Contexa's token checks in front of it")
-    void theApplicationsTokenGeneratorGetsContexasChecksInFrontOfIt() throws Exception {
+    void theApplicationsTokenGeneratorGetsContexasChecksInFrontOfIt() {
         ContexaTokenChecks checks = context -> { };
         stubAuthorizationServerBeans(checks);
 
@@ -246,7 +246,7 @@ class OAuth2StateAdapterTest {
 
     @Test
     @DisplayName("without Contexa's token checks the application's generator is used as it is, and the start says that nothing checks its tokens")
-    void withoutContexasChecksTheApplicationsGeneratorIsUsedAsItIsAndTheStartSaysSo() throws Exception {
+    void withoutContexasChecksTheApplicationsGeneratorIsUsedAsItIsAndTheStartSaysSo() {
         stubAuthorizationServerBeans(null);
         ListAppender<ILoggingEvent> logged = new ListAppender<>();
         Logger logger = (Logger) LoggerFactory.getLogger(OAuth2StateAdapter.class);
@@ -266,7 +266,7 @@ class OAuth2StateAdapterTest {
 
     /**
      * Contexa's own beans of the authorization server, under their names: wherever the application could take them they are
-     * held (R-17 of docs/agent/운영모드-정상화-구현계획.md), so the adapter asks for each by its name and never by its type.
+     * held, so the adapter asks for each by its name and never by its type.
      */
     private void contexasAuthorizationServerBeans() {
         contexaBean(OAuth2StateAdapter.CONTEXA_JWT_DECODER, jwtDecoder);
@@ -284,7 +284,7 @@ class OAuth2StateAdapterTest {
 
     /** What an authorization server chain needs from the application context, with the application's own token generator. */
     @SuppressWarnings("unchecked")
-    private void stubAuthorizationServerBeans(ContexaTokenChecks checks) throws Exception {
+    private void stubAuthorizationServerBeans(ContexaTokenChecks checks) {
         when(applicationContext.getBean("contexaObjectMapper", ObjectMapper.class)).thenReturn(objectMapper);
         when(applicationContext.getBean(JsonAuthResponseWriter.class)).thenReturn(jsonAuthResponseWriter);
         contexasAuthorizationServerBeans();

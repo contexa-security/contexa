@@ -28,7 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The metric definitions of the console (console design 5), in one place: every metric has a name and a definition
+ * The metric definitions of the console, in one place: every metric has a name and a definition
  * from the messages, a value, and for a ratio its numerator and denominator. A metric without data has no value and
  * says why: a value of 0 is never shown for an empty denominator.
  */
@@ -42,7 +42,7 @@ public final class ZeroTrustConsoleMetrics {
     public static final String TENANT_FILTERED = "TENANT_FILTERED";
     /** Nothing records this number. */
     public static final String NOT_RECORDED = "NOT_RECORDED";
-    /** The period's decisions were stored before this number was recorded (K22). */
+    /** The period's decisions were stored before this number was recorded. */
     public static final String NOT_MEASURED = "NOT_MEASURED";
     /** No price is set, so no cost can be estimated. */
     public static final String NO_PRICE = "NO_PRICE";

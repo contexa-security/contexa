@@ -8,7 +8,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Login methods and their RFC 8176 references are one vocabulary in both directions (W1-4).
+ * Login methods and their RFC 8176 references are one vocabulary in both directions.
  */
 class AuthenticationMethodReferencesTest {
 

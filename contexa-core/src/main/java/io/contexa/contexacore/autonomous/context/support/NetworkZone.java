@@ -21,7 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What kind of network a request comes from, as the host's records say (W2-4): the engine cannot know a company's
+ * What kind of network a request comes from, as the host's records say: the engine cannot know a company's
  * networks or its employees' business trips, so only the host declares the zone, through the official context field
  * {@code networkZone} or a context provider.
  */

@@ -20,8 +20,8 @@ import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.boot.actuate.health.HealthContributorRegistry;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.registry.HealthContributorRegistry;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
@@ -51,9 +51,9 @@ final class HostHealthWithoutContexaMail implements SmartInitializingSingleton {
     private static final String MAIL_HEALTH_SETTING = "management.health.mail.enabled";
     private static final String HEALTH_GROUPS = "management.endpoint.health.group";
     private static final String MAIL_HEALTH_BEAN = "mailHealthContributor";
-    private static final String SENDER_OF_SPRING_BOOT = "org.springframework.boot.autoconfigure.mail.";
+    private static final String SENDER_OF_SPRING_BOOT = "org.springframework.boot.mail.autoconfigure.";
     private static final String MAIL_HEALTH_OF_SPRING_BOOT =
-            "org.springframework.boot.actuate.autoconfigure.mail.MailHealthContributorAutoConfiguration";
+            "org.springframework.boot.mail.autoconfigure.MailHealthContributorAutoConfiguration";
     private static final String CONTEXA = "io.contexa.";
     private static final String SPRING_BOOT = "org.springframework.boot.";
 

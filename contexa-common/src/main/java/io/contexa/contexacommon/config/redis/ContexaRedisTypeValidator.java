@@ -15,9 +15,9 @@
  */
 package io.contexa.contexacommon.config.redis;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.cfg.MapperConfig;
-import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
+import tools.jackson.databind.DatabindContext;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.jsontype.PolymorphicTypeValidator;
 
 import java.io.Serial;
 import java.util.Collection;
@@ -80,17 +80,17 @@ public final class ContexaRedisTypeValidator extends PolymorphicTypeValidator.Ba
     }
 
     @Override
-    public Validity validateBaseType(MapperConfig<?> config, JavaType baseType) {
+    public Validity validateBaseType(DatabindContext context, JavaType baseType) {
         return Validity.INDETERMINATE;
     }
 
     @Override
-    public Validity validateSubClassName(MapperConfig<?> config, JavaType baseType, String subClassName) {
+    public Validity validateSubClassName(DatabindContext context, JavaType baseType, String subClassName) {
         return isCandidateName(subClassName) ? Validity.INDETERMINATE : Validity.DENIED;
     }
 
     @Override
-    public Validity validateSubType(MapperConfig<?> config, JavaType baseType, JavaType subType) {
+    public Validity validateSubType(DatabindContext context, JavaType baseType, JavaType subType) {
         return isAllowedType(subType) ? Validity.ALLOWED : Validity.DENIED;
     }
 

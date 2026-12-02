@@ -37,7 +37,7 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Quality plan 3.6: in the result of a trial (a measurement on the latest sealed decisions), a sealed decision the two
+ * In the result of a trial (a measurement on the latest sealed decisions), a sealed decision the two
  * versions decided differently is made a labelled case with the answer an administrator sets. A decision is made a case
  * only from its seal: one that is not sealed is refused as such. The case is a POST, which the console's CSRF
  * protection covers.

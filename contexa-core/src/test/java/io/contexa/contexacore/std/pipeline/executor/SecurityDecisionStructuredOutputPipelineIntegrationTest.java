@@ -52,6 +52,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
@@ -63,9 +64,10 @@ import reactor.core.publisher.Mono;
 class SecurityDecisionStructuredOutputPipelineIntegrationTest {
 
     @Test
+    @DisplayName("Raw guarded pipeline should produce security decision response without Spring entity parsing")
     void rawGuardedPipelineShouldProduceSecurityDecisionResponseWithoutSpringEntityParsing() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
-        // Plan 6-2: the build default v1.0 is answered in its short form, which the v1.0 check reads in one call even
+        // The build default v1.0 is answered in its short form, which the v1.0 check reads in one call even
         // without the canonical context of a strategy.
         llmClient.rawResponse = """
                 {"action":"ALLOW","riskScore":0.16,"hypothesis":"H1","reasonCodes":[{"code":"BASELINE_MATCH","fact":"F1"}],"reason":"Verified identity and scope align with a low-risk post-auth request."}
@@ -92,6 +94,7 @@ class SecurityDecisionStructuredOutputPipelineIntegrationTest {
     }
 
     @Test
+    @DisplayName("Raw guarded pipeline should fail closed when model omits action")
     void rawGuardedPipelineShouldFailClosedWhenModelOmitsAction() {
         RecordingLlmClient llmClient = new RecordingLlmClient();
         llmClient.entityError = new IllegalStateException("schema mismatch");
@@ -111,7 +114,7 @@ class SecurityDecisionStructuredOutputPipelineIntegrationTest {
                 .block();
 
         assertThat(response).isNotNull();
-        // N-OUT-1 (decision A): a parse failure left after the retry falls back to ESCALATE.
+        // A parse failure left after the retry falls back to ESCALATE.
         assertThat(response.getAction()).isEqualTo("ESCALATE");
         assertThat(response.getMetadata("securityDecisionParsingFallbackApplied", Boolean.class)).isTrue();
         assertThat(response.getMetadata("syntheticSecurityDecisionApplied", Boolean.class)).isTrue();

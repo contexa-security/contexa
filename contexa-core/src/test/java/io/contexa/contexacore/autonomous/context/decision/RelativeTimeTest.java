@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W3-13 (dictionary 1.5): a time on the event clock says how far it is from the request, in one form. */
+/** A time on the event clock says how far it is from the request, in one form. */
 class RelativeTimeTest {
 
     private static final Instant REQUEST = Instant.parse("2026-09-30T03:17:00Z");

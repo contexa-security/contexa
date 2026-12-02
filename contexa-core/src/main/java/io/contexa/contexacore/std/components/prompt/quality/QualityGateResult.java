@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The verdict of the quality gate on a candidate (plan 3.4).
+ * The verdict of the quality gate on a candidate.
  *
  * @param status      the most severe result of the conditions
  * @param findings    the conditions in the order of the table, each with its result and numbers

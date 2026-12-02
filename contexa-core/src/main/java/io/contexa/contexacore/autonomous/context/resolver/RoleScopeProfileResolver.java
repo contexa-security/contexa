@@ -35,7 +35,7 @@ public class RoleScopeProfileResolver extends AbstractProfileResolver<RoleScopeP
     @Override
     protected RoleScopeProfile doResolve(Map<String, Object> metadata, CanonicalSecurityContext context) {
         // The role scope compares business categories: the resource's category (official field, hints, descriptor), else
-        // the hint the collector wrote back; a class word or the resource's class never stands in for one (W2-10, W2-11).
+        // the hint the collector wrote back; a class word or the resource's class never stands in for one.
         String currentResourceFamily = SecuritySemanticNormalizer.normalizeResourceCategory(
                 context.getResource() != null ? context.getResource().getResourceCategory() : null,
                 metadata.get("currentResourceFamily"),

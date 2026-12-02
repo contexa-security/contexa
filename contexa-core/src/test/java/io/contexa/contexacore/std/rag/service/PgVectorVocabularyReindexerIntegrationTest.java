@@ -15,8 +15,7 @@
  */
 package io.contexa.contexacore.std.rag.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.support.VocabularyVersion;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +30,7 @@ import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import tools.jackson.core.type.TypeReference;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,7 +39,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** W5-7 D5 on a real pgvector table: documents of another vocabulary are moved into today's under their own IDs. */
+/** On a real pgvector table: documents of another vocabulary are moved into today's under their own IDs. */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_PGVECTOR_URL", matches = ".+")
 class PgVectorVocabularyReindexerIntegrationTest {
 
@@ -110,7 +110,7 @@ class PgVectorVocabularyReindexerIntegrationTest {
     }
 
     /**
-     * QF-26 (R11): a JSONB merge written on a row while the reindex holds its read of the batch (a quarantine, a release,
+     * A JSONB merge written on a row while the reindex holds its read of the batch (a quarantine, a release,
      * a verification outcome) stays: the reindex writes only the keys it moves, and a key it removes is removed.
      */
     @Test
@@ -150,7 +150,7 @@ class PgVectorVocabularyReindexerIntegrationTest {
         String json = jdbc.queryForObject("select metadata::text from public." + TABLE + " where id::text = ?",
                 String.class, id);
         try {
-            return new ObjectMapper().readValue(json, new TypeReference<Map<String, Object>>() {
+            return ContexaJsonMappers.mapper().readValue(json, new TypeReference<Map<String, Object>>() {
             });
         } catch (Exception e) {
             throw new IllegalStateException(e);

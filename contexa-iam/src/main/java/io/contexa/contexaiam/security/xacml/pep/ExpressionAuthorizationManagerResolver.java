@@ -35,9 +35,8 @@ public class ExpressionAuthorizationManagerResolver {
         for (ExpressionEvaluator evaluator : evaluators) {
             if (evaluator.supports(expression)) {
                 if (evaluator instanceof WebSpelExpressionEvaluator) {
-                    WebExpressionAuthorizationManager manager = new WebExpressionAuthorizationManager(expression);
-                    manager.setExpressionHandler(customWebSecurityExpressionHandler);
-                    return manager;
+                    return WebExpressionAuthorizationManager.withExpressionHandler(customWebSecurityExpressionHandler)
+                            .expression(expression);
                 }
                 return evaluator.createManager(expression);
             }

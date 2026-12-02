@@ -36,12 +36,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Whether the prompt says what it does not know as the dictionary's missing rules say (dictionary 1.4):
+ * Whether the prompt says what it does not know as the dictionary's missing rules say:
  * <ul>
  *     <li>every decision fact the engine could not establish is named on the UNKNOWN line with its kind, and with its
  *     reason when its source could not give it now (sealed decision facts {@code unknown}, {@code unavailable});</li>
  *     <li>a fact the UNKNOWN line names is not drawn with a value anywhere else;</li>
- *     <li>an entry is drawn as its missing notation says, unless the render took it out to fit its budget (N-INS-2):
+ *     <li>an entry is drawn as its missing notation says, unless the render took it out to fit its budget:
  *     an entry the dictionary always draws or names unknown has a line or an UNKNOWN name; an entry with a missing text
  *     has a line (its value or that text), or an UNKNOWN name when the render named it for want of a source the sealed
  *     context lacks as well; and an entry left out with its line or its block is not named unknown unless the render's
@@ -57,7 +57,7 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
     private static final String UNKNOWN_ENTRY = "Unknown";
     /** A word in the place of a kind: at the line's start or after {@code "; "} (the reasons are short phrases). */
     private static final Pattern KIND_WORD = Pattern.compile("(?:^|; )([a-z]+(?:-[a-z]+)*): ");
-    /** A name with its reason, after the ID the line gives it (N-UID-1; a prompt sealed before has none). */
+    /** A name with its reason, after the ID the line gives it (a prompt sealed before the IDs has none). */
     private static final Pattern NAME = Pattern.compile("(?:\\[" + PromptUnknownKind.FACT_PREFIX
             + "[0-9]+] )?([A-Za-z][A-Za-z0-9]*)(?: \\(([^()]*)\\))?");
     /** The past record lines, which the render's caller names unknown when the search did not retrieve them. */
@@ -197,7 +197,7 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
     }
 
     /**
-     * Rule 3 (N-INS-2): an entry outside the UNKNOWN block is drawn as its missing notation says. An entry the
+     * Rule 3: an entry outside the UNKNOWN block is drawn as its missing notation says. An entry the
      * dictionary always draws or names unknown has a line or an UNKNOWN name. An entry with a missing text has a line,
      * its value or that text; an UNKNOWN name in its place is its notation only when the render named it for want of a
      * source, by the render's own rule read on the sealed context (a context that does not read cannot tell). An entry
@@ -215,7 +215,7 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
         boolean notRetrieved = tally.subject().executionMetadata().get(PromptExecutionMetadata.PROMPT_RAG_STATE)
                 instanceof Map<?, ?> state ? PastRecordLineValues.notRetrieved(state)
                 : stateLine != null && PastRecordLineValues.notRetrieved(stateLine.entryLine().value());
-        // The entries the render names unknown for want of a source, by its own rule on the sealed context (R1b).
+        // The entries the render names unknown for want of a source, by its own rule on the sealed context.
         CanonicalSecurityContext context = tally.subject().canonicalContext();
         Set<String> withoutSource = context != null ? Set.copyOf(UnknownLineValues.withoutSource(context)) : Set.of();
         Set<String> mayLackSource = Set.copyOf(UnknownLineValues.withoutSource(null));
@@ -267,7 +267,7 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
     }
 
     /**
-     * Rule 4 (N-INS-4): with the retrieval state the render kept sealed, the past records it names unknown now for a
+     * Rule 4: with the retrieval state the render kept sealed, the past records it names unknown now for a
      * search that did not finish or did not run carry the kind and the reason it writes from that state, and so does
      * a counted facts name in place of the counts line. A package that seals no state is read by rule 3 alone.
      */
@@ -302,7 +302,7 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
                                 + "state").build());
     }
 
-    /** What the entry's missing notation draws when the entry has no value (N-INS-2). */
+    /** What the entry's missing notation draws when the entry has no value. */
     private static String drawnAs(PromptDictionaryEntry entry) {
         return switch (entry.missing()) {
             case RENDERED_VALUE -> "a line: a value or its missing text '" + entry.missingText() + "'";
@@ -330,14 +330,14 @@ public final class UnknownDeclaredCheck implements PromptInspectionCheck {
                 && entry.stem().equals(name) && entry.matchesLabel(label));
     }
 
-    /** The fact names an UNKNOWN line's value declares, of every kind (N-SRC-1). */
+    /** The fact names an UNKNOWN line's value declares, of every kind. */
     static Set<String> declaredNames(String value) {
         return parse(value).keySet();
     }
 
     /**
-     * The names of an UNKNOWN line value with their kind and reason ({@code kind: A, B (reason); kind: C}). N-INS-3:
-     * every word in a kind's place starts its part, a word the render does not write included, so the names after it
+     * The names of an UNKNOWN line value with their kind and reason ({@code kind: A, B (reason); kind: C}). Every word
+     * in a kind's place starts its part, a word the render does not write included, so the names after it
      * are read under that word and not under the kind before it.
      */
     static Map<String, Declared> parse(String value) {

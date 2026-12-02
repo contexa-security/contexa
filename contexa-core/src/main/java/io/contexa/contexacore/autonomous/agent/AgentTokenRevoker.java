@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.agent;
 
 /**
- * Revokes the tokens an agent holds (docs/agent A5-3, OWASP ASI10 #4): those its client was issued for a person it acts
+ * Revokes the tokens an agent holds (OWASP ASI10 #4): those its client was issued for a person it acts
  * for, or its own. Contexa's authorization server revokes its own authorizations (a revoked access token is refused on
  * the next request); a host whose tokens come from another authorization server declares its own implementation (its
  * revocation or introspection endpoint). Without one, a stop relies on the agent's block and suspension alone, which

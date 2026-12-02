@@ -1,6 +1,6 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.inspection.PromptInspectionCheckResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
@@ -10,6 +10,7 @@ import io.contexa.contexacore.verification.inspection.PromptInspectionUnavailabl
 import io.contexa.contexacore.verification.inspection.PromptInspector;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class BundleTraceCheckTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final String OLD = "2026.07.30-v19";
     private static final String NEW = "2026.10.11-v19.8";
     private static final Map<String, PromptReleaseLookup.PromptRelease> REGISTRY = Map.of(
@@ -88,7 +89,7 @@ class BundleTraceCheckTest {
         assertThat(check.findings()).allMatch(finding -> finding.sourceRef().startsWith("executionMetadata.governanceDescriptor"));
     }
 
-    /** R1b-5: a registry that cannot be read now is a passing outage, not a lasting error of the package. */
+    /** A registry that cannot be read now is a passing outage, not a lasting error of the package. */
     @Test
     void aRegistryThatCannotBeReadNowLeavesTheInspectionForALaterRound() {
         PromptReleaseLookup down = (scope, promptKey, templateKey, version) -> {

@@ -118,7 +118,7 @@ class PolicyCenterPageServiceTest {
     }
 
     @Test
-    @DisplayName("K92: the policy check's filter lists the policies of the dashboard's report, with its counts")
+    @DisplayName("The policy check's filter lists the policies of the dashboard's report, with its counts")
     void theHealthFilterListsThePoliciesOfTheDashboardsReport() {
         Model model = new ConcurrentModel();
         PolicyValidationService validation = mock(PolicyValidationService.class);
@@ -144,7 +144,7 @@ class PolicyCenterPageServiceTest {
     }
 
     @Test
-    @DisplayName("K92: a policy check that could not run lists no policy and says so, as the dashboard counts none")
+    @DisplayName("A policy check that could not run lists no policy and says so, as the dashboard counts none")
     void aCheckThatCouldNotRunListsNone() {
         Model model = new ConcurrentModel();
         PolicyValidationService validation = mock(PolicyValidationService.class);
@@ -163,7 +163,7 @@ class PolicyCenterPageServiceTest {
     }
 
     @Test
-    @DisplayName("K139: a page before the first is the first; a page after the last is the last")
+    @DisplayName("A page before the first is the first; a page after the last is the last")
     void aPageOutOfTheListIsItsEnd() {
         when(policyCombiningProperties.getCombiningAlgorithm()).thenReturn(CombiningAlgorithm.DENY_OVERRIDES);
         when(resourceRegistryService.findResources(any(), any())).thenReturn(Page.empty());

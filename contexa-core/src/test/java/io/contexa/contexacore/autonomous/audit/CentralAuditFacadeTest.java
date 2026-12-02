@@ -15,9 +15,9 @@
  */
 package io.contexa.contexacore.autonomous.audit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacommon.enums.AuditEventCategory;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -61,12 +62,12 @@ class CentralAuditFacadeTest {
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
+        objectMapper = ContexaJsonMappers.mapper();
         facade = new CentralAuditFacade(auditLogRepository, eventPublisher, objectMapper);
     }
 
     @Test
-    @DisplayName("docs/agent A5-6: decision records are signed and linked in the order they are saved; others are not")
+    @DisplayName("Decision records are signed and linked in the order they are saved; others are not")
     void decisionRecordsAreSignedAndLinked() {
         EvidenceSigner signer = HmacEvidenceSigner.of(Map.of("k1", Base64.getEncoder()
                 .encodeToString("k1-0123456789abcdef0123456789abcd".getBytes())), null);

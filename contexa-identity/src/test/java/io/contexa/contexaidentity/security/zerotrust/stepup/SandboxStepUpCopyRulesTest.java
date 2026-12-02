@@ -37,8 +37,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** Bridge v2 B5-1: the step-up finds the copy by the decision key and mails no code to an address others share. */
-@DisplayName("추가 인증의 사본 조회와 메일 수단 규칙")
+/** The step-up finds the copy by the decision key and mails no code to an address others share. */
+@DisplayName("The copy lookup and mail factor rules of the step-up")
 class SandboxStepUpCopyRulesTest {
 
     private final ZeroTrustActionRepository actions = mock(ZeroTrustActionRepository.class);
@@ -69,7 +69,7 @@ class SandboxStepUpCopyRulesTest {
     }
 
     @Test
-    @DisplayName("다른 사용자와 같은 메일인 사본에는 추가 인증 코드를 보내지 않는다")
+    @DisplayName("No step-up code goes to a copy whose address another user shares")
     void noCodeToAnAddressOthersShare() {
         copy("alice", "team@corp.example");
         when(users.countByEmailIgnoreCase("team@corp.example")).thenReturn(2L);
@@ -85,7 +85,7 @@ class SandboxStepUpCopyRulesTest {
     }
 
     @Test
-    @DisplayName("메일이 하나뿐인 사본에는 추가 인증 코드를 보낼 수 있다")
+    @DisplayName("A step-up code can go to a copy with an address of its own")
     void aCodeToAnAddressOfItsOwn() {
         copy("alice", "alice@corp.example");
         when(users.countByEmailIgnoreCase("alice@corp.example")).thenReturn(1L);
@@ -97,7 +97,7 @@ class SandboxStepUpCopyRulesTest {
     }
 
     @Test
-    @DisplayName("메일이 없는 사본에는 추가 인증 코드를 보내지 않는다")
+    @DisplayName("No step-up code goes to a copy without an address")
     void noCodeToACopyWithoutAnAddress() {
         copy("alice", null);
 
@@ -108,7 +108,7 @@ class SandboxStepUpCopyRulesTest {
     }
 
     @Test
-    @DisplayName("대문자로 들어온 아이디도 판정 키(접은 아이디)로 저장된 사본을 찾는다")
+    @DisplayName("A user id that came in upper case finds the copy stored under the decision key (the folded user id)")
     void aCopyIsFoundByTheDecisionKeyOfTheId() {
         Users stored = copy("alice", "alice@corp.example");
 

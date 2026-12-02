@@ -43,7 +43,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /**
- * BR-C4 (QF-8): a vector document whose store failed waits for a retry and is stored when the store works again,
+ * A vector document whose store failed waits for a retry and is stored when the store works again,
  * while the caller of the store sees the failure as before.
  */
 class UnifiedVectorServiceStoreRetryTest {
@@ -212,7 +212,7 @@ class UnifiedVectorServiceStoreRetryTest {
     }
 
     /**
-     * QF-8b: a record stored late, by the retry, is told to a listener once the store has it; the original failure, a
+     * A record stored late, by the retry, is told to a listener once the store has it; the original failure, a
      * retry that failed and a store that worked at once tell it nothing.
      */
     @Test

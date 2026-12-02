@@ -15,14 +15,15 @@
  */
 package io.contexa.contexacore.config;
 
+import io.contexa.contexacommon.config.redis.ContexaRedisRequestPath;
 import io.contexa.contexacommon.store.StoreFailures;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.redisson.Redisson;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
-import org.springframework.boot.autoconfigure.data.redis.RedisConnectionDetails;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisConnectionDetails;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -37,13 +38,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * What a request waits for on Contexa's Redisson client when Redis does not answer: a Redis that refuses the connection and one
- * that takes it and says nothing, on a client that has not connected yet. Each call ends in about a second at most, and what it
+ * that takes it and says nothing, on a client that has not connected yet. Each call ends in about a second at most, the first
+ * call of the client in about two when Redis says nothing (Redisson 4 detects a cluster when the client connects), and what it
  * ends in is taken for an outage of Redis by the gate that keeps requests from waiting.
  */
 class RedissonOutageWaitTest {
 
     /** The wait the specification gives a request, with room for a machine busy with the rest of the test. */
     private static final Duration LIMIT = Duration.ofMillis(2000);
+
+    /**
+     * The wait of the first call of a client that has not connected yet. Redisson 4 connects the client on that call and
+     * first sends a script that tells a cluster from a single server ({@code MasterSlaveConnectionManager.detectCluster},
+     * not in Redisson 3.48 and not configurable), so a Redis that says nothing makes that call wait twice: for the detection
+     * and for the call itself. Every later call waits once.
+     */
+    private static final Duration FIRST_CALL_LIMIT = LIMIT.plus(ContexaRedisRequestPath.REQUEST_WAIT);
 
     private final List<RedissonClient> clients = new ArrayList<>();
     private final List<Socket> held = new ArrayList<>();
@@ -64,7 +74,7 @@ class RedissonOutageWaitTest {
 
     @Test
     void aRequestWaitsAboutASecondAtMostToConnectAndForAnAnswerAndTriesOnce() {
-        RedisProperties properties = new RedisProperties();
+        DataRedisProperties properties = new DataRedisProperties();
 
         assertThat(RedissonConfiguration.configFor(null, properties).useSingleServer())
                 .extracting("connectTimeout", "timeout", "retryAttempts").containsExactly(1000, 1000, 0);
@@ -76,9 +86,9 @@ class RedissonOutageWaitTest {
 
     @Test
     void anApplicationThatWaitsLessForRedisIsFollowedAndOneThatWaitsMoreIsNot() {
-        RedisProperties quick = new RedisProperties();
+        DataRedisProperties quick = new DataRedisProperties();
         quick.setTimeout(Duration.ofMillis(300));
-        RedisProperties slow = new RedisProperties();
+        DataRedisProperties slow = new DataRedisProperties();
         slow.setTimeout(Duration.ofSeconds(60));
 
         assertThat(RedissonConfiguration.configFor(null, quick).useSingleServer())
@@ -117,6 +127,7 @@ class RedissonOutageWaitTest {
 
     private void assertEveryCallEndsInTimeAsAnOutage(RedissonClient client) {
         RLock lock = client.getLock("outage-wait:" + System.nanoTime());
+        Duration limit = FIRST_CALL_LIMIT;
         for (Call call : List.<Call>of(
                 () -> lock.tryLock(750, 30000, TimeUnit.MILLISECONDS),
                 lock::isHeldByCurrentThread,
@@ -126,13 +137,14 @@ class RedissonOutageWaitTest {
             Throwable failure = failureOf(call);
             Duration took = Duration.ofNanos(System.nanoTime() - start);
 
-            assertThat(took).as("the wait of a call").isLessThan(LIMIT);
+            assertThat(took).as("the wait of a call").isLessThan(limit);
             assertThat(StoreFailures.isStoreFailure(failure)).as("an outage of the store: " + failure).isTrue();
+            limit = LIMIT;
         }
     }
 
     private RedissonClient client(int port) {
-        RedisProperties properties = new RedisProperties();
+        DataRedisProperties properties = new DataRedisProperties();
         properties.setHost("127.0.0.1");
         properties.setPort(port);
         RedissonClient client = Redisson.create(RedissonConfiguration.configFor(null, properties));
@@ -158,8 +170,8 @@ class RedissonOutageWaitTest {
         return failure[0];
     }
 
-    private static RedisConnectionDetails sentinel() {
-        return new RedisConnectionDetails() {
+    private static DataRedisConnectionDetails sentinel() {
+        return new DataRedisConnectionDetails() {
             @Override
             public Sentinel getSentinel() {
                 return new Sentinel() {
@@ -192,8 +204,8 @@ class RedissonOutageWaitTest {
         };
     }
 
-    private static RedisConnectionDetails cluster() {
-        return new RedisConnectionDetails() {
+    private static DataRedisConnectionDetails cluster() {
+        return new DataRedisConnectionDetails() {
             @Override
             public Cluster getCluster() {
                 return () -> List.of(new Node("c1.example", 7000));

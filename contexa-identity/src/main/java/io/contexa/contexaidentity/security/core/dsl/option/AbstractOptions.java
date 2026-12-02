@@ -89,7 +89,7 @@ public abstract class AbstractOptions {
      * rules with {@code anyRequest()}, Spring Security takes no further rule and refuses the first of them: the flow
      * did not start. There the paths are opened by {@link StaticPathsFirst} instead, ahead of the rules.
      */
-    private void openStaticPaths(HttpSecurity http) throws Exception {
+    private void openStaticPaths(HttpSecurity http) {
         try {
             http.authorizeHttpRequests(authorizeRequests -> {
                 for (String matcher : staticMatchers) {

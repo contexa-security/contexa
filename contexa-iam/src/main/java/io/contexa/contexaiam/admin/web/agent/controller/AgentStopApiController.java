@@ -32,8 +32,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * The admin API of agent stops (docs/agent A5-3): the stopped agents and delegations, their release and the kill
- * switch. The console's agent stops (AM-4) take the same actions. Every action needs a reason and is audited.
+ * The admin API of agent stops: the stopped agents and delegations, their release and the kill
+ * switch. The console's agent stops take the same actions. Every action needs a reason and is audited.
  */
 @RestController
 @RequestMapping("/contexa/admin/api/agents/stops")

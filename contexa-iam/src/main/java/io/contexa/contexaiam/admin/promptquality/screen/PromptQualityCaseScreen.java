@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.screen;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityActionBasis;
@@ -73,7 +73,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * The screen of the labelled cases (quality plan 3.2, quality P46), composed from the services of the cases, the
+ * The screen of the labelled cases, composed from the services of the cases, the
  * measurements and the resource classes; the changes are theirs (the cases keep the audit of every change). Only the
  * security decision has cases.
  *
@@ -93,13 +93,13 @@ public class PromptQualityCaseScreen {
 
     /** The prompt that has labelled cases. */
     static final String PROMPT = SecurityDecisionPromptDocument.PROMPT;
-    /** The period of the decisions of the operation the cases by resource class stand beside (the mockup's week). */
+    /** The period of the decisions of the operation the cases by resource class stand beside (a week). */
     static final Duration OPERATION_PERIOD = Duration.ofDays(7);
     /** How many measurements of a case its history shows. */
     static final int HISTORY = 20;
     /**
      * The miss rate the chance to tell a better version assumes when the version in use has no measurement: the
-     * product version's record on the default bundle (14 of 45, plan 3.2).
+     * product version's record on the default bundle (14 of 45).
      */
     static final double REFERENCE_MISS = 14.0 / 45.0;
     /** The measurements of the version in use looked through for its latest finished one. */
@@ -147,7 +147,7 @@ public class PromptQualityCaseScreen {
     /**
      * @param measurements a supplier of null when this application cannot replay decisions
      * @param console      what tells the version decisions run now; a supplier of null without the version screens
-     * @param promotions   what makes a sealed decision a case (K199: the one way, which refuses a decision that is not
+     * @param promotions   what makes a sealed decision a case (the one way, which refuses a decision that is not
      *                     sealed); a supplier of null when no decision is sealed in this application
      * @param gate         the gate's settings: the targets of roots and the level of its comparisons
      */
@@ -370,7 +370,7 @@ public class PromptQualityCaseScreen {
     }
 
     /**
-     * Quality plan 3.2: whether a kept case holds a real person's decision: one promoted from the operation, or copied
+     * Whether a kept case holds a real person's decision: one promoted from the operation, or copied
      * from one (it names the sealed package it came from). A copy of a case of the default set holds the showcase's.
      */
     static boolean personal(PromptQualityCases.Kept kept) {
@@ -414,7 +414,7 @@ public class PromptQualityCaseScreen {
     }
 
     /**
-     * Quality plan 3.2: the answers measured on the case that are right on its present answer and were wrong on the
+     * The answers measured on the case that are right on its present answer and were wrong on the
      * answer it was submitted with (better), and the reverse (worse); null when the answer never changed.
      */
     @Nullable
@@ -457,7 +457,7 @@ public class PromptQualityCaseScreen {
     // ----- the changes -----
 
     /**
-     * Quality plan 3.2: a case of the customer copied from another case, its input changed or as it is, with an answer
+     * A case of the customer copied from another case, its input changed or as it is, with an answer
      * of its own.
      *
      * @param input the input of the copy, or null for the source's
@@ -485,7 +485,7 @@ public class PromptQualityCaseScreen {
     }
 
     /**
-     * Quality plan 3.2: a sealed decision as a case of the operation, with the answer the administrator gives. K199: it
+     * A sealed decision as a case of the operation, with the answer the administrator gives. It
      * is made the one way a sealed decision is made a case ({@link QualityCasePromotions#fromSealed}), which refuses a
      * decision that is not sealed.
      *

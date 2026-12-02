@@ -53,16 +53,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  * An application uses Redis or Kafka in many ways: with a connection property, in its code, or through a library of its own (a
  * session store, a cache) that names neither. Contexa brings neither library to an application, so Spring Boot's Redis and Kafka
  * support on its class path is the application's: switched on in Contexa's default standalone mode, it keeps them whatever its code
- * names (PR-185: one that set them up in code did not start; R-9: one that named them nowhere lost them). Only Contexa's own Redis
+ * names (one that set them up in code would not start, and one that named them nowhere would lose them). Only Contexa's own Redis
  * and Kafka auto-configurations stay out of the standalone mode.
  */
 class StandaloneAutoConfigurationFilterInfrastructureInCodeTest {
 
     private static final String[] INFRASTRUCTURE = {
-            "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
-            "org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+            "org.springframework.boot.data.redis.autoconfigure.DataRedisRepositoriesAutoConfiguration",
             "org.redisson.spring.starter.RedissonAutoConfigurationV2",
-            "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+            "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration",
             "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration",
             "io.contexa.contexaidentity.config.ZeroTrustRedisConfig"
     };
@@ -77,48 +77,55 @@ class StandaloneAutoConfigurationFilterInfrastructureInCodeTest {
     private static final boolean[] NONE = ITS_REDIS;
 
     @Test
+    @DisplayName("An application that builds its Kafka factory in code keeps Spring Boot's Kafka support")
     void anApplicationThatBuildsItsKafkaFactoryInCodeKeepsSpringBootsKafkaSupport() {
         assertThat(kept(applicationWith(KafkaFactoryInCode.class))).containsExactly(ITS_KAFKA);
     }
 
     /** It gives no address at all: Spring Boot's template with the default one is what it runs on. */
     @Test
+    @DisplayName("An application that only takes the KafkaTemplate keeps it")
     void anApplicationThatOnlyTakesTheKafkaTemplateKeepsIt() {
         assertThat(kept(applicationWith(KafkaTemplateTaken.class))).containsExactly(ITS_KAFKA);
     }
 
     /** Without the auto-configuration nothing reads the annotation: the application starts and receives nothing. */
     @Test
+    @DisplayName("An application that only listens keeps what starts its listeners")
     void anApplicationThatOnlyListensKeepsWhatStartsItsListeners() {
         assertThat(kept(applicationWith(KafkaListenerOnly.class))).containsExactly(ITS_KAFKA);
     }
 
     @Test
+    @DisplayName("An application that builds its Redis connection in code keeps Spring Boot's Redis support")
     void anApplicationThatBuildsItsRedisConnectionInCodeKeepsSpringBootsRedisSupport() {
         assertThat(kept(applicationWith(RedisConnectionInCode.class))).containsExactly(ITS_REDIS);
     }
 
     @Test
+    @DisplayName("An application that only takes the RedisTemplate keeps it")
     void anApplicationThatOnlyTakesTheRedisTemplateKeepsIt() {
         assertThat(kept(applicationWith(RedisTemplateTaken.class))).containsExactly(ITS_REDIS);
     }
 
     @Test
+    @DisplayName("An application that takes the RedissonClient keeps its Redis")
     void anApplicationThatTakesTheRedissonClientKeepsItsRedis() {
         assertThat(kept(applicationWith(RedissonClientTaken.class))).containsExactly(ITS_REDIS);
     }
 
     @Test
+    @DisplayName("An application that uses both Kafka and Redis keeps both")
     void anApplicationThatUsesBothKeepsBoth() {
         assertThat(kept(applicationWith(KafkaTemplateTaken.class, RedisTemplateTaken.class))).containsExactly(BOTH);
     }
 
     /**
-     * R-9: an application whose code names none of Spring's support may still use it through a library of its own (a session
+     * An application whose code names none of Spring's support may still use it through a library of its own (a session
      * store, a cache); what Contexa did not bring is not Contexa's to leave out.
      */
     @Test
-    @DisplayName("코드가 Spring의 Redis 지원을 부르지 않는 앱도 그 자동 구성을 그대로 갖는다")
+    @DisplayName("An application whose code never names Spring's Redis support still keeps its auto-configuration")
     void anApplicationThatNamesNoneOfSpringsSupportKeepsItToo() {
         assertThat(kept(applicationWith(NoInfrastructure.class))).containsExactly(NONE);
         assertThat(kept(applicationWith(ClientLibrariesOnly.class))).containsExactly(NONE);
@@ -128,6 +135,7 @@ class StandaloneAutoConfigurationFilterInfrastructureInCodeTest {
 
     /** What the property decided is not taken back by the code: Redis by its property, Kafka by the code. */
     @Test
+    @DisplayName("A connection property and the code add up")
     void aConnectionPropertyAndTheCodeAddUp() {
         StandaloneAutoConfigurationFilter filter = new StandaloneAutoConfigurationFilter();
         filter.setEnvironment(switchedOn(new MockEnvironment().withProperty("spring.data.redis.host", "redis.internal")));
@@ -138,6 +146,7 @@ class StandaloneAutoConfigurationFilterInfrastructureInCodeTest {
 
     /** Reading the classes must never be what stops an application: one that cannot be read says nothing. */
     @Test
+    @DisplayName("A class that cannot be read says nothing and fails nothing")
     void aClassThatCannotBeReadSaysNothingAndFailsNothing() {
         DefaultListableBeanFactory unreadable = applicationWith(KafkaFactoryInCode.class, RedisConnectionInCode.class);
         unreadable.setBeanClassLoader(new ClassLoader(getClass().getClassLoader()) {
@@ -165,6 +174,7 @@ class StandaloneAutoConfigurationFilterInfrastructureInCodeTest {
 
     /** The distributed mode and an application that is not switched on keep every auto-configuration that is not Contexa's, as before. */
     @Test
+    @DisplayName("What the distributed mode and an application not switched on decide stays as it was")
     void whatTheModeAndTheSwitchDecideStaysAsItWas() {
         StandaloneAutoConfigurationFilter distributed = new StandaloneAutoConfigurationFilter();
         distributed.setEnvironment(switchedOn(new MockEnvironment().withProperty("contexa.infrastructure.mode", "distributed")));
@@ -182,6 +192,7 @@ class StandaloneAutoConfigurationFilterInfrastructureInCodeTest {
      * they declare. This asks the filter at that very point.
      */
     @Test
+    @DisplayName("The classes of a scanned application are already in sight when Spring asks the filter")
     void theClassesOfAScannedApplicationAreAlreadyInSightWhenSpringAsksTheFilter() {
         AskedAtImportTime.kept = null;
 

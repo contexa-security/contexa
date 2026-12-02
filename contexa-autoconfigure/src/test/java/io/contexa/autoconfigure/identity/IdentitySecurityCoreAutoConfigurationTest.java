@@ -89,13 +89,13 @@ class IdentitySecurityCoreAutoConfigurationTest {
         }
 
         /**
-         * Contexa's administrators sign in on a flow of Contexa's wherever they sign in (R-13), so the handlers of its sign-in
+         * Contexa's administrators sign in on a flow of Contexa's wherever they sign in, so the handlers of its sign-in
          * are there in every way of running Contexa: neither the mode nor the ownership gates them. Only what stands for the
          * main chain that signs the application's users in (the placeholder chain that keeps Boot's default chain away, and the
          * listener of the sign-ins of Spring Security's own filters) is FULL's.
          */
         @Test
-        @DisplayName("Contexa 인증 처리기는 네 조합 모두에 있고, 자리표시 체인과 로그인 리스너만 FULL에 있다")
+        @DisplayName("Contexa's authentication handlers are in all four combinations, and only the placeholder chain and the sign-in listener are in FULL")
         void authenticationHandlersAreThereInEveryCombinationAndOnlyThePlaceholderChainIsFulls() {
             assertThat(IdentitySecurityCoreAutoConfiguration.class.getAnnotation(Import.class).value())
                     .contains(IdentitySignInConfiguration.class);
@@ -168,7 +168,7 @@ class IdentitySecurityCoreAutoConfigurationTest {
         @DisplayName("Configured server error path stays reachable while MFA is pending")
         void configuredErrorPathIsPermitted() throws Exception {
             AuthContextProperties properties = new AuthContextProperties();
-            MockEnvironment environment = new MockEnvironment().withProperty("server.error.path", "/failure-page");
+            MockEnvironment environment = new MockEnvironment().withProperty("spring.web.error.path", "/failure-page");
             MfaPendingAccessControlFilter filter = new IdentitySecurityCoreAutoConfiguration()
                     .mfaPendingAccessControlFilter(
                             new AuthUrlProvider(properties),

@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Reads a prompt version document (plan 3.6) and checks its form: the fields of the form and nothing else, the value
+ * Reads a prompt version document and checks its form: the fields of the form and nothing else, the value
  * kinds, and the fields an organization's part cannot set. It reads with the safe constructor of SnakeYAML, so a
  * document builds no object but maps, lists and plain values, and duplicate keys are refused. Whether the changes fit
  * their base is the assembler's check ({@link PromptAssembler#check}).

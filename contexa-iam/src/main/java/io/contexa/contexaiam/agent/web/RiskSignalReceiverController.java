@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The push endpoint of revocation and risk signals (docs/agent A5-8; RFC 8935 push delivery, OpenID SSF 1.0): a
+ * The push endpoint of revocation and risk signals (RFC 8935 push delivery, OpenID SSF 1.0): a
  * transmitter posts a Security Event Token ({@code application/secevent+jwt}); a verified one is acknowledged with 202
  * and its subjects are decided again, one that does not verify gets 400 with the RFC 8935 error. The application's
  * policy lets the transmitter reach the endpoint (its client's token); the token's signature is what is trusted.

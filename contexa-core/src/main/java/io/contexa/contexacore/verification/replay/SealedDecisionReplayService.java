@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.verification.replay;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.EventTimeZone;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.security.baseline.BaselineVector;
@@ -55,12 +55,12 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * A sealed decision drawn again with a chosen bundle and asked once (V-2.2 of the v21 plan), to measure a bundle on the
+ * A sealed decision drawn again with a chosen bundle and asked once, to measure a bundle on the
  * inputs real decisions were made on without running the applications again. The prompt is drawn from the sealed
  * inputs and the baselines the caller gives (those the decision was drawn against), through the engine's prompt
  * template, pipeline and first-layer request options; the answer is returned and nothing else follows from it. The
- * sealed inputs may be those of a package of the store or ones built in memory in that form (a labelled case of the
- * quality plan, 3.2): the replay reads the inputs, not the seal.
+ * sealed inputs may be those of a package of the store or ones built in memory in that form (a labelled quality case):
+ * the replay reads the inputs, not the seal.
  */
 @Slf4j
 public class SealedDecisionReplayService {
@@ -107,7 +107,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * What to replay (quality plan 3.3).
+     * What to replay.
      *
      * @param sealed               the sealed inputs: a package of the store, or one built in memory in its form
      * @param personalBaseline     the person's baseline the decision was drawn against; null when it had none
@@ -120,9 +120,9 @@ public class SealedDecisionReplayService {
      * @param contextFormatVersion the version of the context format the sealed inputs are written in, compared with
      *                             {@link SealedDecisionReplayInputs#CONTEXT_FORMAT_VERSION}; null when the inputs do not
      *                             say, as a package this server sealed, which is read as it is
-     * @param scope                quality plan 3.2: the registry scope the version is read in (a labelled case's is its
+     * @param scope                the registry scope the version is read in (a labelled case's is its
      *                             measurement's); null for the store's own, as a decision sealed here names its version
-     * @param timeZone             quality plan 3.2: the time zone the prompt's times are drawn in (a labelled case
+     * @param timeZone             the time zone the prompt's times are drawn in (a labelled case
      *                             fixes its own, so that it is the same input on every server); null for the time zone
      *                             of the events of this server
      */
@@ -141,7 +141,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * What a replay came to (quality plan 3.3): a failure of the measurement is no answer of the prompt, so the two are
+     * What a replay came to: a failure of the measurement is no answer of the prompt, so the two are
      * told apart. Only {@link #ANSWERED} and {@link #MODEL_ANSWER_UNUSABLE} say something about the prompt.
      */
     public enum Outcome {
@@ -214,7 +214,10 @@ public class SealedDecisionReplayService {
                          String systemPrompt, String userPrompt, SecurityDecisionCitationCheck citationCheck,
                          List<ModelCall> modelCalls) {
 
-        /** An answer without what quality plan 3.3 adds: answered when it names no failure. */
+        /**
+         * An answer without the outcome, the prompts drawn, the citation check and the model calls: answered when it
+         * names no failure.
+         */
         public Result(String replayedRequestId, String replayId, String packageId, String bundleVersion,
                       String action, String reason, List<SecurityDecisionOutputContract.Citation> reasonCodes,
                       Object hypotheses, Object unresolvedFindings, Map<String, Object> telemetry, long elapsedMs,
@@ -227,7 +230,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * What the second pass Layer2 would ask answered with one model (decision layer design, section 7), after a first pass replay that
+     * What the second pass Layer2 would ask answered with one model, after a first pass replay that
      * answered ESCALATE.
      *
      * @param requestedModel the model the second pass was asked with; null for the second layer's own model, the one
@@ -250,8 +253,8 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * The prompts a sealed decision draws with a version, the model not asked (plan 3.10 (2): the finished prompt of
-     * the version screen).
+     * The prompts a sealed decision draws with a version, the model not asked (the finished prompt of the version
+     * screen).
      *
      * @param packageId    the sealed package the prompts were drawn from
      * @param version      the version they were drawn with ({@code v2.0}, or a bundle this build runs)
@@ -266,7 +269,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * Plan 3.10 (2): the first pass prompts the sealed inputs draw with the version, on the baselines the caller gives,
+     * The first pass prompts the sealed inputs draw with the version, on the baselines the caller gives,
      * as a replay draws them for its model call (the same sealed inputs, first-layer request options, template and
      * version fixed on the event), but without the call: nothing is asked, applied, learned or sealed.
      *
@@ -307,7 +310,7 @@ public class SealedDecisionReplayService {
 
     /**
      * The replay, and when it answers ESCALATE the second pass Layer2 would ask, once per given model in that order
-     * (decision layer design, section 7: the same second pass on different models).
+     * (the same second pass on different models).
      */
     public Result replay(SealedEvidencePackage sealed, BaselineVector personalBaseline,
                          BaselineVector organizationBaseline, String bundleVersion, Duration timeout,
@@ -317,7 +320,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * The replay of the request (quality plan 3.3): the first pass, and when it answers ESCALATE the second pass, with
+     * The replay of the request: the first pass, and when it answers ESCALATE the second pass, with
      * the second layer's own model when the request asks for it and then once per named model. The answer says what
      * the replay came to, and carries the prompts drawn, the citation check and the model calls' times.
      *
@@ -335,7 +338,7 @@ public class SealedDecisionReplayService {
         long started = System.nanoTime();
         String format = request.contextFormatVersion() != null ? request.contextFormatVersion().trim() : null;
         if (format != null && !SealedDecisionReplayInputs.CONTEXT_FORMAT_VERSION.equals(format)) {
-            // Quality plan 9: inputs of another context format are not read as if they were of this one.
+            // Inputs of another context format are not read as if they were of this one.
             log.warn("Replay of {} with bundle {} refused: its inputs are of context format {}, this build reads {}",
                     sealed.getPackageId(), bundleVersion, format, SealedDecisionReplayInputs.CONTEXT_FORMAT_VERSION);
             return failed(sealed, replayId, bundleVersion, Outcome.CONTEXT_FORMAT_MISMATCH,
@@ -396,7 +399,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * Plan 3.9: whether the replay can draw the release: a version of the database the store of the template reads
+     * Whether the replay can draw the release: a version of the database the store of the template reads
      * ({@code v2.0}), or a bundle this build runs. A version the store does not have would be drawn as the product
      * version under its name, so it is refused.
      */
@@ -405,7 +408,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * Quality plan 3.2: whether the replay can draw the release with the version of that name in the registry scope;
+     * Whether the replay can draw the release with the version of that name in the registry scope;
      * the store's own scope when none is given.
      */
     public boolean replayable(String scope, String release) {
@@ -419,7 +422,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * Quality plan 3.2: the registry scope the version is read in and the time zone the times are drawn in, fixed on
+     * The registry scope the version is read in and the time zone the times are drawn in, fixed on
      * the replay's event as the request names them; nothing the sealed inputs carry under those names counts.
      */
     private static void fixScopeAndClock(SealedDecisionReplayInputs inputs, Request request) {
@@ -450,7 +453,7 @@ public class SealedDecisionReplayService {
     /**
      * The second passes after a first pass that answered ESCALATE: the first prompt the composer kept on the event and
      * the first pass's sealed past record state. A first pass that could not retrieve its records needs the second
-     * pass's own search, which a replay does not run, so that second pass is not asked. Quality plan 3.3: the second
+     * pass's own search, which a replay does not run, so that second pass is not asked. The second
      * layer's own model, the one the server is set to, is asked first when the request says so, under no name.
      */
     private List<SecondPass> secondPasses(Request request, SealedDecisionReplayInputs first,
@@ -535,7 +538,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * Quality plan 3.3: what a pipeline response came to, read from the marks the engine leaves on it. A model call
+     * What a pipeline response came to, read from the marks the engine leaves on it. A model call
      * that failed leaves the engine's safe-side action on the response, so the action alone does not tell.
      */
     static Outcome outcomeOf(Map<String, Object> metadata) {
@@ -557,7 +560,7 @@ public class SealedDecisionReplayService {
     }
 
     /**
-     * Quality plan 3.3: what a replay that ended in a failure came to: the sealed context no longer kept, a time limit
+     * What a replay that ended in a failure came to: the sealed context no longer kept, a time limit
      * or a busy or unreachable model server, or a failure of the engine itself.
      */
     static Outcome outcomeOf(Throwable failure) {

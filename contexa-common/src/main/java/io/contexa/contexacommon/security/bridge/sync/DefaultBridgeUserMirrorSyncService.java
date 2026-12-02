@@ -15,8 +15,8 @@
  */
 package io.contexa.contexacommon.security.bridge.sync;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.BridgeUserProfile;
 import io.contexa.contexacommon.entity.UserGroup;
 import io.contexa.contexacommon.entity.UserRole;
@@ -60,7 +60,7 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 /**
- * The copy Contexa keeps of an application's user (bridge v2, B5-1). It keeps the values {@link BridgeUserCopyFacts} lists
+ * The copy Contexa keeps of an application's user. It keeps the values {@link BridgeUserCopyFacts} lists
  * and is written only when one of them changes; a sign-in also writes when and from where the user signed in. It never
  * makes up an address, never turns a copy an administrator turned off back on, and keeps neither the session nor the
  * application's attributes. The copy is found by the user's decision key, the key Contexa's decisions about the user
@@ -110,7 +110,7 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     private BooleanSupplier applicationsUsersAreContexaAccounts;
     private UnaryOperator<String> userKey = UnaryOperator.identity();
 
-    /** Q-1: where the application tells the address of a user who carries none. */
+    /** Where the application tells the address of a user who carries none. */
     public void setEmailProvider(BridgeUserEmailProvider emailProvider) {
         this.emailProvider = emailProvider;
     }
@@ -125,7 +125,7 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     }
 
     /**
-     * The decision key of a user id (decision 7 of the bridge v2 standard): the key Contexa's decisions about the user are
+     * The decision key of a user id: the key Contexa's decisions about the user are
      * kept under, so that the copy, the step-up and the decisions name one user the same way. Without it a user id is its
      * own key.
      */
@@ -133,12 +133,12 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
         this.userKey = userKey != null ? userKey : UnaryOperator.identity();
     }
 
-    /** bridge v2 B5-3: the grants a merged copy holds, which go to the copy of the same person it is merged into. */
+    /** The grants a merged copy holds, which go to the copy of the same person it is merged into. */
     public void setRolePermissions(@Nullable UserRolePermissionRepository rolePermissions) {
         this.rolePermissions = rolePermissions;
     }
 
-    /** bridge v2 B5-3: the modules that keep a state under a copy's name, asked when two copies of a person become one. */
+    /** The modules that keep a state under a copy's name, asked when two copies of a person become one. */
     public void setMergeContributors(@Nullable List<UserCopyMergeContributor> mergeContributors) {
         this.mergeContributors = mergeContributors != null ? List.copyOf(mergeContributors) : List.of();
     }
@@ -256,11 +256,11 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     }
 
     /**
-     * PR-27: where the application's users sign in as Contexa's accounts, the user signed in with one of them, which is
+     * Where the application's users sign in as Contexa's accounts, the user signed in with one of them, which is
      * the record of the user; a copy made a second row of the same person. Elsewhere a name says nothing: the
      * application's user is matched to its copy only, never to a Contexa account of the same name. That is so where the
      * application signs its users in (SANDBOX), and where Contexa's main chain signs them in from the application's own
-     * store (FULL with HOST_OWNED, R-17).
+     * store (FULL with HOST_OWNED).
      */
     private Optional<Long> ownAccount(String subject) {
         return applicationsUsersAreContexaAccounts()
@@ -319,7 +319,7 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     }
 
     /**
-     * bridge v2 B5-3: the other copies of the person, which older versions made per way the person was read or per
+     * The other copies of the person, which older versions made per way the person was read or per
      * spelling of the id, become the kept copy in this transaction, found as {@link #resolveUser} finds the kept one: under
      * the decision key and under the id as given, in the same organization. A copy a contributor refuses to merge stays,
      * and the kept copy keeps its key until then, so a later synchronisation tries again.
@@ -706,7 +706,7 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     }
 
     /**
-     * The address waiting becomes the copy's. Copies may share an address (decision 5: the step-up then mails no code to
+     * The address waiting becomes the copy's. Copies may share an address (the step-up then mails no code to
      * any of them); only an address one of Contexa's own accounts has is never taken, since accounts are told apart by it.
      */
     @Override
@@ -745,7 +745,7 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     }
 
     /**
-     * Q-1: the address the application tells, asked only while the copy has no real one: an address an administrator
+     * The address the application tells, asked only while the copy has no real one: an address an administrator
      * entered stands. An application that fails to answer stops nothing.
      */
     private String providedEmail(Users user, AuthenticationStamp authenticationStamp) {
@@ -857,7 +857,7 @@ public class DefaultBridgeUserMirrorSyncService implements BridgeUserMirrorSyncS
     private String toJson(Object payload) {
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             log.error("[Bridge] Failed to serialize bridge user mirror payload", ex);
             return "{}";
         }

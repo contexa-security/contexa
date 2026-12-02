@@ -27,11 +27,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * bridge v2 step B4: the subject of an authentication is its name as Spring Security gives it, for the kinds Spring
- * Security names a user by. An application's own principal object is not read field by field (the guess of analysis A-3
- * is gone); it names no subject, and the application maps it with a {@code ContexaSubjectMapper}.
+ * The subject of an authentication is its name as Spring Security gives it, for the kinds Spring Security names a
+ * user by. An application's own principal object is not read field by field (nothing is guessed from its fields any
+ * more); it names no subject, and the application maps it with a {@code ContexaSubjectMapper}.
  */
-@DisplayName("레거시 연동 표준 v2: 인증의 주체 ID는 Spring 표준 종류의 이름이고, 앱 고유 객체는 추측하지 않는다")
+@DisplayName("The subject ID of an authentication is the name of a Spring standard kind, and an application's own object is not guessed at")
 class ContexaIdentitySubjectTest {
 
     /** An application's object put in an authentication as its principal, with no name of Spring Security's kinds. */
@@ -52,19 +52,19 @@ class ContexaIdentitySubjectTest {
     }
 
     @Test
-    @DisplayName("앱 고유 객체 principal은 필드를 읽지 않으므로 주체가 없다(매퍼가 이름 짓는다)")
+    @DisplayName("An application's own principal object has no subject since its fields are not read (a mapper names it)")
     void aPlainObjectPrincipalNamesNoSubject() {
         assertThat(ContexaIdentity.subjectId(signedIn(new LoginUser("E1001")))).isNull();
     }
 
     @Test
-    @DisplayName("Map principal도 키를 읽지 않으므로 주체가 없다")
+    @DisplayName("A Map principal has no subject either since its keys are not read")
     void aMapPrincipalNamesNoSubject() {
         assertThat(ContexaIdentity.subjectId(signedIn(Map.of("userId", "kim", "deptCd", "D01")))).isNull();
     }
 
     @Test
-    @DisplayName("UserDetails와 문자열 principal은 Spring의 이름 그대로다")
+    @DisplayName("A UserDetails or text principal keeps Spring's name")
     void aUserDetailsOrATextPrincipalKeepsSpringsName() {
         User details = new User("alice", "x", AuthorityUtils.createAuthorityList("ROLE_USER"));
 

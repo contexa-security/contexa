@@ -231,7 +231,7 @@ public final class CanonicalContextFieldPolicy {
                 || hasCompanyRecords(context.getFrictionProfile()));
     }
 
-    /** Whether a host provider put structured company records in the friction profile (W2-6). */
+    /** Whether a host provider put structured company records in the friction profile. */
     private static boolean hasCompanyRecords(CanonicalSecurityContext.FrictionProfile profile) {
         return (profile.getApprovalRecords() != null && !profile.getApprovalRecords().isEmpty())
                 || (profile.getTicketRecords() != null && !profile.getTicketRecords().isEmpty())

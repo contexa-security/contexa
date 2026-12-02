@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * The version a call of a prompt other than the security decision draws (plan 3.4, 3.11): the version the resolver
+ * The version a call of a prompt other than the security decision draws: the version the resolver
  * chooses for the prompt (the label of the screen, else the newest Contexa version), read from the store; the product
  * document of the build when there is no database, no such version or the database cannot be read. The selector and
  * the store are looked up at the first call, so a template can be made before them.

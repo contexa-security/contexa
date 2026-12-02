@@ -49,7 +49,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * The prompt quality by resource class (quality P46). What is measured is a version of the prompt, not a resource: a
+ * The prompt quality by resource class. What is measured is a version of the prompt, not a resource: a
  * resource enters as the input of a case, so the cost of a measurement follows the cases however many resources are
  * protected. An average over every class would hide a version that decides worse on a sensitive resource alone, so
  * this reads the cases and the metrics class by class, with the class each case's input gives its decision rows

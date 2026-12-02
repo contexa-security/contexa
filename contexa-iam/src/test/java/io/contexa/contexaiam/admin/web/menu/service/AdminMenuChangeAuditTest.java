@@ -37,7 +37,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** K75: a change of the menus is audited by its action, the menu's name and what changed. */
+/** A change of the menus is audited by its action, the menu's name and what changed. */
 class AdminMenuChangeAuditTest {
 
     private final AdminMenuService menus = mock(AdminMenuService.class);

@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.repository.BridgeUserProfileRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
@@ -86,13 +86,13 @@ class BridgeUserAddressPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         transactions = new TransactionTemplate(new JpaTransactionManager(entityManagers.getObject()));
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
         JpaRepositoryFactory repositories = new JpaRepositoryFactory(entityManager);
         sync = new DefaultBridgeUserMirrorSyncService(repositories.getRepository(UserRepository.class),
-                repositories.getRepository(BridgeUserProfileRepository.class), new BridgeProperties(), new ObjectMapper(),
+                repositories.getRepository(BridgeUserProfileRepository.class), new BridgeProperties(), ContexaJsonMappers.mapper(),
                 null);
     }
 

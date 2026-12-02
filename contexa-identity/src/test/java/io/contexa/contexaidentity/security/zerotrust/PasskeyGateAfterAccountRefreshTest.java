@@ -24,7 +24,7 @@ import io.contexa.contexaidentity.security.handler.login.LoginFactsDetails;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
+import org.springframework.security.authentication.ott.OneTimeTokenAuthentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -37,7 +37,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Q-14, Q-13: reading the account again replaces the token of a mail code; the MFA the session completed stays. */
+/** Reading the account again replaces the token of a mail code; the MFA the session completed stays. */
 class PasskeyGateAfterAccountRefreshTest {
 
     private final InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
@@ -54,8 +54,8 @@ class PasskeyGateAfterAccountRefreshTest {
     @DisplayName("a session that completed MFA with a code still has it after its account was read again")
     void theMfaOfTheSessionStays() {
         UnifiedCustomUserDetails signedIn = account("ROLE_USER");
-        OneTimeTokenAuthenticationToken authentication =
-                new OneTimeTokenAuthenticationToken(signedIn, signedIn.getAuthorities());
+        OneTimeTokenAuthentication authentication =
+                new OneTimeTokenAuthentication(signedIn, signedIn.getAuthorities());
         authentication.setDetails(new LoginFactsDetails("198.51.100.1", "session-1", List.of("password", "otp"), Instant.now()));
         SecurityContext context = new SecurityContextImpl(authentication);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/webauthn/register/options");

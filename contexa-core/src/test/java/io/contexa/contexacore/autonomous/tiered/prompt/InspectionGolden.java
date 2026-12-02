@@ -1,8 +1,6 @@
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
@@ -11,6 +9,9 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackage;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegrity;
 import io.contexa.contexacore.verification.inspection.SealIntegrityCheck;
 import io.contexa.contexacore.verification.inspection.PromptInspector;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,10 +33,10 @@ import java.util.zip.GZIPInputStream;
  */
 final class InspectionGolden {
 
-    static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    static final ObjectMapper JSON = ContexaJsonMappers.mapperWithModules();
     static final CanonicalSecurityContextSerializer SERIALIZER = new CanonicalSecurityContextSerializer(JSON);
     private static final SealedEvidencePackageIntegrity INTEGRITY = new SealedEvidencePackageIntegrity();
-    /** The fact id the renderer draws before a line a reason code may cite (dictionary 1.5): {@code [R3] }. */
+    /** The fact id the renderer draws before a line a reason code may cite: {@code [R3] }. */
     private static final Pattern FACT_ID = Pattern.compile("^\\[[BSRFP]\\d+] ");
 
     private static List<Render> renders;
@@ -44,7 +45,7 @@ final class InspectionGolden {
     private InspectionGolden() {
     }
 
-    /** One render of a golden case and profile by the product version (plan 6-2: the v20 and v21 renders went). */
+    /** One render of a golden case and profile by the product version (the v20 and v21 renders went). */
     record Render(String caseKey, PromptBudgetProfile profile, String systemPrompt, String userPrompt,
                   CanonicalSecurityContext used, Map<String, Object> executionMetadata, String ragResultsJson,
                   String requestFactsJson) {
@@ -60,9 +61,9 @@ final class InspectionGolden {
         SealedEvidencePackage sealed(String userPromptText) {
             SealedEvidencePackage sealed = InspectionGolden.sealed(userPromptText, SERIALIZER.serialize(used));
             sealed.setRagResultsJson(ragResultsJson);
-            // The request facts the render's event was built from, as the assembler seals them (R1b-7).
+            // The request facts the render's event was built from, as the assembler seals them.
             sealed.setRequestFactsJson(requestFactsJson);
-            // The correlation id is the request id the sealed request facts name, as the assembler seals it (R1b-9).
+            // The correlation id is the request id the sealed request facts name, as the assembler seals it.
             sealed.setCorrelationId(requestId(requestFactsJson, "golden-" + caseKey + "-" + profile));
             sealed.setSystemPromptText(systemPrompt);
             sealed.setRawSystemPrompt(systemPrompt);
@@ -86,13 +87,8 @@ final class InspectionGolden {
 
     /** The request id the sealed request facts name, else the given id. */
     private static String requestId(String requestFactsJson, String otherwise) {
-        try {
-            JsonNode facts = requestFactsJson != null ? JSON.readTree(requestFactsJson) : null;
-            return facts != null && facts.hasNonNull("requestId") ? facts.get("requestId").asText() : otherwise;
-        }
-        catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        JsonNode facts = requestFactsJson != null ? JSON.readTree(requestFactsJson) : null;
+        return facts != null && facts.hasNonNull("requestId") ? facts.get("requestId").asText() : otherwise;
     }
 
     static synchronized List<Render> renders() {
@@ -114,7 +110,7 @@ final class InspectionGolden {
         return renders;
     }
 
-    /** V-6: the renders of the golden cases with the L1 profile, as the packages a decision seals. */
+    /** The renders of the golden cases with the L1 profile, as the packages a decision seals. */
     static synchronized List<Render> v21Renders() {
         if (v21Renders == null) {
             SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
@@ -173,13 +169,8 @@ final class InspectionGolden {
                 .filter(node -> base.caseKey().equals(node.path("caseKey").asText())).findFirst().orElseThrow();
         CanonicalSecurityContext context = SERIALIZER.deserialize(goldenCase.path("canonicalContext").toString());
         change.accept(context);
-        ObjectNode changed = goldenCase.deepCopy();
-        try {
-            changed.set("canonicalContext", JSON.readTree(SERIALIZER.serialize(context)));
-        }
-        catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
+        changed.set("canonicalContext", JSON.readTree(SERIALIZER.serialize(context)));
         TieredStrategyProperties properties = new TieredStrategyProperties();
         SecurityDecisionGoldenRender.RenderedCase rendered = golden.render(changed, base.profile(), properties);
         return new Render(rendered.caseKey(), base.profile(), rendered.systemText(), rendered.userText(),
@@ -188,15 +179,15 @@ final class InspectionGolden {
     }
 
     /**
-     * The render of the base render's golden case and profile when its past-record search timed out, as the P2 gate
-     * measurement sealed one (the search inputs of the template test's timed-out case). N-INS-2: the render's caller
-     * names the past records unknown now.
+     * The render of the base render's golden case and profile when its past-record search timed out, as an earlier
+     * measurement sealed one (the search inputs of the template test's timed-out case). The render's caller names the
+     * past records unknown now.
      */
     static Render renderWithTimedOutSearch(Render base) {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         JsonNode goldenCase = golden.cases().stream()
                 .filter(node -> base.caseKey().equals(node.path("caseKey").asText())).findFirst().orElseThrow();
-        ObjectNode changed = goldenCase.deepCopy();
+        ObjectNode changed = (ObjectNode) goldenCase.deepCopy();
         ObjectNode rag = (ObjectNode) changed.path("ragResults");
         rag.put("ragRetrievalState", "TIMEOUT").put("ragAbsenceReason", "TIMEOUT").put("ragTimedOut", true)
                 .put("ragUnavailable", true).put("ragZeroResults", false).put("ragSearchExecuted", true)
@@ -217,17 +208,17 @@ final class InspectionGolden {
     }
 
     /**
-     * Real v20 packages the showcase engine sealed under the current bundle (read from its database on 2026-10-14,
-     * bundle 2026.10.14-v20.13: A3T 6480, A8 6481, S08 6482): the prompt the model got with the sources sealed with it,
-     * as the inspector reads them from the package table.
+     * Real v20 packages a reference deployment sealed under the current bundle (bundle 2026.10.14-v20.13, three sealed
+     * cases): the prompt the model got with the sources sealed with it, as the inspector reads them from the package
+     * table.
      */
     static List<SealedEvidencePackage> showcaseSealed() {
         return showcaseSealed("prompt-inspection/showcase-v20-sealed.json.gz");
     }
 
     /**
-     * Real v20 packages the showcase engine sealed under an earlier bundle (W3-13 build on 2026-10-12, bundle
-     * 2026.10.11-v19.8 drawn in the v20 layout): their dictionary is not this build's (R1b-7).
+     * Real v20 packages a reference deployment sealed under an earlier bundle (bundle 2026.10.11-v19.8 drawn in the v20
+     * layout): their dictionary is not this build's.
      */
     static List<SealedEvidencePackage> showcaseSealedOfAnEarlierBundle() {
         return showcaseSealed("prompt-inspection/showcase-v20-sealed-earlier-bundle.json.gz");
@@ -236,7 +227,7 @@ final class InspectionGolden {
     private static List<SealedEvidencePackage> showcaseSealed(String resource) {
         try (InputStream input = InspectionGolden.class.getClassLoader().getResourceAsStream(resource)) {
             if (input == null) {
-                throw new IllegalStateException("Showcase sealed packages are missing");
+                throw new IllegalStateException("Sealed reference packages are missing");
             }
             JsonNode rows;
             try (GZIPInputStream gzip = new GZIPInputStream(input)) {

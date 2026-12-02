@@ -66,6 +66,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.util.StringUtils;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -86,26 +87,26 @@ import java.util.regex.Pattern;
 @Slf4j
 public class ZeroTrustEventPublisher {
 
-    /** A2-8: the payload key of a protected method call's argument summary ({@link InvocationArguments}). */
+    /** The payload key of a protected method call's argument summary ({@link InvocationArguments}). */
     public static final String INVOCATION_ARGUMENTS = InvocationArguments.KEY;
 
-    /** CQ-1: the payload key of the argument origins a host gives a protected method ({@link ArgumentOrigins}). */
+    /** The payload key of the argument origins a host gives a protected method ({@link ArgumentOrigins}). */
     public static final String ARGUMENT_ORIGINS = ArgumentOrigins.KEY;
 
     /** The request attribute that says the request's sign-in went to the engine: one sign-in is one decision. */
     public static final String SIGN_IN_PUBLISHED = ZeroTrustEventPublisher.class.getName() + ".SIGN_IN_PUBLISHED";
 
     /**
-     * bridge v2: the payload key of the source the request's identity came from, by its name in
+     * The payload key of the source the request's identity came from, by its name in
      * {@code contexa.bridge.identity-sources} ({@link IdentityResolution#name}); absent when the identity did not resolve.
      */
     public static final String BRIDGE_IDENTITY_SOURCE = "bridgeIdentitySource";
 
-    /** bridge v2: the payload key of what resolving the request's identity came to ({@link ContexaIdentity.Outcome}). */
+    /** The payload key of what resolving the request's identity came to ({@link ContexaIdentity.Outcome}). */
     public static final String BRIDGE_IDENTITY_OUTCOME = "bridgeIdentityOutcome";
 
     /**
-     * bridge v2: the payload key of what broke the legacy integration standard on the way, by problem name
+     * The payload key of what broke the legacy integration standard on the way, by problem name
      * ({@code SubjectProblem}); absent when nothing did.
      */
     public static final String BRIDGE_IDENTITY_PROBLEMS = "bridgeIdentityProblems";
@@ -131,11 +132,11 @@ public class ZeroTrustEventPublisher {
     @Autowired(required = false)
     private ResourceContextRegistry resourceContextRegistry;
 
-    /** A1-6: the agent registry, for the sponsor of an agent request; absent when no registry is configured. */
+    /** The agent registry, for the sponsor of an agent request; absent when no registry is configured. */
     @Autowired(required = false)
     private AgentRegistry agentRegistry;
 
-    /** A2-11: the token claim names the bridge reads; the defaults when the bridge is not configured. */
+    /** The token claim names the bridge reads; the defaults when the bridge is not configured. */
     @Autowired(required = false)
     private BridgeProperties bridgeProperties;
 
@@ -192,7 +193,7 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * bridge v2 B5-2, ContexaBridge.signedIn: the application told Contexa of a sign-in of the user it named, and that user
+     * ContexaBridge.signedIn: the application told Contexa of a sign-in of the user it named, and that user
      * is the identity of the request already, so the bridge is not asked again. Decided as any sign-in, once a request.
      */
     public void publishNamedSignIn(HttpServletRequest request, Map<String, Object> signIn) {
@@ -262,6 +263,8 @@ public class ZeroTrustEventPublisher {
     public static final String METHOD_FAILED = "FAILED";
     /** What is known of a check that did not finish. */
     private static final String EFFECT_UNKNOWN = "UNKNOWN";
+    /** The prefix of the factor authorities of Spring Security 7, left out of the authorities of the evidence. */
+    private static final String FACTOR_AUTHORITY_PREFIX = "FACTOR_";
 
     public void publishMethodAuthorization(
             MethodInvocation methodInvocation,
@@ -295,7 +298,7 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * The event of a call whose authorization check did not finish (PR-55, PR-84). A store that did not answer, or a check
+     * The event of a call whose authorization check did not finish. A store that did not answer, or a check
      * that failed, says nothing about the user: it was recorded as a DENY, and a DENY requires a BLOCK whatever the model
      * answers, so an outage ended in a permanent BLOCK of normal users. What the check would have said is not known.
      *
@@ -323,7 +326,7 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * docs/agent B4: the event of an authorization check an enforcement point outside this application describes
+     * The event of an authorization check an enforcement point outside this application describes
      * (an AuthZEN evaluation). Nothing is read from the current request or security context, which belong to the
      * enforcement point's own call; the subject's facts come from the description alone, enriched as every event is
      * (subject kind and lineage, the agent's accountable party).
@@ -395,13 +398,13 @@ public class ZeroTrustEventPublisher {
         Protectable protectable = methodInvocation != null ? resolveProtectable(methodInvocation) : null;
         if (protectable != null) {
             payload.put("protectableDeclared", true);
-            // A2-8: what the caller asked the protected method to do; the decision reads it as untrusted text.
+            // What the caller asked the protected method to do; the decision reads it as untrusted text.
             String invocationArguments = InvocationArguments.summarize(methodInvocation.getMethod(),
                     methodInvocation.getArguments());
             if (invocationArguments != null) {
                 payload.put(INVOCATION_ARGUMENTS, invocationArguments);
             }
-            // CQ-1: where the argument values came from, as the host states it; its own key, only when the host gave
+            // Where the argument values came from, as the host states it; its own key, only when the host gave
             // some, written as the settings let the decision prompt state them.
             putArgumentOrigins(methodInvocation.getArguments(), payload);
             payload.put("protectableSync", protectable.sync());
@@ -437,7 +440,7 @@ public class ZeroTrustEventPublisher {
         putIfAbsent(payload, "decisionBoundaryMode", securityZeroTrustMode());
 
         if (actionRedisRepository != null && authentication != null) {
-            // docs/agent A5-1: the decision in force for the request's subject, classified as the event records it.
+            // The decision in force for the request's subject, classified as the event records it.
             ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(effectiveUserId,
                     CanonicalExecutionEventMetadataSupport.enrich(consoleFact(payload)));
             ZeroTrustActionRepository counting = decisionMemory != null ? decisionMemory : actionRedisRepository;
@@ -585,7 +588,7 @@ public class ZeroTrustEventPublisher {
         if (Boolean.TRUE.equals(requestInfo.getImpossibleTravel())) {
             payload.put("impossibleTravel", true);
         }
-        // The move facts travel whether or not the host also calls the move impossible (W2-13).
+        // The move facts travel whether or not the host also calls the move impossible.
         putIfAbsent(payload, "travelDistanceKm", requestInfo.getTravelDistanceKm());
         putIfAbsent(payload, "travelElapsedMinutes", requestInfo.getTravelElapsedMinutes());
         putIfAbsent(payload, "previousLocation", requestInfo.getPreviousLocation());
@@ -593,7 +596,7 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * CQ-1: the argument origins a protected method's call carries, as plain maps under {@link #ARGUMENT_ORIGINS}. The
+     * The argument origins a protected method's call carries, as plain maps under {@link #ARGUMENT_ORIGINS}. The
      * excerpt setting and its length are applied here, so the sealed context holds exactly what the prompt may state.
      * A call without origins (none given, or none with a value) adds no key.
      */
@@ -605,7 +608,7 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * CQ-1 for a caller that states the origins as plain maps (the {@code argument_origins} of an access evaluation of a
+     * For a caller that states the origins as plain maps (the {@code argument_origins} of an access evaluation of a
      * tool call, in the shape {@link ArgumentOrigins#toPayload} writes): the payload value a protected method's call
      * would have carried, bounded by the same settings. Empty when no origin has a value.
      */
@@ -854,14 +857,14 @@ public class ZeroTrustEventPublisher {
             putIfAbsent(payload, "bridgeDelegationSource", delegationStamp.attributes().get("delegationResolver"));
             putIfAbsent(payload, "delegated", delegationStamp.delegated());
             putIfAbsent(payload, "agentId", delegationStamp.agentId());
-            // A1-6: the person who delegated the work; a stamp that states no delegation names no delegator.
+            // The person who delegated the work; a stamp that states no delegation names no delegator.
             if (delegationStamp.delegated()) {
                 putIfAbsent(payload, "delegatorId", delegationStamp.subjectId());
             }
             putIfAbsent(payload, "objectiveId", delegationStamp.objectiveId());
             putIfAbsent(payload, "objectiveFamily", delegationStamp.objectiveFamily());
             putIfAbsent(payload, "objectiveSummary", delegationStamp.objectiveSummary());
-            // A delegation's human approval is its own fact, apart from the business approval of the request (W2-9).
+            // A delegation's human approval is its own fact, apart from the business approval of the request.
             putIfAbsent(payload, "delegationApprovalRequired", delegationStamp.approvalRequired());
             putIfAbsent(payload, "privilegedExportAllowed", delegationStamp.privilegedExportAllowed());
             putIfAbsent(payload, "containmentOnly", delegationStamp.containmentOnly());
@@ -874,7 +877,7 @@ public class ZeroTrustEventPublisher {
             if (!delegationStamp.allowedResources().isEmpty()) {
                 payload.putIfAbsent("allowedResources", delegationStamp.allowedResources());
             }
-            // A1-1: how an access token stated the delegation; prior actors are information only (RFC 8693).
+            // How an access token stated the delegation; prior actors are information only (RFC 8693).
             Map<String, Object> delegationAttributes = delegationStamp.attributes();
             putIfAbsent(payload, "delegationTokenForm", delegationAttributes.get("delegationTokenForm"));
             putIfAbsent(payload, "delegationEvidenceState", delegationAttributes.get("delegationEvidenceState"));
@@ -885,13 +888,13 @@ public class ZeroTrustEventPublisher {
             putIfAbsent(payload, "delegationSubjectType", delegationAttributes.get("delegationSubjectType"));
             putIfAbsent(payload, "delegationExpiresAtSource", delegationAttributes.get("delegationExpiresAtSource"));
             putIfAbsent(payload, "delegationTokenClientId", delegationAttributes.get("tokenClientId"));
-            // A1-8: whether the person the agent acts for may make the request, as the policies found it.
+            // Whether the person the agent acts for may make the request, as the policies found it.
             putIfAbsent(payload, "delegatorAuthority", currentRequestAttribute(BridgeRequestAttributes.DELEGATOR_AUTHORITY));
         }
     }
 
     /**
-     * bridge v2: how the bridge identified the request's user, beside the bridge's stamps and their coverage, which stay
+     * How the bridge identified the request's user, beside the bridge's stamps and their coverage, which stay
      * as they are: the source's name, the outcome, and the problems by name in their order. A request the bridge has not
      * seen carries none of these keys, an identity that did not resolve carries no source, and an identity that broke
      * nothing carries no problems.
@@ -950,7 +953,7 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * What the host declared about the protected method (W2-11): category, sensitivity, label, type, its one action,
+     * What the host declared about the protected method: category, sensitivity, label, type, its one action,
      * privileged and export-sensitive. The category, the action and the privileged flag go under keys of their own,
      * apart from what the request states; a value the request already states stays. A privileged method is a fact of
      * the resource, not an authorization the requester holds, so it never takes the requester's privileged key.
@@ -963,7 +966,7 @@ public class ZeroTrustEventPublisher {
             putIfAbsent(payload, "protectableResourceCategory", descriptor.resourceCategory());
             putIfAbsent(payload, "resourceSensitivity", descriptor.sensitivity());
             if (descriptor.importance() != ResourceImportance.UNSPECIFIED) {
-                // RL-14: what the host declared on the method, as a fact of its own. A sensitive method also fills
+                // What the host declared on the method, as a fact of its own. A sensitive method also fills
                 // the sensitivity when neither the request nor the method states one, so that every reader of the
                 // sensitivity sees the same resource.
                 putIfAbsent(payload, ResourceImportanceResolver.PAYLOAD_KEY, descriptor.importance().name());
@@ -990,7 +993,7 @@ public class ZeroTrustEventPublisher {
     }
 
     private void populateAuthenticationFallback(Authentication authentication, Map<String, Object> payload) {
-        // A2-11 (AG-12f): what the access token says about how the request was authorised; a session has none.
+        // What the access token says about how the request was authorised; a session has none.
         CredentialFacts.of(authentication, bridgeProperties != null && bridgeProperties.getDelegation() != null
                         ? bridgeProperties.getDelegation().getToken() : null)
                 .ifPresent(facts -> facts.payload().forEach(payload::putIfAbsent));
@@ -1002,6 +1005,7 @@ public class ZeroTrustEventPublisher {
             return;
         }
         List<String> authorities = sanitizeEvidenceAuthorities(authentication.getAuthorities().stream()
+                .filter(grantedAuthority -> !(grantedAuthority instanceof FactorGrantedAuthority))
                 .map(grantedAuthority -> grantedAuthority != null ? grantedAuthority.getAuthority() : null)
                 .filter(authority -> authority != null && !authority.isBlank())
                 .toList());
@@ -1045,7 +1049,7 @@ public class ZeroTrustEventPublisher {
             return;
         }
         try {
-            // Q-16: a step-up passed in this context is this session's MFA in either mode: in mode SANDBOX the
+            // A step-up passed in this context is this session's MFA in either mode: in mode SANDBOX the
             // application's authentication stays as it was, so nothing else tells the next decision of it.
             Instant stepUpPassedAt = securityContextDataStore.getChallengeVerifiedAt(ZeroTrustUserKey.person(userId),
                     textValue(payload.get("contextBindingHash")));
@@ -1207,6 +1211,7 @@ public class ZeroTrustEventPublisher {
             String authorityValue = normalizeAuthorityValue(rawValue);
             if (!StringUtils.hasText(authorityValue)
                     || authorityValue.startsWith("ROLE_")
+                    || isFactorAuthority(authorityValue)
                     || isRoleAuthorityArtifact(rawValue)) {
                 continue;
             }
@@ -1232,6 +1237,7 @@ public class ZeroTrustEventPublisher {
                 continue;
             }
             if (normalized.startsWith("ROLE_")
+                    || isFactorAuthority(normalized)
                     || normalized.startsWith("/")
                     || normalized.contains("=")
                     || normalized.contains(" ")) {
@@ -1246,11 +1252,24 @@ public class ZeroTrustEventPublisher {
         LinkedHashSet<String> values = new LinkedHashSet<>();
         for (String rawValue : rawValues) {
             String normalized = normalizeAuthorityValue(rawValue);
-            if (StringUtils.hasText(normalized) && !isRuntimeActionAuthority(normalized)) {
+            if (StringUtils.hasText(normalized) && !isRuntimeActionAuthority(normalized)
+                    && !isFactorAuthority(normalized)) {
                 values.add(normalized);
             }
         }
         return List.copyOf(values);
+    }
+
+    /**
+     * Whether the authority is one of the factor authorities Spring Security 7 adds to a signed-in user (a one-time code,
+     * a passkey, a bearer token: {@code FACTOR_OTT}, {@code FACTOR_WEBAUTHN} and the like), named here by the prefix Spring Security
+     * gives them, since the stamps carry authorities as text. They say how the user signed in, which the evidence states
+     * on its own (the authentication method and its facts); as authorities they are no fact of the user's roles or
+     * permissions, and a decision's input of the same request is the same as before them. The authorities that decide
+     * access are not touched: only the evidence of this event leaves them out.
+     */
+    private static boolean isFactorAuthority(String normalized) {
+        return normalized != null && normalized.startsWith(FACTOR_AUTHORITY_PREFIX);
     }
 
     private boolean isRuntimeActionAuthority(String rawValue) {
@@ -1400,7 +1419,7 @@ public class ZeroTrustEventPublisher {
                 authenticationStamp.attributes().get(evidenceStateKey));
     }
 
-    /** Q-17: a request of the console's chain says so, as the subject of its event is told from the payload. */
+    /** A request of the console's chain says so, as the subject of its event is told from the payload. */
     private static Map<String, Object> consoleFact(Map<String, Object> payload) {
         Map<String, Object> given = payload != null ? payload : Map.of();
         if (!ConsoleSession.current()) {
@@ -1412,9 +1431,9 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
-     * A1-6: who answers for an agent request. The agent's sponsor and status come from the registry; the accountable
+     * Who answers for an agent request. The agent's sponsor and status come from the registry; the accountable
      * person is the one who delegated the work, or the sponsor when the agent acts on its own or no delegator is known.
-     * Later steps send confirmations and notices to that person (A5-2, A5-3). A person's request carries none of these.
+     * Later steps send confirmations and notices to that person. A person's request carries none of these.
      */
     private void putAgentAccountability(Map<String, Object> payload) {
         Object kind = payload.get("executionSubjectKind");
@@ -1427,9 +1446,9 @@ public class ZeroTrustEventPublisher {
         if (agentRegistry != null && agentId != null) {
             try {
                 String requestTenant = firstText(payload.get("tenantId"), payload.get("organizationId"));
-                // CF-13: a token or account that names no tenant was admitted as the agent's single-tenant registration
+                // A token or account that names no tenant was admitted as the agent's single-tenant registration
                 // (AgentTokenClaims.tenant, AgentClientDirectory), so that registration is this agent in a tenant's
-                // request too, not an unregistered one; CF-33: also after the engine has recorded its sighting there.
+                // request too, not an unregistered one, also after the engine has recorded its sighting there.
                 Optional<AgentRegistration> registration = AgentRegistrations.find(agentRegistry, requestTenant, agentId);
                 if (registration.isPresent()) {
                     sponsorId = registration.get().sponsorId();
@@ -1445,7 +1464,7 @@ public class ZeroTrustEventPublisher {
         }
         String delegatorId = delegatedAgent ? textValue(payload.get("delegatorId")) : null;
         putIfAbsent(payload, "agentAccountableId", delegatorId != null ? delegatorId : sponsorId);
-        // docs/agent F-5: the confirmation the accountable person gave for this very request, as the gate kept it.
+        // The confirmation the accountable person gave for this very request, as the gate kept it.
         AgentConfirmationFacts.current().forEach(payload::putIfAbsent);
     }
 

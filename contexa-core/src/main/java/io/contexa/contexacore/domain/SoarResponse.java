@@ -18,7 +18,7 @@ package io.contexa.contexacore.domain;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import io.contexa.contexacommon.domain.request.AIResponse;
 import lombok.Getter;
 import lombok.Setter;

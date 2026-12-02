@@ -46,7 +46,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-99: what a password step does with the decision stored for the user. A stored decision was reached for another
+ * What a password step does with the decision stored for the user. A stored decision was reached for another
  * request, so an ALLOW in it says nothing of who is signing in now: a stolen password met no second step while the
  * victim's ALLOW lasted. Each case runs on the policy as the application wires it and on both stores, which must agree.
  */

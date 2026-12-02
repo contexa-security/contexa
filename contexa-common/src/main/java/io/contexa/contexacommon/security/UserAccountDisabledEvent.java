@@ -16,7 +16,7 @@
 package io.contexa.contexacommon.security;
 
 /**
- * Published when an account that could sign in is disabled. What it has open ends with it (Q-14).
+ * Published when an account that could sign in is disabled. What it has open ends with it.
  *
  * @param username user name of the account, the key of its sessions
  */

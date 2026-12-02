@@ -60,7 +60,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.ui.ConcurrentModel;
@@ -137,7 +137,7 @@ class ConsoleWriteTransactionTest {
                 mock(BridgeUserProfileRepository.class), mock(ApplicationEventPublisher.class),
                 guard);
         console.registerBean("userManagementService", UserManagementService.class, () -> userService);
-        RoleHierarchyService hierarchyService = new RoleHierarchyService(hierarchies, roles, new RoleHierarchyImpl(),
+        RoleHierarchyService hierarchyService = new RoleHierarchyService(hierarchies, roles, new ReloadableRoleHierarchy(),
                 messages, guard);
         console.registerBean("roleHierarchyService", RoleHierarchyService.class, () -> hierarchyService);
 

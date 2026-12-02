@@ -23,7 +23,7 @@ public class PromptGovernanceModelCompatibilityRegistryService {
 
     private static final int DEFAULT_LIMIT = 16;
     private static final int MAX_LIMIT = 40;
-    /** The policies every declared profile is governed by; a version inherits them from its product (plan 3.9). */
+    /** The policies every declared profile is governed by; a version inherits them from its product. */
     static final String TOKEN_COUNTING_POLICY_KEY = "MODEL_AWARE_TOKEN_COUNTING_V1";
     static final String CACHE_POLICY_KEY = "STRUCTURED_PROMPT_CACHE_BY_REQUEST_AND_BUDGET_V1";
     static final String COMPACTION_POLICY_KEY = "LOSSLESS_PROMPT_OPTIMIZATION_V1";
@@ -44,7 +44,7 @@ public class PromptGovernanceModelCompatibilityRegistryService {
     /**
      * Records the declared model and budget profiles of each platform prompt. An existing row gets the declared content
      * again, but its compatibility, budget and policy states and its registration source are left as they are: they
-     * belong to verification, not to the code declaration (version management PV-4).
+     * belong to verification, not to the code declaration.
      */
     public void syncPlatformRegistry() {
         promptGovernanceRegistryService.syncPlatformRegistry();

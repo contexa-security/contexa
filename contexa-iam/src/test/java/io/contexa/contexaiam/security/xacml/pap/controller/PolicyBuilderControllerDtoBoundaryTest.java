@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaiam.admin.web.auth.service.PermissionService;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.metadata.service.PermissionCatalogService;
@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * D03: the policy builder screen is part of the policy center and has no template of its own. Its old addresses answered
+ * The policy builder screen is part of the policy center and has no template of its own. Its old addresses answered
  * with a missing template (500), and the builder for a resource with a 400 page when its parameters were missing; they
  * send the administrator to the policy center now and read nothing.
  */
@@ -55,7 +55,7 @@ class PolicyBuilderControllerDtoBoundaryTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(new PolicyBuilderController(roleService, permissionCatalogService,
-                conditionTemplateRepository, managedResourceRepository, new ObjectMapper(), permissionService,
+                conditionTemplateRepository, managedResourceRepository, ContexaJsonMappers.mapper(), permissionService,
                 conditionCompatibilityService)).build();
     }
 

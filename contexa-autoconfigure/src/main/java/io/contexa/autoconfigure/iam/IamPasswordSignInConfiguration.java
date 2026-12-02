@@ -35,8 +35,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
  * The provider of Contexa's password sign-in, in every way of running Contexa: the form and MFA filters of a flow that signs
  * Contexa's accounts in authenticate with it alone ({@link ContexaPasswordSignIn}). It is a provider bean only where
  * Contexa's main chain signs the application's users in and the application has no store or provider of its own; elsewhere
- * it is held, as Spring's global authentication manager counts every provider bean and takes none of two (R-17 of
- * docs/agent/운영모드-정상화-구현계획.md).
+ * it is held, as Spring's global authentication manager counts every provider bean and takes none of two.
  */
 @Configuration(proxyBeanMethods = false)
 public class IamPasswordSignInConfiguration {

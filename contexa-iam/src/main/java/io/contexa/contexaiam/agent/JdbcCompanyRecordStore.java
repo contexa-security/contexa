@@ -15,10 +15,11 @@
  */
 package io.contexa.contexaiam.agent;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
 import io.contexa.contexacore.autonomous.company.CompanyRecordKind;
 import io.contexa.contexacore.autonomous.company.CompanyRecordRows;
 import io.contexa.contexacore.autonomous.company.CompanyRecordSet;
@@ -35,7 +36,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * The company records kept in the {@code ctxa_company_record} table (docs/agent OC-2): one row per record, its body as
+ * The company records kept in the {@code ctxa_company_record} table: one row per record, its body as
  * JSON. Putting a record again replaces its body and keeps its place ({@code record_seq}), so records keep the order in
  * which the company first gave them.
  */
@@ -52,9 +53,10 @@ public class JdbcCompanyRecordStore implements CompanyRecordStore {
             throw new IllegalArgumentException("A JDBC connection is required");
         }
         this.jdbc = jdbc;
-        this.json = new ObjectMapper().findAndRegisterModules()
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        this.json = ContexaJsonMappers.builderWithModules()
+                .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .build();
     }
 
     @Override
@@ -139,7 +141,7 @@ public class JdbcCompanyRecordStore implements CompanyRecordStore {
         Object record;
         try {
             record = json.readValue(rs.getString("body"), CompanyRecordRows.TYPES.get(kind));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("A company record could not be read: " + kind + " "
                     + rs.getString("record_key"), e);
         }
@@ -151,7 +153,7 @@ public class JdbcCompanyRecordStore implements CompanyRecordStore {
     private String write(Object record) {
         try {
             return json.writeValueAsString(record);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("A company record could not be written", e);
         }
     }

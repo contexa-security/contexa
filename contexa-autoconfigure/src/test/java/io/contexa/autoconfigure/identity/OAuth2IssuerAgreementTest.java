@@ -18,11 +18,11 @@ package io.contexa.autoconfigure.identity;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.SignedJWT;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.properties.OAuth2TokenSettings;
 import io.contexa.contexacommon.repository.UserRepository;
@@ -47,7 +47,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.security.oauth2.server.servlet.OAuth2AuthorizationServerAutoConfiguration;
+import org.springframework.boot.security.oauth2.server.authorization.autoconfigure.servlet.OAuth2AuthorizationServerAutoConfiguration;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -88,6 +88,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.util.List;
@@ -102,7 +104,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * RC PR-45. A login issues the token inside the request of the login, so with no issuer in the settings the chain runs
+ * A login issues the token inside the request of the login, so with no issuer in the settings the chain runs
  * under, Spring's filter takes the issuer from that request, and the token said {@code http://host/api/login}. Spring Boot
  * makes a settings bean of its own, with no issuer, as soon as the authorization server library is on the class path, and
  * Contexa's bean, conditional on there being none, then never came to be: {@code contexa.auth.oauth2.issuer-uri} reached the
@@ -126,16 +128,18 @@ class OAuth2IssuerAgreementTest {
         }
     }
 
-    // IS-01: the cause, and a guard on the premise of the other cases
+    // The cause, and a guard on the premise of the other cases
     @Test
+    @DisplayName("Spring Boot makes a settings bean that names no issuer")
     void springBootMakesASettingsBeanThatNamesNoIssuer() {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(OAuth2AuthorizationServerAutoConfiguration.class))
                 .run(started -> assertThat(started.getBean(AuthorizationServerSettings.class).getIssuer()).isNull());
     }
 
-    // IS-02: the measurement
+    // The measurement
     @Test
+    @DisplayName("The configured issuer issues and checks over Spring Boot's settings")
     void theConfiguredIssuerIssuesAndChecksOverSpringBootsSettings() throws Exception {
         start(AuthorizationServerSettings.builder().build(), CONFIGURED_ISSUER);
 
@@ -145,8 +149,9 @@ class OAuth2IssuerAgreementTest {
         assertThat(callWith(token)).isEqualTo(200);
     }
 
-    // IS-03: the default the documentation names
+    // The default the documentation names
     @Test
+    @DisplayName("Without a configured issuer the documented default issues and checks")
     void withoutAConfiguredIssuerTheDocumentedDefaultIssuesAndChecks() throws Exception {
         start(AuthorizationServerSettings.builder().build(), new AuthContextProperties().getOauth2().getIssuerUri());
 
@@ -156,8 +161,9 @@ class OAuth2IssuerAgreementTest {
         assertThat(callWith(token)).isEqualTo(200);
     }
 
-    // IS-04: an issuer the application gives in the settings stays the application's
+    // An issuer the application gives in the settings stays the application's
     @Test
+    @DisplayName("The issuer of the application's settings issues and checks")
     void theIssuerOfTheApplicationsSettingsIssuesAndChecks() throws Exception {
         start(AuthorizationServerSettings.builder().issuer("https://application.example.test").build(), CONFIGURED_ISSUER);
 
@@ -167,8 +173,9 @@ class OAuth2IssuerAgreementTest {
         assertThat(callWith(token)).isEqualTo(200);
     }
 
-    // IS-05: Contexa's own settings, where nothing made a settings bean first
+    // Contexa's own settings, where nothing made a settings bean first
     @Test
+    @DisplayName("Contexa's own settings issue and check the same")
     void contexasOwnSettingsIssueAndCheckTheSame() throws Exception {
         AuthContextProperties properties = new AuthContextProperties();
         properties.getOauth2().setIssuerUri(CONFIGURED_ISSUER);
@@ -180,16 +187,18 @@ class OAuth2IssuerAgreementTest {
         assertThat(callWith(token)).isEqualTo(200);
     }
 
-    // IS-06: an empty key is a choice the settings allow: the request names the issuer and nothing checks it
+    // An empty key is a choice the settings allow: the request names the issuer and nothing checks it
     @Test
+    @DisplayName("An empty issuer leaves the token acceptable")
     void anEmptyIssuerLeavesTheTokenAcceptable() throws Exception {
         start(AuthorizationServerSettings.builder().build(), "");
 
         assertThat(callWith(signIn())).isEqualTo(200);
     }
 
-    // IS-07: the bean belongs to whoever made it: an authorization server of the application keeps what it has
+    // The bean belongs to whoever made it: an authorization server of the application keeps what it has
     @Test
+    @DisplayName("The settings bean itself stays as it was made")
     void theSettingsBeanItselfStaysAsItWasMade() throws Exception {
         AuthorizationServerSettings shared = AuthorizationServerSettings.builder().build();
         start(shared, CONFIGURED_ISSUER);
@@ -200,8 +209,9 @@ class OAuth2IssuerAgreementTest {
         assertThat(shared.getIssuer()).isNull();
     }
 
-    // IS-09: several issuers on one host are the application's choice: no single issuer can be set or expected
+    // Several issuers on one host are the application's choice: no single issuer can be set or expected
     @Test
+    @DisplayName("Settings with several issuers stay as they are")
     void settingsWithSeveralIssuersStayAsTheyAre() {
         AuthorizationServerSettings several = AuthorizationServerSettings.builder().multipleIssuersAllowed(true).build();
         OAuth2TokenSettings oauth2 = new AuthContextProperties().getOauth2();
@@ -210,8 +220,9 @@ class OAuth2IssuerAgreementTest {
         assertThat(AuthorizationServerIssuer.of(several, oauth2)).isNull();
     }
 
-    // IS-08: the key the message names is the key the settings are read from
+    // The key the message names is the key the settings are read from
     @Test
+    @DisplayName("The message of a missing issuer names the key Contexa reads")
     void theMessageOfAMissingIssuerNamesTheKeyContexaReads() {
         AuthContextProperties properties = new AuthContextProperties();
         properties.getOauth2().setIssuerUri("");
@@ -229,10 +240,10 @@ class OAuth2IssuerAgreementTest {
                 .anySatisfy(message -> assertThat(message).contains("contexa.auth.oauth2.issuer-uri").doesNotContain("spring.auth"));
     }
 
-    // R-17 of docs/agent/운영모드-정상화-구현계획.md: the chain issues under the settings of Contexa's name, never under the
+    // The chain issues under the settings of Contexa's name, never under the
     // application's own settings bean, which Spring's lookups by type would find
     @Test
-    @DisplayName("앱의 인가 서버 설정 빈은 Contexa 체인의 발급자를 바꾸지 않는다")
+    @DisplayName("The application's authorization server settings bean does not change the issuer of Contexa's chain")
     void theApplicationsOwnSettingsBeanDoesNotChangeTheIssuerOfContexasChain() throws Exception {
         AuthorizationServerSettings applications = AuthorizationServerSettings.builder()
                 .issuer("https://application.example.test").build();
@@ -362,8 +373,8 @@ class OAuth2IssuerAgreementTest {
         }
 
         @Bean(name = "contexaObjectMapper")
-        ObjectMapper objectMapper() {
-            return new ObjectMapper();
+        JsonMapper objectMapper() {
+            return ContexaJsonMappers.mapper();
         }
 
         @Bean
@@ -378,7 +389,7 @@ class OAuth2IssuerAgreementTest {
 
         @Bean
         SecurityFilterChain tokenChain(HttpSecurity http, ApplicationContext context, RegisteredClientRepository clients,
-                                       OAuth2AuthorizationService authorizations) throws Exception {
+                                       OAuth2AuthorizationService authorizations) {
             PlatformContext platform = mock(PlatformContext.class);
             when(platform.applicationContext()).thenReturn(context);
 

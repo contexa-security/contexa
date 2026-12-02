@@ -195,7 +195,7 @@
 .zt-kpi-row {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    /* Plan 1.0: the cards stand 24px apart, as the cards of the 12-column grid. */
+    /* The cards stand 24px apart, as the cards of the 12-column grid. */
     gap: 1.5rem;
 }
 
@@ -262,7 +262,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* K63: the line under a key number wraps rather than cut a long number (12,480 / 1,272,300) short. */
+/* The line under a key number wraps rather than cut a long number (12,480 / 1,272,300) short. */
 .zt-kpi-sub {
     margin-top: 0.375rem;
     font-size: 0.75rem;
@@ -519,8 +519,8 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    /* K136: a long aside yields the head's room before the title does: it is cut first, its words in its tooltip
-       (K91), and the title is cut only once the aside has no room left. */
+    /* A long aside yields the head's room before the title does: it is cut first, its words in its tooltip, and
+       the title is cut only once the aside has no room left. */
     flex-shrink: 1000;
     min-width: 0;
 }
@@ -1284,7 +1284,7 @@
     }
 }
 
-/* ----- prompt version screens (plan 3.10): the parts of a version, its editors and the policy center's confirmation ----- */
+/* ----- prompt version screens: the parts of a version, its editors and the policy center's confirmation ----- */
 
 /* A document to upload is chosen in an input of the admin console's height, its button in the console's colours. */
 input[type="file"].modern-input {
@@ -1481,7 +1481,7 @@ input[type="file"].modern-input::file-selector-button {
     min-width: 0;
 }
 
-/* K106: a part's title and its summary lead its head, the mark after them. */
+/* A part's title and its summary lead its head, the mark after them. */
 .pv-part-lead {
     display: grid;
     grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
@@ -1654,7 +1654,7 @@ input[type="file"].modern-input::file-selector-button {
     }
 
     /*
-     * A notice keeps its badge above its words, so its buttons stay inside it. K135: every notice that holds buttons
+     * A notice keeps its badge above its words, so its buttons stay inside it. Every notice that holds buttons
      * does (the newer product version of the list, a rollback awaiting approval).
      */
     .pv-page-notices .zt-alert,
@@ -1664,7 +1664,7 @@ input[type="file"].modern-input::file-selector-button {
     }
 }
 
-/* The title of a version screen takes the row and its toolbar stays at the right, as the mockups place it. */
+/* The title of a version screen takes the row and its toolbar stays at the right. */
 .pv-title-row > .min-w-0 {
     flex: 1 1 24rem;
 }
@@ -1699,7 +1699,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K110: a card title of two forms cuts the form it shows inside the title, as a title of one form is cut (its whole
+ * A card title of two forms cuts the form it shows inside the title, as a title of one form is cut (its whole
  * words in the title's tooltip); the short words are a phone's only.
  */
 .zt-card-head h2 > .zt-long, .zt-card-head h2 > .zt-short {
@@ -1713,7 +1713,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K62: a phone (390) keeps every console screen's words whole, the Zero Trust console's, the prompt versions' and the
+ * A phone (390) keeps every console screen's words whole, the Zero Trust console's, the prompt versions' and the
  * dashboard's: the page card takes 16 inside instead of 24, so a card is 32px wider, and a card's head takes two lines
  * of 28, the title on its own and the aside, a state or a definition mark under it.
  */
@@ -1735,8 +1735,8 @@ input[type="file"].modern-input::file-selector-button {
     }
 
     /*
-     * K89: the second line holds the aside beside a state and a definition mark in every language: the aside takes
-     * the room left and is cut there, its whole words in its tooltip (K91), rather than move to a third line.
+     * The second line holds the aside beside a state and a definition mark in every language: the aside takes
+     * the room left and is cut there, its whole words in its tooltip, rather than move to a third line.
      */
     .zt-page .zt-card-head .zt-aside {
         flex: 1 1 0;
@@ -1746,7 +1746,7 @@ input[type="file"].modern-input::file-selector-button {
         flex-shrink: 0;
     }
 
-    /* K110: a title longer than its line reads its short words there, the whole words in its tooltip. */
+    /* A title longer than its line reads its short words there, the whole words in its tooltip. */
     .zt-card-head h2 > .zt-long {
         display: none;
     }
@@ -1757,13 +1757,13 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K89: words of any language stay inside their box at every width. A column head wraps rather than be cut (a head is
+ * Words of any language stay inside their box at every width. A column head wraps rather than be cut (a head is
  * never cut); a row of a value keeps its name and its value
  * inside the row, either wrapping and a long name breaking anywhere; a badge of a row or of a criterion wraps its
  * words; a key card's name wraps rather than push its definition mark out.
- * K107: every column head wraps between its words, so its column keeps the room of its longest word (the fill column
+ * Every column head wraps between its words, so its column keeps the room of its longest word (the fill column
  * gives it); a word breaks inside only where a column has less room than that word, rather than be cut or run out.
- * K121: a Korean head too, its words kept whole as English ones are (a Korean word is not broken between its
+ * A Korean head too, its words kept whole as English ones are (a Korean word is not broken between its
  * syllables to make a column narrower).
  */
 .zt-page .zt-table th {
@@ -1773,7 +1773,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K107: the head of the column that takes the room the others leave asks no room of its own: that column gives its
+ * The head of the column that takes the room the others leave asks no room of its own: that column gives its
  * room first, so its head never widens the table past its card, and breaks inside a word only where the card is full.
  */
 .zt-page .zt-table:has(> tbody > tr > td.zt-fill:nth-child(1)) > thead > tr > th:nth-child(1),
@@ -1786,7 +1786,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K121: where the other columns' room is bounded, the head of that column keeps its words whole: the decision lists
+ * Where the other columns' room is bounded, the head of that column keeps its words whole: the decision lists
  * (their text cells cut at --zt-cell-max, below, so the slowest decisions' four text cells, its time and that head's
  * longest word fit the card from 1280 and two text cells at 390) and a table whose other columns are numbers and
  * dates (zt-whole-heads).
@@ -1815,7 +1815,7 @@ input[type="file"].modern-input::file-selector-button {
     }
 }
 
-/* K121: a heat map's row head takes its words' room above a phone; its day or hour columns share the rest. */
+/* A heat map's row head takes its words' room above a phone; its day or hour columns share the rest. */
 @media (min-width: 481px) {
     .zt-page .zt-heat .zt-table tbody th[scope="row"] {
         width: 1%;
@@ -1835,8 +1835,8 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K116: a value of words that runs long (a folder's path, the setting's name) takes the room its name leaves and keeps
- * at least two fifths of the row (the share K106 keeps for the names of a row of badges); a short name is never
+ * A value of words that runs long (a folder's path, the setting's name) takes the room its name leaves and keeps
+ * at least two fifths of the row (the share a row of badges keeps for its names); a short name is never
  * squeezed below its own words by it, as a flex row's shrinking by width would do.
  */
 .zt-page .zt-result-value.pv-wrap {
@@ -1855,7 +1855,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K98: a key card's value in words breaks a word longer than the card's room at a syllable, rather than run past the
+ * A key card's value in words breaks a word longer than the card's room at a syllable, rather than run past the
  * card; a number never meets that width.
  */
 .zt-page .zt-kpi-value {
@@ -1864,8 +1864,8 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K97: a heat map cell's count takes two lines, its unit under its number, where the cell is narrower than both: the
- * number is never cut (1.4).
+ * A heat map cell's count takes two lines, its unit under its number, where the cell is narrower than both: the
+ * number is never cut.
  */
 .zt-page .zt-heat .zt-table td, .zt-page .zt-heat .zt-table td > a {
     white-space: normal;
@@ -1873,7 +1873,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 @media (max-width: 480px) {
-    /* K97: a heat map of many columns (weekdays by four-hour bands) gives its cells the room its short row heads leave. */
+    /* A heat map of many columns (weekdays by four-hour bands) gives its cells the room its short row heads leave. */
     .zt-page .zt-heat-dense .zt-table th:first-child {
         width: 1.75rem;
         min-width: 1.75rem;
@@ -1882,7 +1882,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K101: a link in a button's place takes the button's room: the unseen button of the same words keeps the width and
+ * A link in a button's place takes the button's room: the unseen button of the same words keeps the width and
  * the height, the link lies over it, its words wrapping inside.
  */
 .zt-action-slot {
@@ -1908,7 +1908,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K101: the work queue's rows share their columns from a tablet's width up: the words take the room left and wrap,
+ * The work queue's rows share their columns from a tablet's width up: the words take the room left and wrap,
  * every severity badge starts at one x and every action fills one place. The gap before the badge stays the row's.
  */
 @media (min-width: 640px) {
@@ -1942,7 +1942,7 @@ input[type="file"].modern-input::file-selector-button {
     }
 }
 
-/* K101: on a phone every row's badge and action take a line of their own under its words, the badge first. */
+/* On a phone every row's badge and action take a line of their own under its words, the badge first. */
 @media (max-width: 639px) {
     .zt-page .zt-queue-rows .zt-queue-act {
         flex-basis: 100%;
@@ -1950,8 +1950,8 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K106: every other list of rows that end in a badge (the console's "to check", the operations screen's path of a
- * decision, a decision's reasons) shares its columns as the work queue does (K101): the words take the room left
+ * Every other list of rows that end in a badge (the console's "to check", the operations screen's path of a
+ * decision, a decision's reasons) shares its columns as the work queue does: the words take the room left
  * and wrap, every row's badge starts at one x.
  */
 .zt-page .zt-indicators:not(.zt-queue-rows) {
@@ -1971,7 +1971,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K106: rows of a value whose values are badges (the dashboard's system, the checks before saving a version) share
+ * Rows of a value whose values are badges (the dashboard's system, the checks before saving a version) share
  * the badges' column: every badge starts at one x. A row whose value is words keeps its own row across, as before,
  * so the column is as wide as the widest badge alone; the names keep at least two fifths of the row, a longer badge
  * wrapping its words in the rest.
@@ -1996,7 +1996,7 @@ input[type="file"].modern-input::file-selector-button {
 }
 
 /*
- * K106: the parts of a prompt (a version's parts, a new version's parts and editors) share their columns: a part's
+ * The parts of a prompt (a version's parts, a new version's parts and editors) share their columns: a part's
  * lead (its title and summary, or an editor's title), its mark, and an editor's actions; every mark starts at one x.
  * A part folded open spans the row.
  */

@@ -18,7 +18,7 @@ package io.contexa.contexacore.autonomous.agent;
 import java.time.Instant;
 
 /**
- * An agent seen in a request (A1-6).
+ * An agent seen in a request.
  *
  * @param tenantId    the request's tenant, or {@code null}
  * @param agentId     the agent the request names

@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.zerotrust;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
@@ -33,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ZeroTrustReleaseBucketMessagesTest {
 
     @Test
+    @DisplayName("Every release bucket has its words in both languages")
     void everyReleaseBucketHasItsWordsInBothLanguages() throws IOException {
         Properties english = bundle("contexa/i18n/messages.properties");
         Properties korean = bundle("contexa/i18n/messages_ko.properties");

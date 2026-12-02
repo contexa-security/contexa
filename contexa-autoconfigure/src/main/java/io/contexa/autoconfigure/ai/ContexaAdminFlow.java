@@ -33,8 +33,8 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 
 /**
- * The flow Contexa's administrators sign in with wherever they sign in apart from the application's users (R-13 of
- * docs/agent/운영모드-정상화-구현계획.md): an MFA flow of Contexa's on {@link ContexaAdminRealm#URL_PREFIX} only, ahead of
+ * The flow Contexa's administrators sign in with wherever they sign in apart from the application's users: an MFA
+ * flow of Contexa's on {@link ContexaAdminRealm#URL_PREFIX} only, ahead of
  * every other chain, whose rules {@code AdminRealmConfigurer} gives it. It is declared here once, for Contexa's default
  * configuration and for a configuration the application declares itself, which used to have no such flow: an application
  * that defined its sign-in with Contexa's DSL left Contexa's administrators no way to the console.

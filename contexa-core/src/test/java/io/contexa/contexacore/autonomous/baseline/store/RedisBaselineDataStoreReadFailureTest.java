@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** A Redis read that fails is told apart from a missing baseline (W5-8). */
+/** A Redis read that fails is told apart from a missing baseline. */
 class RedisBaselineDataStoreReadFailureTest {
 
     @Test

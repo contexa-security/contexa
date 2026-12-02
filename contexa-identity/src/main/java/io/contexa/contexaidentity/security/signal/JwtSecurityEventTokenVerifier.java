@@ -25,17 +25,20 @@ import io.contexa.contexacore.autonomous.signal.SecurityEventTokenVerifier;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.jwt.JwtTypeValidator;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.util.StringUtils;
 
 import java.text.ParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * Verifies pushed Security Event Tokens (docs/agent A5-8; RFC 8417, RFC 8935, OpenID SSF 1.0) with the keys of the
+ * Verifies pushed Security Event Tokens (RFC 8417, RFC 8935, OpenID SSF 1.0) with the keys of the
  * configured transmitters: the token's issuer must be one of them, its signature theirs, its type
  * {@code secevent+jwt}, its audience this receiver, and it must carry events and an identifier.
  */
@@ -44,12 +47,16 @@ public class JwtSecurityEventTokenVerifier implements SecurityEventTokenVerifier
     /** The JOSE type a Security Event Token carries. */
     public static final JOSEObjectType SECEVENT = new JOSEObjectType("secevent+jwt");
 
+    /** The media type form of the JOSE type of a Security Event Token. */
+    private static final JOSEObjectType SECEVENT_MEDIA_TYPE = new JOSEObjectType("application/secevent+jwt");
+
     private final Map<String, JwtDecoder> decoders;
     private final String audience;
 
     /**
-     * @param decoders the decoder of each transmitter, by issuer; {@link #typeCustomizer()} lets a decoder accept the
-     *                 type of a Security Event Token
+     * @param decoders the decoder of each transmitter, by issuer; {@link #typeCustomizer()} and
+     *                 {@link #withSecurityEventChecks(NimbusJwtDecoder)} let a decoder accept the type of a Security Event
+     *                 Token
      * @param audience this receiver, as the transmitters address it
      */
     public JwtSecurityEventTokenVerifier(Map<String, JwtDecoder> decoders, String audience) {
@@ -62,13 +69,28 @@ public class JwtSecurityEventTokenVerifier implements SecurityEventTokenVerifier
 
     /** The decoder of a transmitter that publishes its keys at the address. */
     public static JwtDecoder jwksDecoder(String jwksUri) {
-        return NimbusJwtDecoder.withJwkSetUri(jwksUri).jwtProcessorCustomizer(typeCustomizer()).build();
+        return withSecurityEventChecks(
+                NimbusJwtDecoder.withJwkSetUri(jwksUri).jwtProcessorCustomizer(typeCustomizer()).build());
     }
 
     /** Lets a decoder accept the type of a Security Event Token, and only that type. */
     public static Consumer<ConfigurableJWTProcessor<SecurityContext>> typeCustomizer() {
         return processor -> processor.setJWSTypeVerifier(new DefaultJOSEObjectTypeVerifier<>(SECEVENT,
-                new JOSEObjectType("application/secevent+jwt")));
+                SECEVENT_MEDIA_TYPE));
+    }
+
+    /**
+     * Gives a decoder of Security Event Tokens the checks of a token Spring Security makes by default (its times, and its
+     * certificate binding where it has one) with the type of a Security Event Token in place of the {@code JWT} type the
+     * default checks accept, so that the decoder takes the tokens {@link #typeCustomizer()} lets through.
+     *
+     * @param decoder the decoder
+     * @return the same decoder
+     */
+    public static NimbusJwtDecoder withSecurityEventChecks(NimbusJwtDecoder decoder) {
+        decoder.setJwtValidator(JwtValidators.createDefaultWithValidators(List.of(
+                new JwtTypeValidator(List.of(SECEVENT.getType(), SECEVENT_MEDIA_TYPE.getType())))));
+        return decoder;
     }
 
     @Override

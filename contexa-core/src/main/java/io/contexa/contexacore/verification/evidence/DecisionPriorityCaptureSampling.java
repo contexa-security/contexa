@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.ToLongFunction;
 
 /**
- * Which decisions are sealed (plan 3.6): the decisions worth replaying first, within a daily limit.
+ * Which decisions are sealed: the decisions worth replaying first, within a daily limit.
  *
  * <ol>
  * <li>The window after a change and the stable share of the requests are sealed as before

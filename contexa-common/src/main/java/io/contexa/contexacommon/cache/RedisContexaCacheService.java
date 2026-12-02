@@ -16,9 +16,9 @@
 package io.contexa.contexacommon.cache;
 
 import java.util.Locale;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import io.contexa.contexacommon.store.StoreFailures;
 import jakarta.annotation.PostConstruct;
@@ -60,7 +60,7 @@ public class RedisContexaCacheService extends AbstractContexaCacheService {
             if (cachedJson != null) {
                 try {
                     return objectMapper.readValue(cachedJson, typeRef);
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     log.error("L1 cache deserialization failed: {}", key, e);
                     localCache.invalidate(key);
                 }
@@ -109,12 +109,12 @@ public class RedisContexaCacheService extends AbstractContexaCacheService {
                 writeThrough(key, redisKey, json, ttlSeconds);
             }
 
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Cache serialization failed: {}", key, e);
         }
     }
 
-    /** D-2 (PR-84): a cache Redis does not take is a cache without the entry, as a local cache never fails its caller. */
+    /** A cache Redis does not take is a cache without the entry, as a local cache never fails its caller. */
     private void writeThrough(String key, String redisKey, String json, int ttlSeconds) {
         try {
             redisTemplate.opsForValue().set(redisKey, json, ttlSeconds, TimeUnit.SECONDS);

@@ -45,7 +45,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 @AutoConfiguration
 @AutoConfigureAfter(name = {
-        "org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration",
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
         "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration"
 })
 @EnableConfigurationProperties(SecurityStepUpProperties.class)

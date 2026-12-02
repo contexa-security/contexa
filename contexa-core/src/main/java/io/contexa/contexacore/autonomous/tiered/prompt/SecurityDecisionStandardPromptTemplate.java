@@ -57,9 +57,9 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
 
     public static final String STANDARD_TEMPLATE_KEY = "SecurityDecisionStandard";
     /**
-     * The descriptor of the security decision prompt (plan 6-2): the product prompt of the release this build ships,
+     * The descriptor of the security decision prompt: the product prompt of the release this build ships,
      * the one bundle the engine runs. Its sentences are those of the product prompt document; a version of an
-     * organization is named apart from it (plan 6-3). It has no rollback target: the product starts at v1.0.
+     * organization is named apart from it. It has no rollback target: the product starts at v1.0.
      */
     public static final PromptGovernanceDescriptor SECURITY_DECISION_PROMPT_GOVERNANCE = new PromptGovernanceDescriptor(
             "cortex.security-decision",
@@ -131,7 +131,7 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
     }
 
     /**
-     * @param promptBundleSelector chooses the bundle each request runs (W3-16); null for the configured bundle
+     * @param promptBundleSelector chooses the bundle each request runs; null for the configured bundle
      *                             ({@code contexa.security.tiered.prompt-bundle.active})
      */
     public SecurityDecisionStandardPromptTemplate(
@@ -157,12 +157,12 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
             TieredStrategyProperties tieredStrategyProperties) {
         this(eventEnricher, tieredStrategyProperties, null, null);
     }
-    /** W4-4: the host's minimum action rule settings the system text states (dictionary 6). */
+    /** The host's minimum action rule settings the system text states. */
     public void setMinimumActionSettings(MinimumActionRules.Settings settings) {
         promptSections.setMinimumActionSettings(settings);
     }
 
-    /** K32: the settings and whether the host enforces them, which the v1.0 system text states when it does. */
+    /** The settings and whether the host enforces them, which the v1.0 system text states when it does. */
     public void setMinimumActionSettings(MinimumActionRules.Settings settings, String mode) {
         promptSections.setMinimumActionSettings(settings, mode);
     }
@@ -173,7 +173,7 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
     }
 
     /**
-     * The system prompt with the output format of the version the event runs (TO-4): the wording check names the
+     * The system prompt with the output format of the version the event runs: the wording check names the
      * dictionary's facts.
      */
     @Override
@@ -219,7 +219,7 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
         return SecurityDecisionPromptBundles.DEFAULT.descriptor();
     }
 
-    /** The bundle the event runs, fixed on the event for its later prompts (W3-16, W3-18). */
+    /** The bundle the event runs, fixed on the event for its later prompts. */
     /** The canonical context the event's prompt is drawn with, as a replay of a sealed decision draws it. */
     public void useCanonicalContext(SecurityEvent event, CanonicalSecurityContext context) {
         promptSections.useCanonicalContext(event, context);
@@ -234,22 +234,22 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
         return promptSections.bundleOf(event);
     }
 
-    /** Plan 6-2: the version of the prompt the event runs, whose parts and effects draw and check its decision. */
+    /** The version of the prompt the event runs, whose parts and effects draw and check its decision. */
     public AssembledPrompt promptVersion(SecurityEvent event) {
         return promptSections.promptVersionOf(event);
     }
 
-    /** Plan 3.9: the version the name stands for in the store an event's version is read from; empty when it has none. */
+    /** The version the name stands for in the store an event's version is read from; empty when it has none. */
     public Optional<AssembledPrompt> findPromptVersion(String name) {
         return promptSections.findPromptVersion(name);
     }
 
-    /** Quality plan 3.2: the version the name stands for in the registry scope; the store's own without one. */
+    /** The version the name stands for in the registry scope; the store's own without one. */
     public Optional<AssembledPrompt> findPromptVersion(String scope, String name) {
         return promptSections.findPromptVersion(scope, name);
     }
 
-    /** Plan 6-2: the store the version an event names is read from; the product versions when null. */
+    /** The store the version an event names is read from; the product versions when null. */
     public void setPromptVersionStore(PromptVersionStore store) {
         promptSections.setPromptVersionStore(store);
     }
@@ -341,12 +341,12 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
                 securityDecisionRequest.getParameter("promptBudgetProfile", String.class),
                 null);
         StructuredOutputMode structuredOutputMode = resolveStructuredOutputMode(securityDecisionRequest);
-        // W3-9: a Layer2 second pass keeps the first prompt and adds only the facts it gathered.
+        // A Layer2 second pass keeps the first prompt and adds only the facts it gathered.
         SecurityDecisionPromptSections.SecondPass secondPass = SecurityDecisionPromptSections.SecondPass.of(
                 securityDecisionRequest.getParameter("layer2FirstPassUserPrompt", String.class),
                 securityDecisionRequest.getParameter("layer2FirstPassVerdict", String.class),
                 securityDecisionRequest.getParameter("layer2FirstPassPastRecordsState", String.class));
-        // W3-7: the prompt budget is counted for the model the request names, as the reported budget is.
+        // The prompt budget is counted for the model the request names, as the reported budget is.
         StructuredPrompt structuredPrompt = promptSections.buildStructuredPrompt(
                 context.getSecurityEvent(),
                 context.getSessionContext(),
@@ -371,7 +371,7 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
     }
 
     /**
-     * The model the prompt is estimated for: the one the request names, else the one the analysis runs on (W4-7: a
+     * The model the prompt is estimated for: the one the request names, else the one the analysis runs on (a
      * security decision names none, and the measured calibration is kept per model).
      */
     private static String estimationModelHint(AIRequest<? extends DomainContext> request) {
@@ -450,9 +450,9 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
         private String currentUserAgentBrowser;
         private Long lastRequestIntervalMs;
         private String previousPath;
-        /** The session's first device and this request's when they differ, "first -> current" (W2-14). */
+        /** The session's first device and this request's when they differ, "first -> current". */
         private String sessionDeviceChange;
-        /** The session's first network and this request's when they differ, "first -> current" (W2-14). */
+        /** The session's first network and this request's when they differ, "first -> current". */
         private String sessionNetworkChange;
         private Double baselineAvgRequestRate;
         private boolean personalBaselineAvailable;
@@ -664,7 +664,7 @@ public class SecurityDecisionStandardPromptTemplate extends AbstractStandardProm
         }
     }
 
-    /** W6-9 (P6-CHANGE-6): the registry resolution context of a request, for the shadow run's candidate. */
+    /** The registry resolution context of a request, for the shadow run's candidate. */
     public PromptGovernanceResolutionContext resolutionContextOf(SecurityEvent event) {
         return promptSections.promptGovernanceResolutionContext(event);
     }

@@ -33,8 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * QF-25 (b): a document left for later is stored by the retry from its own thread and counted as deferred, not as
- * failed. BR-S2: a stored document names the embedding model, which stays out of the text a provider embeds.
+ * A document left for later is stored by the retry from its own thread and counted as deferred, not as
+ * failed. A stored document names the embedding model, which stays out of the text a provider embeds.
  */
 class UnifiedVectorServiceDeferredStoreTest {
 

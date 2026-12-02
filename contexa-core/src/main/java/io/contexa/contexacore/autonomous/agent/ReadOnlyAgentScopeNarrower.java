@@ -27,7 +27,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The default narrowing (docs/agent A5-4): after a decision that found an agent's request risky, the agent's later
+ * The default narrowing: after a decision that found an agent's request risky, the agent's later
  * requests only read for a period. Risky is a decision that did not let the request through as it was (CHALLENGE,
  * ESCALATE or BLOCK), or an ALLOW whose risk reached the threshold. A BLOCK keeps the agent narrowed after its
  * release until the period ends; a person's request is never narrowed.

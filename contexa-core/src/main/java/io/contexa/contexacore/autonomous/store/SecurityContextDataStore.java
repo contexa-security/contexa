@@ -25,23 +25,23 @@ import java.util.UUID;
 
 public interface SecurityContextDataStore {
 
-    /** How many observations a work profile or role scope keeps when the host does not say (BR-C14). */
+    /** How many observations a work profile or role scope keeps when the host does not say. */
     int DEFAULT_OBSERVATION_CAPACITY = 5_000;
 
     /**
-     * Q-14: moves on each time what accounts may do changes, across the nodes that share this store. A session behind
+     * Moves on each time what accounts may do changes, across the nodes that share this store. A session behind
      * it reads its account again. A store of the application's own that keeps no version leaves sessions as they are.
      */
     default long authoritiesVersion() {
         return 0L;
     }
 
-    /** Q-14: tells open sessions that accounts changed. */
+    /** Tells open sessions that accounts changed. */
     default void advanceAuthoritiesVersion() {
     }
 
     /**
-     * BR-C14: how many work profile or role scope observations each scope keeps, the oldest leaving first; the
+     * How many work profile or role scope observations each scope keeps, the oldest leaving first; the
      * collectors read the usual behaviour from up to this many.
      */
     default int observationCapacity() {
@@ -88,7 +88,7 @@ public interface SecurityContextDataStore {
     }
 
     /**
-     * The ids the session had before its id was replaced, newest first (P2 correction 5). Records written under an
+     * The ids the session had before its id was replaced, newest first. Records written under an
      * old id (past records, work profile observations) still belong to the session; empty when the store keeps none.
      */
     default List<String> getSessionPreviousIds(String sessionId) {
@@ -97,8 +97,7 @@ public interface SecurityContextDataStore {
 
     /**
      * Records, once, the client a session first came from as the session narrative collector encodes it (operating
-     * system, browser, network, address and user agent fingerprint). A later call for the same session changes nothing
-     * (W2-14).
+     * system, browser, network, address and user agent fingerprint). A later call for the same session changes nothing.
      */
     default void setSessionFirstClientIfAbsent(String sessionId, String firstClient) {
     }
@@ -110,7 +109,7 @@ public interface SecurityContextDataStore {
 
     /**
      * Keeps the facts of a request a restriction stopped (CHALLENGE, ESCALATE or BLOCK), so that they are learned at
-     * a reduced weight once the user is verified or an administrator releases the block (W5-2). A store that keeps
+     * a reduced weight once the user is verified or an administrator releases the block. A store that keeps
      * none learns nothing from them.
      */
     default void holdVerificationLearning(String userId, String requestId, String record) {
@@ -123,7 +122,7 @@ public interface SecurityContextDataStore {
 
     /**
      * Keeps, by its method and URI, a request a web filter stopped under the user's CHALLENGE, while the challenge is
-     * in force (N-LRN-3). The stopped request reached no protected method, so it has no facts to keep; the step-up the
+     * in force. The stopped request reached no protected method, so it has no facts to keep; the step-up the
      * challenge asks for verifies it, and the first one sent again is learned. The first requests a challenge stops
      * are kept, each once; a stop after a verification keeps them anew. A store that keeps none learns no request
      * sent again after a step-up.
@@ -132,15 +131,15 @@ public interface SecurityContextDataStore {
     }
 
     /**
-     * Marks the user's stopped requests verified by the passed step-up, while the ALLOW the step-up writes is in force
-     * (N-LRN-3). The given request, a challenged request the step-up learns from its kept facts, is left out; requests
+     * Marks the user's stopped requests verified by the passed step-up, while the ALLOW the step-up writes is in
+     * force. The given request, a challenged request the step-up learns from its kept facts, is left out; requests
      * already verified stay as they are.
      */
     default void verifyStoppedRequests(String userId, String learnedRequestSignature) {
     }
 
     /**
-     * Whether the request is one of the user's stopped requests the step-up verified (N-LRN-3). True once: after it no
+     * Whether the request is one of the user's stopped requests the step-up verified. True once: after it no
      * request of the user is taken until the next verification.
      */
     default boolean takeVerifiedStoppedRequest(String userId, String requestSignature) {
@@ -149,7 +148,7 @@ public interface SecurityContextDataStore {
 
     /**
      * Keeps, by the event of a request a restriction stopped, how its verification ended, so that the record of the
-     * decision stored after the verification ended still takes the outcome (W5-4). A store that keeps none leaves
+     * decision stored after the verification ended still takes the outcome. A store that keeps none leaves
      * such a record without it.
      */
     default void recordVerificationOutcome(String eventId, String outcome) {
@@ -163,7 +162,7 @@ public interface SecurityContextDataStore {
     /**
      * Remembers, for {@code retention}, that the user's account was deleted at {@code deletedAt} on the server clock,
      * so that the late writes of the requests the account made before are told apart from those of a later account of
-     * the same name (Q-15). {@link #deleteUserData} keeps it. A store that keeps none tells no late write apart.
+     * the same name. {@link #deleteUserData} keeps it. A store that keeps none tells no late write apart.
      */
     default void recordAccountDeletion(String userId, Instant deletedAt, Duration retention) {
     }
@@ -174,7 +173,7 @@ public interface SecurityContextDataStore {
     }
 
     /**
-     * Keeps an allowed request whose first-seen values wait for promotion before they are learned (W5-1). A store
+     * Keeps an allowed request whose first-seen values wait for promotion before they are learned. A store
      * that keeps none cannot promote them.
      */
     default void holdPromotionLearning(String userId, String requestId, String record) {
@@ -194,7 +193,7 @@ public interface SecurityContextDataStore {
     /**
      * Adds the action family of a request made at {@code requestTimestamp}. A session's requests can be decided, and
      * so recorded, out of the order they were made; the session's sequences are read in the order the requests were
-     * made (N-SES-1). A store that keeps no request time adds the family in the order of the calls.
+     * made. A store that keeps no request time adds the family in the order of the calls.
      */
     default void addSessionNarrativeActionFamily(String sessionId, String actionFamily, long requestTimestamp) {
         addSessionNarrativeActionFamily(sessionId, actionFamily);
@@ -234,8 +233,8 @@ public interface SecurityContextDataStore {
 
     /**
      * Records a request of the session as its last one, its time and, when given, its path, unless a later request of
-     * the session is already recorded: requests decided out of the order they were made leave the latest one made
-     * (N-SES-1). A store that cannot compare and set at once does it in two steps.
+     * the session is already recorded: requests decided out of the order they were made leave the latest one made.
+     * A store that cannot compare and set at once does it in two steps.
      */
     default void recordSessionLastRequest(String sessionId, long timestamp, String path) {
         Long recorded = getSessionLastRequestTime(sessionId);
@@ -316,14 +315,14 @@ public interface SecurityContextDataStore {
     }
 
     /**
-     * Q-16: keeps that the user passed the step-up of a CHALLENGE in this context (the session, its address and its
+     * Keeps that the user passed the step-up of a CHALLENGE in this context (the session, its address and its
      * client), at the given time on the request clock, for as long as the user's MFA mark lasts. Unlike that mark it is
      * a fact of the context: only a request of the same context is told it passed.
      */
     default void markChallengeVerified(String userId, String contextBindingHash, Instant verifiedAt) {
     }
 
-    /** Q-16: when the user passed a step-up in this context, while that lasts; null when unknown. */
+    /** When the user passed a step-up in this context, while that lasts; null when unknown. */
     default Instant getChallengeVerifiedAt(String userId, String contextBindingHash) {
         return null;
     }
@@ -340,7 +339,7 @@ public interface SecurityContextDataStore {
     }
 
     /**
-     * docs/agent A3-8: whether an operator quarantined the learning of a scope ({@code agent:<id>} or
+     * Whether an operator quarantined the learning of a scope ({@code agent:<id>} or
      * {@code delegation:<id>}): its requests learn nothing and the agent's learning is not read. Stores that cannot keep
      * it must fail loudly rather than drop an operator's quarantine.
      */
@@ -349,12 +348,12 @@ public interface SecurityContextDataStore {
                 "Learning quarantine is not supported by " + getClass().getSimpleName());
     }
 
-    /** docs/agent A3-8: whether the scope's learning is quarantined; a store that keeps none says no. */
+    /** Whether the scope's learning is quarantined; a store that keeps none says no. */
     default boolean learningQuarantined(String scope) {
         return false;
     }
 
-    /** docs/agent A3-8: the scopes whose learning is quarantined; a store that keeps none has none. */
+    /** The scopes whose learning is quarantined; a store that keeps none has none. */
     default Set<String> learningQuarantineScopes() {
         return Set.of();
     }
@@ -374,7 +373,7 @@ public interface SecurityContextDataStore {
     }
 
     /**
-     * docs/agent A3-8: removes the work-profile observations of every learning key of the agent, in all tenants
+     * Removes the work-profile observations of every learning key of the agent, in all tenants
      * ({@code <user>::agent::<id>}); the number of keys removed. Stores that cannot delete must fail loudly.
      */
     default int deleteAgentLearning(String agentId) {
@@ -428,7 +427,7 @@ public interface SecurityContextDataStore {
 
     void trackUserSession(String userId, String sessionId);
 
-    /** The sessions the user holds, as tracked; null when the store keeps no session list (W5-10 D5). */
+    /** The sessions the user holds, as tracked; null when the store keeps no session list. */
     default Set<String> getUserSessions(String userId) {
         return null;
     }

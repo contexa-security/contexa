@@ -65,11 +65,11 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
      */
     public static final String AUDIT_PENDING_PROCESSING_RESULT = "auditPendingProcessingResult";
     /**
-     * Q-5: set on an event whose analysis failed and left a CHALLENGE no model decided in force, so that the agent asks
+     * Set on an event whose analysis failed and left a CHALLENGE no model decided in force, so that the agent asks
      * the model again while that CHALLENGE lasts.
      */
     public static final String JUDGE_AGAIN = "judgeAgainAfterTechnicalChallenge";
-    /** Console design 7.1: the id of the decision row written for this attempt, from the write to the enforcement. */
+    /** The id of the decision row written for this attempt, from the write to the enforcement. */
     static final String CONSOLE_OBSERVATION_ID = "consoleObservationId";
     private static final String DECISION_AUDIT_PENDING = "decisionAuditPending";
     private static final String DECISION_AUDIT_PENDING_AT = "decisionAuditPendingAt";
@@ -154,7 +154,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
 
     /**
      * @param contextObservationRecorder where the context collectors staged the request's observations; the handler
-     *                                   commits them under the final outcome (W2-7), null when nothing is staged
+     *                                   commits them under the final outcome, null when nothing is staged
      */
     public SecurityDecisionEnforcementHandler(
             ZeroTrustActionRepository actionRedisRepository,
@@ -179,17 +179,17 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         this.contextObservationRecorder = contextObservationRecorder;
     }
 
-    /** Holds the request a restriction stops so that it is learned once the user is verified (W5-2). */
+    /** Holds the request a restriction stops so that it is learned once the user is verified. */
     public void setVerificationLearningService(VerificationLearningService verificationLearningService) {
         this.verificationLearningService = verificationLearningService;
     }
 
-    /** Holds an allowed request whose first-seen values wait for promotion instead of learning it (W5-1). */
+    /** Holds an allowed request whose first-seen values wait for promotion instead of learning it. */
     public void setLearningPromotionService(LearningPromotionService learningPromotionService) {
         this.learningPromotionService = learningPromotionService;
     }
 
-    /** Leaves unenforced the result of a request whose account was deleted after it was taken in (Q-15). */
+    /** Leaves unenforced the result of a request whose account was deleted after it was taken in. */
     public void setDeletedAccountWriteFence(DeletedAccountWriteFence deletedAccountWriteFence) {
         this.deletedAccountWriteFence = deletedAccountWriteFence;
     }
@@ -236,7 +236,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
 
         boolean sideEffectsEnabled = !isEnforcementSuppressed(event);
         // Asked before the observations are committed: a held request is marked so that the work profile leaves it
-        // out (W5-1).
+        // out.
         boolean heldForPromotion = sideEffectsEnabled
                 && ZeroTrustAction.fromString(result.getAction()) == ZeroTrustAction.ALLOW && holdsForPromotion(event);
 
@@ -248,26 +248,26 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             }
             enforcement = enforceDecision(decisionKey(event, userId), event, result, sideEffectsEnabled);
             recordConsoleEnforcement(event, enforcement);
-            // docs/agent A5-5: what the enforcement did, for the decision record written after it.
+            // What the enforcement did, for the decision record written after it.
             event.addMetadata(AgentDecisionRecord.ENFORCEMENT_OUTCOME, switch (enforcement) {
                 case APPLIED -> AgentDecisionRecord.APPLIED;
                 case KEPT_STRICTER -> AgentDecisionRecord.KEPT_STRICTER;
                 case SHADOW, SHADOW_APPLIED, SHADOW_KEPT_STRICTER -> AgentDecisionRecord.OBSERVED_ONLY;
                 case NOT_OWNER -> AgentDecisionRecord.DISCARDED;
             });
-            // docs/agent A5-4: a decision on an agent's request may narrow its later requests; the step reaches the
+            // A decision on an agent's request may narrow its later requests; the step reaches the
             // decision record with the agent's other steps.
             if (sideEffectsEnabled && (enforcement == Enforcement.APPLIED || enforcement == Enforcement.KEPT_STRICTER)) {
                 narrowAgentScope(event, result);
             }
-            // docs/agent A5-8: a decision that changed the subject's risk level is sent out to the host's receivers.
+            // A decision that changed the subject's risk level is sent out to the host's receivers.
             if (sideEffectsEnabled && enforcement == Enforcement.APPLIED) {
                 emitRiskSignal(event, decisionKey(event, userId), result);
             }
             if (enforcement != Enforcement.NOT_OWNER && isCurrentProcessingOwner(event)) {
                 // Only a decision that stands is learnable, the decision of SHADOW that stands in its memory as much as an
                 // applied one: SHADOW decides as ENFORCE does, so that its statistics are those of ENFORCE. An ALLOW kept
-                // out by a stricter action in effect is committed as decided but not learned (W5-3).
+                // out by a stricter action in effect is committed as decided but not learned.
                 commitContextObservations(event, result.getAction(), standing(enforcement));
                 if (!shadowed(enforcement)) {
                     holdForVerification(event, result.getAction());
@@ -287,7 +287,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
 
         if (standing(enforcement)
                 && ZeroTrustAction.fromString(result.getAction()) == ZeroTrustAction.ALLOW) {
-            // QF-55: the learning runs on another thread while this request goes on through the next handlers, so it
+            // The learning runs on another thread while this request goes on through the next handlers, so it
             // is handed a copy of the event taken here; what either side writes never reaches the other's map.
             SecurityEvent learned = event.detachedCopy();
             Runnable learning = heldForPromotion ? () -> holdForPromotion(learned)
@@ -322,7 +322,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         result.setTechnicalFallbackAction(escalateTerminalAction.name());
     }
 
-    /** What the enforcement of a decision did, so that only an applied decision is learned (W5-3). */
+    /** What the enforcement of a decision did, so that only an applied decision is learned. */
     private enum Enforcement {
         /** The decision is the action in effect. */
         APPLIED,
@@ -376,7 +376,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             additionalFields.put("llmProposedAction", result.getProposedAction());
         }
         putIfPresent(additionalFields, ZeroTrustActionRepository.LLM_DECISION_PRESENT, result.getLlmDecisionPresent());
-        // Q-5: no model reached this CHALLENGE; a model's own decision, a broken format around a readable action
+        // No model reached this CHALLENGE; a model's own decision, a broken format around a readable action
         // included, says so and is not marked.
         boolean technicalChallenge = ztAction == ZeroTrustAction.CHALLENGE
                 && Boolean.FALSE.equals(result.getLlmDecisionPresent());
@@ -531,7 +531,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         putIfPresent(fields, "contextBindingHash", persisted.contextBindingHash());
         putIfPresent(fields, "reasoning", persisted.reasoning());
         putIfPresent(fields, ZeroTrustActionRepository.LLM_DECISION_PRESENT, persisted.llmDecisionPresent());
-        // Q-5: restored, a CHALLENGE no model decided stays the short one it was.
+        // Restored, a CHALLENGE no model decided stays the short one it was.
         boolean technicalChallenge = action == ZeroTrustAction.CHALLENGE
                 && Boolean.FALSE.equals(persisted.llmDecisionPresent());
         if (technicalChallenge) {
@@ -572,7 +572,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         holdForVerification(event, action.name());
     }
 
-    /** Whether the allowed request waits for promotion before it is learned (W5-1); false without the service. */
+    /** Whether the allowed request waits for promotion before it is learned; false without the service. */
     private boolean holdsForPromotion(SecurityEvent event) {
         if (learningPromotionService == null) {
             return false;
@@ -587,7 +587,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
     }
 
     private void holdForPromotion(SecurityEvent event) {
-        // Q-15: the hold runs on the learning executor after the enforcement, so the purge may have run in between; a
+        // The hold runs on the learning executor after the enforcement, so the purge may have run in between; a
         // held request is learned with the user's next promotion, which would be a later account's.
         if (discardsAsOfADeletedAccount(event)) {
             return;
@@ -602,7 +602,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
 
     /**
      * Holds the request a restriction stops (CHALLENGE, ESCALATE or BLOCK, as enforced: no action is ESCALATE) so that
-     * it is learned once the user is verified (W5-2).
+     * it is learned once the user is verified.
      */
     private void holdForVerification(SecurityEvent event, String action) {
         if (verificationLearningService == null) {
@@ -623,7 +623,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
     }
 
     /**
-     * D-43: whether a CHALLENGE the memory of SHADOW holds is learned as ENFORCE learns a request once its user passed
+     * Whether a CHALLENGE the memory of SHADOW holds is learned as ENFORCE learns a request once its user passed
      * the step-up (setting baseline.learning.shadow-challenge-as-verified, off by default).
      */
     private boolean learnsShadowChallenge(Enforcement enforcement, ProcessingResult result) {
@@ -634,7 +634,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
                 && securityZeroTrustProperties.getBaseline().getLearning().isShadowChallengeAsVerified();
     }
 
-    /** D-43: learns the request on the learning executor, from a copy of the event taken here (QF-55). */
+    /** Learns the request on the learning executor, from a copy of the event taken here. */
     private void learnShadowChallenge(SecurityEvent event) {
         SecurityEvent learned = event.detachedCopy();
         CompletableFuture.runAsync(() -> verificationLearningService.learnShadowChallenge(learned), baselineLearningExecutor)
@@ -645,7 +645,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
                 });
     }
 
-    /** Records the request's staged context observations under its final outcome, once (W2-7). */
+    /** Records the request's staged context observations under its final outcome, once. */
     private void commitContextObservations(SecurityEvent event, String outcome, boolean enforced) {
         if (contextObservationRecorder == null) {
             return;
@@ -665,12 +665,12 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         }
     }
 
-    /** docs/agent A5-3: what stops an agent whose request a BLOCK decided. */
+    /** What stops an agent whose request a BLOCK decided. */
     public void setAgentContainment(AgentContainmentService agentContainment) {
         this.agentContainment = agentContainment;
     }
 
-    /** docs/agent A5-8: where the risk level changes Contexa's decisions make are sent; none by default. */
+    /** Where the risk level changes Contexa's decisions make are sent; none by default. */
     public void setRiskSignalEmitters(List<RiskSignalEmitter> riskSignalEmitters) {
         this.riskSignalEmitters = riskSignalEmitters != null ? List.copyOf(riskSignalEmitters) : List.of();
     }
@@ -709,7 +709,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         }
     }
 
-    /** docs/agent A5-4: what narrows an agent's later requests after a decision on one of them. */
+    /** What narrows an agent's later requests after a decision on one of them. */
     public void setAgentScopes(AgentScopeService agentScopes) {
         this.agentScopes = agentScopes;
     }
@@ -732,7 +732,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
     }
 
     /**
-     * docs/agent A5-1, Q-17: the key the request's decision is stored under. An agent acting for a person and a console
+     * The key the request's decision is stored under. An agent acting for a person and a console
      * session keep their decisions apart from the person of that name; everyone else keeps the user ID's key.
      */
     private static String decisionKey(SecurityEvent event, String userId) {
@@ -771,11 +771,11 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             }
             throw e;
         }
-        // docs/agent A5-1, A5-3: an agent is no blocked person; its block stays under its own key, and its stop and
+        // An agent is no blocked person; its block stays under its own key, and its stop and
         // release are the agent's (the console's agent stops), not the people's block list.
         ZeroTrustSubject subject = ZeroTrustSubject.of(event);
-        // docs/agent A5-3: an agent's block stops that agent only: its delegation and tokens, and its accountable
-        // person is told. The steps reach the decision record (A5-5).
+        // An agent's block stops that agent only: its delegation and tokens, and its accountable
+        // person is told. The steps reach the decision record.
         if (agentContainment != null && subject != null && subject.agentId() != null) {
             try {
                 List<String> steps = agentContainment.onBlock(event, reasoning);
@@ -788,8 +788,8 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         }
         if (blockedUserRecorder != null && (subject == null || subject.agentId() == null)) {
             try {
-                // A3-3 (R-01): the block keeps the request's tenant for the release's learning; G27: and the
-                // decision's audit scores for the block list.
+                // The block keeps the request's tenant for the release's learning, and the decision's audit
+                // scores for the block list.
                 Object tenant = event.getMetadata() != null ? event.getMetadata().get("tenantId") : null;
                 String tenantId = tenant != null && !tenant.toString().isBlank() ? tenant.toString().trim() : null;
                 blockedUserRecorder.recordBlock(requestId, userId, event.getUserName(), result.getAction(),
@@ -927,7 +927,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
     }
 
     /**
-     * Whether the request's account was deleted after the engine took the request in (Q-15): its analysis outlived the
+     * Whether the request's account was deleted after the engine took the request in: its analysis outlived the
      * purge of the account, so its result is observed as a shadow decision and writes nothing a later account of the
      * same name would inherit (the action in force, the block, the held requests, what is learned). The discarded
      * result is counted.
@@ -962,7 +962,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
     }
 
     /**
-     * Console design 7.1: what the store did with the decision goes to its row once it is known (the row is written
+     * What the store did with the decision goes to its row once it is known (the row is written
      * before the store). The row's id travels on the event only from the write to here.
      */
     private void recordConsoleEnforcement(SecurityEvent event, Enforcement enforcement) {

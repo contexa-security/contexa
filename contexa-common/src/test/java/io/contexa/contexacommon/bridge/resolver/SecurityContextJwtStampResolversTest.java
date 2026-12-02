@@ -59,6 +59,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("Resolvers should absorb JWT claims from security context without customer customization")
     void resolversShouldAbsorbJwtClaimsFromSecurityContextWithoutCustomerCustomization() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -97,7 +98,7 @@ class SecurityContextJwtStampResolversTest {
 
         assertThat(authenticationStamp.principalId()).isEqualTo("oauth-user-1");
         assertThat(authenticationStamp.displayName()).isEqualTo("OAuth User");
-        // The login method and the multi-factor fact are read from the amr claim (RFC 8176), marked as derived (W1-4).
+        // The login method and the multi-factor fact are read from the amr claim (RFC 8176), marked as derived.
         assertThat(authenticationStamp.authenticationType()).isEqualTo("PASSWORD+ONE_TIME_CODE");
         assertThat(authenticationStamp.attributes()).containsEntry("authenticationTypeEvidenceState", "DERIVED_FROM_AMR");
         assertThat(authenticationStamp.authenticationAssurance()).isEqualTo("loa3");
@@ -116,6 +117,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("JWT principal ID should be the authentication name even when an email claim is present")
     void jwtPrincipalIdShouldBeTheAuthenticationNameEvenWhenAnEmailClaimIsPresent() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -136,6 +138,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("OAuth2 login principal ID should be the authentication name")
     void oauth2LoginPrincipalIdShouldBeTheAuthenticationName() {
         DefaultOAuth2User user = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("OAUTH2_USER")),
@@ -158,6 +161,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("Rewrapped OAuth2 principal ID should be the authentication name")
     void rewrappedOAuth2PrincipalIdShouldBeTheAuthenticationName() {
         Map<String, Object> attributes = new LinkedHashMap<>();
         attributes.put("email", "oidc-user@corp.com");
@@ -174,11 +178,11 @@ class SecurityContextJwtStampResolversTest {
     }
 
     /**
-     * R-10 (analysis L-05): a UserDetails principal whose user ID key differs from its username is keyed by the name, as
+     * A UserDetails principal whose user ID key differs from its username is keyed by the name, as
      * Zero Trust keys its decisions; the key had made the stamp and the copy of the user another subject.
      */
     @Test
-    @DisplayName("UserDetails 주체도 판정 키와 같은 getName()으로 도장을 찍는다")
+    @DisplayName("A UserDetails principal is stamped by getName() as well, the same as the decision key")
     void userDetailsPrincipalIsKeyedByItsNameAsTheDecisionsAre() {
         UserDetailsOAuth2Principal principal = new UserDetailsOAuth2Principal();
         UsernamePasswordAuthenticationToken authentication = UsernamePasswordAuthenticationToken.authenticated(
@@ -192,6 +196,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("Bridge authentication token keeps the external subject ID as principal ID")
     void bridgeAuthenticationTokenKeepsTheExternalSubjectIdAsPrincipalId() {
         BridgeAuthenticationToken authentication = new BridgeAuthenticationToken(
                 new BridgePrincipal("brg_subject", "external-1", "External User", "HUMAN", null, null, null, null,
@@ -260,6 +265,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("Token issue time is not taken for the authentication time")
     void tokenIssueTimeIsNotTakenForTheAuthenticationTime() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -279,6 +285,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("A class name standing in for the login method is marked as a fallback")
     void aClassNameStandingInForTheLoginMethodIsMarkedAsAFallback() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -297,8 +304,9 @@ class SecurityContextJwtStampResolversTest {
         assertThat(stamp.mfaCompleted()).isNull();
     }
 
-    /** A1-3: a client's own token (client credentials, sub = client ID) names a service client, not a person. */
+    /** A client's own token (client credentials, sub = client ID) names a service client, not a person. */
     @Test
+    @DisplayName("A client's own token is a service client")
     void aClientsOwnTokenIsAServiceClient() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -315,8 +323,9 @@ class SecurityContextJwtStampResolversTest {
         assertThat(stamp.attributes()).containsEntry("principalTypeEvidenceState", "SIGNED_TOKEN_CLAIM");
     }
 
-    /** A1-3: an agent client's own token stays an agent (the delegation channel names it), never a service client. */
+    /** An agent client's own token stays an agent (the delegation channel names it), never a service client. */
     @Test
+    @DisplayName("An agent client's own token is not taken for a service client")
     void anAgentClientsOwnTokenIsNotTakenForAServiceClient() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -333,8 +342,9 @@ class SecurityContextJwtStampResolversTest {
         assertThat(stamp.attributes()).containsEntry("principalTypeEvidenceState", "CLASS_NAME_FALLBACK");
     }
 
-    /** A1-3: a person's token issued to a client keeps today's stamp. */
+    /** A person's token issued to a client keeps today's stamp. */
     @Test
+    @DisplayName("A registered agent's own token is not taken for a service client")
     void aRegisteredAgentsOwnTokenIsNotTakenForAServiceClient() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -354,6 +364,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("A person's token issued to a client is not a service client")
     void aPersonsTokenIssuedToAClientIsNotAServiceClient() {
         Jwt jwt = Jwt.withTokenValue("header.payload.signature")
                 .header("alg", "RS256")
@@ -369,6 +380,7 @@ class SecurityContextJwtStampResolversTest {
     }
 
     @Test
+    @DisplayName("Default MFA keys should not include authentication method claim but attribute keys should keep it")
     void defaultMfaKeysShouldNotIncludeAuthenticationMethodClaimButAttributeKeysShouldKeepIt() {
         BridgeProperties.Authentication.SecurityContext defaults =
                 new BridgeProperties().getAuthentication().getSecurityContext();

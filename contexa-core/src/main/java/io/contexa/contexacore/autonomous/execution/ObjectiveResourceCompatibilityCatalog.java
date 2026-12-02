@@ -22,9 +22,9 @@ import java.util.*;
 
 /**
  * The objective contracts a delegation is compared with: Contexa's own security objectives, and the business objectives
- * the application declares (A2-1, {@code contexa.security.zerotrust.agent.objective-contracts} and
+ * the application declares ({@code contexa.security.zerotrust.agent.objective-contracts} and
  * {@link ObjectiveContractSource} beans). An application's contract names its operations and resource families in the
- * words of its {@code @Protectable} methods: the actions and the category (A2-2).
+ * words of its {@code @Protectable} methods: the actions and the category.
  */
 public class ObjectiveResourceCompatibilityCatalog {
 
@@ -386,7 +386,7 @@ public class ObjectiveResourceCompatibilityCatalog {
     }
 
     /**
-     * A business objective the application declares (A2-1).
+     * A business objective the application declares.
      *
      * @param objectiveFamily         the objective family delegations name (a delegation record's or token's)
      * @param operations              the operations the objective needs, as the {@code @Protectable} actions name them

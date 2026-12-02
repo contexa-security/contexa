@@ -56,7 +56,7 @@ public class MetadataObservedScopeInferenceService implements ObservedScopeInfer
         }
 
         // The lists come from the host's access history only: the work profile writes its frequent families back
-        // under the same metadata key, so a list key would make the work profile a second source of itself (W2-12).
+        // under the same metadata key, so a list key would make the work profile a second source of itself.
         List<String> frequentResources = history.isEmpty() ? List.of() : topValues(history.stream()
                 .map(ObservedAccessRecord::resourceId)
                 .filter(StringUtils::hasText)

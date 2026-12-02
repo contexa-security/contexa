@@ -67,10 +67,10 @@ import io.contexa.contexacore.verification.evidence.EvidenceSigner;
 @PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class SecurityMonitorController {
 
-    /** docs/agent A5-5: the subject chips the list filters by (A1-3 subject kinds). */
+    /** The subject chips the list filters by: the kinds of subject a decision is about. */
     static final List<String> SUBJECT_KINDS = List.of("HUMAN_USER", "DELEGATED_AGENT", "AUTONOMOUS_AGENT");
     /**
-     * K93: the periods the screen offers, in hours, and the words of each: up to the dashboard's longest period, so a
+     * The periods the screen offers, in hours, and the words of each: up to the dashboard's longest period, so a
      * dashboard link of any period opens with its period chosen.
      */
     static final List<PeriodChoice> PERIODS = List.of(new PeriodChoice(1, "1h"), new PeriodChoice(6, "6h"),
@@ -88,12 +88,12 @@ public class SecurityMonitorController {
     private final AuditLogRepository auditLogRepository;
     private final CsvExportService csvExportService;
     private final DelegationRegistry delegationRegistry;
-    /** docs/agent A5-6: the signer the decision records are verified with; none reads them as not verifiable. */
+    /** The signer the decision records are verified with; none reads them as not verifiable. */
     private EvidenceSigner evidenceSigner;
-    /** docs/agent A5-6: the seal check, with the signer set on this controller. */
+    /** The seal check, with the signer set on this controller. */
     private final DecisionRecordSealCheck sealCheck;
     private MessageSource messageSource;
-    /** K138: the list, every filter in one statement; without it the list is empty. */
+    /** The list, every filter in one statement; without it the list is empty. */
     private SecurityEventQueries eventQueries;
 
     public SecurityMonitorController(AuditLogRepository auditLogRepository, CsvExportService csvExportService) {
@@ -101,7 +101,7 @@ public class SecurityMonitorController {
     }
 
     /**
-     * @param delegationRegistry the delegations Contexa keeps (OC-1), for the delegation a decision ran under; null
+     * @param delegationRegistry the delegations Contexa keeps, for the delegation a decision ran under; null
      *                           without one, and the record's own fields are shown
      */
     public SecurityMonitorController(AuditLogRepository auditLogRepository, CsvExportService csvExportService,
@@ -112,22 +112,22 @@ public class SecurityMonitorController {
         this.sealCheck = new DecisionRecordSealCheck(auditLogRepository, () -> this.evidenceSigner);
     }
 
-    /** IAM-D05: the notices of the screen in the administrator's language; without it they are in English. */
+    /** The notices of the screen in the administrator's language; without it they are in English. */
     public void setMessageSource(MessageSource messageSource) {
         this.messageSource = messageSource;
     }
 
-    /** docs/agent A5-6: the signer the decision records were signed with. */
+    /** The signer the decision records were signed with. */
     public void setEvidenceSigner(EvidenceSigner evidenceSigner) {
         this.evidenceSigner = evidenceSigner;
     }
 
-    /** K138: the reads of the list, every filter of the screen together. */
+    /** The reads of the list, every filter of the screen together. */
     public void setEventQueries(SecurityEventQueries eventQueries) {
         this.eventQueries = eventQueries;
     }
 
-    /** The list without a subject chip, as before A5-5. */
+    /** The list without a subject chip, as it was before the list filtered by subject kind. */
     public String monitor(String category, String filter, String keyword, int hours, int page, Model model) {
         return monitor(category, filter, keyword, null, hours, null, page, model);
     }
@@ -154,14 +154,14 @@ public class SecurityMonitorController {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime start = start(from, now);
         LocalDateTime since = start != null ? start : now.minusHours(hours);
-        // K103: the start a link named stays with the screen's own links (its pages, its categories, its CSV)
+        // The start a link named stays with the screen's own links (its pages, its categories, its CSV)
         model.addAttribute("from", start != null ? from.trim() : null);
-        // docs/agent A5-5: a subject chip lists the decisions of that subject kind.
+        // A subject chip lists the decisions of that subject kind.
         String subjectKind = subjectKind(subject);
         model.addAttribute("subject", subjectKind);
         model.addAttribute("subjectKinds", SUBJECT_KINDS);
         Criteria criteria = new Criteria(since, now, category, filter, keyword, subjectKind);
-        // K139: a page before the first is the first, a page after the last the last
+        // A page before the first is the first, a page after the last the last
         Page<AuditLog> logPage = read(criteria, PageRequest.of(Math.max(0, page), PAGE_SIZE));
         if (logPage.getTotalPages() > 0 && logPage.getNumber() >= logPage.getTotalPages()) {
             logPage = read(criteria, PageRequest.of(logPage.getTotalPages() - 1, PAGE_SIZE));
@@ -169,7 +169,7 @@ public class SecurityMonitorController {
         if (hasText(filter)) {
             model.addAttribute("filterType", filter);
             if (SecurityEventQueries.DISTINCT_IP.equals(filter) && eventQueries != null) {
-                // K138: the addresses of the same records, the user name and the subject kind applied
+                // The addresses of the same records, the user name and the subject kind applied
                 Page<Object[]> addresses = eventQueries.addresses(criteria, PageRequest.of(logPage.getNumber(), PAGE_SIZE));
                 List<IpGroupView> ipGroups = new ArrayList<>();
                 for (Object[] row : addresses.getContent()) {
@@ -186,7 +186,7 @@ public class SecurityMonitorController {
         return "contexa/admin/security-monitor";
     }
 
-    /** docs/agent A5-5: the subject kind a chip names, none for any other word. */
+    /** The subject kind a chip names, none for any other word. */
     @Nullable
     static String subjectKind(@Nullable String subject) {
         return subject != null && SUBJECT_KINDS.contains(subject) ? subject : null;
@@ -197,7 +197,7 @@ public class SecurityMonitorController {
     }
 
     /**
-     * A page of the list as the screen's filters choose it; the screen and its CSV read the same (K108). K138: the
+     * A page of the list as the screen's filters choose it; the screen and its CSV read the same. The
      * user name and the subject kind narrow every list, a category's and a filter's.
      */
     Page<AuditLog> read(Criteria criteria, Pageable pageable) {
@@ -213,7 +213,7 @@ public class SecurityMonitorController {
     }
 
     /**
-     * K103: the start a link names, an instant (the dashboard's seal count starts at the hour its period starts in);
+     * The start a link names, an instant (the dashboard's seal count starts at the hour its period starts in);
      * none when it is missing, unreadable or after now, and the screen reads its last hours.
      */
     @Nullable
@@ -249,7 +249,7 @@ public class SecurityMonitorController {
                 "USER_BLOCKED", since));
         model.addAttribute("mfaVerified", auditLogRepository.countByEventCategoryAndTimestampAfter(
                 "MFA_VERIFICATION_SUCCESS", since));
-        // K102: the overrides of the screen's period as the dashboard counts them, a refused one none
+        // The overrides of the screen's period as the dashboard counts them, a refused one none
         model.addAttribute("adminOverride", auditLogRepository.countAdminOverridesBetween(since, until));
     }
 
@@ -259,7 +259,7 @@ public class SecurityMonitorController {
 
         AuditLog auditLog = auditLogRepository.findById(id).orElse(null);
         if (auditLog == null) {
-            // The list says why it is shown instead (IAM-D05); the ID as typed, not as a number with separators (IAM-D06).
+            // The list says why it is shown instead; the ID as typed, not as a number with separators.
             String fallback = "No security event has the ID " + id + ". It may have been removed when its retention ended.";
             String message = messageSource == null ? fallback : messageSource.getMessage(
                     "admin.security.monitor.not.found", new Object[]{String.valueOf(id)}, fallback,
@@ -270,17 +270,17 @@ public class SecurityMonitorController {
         }
 
         model.addAttribute("log", auditLog);
-        // D29: an authorization reason is a code, shown in the language of the screen; any other reason as stored.
+        // An authorization reason is a code, shown in the language of the screen; any other reason as stored.
         model.addAttribute("reason", AuthorizationAuditReason.describe(auditLog.getReason()));
-        // docs/agent A5-5: an agent's decision shows the delegation it ran under, as the delegation record states it.
+        // An agent's decision shows the delegation it ran under, as the delegation record states it.
         model.addAttribute("delegation", delegationOf(auditLog));
-        // docs/agent A5-6: whether the decision record is as it was sealed.
+        // Whether the decision record is as it was sealed.
         model.addAttribute("integrity", integrityOf(List.of(auditLog)).of(auditLog.getId()));
         return "contexa/admin/security-monitor-detail";
     }
 
     /**
-     * docs/agent A5-6: the integrity of each decision record on the page (VERIFIED, MISMATCH or UNVERIFIABLE), by
+     * The integrity of each decision record on the page (VERIFIED, MISMATCH or UNVERIFIABLE), by
      * record ID; records that are no decisions have none.
      */
     private DecisionRecordIntegrity integrityOf(List<AuditLog> records) {
@@ -313,7 +313,7 @@ public class SecurityMonitorController {
         exportCsv(category, filter, hours, null, null, null, response);
     }
 
-    /** K108: the CSV holds the rows the screen lists, with every filter the screen was opened with. */
+    /** The CSV holds the rows the screen lists, with every filter the screen was opened with. */
     @GetMapping("/export")
     public void exportCsv(
             @RequestParam(required = false) String category,

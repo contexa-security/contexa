@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.core.infra;
 
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.autoconfigure.core.scope.ContexaPackages;
 import io.contexa.autoconfigure.core.scope.ContexaSchedulerLockAnnotationBeanPostProcessor;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
@@ -60,8 +61,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Contexa's locks in an application Contexa runs in, on a real servlet container and a real PostgreSQL database
- * (R-9 of docs/agent/운영모드-정상화-구현계획.md): every bean of Contexa's with a {@code @SchedulerLock} method is
+ * Contexa's locks in an application Contexa runs in, on a real servlet container and a real PostgreSQL database:
+ * every bean of Contexa's with a {@code @SchedulerLock} method is
  * proxied with Contexa's lock in front, the lock provider is Contexa's by its name, and the application's lookups of a
  * lock provider find none. The application starts once, on a database of its own that is dropped afterwards.
  */
@@ -87,6 +88,7 @@ class CoreSchedulerLockFullContextPostgresTest {
                         "contexa.datasource.password=" + System.getenv("CONTEXA_TEST_DB_PASSWORD"),
                         "contexa.llm.selection.chat.mode=spring-primary",
                         "contexa.llm.selection.embedding.mode=spring-primary",
+                        SpringAiModelAutoConfigurationsOff.PROPERTY,
                         "contexa.security.zerotrust.mode=DISABLED")
                 .run();
     }
@@ -105,7 +107,7 @@ class CoreSchedulerLockFullContextPostgresTest {
     }
 
     @Test
-    @DisplayName("Contexa가 기동한 앱에서 @SchedulerLock 메서드를 가진 Contexa 빈마다 Contexa 잠금이 맨 앞에 붙고, 앱의 타입 조회에는 잠금 제공자가 없다")
+    @DisplayName("In an application Contexa runs in, every bean of Contexa's with a @SchedulerLock method has Contexa's lock in front, and the application's lookups by type find no lock provider")
     void everyLockedBeanOfContexaTakesContexasLockFirst() {
         List<String> locked = new ArrayList<>();
         List<String> violations = new ArrayList<>();

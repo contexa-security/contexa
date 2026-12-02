@@ -17,12 +17,12 @@ package io.contexa.autoconfigure.iam;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.autoconfigure.security.SecurityProperties;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PR-69: a failed sign-in ends inside the security chain and never reaches a filter behind it, so the marker of the
+ * A failed sign-in ends inside the security chain and never reaches a filter behind it, so the marker of the
  * failure stayed on the worker thread, and the next failure of the same name on that thread was not counted: one name
  * repeated from one address never reached the limit.
  */
@@ -33,6 +33,6 @@ class LoginAttemptCleanupOrderTest {
     void theCleanupSurroundsTheSecurityChain() {
         int order = new IamSignInAttemptConfiguration().loginAttemptCleanupFilterRegistration().getOrder();
 
-        assertThat(order).isLessThan(SecurityProperties.DEFAULT_FILTER_ORDER);
+        assertThat(order).isLessThan(SecurityFilterProperties.DEFAULT_FILTER_ORDER);
     }
 }

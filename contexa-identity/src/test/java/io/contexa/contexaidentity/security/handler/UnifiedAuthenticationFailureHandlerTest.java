@@ -159,7 +159,7 @@ class UnifiedAuthenticationFailureHandlerTest {
         verify(actionRepository, never()).incrementBlockMfaFailCount("console::rcboss");
     }
 
-    /** Console design 7.3: an MFA under a challenge in force that used up its retries is the challenge's failure. */
+    /** An MFA under a challenge in force that used up its retries is the challenge's failure. */
     @Test
     void anMfaThatUsedUpItsRetriesUnderAChallengeIsTheChallengesFailure() throws Exception {
         ZeroTrustDecisionOutcomes outcomes = mock(ZeroTrustDecisionOutcomes.class);
@@ -245,7 +245,7 @@ class UnifiedAuthenticationFailureHandlerTest {
 
         handler.onAuthenticationFailure(request, new MockHttpServletResponse(), new BadCredentialsException("bad credentials"));
 
-        // The failure window is read on the request clock, so the failure is kept on it too (W1-7).
+        // The failure window is read on the request clock, so the failure is kept on it too.
         verify(securityContextDataStore).recordLoginFailure(eq("admin"), isNull(), eq(observedAt.toEpochMilli()));
     }
 

@@ -25,7 +25,7 @@ import org.springframework.security.core.context.SecurityContext;
 import java.util.Objects;
 
 /**
- * The authentication an agent's request had before a CHALLENGE narrowed its authorities (docs/agent A5-2). A request
+ * The authentication an agent's request had before a CHALLENGE narrowed its authorities. A request
  * the accountable person confirmed runs with its own authorities again, for that request only: the zero trust
  * service keeps the authentication on the request when it narrows an agent's for a CHALLENGE, and the confirmation
  * gate puts it back once the confirmation of that request is used.

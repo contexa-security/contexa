@@ -35,7 +35,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * The filters of the console's list of users (K92, K100): the users a number of the dashboard counts, by the rule that
+ * The filters of the console's list of users: the users a number of the dashboard counts, by the rule that
  * counts them, and the one user a name names. Each answers a page of user IDs; the list reads the users of the page.
  * <ul>
  *     <li>The administrators, and the ones without MFA: the administrator rule of {@link LastAdministratorGuard}, in
@@ -106,7 +106,7 @@ public class UserListFilters {
         };
     }
 
-    /** K100: a page of the IDs of the users the name names exactly. */
+    /** A page of the IDs of the users the name names exactly. */
     public Page<Long> named(String name, int page, int size) {
         String exact = name == null ? "" : name.trim();
         return query(NAMED, PageRequest.of(Math.max(0, page), Math.max(1, size)), exact, exact);

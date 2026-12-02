@@ -15,7 +15,8 @@
  */
 package io.contexa.contexacore.std.pipeline.step;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
@@ -38,7 +39,7 @@ import java.util.Map;
 @Slf4j
 public class ResponseParsingStep implements PipelineStep {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
     private final DefaultConversionService conversionService = new DefaultConversionService();
     private final SecurityDecisionOutputParser securityDecisionOutputParser = new SecurityDecisionOutputParser();
 

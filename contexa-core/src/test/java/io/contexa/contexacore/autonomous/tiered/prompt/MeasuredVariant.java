@@ -23,7 +23,7 @@ import io.contexa.contexacore.std.components.prompt.version.PromptVersionStore;
 import java.util.Optional;
 
 /**
- * Plan 6-2 (decision D6): the measured v1.0 variants as the versions of v1.0 that make them. The fallback variants are
+ * The measured v1.0 variants as the versions of v1.0 that make them. The fallback variants are
  * a version that includes the prepared decision rules; the exact variants a version without the similar case reading;
  * the record variant with the similar cases is the product version (PreparedPartsEquivalenceTest). A test renders a
  * variant by the name {@link #VERSION}, which the variant's store holds.

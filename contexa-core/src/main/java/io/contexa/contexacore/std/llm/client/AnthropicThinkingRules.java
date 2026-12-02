@@ -16,15 +16,16 @@
 package io.contexa.contexacore.std.llm.client;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.util.ClassUtils;
 
 /**
  * The rules of the Anthropic thinking settings of a security decision layer: the capability table a model is read
- * against, what Spring AI on the class path can send, and the settings a known layer model contradicts, refused or
- * warned about when the application starts. Contexa picks no value: a refusal names the setting and the Claude API
+ * against, what Contexa sends with the Spring AI on the class path, and the settings a known layer model contradicts,
+ * refused or warned about when the application starts. Contexa picks no value: a refusal names the setting and the Claude API
  * rule it breaks, and the host chooses what to set instead.
  */
 public final class AnthropicThinkingRules {
@@ -32,10 +33,14 @@ public final class AnthropicThinkingRules {
     /** The smallest thinking budget the Claude API takes (extended thinking documentation). */
     public static final int MIN_BUDGET_TOKENS = 1024;
 
-    static final String ANTHROPIC_API_CLASS = "org.springframework.ai.anthropic.api.AnthropicApi";
-    static final String THINKING_TYPE_CLASS = ANTHROPIC_API_CLASS + "$ThinkingType";
-    static final String THINKING_CONFIG_CLASS = ANTHROPIC_API_CLASS + "$ChatCompletionRequest$ThinkingConfig";
     static final String ANTHROPIC_CHAT_OPTIONS_CLASS = "org.springframework.ai.anthropic.AnthropicChatOptions";
+
+    /**
+     * The thinking types Contexa sends, the ones it sent with Spring AI 1.1 (enabled with a budget, disabled).
+     * Spring AI 2 can send adaptive and between_tools too; sending them would accept settings Contexa refused before,
+     * which an upgrade of Spring AI alone does not add.
+     */
+    private static final Set<String> SENT_THINKING_TYPES = Set.of("ENABLED", "DISABLED");
 
     private static final AtomicReference<List<AnthropicThinkingCapability>> CAPABILITIES =
             new AtomicReference<>(AnthropicThinkingCapability.officialTable());
@@ -81,31 +86,22 @@ public final class AnthropicThinkingRules {
     }
 
     /**
-     * Whether the Spring AI Anthropic options on the class path have a thinking type of this name ("disabled",
-     * "enabled", "adaptive", "between_tools"); Spring AI 1.1 has enabled and disabled only.
+     * Whether Contexa sends a thinking type of this name ("disabled", "enabled", "adaptive", "between_tools") with the
+     * Spring AI Anthropic options on the class path: enabled and disabled, as with Spring AI 1.1.
      */
     public static boolean thinkingTypeExpressible(String type) {
-        try {
-            Class<?> thinkingType = Class.forName(THINKING_TYPE_CLASS);
-            Class.forName(THINKING_CONFIG_CLASS);
-            String wanted = type.replace("_", "").toUpperCase(Locale.ROOT);
-            return thinkingType.isEnum()
-                    && Arrays.stream(thinkingType.getEnumConstants())
-                    .anyMatch(constant -> ((Enum<?>) constant).name().replace("_", "").equals(wanted));
-        } catch (ClassNotFoundException | LinkageError ex) {
+        if (type == null || !ClassUtils.isPresent(ANTHROPIC_CHAT_OPTIONS_CLASS, AnthropicThinkingRules.class.getClassLoader())) {
             return false;
         }
+        return SENT_THINKING_TYPES.contains(type.replace("_", "").toUpperCase(Locale.ROOT));
     }
 
-    /** Whether the Spring AI Anthropic options on the class path can carry {@code output_config.effort}. */
+    /**
+     * Whether Contexa sends {@code output_config.effort}: it does not, as with Spring AI 1.1, whose Anthropic options had
+     * no effort.
+     */
     public static boolean effortExpressible() {
-        try {
-            Class<?> options = Class.forName(ANTHROPIC_CHAT_OPTIONS_CLASS);
-            return Arrays.stream(options.getMethods())
-                    .anyMatch(method -> method.getName().equals("setEffort") || method.getName().equals("setOutputConfig"));
-        } catch (ClassNotFoundException | LinkageError ex) {
-            return false;
-        }
+        return false;
     }
 
     /**

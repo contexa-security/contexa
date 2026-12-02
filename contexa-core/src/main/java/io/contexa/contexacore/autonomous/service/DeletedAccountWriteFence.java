@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Tells the late writes of a deleted account apart from those of a later account of the same name (Q-15). The purge of
+ * Tells the late writes of a deleted account apart from those of a later account of the same name. The purge of
  * a deleted account runs once, after the deletion commits, while the analysis of a request the account made before may
  * still run (for the event budget, and again for each deferred retry) and its learning may still wait on an executor.
  * What they write after the purge would outlive the deletion and pass to a later account of the same name. The purge

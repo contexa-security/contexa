@@ -15,9 +15,9 @@
  */
 package io.contexa.contexacore.std.streaming;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.infra.ContexaReactorResources;
 import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexacore.std.pipeline.PipelineOrchestrator;
@@ -48,7 +48,7 @@ class DefaultStandardStreamingServiceTimerTest {
     void theLimitOfAStreamOfThePipelineWaitsOnContexasTimer() {
         PipelineOrchestrator pipeline = mock(PipelineOrchestrator.class);
         when(pipeline.executeStream(any(AIRequest.class))).thenReturn(Flux.never());
-        DefaultStandardStreamingService service = new DefaultStandardStreamingService(new StreamingProperties(), new ObjectMapper());
+        DefaultStandardStreamingService service = new DefaultStandardStreamingService(new StreamingProperties(), ContexaJsonMappers.mapper());
 
         int before = pendingOnContexasTimer();
         Disposable stream = service.stream(mock(AIRequest.class), pipeline).subscribe();
@@ -65,7 +65,7 @@ class DefaultStandardStreamingServiceTimerTest {
     void theLimitOfAStreamOfAStrategyWaitsOnContexasTimer() {
         AICoreOperations<?> operations = mock(AICoreOperations.class);
         when(operations.processStream(any(AIRequest.class))).thenReturn(Flux.never());
-        DefaultStandardStreamingService service = new DefaultStandardStreamingService(new StreamingProperties(), new ObjectMapper());
+        DefaultStandardStreamingService service = new DefaultStandardStreamingService(new StreamingProperties(), ContexaJsonMappers.mapper());
 
         int before = pendingOnContexasTimer();
         Disposable stream = service.stream(mock(AIRequest.class), (AICoreOperations) operations).subscribe();
@@ -81,7 +81,7 @@ class DefaultStandardStreamingServiceTimerTest {
     void aStreamThatEndsGivesItsChunksAndItsEndAsBefore() {
         PipelineOrchestrator pipeline = mock(PipelineOrchestrator.class);
         when(pipeline.executeStream(any(AIRequest.class))).thenReturn(Flux.just("the answer is ready!" + System.lineSeparator()));
-        DefaultStandardStreamingService service = new DefaultStandardStreamingService(new StreamingProperties(), new ObjectMapper());
+        DefaultStandardStreamingService service = new DefaultStandardStreamingService(new StreamingProperties(), ContexaJsonMappers.mapper());
         AIRequest<DomainContext> request = mock(AIRequest.class);
 
         List<String> events = service.stream(request, pipeline).map(event -> String.valueOf(event.data()))

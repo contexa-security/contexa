@@ -24,7 +24,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * bridge v2 B5-2 (section 6 of docs/agent/bridge-v2-연동표준-초안.md): in mode SANDBOX a sign-out of the application's own
+ * In mode SANDBOX a sign-out of the application's own
  * Spring Security is told to Contexa as {@link ContexaBridge#signedOut} tells it, so an application that signs in with
  * Spring Security has nothing to call. Nothing of it may fail the application's logout: the call answers, never throws.
  */

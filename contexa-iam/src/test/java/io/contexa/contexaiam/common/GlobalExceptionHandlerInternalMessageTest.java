@@ -54,7 +54,7 @@ class GlobalExceptionHandlerInternalMessageTest {
 
     /**
      * A filter of the resource status read with the JDK's lookup of the enum constant, as the resource screens read it.
-     * The old workbench address that read it is a redirect to the policy center now (D03).
+     * The old workbench address that read it is a redirect to the policy center now.
      */
     @RestController
     static class StatusFilter {

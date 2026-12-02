@@ -35,11 +35,11 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
-@DisplayName("사용자 연동 상태 화면 값")
+@DisplayName("User integration status screen values")
 class BridgeStatusTest {
 
     @Test
-    @DisplayName("진단 값이 없으면 꺼진 화면이고 목록은 모두 비어 있다")
+    @DisplayName("Without diagnostic values the screen is turned off and every list is empty")
     void withoutTheDiagnosticsTheScreenIsOff() {
         BridgeStatus status = BridgeStatus.of(null);
 
@@ -55,7 +55,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("결과 네 가지는 정해진 순서로 건수와 전체 대비 비율을 가진다")
+    @DisplayName("The four outcomes come in a fixed order, each with its count and its share of the total")
     void theFourOutcomesHaveTheirCountsAndShares() {
         BridgeStatus status = BridgeStatus.of(snapshot(
                 outcomes(80, 15, 4, 1), sources(50, 20, 5, 5), problems(Map.of())));
@@ -72,7 +72,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("규칙 위반이나 실패가 한 건이라도 있으면 눈에 띄게 표시한다")
+    @DisplayName("A single rule violation or failure is highlighted")
     void aRuleBreakOrAFailureIsMarked() {
         BridgeStatus status = BridgeStatus.of(snapshot(outcomes(10, 0, 2, 3), sources(10, 0, 0, 0), problems(Map.of())));
 
@@ -84,7 +84,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("규칙 위반과 실패가 0건이면 표시하지 않는다")
+    @DisplayName("Nothing is highlighted when there are no rule violations and no failures")
     void noRuleBreakAndNoFailureIsNotMarked() {
         BridgeStatus status = BridgeStatus.of(snapshot(outcomes(10, 5, 0, 0), sources(10, 0, 0, 0), problems(Map.of())));
 
@@ -93,7 +93,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("확인 경로 비율은 성립한 건수를 전체로 계산한다")
+    @DisplayName("The shares of the resolution paths are computed over the resolved requests")
     void theSourcesShareTheResolved() {
         BridgeStatus status = BridgeStatus.of(snapshot(outcomes(40, 60, 0, 0), sources(10, 30, 0, 0), problems(Map.of())));
 
@@ -105,7 +105,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("확인한 요청이 없으면 비율은 모두 0이고 셈이 없는 상태다")
+    @DisplayName("Without resolved requests every share is 0 and nothing is counted")
     void withoutAnyResolutionEveryShareIsZero() {
         BridgeStatus status = BridgeStatus.of(snapshot(outcomes(0, 0, 0, 0), sources(0, 0, 0, 0), problems(Map.of())));
 
@@ -118,7 +118,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("메일 주소 문제 건수는 메일 문제 세 가지의 합이고 내역은 세 가지를 순서대로 보인다")
+    @DisplayName("The mail address problem count is the sum of the three mail problems, and the breakdown shows the three in order")
     void theMailAddressProblemsAreTheSumOfTheThree() {
         BridgeStatus status = BridgeStatus.of(snapshot(outcomes(30, 0, 0, 0), sources(30, 0, 0, 0), problems(Map.of(
                 SubjectProblem.EMAIL_MISSING, 7L, SubjectProblem.EMAIL_TOO_LONG, 2L,
@@ -131,7 +131,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("발생한 문제는 많은 순으로, 발생하지 않은 문제는 정의 순서로 나뉘고 합치면 모든 문제다")
+    @DisplayName("Problems that occurred come most frequent first, those that did not come in definition order, and together they are every problem")
     void theProblemsMetComeFirstByCountAndTheRestInTheirOrder() {
         BridgeStatus status = BridgeStatus.of(snapshot(outcomes(5, 0, 1, 0), sources(5, 0, 0, 0), problems(Map.of(
                 SubjectProblem.RESOLVER_SLOW, 3L, SubjectProblem.USER_ID_BLANK, 3L, SubjectProblem.EMAIL_MISSING, 8L))));
@@ -146,7 +146,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("문제의 영향은 아이디 규칙 위반과 메일 문제 분류와 어긋나지 않는다")
+    @DisplayName("A problem's impact agrees with the ID rule violation and mail problem classification")
     void theEffectOfAProblemAgreesWithItsKind() {
         for (SubjectProblem problem : SubjectProblem.values()) {
             Effect effect = Effect.of(problem);
@@ -166,7 +166,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("문제 문구에 넣는 제한 값은 코드가 지키는 상수에서 온다")
+    @DisplayName("The limits in the problem texts come from the constants the code enforces")
     void theLimitsInTheWordsComeFromTheConstants() {
         assertThat(new Problem(SubjectProblem.USER_ID_TOO_LONG, 1).args()).containsExactly(ContexaSubject.MAX_TEXT_LENGTH);
         assertThat(new Problem(SubjectProblem.DISPLAY_NAME_DROPPED, 1).args())
@@ -183,7 +183,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("화면 문구 키는 한 규칙으로 만들어진다")
+    @DisplayName("The screen text keys are built by one rule")
     void theKeysOfTheWordsFollowOneRule() {
         Problem problem = new Problem(SubjectProblem.EMAIL_MISSING, 1);
         Share outcome = new Share(BridgeStatus.OUTCOME, "INVALID", 1, 1.0, true);
@@ -197,7 +197,7 @@ class BridgeStatusTest {
     }
 
     @Test
-    @DisplayName("실제 진단 계수기의 값을 그대로 옮긴다")
+    @DisplayName("The values of the real diagnostic counters are carried over as they are")
     void theCountsOfTheDiagnosticsAreTakenAsTheyAre() {
         IdentityDiagnostics diagnostics = new IdentityDiagnostics();
         ContexaSubject withoutMail = ContexaSubject.of("alice", null).build();

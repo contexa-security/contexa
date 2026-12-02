@@ -16,6 +16,7 @@
 package io.contexa.contexacore.std.components.prompt;
 
 import java.util.LinkedHashMap;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -27,10 +28,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PromptRuntimeTelemetrySupportTest {
 
     /**
-     * W3-8: the provider prompt cache key and whether it was sent travel with the decision's telemetry, and a new run
+     * The provider prompt cache key and whether it was sent travel with the decision's telemetry, and a new run
      * clears them first so a key of an earlier layer is not kept.
      */
     @Test
+    @DisplayName("The telemetry carries the prompt cache key and whether it was sent")
     void theTelemetryCarriesThePromptCacheKeyAndWhetherItWasSent() {
         Map<String, Object> telemetry = PromptRuntimeTelemetrySupport.extractRuntimeTelemetry(Map.of(
                 "promptCacheKey", "contexa-0123456789abcdef",
@@ -46,11 +48,12 @@ class PromptRuntimeTelemetrySupportTest {
     }
 
     /**
-     * N-OUT-1 (G1-2): the record keys carry the re-call and the model's first verdict; the raw answers travel on a path
+     * The record keys carry the re-call and the model's first verdict; the raw answers travel on a path
      * of their own (not through the record keys the forwarding mappers read), and the seal's model output block names
      * both with the effective settings.
      */
     @Test
+    @DisplayName("The model output is recorded and its raw answers travel apart")
     void theModelOutputIsRecordedAndItsRawAnswersTravelApart() {
         Map<String, Object> telemetry = PromptRuntimeTelemetrySupport.extractRuntimeTelemetry(Map.of(
                 "securityDecisionOutputRetryAttempted", true,
@@ -77,11 +80,12 @@ class PromptRuntimeTelemetrySupportTest {
     }
 
     /**
-     * N-OUT-3: a layer's output retries join the event's after those of the layers before it, in their order and each
+     * A layer's output retries join the event's after those of the layers before it, in their order and each
      * naming its layer; a layer without a retry leaves them as they are. The list travels apart from the record keys
      * the forwarding mappers read (the keys the next layer clears), and no model call stage holds it.
      */
     @Test
+    @DisplayName("A layers output retries join the events in their order")
     void aLayersOutputRetriesJoinTheEventsInTheirOrder() {
         Map<String, Object> metadata = new HashMap<>();
 
@@ -101,8 +105,9 @@ class PromptRuntimeTelemetrySupportTest {
                 .doesNotContain(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
     }
 
-    /** W4-7 (inventory 6 bundle 10): the completeness reasons travel with the decision. */
+    /** The completeness reasons travel with the decision. */
     @Test
+    @DisplayName("The telemetry carries the completeness reasons")
     void theTelemetryCarriesTheCompletenessReasons() {
         Map<String, Object> telemetry = PromptRuntimeTelemetrySupport.extractRuntimeTelemetry(Map.of(
                 "promptEvidenceCompleteness", "PARTIAL",
@@ -112,10 +117,11 @@ class PromptRuntimeTelemetrySupportTest {
     }
 
     /**
-     * T10 (design 4.6): what a call sent for Anthropic thinking travels with the decision's telemetry and is kept with
+     * What a call sent for Anthropic thinking travels with the decision's telemetry and is kept with
      * the model output of each stage and the seal; a new run clears it.
      */
     @Test
+    @DisplayName("The telemetry carries the thinking the call sent")
     void theTelemetryCarriesTheThinkingTheCallSent() {
         Map<String, Object> sent = new LinkedHashMap<>();
         sent.put("providerThinkingRequested", "OFF");
@@ -135,10 +141,11 @@ class PromptRuntimeTelemetrySupportTest {
     }
 
     /**
-     * W4-6: every decision records the model version the provider answered with, the reasoning effort sent and the
+     * Every decision records the model version the provider answered with, the reasoning effort sent and the
      * determinism settings; a new run clears them. The host's reasoning effort option is not cleared.
      */
     @Test
+    @DisplayName("The telemetry carries the model version the reasoning effort and the determinism")
     void theTelemetryCarriesTheModelVersionTheReasoningEffortAndTheDeterminism() {
         Map<String, Object> telemetry = PromptRuntimeTelemetrySupport.extractRuntimeTelemetry(Map.of(
                 "providerResponseModel", "gpt-6-luna-2026-09-30",

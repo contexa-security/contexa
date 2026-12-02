@@ -27,7 +27,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K67 (plan 3.5): the title the checks before a save refuse for a block an organization adds is exactly the title the
+ * The title the checks before a save refuse for a block an organization adds is exactly the title the
  * drawing of a version saved before them quotes, so that only the engine's blocks read as such: a standard block's
  * title in any case, spacing or with qualifiers after it.
  */

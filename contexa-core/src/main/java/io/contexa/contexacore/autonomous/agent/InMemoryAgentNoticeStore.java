@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** The notices kept in memory (docs/agent A5-3): a deployment without the Contexa database. The latest 10,000 stay. */
+/** The notices kept in memory: a deployment without the Contexa database. The latest 10,000 stay. */
 public class InMemoryAgentNoticeStore implements AgentNoticeStore {
 
     static final int CAPACITY = 10_000;

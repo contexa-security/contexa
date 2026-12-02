@@ -74,11 +74,11 @@ class CanonicalContextFieldPolicyTest {
                         .build())
                 .build();
 
-        // W2-6: a host that states only structured company records still states a friction profile.
+        // A host that states only structured company records still states a friction profile.
         assertThat(CanonicalContextFieldPolicy.hasFrictionProfile(context)).isTrue();
         assertThat(CanonicalContextFieldPolicy.hasFrictionProfile(CanonicalSecurityContext.builder()
                 .frictionProfile(CanonicalSecurityContext.FrictionProfile.builder().build()).build())).isFalse();
-        // A host that looked records up and found none still states facts: none found (P2 correction 3).
+        // A host that looked records up and found none still states facts: none found.
         assertThat(CanonicalContextFieldPolicy.hasFrictionProfile(CanonicalSecurityContext.builder()
                 .frictionProfile(CanonicalSecurityContext.FrictionProfile.builder()
                         .checkedRecordKinds(new ArrayList<>(List.of("TICKET"))).build()).build())).isTrue();

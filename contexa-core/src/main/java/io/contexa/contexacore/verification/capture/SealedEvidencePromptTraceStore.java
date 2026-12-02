@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentMap;
  */
 public class SealedEvidencePromptTraceStore {
 
-    /** PR-91: the snapshots held may take a twentieth of the maximum heap, within these bounds. */
+    /** The snapshots held may take a twentieth of the maximum heap, within these bounds. */
     private static final int HEAP_SHARE_DIVISOR = 20;
     private static final long MIN_BUDGET_BYTES = 16L * 1024 * 1024;
     private static final long MAX_BUDGET_BYTES = 256L * 1024 * 1024;
@@ -64,14 +64,14 @@ public class SealedEvidencePromptTraceStore {
     }
 
     /**
-     * PR-91: the limit of the snapshots held for a maximum heap of {@code maxHeapBytes}: a twentieth of it, between
+     * The limit of the snapshots held for a maximum heap of {@code maxHeapBytes}: a twentieth of it, between
      * 16 MiB and 256 MiB. A snapshot is consumed moments after its decision, so the limit is for those nothing consumes.
      */
     static long defaultBudgetBytes(long maxHeapBytes) {
         return Math.max(MIN_BUDGET_BYTES, Math.min(MAX_BUDGET_BYTES, maxHeapBytes / HEAP_SHARE_DIVISOR));
     }
 
-    /** The bytes the snapshots held are counted at (PR-91). */
+    /** The bytes the snapshots held are counted at. */
     long heldBytes() {
         return bytesOf(pendingByTraceKey) + bytesOf(completedByTraceKey);
     }

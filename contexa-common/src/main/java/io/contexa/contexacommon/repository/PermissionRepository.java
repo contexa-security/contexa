@@ -97,7 +97,7 @@ public interface PermissionRepository extends JpaRepository<Permission, Long> {
     long countAccountAssignments(@Param("permissionId") Long permissionId);
 
     /**
-     * N5: the names of the permissions no resource links and no role carries, by itself, to a group or to an account:
+     * The names of the permissions no resource links and no role carries, by itself, to a group or to an account:
      * the ones the policy center's cleanup keeps only when a policy names them.
      */
     @Query("SELECT p.name FROM Permission p WHERE p.managedResource IS NULL "

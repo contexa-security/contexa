@@ -54,7 +54,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 
@@ -76,7 +76,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K92, K100 on a real PostgreSQL database: every link of the dashboard that opens a list opens the very records its
+ * On a real PostgreSQL database, every link of the dashboard that opens a list opens the very records its
  * number counts. The broken seals the hourly pass counts are the records the security event log lists by its filter
  * (and its CSV holds), the users each number of the IAM card counts are the users the list of users filters, a user's
  * row opens that user and no other whose name holds it, and the policy list's filter reads the policies of the IDs.
@@ -90,7 +90,7 @@ class DashboardLinksPostgresTest {
     private static PostgresTestDatabase database;
     private static LocalContainerEntityManagerFactoryBean entityManagers;
     private static JdbcTemplate jdbc;
-    private static RoleHierarchyImpl hierarchy;
+    private static ReloadableRoleHierarchy hierarchy;
     private static LastAdministratorGuard guard;
     private static UserRepository users;
     private static AuditLogRepository auditLog;
@@ -116,7 +116,7 @@ class DashboardLinksPostgresTest {
                 "hibernate.physical_naming_strategy",
                 "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy",
                 "hibernate.implicit_naming_strategy",
-                "org.springframework.boot.orm.jpa.hibernate.SpringImplicitNamingStrategy"));
+                "org.springframework.boot.hibernate.SpringImplicitNamingStrategy"));
         entityManagers.afterPropertiesSet();
         EntityManager entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagers.getObject());
         JpaRepositoryFactory repositories = new JpaRepositoryFactory(entityManager);
@@ -124,7 +124,7 @@ class DashboardLinksPostgresTest {
         RoleRepository roles = repositories.getRepository(RoleRepository.class);
         auditLog = repositories.getRepository(AuditLogRepository.class);
         policies = repositories.getRepository(PolicyRepository.class);
-        hierarchy = new RoleHierarchyImpl();
+        hierarchy = new ReloadableRoleHierarchy();
         hierarchy.setHierarchy("");
         guard = new LastAdministratorGuard(users, roles, hierarchy, null);
     }
@@ -147,10 +147,10 @@ class DashboardLinksPostgresTest {
         hierarchy.setHierarchy("");
     }
 
-    // ----- K92: the broken seals the dashboard counts are the records the security event log lists -----
+    // ----- the broken seals the dashboard counts are the records the security event log lists -----
 
     @Test
-    @DisplayName("K92: the event log's seal filter lists the broken seals the dashboard counts, and its CSV holds them")
+    @DisplayName("the event log's seal filter lists the broken seals the dashboard counts, and its CSV holds them")
     void theSealFilterListsTheBrokenSealsCounted() throws Exception {
         Instant from = now.minus(Duration.ofDays(7));
         Instant hourOfFrom = from.truncatedTo(ChronoUnit.HOURS);
@@ -180,14 +180,14 @@ class DashboardLinksPostgresTest {
         assertThat(jdbc.queryForObject("select count(*) from ctxa_dashboard_seal_mismatch", Long.class))
                 .isEqualTo(counted);
 
-        // K108: the CSV of the same filter holds the same records
+        // The CSV of the same filter holds the same records
         MockHttpServletResponse csv = new MockHttpServletResponse();
         monitor.exportCsv("SECURITY_DECISION", "SEAL_MISMATCH", 168, hourOfFrom.toString(), null, null, csv);
         assertThat(rows(csv)).hasSize(3).allMatch(row -> row.contains("SECURITY_DECISION"));
     }
 
     @Test
-    @DisplayName("K92: a record whose seal matches again leaves the list when its hour is checked again; pages add up")
+    @DisplayName("a record whose seal matches again leaves the list when its hour is checked again; pages add up")
     void aSealThatMatchesAgainLeavesTheList() {
         Instant hour = now.minus(Duration.ofHours(5)).truncatedTo(ChronoUnit.HOURS);
         String previous = null;
@@ -215,7 +215,7 @@ class DashboardLinksPostgresTest {
     }
 
     @Test
-    @DisplayName("K92: an hour counted before its records were kept by ID is checked again by the first pass")
+    @DisplayName("an hour counted before its records were kept by ID is checked again by the first pass")
     void anHourCountedBeforeTheRecordsWereKeptIsCheckedAgain() {
         // An installed console: the hour of five days ago was counted with one broken seal, and nothing kept by ID.
         Instant hour = now.minus(Duration.ofDays(5)).truncatedTo(ChronoUnit.HOURS);
@@ -235,7 +235,7 @@ class DashboardLinksPostgresTest {
     }
 
     @Test
-    @DisplayName("K92: the records kept by ID go with the seal counts when the aggregates' retention ends")
+    @DisplayName("the records kept by ID go with the seal counts when the aggregates' retention ends")
     void theRecordsKeptByIdGoWithTheSealCounts() {
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
         Instant old = now.minus(Duration.ofDays(properties.getConsole().getAggregateRetentionDays() + 2L))
@@ -256,7 +256,7 @@ class DashboardLinksPostgresTest {
     }
 
     @Test
-    @DisplayName("K141: a broken seal the audit retention deleted leaves the count and the list alike, and its row goes")
+    @DisplayName("a broken seal the audit retention deleted leaves the count and the list alike, and its row goes")
     void aBrokenSealTheRetentionDeletedLeavesBoth() {
         Instant hour = now.minus(Duration.ofHours(6)).truncatedTo(ChronoUnit.HOURS);
         String previous = sealed("kept", hour.plus(Duration.ofMinutes(10)), null);
@@ -276,10 +276,10 @@ class DashboardLinksPostgresTest {
         assertThat(jdbc.queryForObject("select count(*) from ctxa_dashboard_seal_mismatch", Long.class)).isEqualTo(1);
     }
 
-    // ----- K138: every filter of the security event log in one statement, the user name and the subject kind with it -----
+    // ----- every filter of the security event log in one statement, the user name and the subject kind with it -----
 
     @Test
-    @DisplayName("K138: each filter lists what the repository's reads listed, and the name and the subject narrow it")
+    @DisplayName("each filter lists what the repository's reads listed, and the name and the subject narrow it")
     void eachFilterListsWhatItListedAndTheNameNarrowsIt() {
         LocalDateTime since = local(now.minus(Duration.ofDays(3)));
         LocalDateTime until = local(now);
@@ -338,10 +338,10 @@ class DashboardLinksPostgresTest {
                 .isLessThan(auditLog.findByTimestampAfterAndClientIpNotNull(since, all).getTotalElements());
     }
 
-    // ----- K92: the users each number of the IAM card counts are the users the list of users filters -----
+    // ----- the users each number of the IAM card counts are the users the list of users filters -----
 
     @Test
-    @DisplayName("K92: every filter of the list of users holds the users the dashboard's number counts, page by page")
+    @DisplayName("every filter of the list of users holds the users the dashboard's number counts, page by page")
     void everyFilterHoldsTheUsersTheNumberCounts() {
         long admin = role("ROLE_ADMIN");
         long ops = group("ops", admin);
@@ -395,7 +395,7 @@ class DashboardLinksPostgresTest {
     }
 
     @Test
-    @DisplayName("K100: a user's row opens that user only, the case aside, never another user whose name holds it")
+    @DisplayName("a user's row opens that user only, the case aside, never another user whose name holds it")
     void aUsersRowOpensThatUserOnly() {
         long alice = user("alice", false);
         user("alice2", false);
@@ -415,10 +415,10 @@ class DashboardLinksPostgresTest {
                 PageRequest.of(0, 15)).getTotalElements()).isEqualTo(3);
     }
 
-    // ----- K92: the policy list's filter reads the policies of the IDs, with its other filters -----
+    // ----- the policy list's filter reads the policies of the IDs, with its other filters -----
 
     @Test
-    @DisplayName("K92: the policy list's filter lists the policies of the IDs only, its other filters applied")
+    @DisplayName("the policy list's filter lists the policies of the IDs only, its other filters applied")
     void thePolicyFilterListsThePoliciesOfTheIds() {
         long first = policy("first", "PENDING", true);
         long second = policy("second", "APPROVED", true);

@@ -45,7 +45,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/** PR-42: a failed single-factor sign-in says nothing about the account, as the MFA flow does not. */
+/** A failed single-factor sign-in says nothing about the account, as the MFA flow does not. */
 class SessionSingleAuthFailureHandlerTest {
 
     private static Stream<AuthenticationException> everyWayASignInFails() {

@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaidentity.security.core.dsl.configurer.impl;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexaidentity.security.utils.UrlPrefixes;
 import io.contexa.contexaidentity.security.core.asep.dsl.BaseAsepAttributes;
 import io.contexa.contexaidentity.security.core.asep.dsl.MfaAsepAttributes;

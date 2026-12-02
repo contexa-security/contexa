@@ -15,7 +15,8 @@
  */
 package io.contexa.contexacore.std.components.prompt.quality;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,9 +29,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The cause classification (quality plan 3.5): a wrong answer of a measurement, or a decision an administrator rated
+ * The cause classification: a wrong answer of a measurement, or a decision an administrator rated
  * inadequate, is put down to a cause by deterministic rules, which an administrator may correct. The same record gives
- * the same cause; no model is asked (plan 3.1, 7).
+ * the same cause; no model is asked.
  * <p>
  * Each of the seven rules comes to one of three states for an answer: the cause applies, it does not apply, or it could
  * not be computed because what it reads is not there. The answer is put down to the first cause that applies in the
@@ -160,8 +161,8 @@ public final class QualityCauseClassifier {
         JsonNode unknown = item.input().canonicalContext().path("decisionFacts").path("unknown");
         List<String> names = new ArrayList<>();
         unknown.forEach(name -> {
-            if (name.isTextual() && !name.asText().isBlank()) {
-                names.add(name.asText().trim());
+            if (name.isString() && !JsonNodeValues.asText(name).isBlank()) {
+                names.add(JsonNodeValues.asText(name).trim());
             }
         });
         return names;
@@ -170,7 +171,7 @@ public final class QualityCauseClassifier {
     /** The context coverage level the case's prompt is drawn at, or null when its context states none. */
     public static String contextLevel(QualityCase item) {
         JsonNode level = item.input().canonicalContext().path("coverage").path("level");
-        return level.isTextual() && !level.asText().isBlank() ? level.asText().trim() : null;
+        return level.isString() && !JsonNodeValues.asText(level).isBlank() ? JsonNodeValues.asText(level).trim() : null;
     }
 
     private static QualityCauseCheck formatAndModel(QualityCauseAnswer answer, QualityCauseBasis basis,

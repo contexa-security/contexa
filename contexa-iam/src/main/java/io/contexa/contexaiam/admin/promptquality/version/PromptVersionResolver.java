@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Which version a decision runs (plan 3.4), in this order:
+ * Which version a decision runs, in this order:
  * <ol>
  * <li>the label of the screen: the version the registry marks as used for decisions, or the canary a request falls
  * inside, of the request's scope, else of the platform (the registry's selection, with its cache and invalidation);</li>
@@ -50,10 +50,10 @@ import java.util.function.Supplier;
  * names an earlier bundle is logged once as a warning whatever runs. A label or a setting that names an earlier bundle
  * is not a version: earlier bundles are gone. The resolver is the decision's selector in every installation with the
  * console's database; without the registry (prompt governance turned off) it reads the setting and the newest version.
- * A prompt other than the security decision (plan 3.11) runs its label, else its newest Contexa version: the setting
+ * A prompt other than the security decision runs its label, else its newest Contexa version: the setting
  * names a version of the security decision.
  *
- * <p>Plan 3.4: the setting and the newest Contexa version decide without passing the release gate. The first time a
+ * <p>The setting and the newest Contexa version decide without passing the release gate. The first time a
  * version of the security decision decides that way, the store of measurements is asked once for that version alone,
  * and a version without a measurement taken in this installation is logged as a warning. The screens read the state
  * through the release gate.
@@ -70,7 +70,7 @@ public class PromptVersionResolver implements PromptBundleSelector {
     private final Set<String> warned = ConcurrentHashMap.newKeySet();
     private final Map<String, CachedVersion> latestProduct = new ConcurrentHashMap<>();
     private final Map<String, CachedVersion> existing = new ConcurrentHashMap<>();
-    /** Plan 3.4: the versions found deciding outside the gate, by prompt, version and source. */
+    /** The versions found deciding outside the gate, by prompt, version and source. */
     private final Set<String> foundOutsideGate = ConcurrentHashMap.newKeySet();
     private volatile Supplier<QualityGateSource> measurements = () -> null;
     private volatile Supplier<OutsideGateListener> outsideGateListener = () -> null;
@@ -79,7 +79,7 @@ public class PromptVersionResolver implements PromptBundleSelector {
     }
 
     /**
-     * Plan 3.4: what is told when a version of the security decision is found deciding outside the release gate
+     * What is told when a version of the security decision is found deciding outside the release gate
      * without a measurement taken in this installation, so that it is measured. It is told on the decision's thread and
      * hands the work over at once.
      */
@@ -103,12 +103,12 @@ public class PromptVersionResolver implements PromptBundleSelector {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** Plan 3.4: where the measurements are read for a version that decides outside the gate; none when not set. */
+    /** Where the measurements are read for a version that decides outside the gate; none when not set. */
     public void setQualityGateSource(Supplier<QualityGateSource> measurements) {
         this.measurements = measurements != null ? measurements : () -> null;
     }
 
-    /** Plan 3.4: who measures a version found deciding outside the gate without a measurement; none when not set. */
+    /** Who measures a version found deciding outside the gate without a measurement; none when not set. */
     public void setOutsideGateListener(Supplier<OutsideGateListener> listener) {
         this.outsideGateListener = listener != null ? listener : () -> null;
     }
@@ -120,11 +120,11 @@ public class PromptVersionResolver implements PromptBundleSelector {
             return PromptBundleSelection.none();
         }
         // The setting names a version of the security decision; another prompt runs its label, else its newest Contexa
-        // version (plan 3.11).
+        // version.
         String configuredName = SecurityDecisionPromptDocument.PROMPT.equals(prompt) ? configured.get() : null;
         String setting = configuredName != null && !configuredName.isBlank() ? configuredName.trim() : null;
         if (setting != null && PromptVersionNames.number(setting).isEmpty() && warned.add(prompt + "|" + setting)) {
-            // Plan 3.4: a setting that names an earlier bundle is said once, whatever runs.
+            // A setting that names an earlier bundle is said once, whatever runs.
             log.warn("contexa.security.tiered.prompt-bundle.active names {}, an earlier bundle of {}: earlier bundles"
                     + " are gone and a version is named v1.0, v2.0 and so on; the label of the screen, else the newest"
                     + " Contexa version runs", setting, prompt);
@@ -150,7 +150,7 @@ public class PromptVersionResolver implements PromptBundleSelector {
     }
 
     /**
-     * Plan 3.4: a version of the security decision chosen by the setting or as the newest Contexa version decides
+     * A version of the security decision chosen by the setting or as the newest Contexa version decides
      * without passing the release gate. The first time it is chosen so, its measurement is read once; one without a
      * measurement taken here is logged as a warning, and a store that cannot be read is logged as an error. The
      * selection is returned as it is.
@@ -196,7 +196,7 @@ public class PromptVersionResolver implements PromptBundleSelector {
         return selection;
     }
 
-    /** Plan 3.4: the version is measured automatically; the listener hands the work over, the decision goes on. */
+    /** The version is measured automatically; the listener hands the work over, the decision goes on. */
     private void tellOutsideGate(String prompt, PromptBundleSelection selection, QualityMeasurementState state) {
         OutsideGateListener listener = outsideGateListener.get();
         if (listener == null) {
@@ -219,7 +219,7 @@ public class PromptVersionResolver implements PromptBundleSelector {
     }
 
     /**
-     * Plan 3.4, 3.9: the version the registry runs alongside the decisions of the request's scope, else of the
+     * The version the registry runs alongside the decisions of the request's scope, else of the
      * platform, when it exists and is not hidden, with the sample share and daily limit its row sets.
      */
     @Override

@@ -113,7 +113,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K103: a link's start is where the list starts, and the screen's links keep it")
+        @DisplayName("A link's start is where the list starts, and the screen's links keep it")
         void aLinksStartIsWhereTheListStarts() {
             Model model = new ConcurrentModel();
             stubRepositoryCounts();
@@ -130,7 +130,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K103: a start after now or one that is no instant leaves the last hours")
+        @DisplayName("A start after now or one that is no instant leaves the last hours")
         void aStartAfterNowOrUnreadableLeavesTheLastHours() {
             LocalDateTime now = LocalDateTime.of(2026, 11, 18, 10, 30);
             LocalDateTime hour = now.minusDays(7).withMinute(0);
@@ -144,7 +144,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K105: the admin override card's filter lists the overrides the card counts, the CSV too")
+        @DisplayName("The admin override card's filter lists the overrides the card counts, the CSV too")
         void theOverrideCardsFilterListsTheOverridesItCounts() throws Exception {
             Model model = new ConcurrentModel();
             stubRepositoryCounts();
@@ -160,7 +160,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K138: a category, a filter or the addresses, each narrowed by the user name and the subject kind")
+        @DisplayName("A category, a filter or the addresses, each narrowed by the user name and the subject kind")
         void everyListIsNarrowedByTheNameAndTheSubject() {
             stubRepositoryCounts();
             when(eventQueries.addresses(any(), any())).thenReturn(new PageImpl<>(List.<Object[]>of(
@@ -193,7 +193,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K139: a page before the first reads the first, a page after the last reads the last")
+        @DisplayName("A page before the first reads the first, a page after the last reads the last")
         void aPageOutOfTheListReadsItsEnd() {
             stubRepositoryCounts();
             doAnswer(invocation -> new PageImpl<>(List.of(), invocation.getArgument(1, Pageable.class), 45))
@@ -290,7 +290,7 @@ class SecurityMonitorControllerTest {
     }
 
     @Nested
-    @DisplayName("docs/agent A5-5 (AM-5)")
+    @DisplayName("Agent decision records")
     class AgentDecisionRecords {
 
         @Test
@@ -370,7 +370,7 @@ class SecurityMonitorControllerTest {
             assertThat(ra.getFlashAttributes().get("errorMessage")).asString().contains("999");
         }
 
-        /** IAM-D05/D06: the notice is in the administrator's language and names the ID without separators. */
+        /** The notice is in the administrator's language and names the ID without separators. */
         @Test
         @DisplayName("says in the administrator's language that the ID names no event, the ID as typed")
         void notFoundIsSaidInTheAdministratorsLanguage() {
@@ -401,7 +401,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K108: the CSV reads the rows the screen lists: its subject, its user name, its address filter")
+        @DisplayName("The CSV reads the rows the screen lists: its subject, its user name, its address filter")
         void theCsvReadsWhatTheScreenLists() throws Exception {
             doAnswer(invocation -> ((Supplier<?>) invocation.getArgument(3)).get()).when(csvExportService)
                     .export(any(), any(), anyList(), any());
@@ -418,7 +418,7 @@ class SecurityMonitorControllerTest {
         }
 
         @Test
-        @DisplayName("K92: the list reads the records of the page's IDs, in their order")
+        @DisplayName("The list reads the records of the page's IDs, in their order")
         void theListReadsTheRecordsOfItsIds() {
             doReturn(new PageImpl<>(List.of(9L, 4L), PageRequest.of(1, 20), 41)).when(eventQueries).ids(any(), any());
             when(auditLogRepository.findAllById(List.of(9L, 4L))).thenReturn(List.of(AuditLog.builder().id(4L).build(),

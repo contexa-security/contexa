@@ -17,8 +17,9 @@ package io.contexa.contexacore.monitoring.ai;
 
 import java.util.Locale;
 import io.contexa.contexacore.util.SensitiveValueSanitizer;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.JsonNodeValues;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
@@ -56,10 +57,10 @@ public class AiSecurityDecisionObservationWriter {
     private static final String LEGACY_TRIGGER_RELATION_NOT_APPLICABLE = "NOT_APPLICABLE";
     private static final String LEGACY_OUTCOME_NOT_APPLICABLE = "NOT_APPLICABLE";
 
-    /** K17: why a decision waits in the review queue: a decision rule its model answer still broke. */
+    /** Why a decision waits in the review queue: a decision rule its model answer still broke. */
     public static final String REVIEW_RULE_BREACH = "RULE_BREACH";
     /**
-     * Console design 6.5 (G18): a block SHADOW would have made blocks nobody, so no blocked account is reviewed; it
+     * A block SHADOW would have made blocks nobody, so no blocked account is reviewed; it
      * waits in the review queue instead.
      */
     public static final String REVIEW_SHADOW_BLOCK = "SHADOW_BLOCK";
@@ -142,7 +143,7 @@ public class AiSecurityDecisionObservationWriter {
                 && Boolean.TRUE.equals(result.getResponseActionFallbackApplied()))
                 || Boolean.TRUE.equals(bool(metadata.get("responseActionFallbackApplied")))
                 || Boolean.TRUE.equals(bool(metadata.get("securityDecisionParsingFallbackApplied")));
-        // N-OUT-1 (G1-14): when the model's answer never came, the action the parser filled is a technical fallback,
+        // When the model's answer never came, the action the parser filled is a technical fallback,
         // not a parser failure.
         boolean answerNeverCame = Boolean.FALSE.equals(bool(metadata.get("rawExecutionSucceeded")));
         boolean parserFailure = !answerNeverCame
@@ -162,7 +163,7 @@ public class AiSecurityDecisionObservationWriter {
         if (triggerSource == null) {
             triggerSource = LEGACY_TRIGGER_SOURCE_NOT_APPLICABLE;
         }
-        // Q-22: the record names the model that answered, else the one the call asked; the configured model only stands
+        // The record names the model that answered, else the one the call asked; the configured model only stands
         // in for a decision a model gave, or a decision that never reached a model would name a model never called.
         boolean modelDecided = Boolean.TRUE.equals(llmDecisionPresent);
         String fallbackModelProvider = modelDecided ? defaultModelProvider : null;
@@ -194,7 +195,7 @@ public class AiSecurityDecisionObservationWriter {
         if (result != null && result.getReasoning() != null) {
             storedMetadata.put("finalDecisionReasoning", SensitiveValueSanitizer.sanitizeText(result.getReasoning()));
         }
-        // W4-3: the reason codes the model gave with the fact IDs they cite, next to the final reasoning.
+        // The reason codes the model gave with the fact IDs they cite, next to the final reasoning.
         if (result != null && result.getReasonCodes() != null && !result.getReasonCodes().isEmpty()) {
             storedMetadata.put("finalDecisionReasonCodes", result.getReasonCodes());
         }
@@ -214,7 +215,7 @@ public class AiSecurityDecisionObservationWriter {
         String eventProcessingIdentity = firstText(metadata, "eventProcessingIdentity");
         String idempotencyKey = successfulFinal ? eventProcessingIdentity : null;
         String processingGeneration = firstText(metadata, "eventProcessingOwnerToken");
-        // Console design 7.1: the columns the Zero Trust console reads, from what the engine already kept.
+        // The columns the Zero Trust console reads, from what the engine already kept.
         DecisionConsoleColumns.Values console = DecisionConsoleColumns.of(metadata, result, finalAction, Instant.now());
         SecurityDecisionCitationCheck citation = console.citationCheck();
 
@@ -278,7 +279,7 @@ public class AiSecurityDecisionObservationWriter {
                     successfulFinal,
                     now,
                     now,
-                    // Console design 7.1: the console columns; G25: the provider throttle the engine reported.
+                    // The console columns, with the provider throttle the engine reported.
                     console.attemptKind(),
                     console.originalEventId(),
                     truncate(console.decisionStage(), 64),
@@ -304,7 +305,7 @@ public class AiSecurityDecisionObservationWriter {
                     console.providerThrottleAcquired(),
                     console.providerThrottleReason(),
                     console.providerEstimatedTokens(),
-                    // Quality plan 3.6, 3.9: what the response check found of the citations of the answer that was kept.
+                    // What the response check found of the citations of the answer that was kept.
                     citation != null ? citation.state().name() : null,
                     citation != null ? Integer.valueOf(citation.cited()) : null,
                     citation != null ? citation.present() : null,
@@ -312,7 +313,7 @@ public class AiSecurityDecisionObservationWriter {
                     citation != null ? citation.undecided() : null,
                     citation != null ? citation.unsupported() : null
             };
-            // K17 (D11): a decision whose model answer still broke a decision rule waits for a person's review.
+            // A decision whose model answer still broke a decision rule waits for a person's review.
             String review = reviewReason(console, testRunId, metadata, finalAction);
             jdbcOperations.update(observationInsert(console.reasons().size(), review != null),
                     observationArguments(observationArgs, console.reasons(), now, review));
@@ -333,7 +334,7 @@ public class AiSecurityDecisionObservationWriter {
     }
 
     /**
-     * K22: the time the row took to store (the release of a failed row's slot and the insert of the row with its
+     * The time the row took to store (the release of a failed row's slot and the insert of the row with its
      * reason rows), known only once it is stored; the operations screen's store stage reads it. The row is stored
      * either way, so a failure here only leaves the time unmeasured.
      */
@@ -348,8 +349,8 @@ public class AiSecurityDecisionObservationWriter {
     }
 
     /**
-     * Why the decision joins the review queue as it is written, or null: a rule its model answer still broke (K17), else
-     * a first block SHADOW would have made (G18). A test run is no decision to review.
+     * Why the decision joins the review queue as it is written, or null: a rule its model answer still broke, else
+     * a first block SHADOW would have made. A test run is no decision to review.
      */
     static String reviewReason(DecisionConsoleColumns.Values console, String testRunId, Map<String, Object> metadata,
                                ZeroTrustAction finalAction) {
@@ -385,8 +386,8 @@ public class AiSecurityDecisionObservationWriter {
     private static final int OBSERVATION_VALUES = 78;
 
     /**
-     * The insert of a decision row; with reason codes, one statement inserts the row and its reason rows (console
-     * design 7.2: in the same transaction), so a row never lacks the reasons it was decided on.
+     * The insert of a decision row; with reason codes, one statement inserts the row and its reason rows (in the same
+     * transaction), so a row never lacks the reasons it was decided on.
      */
     static String observationInsert(int reasons) {
         return observationInsert(reasons, false);
@@ -394,7 +395,7 @@ public class AiSecurityDecisionObservationWriter {
 
     /**
      * The insert of a decision row with its reason rows and, for a decision whose model answer still broke a decision
-     * rule (K17), its entry in the review queue: one statement, so the row never lacks either.
+     * rule, its entry in the review queue: one statement, so the row never lacks either.
      */
     static String observationInsert(int reasons, boolean review) {
         String values = String.join(", ", Collections.nCopies(OBSERVATION_VALUES, "?"));
@@ -461,14 +462,14 @@ public class AiSecurityDecisionObservationWriter {
         return arguments.toArray();
     }
 
-    /** The decision summary of the detail screen, bounded (console design 7.1). */
+    /** The decision summary of the detail screen, bounded. */
     private String summaryJson(Map<String, Object> summary) {
         String json = writeJson(summary);
         return json != null && json.length() > DecisionConsoleColumns.SUMMARY_LIMIT ? null : json;
     }
 
     /**
-     * Console design 7.1: what the store did with the decision, known only after the row was written: applied, a
+     * What the store did with the decision, known only after the row was written: applied, a
      * stricter action in force kept, remembered in SHADOW (or not), or discarded because another processing owns the
      * request. A stricter action kept over the model's makes the engine the source of the action in force.
      */
@@ -548,7 +549,7 @@ public class AiSecurityDecisionObservationWriter {
         }
         try {
             var value = objectMapper.readTree(json).get(field);
-            return value != null && value.isTextual() ? text(value.asText()) : null;
+            return value != null && value.isString() ? text(JsonNodeValues.asText(value)) : null;
         } catch (Exception exception) {
             throw new IllegalStateException("Persisted final decision metadata cannot be read", exception);
         }
@@ -569,7 +570,7 @@ public class AiSecurityDecisionObservationWriter {
         }
         Map<String, Object> latencyBreakdown = latencyBreakdown(copy, result);
         copy.put("latencyBreakdown", latencyBreakdown);
-        // W4-7 (inventory 6 bundle 30): the provider call time keeps its own key; no latency copy of it.
+        // The provider call time keeps its own key; no latency copy of it.
         latencyBreakdown.forEach((key, value) -> {
             if (!"providerCallMs".equals(key)) {
                 copy.put("latency" + Character.toUpperCase(key.charAt(0)) + key.substring(1), value);
@@ -928,7 +929,7 @@ public class AiSecurityDecisionObservationWriter {
     }
 
     /**
-     * K21: the Zero Trust mode the decision ran under (SHADOW or ENFORCE), which the console reads as its mode. A boundary
+     * The Zero Trust mode the decision ran under (SHADOW or ENFORCE), which the console reads as its mode. A boundary
      * the event states ({@code decisionBoundaryMode}, a prompt shadow run's SHADOW among them) comes first; otherwise the
      * mode the enforcement handler states as {@code runtimeEnforcementMode} right before the row is written. The LLM step
      * writes its own label ({@code RUNTIME_MODEL_SELECTION}) under {@code decisionBoundaryMode} when runtime model options
@@ -1095,7 +1096,7 @@ public class AiSecurityDecisionObservationWriter {
         }
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException ex) {
+        } catch (JacksonException ex) {
             return "{\"serializationError\":\"" + ex.getClass().getSimpleName() + "\"}";
         }
     }

@@ -15,10 +15,11 @@
  */
 package io.contexa.contexacore.autonomous.tiered.prompt;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptBudgetProfile;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,24 +32,24 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * N-GOLD-1: the golden render draws the baseline the sealed prompts state. Each case is rendered with the budget profile
+ * The golden render draws the baseline the sealed prompts state. Each case is rendered with the budget profile
  * its source decision was sealed with; its baseline status line and its line of deviations from the baseline are the
  * sealed prompt's (27 cases). The sealed prompts were drawn before the product version stated records in place of the
- * core's conclusions (V-4), so a deviation is compared without the conclusion the sealed line gave it (unexplained, or
- * explained by a record). N-K5-2: so are its past denied decisions, which the template relearn case draws; their
- * targets are quoted in UNTRUSTED TEXT (A3-5).
+ * core's conclusions, so a deviation is compared without the conclusion the sealed line gave it (unexplained, or
+ * explained by a record). So are its past denied decisions, which the template relearn case draws; their
+ * targets are quoted in UNTRUSTED TEXT.
  */
 class SecurityDecisionGoldenRenderBaselineTest {
 
     private static final List<String> NAMES = List.of("BaselineStatus", "DeviationsFromBaseline");
-    /** How a prompt sealed before N-RATE-1 states its usual rate: counted by clock hours. */
+    /** How a prompt sealed before the rate was counted per request states its usual rate: counted by clock hours. */
     private static final String CLOCK_HOUR_RATE = " requests per active hour (";
     private static final Pattern COMPARED =
             Pattern.compile("^(.*DeviationsFromBaseline: \\d+ of )(\\d+)( compared.*)$");
     private static final String NOT_COMPARED = "; not compared: ";
     private static final String CLOSEST = "; closest of the past records";
     private static final String RATE_NOT_COMPARED = "rate (no usual rate in the view)";
-    /** N-K5-2: the golden case whose sealed prompt draws past denied decisions (an engine template relearn step). */
+    /** The golden case whose sealed prompt draws past denied decisions (an engine template relearn step). */
     private static final String TEMPLATE_RELEARN_CASE = "TPL-ADM-C-50";
     private static final Pattern DENIED = Pattern.compile("^(?:\\[P[0-9]{1,2}] )?(PastDeniedDecision[0-9]+: .*)$");
     /** The target of a sealed past denied decision line, between its action and its decided action. */
@@ -57,6 +58,7 @@ class SecurityDecisionGoldenRenderBaselineTest {
     private static final Pattern CONCLUSION = Pattern.compile(" \\((?:unexplained|explained by [^)]+)\\)");
 
     @Test
+    @DisplayName("The baseline status and the deviations are the sealed ones")
     void theBaselineStatusAndTheDeviationsAreTheSealedOnes() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -84,13 +86,14 @@ class SecurityDecisionGoldenRenderBaselineTest {
     }
 
     /**
-     * N-K5-2 (completion criterion K5): the render draws the past denied decisions the sealed prompt draws, in its
+     * The render draws the past denied decisions the sealed prompt draws, in its
      * order, and the template relearn case draws its three. Each line says its target is in UNTRUSTED TEXT, which quotes
-     * the target the sealed line wrote (A3-5). The fact IDs are left out: the golden inputs carry no past record counts
+     * the target the sealed line wrote. The fact IDs are left out: the golden inputs carry no past record counts
      * (the sealed retrieval results do not keep them), so the render numbers the past records block from its first
      * record.
      */
     @Test
+    @DisplayName("The past denied decisions are the sealed ones")
     void thePastDeniedDecisionsAreTheSealedOnes() {
         SecurityDecisionGoldenRender golden = SecurityDecisionGoldenRender.load();
         TieredStrategyProperties properties = new TieredStrategyProperties();
@@ -139,9 +142,9 @@ class SecurityDecisionGoldenRenderBaselineTest {
     }
 
     /**
-     * N-RATE-1: a golden input sealed before holds a usual rate of clock hours, which this build reads as no usual rate
-     * (BaselineView.Counts), so the rate the sealed line compared is not compared in the render: one dimension fewer is
-     * compared and the rate is named with why. The rest of the line is the sealed one.
+     * A golden input sealed before the rate was counted per request holds a usual rate of clock hours, which this build
+     * reads as no usual rate (BaselineView.Counts), so the rate the sealed line compared is not compared in the render:
+     * one dimension fewer is compared and the rate is named with why. The rest of the line is the sealed one.
      */
     private static String withTheRateNotCompared(String sealed) {
         Matcher compared = sealed != null ? COMPARED.matcher(sealed) : null;

@@ -15,21 +15,28 @@
  */
 package io.contexa.autoconfigure.core.llm;
 
+import com.sun.net.httpserver.HttpServer;
+import io.contexa.contexacore.std.llm.gate.ModelCall;
+import io.contexa.contexacore.std.llm.gate.ModelCallInterceptor;
 import io.contexa.contexacore.std.llm.gate.ModelCallScope;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
+import org.springframework.ai.anthropic.http.okhttp.AnthropicHttpClientBuilderCustomizer;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.boot.web.client.RestClientCustomizer;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
@@ -38,6 +45,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
@@ -49,18 +57,24 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * K148: the application's OpenAI and Anthropic chat models, as Spring AI builds them from the application's RestClient
- * builder, with a blocking request factory of the application's (simple() here: Apache HttpClient 5 and Jetty do not
- * resolve offline, and read the same blocking way): a model call of Contexa given up at its time limit, as
- * UnifiedLLMOrchestrator gives it up (in ModelCallScope, future.get, then cancel(true)), closes its connection then and the
- * slow server writes none of its answer; a request of the application's own keeps the application's factory, and an
- * application on Reactor Netty is left as it is.
+ * A model call of Contexa given up at its time limit, as UnifiedLLMOrchestrator gives it up (its model call
+ * handle cut, then cancel(true)), closes its connection then and the slow server writes none of its answer.
+ *
+ * <p>Spring AI 2's OpenAI and Anthropic chat models send over the providers' SDK clients on OkHttp, which Spring AI
+ * builds with the application's client customizers: Contexa's customizer beans put the model call interceptor on them,
+ * and the cut cancels the OkHttp call. A request of no Contexa model call goes through the interceptor as it is, and the
+ * time limit the application gives its client applies to Contexa's calls too.
+ *
+ * <p>Ollama sends over the application's RestClient builder, with a blocking request factory of the application's
+ * (simple() here: Apache HttpClient 5 and Jetty do not resolve offline, and read the same blocking way): a request of the
+ * application's own keeps the application's factory, and an application on Reactor Netty is left as it is.
  */
 class ModelCallTransportCustomizerTest {
 
@@ -73,21 +87,25 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("An OpenAI model of the application is cut at Contexa's limit")
     void anOpenAiModelOfTheApplicationIsCutAtContexasLimit() throws Exception {
         assertCut(base -> OpenAiChatModel.builder()
-                .openAiApi(OpenAiApi.builder().baseUrl(base).apiKey("k").restClientBuilder(applicationBuilder(null)).build())
-                .defaultOptions(OpenAiChatOptions.builder().model("m").build()).build());
+                .options(OpenAiChatOptions.builder().baseUrl(base).apiKey("k").model("m").build())
+                .httpClientBuilderCustomizer(openAiCustomizer())
+                .build());
     }
 
     @Test
+    @DisplayName("An Anthropic model of the application is cut at Contexa's limit")
     void anAnthropicModelOfTheApplicationIsCutAtContexasLimit() throws Exception {
         assertCut(base -> AnthropicChatModel.builder()
-                .anthropicApi(AnthropicApi.builder().baseUrl(base).apiKey("k").restClientBuilder(applicationBuilder(null))
-                        .build())
-                .defaultOptions(AnthropicChatOptions.builder().model("m").maxTokens(10).build()).build());
+                .options(AnthropicChatOptions.builder().baseUrl(base).apiKey("k").model("m").maxTokens(10).build())
+                .httpClientBuilderCustomizer(anthropicCustomizer())
+                .build());
     }
 
     @Test
+    @DisplayName("A request of the application's own keeps the application's request factory")
     void aRequestOfTheApplicationsOwnKeepsTheApplicationsFactory() throws Exception {
         ClientHttpRequestFactory factory = requestFactoryOf(applicationBuilder(null));
         URI uri = URI.create("http://127.0.0.1:1/x");
@@ -98,7 +116,47 @@ class ModelCallTransportCustomizerTest {
                 .startsWith("Reactor");
     }
 
+    /**
+     * On the SDK clients' OkHttp the interceptor leaves a request of no Contexa model call as it is, and a request of a
+     * model call already cut never reaches the network.
+     */
     @Test
+    @DisplayName("A request without a model call goes through the interceptor as it is and a cut model call sends nothing")
+    void theInterceptorLeavesARequestWithoutAModelCallAsItIs() throws Exception {
+        AtomicInteger received = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            received.incrementAndGet();
+            byte[] answer = "ok".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, answer.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(answer);
+            }
+        });
+        server.start();
+        try {
+            OkHttpClient client = new OkHttpClient.Builder().addInterceptor(ModelCallInterceptor.INSTANCE).build();
+            Request request = new Request.Builder()
+                    .url("http://127.0.0.1:" + server.getAddress().getPort() + "/x").build();
+            try (Response response = client.newCall(request).execute()) {
+                assertThat(response.code()).isEqualTo(200);
+            }
+            ModelCall cut = new ModelCall();
+            cut.cut();
+
+            assertThatThrownBy(() -> ModelCallScope.call(cut, () -> {
+                try (Response response = client.newCall(request).execute()) {
+                    return response.code();
+                }
+            })).isInstanceOf(ModelCallInterceptor.ModelCallCutException.class);
+            assertThat(received).hasValue(1);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    @DisplayName("An application on Reactor Netty is left as it is")
     void anApplicationOnReactorNettyIsLeftAsItIs() throws Exception {
         RestClient.Builder builder = RestClient.builder();
         customizer(ClientHttpRequestFactoryBuilder.reactor(), null).customize(builder);
@@ -107,8 +165,9 @@ class ModelCallTransportCustomizerTest {
     }
 
     @Test
+    @DisplayName("The application's read timeout applies to Contexa's calls on its RestClient")
     void theApplicationsReadTimeoutAppliesToContexasCalls() throws Exception {
-        RestClient.Builder builder = applicationBuilder(ClientHttpRequestFactorySettings.defaults()
+        RestClient.Builder builder = applicationBuilder(HttpClientSettings.defaults()
                 .withReadTimeout(Duration.ofMillis(500)));
         try (ServerSocket server = new ServerSocket(0)) {
             ExecutorService serverThread = Executors.newSingleThreadExecutor();
@@ -125,24 +184,54 @@ class ModelCallTransportCustomizerTest {
         }
     }
 
+    /** The time limit the application gives its Spring AI Anthropic client applies to Contexa's calls too. */
+    @Test
+    @DisplayName("The application's Spring AI client time limit applies to Contexa's calls on the SDK client")
+    void theApplicationsClientTimeLimitAppliesToContexasCalls() throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            ExecutorService serverThread = Executors.newSingleThreadExecutor();
+            ChatModel chat = AnthropicChatModel.builder()
+                    .options(AnthropicChatOptions.builder().baseUrl("http://127.0.0.1:" + server.getLocalPort())
+                            .apiKey("k").model("m").maxTokens(10).timeout(Duration.ofMillis(500)).maxRetries(0).build())
+                    .httpClientBuilderCustomizer(anthropicCustomizer())
+                    .build();
+            long start = System.currentTimeMillis();
+            Future<Seen> seen = serverThread.submit(() -> serve(server, start));
+            assertThatThrownBy(() -> ModelCallScope.call(new ModelCall(), () -> chat.call(new Prompt("hello"))))
+                    .isInstanceOf(RuntimeException.class);
+            Seen result = seen.get(20, TimeUnit.SECONDS);
+            assertThat(result.closedAt()).as("closed by the client's time limit").isBetween(400L, 3_000L);
+            assertThat(result.written()).isZero();
+            serverThread.shutdownNow();
+        }
+    }
+
+    private static AnthropicHttpClientBuilderCustomizer anthropicCustomizer() {
+        return new CoreLLMTieredAutoConfiguration.AnthropicModelCallConfiguration().contexaAnthropicModelCallCustomizer();
+    }
+
+    private static OpenAiHttpClientBuilderCustomizer openAiCustomizer() {
+        return new CoreLLMTieredAutoConfiguration.OpenAiModelCallConfiguration().contexaOpenAiModelCallCustomizer();
+    }
+
     /** The application's builder as Boot makes it, its customizers applied: Contexa's runs on its blocking factory. */
-    private static RestClient.Builder applicationBuilder(ClientHttpRequestFactorySettings settings) {
+    private static RestClient.Builder applicationBuilder(HttpClientSettings settings) {
         ClientHttpRequestFactoryBuilder<?> factories = ClientHttpRequestFactoryBuilder.simple();
         RestClient.Builder builder = RestClient.builder().requestFactory(factories.build(
-                settings != null ? settings : ClientHttpRequestFactorySettings.defaults()));
+                settings != null ? settings : HttpClientSettings.defaults()));
         customizer(factories, settings).customize(builder);
         return builder;
     }
 
     private static RestClientCustomizer customizer(ClientHttpRequestFactoryBuilder<?> factories,
-                                                   ClientHttpRequestFactorySettings settings) {
+                                                   HttpClientSettings settings) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("clientHttpRequestFactoryBuilder", factories);
         if (settings != null) {
-            beans.addBean("clientHttpRequestFactorySettings", settings);
+            beans.addBean("httpClientSettings", settings);
         }
-        return new CoreLLMTieredAutoConfiguration().contexaModelCallTransportCustomizer(factoryBuilders(beans),
-                beans.getBeanProvider(ClientHttpRequestFactorySettings.class));
+        return new CoreLLMTieredAutoConfiguration.ModelCallTransportConfiguration().contexaModelCallTransportCustomizer(
+                factoryBuilders(beans), beans.getBeanProvider(HttpClientSettings.class));
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -157,7 +246,10 @@ class ModelCallTransportCustomizerTest {
         return (ClientHttpRequestFactory) field.get(client);
     }
 
-    /** Contexa's call of the model given up at its limit: its connection closes then, the server writes no answer. */
+    /**
+     * Contexa's call of the model given up at its limit as the orchestrator gives it up: its connection closes then, the
+     * server writes no answer.
+     */
     private static void assertCut(Function<String, ChatModel> model) throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
             ExecutorService serverThread = Executors.newSingleThreadExecutor();
@@ -165,13 +257,14 @@ class ModelCallTransportCustomizerTest {
             ChatModel chat = model.apply("http://127.0.0.1:" + server.getLocalPort());
             long start = System.currentTimeMillis();
             Future<Seen> seen = serverThread.submit(() -> serve(server, start));
-            Future<Object> call = providerCall.submit(() -> ModelCallScope.call(() -> chat.call(new Prompt("hello"))));
+            ModelCall modelCall = new ModelCall();
+            Future<Object> call = providerCall.submit(
+                    () -> ModelCallScope.call(modelCall, () -> chat.call(new Prompt("hello"))));
             assertThatThrownBy(() -> call.get(LIMIT_MS, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            modelCall.cut();
             call.cancel(true);
             long gaveUp = System.currentTimeMillis() - start;
             Seen result = seen.get(20, TimeUnit.SECONDS);
-            System.out.println("K148 cut: gave up at " + gaveUp + " ms, server saw the close at " + result.closedAt()
-                    + " ms, wrote " + result.written() + " bytes");
             assertThat(result.closedAt()).as("the server sees the connection close after the cut, before its answer")
                     .isBetween(1L, gaveUp + 1_000);
             assertThat(result.written()).as("bytes of the answer the server wrote").isZero();

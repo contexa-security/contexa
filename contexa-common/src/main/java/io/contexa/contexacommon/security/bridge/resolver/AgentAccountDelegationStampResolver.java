@@ -35,10 +35,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * An approved agent signed in with its own account, as a session login does (A1-13, AG-12e). When no token, session,
+ * An approved agent signed in with its own account, as a session login does. When no token, session,
  * request attribute or header states an agent, the authenticated principal that the {@link AgentClientDirectory} names
  * as an approved agent in service is that agent, acting on its own; a delegation its records state is applied later by
- * the delegation record lookup (A1-4). Every other principal yields no stamp, so a person's request is unchanged.
+ * the delegation record lookup. Every other principal yields no stamp, so a person's request is unchanged.
  */
 @Slf4j
 public class AgentAccountDelegationStampResolver implements DelegationStampResolver {

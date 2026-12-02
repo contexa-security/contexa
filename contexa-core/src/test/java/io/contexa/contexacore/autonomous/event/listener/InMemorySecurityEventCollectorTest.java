@@ -80,7 +80,7 @@ class InMemorySecurityEventCollectorTest {
         assertThat(stats.get("listener_count")).isEqualTo(1);
     }
 
-    /** PR-91: an analysed event holds its whole context, and nothing ever read the events kept here. */
+    /** An analysed event holds its whole context, and nothing ever read the events kept here. */
     @Test
     @DisplayName("dispatchEvent should not hold the event once its listeners have it")
     void shouldNotHoldTheEventOnceItsListenersHaveIt() throws InterruptedException {
@@ -121,7 +121,7 @@ class InMemorySecurityEventCollectorTest {
     }
 
     @Test
-    @DisplayName("캐시 한도를 넘기면 가장 오래된 timestamp 기준 이벤트부터 제거해야 한다")
+    @DisplayName("Past the cache limit, events are removed starting with the oldest timestamp")
     void shouldEvictOldestTimestampEntriesWhenCacheExceedsMaxSize() throws Exception {
         for (int i = 0; i < 10_001; i++) {
             SecurityEvent event = SecurityEvent.builder()

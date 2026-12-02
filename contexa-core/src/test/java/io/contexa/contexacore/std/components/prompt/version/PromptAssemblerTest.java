@@ -25,10 +25,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Plan 6-1: the assembler makes a version from the product document and an organization's changes (change, delete,
+ * The assembler makes a version from the product document and an organization's changes (change, delete,
  * add, include, the place of an added part, the precedence sentence, a chain of bases), and refuses a document with a
- * problem (plan 3.5: a fixed part, an unknown part or place, an empty title or text, a key twice, a prompt too long;
- * 3.6: the form).
+ * problem (a fixed part, an unknown part or place, an empty title or text, a key twice, a prompt too long;
+ * an invalid document form).
  */
 class PromptAssemblerTest {
 
@@ -49,7 +49,7 @@ class PromptAssemblerTest {
         assertThat(product.prompt()).isEqualTo("cortex.security-decision");
         assertThat(product.release()).isEqualTo("v1.1.0");
         assertThat(product.organizationParts()).isFalse();
-        // K187: release v1.1.0 has neither the precedence sentence nor organization-blocks.
+        // Release v1.1.0 has neither the precedence sentence nor organization-blocks.
         assertThat(keys(product.drawnParts(AssembledPrompt.JUDGMENT, Set.of()))).containsExactly("mission",
                 "evidence-reading", "more-reading", "similar-case-reading", "similar-case-limits", "how-to-judge",
                 "responses", "honesty", "honesty-more");
@@ -58,7 +58,7 @@ class PromptAssemblerTest {
         assertThat(keys(product.drawnParts("output", Set.of()))).containsExactly("output", "reason-codes",
                 "citation-rules");
         assertThat(product.systemPart("decision-rules").orElseThrow().prepared()).isTrue();
-        // Plan 6-2: the similar case reading turns the similarity search on.
+        // The similar case reading turns the similarity search on.
         assertThat(product.effects()).containsExactly("similar-cases");
         assertThat(keys(product.user())).containsExactly("USER_BASELINE", "SESSION", "REQUEST", "DECISION_FACTS",
                 "PAST_RECORDS", "UNKNOWN", "UNTRUSTED_TEXT", "SECOND_PASS");
@@ -79,7 +79,7 @@ class PromptAssemblerTest {
         assertThat(judgment).contains("\nHow to judge:\n1. Weigh our duty roster first.\n")
                 .doesNotContain("Build one story of this request");
         assertThat(version.organizationParts()).isTrue();
-        // K187: release v1.1.0 has no precedence sentence, so a change alters only the text it changes.
+        // Release v1.1.0 has no precedence sentence, so a change alters only the text it changes.
         assertThat(judgment).doesNotContain("Some parts of this text were written by your organization");
         assertThat(product.draw(AssembledPrompt.JUDGMENT, Set.of(), null))
                 .doesNotContain("Some parts of this text were written by your organization");
@@ -130,7 +130,7 @@ class PromptAssemblerTest {
                       Exports of the finance ledger are monthly.
                 """));
 
-        // K187: release v1.1.0 draws neither the precedence sentence nor organization-blocks in such a version.
+        // Release v1.1.0 draws neither the precedence sentence nor organization-blocks in such a version.
         assertThat(keys(version.drawnParts(AssembledPrompt.JUDGMENT, Set.of()))).containsExactly("mission",
                 "evidence-reading", "more-reading", "similar-case-reading", "similar-case-limits", "org-context",
                 "org-duty", "how-to-judge", "responses", "honesty", "honesty-more");
@@ -309,7 +309,7 @@ class PromptAssemblerTest {
     }
 
     /**
-     * K64 (plan 3.5, check 4): a block added to the user prompt counts in the length and in the size against the base,
+     * A block added to the user prompt counts in the length and in the size against the base,
      * as the prompt draws it with its header; a block the base added counts once, and one taken out counts no more.
      */
     @Test
@@ -371,7 +371,7 @@ class PromptAssemblerTest {
                 + "The desk answers within an hour.\n").length()));
         assertThat(more.tokenDelta()).isBetween(desk - 1, desk + 1);
 
-        // K70: the longest recent input is measured with the blocks of the version it was drawn with, which need not be
+        // The longest recent input is measured with the blocks of the version it was drawn with, which need not be
         // the base: those are taken out and the new version's blocks put in, all of them. An input drawn with the
         // product holds no block, so the base's block counts in full; one drawn with the base holds it, and one drawn
         // with a version of more blocks holds those.

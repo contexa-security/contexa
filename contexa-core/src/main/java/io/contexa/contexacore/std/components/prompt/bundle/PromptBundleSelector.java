@@ -33,7 +33,7 @@ public interface PromptBundleSelector {
     PromptBundleSelection select(PromptGovernanceResolutionContext context, String subjectKey);
 
     /**
-     * W6-9 (P6-CHANGE-6): the bundle a shadow run of the request draws, apart from the decision; none when the scope
+     * The bundle a shadow run of the request draws, apart from the decision; none when the scope
      * has no shadow release.
      */
     default PromptBundleSelection shadow(PromptGovernanceResolutionContext context, String subjectKey) {
@@ -41,7 +41,7 @@ public interface PromptBundleSelector {
     }
 
     /**
-     * Plan 3.9: the shadow release with the sample share and daily limit its registry row sets; a selector that reads
+     * The shadow release with the sample share and daily limit its registry row sets; a selector that reads
      * no row gives the release of {@link #shadow} with neither, so the configured share and limit run.
      */
     default PromptShadowRelease shadowRelease(PromptGovernanceResolutionContext context, String subjectKey) {

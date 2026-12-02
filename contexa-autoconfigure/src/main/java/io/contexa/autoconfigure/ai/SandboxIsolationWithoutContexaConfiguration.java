@@ -28,7 +28,7 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 /**
  * The isolation chain of {@link SandboxIsolationAutoConfiguration} for a SANDBOX application that starts without Contexa
- * because Contexa's database or Redis cannot be reached at start (finding D-44 of the Seumstone rehearsal). Contexa asks
+ * because Contexa's database or Redis cannot be reached at start. Contexa asks
  * the application to declare spring-boot-starter-security, so without this chain Spring Boot's default chain would ask
  * every request of an application with neither a chain nor users of its own for a sign-in nobody of it can complete,
  * which Contexa promises such an application will not happen. Nothing else of Contexa is imported on that path:

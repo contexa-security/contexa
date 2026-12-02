@@ -46,7 +46,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 6-6 (4): every word the prompt version screens show is in the English and the Korean messages and is
+ * Every word the prompt version screens show is in the English and the Korean messages and is
  * translated, the words of each state, mark, refusal and problem the API answers with included; the menu entry of the
  * prompt quality group is the version screens'. These took over from the checks of the release screens (6-6 (5)).
  */
@@ -67,7 +67,7 @@ class PromptVersionMessagesTest {
             "PROMPT_NOT_FOUND", "ROLLBACK_MISSING", "SHADOW_DAILY_LIMIT", "SHADOW_PERCENT", "SHADOW_RUNNING",
             "TRIALS_MISSING", "VERSION_HIDDEN", "VERSION_NOT_FOUND", "PROBLEMS");
 
-    /** Quality plan 3.4: the pictures of the quality gate the confirmation draws (pv-common.js gateState). */
+    /** The pictures of the quality gate the confirmation draws (pv-common.js gateState). */
     private static final List<String> GATE_STATES = List.of("pass", "rollback", "warn", "block", "missing",
             "unmeasurable", "pending", "stale");
 
@@ -95,7 +95,7 @@ class PromptVersionMessagesTest {
         Stream.of(PromptVersionTrials.Refusal.values()).forEach(refusal -> keys.add("pv.refused.TRIAL_" + refusal.name()));
         CONSOLE_REFUSALS.forEach(code -> keys.add("pv.refused." + code));
         Stream.of(PromptVersionProblem.Code.values()).forEach(code -> keys.add("pv.problem." + code.name()));
-        // K71: the state of the sealed package the finished prompt shows.
+        // The state of the sealed package the finished prompt shows.
         Stream.of(SealedEvidencePackageIntegrity.Status.values())
                 .forEach(status -> keys.add("pv.preview.integrity." + status.name()));
         MARKS.forEach(mark -> keys.add("pv.mark." + mark));
@@ -105,7 +105,7 @@ class PromptVersionMessagesTest {
         Stream.of(JdbcPromptInspectionQueries.DECISION_STAGE, JdbcPromptInspectionQueries.SHADOW_STAGE)
                 .forEach(stage -> keys.add("pv.shadow.stage." + stage));
         addGateWords(keys);
-        // K201: the history of a version names every audit action it reads, the override of the quality gate included.
+        // The history of a version names every audit action it reads, the override of the quality gate included.
         List<String> history = historyActions();
         assertThat(history).hasSizeGreaterThanOrEqualTo(14).contains(PromptVersionAudit.QUALITY_GATE_OVERRIDDEN);
         history.forEach(action -> keys.add("pv.history." + action));
@@ -131,7 +131,7 @@ class PromptVersionMessagesTest {
         assertThat(english).isEqualTo(korean);
     }
 
-    /** Plan 6-6: the prompt version screens took the place of the release screens in the prompt quality group. */
+    /** The prompt version screens took the place of the release screens in the prompt quality group. */
     @Test
     void theMenuHasTheVersionScreenUnderThePromptQualityGroup() throws IOException {
         String seed = read("META-INF/contexa/db/data-menu.sql");
@@ -143,7 +143,7 @@ class PromptVersionMessagesTest {
     }
 
     /**
-     * Quality plan 3.4: the words of the confirmation of the quality gate by the codes the use check answers with, the
+     * The words of the confirmation of the quality gate by the codes the use check answers with, the
      * notice of the version deciding outside the gate, and the refusals of a save that measures and of an override.
      */
     private static void addGateWords(Set<String> keys) {

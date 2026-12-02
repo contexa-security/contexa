@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
  * Contexa's accounts, whatever beans of those types the application has or lacks, and the only beans of their types on a
  * flow of the application's users.
  */
-@DisplayName("패스키 등록 화면은 그 흐름이 받은 패스키 저장소를 쓴다")
+@DisplayName("The passkey registration page uses the passkey stores its flow was given")
 class PasskeyFilterCustomizerRegistrationPageTest {
 
     private final PasskeyFilterCustomizer customizer = new PasskeyFilterCustomizer();
@@ -75,7 +75,7 @@ class PasskeyFilterCustomizerRegistrationPageTest {
     }
 
     @Test
-    @DisplayName("SANDBOX 관리 흐름은 타입 빈이 없어도 Contexa가 보유한 저장소로 등록 화면을 바꾼다")
+    @DisplayName("The SANDBOX administrators' flow sets its registration page with the stores Contexa holds, without beans of the type")
     void theAdministratorsFlowReadsContexasHeldPasskeys() {
         StaticApplicationContext context = context("SANDBOX", "HOST_OWNED");
         context.getBeanFactory().registerSingleton(ContexaPasskeyStores.BEAN_NAME, held);
@@ -91,7 +91,7 @@ class PasskeyFilterCustomizerRegistrationPageTest {
     }
 
     @Test
-    @DisplayName("FULL + HOST_OWNED의 앱 흐름은 Contexa 보유 저장소가 아니라 앱의 타입 빈으로 등록 화면을 바꾼다")
+    @DisplayName("An application flow under FULL + HOST_OWNED sets its registration page with the application's beans of the type, not the stores Contexa holds")
     void anApplicationFlowWhereTheApplicationsComponentsWinReadsTheOnlyBeansOfTheirTypes() {
         StaticApplicationContext context = context("FULL", "HOST_OWNED");
         context.getBeanFactory().registerSingleton(ContexaPasskeyStores.BEAN_NAME, held);
@@ -111,7 +111,7 @@ class PasskeyFilterCustomizerRegistrationPageTest {
     }
 
     @Test
-    @DisplayName("쓸 저장소가 없으면 Spring Security의 등록 화면을 그대로 둔다")
+    @DisplayName("Without stores for the flow, Spring Security's registration page stays")
     void withoutPasskeysForTheFlowSpringsPageStays() {
         StaticApplicationContext context = context("FULL", "HOST_OWNED");
         context.refresh();

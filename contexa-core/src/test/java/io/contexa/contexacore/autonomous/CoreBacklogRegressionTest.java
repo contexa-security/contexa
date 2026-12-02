@@ -36,6 +36,7 @@ import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.security.zerotrust.InMemoryZeroTrustSecurityService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -81,10 +82,11 @@ class CoreBacklogRegressionTest {
     }
 
     /**
-     * A restriction in force answers a synchronous request without another analysis. An ALLOW in force no longer does
-     * (docs/agent A7-2, 2026-10-23, user approval): {@link #allowInForceDoesNotAnswerASynchronousRequest}.
+     * A restriction in force answers a synchronous request without another analysis. An ALLOW in force no longer
+     * does: {@link #allowInForceDoesNotAnswerASynchronousRequest}.
      */
     @ParameterizedTest
+    @DisplayName("Valid action is reused without another synchronous analysis")
     @ValueSource(strings = {"CHALLENGE", "ESCALATE", "BLOCK"})
     void validActionIsReusedWithoutAnotherSynchronousAnalysis(String actionName) {
         String user = UUID.randomUUID().toString();
@@ -114,11 +116,11 @@ class CoreBacklogRegressionTest {
     }
 
     /**
-     * docs/agent A7-2 (real server 2026-10-23, user approval): a business agent sends its requests seconds apart, so an
-     * ALLOW of a document read was still in force when a synchronous export followed. The synchronous request is
-     * analysed itself; the ALLOW in force does not answer it.
+     * A business agent can send its requests seconds apart, so an ALLOW of a document read can still be in force when a
+     * synchronous export follows. The synchronous request is analysed itself; the ALLOW in force does not answer it.
      */
     @Test
+    @DisplayName("Allow in force does not answer a synchronous request")
     void allowInForceDoesNotAnswerASynchronousRequest() {
         String user = UUID.randomUUID().toString();
         InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();
@@ -145,10 +147,11 @@ class CoreBacklogRegressionTest {
 
         verify(agent).processSecurityEvent(any(SecurityEvent.class));
         assertThat(listener.shouldPublishAuthorizationEvent(event))
-                .as("an asynchronous request is still answered by the ALLOW in force (N-SES-1)").isFalse();
+                .as("an asynchronous request is still answered by the ALLOW in force").isFalse();
     }
 
     @Test
+    @DisplayName("Pending analysis preserves existing static authorities")
     void pendingAnalysisPreservesExistingStaticAuthorities() {
         String user = UUID.randomUUID().toString();
         SecurityZeroTrustProperties properties = new SecurityZeroTrustProperties();
@@ -170,6 +173,7 @@ class CoreBacklogRegressionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Shadow recovery never enforces")
     @ValueSource(strings = {"GLOBAL", "EVENT", "PERSISTED_EVENT", "PERSISTED_GLOBAL"})
     void shadowRecoveryNeverEnforces(String boundary) {
         Harness h = new Harness(Runnable::run);
@@ -195,6 +199,7 @@ class CoreBacklogRegressionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Block recovery completes every required effect")
     @ValueSource(strings = {"ACTION", "FLAG", "SIGNAL", "COMPLETE"})
     void blockRecoveryCompletesEveryRequiredEffect(String failure) throws Exception {
         Harness h = new Harness(Runnable::run);
@@ -231,6 +236,7 @@ class CoreBacklogRegressionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Legacy enforce recovery keeps non block action")
     @ValueSource(strings = {"ALLOW", "CHALLENGE", "ESCALATE"})
     void legacyEnforceRecoveryKeepsNonBlockAction(String action) {
         Harness h = new Harness(Runnable::run);
@@ -246,6 +252,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Logout preserves block and MFA but allows explicit reset and approved release")
     void logoutPreservesBlockAndMfaButAllowsExplicitResetAndApprovedRelease() {
         Harness h = new Harness(Runnable::run);
         SecurityEvent event = event();
@@ -276,6 +283,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Timeout retry gets independent owner and late worker cannot overwrite it")
     void timeoutRetryGetsIndependentOwnerAndLateWorkerCannotOverwriteIt() throws Exception {
         ExecutorService llm = pool(2);
         Harness h = new Harness(llm);
@@ -320,6 +328,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Executor queue timeout can retry after queue recovers")
     void executorQueueTimeoutCanRetryAfterQueueRecovers() throws Exception {
         LinkedBlockingQueue<Runnable> submitted = new LinkedBlockingQueue<>();
         Harness h = new Harness(submitted::add);
@@ -346,6 +355,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Submission and retirement share the same key boundary")
     void submissionAndRetirementShareTheSameKeyBoundary() throws Exception {
         Harness h = new Harness(Runnable::run);
         h.agent.initialize();
@@ -402,6 +412,7 @@ class CoreBacklogRegressionTest {
 
 
     @Test
+    @DisplayName("Independent keys remain parallel and idle keys can be reused")
     void independentKeysRemainParallelAndIdleKeysCanBeReused() throws Exception {
         Harness h = new Harness(Runnable::run);
         h.agent.initialize();
@@ -428,6 +439,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Old worker cannot release an active retry lease")
     void oldWorkerCannotReleaseAnActiveRetryLease() throws Exception {
         ExecutorService llm = pool(2);
         Harness h = new Harness(llm);
@@ -470,6 +482,7 @@ class CoreBacklogRegressionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Shadow observation survives completion failure and mode change")
     @ValueSource(strings = {"GLOBAL", "EVENT"})
     void shadowObservationSurvivesCompletionFailureAndModeChange(String boundary) {
         Harness h = new Harness(Runnable::run);
@@ -493,6 +506,7 @@ class CoreBacklogRegressionTest {
     }
 
     @ParameterizedTest
+    @DisplayName("Unpersisted final decision is not enforced and is retried without another analysis")
     @ValueSource(strings = {"ALLOW", "BLOCK"})
     void unpersistedFinalDecisionIsNotEnforcedAndIsRetriedWithoutAnotherAnalysis(String action) {
         Harness h = new Harness(Runnable::run, true);
@@ -520,6 +534,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Pending audit suspends new analysis for the same actor context only")
     void pendingAuditSuspendsNewAnalysisForTheSameActorContextOnly() {
         Harness h = new Harness(Runnable::run, true);
         h.rejectObservations.set(1);
@@ -547,6 +562,7 @@ class CoreBacklogRegressionTest {
     }
 
     @Test
+    @DisplayName("Retry exhaustion keeps the existing requeue limit")
     void retryExhaustionKeepsTheExistingRequeueLimit() {
         Harness h = new Harness(Runnable::run);
         h.properties.getAgent().setMaxDeferredRetries(2);

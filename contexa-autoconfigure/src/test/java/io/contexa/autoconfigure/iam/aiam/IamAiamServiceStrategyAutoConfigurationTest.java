@@ -15,7 +15,7 @@
  */
 package io.contexa.autoconfigure.iam.aiam;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.std.labs.AILabFactory;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaiam.aiam.service.DataIngestionServiceImpl;
@@ -26,6 +26,7 @@ import io.contexa.contexaiam.repository.PolicyRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -36,7 +37,7 @@ class IamAiamServiceStrategyAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(IamAiamServiceStrategyAutoConfiguration.class))
             .withBean(PlatformConfig.class, () -> mock(PlatformConfig.class))
             .withBean(PolicyRepository.class, () -> mock(PolicyRepository.class))
-            .withBean(ObjectMapper.class, ObjectMapper::new)
+            .withBean(ObjectMapper.class, ContexaJsonMappers::mapper)
             .withBean(AILabFactory.class, () -> mock(AILabFactory.class));
 
     @Test

@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.context.enricher;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -25,15 +26,17 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A2-12: an agent's request is judged with the records of the person who answers for it. */
+/** An agent's request is judged with the records of the person who answers for it. */
 class RecordsHolderTest {
 
     @Test
+    @DisplayName("A persons request is judged with the persons records")
     void aPersonsRequestIsJudgedWithThePersonsRecords() {
         assertThat(RecordsHolder.of(event("alice", Map.of()))).isEqualTo(new RecordsHolder("alice", RecordsHolder.SUBJECT));
     }
 
     @Test
+    @DisplayName("An agent on its own is judged with its sponsors records")
     void anAgentOnItsOwnIsJudgedWithItsSponsorsRecords() {
         RecordsHolder holder = RecordsHolder.of(event("report-agent-client", Map.of(
                 "executionSubjectKind", SubjectKind.AUTONOMOUS_AGENT.name(), "agentAccountableId", "bob")));
@@ -42,6 +45,7 @@ class RecordsHolderTest {
     }
 
     @Test
+    @DisplayName("A delegated agent is judged with the delegators records")
     void aDelegatedAgentIsJudgedWithTheDelegatorsRecords() {
         // The exchanged token's subject is the person: the person's own records.
         assertThat(RecordsHolder.of(event("alice", Map.of("executionSubjectKind", SubjectKind.DELEGATED_AGENT.name(),
@@ -54,6 +58,7 @@ class RecordsHolderTest {
     }
 
     @Test
+    @DisplayName("An agent with no one accountable keeps its own ID and the persons kind is not read as an agent")
     void anAgentWithNoOneAccountableKeepsItsOwnIdAndThePersonsKindIsNotReadAsAnAgent() {
         assertThat(RecordsHolder.of(event("report-agent", Map.of("executionSubjectKind",
                 SubjectKind.AUTONOMOUS_AGENT.name())))).isEqualTo(new RecordsHolder("report-agent", RecordsHolder.SUBJECT));
@@ -63,6 +68,7 @@ class RecordsHolderTest {
     }
 
     @Test
+    @DisplayName("The holder is stated on the company facts")
     void theHolderIsStatedOnTheCompanyFacts() {
         CanonicalSecurityContext context = new CanonicalSecurityContext();
 

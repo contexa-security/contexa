@@ -1,6 +1,6 @@
 package io.contexa.contexaiam.admin.promptquality.inspection;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.verification.inspection.PromptInspectionCheckResult;
 import io.contexa.contexacore.verification.inspection.PromptInspectionFinding;
 import io.contexa.contexacore.verification.inspection.PromptInspectionOutcome;
@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * W3-20 (storage design A): the findings are stored as kinds - a kind is the inspector version, check, outcome, block,
+ * The findings are stored as kinds - a kind is the inspector version, check, outcome, block,
  * entry and reason - shared by the packages that show them, with the lines of each kind on the result row; the
  * findings table is no longer written; a package keeps the results of its latest and previous inspector versions.
  */
@@ -47,7 +47,7 @@ class JdbcPromptInspectionFindingKindTest {
             jdbc.execute(statement);
         }
         store = new JdbcPromptInspectionResultStore(jdbc,
-                new TransactionTemplate(new DataSourceTransactionManager(database.dataSource())), new ObjectMapper());
+                new TransactionTemplate(new DataSourceTransactionManager(database.dataSource())), ContexaJsonMappers.mapper());
     }
 
     @AfterEach
@@ -110,7 +110,7 @@ class JdbcPromptInspectionFindingKindTest {
         assertThat(((Number) kind.get("package_count")).longValue()).isEqualTo(6);
         assertThat(kind.get("first_package_id")).isEqualTo("p1");
         assertThat(kind.get("last_package_id")).isEqualTo("p6");
-        assertThat(new ObjectMapper().readValue((String) kind.get("example_package_ids"), List.class))
+        assertThat(ContexaJsonMappers.mapper().readValue((String) kind.get("example_package_ids"), List.class))
                 .containsExactly("p2", "p3", "p4", "p5", "p6");
         assertThat(kind.get("example_expected")).isEqualTo("expected 1");
     }

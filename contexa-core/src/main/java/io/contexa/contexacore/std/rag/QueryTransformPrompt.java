@@ -30,7 +30,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The prompt a RAG search rewrites its query with (plan 3.11): behaviour, risk or policy. Every sentence is the
+ * The prompt a RAG search rewrites its query with: behaviour, risk or policy. Every sentence is the
  * version's, the version the resolver chooses for the prompt, else the product document
  * {@code prompt-versions/{key}}; the code fills in the original query.
  */

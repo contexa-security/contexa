@@ -15,10 +15,7 @@
  */
 package io.contexa.contexacore.config;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.config.jackson.CustomJacksonModule;
 import io.contexa.contexacore.properties.SecurityMappingProperties;
 import lombok.extern.slf4j.Slf4j;
@@ -26,21 +23,27 @@ import org.modelmapper.ModelMapper;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @EnableConfigurationProperties({TieredLLMProperties.class, SecurityMappingProperties.class})
 @Configuration
 public class ApplicationConfig {
 
+    /**
+     * Contexa's own mapper. It starts from the Jackson 2 defaults ({@link ContexaJsonMappers}) so that what Contexa
+     * stores, seals and sends keeps the bytes it had; Jackson 3 handles {@code java.time} values itself, and the
+     * Contexa module's {@code Duration} reader still wins over the built-in one because modules are applied after it.
+     */
     @Bean(name = "contexaObjectMapper", defaultCandidate = false)
-    public ObjectMapper objectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.registerModule(new CustomJacksonModule());
-        mapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
-        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-        return mapper;
+    public JsonMapper objectMapper() {
+        return ContexaJsonMappers.builder()
+                .addModule(new CustomJacksonModule())
+                .configure(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS, false)
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+                .build();
     }
 
     @Bean(name = "contexaModelMapper", defaultCandidate = false)

@@ -17,8 +17,9 @@ package io.contexa.contexaiam.aiam.event;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -36,7 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class ZeroTrustSseEvent {
 
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = ContexaJsonMappers.mapper();
 
     public static final String ANALYSIS_PROGRESS = "ANALYSIS_PROGRESS";
     public static final String DECISION_COMPLETE = "DECISION_COMPLETE";
@@ -72,7 +73,7 @@ public class ZeroTrustSseEvent {
     public String toJson() {
         try {
             return objectMapper.writeValueAsString(this);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("[ZeroTrustSseEvent] JSON serialization failed", e);
             return "{}";
         }

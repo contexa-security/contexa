@@ -15,11 +15,8 @@
  */
 package io.contexa.contexaiam.admin.promptquality.cases;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.support.SecuritySemanticNormalizer;
 import io.contexa.contexacore.monitoring.ai.DecisionConsoleColumns;
@@ -31,6 +28,10 @@ import io.contexa.contexacore.std.components.prompt.quality.QualityCaseSetReader
 import io.contexa.contexacore.std.components.prompt.quality.QualityResourceCoverage;
 import io.contexa.contexacore.verification.evidence.CanonicalSecurityContextSerializer;
 import org.junit.jupiter.api.Test;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -43,15 +44,15 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Quality P46: the resource class of a case is the one the decision row of the same input gets. Each input is read
+ * The resource class of a case is the one the decision row of the same input gets. Each input is read
  * two ways: as the decision writer reads it (the canonical context restored as the replay restores it, the request's
  * facts as its metadata, the console columns of the decision row) and as the cases read it; the two classes are the
  * same for every case of the default set and for the inputs that take the other branches of the rule.
  */
 class QualityCaseResourcesTest {
 
-    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final ObjectMapper JSON = ContexaJsonMappers.builderWithModules()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false).build();
     private static final CanonicalSecurityContextSerializer CONTEXTS = new CanonicalSecurityContextSerializer(JSON);
 
     /** The class of the decision row the writer makes of the input. */

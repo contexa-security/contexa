@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.ai.chat.model.ChatModel;
@@ -40,6 +41,7 @@ import org.springframework.mock.env.MockEnvironment;
 class SpringLlmRuntimeCatalogTest {
 
     @Test
+    @DisplayName("A lower priority provider is not touched when a higher priority binding resolves")
     void shouldNotTouchLowerPriorityProviderWhenHigherPriorityBindingResolves() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -73,6 +75,7 @@ class SpringLlmRuntimeCatalogTest {
 
     /** A fixed provider is never replaced by another provider's chat model when it has no binding. */
     @Test
+    @DisplayName("A fixed provider is never replaced by another provider")
     void theFixedProviderIsNeverReplacedByAnotherProvider() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -95,6 +98,7 @@ class SpringLlmRuntimeCatalogTest {
 
     /** An Ollama model's binding takes its model id from Spring AI's Ollama options, so its provider is known. */
     @Test
+    @DisplayName("Spring AI's configured Ollama models are exposed as binding ids")
     void shouldExposeSpringOllamaConfiguredModelsAsBindingIds() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -122,6 +126,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("Spring AI's configured OpenAI models are exposed as binding ids")
     void shouldExposeSpringOpenAiConfiguredModelsAsBindingIds() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -150,6 +155,7 @@ class SpringLlmRuntimeCatalogTest {
         assertThat(embeddingBinding.getModelId()).isEqualTo("text-embedding-3-small");
     }
     @Test
+    @DisplayName("A configured alias binding is exposed")
     void shouldExposeConfiguredAliasBinding() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -182,6 +188,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("The start fails fast when chat selectors collide across bindings")
     void shouldFailFastWhenChatSelectorsCollideAcrossBindings() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -220,6 +227,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("Spring's primary chat model is resolved when exactly one binding is primary")
     void shouldResolveSpringPrimaryChatModelWhenExactlyOneBindingIsPrimary() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -247,6 +255,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("The start fails fast when Spring's primary chat selection is ambiguous")
     void shouldFailFastWhenSpringPrimaryChatSelectionIsAmbiguous() {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
         ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
@@ -272,7 +281,7 @@ class SpringLlmRuntimeCatalogTest {
                 .hasMessageContaining("contexa.llm.selection.chat.mode=dynamic-priority");
     }
 
-    // ----- PR-145: the application's own Spring AI Ollama beans beside Contexa's -----
+    // ----- the application's own Spring AI Ollama beans beside Contexa's -----
 
     private SpringLlmRuntimeCatalog catalogWith(String[] chatBeans, String[] embeddingBeans, MockEnvironment environment, ContexaProperties contexaProperties) {
         ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
@@ -293,6 +302,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("The application's Ollama embedding and Contexa's may run the same model, and the start does not stop")
     void theApplicationsOllamaEmbeddingAndContexasMayRunTheSameModelAndTheStartDoesNotStop() {
         ContexaProperties properties = new ContexaProperties();
         properties.getLlm().getEmbedding().getOllama().setModel("mxbai-embed-large");
@@ -306,6 +316,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("Contexa's own Ollama beans take their model from Contexa's setting, not from the application's Spring AI property")
     void contexasOwnOllamaBeansTakeTheirModelFromContexasSettingNotFromTheApplicationsSpringAiProperty() {
         ContexaProperties properties = new ContexaProperties();
         properties.getLlm().getEmbedding().getOllama().setModel("mxbai-embed-large");
@@ -324,6 +335,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("When Contexa's setting names no model, its own default is the model id")
     void whenContexaSettingNamesNoModelItsOwnDefaultIsTheModelId() {
         SpringLlmRuntimeCatalog catalog = catalogWith(new String[]{"contexaOllamaChatModel"}, new String[]{"contexaSharedOllamaEmbeddingModel"},
                 new MockEnvironment().withProperty("spring.ai.ollama.embedding.options.model", "nomic-embed-text"), new ContexaProperties());
@@ -333,6 +345,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("The application's chat model and Contexa's may run the same model too")
     void theApplicationsChatModelAndContexasMayRunTheSameModelToo() {
         ContexaProperties properties = new ContexaProperties();
         properties.getLlm().getChat().getOllama().setModel("qwen3:8b");
@@ -344,6 +357,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("Two beans of the application that run one model start and are found by their names")
     void twoBeansOfTheApplicationThatRunOneModelStartAndAreFoundByTheirNames() {
         SpringLlmRuntimeCatalog catalog = catalogWith(new String[0], new String[]{"ollamaEmbeddingModel", "otherOllamaEmbeddingModel"},
                 new MockEnvironment().withProperty("spring.ai.ollama.embedding.options.model", "nomic-embed-text"), new ContexaProperties());
@@ -354,6 +368,7 @@ class SpringLlmRuntimeCatalogTest {
     }
 
     @Test
+    @DisplayName("Contexa asked for a model two beans of the application run stops with the reason")
     void contexaAskedForAModelTwoBeansOfTheApplicationRunStopsWithTheReason() {
         SpringLlmRuntimeCatalog catalog = catalogWith(new String[0], new String[]{"ollamaEmbeddingModel", "otherOllamaEmbeddingModel"},
                 new MockEnvironment().withProperty("spring.ai.ollama.embedding.options.model", "nomic-embed-text"), new ContexaProperties());
@@ -362,6 +377,83 @@ class SpringLlmRuntimeCatalogTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Duplicate embedding runtime selector 'nomic-embed-text'")
                 .hasMessageContaining("Name the one Contexa uses by its bean name or its runtime id");
+    }
+
+    /** Spring AI 2's keys, without ".options", name the application's Ollama models. */
+    @Test
+    @DisplayName("Spring AI 2's model keys name the application's Ollama models")
+    void springAi2sModelKeysNameTheApplicationsOllamaModels() {
+        SpringLlmRuntimeCatalog catalog = catalogWith(new String[]{"ollamaChatModel"}, new String[]{"ollamaEmbeddingModel"},
+                new MockEnvironment().withProperty("spring.ai.ollama.chat.model", "llama3.2")
+                        .withProperty("spring.ai.ollama.embedding.model", "nomic-embed-text"), new ContexaProperties());
+
+        assertThat(catalog.findChatBinding("ollamaChatModel").orElseThrow().getModelId()).isEqualTo("llama3.2");
+        assertThat(catalog.findEmbeddingBinding("ollamaEmbeddingModel").orElseThrow().getModelId())
+                .isEqualTo("nomic-embed-text");
+    }
+
+    /** With both keys set, Spring AI 2's key is read before its deprecated alias. */
+    @Test
+    @DisplayName("Spring AI 2's model key wins over its deprecated alias with options")
+    void springAi2sModelKeyWinsOverItsDeprecatedAlias() {
+        SpringLlmRuntimeCatalog catalog = catalogWith(new String[]{"ollamaChatModel"}, new String[]{"ollamaEmbeddingModel"},
+                new MockEnvironment().withProperty("spring.ai.ollama.chat.model", "llama3.2")
+                        .withProperty("spring.ai.ollama.chat.options.model", "llama3.1")
+                        .withProperty("spring.ai.ollama.embedding.model", "nomic-embed-text")
+                        .withProperty("spring.ai.ollama.embedding.options.model", "mxbai-embed-large"),
+                new ContexaProperties());
+
+        assertThat(catalog.findChatBinding("ollamaChatModel").orElseThrow().getModelId()).isEqualTo("llama3.2");
+        assertThat(catalog.findEmbeddingBinding("ollamaEmbeddingModel").orElseThrow().getModelId())
+                .isEqualTo("nomic-embed-text");
+    }
+
+    /** The same for OpenAI's models. */
+    @Test
+    @DisplayName("Spring AI 2's model keys name the application's OpenAI models before their deprecated aliases")
+    void springAi2sModelKeysNameTheApplicationsOpenAiModels() {
+        ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
+        ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
+        when(applicationContext.getBeanFactory()).thenReturn(beanFactory);
+        when(applicationContext.getEnvironment()).thenReturn(new MockEnvironment()
+                .withProperty("spring.ai.openai.chat.model", "gpt-6-luna")
+                .withProperty("spring.ai.openai.chat.options.model", "gpt-5-nano")
+                .withProperty("spring.ai.openai.embedding.model", "text-embedding-3-large"));
+        when(beanFactory.getBeanNamesForType(ChatModel.class, true, false)).thenReturn(new String[]{"openAiChatModel"});
+        when(beanFactory.getBeanNamesForType(EmbeddingModel.class, true, false)).thenReturn(new String[]{"openAiEmbeddingModel"});
+        Mockito.doReturn((Class<?>) OpenAiRuntimeStub.class).when(beanFactory).getType("openAiChatModel", false);
+        Mockito.doReturn((Class<?>) OpenAiRuntimeStub.class).when(beanFactory).getType("openAiEmbeddingModel", false);
+        when(beanFactory.containsBeanDefinition("openAiChatModel")).thenReturn(false);
+        when(beanFactory.containsBeanDefinition("openAiEmbeddingModel")).thenReturn(false);
+
+        SpringLlmRuntimeCatalog catalog = new SpringLlmRuntimeCatalog(applicationContext, new ContexaProperties(),
+                new ContexaLlmBindingProperties());
+
+        assertThat(catalog.findChatBinding("openAiChatModel").orElseThrow().getModelId()).isEqualTo("gpt-6-luna");
+        assertThat(catalog.findEmbeddingBinding("openAiEmbeddingModel").orElseThrow().getModelId())
+                .isEqualTo("text-embedding-3-large");
+    }
+
+    /** An Azure OpenAI chat model is known by its deployment, which the application names. */
+    @Test
+    @DisplayName("An Azure OpenAI chat model is known by its deployment name")
+    void anAzureOpenAiChatModelIsKnownByItsDeploymentName() {
+        ConfigurableApplicationContext applicationContext = mock(ConfigurableApplicationContext.class);
+        ConfigurableListableBeanFactory beanFactory = mock(ConfigurableListableBeanFactory.class);
+        when(applicationContext.getBeanFactory()).thenReturn(beanFactory);
+        when(applicationContext.getEnvironment()).thenReturn(new MockEnvironment()
+                .withProperty("spring.ai.openai.chat.deployment-name", "decisions-deployment")
+                .withProperty("spring.ai.openai.chat.model", "gpt-6-luna"));
+        when(beanFactory.getBeanNamesForType(ChatModel.class, true, false)).thenReturn(new String[]{"openAiChatModel"});
+        when(beanFactory.getBeanNamesForType(EmbeddingModel.class, true, false)).thenReturn(new String[0]);
+        Mockito.doReturn((Class<?>) OpenAiRuntimeStub.class).when(beanFactory).getType("openAiChatModel", false);
+        when(beanFactory.containsBeanDefinition("openAiChatModel")).thenReturn(false);
+
+        SpringLlmRuntimeCatalog catalog = new SpringLlmRuntimeCatalog(applicationContext, new ContexaProperties(),
+                new ContexaLlmBindingProperties());
+
+        assertThat(catalog.findChatBinding("openAiChatModel").orElseThrow().getModelId())
+                .isEqualTo("decisions-deployment");
     }
 
     private static final class OllamaRuntimeStub {

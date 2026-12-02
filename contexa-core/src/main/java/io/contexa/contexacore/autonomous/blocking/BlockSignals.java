@@ -29,7 +29,7 @@ import java.util.function.LongSupplier;
  * flight is cut; the release paths remove it, and an hour after its receipt it is dropped. A BLOCK in force is also
  * read through the probe, at most once per interval for a user and not before an interval of the response has passed,
  * so a signal this JVM did not receive still cuts. The time of a user's last probe is kept only while it can hold back
- * the user's next probe (QF-42).
+ * the user's next probe.
  */
 @Slf4j
 final class BlockSignals {
@@ -137,7 +137,7 @@ final class BlockSignals {
     }
 
     /**
-     * QF-42: forgets, once many users were probed, the probe times older than the interval. Such a time no longer holds
+     * Forgets, once many users were probed, the probe times older than the interval. Such a time no longer holds
      * back a probe (the next one waits for the interval from the later of it and the response start), so forgetting it
      * changes no answer. At most once per interval, so many users probed at once cost one pass.
      */

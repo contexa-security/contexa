@@ -41,7 +41,7 @@ class KafkaSecurityEventPublisherTest {
     private KafkaTemplate<String, Object> kafkaTemplate;
 
     @Test
-    @DisplayName("본 publish 실패 시 DLQ dispatch 상태를 별도로 집계해야 한다")
+    @DisplayName("When the main publish fails, the DLQ dispatch state should be counted separately")
     void shouldTrackDlqDispatchSeparatelyFromPrimaryPublishFailure() {
         SecurityKafkaProperties kafkaProperties = new SecurityKafkaProperties();
         KafkaSecurityEventPublisher publisher = new KafkaSecurityEventPublisher(kafkaTemplate, kafkaProperties);

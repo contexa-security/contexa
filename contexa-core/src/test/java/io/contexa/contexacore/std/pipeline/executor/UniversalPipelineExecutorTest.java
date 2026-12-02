@@ -65,7 +65,7 @@ class UniversalPipelineExecutorTest {
     }
 
 /**
-     * IAM-D20: when the model gave nothing usable, postprocessing leaves no result of the requested type. The pipeline
+     * When the model gave nothing usable, postprocessing leaves no result of the requested type. The pipeline
      * then fails with that reason, instead of a null that Reactor turns into a NullPointerException.
      */
     @Test

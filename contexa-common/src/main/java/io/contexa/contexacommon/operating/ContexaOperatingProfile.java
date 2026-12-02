@@ -24,6 +24,8 @@ import org.springframework.util.StringUtils;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import java.util.LinkedHashMap;
@@ -60,8 +62,11 @@ public record ContexaOperatingProfile(SecurityMode mode, SecurityOwnershipMode o
     private static final String AOT_PROCESSING = "spring.aot.processing";
     private static final String HTTP_SECURITY = "org.springframework.security.config.annotation.web.builders.HttpSecurity";
     private static final String SERVLET_FILTER = "jakarta.servlet.Filter";
+    private static final int SUPPORTED_SPRING_BOOT_MAJOR = 4;
+    private static final String SUPPORTED_SPRING_BOOT_LINE = SUPPORTED_SPRING_BOOT_MAJOR + ".x";
+    private static final Pattern SPRING_BOOT_MAJOR = Pattern.compile("^(\\d+)\\.\\d+");
     private static final String REDISSON_LIBRARY = "org.redisson:redisson";
-    /** PR-71: the library brings a JCache provider, and Spring Boot gives it the cache of an application that goes through JCache. */
+    /** The library brings a JCache provider, and Spring Boot gives it the cache of an application that goes through JCache. */
     private static final String REDISSON_JCACHE_NOTE = " " + REDISSON_LIBRARY + " brings a JCache provider: an application"
             + " whose cache goes through JCache then does not start, so it sets its cache, for example spring.cache.type=caffeine,"
             + " or names its own JCache provider with spring.cache.jcache.provider.";
@@ -105,15 +110,39 @@ public record ContexaOperatingProfile(SecurityMode mode, SecurityOwnershipMode o
     }
 
     /**
-     * Contexa is built for Spring Boot 3. On Spring Boot 4 the start ended on a stack trace; it is refused here, before
-     * anything of Contexa is configured, with the reason and what to do.
+     * Contexa runs on every Spring Boot 4 line: the application's Spring Boot dependency management decides the Spring
+     * Framework, Spring Security and Spring Data versions, and Contexa uses only what every 4.x line has. Spring Boot 3 has
+     * other Spring Framework and Spring Security generations, and Spring Boot 5 is a new generation Contexa has not been built
+     * for; either is refused here, before anything of Contexa is configured, with the reason and what to do. The generation
+     * is read from the first number of the version. A version that is not known, or whose first number cannot be read,
+     * passes, so that packaging which hides the version does not stop the start.
      */
-    public static void refuseSpringBoot4(@Nullable String version) {
-        if (version != null && version.startsWith("4.")) {
-            throw new ContexaOperatingProfileException(
-                    "Contexa runs on Spring Boot 3.x, and this application runs on Spring Boot " + version + ".",
-                    "Run this application on Spring Boot 3.x, or remove @EnableAISecurity.");
+    public static void refuseUnsupportedSpringBoot(@Nullable String version) {
+        if (version == null) {
+            return;
         }
+        Matcher generation = SPRING_BOOT_MAJOR.matcher(version.trim());
+        if (!generation.find()) {
+            return;
+        }
+        int major;
+        try {
+            major = Integer.parseInt(generation.group(1));
+        } catch (NumberFormatException tooLarge) {
+            return;
+        }
+        if (major == SUPPORTED_SPRING_BOOT_MAJOR) {
+            return;
+        }
+        if (major < SUPPORTED_SPRING_BOOT_MAJOR) {
+            throw new ContexaOperatingProfileException(
+                    "Contexa runs on Spring Boot " + SUPPORTED_SPRING_BOOT_LINE + ", and this application runs on Spring Boot "
+                            + version + ".",
+                    "Upgrade this application to Spring Boot " + SUPPORTED_SPRING_BOOT_LINE + ", or remove @EnableAISecurity.");
+        }
+        throw new ContexaOperatingProfileException(
+                "Contexa runs on Spring Boot " + SUPPORTED_SPRING_BOOT_LINE + "; Spring Boot " + version + " is not supported yet.",
+                "Run this application on Spring Boot " + SUPPORTED_SPRING_BOOT_LINE + ", or remove @EnableAISecurity.");
     }
 
     /**

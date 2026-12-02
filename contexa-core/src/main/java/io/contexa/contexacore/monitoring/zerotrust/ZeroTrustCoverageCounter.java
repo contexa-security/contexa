@@ -30,9 +30,9 @@ import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Supplier;
 
 /**
- * The coverage counts of this node (console design 7.5): the protected calls, the calls a valid decision answered
+ * The coverage counts of this node: the protected calls, the calls a valid decision answered
  * without a new analysis, and the calls the analysis skipped, by reason. Nothing else counts these: an answer of a
- * decision in force and a skip in the line leave no decision row (G11). Each protected call ends in at most one count
+ * decision in force and a skip in the line leave no decision row. Each protected call ends in at most one count
  * of a kind other than {@link Kind#PROTECTED_CALL}, at the place that settles it; a call that reaches an analysis is
  * counted by its decision row instead.
  * <p>

@@ -29,7 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * K75: the audit record of an administrator's change the console made without one: the groups, the permissions, the
+ * The audit record of an administrator's change the console made without one: the groups, the permissions, the
  * role hierarchies, the password policy, the menus, the system settings other than the Zero Trust mode (which has its
  * own record) and the role assignments of the access center. It is written as the role and user services write theirs:
  * the category, the action, who made the change and what it was made to, from the source IAM, with what changed in its

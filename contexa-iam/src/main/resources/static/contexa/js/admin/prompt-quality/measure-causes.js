@@ -1,5 +1,5 @@
 /*
- * Measure and compare, the wrong cases and their causes (quality plan 3.5): what went wrong and why. The wrong answers of
+ * Measure and compare, the wrong cases and their causes: what went wrong and why. The wrong answers of
  * a measurement, with the decisions rated inadequate in operation when asked, put down to the seven causes by the rules
  * of the causes: a tile per cause with its count, where it is fixed and the condition it is computed under; the answers
  * of the cause chosen, with the actions given and the right answer, each put down to another cause by an administrator;
@@ -85,7 +85,7 @@
             view.decisionsWithoutRecord ? PQA.muted(c('withoutRecord', ZT.count(view.decisionsWithoutRecord))) : null);
     }
 
-    /** The condition a cause is computed under, as the view states it (plan 3.5). */
+    /** The condition a cause is computed under, as the view states it. */
     function condition(tile, view) {
         if (!tile.conditional) {
             return null;

@@ -68,7 +68,7 @@ public class RedisMfaRepository implements MfaSessionRepository {
     }
     private static final String COOKIE_NAME = "MFA_SID";
     private static final String TEMP_SESSION_ATTR = "_tempMfaSessionId_";
-    /** The MFA session in the HTTP session that started it, as HttpSessionMfaRepository keeps it (PR-89). */
+    /** The MFA session in the HTTP session that started it, as HttpSessionMfaRepository keeps it. */
     private static final String MFA_SESSION_ID_ATTRIBUTE = "MFA_SESSION_ID";
     private static final int MAX_COLLISION_RETRIES = 10;
 
@@ -222,7 +222,7 @@ public class RedisMfaRepository implements MfaSessionRepository {
         }
     }
 
-    /** PR-89: the cookie alone outlives the session, so the session names the flow it started. */
+    /** The cookie alone outlives the session, so the session names the flow it started. */
     @Override
     @Nullable
     public String sessionIdOf(HttpSession session) {
@@ -254,7 +254,7 @@ public class RedisMfaRepository implements MfaSessionRepository {
         try {
             return redisTemplate.hasKey(redisKey);
         } catch (RuntimeException unreadable) {
-            // D-19 (PR-84): an MFA flow that cannot be read is one this request does not have, as the other repositories
+            // An MFA flow that cannot be read is one this request does not have, as the other repositories
             // answer; the screen starts over instead of ending in a server error.
             if (!StoreFailures.isReportedOutage(unreadable)) {
                 log.error("Failed to read an MFA session; it is taken as absent: {}", sessionId, unreadable);

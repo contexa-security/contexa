@@ -32,7 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.MessageSource;
-import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,7 +56,7 @@ class RoleHierarchyServiceTest {
     private RoleRepository roleRepository;
 
     @Mock
-    private RoleHierarchyImpl roleHierarchy;
+    private ReloadableRoleHierarchy roleHierarchy;
 
     @Spy
     private MessageSource messageSource = I18nTestSupport.englishMessageSource();

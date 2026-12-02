@@ -47,7 +47,7 @@ class BlockingDecisionRegistryTest {
     private RFuture<Long> publishFuture;
 
     @Test
-    @DisplayName("registerBlock 는 local block 을 먼저 반영하고 publish 실패 시 1회 재시도해야 한다")
+    @DisplayName("registerBlock should apply the local block first and retry once when the publish fails")
     @SuppressWarnings("unchecked")
     void registerBlock_shouldRetryPublishOnceAfterAsyncFailure() {
         when(redissonClient.getTopic(anyString())).thenReturn(topic);
@@ -67,7 +67,7 @@ class BlockingDecisionRegistryTest {
     }
 
     @Test
-    @DisplayName("registerUnblock 는 local unblock 을 먼저 반영하고 성공 publish 시 상태를 유지해야 한다")
+    @DisplayName("registerUnblock should apply the local unblock first and keep the state when the publish succeeds")
     @SuppressWarnings("unchecked")
     void registerUnblock_shouldKeepLocalStateWhenPublishSucceeds() {
         when(redissonClient.getTopic(anyString())).thenReturn(topic);

@@ -15,8 +15,8 @@
  */
 package io.contexa.contexaiam.admin.promptquality.measure;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.std.components.prompt.quality.QualityActionBasis;
 import io.contexa.contexacore.std.components.prompt.quality.QualityCase;
 import io.contexa.contexacore.std.components.prompt.quality.QualityComparison;
@@ -46,12 +46,12 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Plan 3.6: the version in use measured again, on schedule (weekly by default) and when the model setting changed, on
+ * The version in use measured again, on schedule (weekly by default) and when the model setting changed, on
  * the case set the measurements of its scope run on, and told when it came out worse than its measurement before.
  *
  * <ul>
- * <li>The schedule asks {@link QualityAutoMeasurement} for the version each scope decides with, measured anew (quality
- * P32): no kept answer is used again, so a version that came out worse under the same version, case set and settings
+ * <li>The schedule asks {@link QualityAutoMeasurement} for the version each scope decides with, measured anew: no
+ * kept answer is used again, so a version that came out worse under the same version, case set and settings
  * (the model behind them answering otherwise) is found. On the default case set that is about 210 model calls a week
  * (70 cases, 3 runs); nothing starts while a measurement of the version waits or runs.</li>
  * <li>Every watch looks for a version in use measured under other settings only and measures it once, and compares each
@@ -121,7 +121,7 @@ public class QualityScheduledMeasurement {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
-    /** Plan 3.6: the version in use of every scope, measured again on schedule, by one server. */
+    /** The version in use of every scope, measured again on schedule, by one server. */
     @Scheduled(scheduler = "contexaTaskScheduler", cron = "${" + CRON_PROPERTY + ":" + DEFAULT_CRON + "}", zone = "UTC")
     @SchedulerLock(name = SCHEDULE_LOCK, lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void remeasureOnSchedule() {
@@ -135,7 +135,7 @@ public class QualityScheduledMeasurement {
     }
 
     /**
-     * Plan 3.6: a version in use measured under other settings only is measured again, and the measurements taken
+     * A version in use measured under other settings only is measured again, and the measurements taken
      * again that are done are compared with the measurement before; by one server.
      */
     @Scheduled(scheduler = "contexaTaskScheduler", fixedDelayString = "PT10M", initialDelayString = "PT2M")
@@ -241,7 +241,7 @@ public class QualityScheduledMeasurement {
     }
 
     /**
-     * Quality P65: the noise of the version for the comparison of a measurement taken again with the one before, by the
+     * The noise of the version for the comparison of a measurement taken again with the one before, by the
      * rule of the gate ({@link MeasuredQualityGateSource}): the newest two measurements of the version with the same
      * content, done before the one before (so the two compared are left out), taken the same way as the later one, else
      * as the one before, and whose answers are their own. Unknown without such a pair.
@@ -344,7 +344,7 @@ public class QualityScheduledMeasurement {
         try {
             return json.writeValueAsString(detail);
         }
-        catch (JsonProcessingException failure) {
+        catch (JacksonException failure) {
             throw new IllegalStateException("The comparison could not be written", failure);
         }
     }
@@ -357,7 +357,7 @@ public class QualityScheduledMeasurement {
         try {
             return json.readValue(text, Map.class);
         }
-        catch (JsonProcessingException unreadable) {
+        catch (JacksonException unreadable) {
             return Map.of();
         }
     }

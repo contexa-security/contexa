@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * O-1 (3): a time limit on work that calls a model counts from the call's start; the wait at the model server's gate
+ * A time limit on work that calls a model counts from the call's start; the wait at the model server's gate
  * is left out, and the event's budget bounds it instead.
  */
 class ModelCallTimerTest {

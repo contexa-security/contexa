@@ -9,6 +9,7 @@ import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepos
 import io.contexa.contexacore.autonomous.store.InMemoryBlockMfaStateStore;
 import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
@@ -38,10 +39,11 @@ class UserEngineStatePurgerTest {
     private final IForceLogoutService forceLogout = mock(IForceLogoutService.class);
 
     @Test
+    @DisplayName("Purge removes the state that a new account with the same name would inherit")
     void purgeRemovesTheStateThatANewAccountWithTheSameNameWouldInherit() {
         seed(USER);
         seed(OTHER);
-        // docs/agent A5-1: an agent that acted for the user keeps its decisions under its own key.
+        // An agent that acted for the user keeps its decisions under its own key.
         actions.saveAction(USER + "::agent::report-agent", ZeroTrustAction.BLOCK, null);
         actions.setBlockedFlag(USER + "::agent::report-agent");
         actions.saveAction(OTHER + "::agent::report-agent", ZeroTrustAction.ALLOW, null);
@@ -67,7 +69,7 @@ class UserEngineStatePurgerTest {
         verify(forceLogout).forceLogoutByUserId(USER, "ACCOUNT_DELETED");
         Filter.Expression userFilter = new FilterExpressionBuilder().eq("userId", USER).build();
         verify(vectorStore).delete(userFilter);
-        // W2-15: the user's cached past-record searches go with the records.
+        // The user's cached past-record searches go with the records.
         verify(cacheLayer).invalidateForUser(USER);
 
         assertThat(actions.getCurrentAction(OTHER, "any-context")).isEqualTo(ZeroTrustAction.BLOCK);
@@ -78,6 +80,7 @@ class UserEngineStatePurgerTest {
     }
 
     @Test
+    @DisplayName("A failing step is reported and the other steps still run")
     void aFailingStepIsReportedAndTheOtherStepsStillRun() {
         seed(USER);
         UserStatePurgeContributor failing = new UserStatePurgeContributor() {
@@ -101,6 +104,7 @@ class UserEngineStatePurgerTest {
     }
 
     @Test
+    @DisplayName("A user name with an apostrophe is purged like any other")
     void aUserNameWithAnApostropheIsPurgedLikeAnyOther() {
         String quoted = "o'brien";
         seed(quoted);
@@ -113,6 +117,7 @@ class UserEngineStatePurgerTest {
     }
 
     @Test
+    @DisplayName("The purge of a person named as an internal key takes the persons state and leaves that keys")
     void thePurgeOfAPersonNamedAsAnInternalKeyTakesThePersonsStateAndLeavesThatKeys() {
         String name = "console::admin";
         String own = ZeroTrustUserKey.person(name);
@@ -140,8 +145,9 @@ class UserEngineStatePurgerTest {
     }
 
     @Test
+    @DisplayName("The purge marks the deletion first and keeps the mark when a step fails")
     void thePurgeMarksTheDeletionFirstAndKeepsTheMarkWhenAStepFails() {
-        // Q-15: the late writes of the requests the account made before are told apart while the steps run, and after
+        // The late writes of the requests the account made before are told apart while the steps run, and after
         // a failed step too; the user's data deletion keeps the mark.
         seed(USER);
         DeletedAccountWriteFence fence = new DeletedAccountWriteFence(context, Duration.ofMinutes(13));

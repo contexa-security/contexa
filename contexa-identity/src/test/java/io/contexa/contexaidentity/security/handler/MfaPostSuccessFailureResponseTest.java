@@ -18,9 +18,8 @@ package io.contexa.contexaidentity.security.handler;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
@@ -52,6 +51,8 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.Map;
@@ -73,7 +74,7 @@ class MfaPostSuccessFailureResponseTest {
     private static final String MFA_SESSION = "mfa-session-4711";
     private static final String INTERNAL_CAUSE = "jdbc:postgresql://db.internal:5432/contexa refused the connection";
 
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = ContexaJsonMappers.mapperWithModules();
     private final ListAppender<ILoggingEvent> logged = new ListAppender<>();
     private final Logger logger = (Logger) LoggerFactory.getLogger(AbstractMfaAuthenticationSuccessHandler.class);
 
@@ -109,7 +110,7 @@ class MfaPostSuccessFailureResponseTest {
         String body = response.getContentAsString();
         assertThat(body).doesNotContain(USER, MFA_SESSION, INTERNAL_CAUSE, "IllegalStateException", "buildResponseData");
         Set<String> fields = new TreeSet<>();
-        mapper.readTree(body).fieldNames().forEachRemaining(fields::add);
+        mapper.readTree(body).propertyNames().forEach(fields::add);
         assertThat(fields).containsExactlyInAnyOrder("timestamp", "status", "error", "message", "path");
     }
 

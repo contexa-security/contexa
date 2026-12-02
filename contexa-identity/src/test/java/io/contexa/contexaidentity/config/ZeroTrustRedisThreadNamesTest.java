@@ -20,7 +20,7 @@ import io.contexa.contexacore.testsupport.TestStores;
 import io.lettuce.core.resource.ClientResources;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
+import org.springframework.boot.data.redis.autoconfigure.DataRedisProperties;
 import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 
@@ -45,7 +45,7 @@ class ZeroTrustRedisThreadNamesTest {
     void contexasOwnRedisClientStartsThreadsNamedForContexa() throws Exception {
         TestStores.Redis store = TestStores.redis();
         assertThat(store.port()).as("not the Redis a developer runs for themselves").isNotEqualTo(6379);
-        RedisProperties redis = new RedisProperties();
+        DataRedisProperties redis = new DataRedisProperties();
         redis.setHost(store.host());
         redis.setPort(store.port());
         ZeroTrustRedisConfig config = new ZeroTrustRedisConfig(new SecurityZeroTrustProperties(), redis);

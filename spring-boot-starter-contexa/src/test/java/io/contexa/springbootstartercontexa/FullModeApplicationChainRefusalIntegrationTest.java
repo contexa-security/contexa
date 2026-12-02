@@ -23,7 +23,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -70,14 +70,14 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  * <p>
  * Spring Security refuses such a chain while it builds its filter ({@link UnreachableFilterChainException}): Contexa's main
  * chain after it would never run. Spring Boot's failure analysis tells the refusal in Contexa's words, with the
- * application's chain by name and what to change (R-14 of docs/agent/운영모드-정상화-구현계획.md). The refusal comes after
+ * application's chain by name and what to change. The refusal comes after
  * Contexa's schema was installed, so the refused start leaves Contexa's complete schema, which the corrected start uses as
- * it is, and it leaves no connection open (judgment J of the plan). A chain narrowed with {@code securityMatcher}, no chain,
+ * it is, and it leaves no connection open. A chain narrowed with {@code securityMatcher}, no chain,
  * or mode SANDBOX starts.
  */
 @ExtendWith(OutputCaptureExtension.class)
 @Timeout(300)
-@DisplayName("FULL의 모든 요청 앱 체인: 선언 방식과 상관없이 기동이 거부되고, Contexa 실패 분석이 앱 체인 이름과 바꿀 것을 안내한다")
+@DisplayName("An application chain for every request under FULL: whatever the way it is declared, the start is refused, and Contexa's failure analysis names the application's chain and what to change")
 class FullModeApplicationChainRefusalIntegrationTest {
 
     /** The tables of Contexa's schema, as a start installs them. */
@@ -116,25 +116,25 @@ class FullModeApplicationChainRefusalIntegrationTest {
     }
 
     @Test
-    @DisplayName("앱 클래스에 선언한 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request declared in the application class: the start is refused with Contexa's notice")
     void aChainOfTheApplicationClassIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainInTheApplicationClass.class), output, "hostChain");
     }
 
     @Test
-    @DisplayName("문장마다 나눠 만든 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request built statement by statement: the start is refused with Contexa's notice")
     void aChainBuiltStatementByStatementIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainBuiltStatementByStatement.class), output, "hostChain");
     }
 
     @Test
-    @DisplayName("@ConditionalOnMissingBean으로 선언한 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request declared with @ConditionalOnMissingBean: the start is refused with Contexa's notice")
     void aChainOnlyWhenMissingIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainOnlyWhenMissing.class), output, "hostChain");
     }
 
     @Test
-    @DisplayName("앱이 다른 패키지에서 가져온 체인이 /api/** 로 좁혀져 있으면: 기동하고 그 경로는 앱 체인이 답한다")
+    @DisplayName("A chain the application imported from another package, narrowed to /api/**: it starts and the application's chain answers its paths")
     void anImportedNarrowedChainStartsAndAnswersItsOwnPaths() throws Exception {
         try (ConfigurableApplicationContext context = run(List.of(ChainImported.class), List.of())) {
             Answer answer = answer(context, "/api/orders");
@@ -144,21 +144,21 @@ class FullModeApplicationChainRefusalIntegrationTest {
     }
 
     @Test
-    @DisplayName("다른 구성 클래스에 선언한 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request declared in another configuration class: the start is refused with Contexa's notice")
     void aChainOfAnotherConfigurationIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(List.of(ContexaOwnedApplication.class, AnotherSecurityConfiguration.class),
                 List.of()), output, "anotherChain");
     }
 
     @Test
-    @DisplayName("상속한 구성의 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request of an inherited configuration: the start is refused with Contexa's notice")
     void anInheritedChainIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainInherited.class), output, "inheritedChain");
     }
 
     /** The database the application and Contexa share: Contexa's database serves the application, as without a chain. */
     @Test
-    @DisplayName("앱과 Contexa가 같은 DB를 쓸 때도: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("Where the application and Contexa share the database as well: the start is refused with Contexa's notice")
     void onTheSharedDatabaseOfTheApplicationTheStartIsRefusedTheSameWay(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainInTheApplicationClass.class, "spring.datasource.url=" + url(database),
                 "spring.datasource.username=" + server.username(), "spring.datasource.password=" + server.password()),
@@ -167,7 +167,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
 
     /** The application keeps a data source of its own on the database Contexa shares, as an approved trial does. */
     @Test
-    @DisplayName("앱이 Contexa와 같은 DB에 자기 데이터 소스를 둘 때도: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("Where the application keeps its own data source on Contexa's database as well: the start is refused with Contexa's notice")
     void onTheSharedDatabaseOfTheApplicationsOwnDataSourceTheStartIsRefusedTheSameWay(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainInTheApplicationClass.class, "spring.datasource.url=" + url(database),
                 "spring.datasource.username=" + server.username(), "spring.datasource.password=" + server.password(),
@@ -178,7 +178,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
 
     /** Judgment J of the plan: the schema a refused start leaves is the one the start of the corrected application uses. */
     @Test
-    @DisplayName("거부된 기동이 남긴 표 위에서, 체인을 securityMatcher로 좁힌 기동은 기동하고 그 표를 그대로 쓴다")
+    @DisplayName("On the tables the refused start left, a start with the chain narrowed by securityMatcher starts and uses those tables as they are")
     void theCorrectedStartUsesTheSchemaTheRefusedStartLeft(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainInTheApplicationClass.class), output, "hostChain");
 
@@ -192,22 +192,16 @@ class FullModeApplicationChainRefusalIntegrationTest {
 
     /** Registered in code, the chain is a bean like any other, and Spring Security gives it by that name. */
     @Test
-    @DisplayName("코드로 등록한 모든 요청 체인: 기동이 거부되고 Contexa 안내가 그 빈 이름을 넣는다")
+    @DisplayName("A chain for every request registered in code: the start is refused and Contexa's notice names that bean")
     void aChainRegisteredInCodeIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         ApplicationContextInitializer<ConfigurableApplicationContext> inCode = context -> ((GenericApplicationContext) context)
-                .registerBean("codeChain", SecurityFilterChain.class, () -> {
-                    try {
-                        return context.getBean(HttpSecurity.class).authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
-                                .build();
-                    } catch (Exception e) {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                .registerBean("codeChain", SecurityFilterChain.class, () -> context.getBean(HttpSecurity.class)
+                        .authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build());
         assertRefusedInContexasWords(start(List.of(ContexaOwnedApplication.class), List.of(inCode)), output, "codeChain");
     }
 
     @Test
-    @DisplayName("조건에 따라 돌려주는 모든 요청 체인(필터 있음): 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request returned on a condition (with filters): the start is refused with Contexa's notice")
     void aChainReturnedOnAConditionWithFiltersIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainOnACondition.class, "host.security.enabled=true"), output, "hostChain");
     }
@@ -217,26 +211,26 @@ class FullModeApplicationChainRefusalIntegrationTest {
      * chain after it would never run, and nothing of Contexa's would protect a request. It is refused as any other.
      */
     @Test
-    @DisplayName("필터 없는 모든 요청 체인도 Contexa 주 체인을 가리므로: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request without filters hides Contexa's main chain too: the start is refused with Contexa's notice")
     void aChainWithoutFiltersIsRefusedInContexasWordsToo(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainOnACondition.class, "host.security.enabled=false"), output, "hostChain");
     }
 
     @Test
-    @DisplayName("WebSecurityCustomizer를 함께 둔 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request beside a WebSecurityCustomizer: the start is refused with Contexa's notice")
     void anApplicationWithACustomizerIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainWithACustomizer.class), output, "hostChain");
     }
 
     /** The debug filter of Spring Security is around its chain proxy; the chains are built, and refused, all the same. */
     @Test
-    @DisplayName("Spring Security 디버그 필터를 켠 모든 요청 체인: 기동이 거부되고 Contexa 안내가 나온다")
+    @DisplayName("A chain for every request with Spring Security's debug filter on: the start is refused with Contexa's notice")
     void anApplicationWithTheDebugFilterIsRefusedInContexasWords(CapturedOutput output) throws Exception {
         assertRefusedInContexasWords(start(ChainWithTheDebugFilter.class), output, "hostChain");
     }
 
     @Test
-    @DisplayName("앱 체인이 없으면 FULL로 기동하고 Contexa 표를 설치한다")
+    @DisplayName("Without an application chain it starts under FULL and installs Contexa's tables")
     void anApplicationWithoutAChainStarts() throws Exception {
         try (ConfigurableApplicationContext context = run(List.of(ContexaOwnedApplication.class), List.of())) {
             assertThat(context.isActive()).isTrue();
@@ -246,7 +240,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
 
     /** Where the application keeps its sign-in (mode SANDBOX) its chain for every request stays its main one. */
     @Test
-    @DisplayName("SANDBOX에서는 모든 요청 앱 체인이 그대로 앱의 주 체인이고 앱 체인이 답한다")
+    @DisplayName("Under SANDBOX an application chain for every request stays the application's main chain and answers")
     void inModeSandboxTheApplicationsChainForEveryRequestStartsAndAnswers() throws Exception {
         try (ConfigurableApplicationContext context = run(List.of(HostOwnedApplication.class), List.of(),
                 "contexa.datasource.isolation.contexa-owned-application=true")) {
@@ -394,7 +388,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class ChainInTheApplicationClass {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
         }
     }
@@ -407,7 +401,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class ChainNarrowed {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.securityMatcher("/host/**").authorizeHttpRequests(requests -> requests.anyRequest().permitAll()).build();
         }
     }
@@ -418,7 +412,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class ChainBuiltStatementByStatement {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             http.csrf(Customizer.withDefaults());
             http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated());
             http.formLogin(Customizer.withDefaults());
@@ -433,7 +427,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
 
         @Bean
         @ConditionalOnMissingBean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
         }
     }
@@ -450,7 +444,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class AnotherSecurityConfiguration {
 
         @Bean
-        SecurityFilterChain anotherChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain anotherChain(HttpSecurity http) {
             return http.httpBasic(Customizer.withDefaults()).build();
         }
     }
@@ -458,7 +452,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     abstract static class InheritedSecurity {
 
         @Bean
-        SecurityFilterChain inheritedChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain inheritedChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll()).build();
         }
     }
@@ -475,7 +469,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class ChainOnACondition {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http, @Value("${host.security.enabled}") boolean enabled) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http, @Value("${host.security.enabled}") boolean enabled) {
             if (enabled) {
                 return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
             }
@@ -489,7 +483,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class ChainWithACustomizer {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
         }
 
@@ -505,7 +499,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class ChainWithTheDebugFilter {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated()).build();
         }
 
@@ -522,7 +516,7 @@ class FullModeApplicationChainRefusalIntegrationTest {
     static class HostOwnedApplication {
 
         @Bean
-        SecurityFilterChain hostChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain hostChain(HttpSecurity http) {
             return http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll()).build();
         }
     }

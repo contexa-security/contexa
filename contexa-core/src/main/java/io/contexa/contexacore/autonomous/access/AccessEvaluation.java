@@ -19,7 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import org.springframework.lang.Nullable;
 
 /**
- * docs/agent B4: Contexa's answer to one access evaluation.
+ * Contexa's answer to one access evaluation.
  *
  * @param decision     whether the request may go on: only an enforced ALLOW, or any decision while Contexa does not
  *                     enforce (report-only or disabled)

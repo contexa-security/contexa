@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The PastDeniedDecision lines of the past records block (W5-4, dictionary 2.5): the time as the past record lines
+ * The PastDeniedDecision lines of the past records block: the time as the past record lines
  * write it, then {@code 〈action〉 〈target〉 -> 〈decided action〉 (〈outcome〉)}. The prompt inspector draws the
  * same lines from the sealed decisions.
  */
@@ -36,7 +36,7 @@ public final class PastDeniedLines {
     private PastDeniedLines() {
     }
 
-    /** docs/agent A3-5: the target of a v21 line, whose value is an untrusted text. */
+    /** The target of a v21 line, whose value is an untrusted text. */
     public static final String TARGET_APART = "target-in-UNTRUSTED-TEXT";
 
     /** The lines of the decisions, in their order (the latest first). */
@@ -46,7 +46,7 @@ public final class PastDeniedLines {
 
     /**
      * The lines of the decisions; a v21 line ({@code targetsApart}) writes {@link #TARGET_APART} in place of the target
-     * and carries the target as the item's name (A3-5).
+     * and carries the target as the item's name.
      */
     public static List<PromptListItem> items(PastDeniedDecisions decisions, LocalDateTime requestTime,
                                              boolean targetsApart) {

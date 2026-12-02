@@ -15,9 +15,10 @@
  */
 package io.contexa.contexaiam.admin.web.auth.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import org.springframework.util.StringUtils;
 
@@ -31,7 +32,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * The Zero Trust console's settings an operator saves on the system settings screen (console plan 5-6): how long the
+ * The Zero Trust console's settings an operator saves on the system settings screen: how long the
  * decisions and the hourly tables are kept, the daily review sample, the token prices and the adoption criteria.
  * <p>
  * They are stored as one JSON object in {@code ctxa_system_settings.zero_trust_console_settings}, in the units of
@@ -48,7 +49,7 @@ public final class ZeroTrustConsoleSettings {
     private static final String RANGE_REFUSAL = "admin.system.settings.refused.between";
     private static final String CURRENCY_REFUSAL = "admin.system.settings.refused.currency";
     private static final Pattern CURRENCY = Pattern.compile("[A-Z]{3}");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final TypeReference<LinkedHashMap<String, Object>> MAP = new TypeReference<>() {
     };
 
@@ -284,7 +285,7 @@ public final class ZeroTrustConsoleSettings {
         }
         try {
             return JSON.readValue(storedJson, MAP);
-        } catch (JsonProcessingException unreadable) {
+        } catch (JacksonException unreadable) {
             throw new IllegalStateException("The stored Zero Trust console settings are not a JSON object", unreadable);
         }
     }
@@ -295,7 +296,7 @@ public final class ZeroTrustConsoleSettings {
         }
         try {
             return JSON.writeValueAsString(stored);
-        } catch (JsonProcessingException unwritable) {
+        } catch (JacksonException unwritable) {
             throw new IllegalStateException("The Zero Trust console settings could not be written as JSON", unwritable);
         }
     }

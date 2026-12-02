@@ -17,10 +17,11 @@ package io.contexa.autoconfigure.identity;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.mail.MailProperties;
+import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.ssl.SslBundle;
 import org.springframework.boot.ssl.SslBundles;
+import org.springframework.boot.ssl.SslOptions;
 import org.springframework.core.env.Environment;
 import org.springframework.lang.Nullable;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -93,15 +94,29 @@ final class ContexaMailSenders {
         javaMailProperties.putIfAbsent("mail." + protocol + ".connectiontimeout", CONNECT_LIMIT_MS);
         javaMailProperties.putIfAbsent("mail." + protocol + ".timeout", ANSWER_LIMIT_MS);
         javaMailProperties.putIfAbsent("mail." + protocol + ".writetimeout", ANSWER_LIMIT_MS);
-        if (settings.getSsl().isEnabled()) {
+        MailProperties.Ssl ssl = settings.getSsl();
+        boolean bundleNamed = StringUtils.hasLength(ssl.getBundle());
+        if ((ssl.isEnabled() || bundleNamed) && ssl.isVerifyHostname()) {
+            javaMailProperties.setProperty("mail." + protocol + ".ssl.checkserveridentity", "true");
+        }
+        if (ssl.isEnabled()) {
             javaMailProperties.setProperty("mail." + protocol + ".ssl.enable", "true");
         }
-        if (settings.getSsl().getBundle() != null) {
+        if (bundleNamed) {
             if (sslBundles == null) {
                 throw new IllegalStateException("spring.mail.ssl.bundle names a bundle and the application has no SSL bundles");
             }
-            SslBundle bundle = sslBundles.getBundle(settings.getSsl().getBundle());
+            SslBundle bundle = sslBundles.getBundle(ssl.getBundle());
             javaMailProperties.put("mail." + protocol + ".ssl.socketFactory", bundle.createSslContext().getSocketFactory());
+            SslOptions options = bundle.getOptions();
+            if (options.getEnabledProtocols() != null) {
+                javaMailProperties.setProperty("mail." + protocol + ".ssl.protocols",
+                        String.join(" ", options.getEnabledProtocols()));
+            }
+            if (options.getCiphers() != null) {
+                javaMailProperties.setProperty("mail." + protocol + ".ssl.ciphersuites",
+                        String.join(" ", options.getCiphers()));
+            }
         }
         sender.setJavaMailProperties(javaMailProperties);
     }

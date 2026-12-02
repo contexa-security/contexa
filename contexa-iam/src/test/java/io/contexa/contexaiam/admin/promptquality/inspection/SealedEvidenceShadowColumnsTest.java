@@ -11,7 +11,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * R4-S3: the sealed package shadows as the OSS schema declares them. Only the two shadows a query reads (request facts
+ * The sealed package shadows as the OSS schema declares them. Only the two shadows a query reads (request facts
  * and decision) are filled, and no GIN index is kept, since no query uses a GIN operator. The test sits beside the
  * inspection schema helper, which splits the OSS schema as the installer does.
  */

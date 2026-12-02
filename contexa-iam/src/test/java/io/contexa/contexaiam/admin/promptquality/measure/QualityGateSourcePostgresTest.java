@@ -15,7 +15,7 @@
  */
 package io.contexa.contexaiam.admin.promptquality.measure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptDocument;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceResolutionContext;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelectionSource;
@@ -52,6 +52,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -76,7 +77,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Plan 3.4 on a database with the schema of a new installation: what the quality gate reads from the store of the
+ * On a database with the schema of a new installation: what the quality gate reads from the store of the
  * measurements (the five states, the pair compared, the noise of two measurements whose answers are their own, the
  * measurements shipped with the product, what a version that decides outside the gate shows), and the measurements
  * Contexa starts by itself (the case set published for them, once per version and setting, under one lock for the
@@ -91,7 +92,7 @@ class QualityGateSourcePostgresTest {
     private static final Map<String, PromptVersionService.RegistryTarget> TARGETS = Map.of(PROMPT,
             new PromptVersionService.RegistryTarget("SecurityDecisionStandard", "CORTEX_PROMPT_CONTRACT_V5",
                     "SecurityDecisionStandardPromptTemplate", "contexa-cortex-core"));
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
     private static final Clock CLOCK = Clock.systemUTC();
     private static final Map<String, String> SETTINGS = Map.of("layer1.model", "model-a");
     private static final String NOW = QualityModelSetting.hash(SETTINGS);
@@ -263,7 +264,7 @@ class QualityGateSourcePostgresTest {
     }
 
     /**
-     * Plan 3.4 and the approved confirmation: beside the verdict it names the version of the case set the
+     * Beside the verdict it names the version of the case set the
      * measurements are taken on, the models of the measurements compared and of the server now, the measurement of
      * the version in use that waits with its answers so far, and the cases by what their request asked.
      */
@@ -363,7 +364,7 @@ class QualityGateSourcePostgresTest {
         assertThat(measuredAlone.input().current()).isNull();
     }
 
-    /** Plan 3.4: what one read of the gate costs, on the default set of the product, measured twice per version. */
+    /** What one read of the gate costs, on the default set of the product, measured twice per version. */
     @Test
     void theCostOfOneReadOnTheDefaultSet() {
         PromptQualityCases cases = new PromptQualityCases(() -> jdbc, JSON, false, PromptVersionAudit.none(), CLOCK,
@@ -496,7 +497,7 @@ class QualityGateSourcePostgresTest {
         });
         assertThat(measuredVersions()).containsExactly(1, 2, 3);
 
-        // Quality plan 3.6: a labelled version measured under other settings only is measured again, once.
+        // A labelled version measured under other settings only is measured again, once.
         jdbc.update("delete from ctxa_prompt_version_measure where version_number = 2");
         measured(cases.latestPublished(SCOPE, PROMPT).orElseThrow(), 2, BEFORE, "model-before", "admin",
                 QualityGateSourcePostgresTest::sound);

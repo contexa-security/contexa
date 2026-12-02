@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.components.prompt.quality;
 
 /**
- * Which action of a measured answer is outside the case's answer (quality plan 3.3, 3.5): the first answer, the one
+ * Which action of a measured answer is outside the case's answer: the first answer, the one
  * the model gave to the prompt; the final action, after the closing rules of the engine; or both.
  */
 public enum QualityCauseBasis {

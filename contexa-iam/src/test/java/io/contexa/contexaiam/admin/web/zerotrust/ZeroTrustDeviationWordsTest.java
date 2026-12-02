@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.zerotrust;
 
 import io.contexa.contexaiam.testsupport.I18nTestSupport;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.MessageSource;
 
@@ -27,7 +28,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K26, K27: the comparison with the usual reads in plain words of the language, the request's value and the usual one,
+ * The comparison with the usual reads in plain words of the language, the request's value and the usual one,
  * never in the engine's notation ({@code Mon}, {@code WRITE}, {@code CRITICAL}, {@code PASSWORD+ONE_TIME_CODE}).
  */
 class ZeroTrustDeviationWordsTest {
@@ -37,6 +38,7 @@ class ZeroTrustDeviationWordsTest {
     private final ZeroTrustDeviationWords english = new ZeroTrustDeviationWords(messages, Locale.ENGLISH);
 
     @Test
+    @DisplayName("The request's value reads in words")
     void theRequestsValueReadsInWords() {
         assertThat(korean.current("DAY", "Mon")).isEqualTo("월요일");
         assertThat(english.current("DAY", "Mon")).isEqualTo("Monday");
@@ -60,6 +62,7 @@ class ZeroTrustDeviationWordsTest {
     }
 
     @Test
+    @DisplayName("The usual value reads in words with how often the request's value was seen")
     void theUsualValueReadsInWordsWithHowOftenTheRequestsValueWasSeen() {
         Map<String, Object> time = deviation("TIME", "03", Map.of("usualValues", List.of("09", "10", "11", "14"),
                 "seen", 0, "of", 25));
@@ -77,8 +80,9 @@ class ZeroTrustDeviationWordsTest {
                 .isEqualTo("읽기, 내보내기, 삭제, 관리 작업 외 3개");
     }
 
-    /** A size and a rate say their usual value in the engine's sentence, kept before K27 as well. */
+    /** A size and a rate say their usual value in the engine's sentence, which older rows kept as well. */
     @Test
+    @DisplayName("The usual size and rate the engine wrote read in words")
     void theUsualSizeAndRateTheEngineWroteReadInWords() {
         assertThat(korean.usual("SIZE", deviation("SIZE", "120 items",
                 Map.of("usual", "up to 29 items per export (median 10, 3 exports)"))))
@@ -90,8 +94,9 @@ class ZeroTrustDeviationWordsTest {
                 Map.of("usual", "PASSWORD")))).isEqualTo("비밀번호");
     }
 
-    /** K27: a decision stored before the usual values were kept has none to show for the other dimensions. */
+    /** A decision stored before the usual values were kept has none to show for the other dimensions. */
     @Test
+    @DisplayName("A decision stored before keeps no usual value")
     void aDecisionStoredBeforeKeepsNoUsualValue() {
         List<Map<String, Object>> worded = korean.words(List.of(deviation("DAY", "Mon", Map.of())));
 

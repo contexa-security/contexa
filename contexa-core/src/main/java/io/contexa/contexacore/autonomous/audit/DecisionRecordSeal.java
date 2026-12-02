@@ -15,8 +15,9 @@
  */
 package io.contexa.contexacore.autonomous.audit;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacore.verification.evidence.EvidenceSigner;
 import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegrity.Status;
@@ -32,7 +33,7 @@ import java.util.HexFormat;
 import java.util.function.Predicate;
 
 /**
- * The tamper evidence of a decision record (docs/agent A5-6, AG-8): the SHA-256 of its fields, its tenant, user and
+ * The tamper evidence of a decision record: the SHA-256 of its fields, its tenant, user and
  * time included, and of the record written before it, signed with a key the signature names. A changed record fails
  * the hash; a changed record whose hash was computed again fails the signature; a removed record breaks the link of the
  * one after it. A record signed with a key the signer no longer holds, or written before records were sealed, cannot be
@@ -48,7 +49,7 @@ public final class DecisionRecordSeal {
     /** The version of the record fields the hash covers. */
     static final String RECORD_VERSION = "ctxa.decision-record.v1";
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private DecisionRecordSeal() {
     }
@@ -166,7 +167,7 @@ public final class DecisionRecordSeal {
         try {
             byte[] canonical = JSON.writeValueAsString(Arrays.asList(fields)).getBytes(StandardCharsets.UTF_8);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical));
-        } catch (JsonProcessingException | NoSuchAlgorithmException e) {
+        } catch (JacksonException | NoSuchAlgorithmException e) {
             throw new IllegalStateException("The decision record could not be hashed", e);
         }
     }

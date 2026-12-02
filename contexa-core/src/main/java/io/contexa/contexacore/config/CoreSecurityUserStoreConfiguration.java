@@ -32,7 +32,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 /**
  * Contexa's user store, in every way of running Contexa: its administrators sign in from it wherever they sign in
  * ({@link ContexaUserStore} takes it by its name). It is offered to the application by type only where Contexa's main chain
- * signs the application's users in and the application has no store of its own (R-17 of docs/agent/운영모드-정상화-구현계획.md).
+ * signs the application's users in and the application has no store of its own.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "contexa.core.security.unified", name = "enabled", havingValue = "true", matchIfMissing = true)

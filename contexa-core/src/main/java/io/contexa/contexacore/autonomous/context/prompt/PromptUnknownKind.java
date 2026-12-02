@@ -16,7 +16,7 @@
 package io.contexa.contexacore.autonomous.context.prompt;
 
 /**
- * Why a fact the UNKNOWN block names is not known (dictionary 1.4). A fact that does not apply to the request
+ * Why a fact the UNKNOWN block names is not known. A fact that does not apply to the request
  * (not-applicable) is not written at all, so it has no kind here.
  */
 public enum PromptUnknownKind {
@@ -27,7 +27,7 @@ public enum PromptUnknownKind {
     UNAVAILABLE_NOW("unavailable-now");
 
     /**
-     * The prefix of the ID the UNKNOWN line gives each fact it names, U1 onwards in the line's order (N-UID-1, Q-87):
+     * The prefix of the ID the UNKNOWN line gives each fact it names, U1 onwards in the line's order:
      * the ID MATERIAL_MISSING_EVIDENCE cites. The UNKNOWN line itself carries no line ID.
      */
     public static final String FACT_PREFIX = "U";
@@ -45,7 +45,7 @@ public enum PromptUnknownKind {
 
     /**
      * The kind the UNKNOWN line writes for a fact the render does not know: unavailable now when its source gave a
-     * reason, else not integrated (R1b-3: the one rule the render and the prompt inspector use).
+     * reason, else not integrated (the one rule the render and the prompt inspector use).
      */
     public static PromptUnknownKind ofReason(String reason) {
         return reason != null ? UNAVAILABLE_NOW : NOT_INTEGRATED;
@@ -57,8 +57,8 @@ public enum PromptUnknownKind {
     }
 
     /**
-     * N-UID-1 (Q-87): the UNKNOWN line as a regular expression: each kind once, each name after the ID the line gives
-     * it ({@code [U1] ClientSignals}), a reason in brackets after the name (dictionary 1.4, 2.6).
+     * The UNKNOWN line as a regular expression: each kind once, each name after the ID the line gives
+     * it ({@code [U1] ClientSignals}), a reason in brackets after the name.
      */
     public static String linePattern() {
         String name = "\\[" + FACT_PREFIX + "[0-9]+\\] [A-Za-z][A-Za-z0-9]*( \\([^()]*\\))?";
@@ -75,7 +75,7 @@ public enum PromptUnknownKind {
         return words.toString();
     }
 
-    /** Whether the UNKNOWN line writes this word for a kind (dictionary 1.4: a fact that does not apply is not written). */
+    /** Whether the UNKNOWN line writes this word for a kind (a fact that does not apply is not written). */
     public static boolean isWord(String word) {
         for (PromptUnknownKind kind : values()) {
             if (kind.word.equals(word)) {

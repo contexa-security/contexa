@@ -26,6 +26,7 @@ import io.contexa.contexaidentity.security.service.ott.ContexaOneTimeTokens;
 import io.contexa.contexaidentity.security.service.ott.EmailOneTimeTokenService;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -98,6 +99,7 @@ class CodeAndPasskeySignInAccountStateTest {
     }
 
     @Test
+    @DisplayName("A locked account does not sign in by code alone")
     void aLockedAccountDoesNotSignInByCodeAlone() throws Exception {
         AuthenticationProvider codeSignIn = codeSignIn(new OttAuthenticationAdapter());
 
@@ -105,6 +107,7 @@ class CodeAndPasskeySignInAccountStateTest {
     }
 
     @Test
+    @DisplayName("A disabled account does not sign in by code alone")
     void aDisabledAccountDoesNotSignInByCodeAlone() throws Exception {
         AuthenticationProvider codeSignIn = codeSignIn(new OttAuthenticationAdapter());
 
@@ -112,6 +115,7 @@ class CodeAndPasskeySignInAccountStateTest {
     }
 
     @Test
+    @DisplayName("A locked account does not pass the code step of the MFA flow")
     void aLockedAccountDoesNotPassTheCodeStepOfTheMfaFlow() throws Exception {
         AuthenticationProvider codeStep = codeSignIn(new MfaOttAuthenticationAdapter());
 
@@ -120,6 +124,7 @@ class CodeAndPasskeySignInAccountStateTest {
     }
 
     @Test
+    @DisplayName("An open account signs in by code")
     void anOpenAccountSignsInByCode() throws Exception {
         AuthenticationProvider codeSignIn = codeSignIn(new OttAuthenticationAdapter());
 
@@ -130,6 +135,7 @@ class CodeAndPasskeySignInAccountStateTest {
     }
 
     @Test
+    @DisplayName("A locked or disabled account does not sign in with a passkey")
     void aLockedOrDisabledAccountDoesNotSignInWithAPasskey() throws Exception {
         AuthenticationProvider passkeySignIn = passkeySignIn(new PasskeyAuthenticationAdapter());
 
@@ -141,6 +147,7 @@ class CodeAndPasskeySignInAccountStateTest {
     }
 
     @Test
+    @DisplayName("A locked account does not pass the passkey step of the MFA flow")
     void aLockedAccountDoesNotPassThePasskeyStepOfTheMfaFlow() throws Exception {
         AuthenticationProvider passkeyStep = passkeySignIn(new MfaPasskeyAuthenticationAdapter());
 
@@ -150,6 +157,7 @@ class CodeAndPasskeySignInAccountStateTest {
 
     /** Where Contexa owns the sign-in, a code signs Contexa's account in and the application's one store is not asked. */
     @Test
+    @DisplayName("Where Contexa owns the sign-in, a code signs Contexa's account in and not the application's user")
     void whereContexaOwnsTheSignInACodeSignsContexasAccountInAndNotTheApplicationsUser() throws Exception {
         contexaOwnsTheSignIn();
 
@@ -162,6 +170,7 @@ class CodeAndPasskeySignInAccountStateTest {
 
     /** Where Contexa owns the sign-in, a passkey signs Contexa's account in and the application's one store is not asked. */
     @Test
+    @DisplayName("Where Contexa owns the sign-in, a passkey signs Contexa's account in and not the application's user")
     void whereContexaOwnsTheSignInAPasskeySignsContexasAccountInAndNotTheApplicationsUser() throws Exception {
         contexaOwnsTheSignIn();
 
@@ -177,7 +186,7 @@ class CodeAndPasskeySignInAccountStateTest {
         UserDetailsService contexaAccounts = new InMemoryUserDetailsManager(
                 User.withUsername("administrator").password("{noop}x").roles("ADMIN").build());
         when(context.containsBean(ContexaUserStore.BEAN_NAME)).thenReturn(true);
-        // Contexa's store is taken by its name, a bean of the type or held (R-17)
+        // Contexa's store is taken by its name, a bean of the type or held
         when(context.getBean(ContexaUserStore.BEAN_NAME)).thenReturn(contexaAccounts);
     }
 
@@ -243,7 +252,7 @@ class CodeAndPasskeySignInAccountStateTest {
 
     /** A code whose value names the user it was issued to (the code service above hands it back so). */
     private static OneTimeTokenAuthenticationToken codeOf(String username) {
-        return OneTimeTokenAuthenticationToken.unauthenticated(username);
+        return new OneTimeTokenAuthenticationToken(username);
     }
 
     /** An assertion the relying party verifies as the passkey of the user. */

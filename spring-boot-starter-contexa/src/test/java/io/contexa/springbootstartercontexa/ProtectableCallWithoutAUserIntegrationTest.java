@@ -47,7 +47,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.DelegatingFilterProxyRegistrationBean;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -383,7 +383,7 @@ class ProtectableCallWithoutAUserIntegrationTest {
 
         /** The application's only chain: its token API. Its pages elsewhere are covered by no chain. */
         @Bean
-        SecurityFilterChain tokenChain(HttpSecurity http) throws Exception {
+        SecurityFilterChain tokenChain(HttpSecurity http) {
             return http.securityMatcher("/h/jwt/**")
                     .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                     .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))

@@ -9,7 +9,7 @@
  */
 package io.contexa.contexaidentity.security.exceptionhandling;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
@@ -88,7 +88,7 @@ class MfaAuthenticationEntryPointTest {
         assertThat(response.getRedirectedUrl()).endsWith("/mfa/challenge/passkey");
     }
 
-    /** IAM-D77: a console page whose name holds a step's name is not that step's page. */
+    /** A console page whose name holds a step's name is not that step's page. */
     @Test
     void aPageWhoseNameHoldsAStepNameGoesToTheLoginPage() throws Exception {
         when(defaultProvider.getPasskeyRegistrationPage()).thenReturn("/webauthn/register");
@@ -122,7 +122,7 @@ class MfaAuthenticationEntryPointTest {
     }
 
     private MfaAuthenticationEntryPoint boundEntryPoint() {
-        return new MfaAuthenticationEntryPoint(new ObjectMapper(), "/login", null)
+        return new MfaAuthenticationEntryPoint(ContexaJsonMappers.mapper(), "/login", null)
                 .withRuntimeDependencies(defaultProvider, flowUrlRegistry, stateMachineIntegrator);
     }
 

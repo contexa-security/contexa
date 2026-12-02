@@ -93,7 +93,7 @@ public class SecurityMonitoringService {
         this.batchProcessor = processor;
     }
 
-    /** Console design 7.5: counts the protected calls whose event was dropped after its batch failed; null counts none. */
+    /** Counts the protected calls whose event was dropped after its batch failed; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
     }

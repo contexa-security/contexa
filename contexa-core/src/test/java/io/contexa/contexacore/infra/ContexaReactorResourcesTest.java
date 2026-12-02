@@ -17,13 +17,13 @@ package io.contexa.contexacore.infra;
 
 import com.sun.net.httpserver.HttpServer;
 import io.netty.channel.EventLoopGroup;
-import io.netty.channel.SingleThreadEventLoop;
+import io.netty.channel.SingleThreadIoEventLoop;
 import io.netty.util.concurrent.EventExecutor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
-import org.springframework.boot.http.client.ClientHttpRequestFactorySettings;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import reactor.core.Scannable;
@@ -36,6 +36,7 @@ import reactor.netty.resources.ConnectionProvider;
 import reactor.netty.resources.LoopResources;
 
 import java.io.OutputStream;
+import java.lang.reflect.Method;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -154,7 +155,7 @@ class ContexaReactorResourcesTest {
         ClientHttpRequestFactoryBuilder<?> reactor = ClientHttpRequestFactoryBuilder.reactor()
                 .withHttpClientCustomizer(client -> client.doOnConnected(connection -> connectedOn.add(Thread.currentThread().getName())));
         RestClient client = RestClient.builder().requestFactory(ContexaReactorResources.onContexaLoops(reactor)
-                .build(ClientHttpRequestFactorySettings.defaults().withReadTimeout(Duration.ofMillis(300)))).build();
+                .build(HttpClientSettings.defaults().withReadTimeout(Duration.ofMillis(300)))).build();
 
         assertThat(client.get().uri(url("/answer")).retrieve().body(String.class)).isEqualTo("answered");
         assertThat(connectedOn).singleElement().satisfies(name -> assertThat(name).startsWith("contexa-ai-"));
@@ -242,11 +243,27 @@ class ContexaReactorResourcesTest {
         EventLoopGroup group = resources.onClient(LoopResources.DEFAULT_NATIVE);
         int channels = 0;
         for (EventExecutor executor : group) {
-            if (executor instanceof SingleThreadEventLoop loop) {
-                channels += loop.registeredChannels();
-            }
+            channels += registered(executor);
         }
         return channels;
+    }
+
+    /**
+     * The channels registered on one event loop. Netty 4.2's loops answer -1 to the public registeredChannels() and
+     * refuse registeredChannelsIterator(); the count is kept by SingleThreadIoEventLoop's protected
+     * getNumOfRegisteredChannels(), read here.
+     */
+    static int registered(EventExecutor executor) {
+        if (!(executor instanceof SingleThreadIoEventLoop loop)) {
+            return 0;
+        }
+        try {
+            Method count = SingleThreadIoEventLoop.class.getDeclaredMethod("getNumOfRegisteredChannels");
+            count.setAccessible(true);
+            return (int) count.invoke(loop);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Netty no longer counts the channels of an event loop", e);
+        }
     }
 
     static List<String> aliveThreads(String prefix) {

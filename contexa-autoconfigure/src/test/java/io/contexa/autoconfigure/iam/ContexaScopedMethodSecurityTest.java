@@ -78,10 +78,10 @@ class ContexaScopedMethodSecurityTest {
                         IamSecurityAutoConfiguration.ContexaScopedMethodSecurityConfiguration.class));
     }
 
-    /** M4 of docs/agent/운영모드-정상화-구현계획.md: Contexa's classes are guarded in every way of running Contexa, and only they are. */
+    /** Contexa's classes are guarded in every way of running Contexa, and only they are. */
     @ParameterizedTest(name = "{0} + {1}")
     @CsvSource({"SANDBOX, HOST_OWNED", "SANDBOX, CONTEXA_OWNED", "FULL, HOST_OWNED", "FULL, CONTEXA_OWNED"})
-    @DisplayName("어느 조합이든 Contexa 클래스의 @PreAuthorize만 집행하고 앱의 잠든 @PreAuthorize는 그대로 둔다")
+    @DisplayName("In every combination only the @PreAuthorize of Contexa's classes is enforced, and the application's dormant @PreAuthorize stays dormant")
     void contexasOwnClassesAreGuardedInEveryWayOfRunningAndTheApplicationsAreNot(String mode, String ownership) {
         runner(LegacySecurityApplication.Dormant.class, mode, ownership).run(context -> {
             assertThat(context).hasNotFailed();
@@ -99,12 +99,14 @@ class ContexaScopedMethodSecurityTest {
 
     /** With prePostEnabled the application's interceptor evaluates Contexa's annotations too; a second evaluation only repeats it. */
     @Test
+    @DisplayName("Legacy method security that reads @PreAuthorize is not doubled")
     void legacyMethodSecurityThatReadsPreAuthorizeIsNotDoubled() {
         assertThat(ContexaScopedMethodSecurity.servesPrePostTheLegacyWay(beansWith(LegacyPrePost.class))).isTrue();
     }
 
     /** securedEnabled alone reads no @PreAuthorize: Contexa's own would stand unguarded if the advisor stepped back. */
     @Test
+    @DisplayName("Legacy method security that does not read @PreAuthorize leaves Contexa's own guarded")
     void legacyMethodSecurityThatDoesNotReadPreAuthorizeLeavesContexasOwnGuarded() {
         assertThat(ContexaScopedMethodSecurity.servesPrePostTheLegacyWay(beansWith(LegacySecuredOnly.class))).isFalse();
         assertThat(ContexaScopedMethodSecurity.servesPrePostTheLegacyWay(beansWith(Object.class))).isFalse();
@@ -132,6 +134,7 @@ class ContexaScopedMethodSecurityTest {
     }
 
     @Test
+    @DisplayName("The application's dormant @PreAuthorize stays dormant")
     void theApplicationsDormantPreAuthorizeStaysDormant() {
         runner(LegacySecurityApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -143,6 +146,7 @@ class ContexaScopedMethodSecurityTest {
     }
 
     @Test
+    @DisplayName("Contexa's own @PreAuthorize is enforced")
     void contexasOwnPreAuthorizeIsEnforced() {
         runner(LegacySecurityApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -161,6 +165,7 @@ class ContexaScopedMethodSecurityTest {
     }
 
     @Test
+    @DisplayName("Contexa's expression handler is not published to the application")
     void contexasHandlerIsNotPublishedToTheApplication() {
         runner(LegacySecurityApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -171,6 +176,7 @@ class ContexaScopedMethodSecurityTest {
     }
 
     @Test
+    @DisplayName("An application that turned method security on itself is given no second interceptor")
     void anApplicationThatTurnedMethodSecurityOnItselfIsGivenNoSecondInterceptor() {
         runner(LegacySecurityApplication.Enabled.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -193,6 +199,7 @@ class ContexaScopedMethodSecurityTest {
     }
 
     @Test
+    @DisplayName("Contexa's advisor covers Contexa's classes and not the application's when nothing else is on")
     void contexasAdvisorCoversContexasClassesAndNotTheApplicationsWhenNothingElseIsOn() {
         runner(LegacySecurityApplication.Dormant.class).run(context -> {
             assertThat(context).hasNotFailed();
@@ -204,6 +211,7 @@ class ContexaScopedMethodSecurityTest {
     }
 
     @Test
+    @DisplayName("Method security switched on later by another auto-configuration takes over Contexa's classes")
     void methodSecuritySwitchedOnLaterByAnotherAutoConfigurationTakesOverContexasClasses() {
         runner(LegacySecurityApplication.Dormant.class)
                 .withConfiguration(AutoConfigurations.of(LaterMethodSecurity.class))

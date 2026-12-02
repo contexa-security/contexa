@@ -15,8 +15,9 @@
  */
 package io.contexa.autoconfigure.iam.xacml;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import io.contexa.autoconfigure.SpringAiModelAutoConfigurationsOff;
 import io.contexa.contexacommon.annotation.EnableAISecurity;
+import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsRuntimeApplier;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
@@ -33,7 +34,7 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
+import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -47,6 +48,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -75,7 +77,7 @@ class FullModeTokenCallsPostgresTest {
 
     private static final String USER = "fx6token";
     private static final String USER_PASSWORD = "fx6-token-password";
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
     private String database;
     private ConfigurableApplicationContext context;
@@ -93,6 +95,7 @@ class FullModeTokenCallsPostgresTest {
                         "contexa.datasource.password=" + password(),
                         "contexa.llm.selection.chat.mode=spring-primary",
                         "contexa.llm.selection.embedding.mode=spring-primary",
+                        SpringAiModelAutoConfigurationsOff.PROPERTY,
                         "contexa.auth.oauth2.client-secret=fx6-client-secret",
                         "contexa.security.zerotrust.mode=DISABLED")
                 .run();

@@ -147,7 +147,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-1: an agent's decision for a person is kept under the agent's key, never the person's")
+    @DisplayName("An agent's decision for a person is kept under the agent's key, never the person's")
     void anAgentsBlockForAPersonIsKeptUnderTheAgentsKey() {
         SecurityEvent event = SecurityEvent.builder()
                 .userId("alice")
@@ -168,21 +168,21 @@ class SecurityDecisionEnforcementHandlerTest {
         assertThat(handler.handle(context)).isTrue();
 
         verify(actionRepository).writeFinalAction(eq("alice::agent::report-agent"), eq(ZeroTrustAction.BLOCK), anyMap());
-        // docs/agent A5-5: what the enforcement did reaches the decision record written after it.
+        // What the enforcement did reaches the decision record written after it.
         assertThat(event.getMetadata()).containsEntry(AgentDecisionRecord.ENFORCEMENT_OUTCOME,
                 AgentDecisionRecord.APPLIED);
         verify(actionRepository).setBlockedFlag("alice::agent::report-agent");
         verify(blockingSignalBroadcaster).registerBlockAndAwait("alice::agent::report-agent");
         verify(actionRepository, never()).writeFinalAction(eq("alice"), any(ZeroTrustAction.class), anyMap());
         verify(actionRepository, never()).setBlockedFlag("alice");
-        // The agent is no blocked person: its suspension is the agent's (A5-3), not the people's block list.
+        // The agent is no blocked person: its suspension is the agent's, not the people's block list.
         verify(blockedUserRecorder, never()).recordBlock(any(), any(), any(), any(), any(), any(), any());
         verify(blockedUserRecorder, never()).recordBlock(any(), any(), any(), any(), any(), any(), any(), any());
         verify(blockedUserRecorder, never()).recordBlock(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("docs/agent A5-3: an agent's BLOCK stops the agent, and the steps reach the decision record")
+    @DisplayName("An agent's BLOCK stops the agent, and the steps reach the decision record")
     void anAgentsBlockStopsTheAgentAndTheStepsReachTheDecisionRecord() {
         AgentContainmentService containment = mock(AgentContainmentService.class);
         when(containment.onBlock(any(SecurityEvent.class), anyString()))
@@ -208,7 +208,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-4: a decision that narrows an agent's scope adds its step after the stop's")
+    @DisplayName("A decision that narrows an agent's scope adds its step after the stop's")
     void aNarrowingStepFollowsTheAgentsStopInTheDecisionRecord() {
         AgentContainmentService containment = mock(AgentContainmentService.class);
         when(containment.onBlock(any(SecurityEvent.class), anyString())).thenReturn(List.of("DELEGATION_REVOKED"));
@@ -236,7 +236,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-8: a decision that changes the subject's risk level is sent to every emitter; one that does not is not")
+    @DisplayName("A decision that changes the subject's risk level is sent to every emitter; one that does not is not")
     void aDecisionThatChangesTheRiskLevelIsSentOut() {
         List<RiskSignal> sent = new ArrayList<>();
         RiskSignalEmitter failing = signal -> {
@@ -259,7 +259,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("docs/agent G-9: in the report-only mode an agent's BLOCK stops, narrows and sends nothing")
+    @DisplayName("In the report-only mode an agent's BLOCK stops, narrows and sends nothing")
     void inTheReportOnlyModeAnAgentsBlockIsObservedOnly() {
         SecurityZeroTrustProperties shadow = new SecurityZeroTrustProperties();
         shadow.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
@@ -324,7 +324,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("docs/agent A5-3: a person's BLOCK stops no agent")
+    @DisplayName("A person's BLOCK stops no agent")
     void aPersonsBlockStopsNoAgent() {
         AgentContainmentService containment = mock(AgentContainmentService.class);
         handler.setAgentContainment(containment);
@@ -346,7 +346,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("an allowed request the learning promotion holds is held, not learned; another is learned (W5-1)")
+    @DisplayName("an allowed request the learning promotion holds is held, not learned; another is learned")
     void allowedRequest_heldForPromotionIsNotLearned() {
         LearningPromotionService promotion = mock(LearningPromotionService.class);
         handler.setLearningPromotionService(promotion);
@@ -366,7 +366,7 @@ class SecurityDecisionEnforcementHandlerTest {
 
     @Test
     @DisplayName("the promotion is asked before the observations are committed, so the work profile can leave a "
-            + "held request out (W5-1)")
+            + "held request out")
     void promotionIsAskedBeforeTheObservationsAreCommitted() {
         ContextObservationRecorder recorder = mock(ContextObservationRecorder.class);
         SecurityDecisionEnforcementHandler recording = recordingHandler(recorder,
@@ -383,7 +383,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("an ALLOW kept out by a stricter action in effect is committed as not learnable and not learned (W5-3)")
+    @DisplayName("an ALLOW kept out by a stricter action in effect is committed as not learnable and not learned")
     void anAllowKeptOutByAStricterActionLearnsNothing() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -401,7 +401,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("an ALLOW kept out by an active restriction sends no risk signal: the subject is still restricted (RL-13)")
+    @DisplayName("an ALLOW kept out by an active restriction sends no risk signal: the subject is still restricted")
     void anAllowKeptOutByARestrictionSendsNoRiskSignal() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -418,7 +418,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("a result whose processing ownership lapses before its write is neither written nor learned (W5-3)")
+    @DisplayName("a result whose processing ownership lapses before its write is neither written nor learned")
     void aResultThatLostItsOwnershipBeforeTheWriteLearnsNothing() {
         SecurityContextDataStore store = mock(SecurityContextDataStore.class);
         // Asked when the result arrives, when its enforcement starts and right before its write.
@@ -443,7 +443,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("the request a restriction stops is held to be learned once the user is verified (W5-2)")
+    @DisplayName("the request a restriction stops is held to be learned once the user is verified")
     void restrictionDecision_holdsTheRequestForLearningAfterVerification() {
         VerificationLearningService verification = mock(VerificationLearningService.class);
         handler.setVerificationLearningService(verification);
@@ -470,7 +470,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("a restriction observed in a shadow boundary holds nothing (W5-2)")
+    @DisplayName("a restriction observed in a shadow boundary holds nothing")
     void shadowRestriction_holdsNothing() {
         VerificationLearningService verification = mock(VerificationLearningService.class);
         handler.setVerificationLearningService(verification);
@@ -625,7 +625,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("the final outcome commits the request's context observations once (W2-7)")
+    @DisplayName("the final outcome commits the request's context observations once")
     void theFinalOutcomeCommitsTheContextObservationsOnce() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -645,7 +645,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("a request without a decision keeps its narrative and learns nothing (W2-7)")
+    @DisplayName("a request without a decision keeps its narrative and learns nothing")
     void aRequestWithoutADecisionKeepsItsNarrativeOnly() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -662,7 +662,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("a shadow decision is recorded in the session but learns nothing (W2-7)")
+    @DisplayName("a shadow decision is recorded in the session but learns nothing")
     void aShadowDecisionLearnsNothing() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -681,7 +681,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("a restored persisted decision commits the request's context observations under it (W2-7)")
+    @DisplayName("a restored persisted decision commits the request's context observations under it")
     void aRestoredDecisionCommitsTheContextObservations() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -699,7 +699,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("Q-15: the result of a request taken in before its account was deleted is observed, not enforced")
+    @DisplayName("The result of a request taken in before its account was deleted is observed, not enforced")
     void aResultOfARequestOfADeletedAccountIsObservedNotEnforced() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         ContextObservationRecorder recorder = new ContextObservationRecorder(store);
@@ -735,7 +735,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("Q-15: a promotion hold that runs after the purge of its request's account holds nothing")
+    @DisplayName("A promotion hold that runs after the purge of its request's account holds nothing")
     void aPromotionHoldThatRunsAfterThePurgeHoldsNothing() {
         InMemorySecurityContextDataStore store = new InMemorySecurityContextDataStore();
         DeletedAccountWriteFence fence = new DeletedAccountWriteFence(store, Duration.ofMinutes(13));
@@ -760,7 +760,7 @@ class SecurityDecisionEnforcementHandlerTest {
         assertThat(fence.discardedWrites()).containsEntry(DeletedAccountWriteFence.ENFORCEMENT, 1L);
     }
 
-    /** A handler whose learning executor keeps the tasks handed to it until the test runs them (QF-55). */
+    /** A handler whose learning executor keeps the tasks handed to it until the test runs them. */
     private SecurityDecisionEnforcementHandler handlerKeeping(List<Runnable> learning,
                                                               LearningPromotionService promotion) {
         SecurityDecisionEnforcementHandler keeping = new SecurityDecisionEnforcementHandler(actionRepository,
@@ -771,7 +771,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("QF-55: the baseline learning and the promotion hold work on a copy of the event taken at the "
+    @DisplayName("The baseline learning and the promotion hold work on a copy of the event taken at the "
             + "hand-over")
     void theLearningAfterTheEnforcementWorksOnACopyOfTheEvent() {
         List<Runnable> learning = new ArrayList<>();
@@ -814,7 +814,7 @@ class SecurityDecisionEnforcementHandlerTest {
     }
 
     @Test
-    @DisplayName("QF-55: the promotion hold reads the event through while the next handlers write on the request's "
+    @DisplayName("The promotion hold reads the event through while the next handlers write on the request's "
             + "event")
     void thePromotionHoldReadsTheEventThroughWhileTheNextHandlersWrite() throws Exception {
         List<Runnable> learning = new ArrayList<>();

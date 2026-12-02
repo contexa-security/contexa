@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * What an application keeps in the session for its own pages is no delegation: a person under a CHALLENGE stays under
- * it whatever the session holds. bridge v2 B6: no session value is read as a delegation at all (the session delegation
+ * it whatever the session holds. No session value is read as a delegation at all (the session delegation
  * resolver is gone); a delegation comes from an access token, an approved agent's own account or the
  * {@code ContexaSubject} an application hands Contexa.
  */
@@ -144,7 +144,7 @@ class SessionValuesAreNoDelegationTest {
     }
 
     @Test
-    @DisplayName("bridge v2: 세션에 앱이 이름을 붙여 둔 위임 객체도 위임으로 읽지 않아, 사람의 CHALLENGE가 그대로 남는다")
+    @DisplayName("A delegation object the application named in the session is not read as a delegation either, so the person's CHALLENGE stays")
     void aDelegationObjectTheApplicationNamedInTheSessionIsNoDelegation() throws Exception {
         session.setAttribute("agentDelegation", new HashMap<>(Map.of("agentId", "x", "delegated", true)));
 

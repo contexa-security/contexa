@@ -28,35 +28,35 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * K122, K127: the facts a reason cites read in words in the decision detail, their engine words included: an action,
+ * The facts a reason cites read in words in the decision detail, their engine words included: an action,
  * a resource class, an operating system, a login, a record state and a network zone by their words, a code of the
  * host by its code in words. Every kind of fact the engine states (DecisionFactsResolver, its records notation the
  * prompt draws and the conclusions notation of older decisions) reads with no engine word left, in both languages.
  */
 class ZeroTrustFactWordsTest {
 
-    /** The role scope fact of decision 3a43b81e (7-2, zt7-u34, CHALLENGE) as the engine gave it to the model. */
+    /** The role scope fact of a CHALLENGE decision as the engine gave it to the model. */
     private static final String RECORDS = "action EXPORT against the scope group's actions (READ); category"
             + " CUSTOMER_RECORDS against the scope group's categories (CUSTOMER_RECORDS); scope group of 25 other users;"
             + " evidence PROVISIONAL";
     private static final String ROLE_SCOPE = DecisionFactsResolver.ROLE_SCOPE;
 
     /**
-     * K127: the comparison of decision 9641e6a6 (7-2, zt7-u33, CHALLENGE) as the decision summary kept it, cut at its
-     * 300 characters inside the comparison of the class.
+     * The comparison of a CHALLENGE decision as the decision summary kept it, cut at its 300 characters
+     * inside the comparison of the class.
      */
     private static final String CUT_DEVIATIONS = "4 of 7 compared -> network 203.0.113.0/24 seen 0 of 1 on 0 of 1 days,"
             + " first time (baseline not established); device Firefox/118 on LINUX seen 0 of 1 on 0 of 1 days, first time"
             + " (baseline not established); action EXPORT seen 0 of 1 on 0 of 1 days, first time (baseline not"
             + " established); class SENSITIVE";
-    /** K127: the same comparisons of decision b473b097 (7-2, ALLOW), cut inside the network's days. */
+    /** The same comparisons of an ALLOW decision, cut inside the network's days. */
     private static final String CUT_SAME = "time 15 seen 1 of 1 on 1 of 1 days, first 11-18 Wed (19 min before this"
             + " request), last 11-18 Wed (19 min before this request); day Wed seen 1 of 1 on 1 of 1 days, first 11-18 Wed"
             + " (19 min before this request), last 11-18 Wed (19 min before this request); network 127.0.0.0/24 seen 1 of"
             + " 1 on 1 of 1 day";
 
     /**
-     * K127: a fact of every kind as the engine states it in the records notation the v1.0 prompt draws, from the
+     * A fact of every kind as the engine states it in the records notation the v1.0 prompt draws, from the
      * contexts the engine's own tests build (DecisionFactsResolverTest): records of the host with their states,
      * purposes and validity, the comparisons, the cohort, the move and the session's changes.
      */
@@ -128,7 +128,7 @@ class ZeroTrustFactWordsTest {
     private final ZeroTrustFactWords english = new ZeroTrustFactWords(messages, Locale.ENGLISH);
 
     @Test
-    @DisplayName("K122: the records notation of the role scope reads in words, no code left, in both languages")
+    @DisplayName("The records notation of the role scope reads in words, no code left, in both languages")
     void theRecordsNotationReadsInWords() {
         assertThat(korean.words(ROLE_SCOPE, RECORDS)).isEqualTo("요청한 행동 내보내기, 범위 그룹의 행동 읽기"
                 + " · 요청한 업무 범주 customer records, 범위 그룹의 업무 범주 customer records"
@@ -143,7 +143,7 @@ class ZeroTrustFactWordsTest {
     }
 
     @Test
-    @DisplayName("K122: the older notation's in and out, the denied lists and one other user read in words")
+    @DisplayName("The older notation's in and out, the denied lists and one other user read in words")
     void theOlderNotationReadsInWords() {
         String older = "action DELETE outside the scope group's actions (READ, WRITE); category PAYROLL within the scope"
                 + " group's categories (PAYROLL, HR_RECORDS); action in the scope group's denied actions; category in the"
@@ -158,7 +158,7 @@ class ZeroTrustFactWordsTest {
     }
 
     @Test
-    @DisplayName("K127: a part of no known notation keeps its text with its engine words in words; no value stays none")
+    @DisplayName("A part of no known notation keeps its text with its engine words in words; no value stays none")
     void whatReadsNoNotationKeepsItsTextWithItsEngineWordsInWords() {
         assertThat(korean.words(ROLE_SCOPE, "action EXPORT against the scope group's actions (READ); something new"))
                 .isEqualTo("요청한 행동 내보내기, 범위 그룹의 행동 읽기 · something new");
@@ -172,7 +172,7 @@ class ZeroTrustFactWordsTest {
     }
 
     @Test
-    @DisplayName("K127: the session's repeats of decisions 2e1d3d22, b473b097 and e4a65fcb (7-2) read in words")
+    @DisplayName("The session's repeats of three decisions read in words")
     void theRepeatsOfTheLiveDecisionsReadInWords() {
         String repeat = DecisionFactsResolver.REPEAT_IN_SESSION;
         assertThat(korean.words(repeat, "first READ of this target in this session"))
@@ -187,7 +187,7 @@ class ZeroTrustFactWordsTest {
     }
 
     @Test
-    @DisplayName("K127: a comparison the summary cut reads in words up to its last whole part, then an ellipsis")
+    @DisplayName("A comparison the summary cut reads in words up to its last whole part, then an ellipsis")
     void aComparisonTheSummaryCutReadsUpToItsLastWholePart() {
         assertThat(CUT_DEVIATIONS).hasSize(ZeroTrustFactWords.KEPT_LENGTH);
         assertThat(CUT_SAME).hasSize(ZeroTrustFactWords.KEPT_LENGTH);
@@ -211,7 +211,7 @@ class ZeroTrustFactWordsTest {
     }
 
     @Test
-    @DisplayName("K127: every kind of fact the engine states reads with no engine word left, Korean with no engine English")
+    @DisplayName("Every kind of fact the engine states reads with no engine word left, Korean with no engine English")
     void everyKindOfFactReadsWithNoEngineWordLeft() {
         assertThat(EVERY_KIND).hasSize(16);
         EVERY_KIND.forEach((name, value) -> {
@@ -245,11 +245,11 @@ class ZeroTrustFactWordsTest {
     }
 
     /**
-     * K143: an older decision's approval and ticket lines (v20 notation, as the engine draws them for the contexts of
+     * An older decision's approval and ticket lines (v20 notation, as the engine draws them for the contexts of
      * its own tests) keep the notes after their dash with their line, and the policy's satisfaction reads in words.
      */
     @Test
-    @DisplayName("K143: the v20 verdict notes and the policy satisfaction read in words, each line whole")
+    @DisplayName("The v20 verdict notes and the policy satisfaction read in words, each line whole")
     void theVerdictNotesOfTheOlderNotationReadInWords() {
         String approvals = "APR-1 by pm-11, APPROVED, PROJECT_TRANSFER, GB-500, up to 5,000 items, used 120 before this"
                 + " request, valid 09-29 03:17..10-01 03:17 (from 24 h before to 24 h after this request), decided 09-29"
@@ -298,9 +298,9 @@ class ZeroTrustFactWordsTest {
         });
     }
 
-    /** K143: a name the host writes as a code reads in words set apart as a name; an id of its own stays as written. */
+    /** A name the host writes as a code reads in words set apart as a name; an id of its own stays as written. */
     @Test
-    @DisplayName("K143: a host's code-like name reads in words as a name, the other ids as written")
+    @DisplayName("A host's code-like name reads in words as a name, the other ids as written")
     void aHostsCodeLikeNameReadsInWordsAsAName() {
         assertThat(korean.words(DecisionFactsResolver.APPROVAL, "APR_2026_01 by pm-11, APPROVED"))
                 .isEqualTo("\"apr 2026 01\" · 승인자 pm-11 · 승인됨");
@@ -313,7 +313,7 @@ class ZeroTrustFactWordsTest {
     }
 
     @Test
-    @DisplayName("K127: the conclusions notation of older decisions reads with no engine word left")
+    @DisplayName("The conclusions notation of older decisions reads with no engine word left")
     void theConclusionsNotationReadsWithNoEngineWordLeft() {
         Map<String, String> older = Map.of(
                 DecisionFactsResolver.DEVIATIONS_FROM_BASELINE, "2 of 9 compared -> network 203.0.113.0/24 seen 0 of 25"

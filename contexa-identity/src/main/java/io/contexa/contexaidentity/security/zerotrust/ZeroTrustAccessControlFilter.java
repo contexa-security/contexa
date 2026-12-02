@@ -72,7 +72,7 @@ import java.util.function.BooleanSupplier;
 public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
 
     public static final String BLOCK_MFA_FLOW_ATTRIBUTE = "BLOCK_MFA_FLOW";
-    /** docs/agent A5-1: the error of an agent request its own block stops. */
+    /** The error of an agent request its own block stops. */
     public static final String AGENT_BLOCKED = "AGENT_BLOCKED";
 
     private AgentContainmentService agentContainment;
@@ -138,14 +138,14 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         this.mfaFlowUrlRegistry = mfaFlowUrlRegistry;
     }
 
-    /** Keeps a request this filter stops under the decision in force in its session (N-SES-1). */
+    /** Keeps a request this filter stops under the decision in force in its session. */
     public void setUnanalysedRequestRecorder(UnanalysedRequestRecorder unanalysedRequestRecorder) {
         this.unanalysedRequestRecorder = unanalysedRequestRecorder;
     }
 
     /**
      * Whether decisions are enforced (the zero-trust mode is ENFORCE). Under SHADOW, OBSERVE or DISABLED nothing is
-     * stopped: a restriction stored earlier stays stored and applies again under ENFORCE (ownership design Q-5).
+     * stopped: a restriction stored earlier stays stored and applies again under ENFORCE.
      */
     public void setEnforcing(BooleanSupplier enforcing) {
         this.enforcing = enforcing != null ? enforcing : () -> true;
@@ -201,7 +201,7 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
 
         // Read before the decision in force: a BLOCK the response did not pass is one received after it.
         long responseStartNanos = System.nanoTime();
-        // docs/agent A5-1: an agent acting for the user reads and keeps its own decisions under its own key; the
+        // An agent acting for the user reads and keeps its own decisions under its own key; the
         // user's own requests keep the user ID.
         String principal = extractUserId(request);
         ZeroTrustSubject subject = ZeroTrustSubject.of(principal, delegationStamp(request));
@@ -224,7 +224,7 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         switch (currentAction) {
             case BLOCK -> {
                 if (delegatedAgent) {
-                    // An agent answers no factor made for people, so its block is not released by MFA (A5-3).
+                    // An agent answers no factor made for people, so its block is not released by MFA.
                     recordStopped(auth, ZeroTrustAction.BLOCK);
                     writeAgentBlocked(request, response);
                 } else {
@@ -324,7 +324,7 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         return own;
     }
 
-    /** A request stopped under the decision in force is kept in its session (N-SES-1). */
+    /** A request stopped under the decision in force is kept in its session. */
     private void recordStopped(Authentication auth, ZeroTrustAction action) {
         if (unanalysedRequestRecorder != null) {
             unanalysedRequestRecorder.recordRequest(auth, action);
@@ -571,13 +571,13 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
             Authentication auth = ContexaIdentity.of(request);
             String username = ContexaIdentity.userId(request);
 
-            // docs/agent A5-1, A5-3: an agent is no blocked person; the agent itself is stopped.
+            // An agent is no blocked person; the agent itself is stopped.
             if (agent && agentContainment != null) {
                 agentContainment.onBlock(subject, clientIdOf(auth),
                         null, "Auto-promoted from ESCALATE: TTL expired without resolution", requestId);
             }
             if (blockedUserRecorder != null && !agent) {
-                // A3-3 (R-01): the block keeps the request's tenant for the release's learning.
+                // The block keeps the request's tenant for the release's learning.
                 String tenantId = RequestInfoExtractor.extractTenantId(request);
                 String reason = "Auto-promoted from ESCALATE: TTL expired without resolution";
                 if (tenantId != null && !tenantId.isBlank()) {
@@ -606,7 +606,7 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         }
     }
 
-    /** docs/agent A5-1: an agent's request stopped by the agent's block; the person's account is not blocked. */
+    /** An agent's request stopped by the agent's block; the person's account is not blocked. */
     private void writeAgentBlocked(HttpServletRequest request, HttpServletResponse response) throws IOException {
         Map<String, Object> body = new HashMap<>();
         body.put("error", AGENT_BLOCKED);
@@ -620,7 +620,7 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
                 body);
     }
 
-    /** docs/agent A5-3: what stops an agent whose escalation turned into a block. */
+    /** What stops an agent whose escalation turned into a block. */
     public void setAgentContainment(AgentContainmentService agentContainment) {
         this.agentContainment = agentContainment;
     }
@@ -696,8 +696,8 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
     }
 
     /**
-     * The subject the decision is keyed by: the user Contexa names the request for (bridge v2,
-     * {@link ContexaIdentity#userId}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the
+     * The subject the decision is keyed by: the user Contexa names the request for
+     * ({@link ContexaIdentity#userId}), so a user the application's {@code ContexaSubjectMapper} or resolver named is the
      * one keyed, never the text of the application's own principal object.
      */
     private String extractUserId(HttpServletRequest request) {

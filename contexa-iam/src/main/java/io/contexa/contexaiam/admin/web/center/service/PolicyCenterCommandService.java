@@ -97,7 +97,7 @@ public class PolicyCenterCommandService {
     private static final String AUTO_POLICY_PREFIX = "AUTO_POLICY_FOR_";
 
     private final ResourceRegistryService resourceRegistryService;
-    /** Tells the other nodes to reload in the distributed mode (CF-02); null on a single node. */
+    /** Tells the other nodes to reload in the distributed mode; null on a single node. */
     @Setter
     private PolicyReloadBroadcaster policyReloadBroadcaster;
     /**
@@ -213,7 +213,7 @@ public class PolicyCenterCommandService {
                             return;
                         }
                         Permission perm = resource.getPermission();
-                        // K130: the reset takes the resource back to its definition and its permission with it
+                        // The reset takes the resource back to its definition and its permission with it
                         Map<String, Object> details = new LinkedHashMap<>();
                         details.put("resourceId", id);
                         details.put("statusBefore", resource.getStatus().name());
@@ -292,7 +292,7 @@ public class PolicyCenterCommandService {
                         continue;
                     }
 
-                    // D67: the resource is the target and the description of the policy: refused beyond its column.
+                    // The resource is the target and the description of the policy: refused beyond its column.
                     ConsoleInput.required(messageSource, "policy.field.target.identifier", item.getResourceIdentifier(),
                             DefaultPolicyService.TEXT_MAX);
                     String crudCondition = new TreeSet<>(item.getCrudPermissions()).stream()
@@ -415,7 +415,7 @@ public class PolicyCenterCommandService {
 
     /**
      * Rewrites the URL_/METHOD_ authorities of policy conditions as CRUD permissions, when an administrator asks for it.
-     * It no longer runs at every start (D41): the resource definition and the access center write URL_/METHOD_
+     * It no longer runs at every start: the resource definition and the access center write URL_/METHOD_
      * authorities today, and a rewrite nobody asked for changed what saved policies mean. An authority no permission
      * has is kept as it is, each policy changed gets a version to roll back to, the automatic policies of the roles
      * are left to the synchronization that writes them, and the policies are reloaded once the change has committed.
@@ -437,7 +437,7 @@ public class PolicyCenterCommandService {
     }
 
     /**
-     * Deletes the automatic URL_/METHOD_ permissions nothing uses any more (D40). The resource definition makes
+     * Deletes the automatic URL_/METHOD_ permissions nothing uses any more. The resource definition makes
      * permissions of the same shape today, so the shape alone does not tell an old one: a permission is deleted only
      * when no resource is linked to it, no role, group role or account role carries it, and no policy condition names
      * it. A permission still in use is kept and named in the answer, and no grant is ever removed with it.
@@ -465,7 +465,7 @@ public class PolicyCenterCommandService {
             if (!deletedIds.isEmpty()) {
                 permissionRepository.deleteAllByIds(deletedIds);
                 permissionRepository.flush();
-                // K130: each permission the cleanup deleted, as the permission screen records a deletion
+                // Each permission the cleanup deleted, as the permission screen records a deletion
                 for (Permission perm : oldPerms) {
                     if (deletedIds.contains(perm.getId())) {
                         Map<String, Object> details = new LinkedHashMap<>();
@@ -536,7 +536,7 @@ public class PolicyCenterCommandService {
     }
 
     /**
-     * N5: how many permissions nothing uses, by the rule of the cleanup ({@link #isInUse}): no resource links it, no
+     * How many permissions nothing uses, by the rule of the cleanup ({@link #isInUse}): no resource links it, no
      * role, group role or account role carries it, and no policy condition names it.
      */
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
@@ -614,7 +614,7 @@ public class PolicyCenterCommandService {
                 policyEnrichmentService.enrichPolicyWithFriendlyDescription(policy);
                 policyRepository.save(policy);
                 migrated++;
-                // K130: a policy the migration rewrote is a policy changed, as an edit of the policy form records it
+                // A policy the migration rewrote is a policy changed, as an edit of the policy form records it
                 Map<String, Object> details = new LinkedHashMap<>();
                 details.put("policyId", policy.getId());
                 details.put("policyName", policy.getName());
@@ -631,7 +631,7 @@ public class PolicyCenterCommandService {
         StringBuilder sb = new StringBuilder();
         while (matcher.find()) {
             String authority = SpelLiteral.unquote(matcher.group(1));
-            // An authority no permission has is kept: it is not known what it stood for (D41).
+            // An authority no permission has is kept: it is not known what it stood for.
             String replacement = authority.startsWith("URL_") || authority.startsWith("METHOD_")
                     ? resolvePermissionToCrud(authority).map(SpelLiteral::hasAuthority).orElse(matcher.group())
                     : matcher.group();

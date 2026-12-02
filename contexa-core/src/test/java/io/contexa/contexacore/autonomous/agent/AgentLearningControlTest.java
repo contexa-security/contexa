@@ -26,6 +26,7 @@ import io.contexa.contexacore.autonomous.store.InMemorySecurityContextDataStore;
 import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/agent A3-8 (AG-11j): an administrator quarantines, releases or removes what an agent, or one of its delegations,
+ * An administrator quarantines, releases or removes what an agent, or one of its delegations,
  * learned; the learning of people and of other agents stays.
  */
 class AgentLearningControlTest {
@@ -67,6 +68,7 @@ class AgentLearningControlTest {
     }
 
     @Test
+    @DisplayName("A quarantined agent neither learns nor is read until the release")
     void aQuarantinedAgentNeitherLearnsNorIsReadUntilTheRelease() {
         when(records.quarantineAgentRecords("agt-1", null)).thenReturn(3);
         when(records.releaseAgentRecords(any(), any(), any())).thenReturn(3);
@@ -96,6 +98,7 @@ class AgentLearningControlTest {
      * and the agent's baseline (kept per agent) goes on.
      */
     @Test
+    @DisplayName("A quarantined delegation quarantines its records only")
     void aQuarantinedDelegationQuarantinesItsRecordsOnly() {
         control.quarantine("agt-1", "dlg-1");
 
@@ -112,6 +115,7 @@ class AgentLearningControlTest {
     }
 
     @Test
+    @DisplayName("Releasing the agent keeps the records of its delegations still quarantined")
     void releasingTheAgentKeepsTheRecordsOfItsDelegationsStillQuarantined() {
         control.quarantine("agt-1", "dlg-1");
         control.quarantine("agt-1", null);
@@ -126,6 +130,7 @@ class AgentLearningControlTest {
     }
 
     @Test
+    @DisplayName("Releasing a delegation of an agent still quarantined changes no record")
     void releasingADelegationOfAnAgentStillQuarantinedChangesNoRecord() {
         control.quarantine("agt-1", null);
         control.quarantine("agt-1", "dlg-1");
@@ -139,6 +144,7 @@ class AgentLearningControlTest {
     }
 
     @Test
+    @DisplayName("Removing the agent removes its baselines observations and records in every tenant only")
     void removingTheAgentRemovesItsBaselinesObservationsAndRecordsInEveryTenantOnly() {
         when(records.removeAgentRecords("agt-1", null)).thenReturn(4);
         baselineStore.saveUserBaseline("t-1::alice::agent::agt-1", baseline("alice"));
@@ -165,6 +171,7 @@ class AgentLearningControlTest {
     }
 
     @Test
+    @DisplayName("Removing a delegation removes its records only")
     void removingADelegationRemovesItsRecordsOnly() {
         when(records.removeAgentRecords("agt-1", "dlg-1")).thenReturn(2);
         baselineStore.saveUserBaseline("alice::agent::agt-1", baseline("alice"));
@@ -176,6 +183,7 @@ class AgentLearningControlTest {
     }
 
     @Test
+    @DisplayName("An agent is required and a quarantine needs a store that keeps it")
     void anAgentIsRequiredAndAQuarantineNeedsAStoreThatKeepsIt() {
         AgentLearningControl withoutStore = new AgentLearningControl(null, null, null);
 

@@ -32,7 +32,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
-import org.springframework.ai.anthropic.api.AnthropicApi;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 
@@ -132,8 +131,7 @@ class DynamicModelSelectionStrategyTest {
     @Test
     void thePrimaryModelWithoutARequestIsNoFallbackAndNamesItsProvider() {
         ChatModel anthropic = AnthropicChatModel.builder()
-                .anthropicApi(AnthropicApi.builder().apiKey("test").build())
-                .defaultOptions(AnthropicChatOptions.builder().model("claude-haiku-5-5").build())
+                .options(AnthropicChatOptions.builder().apiKey("test").model("claude-haiku-5-5").build())
                 .build();
         DynamicModelSelectionStrategy strategy = new DynamicModelSelectionStrategy(modelRegistry,
                 new TieredLLMProperties(), anthropic);

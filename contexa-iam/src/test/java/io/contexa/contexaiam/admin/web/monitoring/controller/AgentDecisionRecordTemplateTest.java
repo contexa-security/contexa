@@ -24,6 +24,7 @@ import io.contexa.contexacore.autonomous.agent.AgentRegistrationRequest;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentRegistry;
 import io.contexa.contexacore.autonomous.agent.InMemoryDelegationRegistry;
 import io.contexa.contexaiam.admin.web.agent.dto.AgentView;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.data.domain.PageImpl;
@@ -46,12 +47,13 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/agent A5-5: the decision record fields on the console (AM-5, AM-1, AM-2), rendered from the real templates. */
+/** The decision record fields on the console, rendered from the real templates. */
 class AgentDecisionRecordTemplateTest {
 
     private final SpringTemplateEngine engine = engine();
 
     @Test
+    @DisplayName("The monitor list offers the subject chips and names the agent of a decision")
     void theMonitorListOffersTheSubjectChipsAndNamesTheAgentOfADecision() {
         AuditLog row = agentDecision();
         Map<String, Object> variables = new HashMap<>(Map.of("logPage", new PageImpl<>(List.of(row)), "hours", 24,
@@ -71,6 +73,7 @@ class AgentDecisionRecordTemplateTest {
     }
 
     @Test
+    @DisplayName("The monitor detail shows the record fields and the delegation as recorded")
     void theMonitorDetailShowsTheRecordFieldsAndTheDelegationAsRecorded() {
         InMemoryDelegationRegistry delegations = new InMemoryDelegationRegistry();
         AgentDelegation delegation = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent",
@@ -99,6 +102,7 @@ class AgentDecisionRecordTemplateTest {
     }
 
     @Test
+    @DisplayName("The agent screens show the latest decision and the latest records")
     void theAgentScreensShowTheLatestDecisionAndTheLatestRecords() {
         InMemoryAgentRegistry registry = new InMemoryAgentRegistry();
         registry.register(new AgentRegistrationRequest(null, "report-agent", "Report agent", "report",
@@ -161,7 +165,7 @@ class AgentDecisionRecordTemplateTest {
         ClassLoaderTemplateResolver templates = resolver("templates/", 2);
         ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
         messages.setBasename("contexa/i18n/messages");
-        // K95: the JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
+        // The JDK keeps one bundle per base name and locale for the whole test JVM; read as the product reads it
         // (UTF-8), or a later test of the JVM gets this one's ISO-8859-1 text.
         messages.setDefaultEncoding("UTF-8");
         messages.setFallbackToSystemLocale(false);

@@ -35,7 +35,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
- * The narrowed scopes of agents kept in the Contexa database (table {@code ctxa_agent_scope_restriction}, docs/agent A5-4).
+ * The narrowed scopes of agents kept in the Contexa database (table {@code ctxa_agent_scope_restriction}).
  * A narrowing is a compare-and-set on the row it read, so two decisions narrowing the same agent at once both apply
  * and neither widens the other.
  */
