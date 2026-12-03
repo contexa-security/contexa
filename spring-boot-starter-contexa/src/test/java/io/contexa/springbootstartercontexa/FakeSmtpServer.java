@@ -31,6 +31,7 @@ final class FakeSmtpServer implements AutoCloseable {
     enum Mode { ANSWERS, CUTS, SILENT, DOWN }
 
     private static final String LINE_END = "\r\n";
+    private static final long ACCEPTOR_EXIT_MILLIS = 5_000;
 
     private final int port;
     private final List<String> messages = new CopyOnWriteArrayList<>();
@@ -38,6 +39,7 @@ final class FakeSmtpServer implements AutoCloseable {
     private final AtomicInteger connections = new AtomicInteger();
     private volatile Mode mode = Mode.ANSWERS;
     private ServerSocket listener;
+    private Thread acceptor;
 
     FakeSmtpServer() throws IOException {
         this.listener = bind(0);
@@ -62,10 +64,7 @@ final class FakeSmtpServer implements AutoCloseable {
     synchronized void mode(Mode next) throws IOException {
         releaseHeld();
         if (next == Mode.DOWN) {
-            if (listener != null) {
-                listener.close();
-                listener = null;
-            }
+            stopListening();
         } else if (listener == null) {
             listener = bind(port);
             accept(listener);
@@ -115,9 +114,26 @@ final class FakeSmtpServer implements AutoCloseable {
     @Override
     public synchronized void close() throws IOException {
         releaseHeld();
-        if (listener != null) {
-            listener.close();
-            listener = null;
+        stopListening();
+    }
+
+    /**
+     * Closes the listening socket and waits until the thread that accepted on it has left. On Linux the port is released
+     * only then: right after {@code close()} alone a connection can still be taken.
+     */
+    private void stopListening() throws IOException {
+        if (listener == null) {
+            return;
+        }
+        listener.close();
+        listener = null;
+        try {
+            acceptor.join(ACCEPTOR_EXIT_MILLIS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        if (acceptor.isAlive()) {
+            throw new IOException("the accepting thread did not leave after the listening socket was closed");
         }
     }
 
@@ -136,7 +152,7 @@ final class FakeSmtpServer implements AutoCloseable {
     }
 
     private void accept(ServerSocket socket) {
-        Thread acceptor = new Thread(() -> {
+        acceptor = new Thread(() -> {
             while (!socket.isClosed()) {
                 Socket client;
                 try {

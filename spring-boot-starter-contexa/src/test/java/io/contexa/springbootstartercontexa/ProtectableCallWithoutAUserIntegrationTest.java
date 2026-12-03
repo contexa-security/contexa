@@ -155,9 +155,11 @@ class ProtectableCallWithoutAUserIntegrationTest {
     static void stop() {
         if (withContexa != null) {
             withContexa.close();
+            withContexa = null;
         }
         if (alone != null) {
             alone.close();
+            alone = null;
         }
     }
 

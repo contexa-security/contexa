@@ -94,6 +94,7 @@ class ProtectableCallWithoutAUserContexaOwnedIntegrationTest {
     static void stop() {
         if (application != null) {
             application.close();
+            application = null;
         }
     }
 

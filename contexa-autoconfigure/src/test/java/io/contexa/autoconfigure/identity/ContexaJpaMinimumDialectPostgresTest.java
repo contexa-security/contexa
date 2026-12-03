@@ -154,10 +154,10 @@ class ContexaJpaMinimumDialectPostgresTest {
      */
     private static final Pattern FAILING_ROW = Pattern.compile("(?s)(?:Detail|세부 정보): .*?(?=\\]|$)");
     /**
-     * The version of the dialect settled without reaching the database: the oldest PostgreSQL version Hibernate supports
-     * (Hibernate 7.4 PostgreSQLDialect.MINIMUM_VERSION, 14; Hibernate 6.6 had 12).
+     * The version of the dialect settled without reaching the database: the oldest PostgreSQL version the Hibernate on the
+     * class path supports, which differs between the Spring Boot 4 lines the tests run on.
      */
-    private static final String MINIMUM_DIALECT_VERSION = "14.0";
+    private static final String MINIMUM_DIALECT_VERSION = String.valueOf(new PostgreSQLDialect().getVersion());
     private static final Pattern IDENTITY_HASH = Pattern.compile("@[0-9a-f]{4,}");
     private static final Pattern GENERATED_CLASS = Pattern.compile("\\$Proxy\\d+|\\$\\$SpringCGLIB\\$\\$\\d+|\\$HibernateProxy\\$\\w+");
 

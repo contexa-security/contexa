@@ -30,8 +30,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerAutoConfiguration;
+import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -48,6 +49,7 @@ import org.springframework.security.oauth2.server.authorization.settings.Authori
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.util.ClassUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -151,7 +153,7 @@ class OAuth2PlaneByModeTest {
     void springBootMakesTheDecoderOfTheApplicationsProperties(String mode) {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(IdentityOAuth2AutoConfiguration.class,
-                        OAuth2ResourceServerAutoConfiguration.class))
+                        resourceServerAutoConfiguration()))
                 .withUserConfiguration(Surroundings.class, ApplicationsChain.class)
                 .withPropertyValues(ContexaOperatingProfile.PROP_MODE + "=" + mode,
                         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=https://issuer.example.test/jwks")
@@ -160,6 +162,19 @@ class OAuth2PlaneByModeTest {
                     assertThat(context.getBeanNamesForType(JwtDecoder.class)).hasSize(1)
                             .doesNotContain(OAuth2StateAdapter.CONTEXA_JWT_DECODER);
                 });
+    }
+
+    /**
+     * Spring Boot's servlet resource server auto-configuration, taken from the list of auto-configurations on the class
+     * path: its package differs between the Spring Boot 4 lines the tests run on.
+     */
+    private static Class<?> resourceServerAutoConfiguration() {
+        ClassLoader classLoader = OAuth2PlaneByModeTest.class.getClassLoader();
+        String name = ImportCandidates.load(AutoConfiguration.class, classLoader).getCandidates().stream()
+                .filter(candidate -> candidate.endsWith(".OAuth2ResourceServerAutoConfiguration"))
+                .findFirst()
+                .orElseThrow();
+        return ClassUtils.resolveClassName(name, classLoader);
     }
 
     /**

@@ -139,6 +139,7 @@ class MfaCodeMailOutageIntegrationTest {
     static void stop() throws Exception {
         if (application != null) {
             application.close();
+            application = null;
         }
         if (mail != null) {
             mail.close();

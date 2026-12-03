@@ -51,6 +51,8 @@ subprojects {
 
     tasks.named('test') {
         useJUnitPlatform()
+        // The modules start many applications in one test JVM; Gradle's default of 512 MB is too small for them.
+        maxHeapSize = '1g'
         jvmArgs '-XX:+EnableDynamicAgentLoading', '-Dorg.mockito.mock.maker=mock-maker-subclass'
         finalizedBy jacocoTestReport
     }

@@ -66,6 +66,13 @@ jobs:
       - name: Build
         run: ./gradlew clean compileJava
 
+      # The tests that count the statements of a request path read pg_stat_statements, which PostgreSQL loads only at start.
+      - name: Load pg_stat_statements
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -v ON_ERROR_STOP=1 -U admin -d contexa -c "ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements'"
+          docker restart ${{ job.services.postgres.id }}
+          timeout 60 sh -c 'until docker exec ${{ job.services.postgres.id }} pg_isready -h 127.0.0.1 -U admin -d contexa; do sleep 1; done'
+
       - name: Run tests
         env:
           CONTEXA_TEST_DB_URL: jdbc:postgresql://localhost:5432/contexa
