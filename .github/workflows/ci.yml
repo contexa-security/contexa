@@ -25,8 +25,9 @@ jobs:
             spring-boot: '4.0.10'
 
     services:
+      # Contexa keeps its vectors in its own database: PostgreSQL with the pgvector extension.
       postgres:
-        image: postgres:15
+        image: pgvector/pgvector:pg15
         env:
           POSTGRES_DB: contexa
           POSTGRES_USER: admin
@@ -73,7 +74,8 @@ jobs:
           CONTEXA_TEST_REDIS_HOST: 127.0.0.1
           CONTEXA_TEST_REDIS_PORT: 16379
           CONTEXA_BACKLOG_REDIS_PORT: 16379
-        run: ./gradlew test jacocoTestReport -PcontexaTestJava=${{ matrix.test-java }} ${{ matrix.spring-boot && format('-PcontexaTestSpringBoot={0}', matrix.spring-boot) || '' }}
+        # --continue: a failing module does not keep the tests of the other modules from running.
+        run: ./gradlew test jacocoTestReport --continue -PcontexaTestJava=${{ matrix.test-java }} ${{ matrix.spring-boot && format('-PcontexaTestSpringBoot={0}', matrix.spring-boot) || '' }}
 
       - name: Upload test reports
         if: always()

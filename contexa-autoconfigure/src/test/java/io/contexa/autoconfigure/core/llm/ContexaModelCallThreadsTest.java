@@ -40,7 +40,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The threads of a servlet application that mounts Contexa's model clients, read from a JVM that runs nothing else
  * ({@link ModelCallThreadsProbe}). Reactor Netty runs a client given no event loop on the JVM's global one,
- * {@code reactor-http-nio-N}, all of its threads (as many as cores) at its first use, and Reactor runs a time limit given no
+ * {@code reactor-http-nio-N} (on Linux with the native transport, {@code reactor-http-epoll-N}), all of its threads (as many as
+ * cores) at its first use, and Reactor runs a time limit given no
  * scheduler on its global {@code parallel-N}: an application's own WebClient and reactive code share both. Contexa's model calls
  * must start neither, run on threads of its own whose names say so, share nothing with the application's WebClient, and leave no
  * thread behind when the application closes.
@@ -50,6 +51,8 @@ class ContexaModelCallThreadsTest {
 
     private static final int EVENT_LOOP_THREADS = 2;
     private static final int TIMER_THREADS = 2;
+    /** The threads of the JVM's shared client event loop; the transport named after this prefix is the platform's. */
+    private static final String SHARED_LOOP = "reactor-http-";
 
     @TempDir
     Path workDir;
@@ -65,7 +68,7 @@ class ContexaModelCallThreadsTest {
         Set<String> before = names(probe, "THREADS before");
         Set<String> added = added(before, names(probe, "THREADS contexa"));
         assertThat(added).as("threads that the application and Contexa's calls added").isNotEmpty()
-                .noneMatch(name -> name.startsWith("reactor-http-nio-"))
+                .noneMatch(name -> name.startsWith(SHARED_LOOP))
                 .noneMatch(name -> name.startsWith("parallel-"));
         assertThat(added.stream().filter(name -> name.startsWith("contexa-ai-"))).hasSizeBetween(1, EVENT_LOOP_THREADS);
         assertThat(added.stream().filter(name -> name.startsWith("contexa-timer-"))).hasSizeBetween(1, TIMER_THREADS);
@@ -75,7 +78,7 @@ class ContexaModelCallThreadsTest {
         // what the same application without Contexa has once it has closed, and what is left with Contexa beyond it
         Set<String> leftByContexa = added(names(run("no-contexa"), "THREADS closed"), afterClose);
         System.out.println("[probe] left after the close beyond the application without Contexa: " + leftByContexa);
-        assertThat(leftByContexa).noneMatch(name -> name.startsWith("reactor-http-nio-")).noneMatch(name -> name.startsWith("parallel-"))
+        assertThat(leftByContexa).noneMatch(name -> name.startsWith(SHARED_LOOP)).noneMatch(name -> name.startsWith("parallel-"))
                 .noneMatch(name -> name.startsWith("contexa-ai-")).noneMatch(name -> name.startsWith("contexa-timer-"));
     }
 
@@ -85,11 +88,11 @@ class ContexaModelCallThreadsTest {
 
         assertThat(probe.get("RESULT")).contains("chat=ALLOW").contains("ALLOW for this request").contains("embedding=3");
         // the application's own calls run on the JVM's event loop, as they do without Contexa
-        assertThat(probe.get("HOSTCALL")).startsWith("reactor-http-nio-");
-        Set<String> hostLoops = names(probe, "THREADS host").stream().filter(name -> name.startsWith("reactor-http-nio-"))
+        assertThat(probe.get("HOSTCALL")).startsWith(SHARED_LOOP);
+        Set<String> hostLoops = names(probe, "THREADS host").stream().filter(name -> name.startsWith(SHARED_LOOP))
                 .collect(Collectors.toCollection(TreeSet::new));
         Set<String> afterContexa = names(probe, "THREADS contexa");
-        assertThat(afterContexa.stream().filter(name -> name.startsWith("reactor-http-nio-")).toList()).containsExactlyElementsOf(hostLoops);
+        assertThat(afterContexa.stream().filter(name -> name.startsWith(SHARED_LOOP)).toList()).containsExactlyElementsOf(hostLoops);
         assertThat(afterContexa).noneMatch(name -> name.startsWith("parallel-"));
         // the connections on the application's event loop are the application's: Contexa's calls registered none there
         assertThat(globalChannels(probe.get("CHANNELS contexa"))).isEqualTo(globalChannels(probe.get("CHANNELS host")));
