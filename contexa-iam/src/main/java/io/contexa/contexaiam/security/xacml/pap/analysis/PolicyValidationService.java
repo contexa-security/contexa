@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Unified policy validation service that combines conflict and duplicate detection.
@@ -58,7 +59,7 @@ public class PolicyValidationService {
     /** How long the dashboard's report is kept at most, for changes no reload follows (the role hierarchy). */
     private static final Duration DASHBOARD_REPORT_LIFETIME = Duration.ofMinutes(5);
 
-    private final Object dashboardReportLock = new Object();
+    private final ReentrantLock dashboardReportLock = new ReentrantLock();
     private volatile DashboardReport dashboardReport;
 
     /**
@@ -146,7 +147,8 @@ public class PolicyValidationService {
         if (kept != null && kept.isCurrent(generation)) {
             return kept.report();
         }
-        synchronized (dashboardReportLock) {
+        dashboardReportLock.lock();
+        try {
             kept = dashboardReport;
             if (kept != null && kept.isCurrent(generation)) {
                 return kept.report();
@@ -154,6 +156,8 @@ public class PolicyValidationService {
             FullValidationReport report = validateAll();
             dashboardReport = new DashboardReport(generation, Instant.now(), report);
             return report;
+        } finally {
+            dashboardReportLock.unlock();
         }
     }
 

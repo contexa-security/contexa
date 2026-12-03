@@ -22,6 +22,7 @@ import io.contexa.contexacore.autonomous.baseline.BaselineLearningLossMetrics;
 import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.tiered.cache.VectorStoreCacheLayer;
 import io.contexa.contexacore.domain.VectorDocumentType;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.infra.lock.DistributedLockService;
 import io.contexa.contexacore.properties.ContexaRagProperties;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
@@ -195,7 +196,7 @@ public class CoreRAGAutoConfiguration {
     /** Vector searches and stores; all configured threads run before work queues. */
     @Bean(name = "contexaVectorOperationExecutor", destroyMethod = "shutdown", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaVectorOperationExecutor")
-    public ExecutorService vectorOperationExecutor(PgVectorStoreProperties pgVectorStoreProperties) {
+    public ExecutorService vectorOperationExecutor(PgVectorStoreProperties pgVectorStoreProperties, Environment environment) {
         int threads = Math.max(1, pgVectorStoreProperties.getParallelThreads());
         ThreadPoolExecutor pool = new ThreadPoolExecutor(
                 threads,
@@ -203,7 +204,8 @@ public class CoreRAGAutoConfiguration {
                 60L,
                 TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(1000),
-                namedThreadFactory("contexa-vector-operation-"),
+                ContexaVirtualThreads.factory(environment, "contexa-vector-operation-",
+                        namedThreadFactory("contexa-vector-operation-")),
                 new ThreadPoolExecutor.AbortPolicy());
         // threads that have nothing to do are given back: the pool grows with the work and shrinks without it
         pool.allowCoreThreadTimeOut(true);

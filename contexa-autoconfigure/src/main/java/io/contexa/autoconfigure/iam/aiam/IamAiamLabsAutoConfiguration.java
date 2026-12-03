@@ -21,6 +21,7 @@ import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.store.ContexaWorkCallerRunsPolicy;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.properties.ContexaRagProperties;
 import io.contexa.contexacore.std.pipeline.PipelineOrchestrator;
 import io.contexa.contexaiam.admin.web.auth.service.impl.RoleHierarchyService;
@@ -44,6 +45,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.MessageSource;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 
@@ -64,12 +66,13 @@ public class IamAiamLabsAutoConfiguration {
 
     @Bean(name = "contexaPolicyGenerationCollectionExecutor", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaPolicyGenerationCollectionExecutor")
-    public Executor policyGenerationCollectionExecutor() {
+    public Executor policyGenerationCollectionExecutor(Environment environment) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(2);
         executor.setMaxPoolSize(6);
         executor.setQueueCapacity(300);
         executor.setThreadNamePrefix("contexa-policy-collection-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-policy-collection-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);

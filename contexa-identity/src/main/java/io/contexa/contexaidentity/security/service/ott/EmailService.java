@@ -15,9 +15,12 @@
  */
 package io.contexa.contexaidentity.security.service.ott;
 
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.core.env.Environment;
+import org.springframework.lang.Nullable;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -30,6 +33,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -85,19 +89,28 @@ public class EmailService implements DisposableBean {
      * application's mail settings name none; zero or less leaves the settings as they are
      */
     public EmailService(JavaMailSender mailSender, int maxConcurrentSends, int sendWaitSeconds, int smtpTimeoutSeconds) {
-        this(mailSender, Duration.ofSeconds(Math.max(1, sendWaitSeconds)), Math.max(1, maxConcurrentSends));
+        this(mailSender, maxConcurrentSends, sendWaitSeconds, smtpTimeoutSeconds, null);
+    }
+
+    /**
+     * @param environment the application's environment: the mail threads are virtual threads when the application runs
+     * its blocking work on them, and the mail server still holds as many of them as it does now; null for platform threads
+     */
+    public EmailService(JavaMailSender mailSender, int maxConcurrentSends, int sendWaitSeconds, int smtpTimeoutSeconds,
+                        @Nullable Environment environment) {
+        this(mailSender, Duration.ofSeconds(Math.max(1, sendWaitSeconds)), Math.max(1, maxConcurrentSends), environment);
         limitSmtpSteps(mailSender, smtpTimeoutSeconds);
     }
 
     EmailService(JavaMailSender mailSender, Duration wait) {
-        this(mailSender, wait, SENDERS);
+        this(mailSender, wait, SENDERS, null);
     }
 
-    private EmailService(JavaMailSender mailSender, Duration wait, int sendersAtOnce) {
+    private EmailService(JavaMailSender mailSender, Duration wait, int sendersAtOnce, @Nullable Environment environment) {
         this.mailSender = mailSender;
         this.wait = wait;
         this.sendersAtOnce = sendersAtOnce;
-        this.senders = mailSender == null ? null : senders(sendersAtOnce);
+        this.senders = mailSender == null ? null : senders(sendersAtOnce, environment);
     }
 
     /**
@@ -181,14 +194,17 @@ public class EmailService implements DisposableBean {
     }
 
     /** Threads that are made when a mail is to be sent and end a minute after the last one. */
-    private static ThreadPoolExecutor senders(int count) {
+    private static ThreadPoolExecutor senders(int count, @Nullable Environment environment) {
         AtomicInteger number = new AtomicInteger();
+        ThreadFactory platformThreads = task -> {
+            Thread thread = new Thread(task, THREAD_NAME_PREFIX + number.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
         ThreadPoolExecutor senders = new ThreadPoolExecutor(count, count, 60, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(WAITING), task -> {
-                    Thread thread = new Thread(task, THREAD_NAME_PREFIX + number.incrementAndGet());
-                    thread.setDaemon(true);
-                    return thread;
-                });
+                new ArrayBlockingQueue<>(WAITING), environment != null
+                ? ContexaVirtualThreads.factory(environment, THREAD_NAME_PREFIX, platformThreads)
+                : platformThreads);
         senders.allowCoreThreadTimeOut(true);
         return senders;
     }

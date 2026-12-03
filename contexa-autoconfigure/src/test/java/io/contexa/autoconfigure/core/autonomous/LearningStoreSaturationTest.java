@@ -32,6 +32,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.mock.env.MockEnvironment;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -63,7 +64,7 @@ class LearningStoreSaturationTest {
     @BeforeEach
     void saturateTheLearningExecutor() throws InterruptedException {
         learningExecutor = (ThreadPoolExecutor) new CoreAutonomousAutoConfiguration()
-                .securityLearningPostProcessExecutor();
+                .securityLearningPostProcessExecutor(new MockEnvironment());
         CountDownLatch started = new CountDownLatch(learningExecutor.getMaximumPoolSize());
         Runnable blocker = () -> {
             started.countDown();

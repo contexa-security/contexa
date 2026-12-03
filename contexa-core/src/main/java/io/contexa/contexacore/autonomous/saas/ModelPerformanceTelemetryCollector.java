@@ -22,12 +22,14 @@ import io.contexa.contexacore.repository.ModelPerformanceTelemetryOutboxReposito
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class ModelPerformanceTelemetryCollector implements LlmAnalysisEventObserver {
 
     private final ModelPerformanceTelemetryOutboxRepository repository;
     private final SaasForwardingProperties properties;
     private final Clock clock;
+    private final ReentrantLock recordLock = new ReentrantLock();
 
     public ModelPerformanceTelemetryCollector(
             ModelPerformanceTelemetryOutboxRepository repository,
@@ -51,43 +53,63 @@ public class ModelPerformanceTelemetryCollector implements LlmAnalysisEventObser
     }
 
     @Override
-    public synchronized void onLayer1Complete(String userId, String action, String reasoning, String mitre, Long elapsedMs) {
-        if (!isEnabled()) {
-            return;
+    public void onLayer1Complete(String userId, String action, String reasoning, String mitre, Long elapsedMs) {
+        recordLock.lock();
+        try {
+            if (!isEnabled()) {
+                return;
+            }
+            ModelPerformanceTelemetryOutboxRecord record = currentRecord();
+            record.recordLayer1("ESCALATE".equalsIgnoreCase(action), elapsedMs);
+            repository.save(record);
+        } finally {
+            recordLock.unlock();
         }
-        ModelPerformanceTelemetryOutboxRecord record = currentRecord();
-        record.recordLayer1("ESCALATE".equalsIgnoreCase(action), elapsedMs);
-        repository.save(record);
     }
 
     @Override
-    public synchronized void onLayer2Complete(String userId, String action, String reasoning, String mitre, Long elapsedMs) {
-        if (!isEnabled()) {
-            return;
+    public void onLayer2Complete(String userId, String action, String reasoning, String mitre, Long elapsedMs) {
+        recordLock.lock();
+        try {
+            if (!isEnabled()) {
+                return;
+            }
+            ModelPerformanceTelemetryOutboxRecord record = currentRecord();
+            record.recordLayer2(elapsedMs);
+            repository.save(record);
+        } finally {
+            recordLock.unlock();
         }
-        ModelPerformanceTelemetryOutboxRecord record = currentRecord();
-        record.recordLayer2(elapsedMs);
-        repository.save(record);
     }
 
     @Override
-    public synchronized void onDecisionApplied(String userId, String action, String layer, String requestPath) {
-        if (!isEnabled()) {
-            return;
+    public void onDecisionApplied(String userId, String action, String layer, String requestPath) {
+        recordLock.lock();
+        try {
+            if (!isEnabled()) {
+                return;
+            }
+            ModelPerformanceTelemetryOutboxRecord record = currentRecord();
+            record.recordDecision(action);
+            repository.save(record);
+        } finally {
+            recordLock.unlock();
         }
-        ModelPerformanceTelemetryOutboxRecord record = currentRecord();
-        record.recordDecision(action);
-        repository.save(record);
     }
 
     @Override
-    public synchronized void onEscalateProtectionTriggered(String userId, String requestPath, int escalateCount, int totalAnalysisCount) {
-        if (!isEnabled()) {
-            return;
+    public void onEscalateProtectionTriggered(String userId, String requestPath, int escalateCount, int totalAnalysisCount) {
+        recordLock.lock();
+        try {
+            if (!isEnabled()) {
+                return;
+            }
+            ModelPerformanceTelemetryOutboxRecord record = currentRecord();
+            record.recordEscalateProtectionTriggered();
+            repository.save(record);
+        } finally {
+            recordLock.unlock();
         }
-        ModelPerformanceTelemetryOutboxRecord record = currentRecord();
-        record.recordEscalateProtectionTriggered();
-        repository.save(record);
     }
 
     private ModelPerformanceTelemetryOutboxRecord currentRecord() {

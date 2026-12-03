@@ -48,6 +48,7 @@ import org.springframework.kafka.listener.ConcurrentMessageListenerContainer;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.Acknowledgment;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.util.backoff.FixedBackOff;
 import tools.jackson.databind.ObjectMapper;
@@ -212,7 +213,7 @@ public final class AckTimingBrokerMeasure {
             collector.setDecidedRecordAcknowledger(acknowledger);
         }
         SecurityMonitoringService monitor = new SecurityMonitoringService(collector, properties);
-        ThreadPoolTaskExecutor pool = new AsyncConfig(properties).llmAnalysisExecutor();
+        ThreadPoolTaskExecutor pool = new AsyncConfig(properties, new MockEnvironment()).llmAnalysisExecutor();
         pool.afterPropertiesSet();
         SecurityPlaneAgent agent = new SecurityPlaneAgent(monitor, new InMemorySecurityContextDataStore(),
                 mock(CentralAuditFacade.class), processor, properties, pool);

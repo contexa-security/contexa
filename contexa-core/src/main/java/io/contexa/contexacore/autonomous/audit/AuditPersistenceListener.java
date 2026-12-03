@@ -19,10 +19,12 @@ import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacommon.store.RepeatedFailure;
 import io.contexa.contexacommon.store.StoreFailures;
 import io.contexa.contexacommon.store.StoreGate;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.env.Environment;
 import org.springframework.lang.Nullable;
 
 import java.time.Instant;
@@ -32,6 +34,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -58,6 +61,7 @@ public class AuditPersistenceListener implements DisposableBean {
     private static final int WAITING = 2_000;
     private static final long IDLE_SECONDS = 60L;
     private static final long STOP_WAIT_SECONDS = 10L;
+    private static final String WRITER_THREAD_PREFIX = "contexa-audit-write-";
     private static final long LINE_FULL_RECORD_EVERY_NANOS = TimeUnit.MINUTES.toNanos(1);
 
     private final CentralAuditFacade centralAuditFacade;
@@ -90,23 +94,37 @@ public class AuditPersistenceListener implements DisposableBean {
      */
     AuditPersistenceListener(CentralAuditFacade centralAuditFacade, @Nullable StoreGate database,
                              @Nullable Executor writers) {
+        this(centralAuditFacade, database, writers, null);
+    }
+
+    /**
+     * @param writers     what writes the records; null for the listener's own threads
+     * @param environment the application's environment: the listener's own threads are virtual threads when the
+     *                    application runs its blocking work on them; null for platform threads
+     */
+    public AuditPersistenceListener(CentralAuditFacade centralAuditFacade, @Nullable StoreGate database,
+                                    @Nullable Executor writers, @Nullable Environment environment) {
         this.centralAuditFacade = centralAuditFacade;
         this.database = database;
-        this.ownWriters = writers == null ? newWriters() : null;
+        this.ownWriters = writers == null ? newWriters(environment) : null;
         this.writers = writers != null ? writers : this.ownWriters;
         if (database != null) {
             database.whenBack(this::recordUnwritten);
         }
     }
 
-    private static ThreadPoolExecutor newWriters() {
+    private static ThreadPoolExecutor newWriters(@Nullable Environment environment) {
         AtomicInteger names = new AtomicInteger();
-        ThreadPoolExecutor executor = new ThreadPoolExecutor(WRITERS, WRITERS, IDLE_SECONDS, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(WAITING), work -> {
-            Thread thread = new Thread(work, "contexa-audit-write-" + names.incrementAndGet());
+        ThreadFactory writerThreads = work -> {
+            Thread thread = new Thread(work, WRITER_THREAD_PREFIX + names.incrementAndGet());
             thread.setDaemon(true);
             return thread;
-        }, new ThreadPoolExecutor.AbortPolicy());
+        };
+        if (environment != null) {
+            writerThreads = ContexaVirtualThreads.factory(environment, WRITER_THREAD_PREFIX, writerThreads);
+        }
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(WRITERS, WRITERS, IDLE_SECONDS, TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(WAITING), writerThreads, new ThreadPoolExecutor.AbortPolicy());
         executor.allowCoreThreadTimeOut(true);
         return executor;
     }

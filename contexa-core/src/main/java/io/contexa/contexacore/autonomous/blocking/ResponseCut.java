@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The cut of one response, shared by its byte stream, its writer and its wrapper so that every way of writing it ends
@@ -42,6 +43,8 @@ final class ResponseCut {
     private volatile boolean ownDenyResponse;
     private volatile ServletOutputStream stream;
     private volatile PrintWriter writer;
+    /** Serializes the cut, which writes to the client; a reentrant lock does not pin a virtual thread. */
+    private final ReentrantLock cutLock = new ReentrantLock();
 
     ResponseCut(HttpServletResponse response, BlockingSignalBroadcaster registry, String userId,
                 long responseStartNanos) {
@@ -84,11 +87,14 @@ final class ResponseCut {
         if (ownDenyResponse || registry == null || !registry.shouldCut(userId, responseStartNanos)) {
             return false;
         }
-        synchronized (this) {
+        cutLock.lock();
+        try {
             if (!cut) {
                 cut = true;
                 terminate();
             }
+        } finally {
+            cutLock.unlock();
         }
         return true;
     }

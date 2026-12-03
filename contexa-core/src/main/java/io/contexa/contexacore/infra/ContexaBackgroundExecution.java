@@ -60,7 +60,7 @@ public final class ContexaBackgroundExecution {
         private static ExecutorService executor() {
             int size = Math.max(4, Runtime.getRuntime().availableProcessors());
             ThreadPoolExecutor pool = new ThreadPoolExecutor(size, size, IDLE_SECONDS, TimeUnit.SECONDS,
-                    new LinkedBlockingQueue<>(), daemonThreads());
+                    new LinkedBlockingQueue<>(), ContexaVirtualThreads.applicationFactory("contexa-background-", daemonThreads()));
             pool.allowCoreThreadTimeOut(true);
             return pool;
         }

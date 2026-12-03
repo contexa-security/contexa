@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.compat;
  
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
@@ -40,6 +41,7 @@ public class ContexaDefaultPropertiesPostProcessor implements EnvironmentPostPro
         environment.getPropertySources().addLast(
                 new PlatformActivationGatedPropertySource(SOURCE_NAME, defaults(environment), environment));
         environment.getPropertySources().addLast(new BootDefaultUserPropertySource(environment));
+        ContexaVirtualThreads.bind(environment);
     }
  
     private Map<String, Object> defaults(ConfigurableEnvironment environment) {
@@ -56,6 +58,9 @@ public class ContexaDefaultPropertiesPostProcessor implements EnvironmentPostPro
         defaults.put("contexa.vectorstore.pgvector.initialize-schema", "true");
         defaults.put("contexa.vectorstore.pgvector.schema-name", "public");
         defaults.put("contexa.vectorstore.pgvector.table-name", "ctxa_vector_store");
+        // Virtual threads for the web server and Spring's task executors. Spring Boot reads this key only when the Java version is 21
+        // or newer, so the same default has no effect on Java 17; an application that sets the key itself keeps its value.
+        defaults.put("spring.threads.virtual.enabled", "true");
         addExplicitModelSelectionDefaults(environment, defaults);
         return defaults;
     }

@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The prompt governance registry at runtime: the descriptor of a release (its status, approval and artifact hash for
@@ -60,6 +61,7 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
     private final long cacheTtlMillis;
     private final long invalidationPollIntervalMillis;
     private final ConcurrentMap<CacheKey, CacheEntry> cache = new ConcurrentHashMap<>();
+    private final ReentrantLock invalidationPollLock = new ReentrantLock();
     private volatile long lastInvalidationPollEpochMs;
     private volatile long lastInvalidationId;
     private volatile boolean releaseReadFailing;
@@ -351,7 +353,8 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
         if (now - lastInvalidationPollEpochMs < invalidationPollIntervalMillis) {
             return;
         }
-        synchronized (this) {
+        invalidationPollLock.lock();
+        try {
             if (now - lastInvalidationPollEpochMs < invalidationPollIntervalMillis) {
                 return;
             }
@@ -386,6 +389,8 @@ public class JdbcPromptGovernanceDescriptorResolver implements PromptGovernanceD
             finally {
                 lastInvalidationPollEpochMs = now;
             }
+        } finally {
+            invalidationPollLock.unlock();
         }
     }
 

@@ -23,6 +23,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 import io.contexa.contexacore.verification.evidence.EvidenceSigner;
 
 /**
@@ -37,7 +38,7 @@ public class CentralAuditFacade {
     /** The category whose records are sealed (the decision records). */
     static final String SEALED_CATEGORY = "SECURITY_DECISION";
 
-    private final Object sealLock = new Object();
+    private final ReentrantLock sealLock = new ReentrantLock();
     private EvidenceSigner evidenceSigner;
     private final ObjectMapper objectMapper;
 
@@ -104,7 +105,8 @@ public class CentralAuditFacade {
             auditLogRepository.save(auditLog);
             return;
         }
-        synchronized (sealLock) {
+        sealLock.lock();
+        try {
             String previous = auditLogRepository
                     .findTopByEventCategoryAndRecordHashIsNotNullOrderByIdDesc(SEALED_CATEGORY)
                     .map(AuditLog::getRecordHash)
@@ -115,6 +117,8 @@ public class CentralAuditFacade {
             }
             DecisionRecordSeal.seal(auditLog, previous, evidenceSigner);
             auditLogRepository.save(auditLog);
+        } finally {
+            sealLock.unlock();
         }
     }
 

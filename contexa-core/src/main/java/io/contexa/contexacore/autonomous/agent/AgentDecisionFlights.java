@@ -30,6 +30,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * An agent's requests that come in numbers are not each analysed. A request that no stored
@@ -209,6 +211,8 @@ public final class AgentDecisionFlights {
         @Nullable
         final Request leader;
         final AtomicBoolean anchored = new AtomicBoolean();
+        /** Held while the anchor is made, so that the followers wait for it without pinning a virtual thread. */
+        final ReentrantLock anchorLock = new ReentrantLock();
         final long startedAt = System.nanoTime();
         volatile Throwable failure;
         volatile boolean abandoned;
@@ -220,9 +224,14 @@ public final class AgentDecisionFlights {
         }
     }
 
-    /** What one subject has going on. All fields are guarded by the state itself. */
+    /**
+     * What one subject has going on. All fields are guarded by {@code lock}; {@code changed} is signalled when a place
+     * is freed or the flights of the subject end.
+     */
     private static final class SubjectState {
 
+        final ReentrantLock lock = new ReentrantLock();
+        final Condition changed = lock.newCondition();
         final Map<String, Flight> flights = new HashMap<>();
         int running;
         int sensitiveRunning;
@@ -283,7 +292,8 @@ public final class AgentDecisionFlights {
                     return Result.covered();
                 }
                 joined = false;
-                synchronized (state) {
+                state.lock.lock();
+                try {
                     toFollow = state.flights.get(request.flightKey());
                     mine = null;
                     if (toFollow == null) {
@@ -314,13 +324,17 @@ public final class AgentDecisionFlights {
                                 busyCount.incrementAndGet();
                                 return Result.busy();
                             }
-                            state.wait(Math.max(1L, Math.min(POLL_MILLIS, TimeUnit.NANOSECONDS.toMillis(remaining))));
+                            state.changed.await(
+                                    Math.max(1L, Math.min(POLL_MILLIS, TimeUnit.NANOSECONDS.toMillis(remaining))),
+                                    TimeUnit.MILLISECONDS);
                             continue;
                         }
                     } else if (queued) {
                         state.queued--;
                         queued = false;
                     }
+                } finally {
+                    state.lock.unlock();
                 }
                 if (mine != null) {
                     // The look at the top of the loop is older than this place: a restriction may have been stored, and
@@ -363,8 +377,11 @@ public final class AgentDecisionFlights {
             return Result.led(analysis.call());
         } finally {
             if (queued) {
-                synchronized (state) {
+                state.lock.lock();
+                try {
                     state.queued--;
+                } finally {
+                    state.lock.unlock();
                 }
             }
         }
@@ -411,14 +428,17 @@ public final class AgentDecisionFlights {
     }
 
     private void end(Request request, SubjectState state, Flight flight) {
-        synchronized (state) {
+        state.lock.lock();
+        try {
             if (state.flights.remove(request.flightKey(), flight)) {
                 state.running--;
                 if (flight.sensitive) {
                     state.sensitiveRunning--;
                 }
             }
-            state.notifyAll();
+            state.changed.signalAll();
+        } finally {
+            state.lock.unlock();
         }
         flight.finished.countDown();
         if (states.size() > IDLE_SUBJECTS_KEPT) {
@@ -427,8 +447,11 @@ public final class AgentDecisionFlights {
     }
 
     private static boolean idle(SubjectState state) {
-        synchronized (state) {
+        state.lock.lock();
+        try {
             return state.flights.isEmpty() && state.queued == 0 && state.passes == 0;
+        } finally {
+            state.lock.unlock();
         }
     }
 
@@ -465,11 +488,14 @@ public final class AgentDecisionFlights {
                     retire(request, flight);
                     return Result.restricted(landed);
                 }
-                synchronized (flight) {
+                flight.anchorLock.lock();
+                try {
                     // One follower makes the anchor and the others wait for it, so that none looks for it too early.
                     if (flight.anchored.compareAndSet(false, true) && flight.leader != null) {
                         ground.allowed(flight.leader);
                     }
+                } finally {
+                    flight.anchorLock.unlock();
                 }
                 retire(request, flight);
                 return null;
@@ -506,7 +532,8 @@ public final class AgentDecisionFlights {
                 return Pass.NONE;
             }
             SubjectState state = states.computeIfAbsent(request.subjectKey(), key -> new SubjectState());
-            synchronized (state) {
+            state.lock.lock();
+            try {
                 long now = System.nanoTime();
                 if (state.passes > 0 && now - state.passesSince > TimeUnit.MILLISECONDS.toNanos(PASS_WINDOW_MILLIS)) {
                     state.passes = 0;
@@ -526,6 +553,8 @@ public final class AgentDecisionFlights {
                     return Pass.FOLLOW;
                 }
                 return Pass.FOLLOW;
+            } finally {
+                state.lock.unlock();
             }
         } catch (RuntimeException machinery) {
             fallbackCount.incrementAndGet();
@@ -540,7 +569,8 @@ public final class AgentDecisionFlights {
         if (state == null) {
             return;
         }
-        synchronized (state) {
+        state.lock.lock();
+        try {
             state.passes = 0;
             // The background flights of the subject end with their verdict.
             state.flights.values().removeIf(flight -> {
@@ -551,7 +581,9 @@ public final class AgentDecisionFlights {
                 }
                 return false;
             });
-            state.notifyAll();
+            state.changed.signalAll();
+        } finally {
+            state.lock.unlock();
         }
     }
 }

@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -116,6 +117,8 @@ public class ContextObservationRecorder {
     }
 
     private static final class Request {
+        /** Guards this request's fields; a reentrant lock, not a monitor, so a virtual thread waiting on it unmounts. */
+        private final ReentrantLock lock = new ReentrantLock();
         private final Map<String, Staged> staged = new LinkedHashMap<>();
         private boolean committed;
         /** What {@link #staged} is counted at, and whether the request left the cache; guarded by the held lock. */
@@ -207,10 +210,13 @@ public class ContextObservationRecorder {
         if (request == null) {
             return Optional.empty();
         }
-        synchronized (request) {
+        request.lock.lock();
+        try {
             Staged staged = request.staged.get(collector);
             return staged != null && type.isInstance(staged.snapshot()) ? Optional.of(type.cast(staged.snapshot()))
                     : Optional.empty();
+        } finally {
+            request.lock.unlock();
         }
     }
 
@@ -227,12 +233,15 @@ public class ContextObservationRecorder {
         }
         Staged staged = Staged.of(snapshot, observations);
         Request request = requests.get(key, ignored -> new Request());
-        synchronized (request) {
+        request.lock.lock();
+        try {
             if (request.committed) {
                 return;
             }
             request.staged.put(collector, staged);
             countHeld(request);
+        } finally {
+            request.lock.unlock();
         }
         releaseOverBudget();
     }
@@ -248,7 +257,8 @@ public class ContextObservationRecorder {
         }
         Request request = requests.get(key, ignored -> new Request());
         Commit commit = new Commit(dataStore, outcome, enforced);
-        synchronized (request) {
+        request.lock.lock();
+        try {
             if (request.committed) {
                 return;
             }
@@ -261,6 +271,8 @@ public class ContextObservationRecorder {
             request.staged.replaceAll((collector, staged) -> staged.withoutObservations());
             request.staged.values().removeIf(staged -> staged.snapshot() == null);
             countHeld(request);
+        } finally {
+            request.lock.unlock();
         }
         releaseOverBudget();
         if (outcome != null && event.getSessionId() != null && !event.getSessionId().isBlank() && dataStore != null) {
@@ -294,8 +306,11 @@ public class ContextObservationRecorder {
         if (request == null) {
             return false;
         }
-        synchronized (request) {
+        request.lock.lock();
+        try {
             return request.committed;
+        } finally {
+            request.lock.unlock();
         }
     }
 
@@ -306,8 +321,11 @@ public class ContextObservationRecorder {
         if (request == null) {
             return false;
         }
-        synchronized (request) {
+        request.lock.lock();
+        try {
             return !request.staged.isEmpty();
+        } finally {
+            request.lock.unlock();
         }
     }
 
@@ -330,8 +348,11 @@ public class ContextObservationRecorder {
         if (request == null) {
             return 0;
         }
-        synchronized (request) {
+        request.lock.lock();
+        try {
             return (int) request.staged.values().stream().filter(staged -> staged.observations() != null).count();
+        } finally {
+            request.lock.unlock();
         }
     }
 
@@ -410,11 +431,14 @@ public class ContextObservationRecorder {
 
     /** Whether the request gave up something that was waiting for its commit. */
     private boolean release(Request request) {
-        synchronized (request) {
+        request.lock.lock();
+        try {
             boolean waiting = !request.committed && !request.staged.isEmpty();
             request.staged.clear();
             countHeld(request);
             return waiting;
+        } finally {
+            request.lock.unlock();
         }
     }
 

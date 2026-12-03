@@ -33,6 +33,7 @@ import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.telemetry.SecurityEventTelemetryContext;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
@@ -74,6 +75,7 @@ import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 
 
 @RequiredArgsConstructor
@@ -88,6 +90,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     private final Executor llmAnalysisExecutor;
     private Supplier<AiSecurityDecisionObservationWriter> aiSecurityDecisionObservationWriterSupplier = () -> null;
     private ZeroTrustActionRepository zeroTrustActionRepository;
+    private Environment environment;
     private Supplier<SecurityDecisionEnforcementHandler> decisionEnforcementHandlerSupplier = () -> null;
 
     private AgentState currentState;
@@ -244,6 +247,14 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
 
     public void setZeroTrustActionRepository(ZeroTrustActionRepository zeroTrustActionRepository) {
         this.zeroTrustActionRepository = zeroTrustActionRepository;
+    }
+
+    /**
+     * The application's environment: when it runs its blocking work on virtual threads, the actors do as well. With none
+     * (null) the actors are platform threads. Set before {@link #initialize()}.
+     */
+    public void setEnvironment(Environment environment) {
+        this.environment = environment;
     }
 
     /** How long the model is left alone before a request whose analysis failed is asked again. */
@@ -921,10 +932,16 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
     /** How long an actor thread with nothing to run is kept before it is given back. */
     private static final long ACTOR_IDLE_SECONDS = 60L;
 
+    private static final String ACTOR_THREAD_PREFIX = "contexa-security-plane-actor-";
+
     private void initializeStripedExecutors() {
         int workerCount = Math.max(1, securityPlaneProperties.getAgent().getAnalysisStripes());
+        ThreadFactory actorThreads = new ActorSerialThreadFactory();
+        if (environment != null) {
+            actorThreads = ContexaVirtualThreads.factory(environment, ACTOR_THREAD_PREFIX, actorThreads);
+        }
         ThreadPoolExecutor actors = new ThreadPoolExecutor(workerCount, workerCount, ACTOR_IDLE_SECONDS, TimeUnit.SECONDS,
-                new PriorityBlockingQueue<>(INITIAL_LINE_SIZE, AnalysisTurn.ORDER), new ActorSerialThreadFactory());
+                new PriorityBlockingQueue<>(INITIAL_LINE_SIZE, AnalysisTurn.ORDER), actorThreads);
         // an actor with no analysis to run is given back: the pool is as large as the analyses in flight
         actors.allowCoreThreadTimeOut(true);
         actorSerialExecutor = new KeyedSerialExecutor(actors, workerCount);
@@ -1337,7 +1354,7 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
 
         @Override
         public Thread newThread(Runnable runnable) {
-            Thread thread = new Thread(runnable, "contexa-security-plane-actor-" + threadIds.incrementAndGet());
+            Thread thread = new Thread(runnable, ACTOR_THREAD_PREFIX + threadIds.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         }

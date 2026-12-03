@@ -201,7 +201,7 @@ public class PromptVersionConsoleAutoConfiguration {
             BeanFactory beanFactory, ObjectProvider<TieredStrategyProperties> tiered,
             ObjectProvider<TieredLLMProperties> models, ObjectProvider<SecurityZeroTrustProperties> zeroTrust,
             @Qualifier("contexaPrimaryChatModel") ObjectProvider<ChatModel> primaryChatModel,
-            @Qualifier("contexaObjectMapper") ObjectMapper objectMapper) {
+            @Qualifier("contexaObjectMapper") ObjectMapper objectMapper, Environment environment) {
         QualityMeasureLock lock = contexaLock(beanFactory, PromptQualityMeasurements.LOCK_NAME);
         PromptQualityMeasurements measurements = new PromptQualityMeasurements(() -> jdbcTemplate, versions,
                 contexaPromptQualityCases,
@@ -213,7 +213,7 @@ public class PromptVersionConsoleAutoConfiguration {
                 () -> QualityModelSetting.settings(tiered.getIfAvailable(), models.getIfAvailable(),
                         zeroTrust.getIfAvailable(), defaultModel(primaryChatModel)),
                 () -> QualityModelSetting.closingRules(tiered.getIfAvailable()),
-                properties.getMeasurement().toSettings(), objectMapper, Clock.systemUTC(), serverId);
+                properties.getMeasurement().toSettings(), objectMapper, Clock.systemUTC(), serverId, environment);
         measurements.startLookingForWork();
         return measurements;
     }

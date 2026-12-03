@@ -18,6 +18,7 @@ package io.contexa.autoconfigure.identity;
 import io.contexa.contexacommon.config.redis.ContexaRedisRequestPath;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.store.ContexaWorkCallerRunsPolicy;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaidentity.security.core.mfa.policy.MfaPolicyProvider;
@@ -55,6 +56,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.RedisKeyValueAdapter;
 import org.springframework.data.redis.core.RedisKeyValueTemplate;
 import org.springframework.data.redis.core.RedisOperations;
@@ -326,13 +328,14 @@ public class IdentityStateMachineAutoConfiguration {
 
     @Bean(name = "contexaMfaEventExecutor", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaMfaEventExecutor")
-    public Executor mfaEventExecutor() {
+    public Executor mfaEventExecutor(Environment environment) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
         executor.setCorePoolSize(10);
         executor.setMaxPoolSize(50);
         executor.setQueueCapacity(1000);
         executor.setThreadNamePrefix("contexa-mfa-event-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-mfa-event-");
         executor.setAllowCoreThreadTimeOut(true);
 
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());

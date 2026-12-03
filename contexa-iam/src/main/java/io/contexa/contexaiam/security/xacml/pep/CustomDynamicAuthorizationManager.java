@@ -54,6 +54,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -94,6 +95,8 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     private final CentralAuditFacade centralAuditFacade;
     private final PolicyCombiningEvaluator combiningEvaluator;
     private final PolicyExpressionConverter expressionConverter = new PolicyExpressionConverter();
+    /** Serializes reloads, which read the policies again; a reentrant lock does not pin a virtual thread. */
+    private final ReentrantLock reloadLock = new ReentrantLock();
 
     private volatile List<RequestMatcherEntry<AuthorizationManager<RequestAuthorizationContext>>> mappings = List.of();
     private DelegatorAuthority delegatorAuthority;
@@ -387,11 +390,16 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
         }
     }
 
-    public synchronized void reload() {
-        policyRetrievalPoint.clearUrlPoliciesCache();
-        policyRetrievalPoint.clearMethodPoliciesCache();
-        initialize();
-        PolicyGeneration.advance();
+    public void reload() {
+        reloadLock.lock();
+        try {
+            policyRetrievalPoint.clearUrlPoliciesCache();
+            policyRetrievalPoint.clearMethodPoliciesCache();
+            initialize();
+            PolicyGeneration.advance();
+        } finally {
+            reloadLock.unlock();
+        }
     }
 
     public void setNoMatchingUrlPolicyDecision(NoPolicyDecision noMatchingUrlPolicyDecision) {

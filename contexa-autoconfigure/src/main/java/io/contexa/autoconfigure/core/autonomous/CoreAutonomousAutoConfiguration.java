@@ -112,6 +112,7 @@ import io.contexa.contexacore.autonomous.baseline.BaselineLearningService;
 import io.contexa.contexacore.autonomous.baseline.store.BaselineDataStore;
 import io.contexa.contexacore.autonomous.baseline.store.InMemoryBaselineDataStore;
 import io.contexa.contexacore.autonomous.baseline.store.RedisBaselineDataStore;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.infra.lock.DistributedLockService;
 import io.contexa.contexacore.infra.lock.InMemoryDistributedLockService;
 import io.contexa.contexacore.infra.redis.RedisDistributedLockService;
@@ -144,6 +145,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -577,14 +579,15 @@ public class CoreAutonomousAutoConfiguration {
      */
     @Bean(name = "contexaSecurityLearningPostProcessExecutor", destroyMethod = "shutdown", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaSecurityLearningPostProcessExecutor")
-    public ExecutorService securityLearningPostProcessExecutor() {
+    public ExecutorService securityLearningPostProcessExecutor(Environment environment) {
         ThreadPoolExecutor pool = new ThreadPoolExecutor(
                 2,
                 4,
                 60L,
                 TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(1000),
-                namedThreadFactory("contexa-security-learning-"),
+                ContexaVirtualThreads.factory(environment, "contexa-security-learning-",
+                        namedThreadFactory("contexa-security-learning-")),
                 new LearningStoreRejectionPolicy());
         // threads that have nothing to do are given back: the pool grows with the work and shrinks without it
         pool.allowCoreThreadTimeOut(true);
@@ -660,9 +663,11 @@ public class CoreAutonomousAutoConfiguration {
     @Bean(name = "contexaAuditPersistenceListener")
     @ConditionalOnMissingBean
     public AuditPersistenceListener auditPersistenceListener(CentralAuditFacade contexaCentralAuditFacade,
-                                                             ObjectProvider<ContexaStores> contexaStores) {
+                                                             ObjectProvider<ContexaStores> contexaStores,
+                                                             Environment environment) {
         ContexaStores stores = contexaStores.getIfAvailable();
-        return new AuditPersistenceListener(contexaCentralAuditFacade, stores != null ? stores.database() : null);
+        return new AuditPersistenceListener(contexaCentralAuditFacade, stores != null ? stores.database() : null, null,
+                environment);
     }
 
     @Bean(name = "contexaAuditingHandler")
@@ -699,14 +704,15 @@ public class CoreAutonomousAutoConfiguration {
 
     @Bean(name = "contexaLayer1RagRetrievalExecutor", destroyMethod = "shutdown", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaLayer1RagRetrievalExecutor")
-    public ExecutorService layer1RagRetrievalExecutor() {
+    public ExecutorService layer1RagRetrievalExecutor(Environment environment) {
         ThreadPoolExecutor pool = new ThreadPoolExecutor(
                 2,
                 8,
                 60L,
                 TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(500),
-                namedThreadFactory("contexa-layer1-rag-"),
+                ContexaVirtualThreads.factory(environment, "contexa-layer1-rag-",
+                        namedThreadFactory("contexa-layer1-rag-")),
                 new ThreadPoolExecutor.AbortPolicy());
         // threads that have nothing to do are given back: the pool grows with the work and shrinks without it
         pool.allowCoreThreadTimeOut(true);
@@ -851,11 +857,13 @@ public class CoreAutonomousAutoConfiguration {
             ObjectProvider<QueuedAgentEventRecheck> queuedAgentEventRecheckProvider,
             ObjectProvider<ModelServerGates> modelServerGatesProvider,
             ObjectProvider<ShadowDecisionMemory> shadowMemory,
-            ObjectProvider<ZeroTrustCoverageCounter> coverageCounter
+            ObjectProvider<ZeroTrustCoverageCounter> coverageCounter,
+            Environment environment
     ) {
         SecurityPlaneAgent agent = new SecurityPlaneAgent(
                 securityMonitor, dataStore, contexaCentralAuditFacade,
                 processingOrchestrator, securityPlaneProperties, llmAnalysisExecutor);
+        agent.setEnvironment(environment);
         agent.setCoverageCounter(coverageCounter.getIfAvailable());
         // A queued event is read against the stored decisions again at its turn.
         agent.setQueuedEventRecheck(new SecurityPlaneAgent.QueuedEventRecheck() {
@@ -997,8 +1005,8 @@ public class CoreAutonomousAutoConfiguration {
      */
     @Bean(name = "contexaSessionRecordingLine")
     @ConditionalOnMissingBean
-    public SessionRecordingLine sessionRecordingLine() {
-        return new SessionRecordingLine(8, 2_000);
+    public SessionRecordingLine sessionRecordingLine(Environment environment) {
+        return new SessionRecordingLine(8, 2_000, environment);
     }
 
     @Bean(name = "contexaSessionRecordsIdChangeListener")

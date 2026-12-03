@@ -16,11 +16,15 @@
 package io.contexa.contexacore.autonomous.service;
 
 import io.contexa.contexacommon.store.RepeatedFailure;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.core.env.Environment;
+import org.springframework.lang.Nullable;
 
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,6 +44,7 @@ public final class SessionRecordingLine implements DisposableBean {
 
     private static final long IDLE_SECONDS = 60L;
     private static final long STOP_WAIT_SECONDS = 10L;
+    private static final String THREAD_PREFIX = "contexa-session-record-";
 
     private final ThreadPoolExecutor[] threads;
     private final AtomicLong dropped = new AtomicLong();
@@ -50,6 +55,16 @@ public final class SessionRecordingLine implements DisposableBean {
      * @param queueSize how many records wait for each thread before a further record is dropped
      */
     public SessionRecordingLine(int threads, int queueSize) {
+        this(threads, queueSize, null);
+    }
+
+    /**
+     * @param threads     how many threads record, one session always on the same one
+     * @param queueSize   how many records wait for each thread before a further record is dropped
+     * @param environment the application's environment: the threads are virtual threads when the application runs its
+     *                    blocking work on them; null for platform threads
+     */
+    public SessionRecordingLine(int threads, int queueSize, @Nullable Environment environment) {
         int count = Math.max(1, threads);
         int size = Math.max(1, queueSize);
         this.threads = new ThreadPoolExecutor[count];
@@ -63,13 +78,17 @@ public final class SessionRecordingLine implements DisposableBean {
                         + "history the later decisions read.", unreported);
             }
         };
+        ThreadFactory platformThreads = work -> {
+            Thread thread = new Thread(work, THREAD_PREFIX + names.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+        ThreadFactory recordingThreads = environment != null
+                ? ContexaVirtualThreads.factory(environment, THREAD_PREFIX, platformThreads)
+                : platformThreads;
         for (int index = 0; index < count; index++) {
             ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, IDLE_SECONDS, TimeUnit.SECONDS,
-                    new ArrayBlockingQueue<>(size), work -> {
-                Thread thread = new Thread(work, "contexa-session-record-" + names.incrementAndGet());
-                thread.setDaemon(true);
-                return thread;
-            }, countsAndDrops);
+                    new ArrayBlockingQueue<>(size), recordingThreads, countsAndDrops);
             executor.allowCoreThreadTimeOut(true);
             this.threads[index] = executor;
         }

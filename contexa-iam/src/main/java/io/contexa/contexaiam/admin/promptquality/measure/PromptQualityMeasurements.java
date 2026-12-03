@@ -20,6 +20,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAction;
 import io.contexa.contexacore.std.components.prompt.quality.QualityActionBasis;
 import io.contexa.contexacore.std.components.prompt.quality.QualityAnswer;
@@ -39,6 +40,7 @@ import io.contexa.contexaiam.admin.promptquality.version.PromptVersionService;
 import io.contexa.contexaiam.admin.promptquality.version.PromptVersionTrials;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.lang.Nullable;
@@ -65,6 +67,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -106,6 +109,7 @@ public class PromptQualityMeasurements implements AutoCloseable {
     public static final String CANCELLED = "CANCELLED";
     /** The name of the lock that lets one server at a time run measurements. */
     public static final String LOCK_NAME = "contexaPromptQualityMeasurement";
+    private static final String WORKER_THREAD_PREFIX = "contexa-prompt-quality-measure-";
     /** The most runs a measurement may ask for. */
     public static final int MAX_REPEATS = 10;
     /** The model calls one answer may take at most: the first pass and its retry, the second pass and its retry. */
@@ -282,6 +286,19 @@ public class PromptQualityMeasurements implements AutoCloseable {
                                      QualityMeasureLock lock, Supplier<Map<String, String>> modelSettings,
                                      Supplier<QualityClosingRules> closingRules, Settings settings, ObjectMapper json,
                                      @Nullable Clock clock, String serverId) {
+        this(jdbc, versions, cases, replayer, line, lock, modelSettings, closingRules, settings, json, clock, serverId,
+                null);
+    }
+
+    /**
+     * @param environment the application's environment: the replay threads are virtual threads when the application
+     *                    runs its blocking work on them; null for platform threads
+     */
+    public PromptQualityMeasurements(Supplier<JdbcTemplate> jdbc, PromptVersionService versions,
+                                     PromptQualityCases cases, Replayer replayer, PromptQualityRunLine line,
+                                     QualityMeasureLock lock, Supplier<Map<String, String>> modelSettings,
+                                     Supplier<QualityClosingRules> closingRules, Settings settings, ObjectMapper json,
+                                     @Nullable Clock clock, String serverId, @Nullable Environment environment) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.versions = Objects.requireNonNull(versions, "versions");
         this.cases = Objects.requireNonNull(cases, "cases");
@@ -296,11 +313,14 @@ public class PromptQualityMeasurements implements AutoCloseable {
         this.lease = new QualityRunLease(jdbc, "ctxa_prompt_version_measure", "measurement",
                 Objects.requireNonNull(lock, "lock"), this.settings.heartbeat(), this.clock, this.serverId);
         AtomicInteger threads = new AtomicInteger();
-        this.workers = Executors.newFixedThreadPool(this.settings.concurrency(), work -> {
-            Thread thread = new Thread(work, "contexa-prompt-quality-measure-" + threads.incrementAndGet());
+        ThreadFactory platformWorkers = work -> {
+            Thread thread = new Thread(work, WORKER_THREAD_PREFIX + threads.incrementAndGet());
             thread.setDaemon(true);
             return thread;
-        });
+        };
+        this.workers = Executors.newFixedThreadPool(this.settings.concurrency(), environment != null
+                ? ContexaVirtualThreads.factory(environment, WORKER_THREAD_PREFIX, platformWorkers)
+                : platformWorkers);
         this.timer = Executors.newSingleThreadScheduledExecutor(work -> {
             Thread thread = new Thread(work, "contexa-prompt-quality-heartbeat");
             thread.setDaemon(true);

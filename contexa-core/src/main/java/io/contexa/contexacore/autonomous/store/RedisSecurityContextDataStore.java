@@ -46,6 +46,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -229,6 +230,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     private volatile Duration aliveBeat = DEFAULT_ALIVE_BEAT;
     private volatile ScheduledExecutorService aliveTimer;
     private boolean closed;
+    /** Guards the sign-of-life timer and the closed mark; a reentrant lock, since the first beat is a Redis write. */
+    private final ReentrantLock aliveLock = new ReentrantLock();
     private volatile Duration loginFailureRetention = LOGIN_FAILURE_MINIMUM_RETENTION;
     /** How many work profile and role scope observations each scope keeps. */
     private volatile int observationCapacity = DEFAULT_OBSERVATION_CAPACITY;
@@ -941,10 +944,13 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     @Override
     public void close() {
         ScheduledExecutorService timer;
-        synchronized (this) {
+        aliveLock.lock();
+        try {
             closed = true;
             timer = aliveTimer;
             aliveTimer = null;
+        } finally {
+            aliveLock.unlock();
         }
         if (timer == null) {
             return;
@@ -962,7 +968,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
         if (aliveTimer != null) {
             return;
         }
-        synchronized (this) {
+        aliveLock.lock();
+        try {
             if (aliveTimer != null || closed) {
                 return;
             }
@@ -975,6 +982,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             long beatMs = aliveBeat.toMillis();
             timer.scheduleWithFixedDelay(this::beat, beatMs, beatMs, TimeUnit.MILLISECONDS);
             aliveTimer = timer;
+        } finally {
+            aliveLock.unlock();
         }
     }
 

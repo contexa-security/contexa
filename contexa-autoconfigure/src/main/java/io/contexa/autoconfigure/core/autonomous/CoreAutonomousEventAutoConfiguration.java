@@ -104,6 +104,7 @@ import io.contexa.contexacore.autonomous.agent.AgentTokenRevoker;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.signal.RiskSignalEmitter;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 
 @AutoConfiguration
 @AutoConfigureAfter(name = {
@@ -326,12 +327,13 @@ public class CoreAutonomousEventAutoConfiguration {
 
     @Bean(name = "contexaSecurityBaselineLearningExecutor", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaSecurityBaselineLearningExecutor")
-    public Executor securityBaselineLearningExecutor() {
+    public Executor securityBaselineLearningExecutor(Environment environment) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(1);
         executor.setMaxPoolSize(2);
         executor.setQueueCapacity(500);
         executor.setThreadNamePrefix("contexa-security-baseline-learning-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-security-baseline-learning-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);

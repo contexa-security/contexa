@@ -18,11 +18,13 @@ package io.contexa.contexacore.config;
 import io.contexa.contexacommon.store.ContexaWorkCallerRunsPolicy;
 import io.contexa.contexacore.autonomous.AnalysisTurn;
 import io.contexa.contexacore.autonomous.LlmAnalysisBackpressureMonitor;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.BlockingQueue;
@@ -39,6 +41,8 @@ public class AsyncConfig {
 
     private final SecurityPlaneProperties securityPlaneProperties;
 
+    private final Environment environment;
+
     @Bean(name = "contexaTaskExecutor", defaultCandidate = false)
     public Executor taskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -46,6 +50,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(10);
         executor.setQueueCapacity(100);
         executor.setThreadNamePrefix("contexa-async-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-async-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
@@ -61,6 +66,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(10);
         executor.setQueueCapacity(200);
         executor.setThreadNamePrefix("contexa-cold-path-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-cold-path-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
@@ -76,6 +82,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(16);
         executor.setQueueCapacity(300);
         executor.setThreadNamePrefix("contexa-context-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-context-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
@@ -91,6 +98,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(5);
         executor.setQueueCapacity(1000);
         executor.setThreadNamePrefix("contexa-security-plane-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-security-plane-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
@@ -113,6 +121,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(maxPoolSize);
         executor.setQueueCapacity(queueCapacity);
         executor.setThreadNamePrefix("contexa-llm-analysis-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-llm-analysis-");
         executor.setAllowCoreThreadTimeOut(true);
 
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
@@ -206,6 +215,7 @@ public class AsyncConfig {
         executor.setMaxPoolSize(4);
         executor.setQueueCapacity(500);
         executor.setThreadNamePrefix("contexa-saas-forwarding-");
+        ContexaVirtualThreads.apply(executor, environment, "contexa-saas-forwarding-");
         executor.setAllowCoreThreadTimeOut(true);
         executor.setRejectedExecutionHandler(new ContexaWorkCallerRunsPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);

@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Login policy enforcement with atomic, race-free counters.
@@ -298,12 +299,12 @@ public class LoginPolicyService implements LoginPolicyHandler {
     /** IP-dimension throttling: rolling window + threshold lock. */
     /** How many locks stand for the addresses: an address takes the one its hash names, so two addresses may share one. */
     private static final int NEW_ADDRESS_LOCKS = 64;
-    private final Object[] newAddressLocks = newLocks();
+    private final ReentrantLock[] newAddressLocks = newLocks();
 
-    private static Object[] newLocks() {
-        Object[] locks = new Object[NEW_ADDRESS_LOCKS];
+    private static ReentrantLock[] newLocks() {
+        ReentrantLock[] locks = new ReentrantLock[NEW_ADDRESS_LOCKS];
         for (int i = 0; i < locks.length; i++) {
-            locks[i] = new Object();
+            locks[i] = new ReentrantLock();
         }
         return locks;
     }
@@ -316,7 +317,9 @@ public class LoginPolicyService implements LoginPolicyHandler {
      * meet a new address together still lose on the key, and that loss is taken as "the row exists".
      */
     private void insertNewAddress(String ip, LocalDateTime now, String tag) {
-        synchronized (newAddressLocks[Math.floorMod(ip.hashCode(), NEW_ADDRESS_LOCKS)]) {
+        ReentrantLock addressLock = newAddressLocks[Math.floorMod(ip.hashCode(), NEW_ADDRESS_LOCKS)];
+        addressLock.lock();
+        try {
             if (loginAttemptIpRepository.findByIpAddress(ip).isPresent()) {
                 return;
             }
@@ -326,6 +329,8 @@ public class LoginPolicyService implements LoginPolicyHandler {
                 // Another server inserted the row first: a row exists, which is what is wanted.
                 log.debug("[login-policy] the insert of a new address lost the race: ip={}", ip);
             }
+        } finally {
+            addressLock.unlock();
         }
     }
 

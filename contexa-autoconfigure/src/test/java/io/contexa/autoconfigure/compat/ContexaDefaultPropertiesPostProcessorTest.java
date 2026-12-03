@@ -164,6 +164,36 @@ class ContexaDefaultPropertiesPostProcessorTest {
         assertThat(environment.getProperty("management.metrics.enable.lettuce")).isNull();
     }
 
+    @Test
+    @DisplayName("turns virtual threads on by default while the platform is active")
+    void turnsVirtualThreadsOnByDefaultWhileThePlatformIsActive() {
+        MockEnvironment environment = activeEnvironment();
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.threads.virtual.enabled")).isEqualTo("true");
+    }
+
+    @Test
+    @DisplayName("leaves the virtual threads key out while the platform is not active")
+    void leavesTheVirtualThreadsKeyOutWhileThePlatformIsNotActive() {
+        MockEnvironment environment = new MockEnvironment();
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.containsProperty("spring.threads.virtual.enabled")).isFalse();
+    }
+
+    @Test
+    @DisplayName("keeps the application's own value of the virtual threads key")
+    void keepsTheApplicationsOwnValueOfTheVirtualThreadsKey() {
+        MockEnvironment environment = activeEnvironment().withProperty("spring.threads.virtual.enabled", "false");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.threads.virtual.enabled")).isEqualTo("false");
+    }
+
     private MockEnvironment activeEnvironment() {
         MockEnvironment environment = new MockEnvironment();
         environment.getPropertySources().addFirst(new MapPropertySource(

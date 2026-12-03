@@ -16,6 +16,7 @@
 package io.contexa.contexacore.std.llm.client;
 
 import io.contexa.contexacore.infra.ContexaBackgroundExecution;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.util.SensitiveValueSanitizer;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.config.TieredLLMProperties;
@@ -51,6 +52,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import java.util.List;
 import java.util.Locale;
@@ -133,14 +136,15 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     private volatile ModelServerGates modelServerGates;
     private final ProviderThrottle providerThrottle = new ProviderThrottle();
     private static final AtomicInteger PROVIDER_CALL_THREAD_SEQUENCE = new AtomicInteger();
-    private static final ExecutorService PROVIDER_CALL_EXECUTOR = Executors.newCachedThreadPool(new ThreadFactory() {
+    private static final ExecutorService PROVIDER_CALL_EXECUTOR = Executors.newCachedThreadPool(
+            ContexaVirtualThreads.applicationFactory("contexa-llm-provider-call-", new ThreadFactory() {
         @Override
         public Thread newThread(Runnable runnable) {
             Thread thread = new Thread(runnable, "contexa-llm-provider-call-" + PROVIDER_CALL_THREAD_SEQUENCE.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         }
-    });
+    }));
 
     private static final List<String> SECURITY_DECISION_PARSER_METADATA_KEYS = List.of(
             "securityDecisionParsingMode",
@@ -1097,51 +1101,59 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         private double availableTokens;
         private long lastRefillNanos;
         private boolean initialized;
+        /** Guards the bucket state above; a reentrant lock so a waiting virtual thread unmounts instead of pinning. */
+        private final ReentrantLock lock = new ReentrantLock();
+        private final Condition refilled = lock.newCondition();
 
-        synchronized void acquire(
+        void acquire(
                 int requestsPerMinute,
                 int tokensPerMinute,
                 int maxBurstRequests,
                 int maxBurstTokens,
                 int estimatedTokens,
                 long maxWaitMs) throws InterruptedException {
-            int requiredTokens = Math.max(1, estimatedTokens);
-            int requestCapacity = requestsPerMinute > 0
-                    ? Math.max(1, maxBurstRequests > 0 ? maxBurstRequests : requestsPerMinute)
-                    : 0;
-            int tokenCapacity = tokensPerMinute > 0
-                    ? Math.max(requiredTokens, maxBurstTokens > 0 ? maxBurstTokens : tokensPerMinute)
-                    : 0;
-            long deadlineNanos = maxWaitMs > 0L
-                    ? System.nanoTime() + maxWaitMs * 1_000_000L
-                    : Long.MAX_VALUE;
+            lock.lock();
+            try {
+                int requiredTokens = Math.max(1, estimatedTokens);
+                int requestCapacity = requestsPerMinute > 0
+                        ? Math.max(1, maxBurstRequests > 0 ? maxBurstRequests : requestsPerMinute)
+                        : 0;
+                int tokenCapacity = tokensPerMinute > 0
+                        ? Math.max(requiredTokens, maxBurstTokens > 0 ? maxBurstTokens : tokensPerMinute)
+                        : 0;
+                long deadlineNanos = maxWaitMs > 0L
+                        ? System.nanoTime() + maxWaitMs * 1_000_000L
+                        : Long.MAX_VALUE;
 
-            while (true) {
-                refill(requestsPerMinute, tokensPerMinute, requestCapacity, tokenCapacity);
-                boolean requestReady = requestsPerMinute <= 0 || availableRequests >= 1.0d;
-                boolean tokenReady = tokensPerMinute <= 0 || availableTokens >= requiredTokens;
-                if (requestReady && tokenReady) {
-                    if (requestsPerMinute > 0) {
-                        availableRequests -= 1.0d;
+                while (true) {
+                    refill(requestsPerMinute, tokensPerMinute, requestCapacity, tokenCapacity);
+                    boolean requestReady = requestsPerMinute <= 0 || availableRequests >= 1.0d;
+                    boolean tokenReady = tokensPerMinute <= 0 || availableTokens >= requiredTokens;
+                    if (requestReady && tokenReady) {
+                        if (requestsPerMinute > 0) {
+                            availableRequests -= 1.0d;
+                        }
+                        if (tokensPerMinute > 0) {
+                            availableTokens -= requiredTokens;
+                        }
+                        return;
                     }
-                    if (tokensPerMinute > 0) {
-                        availableTokens -= requiredTokens;
-                    }
-                    return;
-                }
 
-                long waitNanos = waitNanos(
-                        requestsPerMinute,
-                        tokensPerMinute,
-                        requiredTokens,
-                        requestReady,
-                        tokenReady);
-                long now = System.nanoTime();
-                if (now + waitNanos > deadlineNanos) {
-                    throw new IllegalStateException("LLM provider throttle wait exceeded");
+                    long waitNanos = waitNanos(
+                            requestsPerMinute,
+                            tokensPerMinute,
+                            requiredTokens,
+                            requestReady,
+                            tokenReady);
+                    long now = System.nanoTime();
+                    if (now + waitNanos > deadlineNanos) {
+                        throw new IllegalStateException("LLM provider throttle wait exceeded");
+                    }
+                    long waitMs = Math.max(1L, Math.min(250L, waitNanos / 1_000_000L));
+                    refilled.await(waitMs, TimeUnit.MILLISECONDS);
                 }
-                long waitMs = Math.max(1L, Math.min(250L, waitNanos / 1_000_000L));
-                wait(waitMs);
+            } finally {
+                lock.unlock();
             }
         }
 

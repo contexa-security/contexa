@@ -81,7 +81,7 @@ public class IdentityServiceAutoConfiguration {
         }
         AuthContextProperties.OttSettings ott = mailLimits.getOtt();
         return new EmailService(sender, ott.getEmailMaxConcurrentSends(), ott.getEmailSendWaitSeconds(),
-                ott.getEmailSmtpTimeoutSeconds());
+                ott.getEmailSmtpTimeoutSeconds(), environment);
     }
 
     /**

@@ -5,6 +5,7 @@ import io.contexa.contexacore.autonomous.handler.handler.SealedEvidenceCaptureHa
 import io.contexa.contexacore.autonomous.processor.PromptShadowRunner;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionStandardPromptTemplate;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.components.prompt.PromptGovernanceDescriptorResolver;
 import io.contexa.contexacore.std.components.prompt.bundle.PromptBundleSelection;
@@ -32,6 +33,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.time.Clock;
@@ -79,12 +81,13 @@ public class PqaSealedEvidenceAutoConfiguration {
 
         @Bean(name = CAPTURE_EXECUTOR, defaultCandidate = false)
         @ConditionalOnMissingBean(name = CAPTURE_EXECUTOR)
-        public Executor pqaOssSealedEvidenceCaptureExecutor() {
+        public Executor pqaOssSealedEvidenceCaptureExecutor(Environment environment) {
             ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
             executor.setCorePoolSize(2);
             executor.setMaxPoolSize(4);
             executor.setQueueCapacity(512);
             executor.setThreadNamePrefix("contexa-oss-sealed-evidence-capture-");
+            ContexaVirtualThreads.apply(executor, environment, "contexa-oss-sealed-evidence-capture-");
             executor.setAllowCoreThreadTimeOut(true);
             // Rejected captures are dropped by the handler; they must never run on the decision thread.
             executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());

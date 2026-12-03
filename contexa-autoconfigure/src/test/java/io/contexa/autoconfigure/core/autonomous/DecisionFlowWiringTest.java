@@ -40,6 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
@@ -133,7 +134,7 @@ class DecisionFlowWiringTest {
                 mock(SecurityMonitoringService.class), mock(SecurityContextDataStore.class), mock(CentralAuditFacade.class),
                 mock(SecurityEventProcessor.class), new SecurityPlaneProperties(), Runnable::run, none(),
                 mock(ZeroTrustActionRepository.class), none(), one(QueuedAgentEventRecheck.class, recheck), none(), none(),
-                none());
+                none(), new MockEnvironment());
 
         SecurityPlaneAgent.QueuedEventRecheck wired = (SecurityPlaneAgent.QueuedEventRecheck)
                 ReflectionTestUtils.getField(agent, "queuedEventRecheck");
@@ -146,7 +147,7 @@ class DecisionFlowWiringTest {
         SecurityPlaneAgent agent = new CoreAutonomousAutoConfiguration().securityPlaneAgent(
                 mock(SecurityMonitoringService.class), mock(SecurityContextDataStore.class), mock(CentralAuditFacade.class),
                 mock(SecurityEventProcessor.class), new SecurityPlaneProperties(), Runnable::run, none(),
-                mock(ZeroTrustActionRepository.class), none(), none(), gates, none(), none());
+                mock(ZeroTrustActionRepository.class), none(), none(), gates, none(), none(), new MockEnvironment());
         agent.initialize();
         return agent;
     }

@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -109,7 +110,7 @@ public final class JdbcSealedEvidencePackageRepository implements SealedEvidence
             """.formatted(EVALUATIONS);
     private final JdbcOperations jdbcOperations;
     /** Seals linked packages in the order this store inserts them. */
-    private final Object sealLock = new Object();
+    private final ReentrantLock sealLock = new ReentrantLock();
     private SealedEvidencePackageIntegrity integrity;
 
     public JdbcSealedEvidencePackageRepository(JdbcOperations jdbcOperations) {
@@ -222,11 +223,14 @@ public final class JdbcSealedEvidencePackageRepository implements SealedEvidence
                 || evidencePackage.getSchemaVersion() < SealedEvidencePackageIntegrity.LINKED_SCHEMA_VERSION) {
             return insertSealed(evidencePackage);
         }
-        synchronized (sealLock) {
+        sealLock.lock();
+        try {
             List<String> latest = jdbcOperations.queryForList(LATEST_LINKED_HASH_SQL, String.class,
                     SealedEvidencePackageIntegrity.LINKED_SCHEMA_VERSION);
             integrity.seal(evidencePackage, latest.isEmpty() ? null : latest.get(0));
             return insertSealed(evidencePackage);
+        } finally {
+            sealLock.unlock();
         }
     }
 

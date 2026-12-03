@@ -70,6 +70,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.support.ExecutorServiceAdapter;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -351,8 +352,8 @@ class AnalysesWithoutAUserIdLogTest {
         private final CoreAutonomousAutoConfiguration configuration = new CoreAutonomousAutoConfiguration();
 
         @Bean(name = "contexaLayer1RagRetrievalExecutor", destroyMethod = "shutdown")
-        ExecutorService contexaLayer1RagRetrievalExecutor() {
-            return configuration.layer1RagRetrievalExecutor();
+        ExecutorService contexaLayer1RagRetrievalExecutor(Environment environment) {
+            return configuration.layer1RagRetrievalExecutor(environment);
         }
 
         @Bean(name = "contexaContextualStrategy")

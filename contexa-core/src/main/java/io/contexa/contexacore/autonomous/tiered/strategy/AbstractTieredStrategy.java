@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.tiered.strategy;
 import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacommon.store.ContexaWorkCallerRunsPolicy;
 import io.contexa.contexacore.infra.ContexaBackgroundExecution;
+import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.autonomous.AnalysisTurn;
 import io.contexa.contexacore.autonomous.SecurityEventProcessor;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptBundles;
@@ -149,11 +150,11 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         ThreadPoolExecutor pool = new ThreadPoolExecutor(
                 32, 32, 60L, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(500),
-                r -> {
+                ContexaVirtualThreads.applicationFactory("contexa-tiered-rag-worker-", r -> {
                     Thread thread = new Thread(r, "contexa-tiered-rag-worker");
                     thread.setDaemon(true);
                     return thread;
-                },
+                }),
                 new ContexaWorkCallerRunsPolicy()
         );
         // threads that have nothing to do are given back: the pool grows with the work and shrinks without it
