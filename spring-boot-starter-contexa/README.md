@@ -10,7 +10,7 @@ It brings the OSS modules onto the classpath and activates the auto-configuratio
 Gradle:
 ```gradle
 dependencies {
-    implementation "ai.ctxa:spring-boot-starter-contexa:0.2.1"
+    implementation "ai.ctxa:spring-boot-starter-contexa:0.3.0"
 }
 ```
 
@@ -19,9 +19,12 @@ Maven:
 <dependency>
     <groupId>ai.ctxa</groupId>
     <artifactId>spring-boot-starter-contexa</artifactId>
-    <version>0.2.1</version>
+    <version>0.3.0</version>
 </dependency>
 ```
+
+Contexa 0.3.0 requires Java 17 or later and Spring Boot 4.x. Add `spring-boot-starter-security` and the Spring AI model
+and vector-store starters you use next to it; the [root README](../README.md#get-started) lists the rest.
 
 ## What it brings in
 

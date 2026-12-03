@@ -1,5 +1,25 @@
 # Release Notes
 
+## v0.3.0
+
+Release date: 2026-12-04
+Release stage: Spring Boot 4.x release
+
+- runs on Spring Boot 4.x (Spring Framework 7, Spring Security 7, Spring AI 2.1, Jackson 3, Hibernate 7) with Java 17 or later; Spring Boot 3 does not start and Spring Boot 5 is not supported yet
+- virtual threads by default on Java 21 or later (`spring.threads.virtual.enabled`; the application's own value wins)
+- the authorization server serves the device authorization and device verification endpoints (RFC 8628)
+- QueryDSL 5.6.1 with the fix for CVE-2024-49203; the MFA flows of distributed mode are stored with a registered Kryo class list (the path of CVE-2026-41862)
+- servers that start together on an empty database install the schema one at a time, and one person seen by two servers gets one user copy
+- a long account name in a failed sign-in answers 401, the console's condition endpoints answer 400 for unknown or empty input, an MFA failure is answered as an MFA failure, people signed in without Spring Security can use the agent confirmation pages, and the console can be signed in to behind an application chain that asks every request for a sign-in
+
+Supported:
+
+- Java 17 or later; Spring Boot 4.x on the servlet stack (WebFlux, Spring AOT processing and native images are not supported)
+- a PostgreSQL database with the pgvector extension, dedicated to Contexa
+- chat and embedding models: Ollama or OpenAI; Anthropic for chat, with OpenAI or Ollama for the embeddings
+- security mode `SANDBOX` (default) or `FULL`; infrastructure `standalone` (default) or `distributed` (Redis and Kafka)
+- decisions `ALLOW`, `CHALLENGE`, `BLOCK`, `ESCALATE` and `PENDING_ANALYSIS`, for people and AI agents
+
 ## v0.2.1
 
 Release date: 2026-11-30

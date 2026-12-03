@@ -4,7 +4,7 @@ All notable changes to the open-source CONTEXA core are documented in this file.
 
 The format is based on Keep a Changelog and the project follows semantic versioning in principle.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-04
 
 ### Changed
 
@@ -12,6 +12,14 @@ The format is based on Keep a Changelog and the project follows semantic version
   Hibernate 7, Jackson 3 and Spring AI 2, still for Java 17 and later, and it uses only what every Spring Boot 4 line
   has: the application's Spring Boot dependency management decides the Spring Framework, Spring Security and Spring
   Data versions.
+- **Spring Boot 3 and older do not start, and Spring Boot 5 is not supported yet.** The start is refused, with the
+  reason and what to do, before anything of Contexa is configured.
+- **Contexa runs its blocking work on virtual threads by default.** When Contexa is on, it gives
+  `spring.threads.virtual.enabled` a lowest-precedence default of `true`; an application that sets the property keeps
+  its value. On Java 21 or later Contexa's thread pools run on virtual threads, and, because the property is Spring
+  Boot's, so do the application's web server and task executors. On Java 17, or with the property `false`, every pool
+  stays on platform threads. Where Contexa blocked while holding a monitor it now waits on a lock, so a waiting
+  virtual thread does not pin its carrier thread.
 - **Contexa's own JSON is written with Jackson 3.** Contexa's mappers state the settings whose
   defaults Jackson 3 changed (property order, dates, time zone, enums, unknown properties, trailing tokens), so sealed
   evidence, decision prompts, Redis values and API answers keep their form. The application's own Spring Boot mapper
@@ -36,6 +44,11 @@ The format is based on Keep a Changelog and the project follows semantic version
   The application's own chat model keeps the retries the application gave it.
 - **QueryDSL is 5.6.1**, from the maintained `io.github.openfeign.querydsl` artifacts, which carry the fix for the HQL
   injection advisory of QueryDSL 5.1.0 (CVE-2024-49203). The packages and the generated query classes are unchanged.
+
+### Removed
+
+- The script of the retired official verification runtime (`drop-retired-official-verification.sql`), the unused
+  `mcp-servers-config.json`, unused console style sheets and unused classes.
 
 ### Fixed
 
