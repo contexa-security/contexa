@@ -29,9 +29,20 @@ The format is based on Keep a Changelog and the project follows semantic version
   Anthropic API version 2026-10-21, and a call records the determinism temperature it asked for as not applied.
   Contexa reads the Spring AI 2 property names first (`spring.ai.<provider>.chat.model`, `….embedding.model`, without
   `.options`) and the older names after them.
+- **The authorization server serves the device authorization and device verification endpoints (RFC 8628).** Contexa
+  sets them up with the rest of the authorization server, and the server's metadata lists them.
+- **The models Contexa makes for its own calls do not retry beneath Contexa's own retry.** Spring AI 2's provider clients
+  retry on their own; left on, a provider that answered 429 or 5xx received several requests for each attempt of Contexa.
+  The application's own chat model keeps the retries the application gave it.
+- **QueryDSL is 5.6.1**, from the maintained `io.github.openfeign.querydsl` artifacts, which carry the fix for the HQL
+  injection advisory of QueryDSL 5.1.0 (CVE-2024-49203). The packages and the generated query classes are unchanged.
 
 ### Fixed
 
+- **A failed sign-in with an account name longer than 255 characters answers 401, not 500.** The name Contexa keeps with
+  the address of the failed attempt is cut to the 255 characters of its column.
+- **The console's condition endpoints answer 400, not 500, for an unknown resource, an unknown condition and an empty
+  request.**
 - **Servers that start together on an empty database install Contexa's schema one at a time.** Each server read the
   database as not installed, or as half installed while another was part way through, and stopped its start; one
   server of several came up and the others needed a restart. On PostgreSQL the installation and maintenance of the

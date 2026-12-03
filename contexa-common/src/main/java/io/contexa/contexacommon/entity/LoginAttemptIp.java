@@ -58,6 +58,20 @@ public class LoginAttemptIp {
     @Column(name = "last_failure_at")
     private LocalDateTime lastFailureAt;
 
-    @Column(name = "last_username", length = 255)
+    /** The longest account name the {@code last_username} column holds. */
+    public static final int LAST_USERNAME_LENGTH = 255;
+
+    @Column(name = "last_username", length = LAST_USERNAME_LENGTH)
     private String lastUsername;
+
+    /**
+     * The account name as the column keeps it: a name longer than the column, which anyone can send, is cut to the
+     * column's length in characters (a cut never splits a character), so that recording a failure never fails on it.
+     */
+    public static String fitLastUsername(String username) {
+        if (username == null || username.codePointCount(0, username.length()) <= LAST_USERNAME_LENGTH) {
+            return username;
+        }
+        return username.substring(0, username.offsetByCodePoints(0, LAST_USERNAME_LENGTH));
+    }
 }

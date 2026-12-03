@@ -53,7 +53,8 @@ class AnthropicThinkingStartupCheckTest {
                         "contexa.security.tiered.layer1.anthropic-effort=XHIGH")
                 .run(context -> assertThat(context).hasFailed().getFailure()
                         .hasMessageContaining("contexa.security.tiered.layer1.anthropic-effort=XHIGH cannot be sent")
-                        .hasMessageContaining("Spring AI 2.0.x")
+                        .hasMessageContaining("Contexa does not send output_config.effort")
+                        .hasMessageNotContaining("Spring AI 1.1")
                         .hasMessageContaining("claude-haiku-5-5 takes thinking off only at effort high or below"));
     }
 
@@ -81,24 +82,26 @@ class AnthropicThinkingStartupCheckTest {
     }
 
     @Test
-    @DisplayName("Adaptive thinking is refused with Spring AI 1.1 and on a model that refuses it")
-    void adaptiveThinkingIsRefusedWithSpringAi11AndOnAModelThatRefusesIt() {
+    @DisplayName("Adaptive thinking is refused because Contexa does not send it, and on a model that refuses it")
+    void adaptiveThinkingIsRefusedBecauseContexaDoesNotSendItAndOnAModelThatRefusesIt() {
         runner.withPropertyValues(
                         "contexa.security.tiered.llm.layer1.model=claude-haiku-4-5",
                         "contexa.security.tiered.layer1.anthropic-thinking=ADAPTIVE")
                 .run(context -> assertThat(context).hasFailed().getFailure()
                         .hasMessageContaining("anthropic-thinking=ADAPTIVE cannot be sent")
-                        .hasMessageContaining("Adaptive thinking needs Spring AI 2.0.x")
+                        .hasMessageContaining("Contexa sends only the thinking types enabled and disabled")
+                        .hasMessageNotContaining("Spring AI 2.0.x")
                         .hasMessageContaining("claude-haiku-4-5 refuses adaptive thinking"));
     }
 
     @Test
-    @DisplayName("An effort setting is refused with Spring AI 1.1 whatever the model")
-    void anEffortIsRefusedWithSpringAi11WhateverTheModel() {
+    @DisplayName("An effort setting is refused because Contexa does not send one, whatever the model")
+    void anEffortIsRefusedBecauseContexaDoesNotSendOneWhateverTheModel() {
         runner.withPropertyValues("contexa.security.tiered.layer2.anthropic-effort=LOW")
                 .run(context -> assertThat(context).hasFailed().getFailure()
                         .hasMessageContaining("contexa.security.tiered.layer2.anthropic-effort=LOW cannot be sent")
-                        .hasMessageContaining("Spring AI 2.0.x"));
+                        .hasMessageContaining("Contexa does not send output_config.effort")
+                        .hasMessageNotContaining("Spring AI"));
     }
 
     @Test

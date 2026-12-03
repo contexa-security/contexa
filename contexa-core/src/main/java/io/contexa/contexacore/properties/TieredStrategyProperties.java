@@ -193,15 +193,15 @@ public class TieredStrategyProperties {
          * The thinking this layer asks of an Anthropic model: PROVIDER_DEFAULT sends no thinking field (the Spring AI
          * default options or the model's own default apply; the request is as it was before the setting existed); OFF
          * sends the model's way of turning thinking off; BUDGET sends thinking with anthropic-thinking-budget-tokens;
-         * ADAPTIVE needs Spring AI 2.0.x. What each model takes follows the Claude API thinking documentation
+         * ADAPTIVE is not sent (the start refuses it). What each model takes follows the Claude API thinking documentation
          * (https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting) as the capability table
          * contexa.llm.model-capabilities.anthropic.thinking states it; the start refuses a value the layer model
          * refuses. Turning thinking off changes the decisions a model makes.
          */
         private AnthropicThinkingMode anthropicThinking = AnthropicThinkingMode.PROVIDER_DEFAULT;
         /**
-         * The Anthropic output_config.effort of this layer; empty sends none (the model's default). Spring AI 1.1
-         * cannot send an effort, so the start refuses any value until Contexa runs on Spring AI 2.0.x.
+         * The Anthropic output_config.effort of this layer; empty sends none (the model's default). Contexa does not
+         * send an effort, so the start refuses any value.
          */
         private AnthropicEffort anthropicEffort;
         /**
@@ -299,15 +299,15 @@ public class TieredStrategyProperties {
          * The thinking this layer asks of an Anthropic model: PROVIDER_DEFAULT sends no thinking field (the Spring AI
          * default options or the model's own default apply; the request is as it was before the setting existed); OFF
          * sends the model's way of turning thinking off; BUDGET sends thinking with anthropic-thinking-budget-tokens;
-         * ADAPTIVE needs Spring AI 2.0.x. What each model takes follows the Claude API thinking documentation
+         * ADAPTIVE is not sent (the start refuses it). What each model takes follows the Claude API thinking documentation
          * (https://platform.claude.com/docs/en/build-with-claude/thinking-troubleshooting) as the capability table
          * contexa.llm.model-capabilities.anthropic.thinking states it; the start refuses a value the layer model
          * refuses. Turning thinking off changes the decisions a model makes.
          */
         private AnthropicThinkingMode anthropicThinking = AnthropicThinkingMode.PROVIDER_DEFAULT;
         /**
-         * The Anthropic output_config.effort of this layer; empty sends none (the model's default). Spring AI 1.1
-         * cannot send an effort, so the start refuses any value until Contexa runs on Spring AI 2.0.x.
+         * The Anthropic output_config.effort of this layer; empty sends none (the model's default). Contexa does not
+         * send an effort, so the start refuses any value.
          */
         private AnthropicEffort anthropicEffort;
         /**

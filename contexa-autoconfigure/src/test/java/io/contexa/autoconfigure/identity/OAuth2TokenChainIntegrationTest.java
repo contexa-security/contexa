@@ -198,6 +198,25 @@ class OAuth2TokenChainIntegrationTest {
     }
 
     @Test
+    @DisplayName("The device authorization endpoints are served and listed")
+    void theDeviceAuthorizationEndpointsAreServedAndListed() throws Exception {
+        start(true);
+
+        // a client that is signed in but has no device grant: a served endpoint answers it with an OAuth2 error, a missing one does not
+        MvcResult asked = mvc.perform(post("/oauth2/device_authorization")
+                        .header("Authorization", basic(AGENT_CLIENT, AGENT_SECRET)))
+                .andReturn();
+        JsonNode metadata = json.readTree(mvc.perform(get("/.well-known/oauth-authorization-server"))
+                .andReturn().getResponse().getContentAsString());
+
+        String answer = asked.getResponse().getContentAsString();
+        assertThat(asked.getResponse().getStatus()).as(answer).isEqualTo(400);
+        assertThat(json.readTree(answer).path("error").asText()).as(answer)
+                .isIn("unauthorized_client", "invalid_client", "invalid_request");
+        assertThat(metadata.path("device_authorization_endpoint").asText()).endsWith("/oauth2/device_authorization");
+    }
+
+    @Test
     @DisplayName("Token exchange issues the agent a delegated token naming the person and the actor")
     void tokenExchangeIssuesTheAgentADelegatedTokenNamingThePersonAndTheActor() throws Exception {
         start(true);

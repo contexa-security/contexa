@@ -48,6 +48,13 @@ import org.springframework.util.ReflectionUtils;
  */
 public final class OpenAiChatModelSupport implements ProviderChatModelSupport {
 
+    /**
+     * How often the client of a model Contexa made for its own calls retries a request again. Contexa retries a failed
+     * provider call itself (with its own limit and waits); a retry of the client beneath it multiplied what a failing
+     * provider received for one call by the client's tries, which the model of Spring AI 1.1 did not.
+     */
+    static final int OWN_CLIENT_MAX_RETRIES = 0;
+
     private static final Field SYNC_CLIENT = clientField("openAiClient");
     private static final Field ASYNC_CLIENT = clientField("openAiClientAsync");
 
@@ -92,6 +99,7 @@ public final class OpenAiChatModelSupport implements ProviderChatModelSupport {
                 return Optional.empty();
             }
         } else if (carriesCredentials(model.getOptions())) {
+            builder.options(options.mutate().maxRetries(OWN_CLIENT_MAX_RETRIES).build());
             builder.httpClientBuilderCustomizers(collaborators.beans(OpenAiHttpClientBuilderCustomizer.class));
         } else {
             Optional<OpenAiModelClients.Clients> own = collaborators.beans(OpenAiModelClients.class).stream()

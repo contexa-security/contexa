@@ -52,7 +52,7 @@ dependencies {
     compileOnly 'org.springframework.boot:spring-boot-starter-thymeleaf'
     compileOnly("org.springframework.kafka:spring-kafka")
     testImplementation("org.springframework.kafka:spring-kafka")
-    compileOnly 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
+    compileOnly 'io.github.openfeign.querydsl:querydsl-jpa:5.6.1:jakarta'
     compileOnly("org.redisson:redisson:4.8.0")
 
     compileOnly 'org.springframework.ai:spring-ai-starter-mcp-client'
@@ -83,7 +83,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-actuator'
     testImplementation 'org.springframework.boot:spring-boot-actuator-autoconfigure'
     testImplementation 'io.micrometer:micrometer-core'
-    testImplementation 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
+    testImplementation 'io.github.openfeign.querydsl:querydsl-jpa:5.6.1:jakarta'
     testImplementation 'org.springframework.boot:spring-boot-starter-security'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'

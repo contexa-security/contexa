@@ -291,6 +291,10 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
                     endpoint.errorResponseHandler(failureHandler);
                 }
             });
+            // The device authorization grant (RFC 8628): the authorization server of Spring Security 6 served its two
+            // endpoints by default and the one of Spring Security 7 serves them only when asked, so they are asked for.
+            configurer.deviceAuthorizationEndpoint(Customizer.withDefaults());
+            configurer.deviceVerificationEndpoint(Customizer.withDefaults());
             configurer.oidc(Customizer.withDefaults());
         });
 

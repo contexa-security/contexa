@@ -124,15 +124,13 @@ public final class AnthropicThinkingRules {
                     + checked.allowanceTokens() + ".");
         }
         if (mode == AnthropicThinkingMode.ADAPTIVE && !thinkingTypeExpressible("adaptive")) {
-            refusals.add(layer + ".anthropic-thinking=ADAPTIVE cannot be sent with the Spring AI on the class path: "
-                    + "Spring AI 1.1 Anthropic options have only the thinking types enabled and disabled. Adaptive "
-                    + "thinking needs Spring AI 2.0.x (its Anthropic options take it from 2.0.0).");
+            refusals.add(layer + ".anthropic-thinking=ADAPTIVE cannot be sent: Contexa sends only the thinking types "
+                    + "enabled and disabled to an Anthropic model. Set anthropic-thinking to PROVIDER_DEFAULT, OFF or "
+                    + "BUDGET.");
         }
         if (checked.effort() != null && !effortExpressible()) {
-            refusals.add(layer + ".anthropic-effort=" + checked.effort() + " cannot be sent with the Spring AI on the"
-                    + " class path: Spring AI 1.1 Anthropic options have no output_config.effort. The effort needs"
-                    + " Spring AI 2.0.x (its Anthropic options take it from 2.0.0); without it, leave anthropic-effort"
-                    + " empty.");
+            refusals.add(layer + ".anthropic-effort=" + checked.effort() + " cannot be sent: Contexa does not send"
+                    + " output_config.effort to an Anthropic model. Leave anthropic-effort empty.");
         }
         if (mode == AnthropicThinkingMode.BUDGET) {
             Integer budget = checked.budgetTokens();

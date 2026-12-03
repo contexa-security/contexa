@@ -123,8 +123,9 @@ class ApplicationChatModelOptionsScopeTest {
     }
 
     /**
-     * Contexa's copy carries the application's connection settings (API key, address, retries, time limit) and runs on
-     * an Anthropic client of its own built from them, so its calls have a connection pool and dispatcher of their own.
+     * Contexa's copy carries the application's connection settings (API key, address, time limit) and retries nothing on
+     * its client, because Contexa retries a failed call itself. It runs on an Anthropic client of its own built from the
+     * settings, so its calls have a connection pool and dispatcher of their own.
      */
     @Test
     @DisplayName("The Anthropic model Contexa calls is a copy of the application's bean with Contexa's adjustments on a client of its own with the same connection settings")
@@ -144,7 +145,8 @@ class ApplicationChatModelOptionsScopeTest {
                     AnthropicChatOptions applications = (AnthropicChatOptions) application.getOptions();
                     assertThat(defaults.getApiKey()).isEqualTo(applications.getApiKey());
                     assertThat(defaults.getBaseUrl()).isEqualTo(applications.getBaseUrl());
-                    assertThat(defaults.getMaxRetries()).isEqualTo(applications.getMaxRetries());
+                    assertThat(defaults.getMaxRetries()).as("Contexa retries a failed call itself, so its client retries none").isZero();
+                    assertThat(applications.getMaxRetries()).as("the application's own bean keeps the retries it was given").isNull();
                     assertThat(defaults.getTimeout()).isEqualTo(applications.getTimeout());
                     assertThat(((AnthropicChatModel) contexas).getAnthropicClient())
                             .isNotSameAs(((AnthropicChatModel) application).getAnthropicClient());
@@ -173,7 +175,8 @@ class ApplicationChatModelOptionsScopeTest {
                     OpenAiChatOptions applications = (OpenAiChatOptions) application.getOptions();
                     assertThat(defaults.getApiKey()).isEqualTo(applications.getApiKey());
                     assertThat(defaults.getBaseUrl()).isEqualTo(applications.getBaseUrl());
-                    assertThat(defaults.getMaxRetries()).isEqualTo(applications.getMaxRetries());
+                    assertThat(defaults.getMaxRetries()).as("Contexa retries a failed call itself, so its client retries none").isZero();
+                    assertThat(applications.getMaxRetries()).as("the application's own bean keeps the retries it was given").isEqualTo(3);
                     assertThat(defaults.getTimeout()).isEqualTo(applications.getTimeout());
                     assertThat(ReflectionTestUtils.getField(contexas, "openAiClient"))
                             .isNotSameAs(ReflectionTestUtils.getField(application, "openAiClient"));

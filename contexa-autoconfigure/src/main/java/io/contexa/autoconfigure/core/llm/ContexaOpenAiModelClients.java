@@ -52,6 +52,13 @@ public final class ContexaOpenAiModelClients implements OpenAiModelClients {
     /** The bean method of Spring AI's OpenAI chat model auto-configuration. */
     static final String SPRING_AI_CHAT_MODEL_METHOD = "openAiChatModel";
 
+    /**
+     * How often these clients retry a request again. Contexa retries a failed provider call itself (with its own limit and
+     * waits); a retry of the client beneath it multiplied what a failing provider received for one call by the client's
+     * tries, which the model of Spring AI 1.1 did not. The application's own model keeps the retries it set.
+     */
+    static final int OWN_CLIENT_MAX_RETRIES = 0;
+
     private final ConfigurableListableBeanFactory beanFactory;
     private final ObjectProvider<OpenAiConnectionDetails> connectionDetails;
     private final ObjectProvider<OpenAiCommonProperties> commonProperties;
@@ -102,12 +109,12 @@ public final class ContexaOpenAiModelClients implements OpenAiModelClients {
         OpenAIClient sync = OpenAiSetup.setupSyncClient(resolved.getBaseUrl(), resolved.getApiKey(),
                 resolved.getCredential(), resolved.getMicrosoftDeploymentName(),
                 resolved.getMicrosoftFoundryServiceVersion(), resolved.getOrganizationId(), resolved.isMicrosoftFoundry(),
-                resolved.isGitHubModels(), resolved.getModel(), resolved.getTimeout(), resolved.getMaxRetries(),
+                resolved.isGitHubModels(), resolved.getModel(), resolved.getTimeout(), OWN_CLIENT_MAX_RETRIES,
                 resolved.getProxy(), resolved.getCustomHeaders(), observations, meters, applied);
         OpenAIClientAsync async = OpenAiSetup.setupAsyncClient(resolved.getBaseUrl(), resolved.getApiKey(),
                 resolved.getCredential(), resolved.getMicrosoftDeploymentName(),
                 resolved.getMicrosoftFoundryServiceVersion(), resolved.getOrganizationId(), resolved.isMicrosoftFoundry(),
-                resolved.isGitHubModels(), resolved.getModel(), resolved.getTimeout(), resolved.getMaxRetries(),
+                resolved.isGitHubModels(), resolved.getModel(), resolved.getTimeout(), OWN_CLIENT_MAX_RETRIES,
                 resolved.getProxy(), resolved.getCustomHeaders(), observations, meters, applied);
         return new Clients(sync, async);
     }

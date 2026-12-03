@@ -37,8 +37,10 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -105,6 +107,43 @@ class ContexaOpenAiModelClientsTest {
 
         assertThat(bodies).hasSize(1);
         assertThat(bodies.get(0)).contains("\"model\":\"gpt-5-nano\"");
+    }
+
+    @Test
+    @DisplayName("Contexa's copy of the auto-configured model sends a failing request once while the application's model keeps its retries")
+    void contexasCopySendsAFailingRequestOnceAndTheApplicationsModelKeepsItsRetries() throws Exception {
+        AtomicInteger requests = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            requests.incrementAndGet();
+            exchange.getRequestBody().readAllBytes();
+            byte[] failure = "{\"error\":{\"message\":\"boom\",\"type\":\"server_error\",\"code\":null}}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(500, failure.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(failure);
+            }
+        });
+        server.start();
+        try {
+            runner("http://127.0.0.1:" + server.getAddress().getPort())
+                    .withPropertyValues("spring.ai.openai.max-retries=2")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        OpenAiChatModel application = context.getBean("openAiChatModel", OpenAiChatModel.class);
+                        ChatModel contexas = context.getBean("contexaPrimaryChatModel", ChatModel.class);
+
+                        assertThatThrownBy(() -> contexas.call(new Prompt("hello"))).isInstanceOf(RuntimeException.class);
+                        assertThat(requests.get()).as("Contexa's copy retries nothing itself").isEqualTo(1);
+
+                        requests.set(0);
+                        assertThatThrownBy(() -> application.call(new Prompt("hello"))).isInstanceOf(RuntimeException.class);
+                        assertThat(requests.get()).as("the application's model keeps its retries").isEqualTo(3);
+                    });
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test

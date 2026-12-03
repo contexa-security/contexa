@@ -166,6 +166,45 @@ class ConditionClassificationControllerDtoBoundaryTest {
                 .andExpect(jsonPath("$.templates[0].sourceMethod").value("source.generated"));
     }
 
+    @Test
+    @DisplayName("A resource that is not there is refused with 400 and the reason, not left to end the request as a server fault")
+    void anUnknownResourceIsRefusedWith400() throws Exception {
+        when(managedResourceRepository.findById(999L)).thenReturn(Optional.empty());
+
+        newMockMvc().perform(get("/contexa/admin/api/conditions/compatible/999"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"))
+                .andExpect(jsonPath("$.message").value("Resource not found: 999"));
+    }
+
+    @Test
+    @DisplayName("A condition that is not there cannot be classified and is refused with 400 and the reason")
+    void anUnknownConditionIsRefusedWith400() throws Exception {
+        when(conditionTemplateRepository.findById(999L)).thenReturn(Optional.empty());
+
+        newMockMvc().perform(put("/contexa/admin/api/conditions/999/classification")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"classification": "UNIVERSAL", "approvalRequired": false, "contextDependent": false}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"))
+                .andExpect(jsonPath("$.message").value("Condition not found: 999"));
+    }
+
+    @Test
+    @DisplayName("A compatibility check without the ids is refused with 400, the way the repository refuses a missing id")
+    void aCheckWithoutIdsIsRefusedWith400() throws Exception {
+        when(conditionTemplateRepository.findById(null))
+                .thenThrow(new IllegalArgumentException("The given id must not be null"));
+
+        newMockMvc().perform(post("/contexa/admin/api/conditions/check-compatibility")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ARGUMENT"));
+    }
+
     private MockMvc newMockMvc() {
         return MockMvcBuilders
                 .standaloneSetup(new ConditionClassificationController(

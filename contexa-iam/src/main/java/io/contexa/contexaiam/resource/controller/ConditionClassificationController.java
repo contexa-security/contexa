@@ -16,6 +16,8 @@
 package io.contexa.contexaiam.resource.controller;
 
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
+import io.contexa.contexaiam.common.ErrorResponse;
+import io.contexa.contexaiam.common.GlobalExceptionHandler;
 import io.contexa.contexaiam.domain.entity.ConditionTemplate;
 import io.contexa.contexaiam.repository.ConditionTemplateRepository;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
@@ -49,6 +51,9 @@ import java.util.List;
 @PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class ConditionClassificationController {
 
+    /** The console's own telling of a refusal, used by the handler below. */
+    private static final GlobalExceptionHandler REFUSALS = new GlobalExceptionHandler();
+
     private final ConditionTemplateRepository conditionTemplateRepository;
     private final ManagedResourceRepository managedResourceRepository;
     private final ConditionCompatibilityService compatibilityService;
@@ -59,6 +64,16 @@ public class ConditionClassificationController {
     /** Records the classifications and the generations of the condition templates. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = ConditionTemplateAudit.of(centralAuditFacade);
+    }
+
+    /**
+     * A request this controller cannot make (a resource or a condition that is not there, an id that is missing) is
+     * refused with 400 and the reason the console's services give, the way the console's exception handler tells it.
+     * Without the handler the exception left the controller and the request ended as a server fault.
+     */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> refuse(IllegalArgumentException refusal) {
+        return REFUSALS.handleIllegalArgumentException(refusal);
     }
 
     @GetMapping("/classified")

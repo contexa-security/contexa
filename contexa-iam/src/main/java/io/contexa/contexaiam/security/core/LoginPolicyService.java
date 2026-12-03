@@ -19,6 +19,7 @@ import io.contexa.contexacore.autonomous.store.LoginFailureRecording;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
+import io.contexa.contexacommon.entity.LoginAttemptIp;
 import io.contexa.contexacommon.entity.PasswordPolicy;
 import io.contexa.contexacommon.repository.LoginAttemptIpRepository;
 import io.contexa.contexacommon.repository.UserRepository;
@@ -336,7 +337,7 @@ public class LoginPolicyService implements LoginPolicyHandler {
         long limit = addressLimit(ip, policy);
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime windowStart = now.minusMinutes(Math.max(1, policy.getIpWindowMinutes()));
-        String tag = username == null ? "" : username;
+        String tag = username == null ? "" : LoginAttemptIp.fitLastUsername(username);
 
         // Self-heal: clear an expired IP block before counting (mirrors per-user logic)
         loginAttemptIpRepository.clearExpiredBlock(ip, now);

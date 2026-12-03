@@ -41,6 +41,13 @@ import org.springframework.ai.chat.prompt.ChatOptions;
  */
 public final class AnthropicChatModelSupport implements ProviderChatModelSupport {
 
+    /**
+     * How often the client of a model Contexa made for its own calls retries a request again. Contexa retries a failed
+     * provider call itself (with its own limit and waits); a retry of the client beneath it multiplied what a failing
+     * provider received for one call by the client's three tries, which the model of Spring AI 1.1 did not.
+     */
+    static final int OWN_CLIENT_MAX_RETRIES = 0;
+
     private static final String ENABLED = "enabled";
     private static final String DISABLED = "disabled";
     private static final String ADAPTIVE = "adaptive";
@@ -85,6 +92,7 @@ public final class AnthropicChatModelSupport implements ProviderChatModelSupport
         if (ContexaChatModelInstances.isContexas(model) || model.getOptions().getApiKey() == null) {
             builder.anthropicClient(model.getAnthropicClient());
         } else {
+            builder.options(options.mutate().maxRetries(OWN_CLIENT_MAX_RETRIES).build());
             builder.httpClientBuilderCustomizers(collaborators.beans(AnthropicHttpClientBuilderCustomizer.class));
         }
         ObservationRegistry observationRegistry = collaborators.observationRegistry().get();
