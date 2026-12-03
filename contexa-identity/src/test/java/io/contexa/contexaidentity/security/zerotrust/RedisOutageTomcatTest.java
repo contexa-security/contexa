@@ -48,6 +48,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -281,13 +282,35 @@ class RedisOutageTomcatTest {
         stopRedis();
         assertThat(get("/page", newUser()).status()).isEqualTo(200);
 
-        CompletableFuture<String> enginesRead = CompletableFuture.supplyAsync(() -> strings.opsForValue().get(key));
-        Thread.sleep(1500);
+        CompletableFuture<String> enginesRead = readWhileStopped(key);
         assertThat(enginesRead).as("it waits; it was not refused at once as a request is").isNotDone();
 
         startRedis();
 
         assertThat(enginesRead.get(45, TimeUnit.SECONDS)).isEqualTo("kept");
+    }
+
+    /**
+     * A read made while Redis is stopped, looked at a second and a half after it was sent. Right after the container
+     * stops, the client may still hold, or open once more, a connection that is then reset, and a command written to it
+     * ends with that connection; such a read says nothing about waiting and is made again. A read that was refused or
+     * timed out has no I/O failure as its cause and is returned as it ended.
+     */
+    private CompletableFuture<String> readWhileStopped(String key) throws InterruptedException {
+        CompletableFuture<String> read = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            read = CompletableFuture.supplyAsync(() -> strings.opsForValue().get(key));
+            Thread.sleep(1500);
+            if (!endedWithItsConnection(read)) {
+                break;
+            }
+        }
+        return read;
+    }
+
+    private static boolean endedWithItsConnection(CompletableFuture<String> read) {
+        return read.isCompletedExceptionally() && NestedExceptionUtils
+                .getMostSpecificCause(read.handle((value, failure) -> failure).join()) instanceof IOException;
     }
 
     /** Signs the request in as the user the header names, as the application's security chain would. */
