@@ -48,6 +48,7 @@ public final class StoreGate {
     private final AtomicLong downSince = new AtomicLong(UP);
     private volatile Probe probe;
     private volatile Thread watcher;
+    private volatile boolean closed;
 
     StoreGate(String name, Runnable whenBack) {
         this(name, whenBack, PROBE_INTERVAL);
@@ -85,9 +86,13 @@ public final class StoreGate {
         return new StoreUnavailableException(name);
     }
 
-    /** Takes in a failure of the store; any other failure is left for its caller. */
+    /**
+     * Takes in a failure of the store; any other failure is left for its caller. A closed gate takes in none: what
+     * fails while the application closes is no outage to watch for.
+     */
     public void fail(Throwable failure) {
-        if (probe == null || !StoreFailures.isStoreFailure(failure) || StoreFailures.isReportedOutage(failure)) {
+        if (closed || probe == null || !StoreFailures.isStoreFailure(failure)
+                || StoreFailures.isReportedOutage(failure)) {
             return;
         }
         if (downSince.compareAndSet(UP, System.currentTimeMillis())) {
@@ -105,7 +110,10 @@ public final class StoreGate {
         return root.getClass().getSimpleName() + ": " + root.getMessage();
     }
 
-    private void startWatching() {
+    private synchronized void startWatching() {
+        if (closed) {
+            return;
+        }
         Thread thread = new Thread(this::watch, "contexa-store-watch");
         thread.setDaemon(true);
         watcher = thread;
@@ -156,7 +164,9 @@ public final class StoreGate {
         }
     }
 
-    void stop() {
+    /** Closes the gate with its application: the watching ends and none begins again. */
+    synchronized void stop() {
+        closed = true;
         Thread thread = watcher;
         if (thread != null) {
             thread.interrupt();

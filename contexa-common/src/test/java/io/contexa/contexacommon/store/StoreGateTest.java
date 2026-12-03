@@ -127,6 +127,20 @@ class StoreGateTest {
     }
 
     @Test
+    @DisplayName("a closed gate stays up: work that fails while the application closes starts no watcher")
+    void aClosedGateStartsNoWatcher(CapturedOutput output) {
+        gate.watchWith(() -> {
+            throw new IllegalStateException("the pool is closed");
+        });
+        gate.stop();
+
+        gate.fail(new QueryTimeoutException("Connection is closed"));
+
+        assertThat(gate.isDown()).isFalse();
+        assertThat(output).doesNotContain("Redis does not answer");
+    }
+
+    @Test
     @DisplayName("an outage is reported once, however many requests meet it")
     void anOutageIsReportedOnce(CapturedOutput output) {
         gate.watchWith(() -> {

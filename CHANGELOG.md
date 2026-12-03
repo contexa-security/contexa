@@ -4,6 +4,14 @@ All notable changes to the open-source CONTEXA core are documented in this file.
 
 The format is based on Keep a Changelog and the project follows semantic versioning in principle.
 
+## [Unreleased]
+
+### Fixed
+
+- A store failure that reaches Contexa while the application is closing no longer starts a new watcher for the store.
+  Before, the watcher outlived the closed application in the same JVM (a restart by developer tools or a redeployment)
+  and reported the store as down once a minute. Shutting down the process was not affected.
+
 ## [0.3.0] - 2026-12-04
 
 ### Changed
