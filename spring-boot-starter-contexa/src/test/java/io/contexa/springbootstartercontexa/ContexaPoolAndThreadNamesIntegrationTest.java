@@ -21,10 +21,12 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.thread.Threading;
 import org.springframework.boot.web.server.servlet.context.ServletWebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -90,6 +92,7 @@ class ContexaPoolAndThreadNamesIntegrationTest {
     private static final Map<String, String> NAMED_BY_OTHERS = Map.of(
             "^(C\\d? )?CompilerThread", "the JVM's compiler threads, started with the amount of code that runs",
             "^Attach Listener$|^Common-Cleaner$|^process reaper$|^Signal Dispatcher$", "the JVM's own",
+            "^(Read|Write)-(Poller|Updater)$|^VirtualThread-unparker$", "the JVM's own, started with its first virtual threads",
             "^PostgreSQL-JDBC-", "the PostgreSQL driver's shared timer, one for all the connections of the process",
             "^spring-one-time-tokens-\\d+$", "Spring Security's purge of the JdbcOneTimeTokenService Contexa creates; Spring names it inside",
             "^redisson-(netty-|timer-)?\\d+-\\d+$", "Contexa's Redisson client: Redisson names its threads, its timer cannot be named",
@@ -227,7 +230,8 @@ class ContexaPoolAndThreadNamesIntegrationTest {
                 softly.assertThat(work.scheduledThreads()).as("the application's @Scheduled").isNotEmpty()
                         .allSatisfy(name -> assertThat(name).startsWith("scheduling-"));
                 softly.assertThat(added.stream().map(ContexaPoolAndThreadNamesIntegrationTest::pool).collect(Collectors.toSet()))
-                        .as("the application's own pools are there under their names").contains("HikariPool:housekeeper", "task", "scheduling");
+                        .as("the application's own pools are there under their names")
+                        .contains(applicationPoolsAmongLiveThreads(context.getEnvironment()));
                 for (String expected : contexasExpected) {
                     softly.assertThat(added).as("a thread of Contexa's that this layout starts").anyMatch(name -> name.startsWith(expected));
                 }
@@ -317,10 +321,28 @@ class ContexaPoolAndThreadNamesIntegrationTest {
         Set<Thread> known = Collections.newSetFromMap(new IdentityHashMap<>());
         known.addAll(before);
         return Thread.getAllStackTraces().keySet().stream()
-                .filter(thread -> thread.isAlive() && !known.contains(thread))
+                .filter(thread -> thread.isAlive() && !known.contains(thread) && !carriesVirtualThreads(thread))
                 .map(Thread::getName)
                 .sorted()
                 .toList();
+    }
+
+    /**
+     * A platform thread of the JVM's own scheduler of virtual threads (Java 21 and later). It is told by its class: its name
+     * is that of any unnamed ForkJoinPool, which must still be explained.
+     */
+    private static boolean carriesVirtualThreads(Thread thread) {
+        return "CarrierThread".equals(thread.getClass().getSimpleName());
+    }
+
+    /**
+     * The pools of the application that its live threads show. Where the application runs virtual threads, which
+     * {@link Thread#getAllStackTraces()} does not list, its task executor and scheduler show only in the names their tasks saw.
+     */
+    private static String[] applicationPoolsAmongLiveThreads(Environment environment) {
+        return Threading.VIRTUAL.isActive(environment)
+                ? new String[] {"HikariPool:housekeeper"}
+                : new String[] {"HikariPool:housekeeper", "task", "scheduling"};
     }
 
     private static List<String> liveThreadNames() {
