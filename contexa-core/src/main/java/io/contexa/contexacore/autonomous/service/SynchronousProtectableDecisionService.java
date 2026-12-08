@@ -103,6 +103,8 @@ public class SynchronousProtectableDecisionService {
     private AgentDecisionFlights agentDecisionFlights;
     private SecurityZeroTrustProperties.UnrecordedAgentRequest unrecordedAgentRequest =
             SecurityZeroTrustProperties.UnrecordedAgentRequest.DECIDE_IN_PLACE;
+    private SecurityZeroTrustProperties.ChangedContextSensitive changedContextSensitive =
+            SecurityZeroTrustProperties.ChangedContextSensitive.RETURN_BUSY;
     private Duration decisionWait;
     private Duration behindWait = DEFAULT_BEHIND_WAIT;
     private Duration storeDownWait = DEFAULT_STORE_DOWN_WAIT;
@@ -562,6 +564,9 @@ public class SynchronousProtectableDecisionService {
                     return pastTheLimit(event, gateContext);
                 }
                 if (AgentAllowReuse.sensitive(event.getPayload())) {
+                    if (changedContextSensitive == SecurityZeroTrustProperties.ChangedContextSensitive.WAIT) {
+                        return answerToAChangedContext(event, gateContext, true);
+                    }
                     throw sensitiveWaitsForItsContext(methodInvocation, authentication, event, gateContext);
                 }
             }
@@ -670,6 +675,11 @@ public class SynchronousProtectableDecisionService {
      * and none is refused because another is being analysed. On several servers each asks for itself.
      */
     private AsyncProtectableGate answerToAChangedContext(ZeroTrustSpringEvent event, String gateContext) {
+        return answerToAChangedContext(event, gateContext, false);
+    }
+
+    private AsyncProtectableGate answerToAChangedContext(ZeroTrustSpringEvent event, String gateContext,
+                                                         boolean limitAlreadyChecked) {
         String question = decisionKey(event, event.getUserId()) + '\u0000' + gateContext;
         if (unansweredContexts.containsKey(question)) {
             return withoutItsVerdict(event, gateContext);
@@ -680,7 +690,7 @@ public class SynchronousProtectableDecisionService {
             return answerAfter(underWay, event, gateContext);
         }
         try {
-            return answerOfItsVerdict(event, gateContext, question, mine);
+            return answerOfItsVerdict(event, gateContext, question, mine, limitAlreadyChecked);
         } finally {
             changedContextVerdicts.remove(question, mine);
             mine.end.complete(null);
@@ -717,11 +727,12 @@ public class SynchronousProtectableDecisionService {
      * the method: a request let through is only recorded.
      */
     private AsyncProtectableGate answerOfItsVerdict(ZeroTrustSpringEvent event, String gateContext, String question,
-                                                    VerdictUnderWay mine) {
+                                                    VerdictUnderWay mine, boolean limitAlreadyChecked) {
         if (!zeroTrustEventListener.shouldPublishAuthorizationEvent(event)) {
             return answerInForce(event, gateContext);
         }
-        if (newContextDecisionLimit != null && !newContextDecisionLimit.take(decisionKey(event, event.getUserId()),
+        if (!limitAlreadyChecked && newContextDecisionLimit != null
+                && !newContextDecisionLimit.take(decisionKey(event, event.getUserId()),
                 NewContextDecisionLimit.Kind.CHANGED_CONTEXT)) {
             mine.pastTheLimit = true;
             return pastTheLimit(event, gateContext);
@@ -882,6 +893,12 @@ public class SynchronousProtectableDecisionService {
         this.unrecordedAgentRequest = unrecordedAgentRequest != null
                 ? unrecordedAgentRequest
                 : SecurityZeroTrustProperties.UnrecordedAgentRequest.DECIDE_IN_PLACE;
+    }
+
+    public void setChangedContextSensitive(SecurityZeroTrustProperties.ChangedContextSensitive changedContextSensitive) {
+        this.changedContextSensitive = changedContextSensitive != null
+                ? changedContextSensitive
+                : SecurityZeroTrustProperties.ChangedContextSensitive.RETURN_BUSY;
     }
 
     /** Whether a person makes the request: neither an agent nor a client acting with its own token. */

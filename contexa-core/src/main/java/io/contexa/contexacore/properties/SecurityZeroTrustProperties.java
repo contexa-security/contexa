@@ -406,6 +406,14 @@ public class SecurityZeroTrustProperties {
          * changed since the user's last decision.
          */
         private UnrecordedAgentRequest unrecordedAgentRequest = UnrecordedAgentRequest.DECIDE_IN_PLACE;
+        /**
+         * How a person's request for a sensitive resource from a changed context (another session, address or browser
+         * than the decision on record) is handled when no verdict for that context exists yet. {@code RETURN_BUSY}
+         * (default) refuses with HTTP 429 and {@code Retry-After} while starting analysis once in the background;
+         * {@code WAIT} waits within the request (up to {@code contexa.security.zerotrust.agent.flight.wait}) for the
+         * verdict and answers directly, for clients or browsers that do not retry on 429.
+         */
+        private ChangedContextSensitive changedContextSensitive = ChangedContextSensitive.RETURN_BUSY;
     }
 
     @Data
@@ -712,6 +720,17 @@ public class SecurityZeroTrustProperties {
         DECIDE_IN_PLACE,
         /** Let it proceed while it is analysed, as a person's request does. */
         PROCEED
+    }
+
+    /**
+     * How a person's call to an asynchronous {@code @Protectable} sensitive resource from a changed context is
+     * answered when no verdict for that context is on record yet.
+     */
+    public enum ChangedContextSensitive {
+        /** Return HTTP 429 ({@code ZERO_TRUST_ANALYSIS_BUSY}) with {@code Retry-After} and analyse once in background. */
+        RETURN_BUSY,
+        /** Wait within the request (up to {@code agent.flight.wait}) for the verdict and answer with it directly. */
+        WAIT
     }
 
     @Data

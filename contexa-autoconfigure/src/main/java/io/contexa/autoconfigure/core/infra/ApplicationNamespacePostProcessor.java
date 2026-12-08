@@ -22,17 +22,23 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
- * Binds the name of the application ({@code spring.application.name}) as the namespace of the keys Contexa keeps in Redis
- * and of its Kafka consumer group, before any bean exists, so that no key is made without it. It runs after the
- * configuration files are read, which is where the name usually comes from.
+ * Binds Contexa's namespace for Redis keys, Kafka topics and the Kafka consumer group before any bean exists, so that
+ * no key is made without it. {@code contexa.namespace} takes precedence when set so multiple microservices with
+ * distinct {@code spring.application.name} values can share one Contexa security plane; when blank or unset it falls
+ * back to {@code spring.application.name}.
  */
 public class ApplicationNamespacePostProcessor implements EnvironmentPostProcessor, Ordered {
 
+    static final String NAMESPACE_PROPERTY = "contexa.namespace";
     static final String APPLICATION_NAME_PROPERTY = "spring.application.name";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        ApplicationNamespace.configure(environment.getProperty(APPLICATION_NAME_PROPERTY));
+        String namespace = environment.getProperty(NAMESPACE_PROPERTY);
+        if (namespace == null || namespace.isBlank()) {
+            namespace = environment.getProperty(APPLICATION_NAME_PROPERTY);
+        }
+        ApplicationNamespace.configure(namespace);
     }
 
     @Override

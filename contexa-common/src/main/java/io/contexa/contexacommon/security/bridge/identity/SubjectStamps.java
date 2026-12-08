@@ -23,6 +23,7 @@ import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.bridge.subject.ContexaAuthentication;
 import io.contexa.contexacommon.security.bridge.subject.ContexaDelegation;
 import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.springframework.lang.Nullable;
 
 import java.util.LinkedHashMap;
@@ -57,12 +58,21 @@ public final class SubjectStamps {
         String assurance = facts != null ? facts.getAssurance() : null;
         Boolean mfa = facts != null ? facts.getMfa() : null;
 
+        SubjectKind declaredKind = subject.getSubjectKind();
+        String principalType = declaredKind != null ? declaredKind.subjectType() : SUBJECT_TYPE;
+        String principalTypeEvidence = declaredKind != null
+                ? BridgeSemanticBoundaryPolicy.EXPLICIT_CUSTOMER_SIGNAL
+                : BridgeSemanticBoundaryPolicy.CLASS_NAME_FALLBACK;
+
         Map<String, Object> attributes = new LinkedHashMap<>();
         put(attributes, "email", subject.getEmail());
         put(attributes, "tenantId", subject.getTenantId());
         put(attributes, "organizationId", subject.getOrganizationId());
+        if (declaredKind != null) {
+            attributes.put("declaredSubjectKind", declaredKind.name());
+        }
         attributes.put("identitySource", IdentityResolution.name(identity.getSource()));
-        attributes.put("principalTypeEvidenceState", BridgeSemanticBoundaryPolicy.CLASS_NAME_FALLBACK);
+        attributes.put("principalTypeEvidenceState", principalTypeEvidence);
         attributes.put("authenticationTypeEvidenceState", method != null
                 ? BridgeSemanticBoundaryPolicy.EXPLICIT_CUSTOMER_SIGNAL
                 : BridgeSemanticBoundaryPolicy.CLASS_NAME_FALLBACK);
@@ -75,7 +85,7 @@ public final class SubjectStamps {
         return new AuthenticationStamp(
                 subject.getUserId(),
                 subject.getDisplayName() != null ? subject.getDisplayName() : subject.getUserId(),
-                SUBJECT_TYPE,
+                principalType,
                 true,
                 method != null ? method : source,
                 source,
@@ -88,30 +98,50 @@ public final class SubjectStamps {
         );
     }
 
-    /** The delegation stamp of a resolved identity whose subject states one. */
+    /** The delegation stamp of a resolved identity whose subject states a delegation or autonomous agent kind. */
     public static Optional<DelegationStamp> delegationStamp(ContexaIdentity identity) {
         ContexaSubject subject = subject(identity);
         ContexaDelegation delegation = subject.getDelegation();
-        if (delegation == null) {
-            return Optional.empty();
+        if (delegation != null) {
+            Map<String, Object> attributes = new LinkedHashMap<>();
+            attributes.put("delegationResolver", source(identity));
+            return Optional.of(new DelegationStamp(
+                    subject.getUserId(),
+                    delegation.getAgentId(),
+                    true,
+                    null,
+                    null,
+                    delegation.getObjective(),
+                    List.copyOf(delegation.getAllowedOperations()),
+                    List.copyOf(delegation.getAllowedResources()),
+                    delegation.getApprovalRequired(),
+                    null,
+                    null,
+                    delegation.getExpiresAt(),
+                    attributes
+            ));
         }
-        Map<String, Object> attributes = new LinkedHashMap<>();
-        attributes.put("delegationResolver", source(identity));
-        return Optional.of(new DelegationStamp(
-                subject.getUserId(),
-                delegation.getAgentId(),
-                true,
-                null,
-                null,
-                delegation.getObjective(),
-                List.copyOf(delegation.getAllowedOperations()),
-                List.copyOf(delegation.getAllowedResources()),
-                delegation.getApprovalRequired(),
-                null,
-                null,
-                delegation.getExpiresAt(),
-                attributes
-        ));
+        if (subject.getSubjectKind() == SubjectKind.AUTONOMOUS_AGENT) {
+            Map<String, Object> attributes = new LinkedHashMap<>();
+            attributes.put("delegationResolver", source(identity));
+            attributes.put("delegationEvidenceState", BridgeSemanticBoundaryPolicy.EXPLICIT_CUSTOMER_SIGNAL);
+            return Optional.of(new DelegationStamp(
+                    subject.getUserId(),
+                    subject.getUserId(),
+                    false,
+                    null,
+                    null,
+                    null,
+                    List.of(),
+                    List.of(),
+                    null,
+                    null,
+                    null,
+                    null,
+                    attributes
+            ));
+        }
+        return Optional.empty();
     }
 
     private static ContexaSubject subject(ContexaIdentity identity) {

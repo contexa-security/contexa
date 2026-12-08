@@ -53,12 +53,25 @@ public final class ResourceImportanceResolver {
                 : ResourceImportance.UNSPECIFIED;
     }
 
-    /** The importance of a request from its payload: the declared importance and the two sensitivity words. */
+    /**
+     * The importance of a request from its payload: the declared importance, whether it exports sensitive data
+     * ({@code @Protectable(exportSensitive = true)}), and the two sensitivity words. The reading only goes up.
+     */
     public static ResourceImportance of(@Nullable Map<String, ?> payload) {
         if (payload == null) {
             return ResourceImportance.UNSPECIFIED;
         }
+        if (isTrueFlag(payload.get("exportSensitive")) || isTrueFlag(payload.get("isExportSensitive"))) {
+            return ResourceImportance.SENSITIVE;
+        }
         return resolve(declaredIn(payload), payload.get("resourceSensitivity"), payload.get("sensitivity"));
+    }
+
+    private static boolean isTrueFlag(@Nullable Object raw) {
+        if (raw instanceof Boolean b) {
+            return b;
+        }
+        return raw != null && "true".equalsIgnoreCase(raw.toString().trim());
     }
 
     /** The importance the host declared, as the payload carries it; unspecified for a value that names none. */

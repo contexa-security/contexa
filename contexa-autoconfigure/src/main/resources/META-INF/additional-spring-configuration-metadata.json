@@ -1,6 +1,17 @@
 {
   "properties": [
     {
+      "name": "contexa.namespace",
+      "type": "java.lang.String",
+      "description": "Explicit namespace for Contexa Redis keys, Kafka topics and the Kafka consumer group. Takes precedence over spring.application.name so multiple microservices with distinct spring.application.name values can share one Contexa security plane; when blank or unset, falls back to spring.application.name."
+    },
+    {
+      "name": "contexa.security.zerotrust.protectable.changed-context-sensitive",
+      "type": "io.contexa.contexacore.properties.SecurityZeroTrustProperties$ChangedContextSensitive",
+      "defaultValue": "RETURN_BUSY",
+      "description": "How a person's request for a sensitive asynchronous @Protectable resource from a changed context (another session, IP or browser than the decision on record) is handled before a verdict exists. RETURN_BUSY (default) returns HTTP 429 with Retry-After and starts analysis once in the background; WAIT waits within the request (up to contexa.security.zerotrust.agent.flight.wait) and returns the verdict directly."
+    },
+    {
       "name": "contexa.security.zerotrust.normalize-user-keys",
       "type": "java.lang.Boolean",
       "defaultValue": true,

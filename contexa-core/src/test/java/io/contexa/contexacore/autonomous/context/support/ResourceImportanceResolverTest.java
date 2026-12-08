@@ -124,6 +124,24 @@ class ResourceImportanceResolverTest {
         assertThat(ResourceImportanceResolver.sensitive(null)).isFalse();
     }
 
+    @Test
+    @DisplayName("Export sensitive raises an undeclared or non sensitive resource to sensitive")
+    void exportSensitiveRaisesResourceToSensitive() {
+        assertThat(ResourceImportanceResolver.of(Map.of("exportSensitive", true)))
+                .isEqualTo(ResourceImportance.SENSITIVE);
+        assertThat(ResourceImportanceResolver.of(Map.of("exportSensitive", "true")))
+                .isEqualTo(ResourceImportance.SENSITIVE);
+        assertThat(ResourceImportanceResolver.of(Map.of("isExportSensitive", true)))
+                .isEqualTo(ResourceImportance.SENSITIVE);
+        assertThat(ResourceImportanceResolver.of(Map.of("resourceImportance", "NON_SENSITIVE",
+                "exportSensitive", true))).isEqualTo(ResourceImportance.SENSITIVE);
+        assertThat(ResourceImportanceResolver.sensitive(Map.of("exportSensitive", true))).isTrue();
+        assertThat(ResourceImportanceResolver.explicitlyNonSensitive(Map.of("resourceImportance", "NON_SENSITIVE",
+                "exportSensitive", true))).isFalse();
+        assertThat(ResourceImportanceResolver.of(Map.of("exportSensitive", false)))
+                .isEqualTo(ResourceImportance.UNSPECIFIED);
+    }
+
     /** Only a resource the host declared non-sensitive may be a candidate for a pass before the verdict. */
     @Test
     @DisplayName("Only a declared non sensitive resource is an explicit non sensitive one")

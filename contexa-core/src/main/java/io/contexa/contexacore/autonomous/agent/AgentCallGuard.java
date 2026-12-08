@@ -46,7 +46,8 @@ import java.util.function.Function;
  * Every request of an agent is counted for its delegation (one person's work, the agent's decision key) and for the
  * agent across everyone it acts for, over the last minute. Past a limit the request is slowed down, or the agent is
  * stopped as a BLOCK stops it; within the limits, and for people, nothing changes. An agent whose requests are refused
- * unusually often raises an alarm: audited, and its accountable person told. The counts are this instance's.
+ * unusually often raises an alarm: audited, and its accountable person told. Standalone deployments keep these counts
+ * in memory; distributed deployments share them across nodes via {@link AgentCallGuardStore} (Redis).
  */
 @Slf4j
 public class AgentCallGuard {
@@ -71,29 +72,31 @@ public class AgentCallGuard {
     private final AgentRegistry registry;
     private final CentralAuditFacade audit;
     private final Clock clock;
-    private final Map<String, Deque<Instant>> calls = new ConcurrentHashMap<>();
-    private final Map<String, Deque<Outcome>> outcomes = new ConcurrentHashMap<>();
-    private final Map<String, Instant> lastReported = new ConcurrentHashMap<>();
-    /** Where the forgetting of idle counts goes on; used by one call at a time. */
-    private final ReentrantLock forgetting = new ReentrantLock();
-    private Iterator<String> callKeys = Collections.emptyIterator();
-    private Iterator<String> outcomeKeys = Collections.emptyIterator();
-    private Iterator<String> reportKeys = Collections.emptyIterator();
+    private final AgentCallGuardStore store;
     private AgentContainmentService containment;
     private BooleanSupplier enforcing = () -> true;
-
-    private record Outcome(Instant at, boolean denied) {
-    }
 
     public AgentCallGuard(SecurityZeroTrustProperties.CallLimit limits, SecurityZeroTrustProperties.DenialAlarm alarm,
                           @Nullable AgentNotices notices, @Nullable AgentRegistry registry,
                           @Nullable CentralAuditFacade audit, @Nullable Clock clock) {
+        this(limits, alarm, notices, registry, audit, clock, null);
+    }
+
+    public AgentCallGuard(SecurityZeroTrustProperties.CallLimit limits, SecurityZeroTrustProperties.DenialAlarm alarm,
+                          @Nullable AgentNotices notices, @Nullable AgentRegistry registry,
+                          @Nullable CentralAuditFacade audit, @Nullable Clock clock,
+                          @Nullable AgentCallGuardStore store) {
         this.limits = limits != null ? limits : new SecurityZeroTrustProperties.CallLimit();
         this.alarm = alarm != null ? alarm : new SecurityZeroTrustProperties.DenialAlarm();
         this.notices = notices;
         this.registry = registry;
         this.audit = audit;
         this.clock = clock != null ? clock : Clock.systemUTC();
+        this.store = store != null ? store : inMemoryStore(this.alarm.getWindow());
+    }
+
+    static AgentCallGuardStore inMemoryStore(Duration alarmWindow) {
+        return new InMemoryStore(alarmWindow);
     }
 
     /**
@@ -119,17 +122,19 @@ public class AgentCallGuard {
             return Admission.IN_LIMITS;
         }
         Instant now = clock.instant();
-        int delegationCalls = count("delegation:" + subject.storageKey(), now);
-        int agentCalls = count("agent:" + subject.agentId(), now);
+        AgentCallGuardStore.CallCount delegation = store.recordCall("delegation:" + subject.storageKey(),
+                limits.getPerDelegationPerMinute(), now);
+        AgentCallGuardStore.CallCount agent = store.recordCall("agent:" + subject.agentId(),
+                limits.getPerAgentPerMinute(), now);
         Admission admission;
-        if (delegationCalls > limits.getPerDelegationPerMinute()) {
-            admission = new Admission(false, "DELEGATION", delegationCalls, limits.getPerDelegationPerMinute(),
-                    retryAfter("delegation:" + subject.storageKey(), limits.getPerDelegationPerMinute(), now));
-        } else if (agentCalls > limits.getPerAgentPerMinute()) {
-            admission = new Admission(false, "AGENT", agentCalls, limits.getPerAgentPerMinute(),
-                    retryAfter("agent:" + subject.agentId(), limits.getPerAgentPerMinute(), now));
+        if (delegation.count() > limits.getPerDelegationPerMinute()) {
+            admission = new Admission(false, "DELEGATION", delegation.count(), limits.getPerDelegationPerMinute(),
+                    Math.max(1, delegation.retryAfterSeconds()));
+        } else if (agent.count() > limits.getPerAgentPerMinute()) {
+            admission = new Admission(false, "AGENT", agent.count(), limits.getPerAgentPerMinute(),
+                    Math.max(1, agent.retryAfterSeconds()));
         } else {
-            return new Admission(true, null, delegationCalls, limits.getPerDelegationPerMinute(), 0);
+            return new Admission(true, null, delegation.count(), limits.getPerDelegationPerMinute(), 0);
         }
         boolean enforced = enforcing.getAsBoolean();
         exceeded(subject, clientId, admission, now, enforced);
@@ -142,14 +147,7 @@ public class AgentCallGuard {
         if (subject == null || subject.agentId() == null) {
             return 0;
         }
-        Deque<Instant> recent = calls.get("delegation:" + subject.storageKey());
-        if (recent == null) {
-            return 0;
-        }
-        Instant since = clock.instant().minus(MINUTE);
-        synchronized (recent) {
-            return (int) recent.stream().filter(at -> at.isAfter(since)).count();
-        }
+        return store.recentCalls("delegation:" + subject.storageKey(), clock.instant());
     }
 
     /** The answer the agent's request got: a refusal counts toward the denial alarm. */
@@ -159,81 +157,19 @@ public class AgentCallGuard {
         }
         Instant now = clock.instant();
         String key = subject.storageKey();
-        if (outcomes.size() >= CAPACITY) {
-            Instant old = now.minus(alarm.getWindow());
-            for (String idle : outcomes.keySet()) {
-                forgetIfIdle(outcomes, idle, Outcome::at, old);
-            }
-        }
-        forgetIdle(now);
-        int[] counted = new int[2];
-        // Counted within the key's entry, so forgetting an idle key cannot drop this outcome.
-        outcomes.compute(key, (ignored, recent) -> {
-            Deque<Outcome> window = recent != null ? recent : new ArrayDeque<>();
-            synchronized (window) {
-                window.addLast(new Outcome(now, denied));
-                Instant since = now.minus(alarm.getWindow());
-                while (!window.isEmpty() && !window.peekFirst().at().isAfter(since)) {
-                    window.pollFirst();
-                }
-                counted[0] = window.size();
-                counted[1] = (int) window.stream().filter(Outcome::denied).count();
-            }
-            return window;
-        });
-        int requests = counted[0];
-        int refused = counted[1];
+        AgentCallGuardStore.OutcomeCounts counted = store.recordOutcome(key, denied, alarm.getWindow(), now);
+        int requests = counted.requests();
+        int refused = counted.refused();
         if (requests >= alarm.getMinRequests() && (double) refused / requests >= alarm.getRate()
-                && reportDue("alarm:" + key, now, alarm.getWindow())) {
+                && store.reportDue("alarm:" + key, now, alarm.getWindow())) {
             raiseAlarm(subject, requests, refused);
-        }
-    }
-
-    private int count(String key, Instant now) {
-        trim();
-        forgetIdle(now);
-        Instant since = now.minus(MINUTE);
-        int[] counted = new int[1];
-        // Counted within the key's entry, so forgetting an idle key cannot drop this call.
-        calls.compute(key, (ignored, recent) -> {
-            Deque<Instant> window = recent != null ? recent : new ArrayDeque<>();
-            synchronized (window) {
-                while (!window.isEmpty() && !window.peekFirst().isAfter(since)) {
-                    window.pollFirst();
-                }
-                window.addLast(now);
-                counted[0] = window.size();
-            }
-            return window;
-        });
-        return counted[0];
-    }
-
-    /**
-     * The seconds until the next request is within {@code limit} again: every counted call, the
-     * refused ones too, stays in the minute, so as many of the oldest must leave it as leave one place under the
-     * limit for that request. Calls made while waiting are counted and make the next wait longer.
-     */
-    private long retryAfter(String key, int limit, Instant now) {
-        Deque<Instant> recent = calls.get(key);
-        if (recent == null) {
-            return 1;
-        }
-        synchronized (recent) {
-            int leaving = recent.size() - limit + 1;
-            Instant last = null;
-            Iterator<Instant> oldestFirst = recent.iterator();
-            for (int left = 0; left < leaving && oldestFirst.hasNext(); left++) {
-                last = oldestFirst.next();
-            }
-            return last == null ? 1 : Math.max(1, Duration.between(now, last.plus(MINUTE)).toSeconds() + 1);
         }
     }
 
     private void exceeded(ZeroTrustSubject subject, @Nullable String clientId, Admission admission, Instant now,
                           boolean enforced) {
         boolean stop = enforced && limits.getOnExceed() == SecurityZeroTrustProperties.CallLimit.OnExceed.STOP;
-        if (!reportDue("limit:" + subject.storageKey(), now, MINUTE)) {
+        if (!store.reportDue("limit:" + subject.storageKey(), now, MINUTE)) {
             return;
         }
         String why = "The agent made " + admission.calls() + " calls in a minute for its " + admission.scope()
@@ -284,18 +220,6 @@ public class AgentCallGuard {
         }
     }
 
-    private boolean reportDue(String key, Instant now, Duration every) {
-        boolean[] due = new boolean[1];
-        lastReported.compute(key, (ignored, last) -> {
-            if (last == null || !last.plus(every).isAfter(now)) {
-                due[0] = true;
-                return now;
-            }
-            return last;
-        });
-        return due[0];
-    }
-
     private void record(AuditEventCategory category, ZeroTrustSubject subject, String outcome, String reason,
                         Map<String, String> details) {
         if (audit == null) {
@@ -324,70 +248,180 @@ public class AgentCallGuard {
     }
 
     int trackedCallKeys() {
-        return calls.size();
+        return store instanceof InMemoryStore inMemory ? inMemory.trackedCallKeys() : 0;
     }
 
     int trackedOutcomeKeys() {
-        return outcomes.size();
+        return store instanceof InMemoryStore inMemory ? inMemory.trackedOutcomeKeys() : 0;
     }
 
     int trackedReportKeys() {
-        return lastReported.size();
+        return store instanceof InMemoryStore inMemory ? inMemory.trackedReportKeys() : 0;
     }
 
-    /** Forgets the counts of keys that made no request for a while, when there are many. */
-    private void trim() {
-        if (calls.size() < CAPACITY) {
-            return;
-        }
-        Instant since = clock.instant().minus(MINUTE);
-        for (String idle : calls.keySet()) {
-            forgetIfIdle(calls, idle, Function.identity(), since);
-        }
-    }
+    private static final class InMemoryStore implements AgentCallGuardStore {
 
-    /**
-     * Forgets, a few keys on each call and whatever the infrastructure mode, the counts whose newest entry left
-     * its window (a minute for the calls, the alarm window for the outcomes) and the report times past their interval.
-     * Such a count or time answers as no entry does, so no limit, alarm or report reads anything else; a call that
-     * finds another one forgetting goes on without.
-     */
-    private void forgetIdle(Instant now) {
-        if (!forgetting.tryLock()) {
-            return;
+        private record Outcome(Instant at, boolean denied) {
         }
-        try {
-            Instant callsSince = now.minus(MINUTE);
-            Instant outcomesSince = now.minus(alarm.getWindow());
-            callKeys = forgetStep(calls, callKeys, key -> forgetIfIdle(calls, key, Function.identity(), callsSince));
-            outcomeKeys = forgetStep(outcomes, outcomeKeys, key -> forgetIfIdle(outcomes, key, Outcome::at,
-                    outcomesSince));
-            reportKeys = forgetStep(lastReported, reportKeys, key -> lastReported.computeIfPresent(key,
-                    (ignored, last) -> last.plus(key.startsWith("alarm:") ? alarm.getWindow() : MINUTE)
-                            .isAfter(now) ? last : null));
-        } finally {
-            forgetting.unlock();
-        }
-    }
 
-    /** Looks at the next {@link #FORGET_STEP} keys after {@code cursor}, from the first again once all were seen. */
-    private static Iterator<String> forgetStep(Map<String, ?> counts, Iterator<String> cursor,
-                                               Consumer<String> forget) {
-        Iterator<String> keys = cursor.hasNext() ? cursor : counts.keySet().iterator();
-        for (int looked = 0; looked < FORGET_STEP && keys.hasNext(); looked++) {
-            forget.accept(keys.next());
-        }
-        return keys;
-    }
+        private final Duration defaultAlarmWindow;
+        private final Map<String, Deque<Instant>> calls = new ConcurrentHashMap<>();
+        private final Map<String, Deque<Outcome>> outcomes = new ConcurrentHashMap<>();
+        private final Map<String, Instant> lastReported = new ConcurrentHashMap<>();
+        /** Where the forgetting of idle counts goes on; used by one call at a time. */
+        private final ReentrantLock forgetting = new ReentrantLock();
+        private Iterator<String> callKeys = Collections.emptyIterator();
+        private Iterator<String> outcomeKeys = Collections.emptyIterator();
+        private Iterator<String> reportKeys = Collections.emptyIterator();
 
-    /** Removes the key's count when its newest entry is not after {@code since}, unless a call counts in between. */
-    private static <T> void forgetIfIdle(Map<String, Deque<T>> counts, String key, Function<T, Instant> at,
-                                         Instant since) {
-        counts.computeIfPresent(key, (ignored, window) -> {
-            synchronized (window) {
-                T last = window.peekLast();
-                return last == null || !at.apply(last).isAfter(since) ? null : window;
+        private InMemoryStore(Duration defaultAlarmWindow) {
+            this.defaultAlarmWindow = defaultAlarmWindow != null ? defaultAlarmWindow : Duration.ofMinutes(5);
+        }
+
+        @Override
+        public CallCount recordCall(String key, int limit, Instant now) {
+            trim(now);
+            forgetIdle(now, defaultAlarmWindow);
+            Instant since = now.minus(MINUTE);
+            int[] counted = new int[1];
+            long[] retry = new long[1];
+            // Counted within the key's entry, so forgetting an idle key cannot drop this call.
+            calls.compute(key, (ignored, recent) -> {
+                Deque<Instant> window = recent != null ? recent : new ArrayDeque<>();
+                synchronized (window) {
+                    while (!window.isEmpty() && !window.peekFirst().isAfter(since)) {
+                        window.pollFirst();
+                    }
+                    window.addLast(now);
+                    counted[0] = window.size();
+                    if (counted[0] > limit) {
+                        retry[0] = retryAfter(window, limit, now);
+                    }
+                }
+                return window;
+            });
+            return new CallCount(counted[0], retry[0]);
+        }
+
+        @Override
+        public int recentCalls(String key, Instant now) {
+            Deque<Instant> recent = calls.get(key);
+            if (recent == null) {
+                return 0;
             }
-        });
+            Instant since = now.minus(MINUTE);
+            synchronized (recent) {
+                return (int) recent.stream().filter(at -> at.isAfter(since)).count();
+            }
+        }
+
+        @Override
+        public OutcomeCounts recordOutcome(String key, boolean denied, Duration window, Instant now) {
+            if (outcomes.size() >= CAPACITY) {
+                Instant old = now.minus(window);
+                for (String idle : outcomes.keySet()) {
+                    forgetIfIdle(outcomes, idle, Outcome::at, old);
+                }
+            }
+            forgetIdle(now, window);
+            int[] counted = new int[2];
+            // Counted within the key's entry, so forgetting an idle key cannot drop this outcome.
+            outcomes.compute(key, (ignored, recent) -> {
+                Deque<Outcome> entries = recent != null ? recent : new ArrayDeque<>();
+                synchronized (entries) {
+                    entries.addLast(new Outcome(now, denied));
+                    Instant since = now.minus(window);
+                    while (!entries.isEmpty() && !entries.peekFirst().at().isAfter(since)) {
+                        entries.pollFirst();
+                    }
+                    counted[0] = entries.size();
+                    counted[1] = (int) entries.stream().filter(Outcome::denied).count();
+                }
+                return entries;
+            });
+            return new OutcomeCounts(counted[0], counted[1]);
+        }
+
+        @Override
+        public boolean reportDue(String key, Instant now, Duration every) {
+            boolean[] due = new boolean[1];
+            lastReported.compute(key, (ignored, last) -> {
+                if (last == null || !last.plus(every).isAfter(now)) {
+                    due[0] = true;
+                    return now;
+                }
+                return last;
+            });
+            return due[0];
+        }
+
+        private static long retryAfter(Deque<Instant> recent, int limit, Instant now) {
+            int leaving = recent.size() - limit + 1;
+            Instant last = null;
+            Iterator<Instant> oldestFirst = recent.iterator();
+            for (int left = 0; left < leaving && oldestFirst.hasNext(); left++) {
+                last = oldestFirst.next();
+            }
+            return last == null ? 1 : Math.max(1, Duration.between(now, last.plus(MINUTE)).toSeconds() + 1);
+        }
+
+        int trackedCallKeys() {
+            return calls.size();
+        }
+
+        int trackedOutcomeKeys() {
+            return outcomes.size();
+        }
+
+        int trackedReportKeys() {
+            return lastReported.size();
+        }
+
+        private void trim(Instant now) {
+            if (calls.size() < CAPACITY) {
+                return;
+            }
+            Instant since = now.minus(MINUTE);
+            for (String idle : calls.keySet()) {
+                forgetIfIdle(calls, idle, Function.identity(), since);
+            }
+        }
+
+        private void forgetIdle(Instant now, Duration alarmWindow) {
+            if (!forgetting.tryLock()) {
+                return;
+            }
+            try {
+                Instant callsSince = now.minus(MINUTE);
+                Instant outcomesSince = now.minus(alarmWindow);
+                callKeys = forgetStep(calls, callKeys, key -> forgetIfIdle(calls, key, Function.identity(), callsSince));
+                outcomeKeys = forgetStep(outcomes, outcomeKeys, key -> forgetIfIdle(outcomes, key, Outcome::at,
+                        outcomesSince));
+                reportKeys = forgetStep(lastReported, reportKeys, key -> lastReported.computeIfPresent(key,
+                        (ignored, last) -> last.plus(key.startsWith("alarm:") ? alarmWindow : MINUTE)
+                                .isAfter(now) ? last : null));
+            } finally {
+                forgetting.unlock();
+            }
+        }
+
+        private static Iterator<String> forgetStep(Map<String, ?> counts, Iterator<String> cursor,
+                                                   Consumer<String> forget) {
+            Iterator<String> keys = cursor.hasNext() ? cursor : counts.keySet().iterator();
+            for (int looked = 0; looked < FORGET_STEP && keys.hasNext(); looked++) {
+                forget.accept(keys.next());
+            }
+            return keys;
+        }
+
+        private static <T> void forgetIfIdle(Map<String, Deque<T>> counts, String key, Function<T, Instant> at,
+                                             Instant since) {
+            counts.computeIfPresent(key, (ignored, window) -> {
+                synchronized (window) {
+                    T last = window.peekLast();
+                    return last == null || !at.apply(last).isAfter(since) ? null : window;
+                }
+            });
+        }
     }
 }

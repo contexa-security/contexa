@@ -37,6 +37,8 @@ import io.contexa.contexacore.autonomous.agent.AgentRequestBinding;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentScopeStore;
 import io.contexa.contexacore.autonomous.agent.ReadOnlyAgentScopeNarrower;
+import io.contexa.contexacore.autonomous.context.model.ResourceContextDescriptor;
+import io.contexa.contexacore.autonomous.context.registry.InMemoryResourceContextRegistry;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
 import io.contexa.contexacore.autonomous.agent.AgentNotice;
@@ -78,6 +80,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -423,6 +426,27 @@ class AgentConfirmationGateTest {
 
         gated.perform(get("/api/lists/7"));
         assertThat(application.reached).containsExactly("list");
+    }
+
+    @Test
+    @DisplayName("A narrowed agent is refused on a GET download declared EXPORT by @Protectable")
+    void aNarrowedAgentIsRefusedOnAGetDownloadDeclaredExportByProtectable() throws Exception {
+        narrowed();
+        InMemoryResourceContextRegistry registry = new InMemoryResourceContextRegistry();
+        ResourceContextDescriptor downloadExport = new ResourceContextDescriptor(
+                "com.example.DrawingController#download", null, null, "PLM_DRAWING", "RESTRICTED",
+                List.of(), List.of("EXPORT"), null, Boolean.TRUE);
+        registry.register(downloadExport);
+        registry.registerHttpMapping(Set.of("GET"), Set.of("/plm/drawing/download"), downloadExport);
+        gate.setResourceContextRegistry(registry);
+
+        MockHttpServletRequest download = new MockHttpServletRequest("GET", "/plm/drawing/download");
+        Recording refused = send(download, ZeroTrustAction.ALLOW);
+
+        assertThat(refused.went()).isFalse();
+        assertThat(writer.details).containsEntry("error", AgentConfirmationGate.SCOPE_NARROWED)
+                .containsEntry("operation", "EXPORT")
+                .containsEntry("allowed", List.of("READ"));
     }
 
     /** Past its call limit an agent is slowed down; its refusals count toward the denial alarm. */

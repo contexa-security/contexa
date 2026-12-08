@@ -30,6 +30,8 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import java.lang.reflect.Proxy;
 import java.util.List;
 
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The startup scan puts every {@code @Protectable} method in the resource registry. */
@@ -322,6 +324,40 @@ class ProtectableResourceContextScannerTest {
     public static class NotProtected {
 
         public final void finalButNotProtected() {
+        }
+    }
+
+    @Test
+    @DisplayName("Controller mappings are indexed so filter-layer controls see declared @Protectable actions")
+    void controllerMappingsAreIndexedByHttpMethodAndPath() {
+        InMemoryResourceContextRegistry registry = scanned(new ProtectedController());
+
+        assertThat(registry.findByHttpRequest("GET", "/plm/drawing/download"))
+                .isPresent()
+                .get()
+                .satisfies(descriptor -> {
+                    assertThat(descriptor.allowedActionFamilies()).containsExactly("EXPORT");
+                    assertThat(descriptor.exportSensitive()).isTrue();
+                });
+        assertThat(registry.findByHttpRequest("GET", "/plm/drawing/D-42/file"))
+                .isPresent()
+                .get()
+                .satisfies(descriptor -> assertThat(descriptor.allowedActionFamilies()).containsExactly("EXPORT"));
+        assertThat(registry.findByHttpRequest("POST", "/plm/drawing/download")).isEmpty();
+        assertThat(registry.findByHttpRequest("GET", "/plm/drawing/unmapped")).isEmpty();
+    }
+
+    @RequestMapping("/plm/drawing")
+    public static class ProtectedController {
+
+        @GetMapping("/download")
+        @Protectable(category = "PLM_DRAWING", actions = "EXPORT", exportSensitive = true)
+        public void download() {
+        }
+
+        @GetMapping("/{id}/file")
+        @Protectable(category = "PLM_DRAWING", actions = "EXPORT")
+        public void file() {
         }
     }
 

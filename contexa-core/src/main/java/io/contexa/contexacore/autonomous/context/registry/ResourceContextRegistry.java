@@ -16,8 +16,10 @@
 package io.contexa.contexacore.autonomous.context.registry;
 
 import java.util.Optional;
+import java.util.Set;
 import io.contexa.contexacore.autonomous.context.model.ResourceContextDescriptor;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import org.springframework.lang.Nullable;
 
 public interface ResourceContextRegistry {
 
@@ -28,6 +30,22 @@ public interface ResourceContextRegistry {
      * it. The startup scan registers every {@code @Protectable} method here.
      */
     default void register(ResourceContextDescriptor descriptor) {
+    }
+
+    /**
+     * Records the HTTP method and URL path patterns mapped to a protected controller method so filter-layer controls
+     * (such as {@code AgentScopeService}) can see the {@code @Protectable} action family before method dispatch.
+     */
+    default void registerHttpMapping(Set<String> httpMethods, Set<String> pathPatterns,
+                                     ResourceContextDescriptor descriptor) {
+    }
+
+    /**
+     * Finds the registered descriptor matching the given HTTP method and request path, if any.
+     */
+    default Optional<ResourceContextDescriptor> findByHttpRequest(@Nullable String httpMethod,
+                                                                  @Nullable String requestPath) {
+        return Optional.empty();
     }
 
     default Optional<ResourceContextDescriptor> findByEvent(CanonicalSecurityContext canonicalContext) {

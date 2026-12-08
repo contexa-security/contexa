@@ -37,10 +37,9 @@ import java.util.Map;
  * a minute is the signal itself. Past the limit the model is not asked: the caller answers the call with a CHALLENGE for
  * itself alone. Nothing past the limit is let through for want of a decision.
  * <p>
- * The window slides and counts only the decisions it gave; a refusal takes no place in it. The count is this server's
- * and lives in memory, whichever store the decisions use: on several servers each counts for itself, so what a person
- * can cause grows with the servers and stays bounded, and every call is decided or refused. Reaching the limit is logged
- * and audited once a minute for the person.
+ * The window slides and counts only the decisions it gave; a refusal takes no place in it. Standalone deployments keep
+ * the count in memory; distributed deployments share the count and report cooldown across nodes via
+ * {@link NewContextDecisionLimitStore} (Redis). Reaching the limit is logged and audited once a minute for the person.
  */
 @Slf4j
 public class NewContextDecisionLimit {
@@ -60,12 +59,16 @@ public class NewContextDecisionLimit {
     private final Duration window;
     private final CentralAuditFacade audit;
     private final Clock clock;
-    /** The times of the decisions each person took in the window, oldest first. */
-    private final ExpiringKeySpace<long[]> taken;
-    private final ExpiringKeySpace<Boolean> reported;
+    private final NewContextDecisionLimitStore store;
 
     public NewContextDecisionLimit(@Nullable SecurityZeroTrustProperties.NewContextLimit settings,
                                    @Nullable CentralAuditFacade audit, @Nullable Clock clock) {
+        this(settings, audit, clock, null);
+    }
+
+    public NewContextDecisionLimit(@Nullable SecurityZeroTrustProperties.NewContextLimit settings,
+                                   @Nullable CentralAuditFacade audit, @Nullable Clock clock,
+                                   @Nullable NewContextDecisionLimitStore store) {
         SecurityZeroTrustProperties.NewContextLimit given = settings != null
                 ? settings : new SecurityZeroTrustProperties.NewContextLimit();
         Clock time = clock != null ? clock : Clock.systemUTC();
@@ -73,8 +76,57 @@ public class NewContextDecisionLimit {
         this.decisions = given.getDecisions();
         this.window = windowOf(given.getWindow());
         this.audit = audit;
-        this.taken = ExpiringKeySpace.<long[]>builder(time).ttl(this.window).bound(PEOPLE_KEPT).build();
-        this.reported = ExpiringKeySpace.<Boolean>builder(time).ttl(REPORT_INTERVAL).bound(PEOPLE_KEPT).build();
+        this.store = store != null ? store : inMemoryStore(time, this.window);
+    }
+
+    static NewContextDecisionLimitStore inMemoryStore(@Nullable Clock clock, Duration defaultWindow) {
+        Clock time = clock != null ? clock : Clock.systemUTC();
+        return new InMemoryStore(time, defaultWindow);
+    }
+
+    private static final class InMemoryStore implements NewContextDecisionLimitStore {
+
+        /** The times of the decisions each person took in the window, oldest first. */
+        private final ExpiringKeySpace<long[]> taken;
+        private final ExpiringKeySpace<Long> reported;
+
+        private InMemoryStore(Clock clock, Duration defaultWindow) {
+            this.taken = ExpiringKeySpace.<long[]>builder(clock).ttl(defaultWindow).bound(PEOPLE_KEPT).build();
+            this.reported = ExpiringKeySpace.<Long>builder(clock).ttl(REPORT_INTERVAL).bound(PEOPLE_KEPT).build();
+        }
+
+        @Override
+        public boolean tryTake(String key, int maxDecisions, long windowMs, long nowMs) {
+            Boolean granted = taken.atomically(key, slot -> {
+                long since = nowMs - windowMs;
+                long[] held = slot.value() != null ? slot.value() : new long[0];
+                long[] inWindow = Arrays.stream(held).filter(at -> at > since).toArray();
+                if (inWindow.length >= maxDecisions) {
+                    if (inWindow.length != held.length) {
+                        slot.setUntil(inWindow, inWindow[inWindow.length - 1] + windowMs);
+                    }
+                    return Boolean.FALSE;
+                }
+                long[] next = Arrays.copyOf(inWindow, inWindow.length + 1);
+                next[inWindow.length] = nowMs;
+                slot.setUntil(next, nowMs + windowMs);
+                return Boolean.TRUE;
+            });
+            return Boolean.TRUE.equals(granted);
+        }
+
+        @Override
+        public boolean markReported(String key, long intervalMs, long nowMs) {
+            Boolean claimed = reported.atomically(key, slot -> {
+                Long prev = slot.value();
+                if (prev != null && prev + intervalMs > nowMs) {
+                    return Boolean.FALSE;
+                }
+                slot.setUntil(nowMs, nowMs + intervalMs);
+                return Boolean.TRUE;
+            });
+            return Boolean.TRUE.equals(claimed);
+        }
     }
 
     private static Duration windowOf(@Nullable Duration configured) {
@@ -101,31 +153,16 @@ public class NewContextDecisionLimit {
         if (!limits() || key == null || key.isBlank()) {
             return true;
         }
-        Boolean granted = taken.atomically(key, slot -> {
-            long nowMs = clock.millis();
-            long since = nowMs - window.toMillis();
-            long[] held = slot.value() != null ? slot.value() : new long[0];
-            long[] inWindow = Arrays.stream(held).filter(at -> at > since).toArray();
-            if (inWindow.length >= decisions) {
-                if (inWindow.length != held.length) {
-                    slot.setUntil(inWindow, inWindow[inWindow.length - 1] + window.toMillis());
-                }
-                return Boolean.FALSE;
-            }
-            long[] next = Arrays.copyOf(inWindow, inWindow.length + 1);
-            next[inWindow.length] = nowMs;
-            slot.setUntil(next, nowMs + window.toMillis());
-            return Boolean.TRUE;
-        });
-        if (Boolean.TRUE.equals(granted)) {
+        long nowMs = clock.millis();
+        if (store.tryTake(key, decisions, window.toMillis(), nowMs)) {
             return true;
         }
-        reportOnceAMinute(key, kind);
+        reportOnceAMinute(key, kind, nowMs);
         return false;
     }
 
-    private void reportOnceAMinute(String key, Kind kind) {
-        if (!reported.putIfAbsent(key, Boolean.TRUE)) {
+    private void reportOnceAMinute(String key, Kind kind, long nowMs) {
+        if (!store.markReported(key, REPORT_INTERVAL.toMillis(), nowMs)) {
             return;
         }
         String what = "a call from a changed context is refused with a CHALLENGE of its own";

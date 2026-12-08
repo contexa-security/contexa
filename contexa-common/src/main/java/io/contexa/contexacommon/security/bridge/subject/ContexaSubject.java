@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacommon.security.bridge.subject;
 
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.springframework.lang.Nullable;
 
 import java.util.Collection;
@@ -76,12 +77,15 @@ public final class ContexaSubject {
     private final String sessionKey;
     @Nullable
     private final ContexaDelegation delegation;
+    @Nullable
+    private final SubjectKind subjectKind;
     private final Set<SubjectProblem> problems;
 
     private ContexaSubject(Builder builder) {
         EnumSet<SubjectProblem> found = EnumSet.noneOf(SubjectProblem.class);
+        this.subjectKind = subjectKind(builder.subjectKind);
         this.userId = userId(builder.userId, found);
-        this.email = email(builder.email, found);
+        this.email = email(builder.email, this.subjectKind, found);
         this.displayName = optional(builder.displayName, MAX_DISPLAY_NAME_LENGTH, SubjectProblem.DISPLAY_NAME_DROPPED, found);
         this.organizationId = optional(builder.organizationId, MAX_TEXT_LENGTH, SubjectProblem.ORGANIZATION_DROPPED, found);
         this.tenantId = optional(builder.tenantId, MAX_TEXT_LENGTH, SubjectProblem.TENANT_DROPPED, found);
@@ -102,12 +106,23 @@ public final class ContexaSubject {
         this.authentication = from.authentication;
         this.sessionKey = from.sessionKey;
         this.delegation = from.delegation;
+        this.subjectKind = from.subjectKind;
         this.problems = Collections.unmodifiableSet(problems);
     }
 
     /** A user by the application's user id and mail address. */
     public static Builder of(@Nullable String userId, @Nullable String email) {
         return new Builder(userId, email);
+    }
+
+    /** A service client or machine-to-machine workload identified by its client id (no mail address required). */
+    public static Builder serviceClient(@Nullable String clientId) {
+        return new Builder(clientId, null).subjectKind(SubjectKind.SERVICE_CLIENT);
+    }
+
+    /** An autonomous AI agent acting under its own identity without a delegating person (no mail address required). */
+    public static Builder autonomousAgent(@Nullable String agentId) {
+        return new Builder(agentId, null).subjectKind(SubjectKind.AUTONOMOUS_AGENT);
     }
 
     /**
@@ -118,7 +133,7 @@ public final class ContexaSubject {
         EnumSet<SubjectProblem> found = EnumSet.noneOf(SubjectProblem.class);
         found.addAll(problems);
         found.removeIf(SubjectProblem::breaksTheEmail);
-        String kept = email(address, found);
+        String kept = email(address, subjectKind, found);
         return new ContexaSubject(this, kept, found);
     }
 
@@ -170,6 +185,15 @@ public final class ContexaSubject {
         return delegation;
     }
 
+    /**
+     * The kind of subject the application declared ({@link SubjectKind#HUMAN_USER}, {@link SubjectKind#SERVICE_CLIENT},
+     * {@link SubjectKind#AUTONOMOUS_AGENT}, {@link SubjectKind#DELEGATED_AGENT}), or {@code null} when left unstated.
+     */
+    @Nullable
+    public SubjectKind getSubjectKind() {
+        return subjectKind;
+    }
+
     /** What breaks the standard in this value; empty when nothing does. */
     public Set<SubjectProblem> getProblems() {
         return problems;
@@ -204,10 +228,20 @@ public final class ContexaSubject {
     }
 
     @Nullable
-    private static String email(@Nullable String value, Set<SubjectProblem> found) {
+    private static SubjectKind subjectKind(@Nullable SubjectKind kind) {
+        if (kind == null || kind == SubjectKind.CONSOLE_ADMIN) {
+            return null;
+        }
+        return kind;
+    }
+
+    @Nullable
+    private static String email(@Nullable String value, @Nullable SubjectKind kind, Set<SubjectProblem> found) {
         String trimmed = value != null ? value.strip() : "";
         if (trimmed.isEmpty()) {
-            found.add(SubjectProblem.EMAIL_MISSING);
+            if (kind != SubjectKind.SERVICE_CLIENT && kind != SubjectKind.AUTONOMOUS_AGENT) {
+                found.add(SubjectProblem.EMAIL_MISSING);
+            }
             return null;
         }
         if (trimmed.length() > MAX_TEXT_LENGTH) {
@@ -337,13 +371,14 @@ public final class ContexaSubject {
                 && Objects.equals(authentication, that.authentication)
                 && Objects.equals(sessionKey, that.sessionKey)
                 && Objects.equals(delegation, that.delegation)
+                && Objects.equals(subjectKind, that.subjectKind)
                 && problems.equals(that.problems);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(userId, email, displayName, organizationId, tenantId, authorities, authentication, sessionKey,
-                delegation, problems);
+                delegation, subjectKind, problems);
     }
 
     /** The user id and what is known, never the mail address itself. */
@@ -373,6 +408,8 @@ public final class ContexaSubject {
         private String sessionKey;
         @Nullable
         private ContexaDelegation delegation;
+        @Nullable
+        private SubjectKind subjectKind;
 
         private Builder(@Nullable String userId, @Nullable String email) {
             this.userId = userId;
@@ -412,6 +449,26 @@ public final class ContexaSubject {
         public Builder delegation(@Nullable ContexaDelegation delegation) {
             this.delegation = delegation;
             return this;
+        }
+
+        /**
+         * Declares what kind of subject this request acts as ({@link SubjectKind#HUMAN_USER},
+         * {@link SubjectKind#SERVICE_CLIENT}, {@link SubjectKind#AUTONOMOUS_AGENT}, {@link SubjectKind#DELEGATED_AGENT}).
+         * {@link SubjectKind#CONSOLE_ADMIN} is reserved for Contexa's console and is ignored here.
+         */
+        public Builder subjectKind(@Nullable SubjectKind subjectKind) {
+            this.subjectKind = subjectKind;
+            return this;
+        }
+
+        /** Convenience shorthand for {@code subjectKind(SubjectKind.SERVICE_CLIENT)}. */
+        public Builder serviceClient() {
+            return subjectKind(SubjectKind.SERVICE_CLIENT);
+        }
+
+        /** Convenience shorthand for {@code subjectKind(SubjectKind.AUTONOMOUS_AGENT)}. */
+        public Builder autonomousAgent() {
+            return subjectKind(SubjectKind.AUTONOMOUS_AGENT);
         }
 
         public ContexaSubject build() {

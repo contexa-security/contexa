@@ -84,10 +84,7 @@ public class AgentAllowReuse {
                           Set<String> covered, int requests, Instant at) {
     }
 
-    /** The anchors of a decision recorded without its kind (the old call). */
-    private final Map<String, Anchor> anchors = new ConcurrentHashMap<>();
-    private final Map<String, Anchor> sensitiveAnchors = new ConcurrentHashMap<>();
-    private final Map<String, Anchor> generalAnchors = new ConcurrentHashMap<>();
+    private final AgentAllowReuseStore store;
     private final int maxRequests;
     private final int maxDistinctResources;
     private final int sensitiveMaxDistinctResources;
@@ -95,16 +92,26 @@ public class AgentAllowReuse {
 
     /** The limits for a resource of any kind: a sensitive resource has the same limit as the others. */
     public AgentAllowReuse(int maxRequests, int maxDistinctResources, @Nullable Clock clock) {
-        this(maxRequests, maxDistinctResources, maxDistinctResources, clock);
+        this(maxRequests, maxDistinctResources, maxDistinctResources, clock, null);
     }
 
     public AgentAllowReuse(int maxRequests, int maxDistinctResources, int sensitiveMaxDistinctResources,
                            @Nullable Clock clock) {
+        this(maxRequests, maxDistinctResources, sensitiveMaxDistinctResources, clock, null);
+    }
+
+    public AgentAllowReuse(int maxRequests, int maxDistinctResources, int sensitiveMaxDistinctResources,
+                           @Nullable Clock clock, @Nullable AgentAllowReuseStore store) {
         this.maxRequests = Math.max(1, maxRequests);
         this.maxDistinctResources = Math.max(1, maxDistinctResources);
         this.sensitiveMaxDistinctResources = Math.max(1, Math.min(sensitiveMaxDistinctResources,
                 this.maxDistinctResources));
         this.clock = clock != null ? clock : Clock.systemUTC();
+        this.store = store != null ? store : inMemoryStore();
+    }
+
+    static AgentAllowReuseStore inMemoryStore() {
+        return new InMemoryStore();
     }
 
     /**
@@ -129,7 +136,11 @@ public class AgentAllowReuse {
     /** The agent's request is decided, kind not stated: its ALLOW, if it is one, answers the later requests like it. */
     public void decided(String subjectKey, @Nullable String contextHash, ActionFamily operation,
                         @Nullable String resource) {
-        record(anchors, subjectKey, contextHash, operation, resource);
+        if (subjectKey == null) {
+            return;
+        }
+        store.record(AgentAllowReuseStore.AnchorKind.LEGACY, subjectKey, contextHash, operation, resource,
+                FORGET_AFTER, clock.instant());
     }
 
     /**
@@ -138,23 +149,11 @@ public class AgentAllowReuse {
      */
     public void decided(String subjectKey, @Nullable String contextHash, ActionFamily operation,
                         @Nullable String resource, boolean sensitive) {
-        record(sensitive ? sensitiveAnchors : generalAnchors, subjectKey, contextHash, operation, resource);
-    }
-
-    private void record(Map<String, Anchor> store, String subjectKey, @Nullable String contextHash,
-                        ActionFamily operation, @Nullable String resource) {
         if (subjectKey == null) {
             return;
         }
-        Set<String> resources = new HashSet<>();
-        if (resource != null) {
-            resources.add(resource);
-        }
-        if (store.size() >= CAPACITY) {
-            Instant old = clock.instant().minus(FORGET_AFTER);
-            store.values().removeIf(anchor -> anchor.at().isBefore(old));
-        }
-        store.put(subjectKey, new Anchor(contextHash, operation, resources, Set.of(), 1, clock.instant()));
+        store.record(sensitive ? AgentAllowReuseStore.AnchorKind.SENSITIVE : AgentAllowReuseStore.AnchorKind.GENERAL,
+                subjectKey, contextHash, operation, resource, FORGET_AFTER, clock.instant());
     }
 
     /**
@@ -190,69 +189,100 @@ public class AgentAllowReuse {
         }
         if (sensitive) {
             // The ALLOW of a general resource never answers a sensitive one.
-            return answerSame(sensitiveAnchors, subjectKey, contextHash, operation, resource,
-                    sensitiveMaxDistinctResources, true, counted)
-                    || answerSame(anchors, subjectKey, contextHash, operation, resource,
-                    sensitiveMaxDistinctResources, false, counted);
+            return store.answerSame(AgentAllowReuseStore.AnchorKind.SENSITIVE, subjectKey, contextHash, operation,
+                    resource, maxRequests, sensitiveMaxDistinctResources, true, counted)
+                    || store.answerSame(AgentAllowReuseStore.AnchorKind.LEGACY, subjectKey, contextHash, operation,
+                    resource, maxRequests, sensitiveMaxDistinctResources, false, counted);
         }
-        return answerSame(generalAnchors, subjectKey, contextHash, operation, resource, maxDistinctResources, false,
-                counted)
-                || answerGeneralBySensitive(subjectKey, contextHash, operation, resource, counted)
-                || answerSame(anchors, subjectKey, contextHash, operation, resource, maxDistinctResources, false,
-                counted);
+        return store.answerSame(AgentAllowReuseStore.AnchorKind.GENERAL, subjectKey, contextHash, operation,
+                resource, maxRequests, maxDistinctResources, false, counted)
+                || store.answerGeneralBySensitive(subjectKey, contextHash, operation, resource,
+                maxRequests, maxDistinctResources, counted)
+                || store.answerSame(AgentAllowReuseStore.AnchorKind.LEGACY, subjectKey, contextHash, operation,
+                resource, maxRequests, maxDistinctResources, false, counted);
     }
 
-    /**
-     * The anchor of the request's own kind. A sensitive request is answered only by an anchor that names the sensitive
-     * resource it decided ({@code needsNamedResource}): one that names none cannot say which record it allowed.
-     */
-    private boolean answerSame(Map<String, Anchor> store, String subjectKey, @Nullable String contextHash,
-                               ActionFamily operation, @Nullable String resource, int distinctLimit,
-                               boolean needsNamedResource, boolean counted) {
-        boolean[] answered = new boolean[1];
-        store.computeIfPresent(subjectKey, (key, anchor) -> {
-            if (!matches(anchor, contextHash, operation, counted)
-                    || (needsNamedResource && anchor.resources().isEmpty())) {
-                return anchor;
-            }
-            Set<String> resources = new HashSet<>(anchor.resources());
+    private static final class InMemoryStore implements AgentAllowReuseStore {
+
+        private final Map<String, Anchor> anchors = new ConcurrentHashMap<>();
+        private final Map<String, Anchor> sensitiveAnchors = new ConcurrentHashMap<>();
+        private final Map<String, Anchor> generalAnchors = new ConcurrentHashMap<>();
+
+        private Map<String, Anchor> bucket(AnchorKind kind) {
+            return switch (kind) {
+                case LEGACY -> anchors;
+                case SENSITIVE -> sensitiveAnchors;
+                case GENERAL -> generalAnchors;
+            };
+        }
+
+        @Override
+        public void record(AnchorKind kind, String subjectKey, @Nullable String contextHash, ActionFamily operation,
+                           @Nullable String resource, Duration ttl, Instant now) {
+            Map<String, Anchor> target = bucket(kind);
+            Set<String> resources = new HashSet<>();
             if (resource != null) {
                 resources.add(resource);
             }
-            if (resources.size() > distinctLimit) {
-                return anchor;
+            if (target.size() >= CAPACITY) {
+                Instant old = now.minus(ttl);
+                target.values().removeIf(anchor -> anchor.at().isBefore(old));
             }
-            answered[0] = true;
-            return new Anchor(anchor.contextHash(), operation, Set.copyOf(resources), anchor.covered(),
-                    anchor.requests() + (counted ? 1 : 0), anchor.at());
-        });
-        return answered[0];
-    }
+            target.put(subjectKey, new Anchor(contextHash, operation, resources, Set.of(), 1, now));
+        }
 
-    /** The ALLOW of a sensitive resource answering a general one, within the general limits. */
-    private boolean answerGeneralBySensitive(String subjectKey, @Nullable String contextHash, ActionFamily operation,
-                                             @Nullable String resource, boolean counted) {
-        boolean[] answered = new boolean[1];
-        sensitiveAnchors.computeIfPresent(subjectKey, (key, anchor) -> {
-            if (!matches(anchor, contextHash, operation, counted)) {
-                return anchor;
-            }
-            Set<String> covered = new HashSet<>(anchor.covered());
-            if (resource != null) {
-                covered.add(resource);
-            }
-            if (covered.size() > maxDistinctResources) {
-                return anchor;
-            }
-            answered[0] = true;
-            return new Anchor(anchor.contextHash(), operation, anchor.resources(), Set.copyOf(covered),
-                    anchor.requests() + (counted ? 1 : 0), anchor.at());
-        });
-        return answered[0];
-    }
+        @Override
+        public boolean answerSame(AnchorKind kind, String subjectKey, @Nullable String contextHash,
+                                  ActionFamily operation, @Nullable String resource, int maxRequests,
+                                  int distinctLimit, boolean needsNamedResource, boolean counted) {
+            Map<String, Anchor> target = bucket(kind);
+            boolean[] answered = new boolean[1];
+            target.computeIfPresent(subjectKey, (key, anchor) -> {
+                if (!matches(anchor, contextHash, operation, maxRequests, counted)
+                        || (needsNamedResource && anchor.resources().isEmpty())) {
+                    return anchor;
+                }
+                Set<String> resources = new HashSet<>(anchor.resources());
+                if (resource != null) {
+                    resources.add(resource);
+                }
+                if (resources.size() > distinctLimit) {
+                    return anchor;
+                }
+                answered[0] = true;
+                return new Anchor(anchor.contextHash(), operation, Set.copyOf(resources), anchor.covered(),
+                        anchor.requests() + (counted ? 1 : 0), anchor.at());
+            });
+            return answered[0];
+        }
 
-    private boolean matches(Anchor anchor, @Nullable String contextHash, ActionFamily operation, boolean counted) {
-        return Objects.equals(anchor.contextHash(), contextHash) && anchor.operation() == operation
-                && (!counted || anchor.requests() < maxRequests);
+        @Override
+        public boolean answerGeneralBySensitive(String subjectKey, @Nullable String contextHash, ActionFamily operation,
+                                                @Nullable String resource, int maxRequests, int maxDistinctResources,
+                                                boolean counted) {
+            boolean[] answered = new boolean[1];
+            sensitiveAnchors.computeIfPresent(subjectKey, (key, anchor) -> {
+                if (!matches(anchor, contextHash, operation, maxRequests, counted)) {
+                    return anchor;
+                }
+                Set<String> covered = new HashSet<>(anchor.covered());
+                if (resource != null) {
+                    covered.add(resource);
+                }
+                if (covered.size() > maxDistinctResources) {
+                    return anchor;
+                }
+                answered[0] = true;
+                return new Anchor(anchor.contextHash(), operation, anchor.resources(), Set.copyOf(covered),
+                        anchor.requests() + (counted ? 1 : 0), anchor.at());
+            });
+            return answered[0];
+        }
+
+        private static boolean matches(Anchor anchor, @Nullable String contextHash, ActionFamily operation,
+                                       int maxRequests, boolean counted) {
+            return Objects.equals(anchor.contextHash(), contextHash) && anchor.operation() == operation
+                    && (!counted || anchor.requests() < maxRequests);
+        }
     }
 }

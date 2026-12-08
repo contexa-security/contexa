@@ -166,6 +166,25 @@ class AgentScopeServiceTest {
     }
 
     @Test
+    @DisplayName("A declared Protectable action raises a GET download to EXPORT and never weakens a write")
+    void aDeclaredProtectableActionRaisesDownloadToExportAndNeverWeakensWrite() {
+        service.onDecision(agentEvent(), decision("CHALLENGE", 0.6));
+
+        // Without a declaration, GET .../download reads as READ; with @Protectable(actions = "EXPORT") it is refused.
+        assertThat(service.refusing(AGENT, "GET", "/plm/drawing/download")).isEmpty();
+        assertThat(service.refusing(AGENT, "GET", "/plm/drawing/download", ActionFamily.EXPORT)).isPresent();
+        assertThat(AgentScopeService.operation("GET", "/plm/drawing/download", ActionFamily.EXPORT))
+                .isEqualTo(ActionFamily.EXPORT);
+        // A declared READ never weakens a writing HTTP method or an unroutable path.
+        assertThat(AgentScopeService.operation("POST", "/plm/drawing/update", ActionFamily.READ))
+                .isEqualTo(ActionFamily.WRITE);
+        assertThat(AgentScopeService.operation("DELETE", "/plm/drawing/7", ActionFamily.READ))
+                .isEqualTo(ActionFamily.DELETE);
+        assertThat(AgentScopeService.operation("GET", "/api/%zz", ActionFamily.READ))
+                .isEqualTo(ActionFamily.UNKNOWN);
+    }
+
+    @Test
     @DisplayName("An accounts deletion forgets what agents did for the person")
     void anAccountsDeletionForgetsWhatAgentsDidForThePerson() {
         service.onDecision(agentEvent(), decision("CHALLENGE", 0.6));

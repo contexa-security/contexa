@@ -74,6 +74,55 @@ class ApplicationNamespacePostProcessorTest {
     }
 
     @Test
+    @DisplayName("contexa.namespace overrides spring.application.name so multiple services can share one security plane")
+    void explicitNamespaceOverridesApplicationName() {
+        try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("")) {
+            MockEnvironment environment = new MockEnvironment()
+                    .withProperty("spring.application.name", "sm-engineering")
+                    .withProperty("contexa.namespace", "SM-Business");
+            new ApplicationNamespacePostProcessor().postProcessEnvironment(environment, null);
+
+            assertThat(ApplicationNamespace.identifier()).isEqualTo("sm-business");
+            assertThat(ApplicationNamespace.key("k")).isEqualTo("ctxa:sm-business:k");
+            assertThat(ApplicationNamespace.topic("events")).isEqualTo("ctxa.sm-business.events");
+            assertThat(ApplicationNamespace.consumerGroup("cg")).isEqualTo("cg.sm-business");
+        }
+    }
+
+    @Test
+    @DisplayName("a blank contexa.namespace falls back to spring.application.name")
+    void blankNamespaceFallsBackToApplicationName() {
+        try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("")) {
+            MockEnvironment environment = new MockEnvironment()
+                    .withProperty("spring.application.name", "sm-groupware")
+                    .withProperty("contexa.namespace", "   ");
+            new ApplicationNamespacePostProcessor().postProcessEnvironment(environment, null);
+
+            assertThat(ApplicationNamespace.identifier()).isEqualTo("sm-groupware");
+        }
+    }
+
+    @Test
+    @DisplayName("Spring Boot binds contexa.namespace before beans are created")
+    void springBootBindsExplicitNamespaceAtTheStart() {
+        try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("")) {
+            String[] boundWhenTheContextRefreshes = new String[1];
+            try (var context = new SpringApplicationBuilder(Nothing.class)
+                    .web(WebApplicationType.NONE)
+                    .properties("spring.application.name=sm-sales", "contexa.namespace=Seumstone-Plane")
+                    .listeners(event -> {
+                        if (event instanceof ApplicationPreparedEvent) {
+                            boundWhenTheContextRefreshes[0] = ApplicationNamespace.identifier();
+                        }
+                    })
+                    .run()) {
+                assertThat(boundWhenTheContextRefreshes[0]).isEqualTo("seumstone-plane");
+                assertThat(ApplicationNamespace.key("k")).isEqualTo("ctxa:seumstone-plane:k");
+            }
+        }
+    }
+
+    @Test
     @DisplayName("an application started by Spring Boot has its name bound by the time its beans are created")
     void springBootBindsTheNameAtTheStart() {
         try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("")) {

@@ -30,10 +30,16 @@ import io.contexa.contexacommon.security.bridge.sensor.RequestContextCollector;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.AuthorizationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.bridge.authentication.BridgeAuthenticationDetails;
+import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.bridge.subject.ContexaAuthentication;
 import io.contexa.contexacommon.security.bridge.subject.ContexaDelegation;
+import io.contexa.contexacommon.security.bridge.authentication.BridgeAuthenticationDetails;
+import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.bridge.subject.ContexaAuthentication;
 import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
 import io.contexa.contexacommon.security.bridge.subject.ContexaSubjectResolver;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -181,6 +187,37 @@ class BridgeResolutionFilterSubjectTest {
         assertThat(calls[0]).isEqualTo(1);
         assertThat(ContexaIdentity.current(request).getUserId()).isEqualTo("kim01");
         assertThat(((Authentication) request.getAttribute(BridgeRequestAttributes.IDENTITY)).getName()).isEqualTo("kim01");
+    }
+
+    @Test
+    @DisplayName("A resolver can declare a service client or an autonomous agent without Spring Security")
+    void resolverCanDeclareServiceClientAndAutonomousAgent() throws Exception {
+        BridgeResolutionFilter serviceFilter = filter(properties("SANDBOX"),
+                view -> Optional.of(ContexaSubject.serviceClient("SVC_ERP_SYNC")
+                        .authentication(ContexaAuthentication.of("CLIENT_SECRET").mfa(false))
+                        .build()));
+        MockHttpServletRequest serviceReq = new MockHttpServletRequest("GET", "/plm/bom/view");
+        serviceFilter.doFilter(serviceReq, new MockHttpServletResponse(), new MockFilterChain());
+
+        Authentication serviceAuth = (Authentication) serviceReq.getAttribute(BridgeRequestAttributes.IDENTITY);
+        BridgeAuthenticationDetails serviceDetails = (BridgeAuthenticationDetails) serviceAuth.getDetails();
+        assertThat(serviceDetails.canonicalSubjectType()).isEqualTo(SubjectKind.SERVICE_CLIENT.subjectType());
+        assertThat(serviceDetails.canonicalExecutionMode()).isEqualTo(SubjectKind.SERVICE_CLIENT.executionMode());
+        assertThat(serviceReq.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP)).isNull();
+
+        BridgeResolutionFilter agentFilter = filter(properties("SANDBOX"),
+                view -> Optional.of(ContexaSubject.autonomousAgent("SVC_AGT_TRP03").build()));
+        MockHttpServletRequest agentReq = new MockHttpServletRequest("GET", "/gw/approval-doc/view");
+        agentFilter.doFilter(agentReq, new MockHttpServletResponse(), new MockFilterChain());
+
+        Authentication agentAuth = (Authentication) agentReq.getAttribute(BridgeRequestAttributes.IDENTITY);
+        BridgeAuthenticationDetails agentDetails = (BridgeAuthenticationDetails) agentAuth.getDetails();
+        DelegationStamp agentStamp = (DelegationStamp) agentReq.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP);
+        assertThat(agentDetails.canonicalSubjectType()).isEqualTo(SubjectKind.AUTONOMOUS_AGENT.subjectType());
+        assertThat(agentDetails.canonicalExecutionMode()).isEqualTo(SubjectKind.AUTONOMOUS_AGENT.executionMode());
+        assertThat(agentStamp).isNotNull();
+        assertThat(agentStamp.delegated()).isFalse();
+        assertThat(agentStamp.agentId()).isEqualTo("SVC_AGT_TRP03");
     }
 
     private static BridgeProperties properties(String mode) {

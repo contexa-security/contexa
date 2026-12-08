@@ -1,13 +1,16 @@
 package io.contexa.contexacore.autonomous.service;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
+import io.contexa.contexacore.SecurityEventContext;
 import io.contexa.contexacore.autonomous.event.SecurityEventPublisher;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustEventCategory;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.listener.ZeroTrustEventListener;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustAccessDeniedException;
+import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService.AsyncProtectableGate;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
@@ -219,5 +222,54 @@ class ChangedContextLimitWithoutWaitTest {
         repository.removeAllUserData(USER);
 
         assertThat(gate("context-first", true).restriction()).isNull();
+    }
+
+    @Test
+    @DisplayName("WAIT mode answers a sensitive changed-context call in place without returning 429 and consumes one limit slot")
+    void waitModeAnswersSensitiveChangedContextInPlace() {
+        service.setChangedContextSensitive(SecurityZeroTrustProperties.ChangedContextSensitive.WAIT);
+        when(agent.processSecurityEvent(any())).thenAnswer(call -> {
+            SecurityEventContext ctx = new SecurityEventContext(call.getArgument(0));
+            ctx.addMetadata("processingResult", ProcessingResult.builder().success(true).action("ALLOW").build());
+            return ctx;
+        });
+
+        AsyncProtectableGate allowed = gate("context-wait-1", true);
+        assertThat(allowed.restriction()).isNull();
+        assertThat(allowed).isEqualTo(AsyncProtectableGate.PASS_AND_RECORD);
+
+        // Five more distinct contexts still fit in the default 6-decision window (proving no double-charge).
+        for (int i = 2; i <= 6; i++) {
+            assertThat(gate("context-wait-" + i, true).restriction()).as("wait context %d", i).isNull();
+        }
+        assertThat(gate("context-wait-7", true).restriction()).isEqualTo(ZeroTrustAction.CHALLENGE);
+    }
+
+    @Test
+    @DisplayName("WAIT mode immediately enforces a CHALLENGE verdict on a sensitive changed-context call")
+    void waitModeEnforcesChallengeVerdictDirectly() {
+        service.setChangedContextSensitive(SecurityZeroTrustProperties.ChangedContextSensitive.WAIT);
+        when(agent.processSecurityEvent(any())).thenAnswer(call -> {
+            SecurityEventContext ctx = new SecurityEventContext(call.getArgument(0));
+            ctx.addMetadata("processingResult", ProcessingResult.builder().success(true).action("CHALLENGE").build());
+            return ctx;
+        });
+
+        AsyncProtectableGate challenged = gate("context-wait-deny", true);
+        assertThat(challenged.restriction()).isEqualTo(ZeroTrustAction.CHALLENGE);
+    }
+
+    @Test
+    @DisplayName("a service client with a fresh token context is not held by the person changed-context 429 gate")
+    void serviceClientIsNotHeldByPersonChangedContextGate() {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("contextBindingHash", "fresh-batch-token-context");
+        payload.put("resourceImportance", "SENSITIVE");
+        payload.put("executionSubjectKind", SubjectKind.SERVICE_CLIENT.name());
+        payload.put("executionSubjectType", SubjectKind.SERVICE_CLIENT.subjectType());
+        request.set(payload);
+
+        AsyncProtectableGate answer = service.asyncGate(invocation, alice);
+        assertThat(answer).isEqualTo(AsyncProtectableGate.PROCEED);
     }
 }

@@ -195,7 +195,15 @@ import io.contexa.contexacore.properties.EvidenceSigningProperties;
 import io.contexa.contexacore.verification.evidence.EvidenceSigner;
 import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
 import io.contexa.contexacore.autonomous.agent.AgentAllowReuse;
+import io.contexa.contexacore.autonomous.agent.AgentAllowReuseStore;
+import io.contexa.contexacore.autonomous.agent.AgentCallGuardStore;
 import io.contexa.contexacore.autonomous.agent.AgentDecisionFlights;
+import io.contexa.contexacore.autonomous.agent.AgentDecisionFlightsStore;
+import io.contexa.contexacore.autonomous.agent.RedisAgentAllowReuseStore;
+import io.contexa.contexacore.autonomous.agent.RedisAgentCallGuardStore;
+import io.contexa.contexacore.autonomous.agent.RedisAgentDecisionFlightsStore;
+import io.contexa.contexacore.autonomous.service.NewContextDecisionLimitStore;
+import io.contexa.contexacore.autonomous.service.RedisNewContextDecisionLimitStore;
 import io.contexa.contexacore.autonomous.service.QueuedAgentEventRecheck;
 import io.contexa.contexacore.autonomous.service.SessionRecordingLine;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
@@ -1038,6 +1046,8 @@ public class CoreAutonomousAutoConfiguration {
         service.setUnanalysedRequestRecorder(unanalysedRequestRecorder.getIfAvailable());
         // contexa.security.zerotrust.protectable.unrecorded-agent-request
         service.setUnrecordedAgentRequest(securityZeroTrustProperties.getProtectable().getUnrecordedAgentRequest());
+        // contexa.security.zerotrust.protectable.changed-context-sensitive
+        service.setChangedContextSensitive(securityZeroTrustProperties.getProtectable().getChangedContextSensitive());
         // Past what an ALLOW answers, an agent's request is decided in place.
         service.setAgentAllowReuse(agentAllowReuse.getIfAvailable());
         // One agent's requests that come in numbers are analysed once per question.
@@ -1187,6 +1197,38 @@ public class CoreAutonomousAutoConfiguration {
         public RedisDistributedLockService redisDistributedLockService(
                 @Qualifier("contexaGeneralRedisTemplate") RedisTemplate<String, Object> redisTemplate) {
             return new RedisDistributedLockService(redisTemplate);
+        }
+
+        @Bean(name = "contexaRedisNewContextDecisionLimitStore")
+        @ConditionalOnMissingBean(NewContextDecisionLimitStore.class)
+        public RedisNewContextDecisionLimitStore redisNewContextDecisionLimitStore(
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            return new RedisNewContextDecisionLimitStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+        }
+
+        @Bean(name = "contexaRedisAgentCallGuardStore")
+        @ConditionalOnMissingBean(AgentCallGuardStore.class)
+        public RedisAgentCallGuardStore redisAgentCallGuardStore(
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            return new RedisAgentCallGuardStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+        }
+
+        @Bean(name = "contexaRedisAgentAllowReuseStore")
+        @ConditionalOnMissingBean(AgentAllowReuseStore.class)
+        public RedisAgentAllowReuseStore redisAgentAllowReuseStore(
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            return new RedisAgentAllowReuseStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+        }
+
+        @Bean(name = "contexaRedisAgentDecisionFlightsStore")
+        @ConditionalOnMissingBean(AgentDecisionFlightsStore.class)
+        public RedisAgentDecisionFlightsStore redisAgentDecisionFlightsStore(
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            return new RedisAgentDecisionFlightsStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
         }
     }
 

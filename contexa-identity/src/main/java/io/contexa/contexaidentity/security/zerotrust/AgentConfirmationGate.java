@@ -28,6 +28,9 @@ import io.contexa.contexacore.autonomous.agent.AgentRequestBinding;
 import io.contexa.contexacore.autonomous.agent.AgentScopeRestriction;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
+import io.contexa.contexacore.autonomous.context.model.ResourceContextDescriptor;
+import io.contexa.contexacore.autonomous.context.registry.ResourceContextRegistry;
+import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
@@ -94,6 +97,7 @@ public class AgentConfirmationGate {
     private DelegationRegistry delegations;
     private AgentScopeService scopes;
     private AgentCallGuard callGuard;
+    private ResourceContextRegistry resourceContextRegistry;
     private BooleanSupplier enforcing = () -> true;
 
     public AgentConfirmationGate(AgentConfirmationService confirmations, ZeroTrustActionRepository actions,
@@ -132,6 +136,14 @@ public class AgentConfirmationGate {
     /** The call limits and the denial alarm of agents. */
     public void setCallGuard(@Nullable AgentCallGuard callGuard) {
         this.callGuard = callGuard;
+    }
+
+    /**
+     * Where {@code @Protectable(actions = ...)} declarations mapped to controller URLs are read so scope narrowing
+     * sees declared actions such as {@code EXPORT} on a {@code GET .../download} endpoint.
+     */
+    public void setResourceContextRegistry(@Nullable ResourceContextRegistry resourceContextRegistry) {
+        this.resourceContextRegistry = resourceContextRegistry;
     }
 
     /**
@@ -278,9 +290,11 @@ public class AgentConfirmationGate {
         if (scopes == null) {
             return false;
         }
+        String requestPath = path(request);
+        ActionFamily declared = declaredAction(request.getMethod(), requestPath);
         Optional<AgentScopeRestriction> refusing;
         try {
-            refusing = scopes.refusing(subject, request.getMethod(), path(request));
+            refusing = scopes.refusing(subject, request.getMethod(), requestPath, declared);
         } catch (RuntimeException e) {
             log.error("Reading the agent's narrowed scope failed: agentId={}", subject.agentId(), e);
             return false;
@@ -298,8 +312,32 @@ public class AgentConfirmationGate {
                         + "accountable person confirms the request",
                 Map.of("allowed", refusing.get().allowed().stream().map(Enum::name).sorted().toList(),
                         "until", refusing.get().until().toString(),
-                        "operation", AgentScopeService.operation(request.getMethod(), path(request)).name()));
+                        "operation", AgentScopeService.operation(request.getMethod(), requestPath, declared).name()));
         return true;
+    }
+
+    @Nullable
+    private ActionFamily declaredAction(@Nullable String method, @Nullable String requestPath) {
+        if (resourceContextRegistry == null) {
+            return null;
+        }
+        try {
+            Optional<ResourceContextDescriptor> descriptor = resourceContextRegistry.findByHttpRequest(method, requestPath);
+            if (descriptor.isEmpty()) {
+                return null;
+            }
+            ActionFamily result = null;
+            for (String action : descriptor.get().allowedActionFamilies()) {
+                ActionFamily family = ActionFamily.of(action);
+                if (family != null && family != ActionFamily.UNKNOWN) {
+                    result = ActionFamily.riskier(result, family);
+                }
+            }
+            return result;
+        } catch (RuntimeException e) {
+            log.debug("Could not resolve @Protectable action for {} {}: {}", method, requestPath, e.getMessage());
+            return null;
+        }
     }
 
     /**

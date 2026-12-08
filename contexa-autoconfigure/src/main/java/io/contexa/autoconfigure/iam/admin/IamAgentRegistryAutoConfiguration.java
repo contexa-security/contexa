@@ -73,6 +73,7 @@ import io.contexa.contexacore.autonomous.agent.AgentTokenRevoker;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentNoticeStore;
 import io.contexa.contexaiam.agent.JdbcAgentNoticeStore;
 import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
+import io.contexa.contexacore.autonomous.agent.AgentCallGuardStore;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationAuthorizer;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationExpiry;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationService;
@@ -208,23 +209,32 @@ public class IamAgentRegistryAutoConfiguration {
 
     /**
      * The call limits of agents and delegations and the denial alarm. Past a limit that stops, the
-     * autonomous security plane's containment stops the agent when it runs.
+     * autonomous security plane's containment stops the agent when it runs. Shared via Redis in distributed mode.
      */
     @Bean(name = "contexaAgentCallGuard")
     @ConditionalOnMissingBean
     public AgentCallGuard agentCallGuard(ObjectProvider<SecurityZeroTrustProperties> properties,
                                          AgentNotices contexaAgentNotices, AgentRegistry contexaAgentRegistry,
                                          ObjectProvider<CentralAuditFacade> auditFacade,
-                                         ObjectProvider<AgentContainmentService> containment) {
+                                         ObjectProvider<AgentContainmentService> containment,
+                                         ObjectProvider<AgentCallGuardStore> callGuardStore) {
         SecurityZeroTrustProperties.AgentSettings agent = properties.getIfAvailable(SecurityZeroTrustProperties::new)
                 .getAgent();
         AgentCallGuard guard = new AgentCallGuard(agent.getCallLimit(), agent.getDenialAlarm(), contexaAgentNotices,
-                contexaAgentRegistry, auditFacade.getIfAvailable(), null);
-        guard.setContainment(containment.getIfAvailable());
+                contexaAgentRegistry, auditFacade != null ? auditFacade.getIfAvailable() : null, null,
+                callGuardStore != null ? callGuardStore.getIfAvailable() : null);
+        guard.setContainment(containment != null ? containment.getIfAvailable() : null);
         // In the report-only mode a passed limit is recorded, not acted on.
         SecurityZeroTrustProperties zeroTrust = properties.getIfAvailable(SecurityZeroTrustProperties::new);
         guard.setEnforcing(zeroTrust::isEnforcementEnabled);
         return guard;
+    }
+
+    AgentCallGuard agentCallGuard(ObjectProvider<SecurityZeroTrustProperties> properties,
+                                  AgentNotices contexaAgentNotices, AgentRegistry contexaAgentRegistry,
+                                  ObjectProvider<CentralAuditFacade> auditFacade,
+                                  ObjectProvider<AgentContainmentService> containment) {
+        return agentCallGuard(properties, contexaAgentNotices, contexaAgentRegistry, auditFacade, containment, null);
     }
 
     /** The confirmations not decided or used in time are refused and recorded on schedule. */

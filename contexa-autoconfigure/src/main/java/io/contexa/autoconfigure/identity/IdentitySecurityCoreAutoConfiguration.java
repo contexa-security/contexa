@@ -65,6 +65,7 @@ import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationService;
 import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
+import io.contexa.contexacore.autonomous.context.registry.ResourceContextRegistry;
 import jakarta.servlet.Filter;
 import java.util.Collections;
 import java.util.List;
@@ -303,6 +304,7 @@ public class IdentitySecurityCoreAutoConfiguration {
             ObjectProvider<DelegationRegistry> delegationRegistry,
             ObjectProvider<AgentScopeService> agentScopes,
             ObjectProvider<AgentCallGuard> agentCallGuard,
+            ObjectProvider<ResourceContextRegistry> resourceContextRegistry,
             ObjectProvider<BridgeProperties> bridgeProperties,
             ObjectProvider<SandboxStepUp> sandboxStepUp) {
 
@@ -328,6 +330,8 @@ public class IdentitySecurityCoreAutoConfiguration {
             gate.setScopes(agentScopes.getIfAvailable());
             // The call limits and the denial alarm of agents.
             gate.setCallGuard(agentCallGuard.getIfAvailable());
+            // Controller @Protectable(actions = ...) declarations are read when enforcing narrowed scopes.
+            gate.setResourceContextRegistry(resourceContextRegistry.getIfAvailable());
             // In the report-only mode the gate records and lets the request on.
             gate.setEnforcing(securityZeroTrustProperties::isEnforcementEnabled);
             filter.setAgentConfirmationGate(gate);

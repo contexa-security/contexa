@@ -26,8 +26,8 @@ import java.util.Objects;
  * Which application's state a Redis key, a Kafka topic or a Kafka consumer group belongs to, for applications that share
  * one Redis and one Kafka cluster.
  * <p>
- * The identifier is the application's {@code spring.application.name}, normalized (see {@link #normalize}); it is bound
- * once at the start. An application with a name keeps everything Contexa writes to Redis under {@code ctxa:<name>:}, so
+ * The identifier is {@code contexa.namespace}, or {@code spring.application.name} when unset, normalized (see
+ * {@link #normalize}); it is bound once at the start. An application with a name keeps everything Contexa writes to Redis under {@code ctxa:<name>:}, so
  * a block, a session or a decision of one application is never read by another, while the servers of one application
  * (the same name) share all of it. An application without a name keeps the keys it always had. Contexa's Kafka topics
  * are {@code ctxa.<name>.} and the topic's name, or {@code ctxa.} and the topic's name without a name of the application

@@ -45,6 +45,7 @@ import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.service.NewContextDecisionLimit;
+import io.contexa.contexacore.autonomous.service.NewContextDecisionLimitStore;
 import io.contexa.contexacore.autonomous.service.UnanalysedRequestRecorder;
 import io.contexa.contexacore.autonomous.service.DeletedAccountWriteFence;
 import io.contexa.contexacore.autonomous.service.LearningPromotionService;
@@ -90,7 +91,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import io.contexa.contexacore.autonomous.agent.AgentAllowReuse;
+import io.contexa.contexacore.autonomous.agent.AgentAllowReuseStore;
 import io.contexa.contexacore.autonomous.agent.AgentDecisionFlights;
+import io.contexa.contexacore.autonomous.agent.AgentDecisionFlightsStore;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
 import io.contexa.contexacore.autonomous.agent.AgentScopeNarrower;
@@ -203,15 +206,23 @@ public class CoreAutonomousEventAutoConfiguration {
 
 
     /**
-     * How many decisions of a new context a person may ask for in a short window on this server, sign-ins and calls from
-     * a changed context together: contexa.security.zerotrust.analysis.new-context-limit.*.
+     * How many decisions of a new context a person may ask for in a short window, sign-ins and calls from a changed
+     * context together: contexa.security.zerotrust.analysis.new-context-limit.*. Shared via Redis in distributed mode.
      */
     @Bean(name = "contexaNewContextDecisionLimit")
     @ConditionalOnMissingBean
-    public NewContextDecisionLimit newContextDecisionLimit(SecurityZeroTrustProperties securityZeroTrustProperties,
-                                                           ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+    public NewContextDecisionLimit newContextDecisionLimit(
+            SecurityZeroTrustProperties securityZeroTrustProperties,
+            ObjectProvider<CentralAuditFacade> centralAuditFacade,
+            ObjectProvider<NewContextDecisionLimitStore> decisionLimitStore) {
         return new NewContextDecisionLimit(securityZeroTrustProperties.getAnalysis().getNewContextLimit(),
-                centralAuditFacade.getIfAvailable(), null);
+                centralAuditFacade != null ? centralAuditFacade.getIfAvailable() : null, null,
+                decisionLimitStore != null ? decisionLimitStore.getIfAvailable() : null);
+    }
+
+    NewContextDecisionLimit newContextDecisionLimit(SecurityZeroTrustProperties securityZeroTrustProperties,
+                                                    ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+        return newContextDecisionLimit(securityZeroTrustProperties, centralAuditFacade, null);
     }
 
     @Bean(name = "contexaZeroTrustEventListener")
@@ -230,22 +241,30 @@ public class CoreAutonomousEventAutoConfiguration {
         return listener;
     }
 
-    /** How far an ALLOW in force answers an agent's later requests without a new decision. */
+    /** How far an ALLOW in force answers an agent's later requests without a new decision. Shared via Redis in distributed mode. */
     @Bean(name = "contexaAgentAllowReuse")
     @ConditionalOnMissingBean
-    public AgentAllowReuse agentAllowReuse(SecurityZeroTrustProperties securityZeroTrustProperties) {
+    public AgentAllowReuse agentAllowReuse(SecurityZeroTrustProperties securityZeroTrustProperties,
+                                           ObjectProvider<AgentAllowReuseStore> allowReuseStore) {
         SecurityZeroTrustProperties.AllowReuse settings = securityZeroTrustProperties.getAgent().getAllowReuse();
         return new AgentAllowReuse(settings.getMaxRequests(), settings.getMaxDistinctResources(),
-                settings.getSensitiveMaxDistinctResources(), null);
+                settings.getSensitiveMaxDistinctResources(), null,
+                allowReuseStore != null ? allowReuseStore.getIfAvailable() : null);
+    }
+
+    AgentAllowReuse agentAllowReuse(SecurityZeroTrustProperties securityZeroTrustProperties) {
+        return agentAllowReuse(securityZeroTrustProperties, null);
     }
 
     /**
      * One agent's requests that come in numbers are analysed once per question, under a limit of
-     * analyses running at once. contexa.security.zerotrust.agent.flight.*; off by default.
+     * analyses running at once. contexa.security.zerotrust.agent.flight.*; off by default. Shared via Redis in
+     * distributed mode.
      */
     @Bean(name = "contexaAgentDecisionFlights")
     @ConditionalOnMissingBean
-    public AgentDecisionFlights agentDecisionFlights(SecurityZeroTrustProperties securityZeroTrustProperties) {
+    public AgentDecisionFlights agentDecisionFlights(SecurityZeroTrustProperties securityZeroTrustProperties,
+                                                     ObjectProvider<AgentDecisionFlightsStore> flightsStore) {
         SecurityZeroTrustProperties.Flight settings = securityZeroTrustProperties.getAgent().getFlight();
         Set<ActionFamily> passFamilies = EnumSet.noneOf(ActionFamily.class);
         for (String name : settings.getPassFamilies()) {
@@ -256,7 +275,12 @@ public class CoreAutonomousEventAutoConfiguration {
         }
         return new AgentDecisionFlights(new AgentDecisionFlights.Settings(settings.isEnabled(),
                 settings.getMaxInFlightAnalyses(), settings.getQueueCapacity(), settings.getWait(),
-                settings.getPassBudget(), passFamilies));
+                settings.getPassBudget(), passFamilies),
+                flightsStore != null ? flightsStore.getIfAvailable() : null);
+    }
+
+    AgentDecisionFlights agentDecisionFlights(SecurityZeroTrustProperties securityZeroTrustProperties) {
+        return agentDecisionFlights(securityZeroTrustProperties, null);
     }
 
     @Bean(name = "contexaZeroTrustEventPublisher")

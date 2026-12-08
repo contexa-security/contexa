@@ -20,10 +20,12 @@ import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -53,7 +55,8 @@ import java.util.concurrent.locks.ReentrantLock;
  *   verdict is ALLOW (the final gate).</li>
  *   <li>A failure of the flights themselves is not a decision: the request is analysed on its own, as it was before.</li>
  * </ul>
- * The flights keep their own state in memory; several nodes need a shared registry.
+ * Standalone deployments keep flight state in JVM memory; distributed deployments share flight leadership, concurrency
+ * caps, waiting queues, and pass budgets across nodes via {@link AgentDecisionFlightsStore} (Redis).
  */
 @Slf4j
 public final class AgentDecisionFlights {
@@ -240,8 +243,18 @@ public final class AgentDecisionFlights {
         long passesSince;
     }
 
+    /** Local latch/failure handle for followers running in the same JVM as a distributed leader. */
+    private static final class LocalDistributedFlight {
+        final CountDownLatch finished = new CountDownLatch(1);
+        volatile Throwable failure;
+    }
+
     private final Settings settings;
+    @Nullable
+    private final AgentDecisionFlightsStore distributedStore;
+    private final Clock clock;
     private final Map<String, SubjectState> states = new ConcurrentHashMap<>();
+    private final Map<String, LocalDistributedFlight> localDistributedFlights = new ConcurrentHashMap<>();
     private final AtomicLong flightCount = new AtomicLong();
     private final AtomicLong followerCount = new AtomicLong();
     private final AtomicLong restrictedCount = new AtomicLong();
@@ -250,7 +263,18 @@ public final class AgentDecisionFlights {
     private final AtomicLong fallbackCount = new AtomicLong();
 
     public AgentDecisionFlights(Settings settings) {
+        this(settings, null, null);
+    }
+
+    public AgentDecisionFlights(Settings settings, @Nullable AgentDecisionFlightsStore distributedStore) {
+        this(settings, distributedStore, null);
+    }
+
+    public AgentDecisionFlights(Settings settings, @Nullable AgentDecisionFlightsStore distributedStore,
+                                @Nullable Clock clock) {
         this.settings = settings != null ? settings : Settings.defaults();
+        this.distributedStore = distributedStore;
+        this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
     public boolean enabled() {
@@ -273,6 +297,9 @@ public final class AgentDecisionFlights {
     public <R> Result<R> execute(Request request, Ground ground, Callable<R> analysis) throws Exception {
         if (!settings.enabled()) {
             return Result.led(analysis.call());
+        }
+        if (distributedStore != null) {
+            return executeDistributed(request, ground, analysis, distributedStore);
         }
         long deadline = System.nanoTime() + settings.maxWait().toNanos();
         SubjectState state = states.computeIfAbsent(request.subjectKey(), key -> new SubjectState());
@@ -527,6 +554,9 @@ public final class AgentDecisionFlights {
                 || request.sensitive() || !settings.passFamilies().contains(request.operation())) {
             return Pass.NONE;
         }
+        if (distributedStore != null) {
+            return tryPassDistributed(request, ground, distributedStore);
+        }
         try {
             if (ground.restriction(request) != null) {
                 return Pass.NONE;
@@ -565,7 +595,14 @@ public final class AgentDecisionFlights {
 
     /** A verdict for the subject is stored: the next pending window starts from nothing. */
     public void verdictSeen(String subjectKey) {
-        SubjectState state = subjectKey != null ? states.get(subjectKey) : null;
+        if (subjectKey == null) {
+            return;
+        }
+        if (distributedStore != null) {
+            distributedStore.verdictSeen(subjectKey);
+            return;
+        }
+        SubjectState state = states.get(subjectKey);
         if (state == null) {
             return;
         }
@@ -584,6 +621,224 @@ public final class AgentDecisionFlights {
             state.changed.signalAll();
         } finally {
             state.lock.unlock();
+        }
+    }
+
+    private <R> Result<R> executeDistributed(Request request, Ground ground, Callable<R> analysis,
+                                             AgentDecisionFlightsStore store) throws Exception {
+        long deadline = System.nanoTime() + settings.maxWait().toNanos();
+        long queueDeadlineMs = clock.millis() + Math.max(1000L, settings.maxWait().toMillis());
+        long leaseMs = Math.max(120_000L, settings.maxWait().toMillis() + 30_000L);
+        String ticketId = UUID.randomUUID().toString();
+        boolean queued = false;
+        boolean joined = false;
+        Throwable[] fromAnalysis = new Throwable[1];
+        try {
+            while (true) {
+                ZeroTrustAction restriction = ground.restriction(request);
+                if (restriction != null) {
+                    restrictedCount.incrementAndGet();
+                    return Result.restricted(restriction);
+                }
+                if ((joined && ground.coveredJoined(request)) || ground.covered(request)) {
+                    return Result.covered();
+                }
+                joined = false;
+                AgentDecisionFlightsStore.AcquireResult acquired = store.acquireOrJoin(
+                        request.subjectKey(), request.flightKey(), request.sensitive(), request.resource(),
+                        settings.maxInFlightAnalyses(), settings.queueCapacity(), ticketId,
+                        clock.millis(), leaseMs, queueDeadlineMs);
+                switch (acquired.outcome()) {
+                    case LEAD -> {
+                        queued = false;
+                        String token = acquired.token();
+                        LocalDistributedFlight local = new LocalDistributedFlight();
+                        localDistributedFlights.put(token, local);
+                        ZeroTrustAction stored;
+                        try {
+                            stored = ground.restriction(request);
+                        } catch (RuntimeException unreadable) {
+                            endDistributed(store, request, token, local, null);
+                            throw unreadable;
+                        }
+                        if (stored != null) {
+                            endDistributed(store, request, token, local, null);
+                            restrictedCount.incrementAndGet();
+                            return Result.restricted(stored);
+                        }
+                        return leadDistributed(store, request, ground, token, local, analysis, fromAnalysis);
+                    }
+                    case FOLLOW -> {
+                        queued = false;
+                        followerCount.incrementAndGet();
+                        Result<R> followed = followDistributed(store, request, ground, acquired, deadline);
+                        if (followed != null) {
+                            return followed;
+                        }
+                        joined = true;
+                    }
+                    case BUSY -> {
+                        queued = false;
+                        busyCount.incrementAndGet();
+                        return Result.busy();
+                    }
+                    case WAIT -> {
+                        queued = true;
+                        long remaining = deadline - System.nanoTime();
+                        if (remaining <= 0) {
+                            store.leaveQueue(request.subjectKey(), ticketId);
+                            queued = false;
+                            busyCount.incrementAndGet();
+                            return Result.busy();
+                        }
+                        long slice = Math.max(1L, Math.min(POLL_MILLIS, TimeUnit.NANOSECONDS.toMillis(remaining)));
+                        Thread.sleep(slice);
+                    }
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        } catch (RuntimeException machinery) {
+            if (fromAnalysis[0] == machinery) {
+                throw machinery;
+            }
+            fallbackCount.incrementAndGet();
+            log.error("[AgentDecisionFlights] Distributed flights failed; the request is analysed on its own: subject={}",
+                    request.subjectKey(), machinery);
+            return Result.led(analysis.call());
+        } finally {
+            if (queued) {
+                store.leaveQueue(request.subjectKey(), ticketId);
+            }
+        }
+    }
+
+    private <R> Result<R> leadDistributed(AgentDecisionFlightsStore store, Request request, Ground ground,
+                                          String token, LocalDistributedFlight local, Callable<R> analysis,
+                                          Throwable[] fromAnalysis) throws Exception {
+        flightCount.incrementAndGet();
+        R value;
+        try {
+            value = analysis.call();
+        } catch (InterruptedException interrupted) {
+            endDistributed(store, request, token, local, null);
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        } catch (Exception | Error failure) {
+            local.failure = failure;
+            fromAnalysis[0] = failure;
+            String summary = failure.getClass().getSimpleName()
+                    + (failure.getMessage() != null ? ": " + failure.getMessage() : "");
+            endDistributed(store, request, token, local, summary);
+            throw failure;
+        }
+        endDistributed(store, request, token, local, null);
+        ZeroTrustAction restriction = readRestriction(ground, request);
+        if (restriction != null) {
+            restrictedCount.incrementAndGet();
+            return Result.restrictedAfterAnalysis(restriction);
+        }
+        return Result.led(value);
+    }
+
+    private void endDistributed(AgentDecisionFlightsStore store, Request request, String token,
+                                LocalDistributedFlight local, @Nullable String failureSummary) {
+        long failureTtlMs = Math.max(30_000L, settings.maxWait().toMillis() + 10_000L);
+        try {
+            store.endFlight(request.subjectKey(), request.flightKey(), token, failureSummary, failureTtlMs);
+        } finally {
+            local.finished.countDown();
+            localDistributedFlights.remove(token, local);
+        }
+    }
+
+    private <R> Result<R> followDistributed(AgentDecisionFlightsStore store, Request request, Ground ground,
+                                            AgentDecisionFlightsStore.AcquireResult joined,
+                                            long deadline) throws Exception {
+        String token = joined.token();
+        LocalDistributedFlight local = token != null ? localDistributedFlights.get(token) : null;
+        while (true) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                busyCount.incrementAndGet();
+                return Result.busy();
+            }
+            long slice = Math.max(1L, Math.min(POLL_MILLIS, TimeUnit.NANOSECONDS.toMillis(remaining)));
+            if (local != null) {
+                if (local.finished.await(slice, TimeUnit.MILLISECONDS)) {
+                    if (local.failure != null) {
+                        return Result.failed(local.failure);
+                    }
+                    return null;
+                }
+            } else {
+                Thread.sleep(slice);
+            }
+            ZeroTrustAction restriction = ground.restriction(request);
+            if (restriction != null) {
+                restrictedCount.incrementAndGet();
+                return Result.restricted(restriction);
+            }
+            if (joined.background() && ground.decisionLanded(request)) {
+                ZeroTrustAction landed = ground.restriction(request);
+                if (landed != null) {
+                    restrictedCount.incrementAndGet();
+                    if (token != null) {
+                        store.endFlight(request.subjectKey(), request.flightKey(), token, null, 0L);
+                    }
+                    return Result.restricted(landed);
+                }
+                if (token != null && store.claimBackgroundAnchor(request.subjectKey(), token, PASS_WINDOW_MILLIS)) {
+                    Request leaderRequest = new Request(request.subjectKey(), request.contextHash(),
+                            request.operation(), joined.leaderResource(), false, true, request.sync());
+                    try {
+                        ground.allowed(leaderRequest);
+                    } finally {
+                        store.endFlight(request.subjectKey(), request.flightKey(), token, null, 0L);
+                    }
+                    return null;
+                }
+                // Another follower claimed anchor creation; fall through to inspectFlight so we exit once it retires.
+            }
+            if (joined.background() && (clock.millis() - joined.startedAtMs()) > PASS_WINDOW_MILLIS) {
+                if (token != null) {
+                    store.endFlight(request.subjectKey(), request.flightKey(), token, null, 0L);
+                }
+                return null;
+            }
+            if (local == null && token != null) {
+                AgentDecisionFlightsStore.FlightStatus status = store.inspectFlight(
+                        request.subjectKey(), request.flightKey(), token, clock.millis());
+                if (status.kind() == AgentDecisionFlightsStore.FlightStatusKind.FAILED) {
+                    return Result.failed(new IllegalStateException(
+                            "Leader flight failed on another node: " + status.failureMessage()));
+                }
+                if (status.kind() == AgentDecisionFlightsStore.FlightStatusKind.ENDED) {
+                    return null;
+                }
+            }
+        }
+    }
+
+    private Pass tryPassDistributed(Request request, Ground ground, AgentDecisionFlightsStore store) {
+        try {
+            if (ground.restriction(request) != null) {
+                return Pass.NONE;
+            }
+            long leaseMs = PASS_WINDOW_MILLIS + 30_000L;
+            Pass pass = store.tryPass(request.subjectKey(), request.flightKey(), request.resource(),
+                    settings.passBudget(), settings.maxInFlightAnalyses(), PASS_WINDOW_MILLIS,
+                    clock.millis(), leaseMs);
+            if (pass != Pass.NONE) {
+                passCount.incrementAndGet();
+            }
+            return pass;
+        } catch (RuntimeException machinery) {
+            fallbackCount.incrementAndGet();
+            log.error("[AgentDecisionFlights] Distributed pass could not be decided: subject={}",
+                    request.subjectKey(), machinery);
+            return Pass.NONE;
         }
     }
 }

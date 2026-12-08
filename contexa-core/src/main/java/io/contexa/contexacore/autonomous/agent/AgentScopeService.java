@@ -99,7 +99,17 @@ public class AgentScopeService {
      * request's operation ({@link #operation}).
      */
     public Optional<AgentScopeRestriction> refusing(ZeroTrustSubject subject, String method, String path) {
-        return inForce(subject).filter(scope -> !scope.allows(operation(method, path)));
+        return refusing(subject, method, path, null);
+    }
+
+    /**
+     * The scope that refuses the request, taking a {@code @Protectable(actions = ...)} declaration into account
+     * alongside the HTTP method and routed path. A declared action may raise the operation (for example
+     * {@code GET /plm/drawing/download} declared as {@code EXPORT}), never lower it below the HTTP method or path.
+     */
+    public Optional<AgentScopeRestriction> refusing(ZeroTrustSubject subject, String method, String path,
+                                                    @Nullable ActionFamily declaredAction) {
+        return inForce(subject).filter(scope -> !scope.allows(operation(method, path, declaredAction)));
     }
 
     /**
@@ -113,6 +123,22 @@ public class AgentScopeService {
         }
         ActionFamily named = ActionFamily.of(routed);
         return weighed(method, named != null ? named : ActionFamily.UNKNOWN);
+    }
+
+    /**
+     * The operation of a request when the protected controller method also declares an action family on
+     * {@code @Protectable(actions = ...)}. A declared action raises the inferred operation according to
+     * {@link ActionFamily#riskier}, never lowers a writing/deleting HTTP method or an unroutable path.
+     */
+    public static ActionFamily operation(@Nullable String method, @Nullable String path,
+                                         @Nullable ActionFamily declaredAction) {
+        ActionFamily inferred = operation(method, path);
+        if (declaredAction == null || declaredAction == ActionFamily.UNKNOWN || inferred == ActionFamily.UNKNOWN) {
+            return inferred;
+        }
+        ActionFamily weighedDeclared = weighed(method, declaredAction);
+        ActionFamily combined = ActionFamily.riskier(inferred, weighedDeclared);
+        return combined != null ? combined : inferred;
     }
 
     /**

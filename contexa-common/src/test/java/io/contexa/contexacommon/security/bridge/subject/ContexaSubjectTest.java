@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacommon.security.bridge.subject;
 
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -221,5 +222,28 @@ class ContexaSubjectTest {
     @DisplayName("The request attribute a legacy application fills is apart from Contexa's output names (ctxa.bridge.*)")
     void theRequestAttributeIsApartFromContexasOutput() {
         assertThat(ContexaSubject.REQUEST_ATTRIBUTE).isEqualTo("ctxa.subject").doesNotStartWith("ctxa.bridge.");
+    }
+
+    @Test
+    @DisplayName("Service clients and autonomous agents declare their subject kind without requiring a mail address")
+    void serviceClientsAndAutonomousAgentsDeclareSubjectKind() {
+        ContexaSubject service = ContexaSubject.serviceClient("SVC_ERP_SYNC")
+                .authentication(ContexaAuthentication.of("CLIENT_SECRET").mfa(false))
+                .build();
+        ContexaSubject agent = ContexaSubject.autonomousAgent("SVC_AGT_TRP03").build();
+        ContexaSubject consoleIgnored = ContexaSubject.of("kim01", "kim01@corp.example")
+                .subjectKind(SubjectKind.CONSOLE_ADMIN)
+                .build();
+
+        assertThat(service.getSubjectKind()).isEqualTo(SubjectKind.SERVICE_CLIENT);
+        assertThat(service.hasUserId()).isTrue();
+        assertThat(service.getEmail()).isNull();
+        assertThat(service.getProblems()).isEmpty();
+        assertThat(service.withEmail("ops@corp.example").getSubjectKind()).isEqualTo(SubjectKind.SERVICE_CLIENT);
+
+        assertThat(agent.getSubjectKind()).isEqualTo(SubjectKind.AUTONOMOUS_AGENT);
+        assertThat(agent.getProblems()).isEmpty();
+
+        assertThat(consoleIgnored.getSubjectKind()).isNull();
     }
 }

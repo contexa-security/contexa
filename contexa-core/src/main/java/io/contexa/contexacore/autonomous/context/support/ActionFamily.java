@@ -98,6 +98,29 @@ public enum ActionFamily {
         return null;
     }
 
+    /**
+     * The riskier of two families according to {@link #RISK_ORDER}; {@code null} and {@link #UNKNOWN} are treated as
+     * less specific than any known family.
+     */
+    @Nullable
+    public static ActionFamily riskier(@Nullable ActionFamily first, @Nullable ActionFamily second) {
+        if (first == null || first == UNKNOWN) {
+            return second != null && second != UNKNOWN ? second : first != null ? first : second;
+        }
+        if (second == null || second == UNKNOWN) {
+            return first;
+        }
+        int firstRank = RISK_ORDER.indexOf(first);
+        int secondRank = RISK_ORDER.indexOf(second);
+        if (firstRank < 0) {
+            return second;
+        }
+        if (secondRank < 0) {
+            return first;
+        }
+        return firstRank <= secondRank ? first : second;
+    }
+
     /** The name of the family a value names, or the value itself when it names none (kept as it was stated). */
     @Nullable
     public static String nameOrRaw(@Nullable String rawValue) {
