@@ -23,10 +23,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -70,6 +72,115 @@ class MailAgentNoticeChannelTest {
         assertThat(channel.deliver(notice("ghost", "Stopped", null))).isNull();
 
         verify(email, never()).sendHtmlMessage(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("A notice to a user the application signs in is mailed to the address of the bridge's copy")
+    void aNoticeToAUserTheApplicationSignsInIsMailedToTheAddressOfTheBridgesCopy() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("Lee03")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("lee03"))
+                .thenReturn(List.of(copy("brg_1", "lee03", "lee03@example.test", null)));
+
+        assertThat(channel.deliver(notice("Lee03", "Stopped", null))).isEqualTo(MailAgentNoticeChannel.MAIL);
+
+        verify(email).sendHtmlMessage(eq("lee03@example.test"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("A copy an older version kept under the name as given is found too")
+    void aCopyAnOlderVersionKeptUnderTheNameAsGivenIsFoundToo() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("Lee03")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("lee03")).thenReturn(List.of());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("Lee03"))
+                .thenReturn(List.of(copy("brg_1", "Lee03", "lee03@example.test", null)));
+
+        assertThat(channel.deliver(notice("Lee03", "Stopped", null))).isEqualTo(MailAgentNoticeChannel.MAIL);
+
+        verify(email).sendHtmlMessage(eq("lee03@example.test"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Copies of one user that name one address are mailed once, whatever the case of the address")
+    void copiesOfOneUserThatNameOneAddressAreMailedOnce() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("lee03")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("lee03")).thenReturn(List.of(
+                copy("brg_1", "lee03", "lee03@example.test", null),
+                copy("brg_2", "lee03", "LEE03@example.test", null),
+                copy("brg_3", "lee03", null, null)));
+
+        assertThat(channel.deliver(notice("lee03", "Stopped", null))).isEqualTo(MailAgentNoticeChannel.MAIL);
+
+        verify(email).sendHtmlMessage(eq("lee03@example.test"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Copies that name different addresses are not mailed: the notice stays for the console")
+    void copiesThatNameDifferentAddressesAreNotMailed() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("lee03")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("lee03")).thenReturn(List.of(
+                copy("brg_1", "lee03", "lee03@example.test", null),
+                copy("brg_2", "lee03", "other@example.test", null)));
+
+        assertThat(channel.deliver(notice("lee03", "Stopped", null))).isNull();
+
+        verify(email, never()).sendHtmlMessage(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("A notice of a tenant goes to the copy of that organization, and never to another organization's")
+    void aNoticeOfATenantGoesToTheCopyOfThatOrganization() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("lee03")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("lee03")).thenReturn(List.of(
+                copy("brg_1", "lee03", "lee03@acme.test", "acme"),
+                copy("brg_2", "lee03", "lee03@other.test", "other")));
+
+        assertThat(channel.deliver(notice("acme", "lee03"))).isEqualTo(MailAgentNoticeChannel.MAIL);
+        assertThat(channel.deliver(notice("third", "lee03"))).isNull();
+
+        verify(email).sendHtmlMessage(eq("lee03@acme.test"), anyString(), anyString());
+        verify(email, never()).sendHtmlMessage(eq("lee03@other.test"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("A notice of a tenant goes to a copy kept without an organization when the tenant has none of its own")
+    void aNoticeOfATenantGoesToACopyKeptWithoutAnOrganization() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("lee03")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("lee03")).thenReturn(List.of(
+                copy("brg_1", "lee03", "lee03@example.test", null),
+                copy("brg_2", "lee03", "lee03@other.test", "other")));
+
+        assertThat(channel.deliver(notice("acme", "lee03"))).isEqualTo(MailAgentNoticeChannel.MAIL);
+
+        verify(email).sendHtmlMessage(eq("lee03@example.test"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("An account of that name is the recipient: a copy is not looked for when the account has no address")
+    void anAccountOfThatNameIsTheRecipient() {
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("bob")).thenReturn(Optional.of(Users.builder().username("bob").build()));
+
+        assertThat(channel.deliver(notice("bob", "Stopped", null))).isNull();
+
+        verify(users, never()).findByExternalSubjectIdAndBridgeManagedTrue(anyString());
+        verify(email, never()).sendHtmlMessage(anyString(), anyString(), anyString());
+    }
+
+    private static Users copy(String username, String subject, String address, String organization) {
+        return Users.builder().username(username).externalSubjectId(subject).bridgeManaged(true).email(address)
+                .organizationId(organization).build();
+    }
+
+    private static AgentNotice notice(String tenant, String recipient) {
+        return new AgentNotice("n-1", AgentNotice.AGENT_STOPPED, tenant, recipient, "report-agent", null,
+                "The agent report-agent was stopped", "Stopped", null, null, Instant.parse("2026-10-24T01:00:00Z"),
+                AgentNotice.CONSOLE, null);
     }
 
     private static AgentNotice notice(String recipient, String message, String link) {
