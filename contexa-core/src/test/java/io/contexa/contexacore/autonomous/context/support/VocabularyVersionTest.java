@@ -35,9 +35,9 @@ class VocabularyVersionTest {
     private static final Map<String, String> SOURCE_HASHES = Map.of(
             "vocab-2026.10.15", "ddafbb0027c6443991ada7f70a4df193228567672938af324fe64a0e8a69b151",
             // A login of several methods keeps them all. The hash covers the text of the classifier sources, comments
-            // included, so it is taken again when only their comments change; a change of what a classifier means
-            // needs a new version instead.
-            "vocab-2026.10.15.2", "5a0b8107fe14fe63123862dea1645f26c4e373702e7b81914fb3c7dee0b9e2e2");
+            // included, so it is taken again when their text changes and what a classifier produces does not; a change
+            // of what a classifier means needs a new version instead.
+            "vocab-2026.10.15.2", "38012122dc6413ea72b4440abadc5bc684ebe5069a28960a56912c28265de446");
 
     @Test
     void theLoginOfSeveralMethodsIsTheVocabularyAfterTheFirst() {

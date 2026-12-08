@@ -1,7 +1,7 @@
 {
   "promptKey" : "cortex.security-decision",
   "bundleVersion" : "2026.11.16-v1.0",
-  "bundleHash" : "8391f298bb2c624ae656ebf6074891cf3ec6b36fee5e90e3bc80c4c176cb2da0",
+  "bundleHash" : "b79f5bb4289ce211c03494c63f106d8f46082e6e403f2c42da3f8b734b961990",
   "elements" : [ {
     "id" : "B1",
     "state" : "PRESENT",
@@ -50,7 +50,7 @@
   }, {
     "id" : "B10",
     "state" : "PRESENT",
-    "hash" : "9adf3c305ea556c3e92437e2af6cb58fd42bbee09018c7412e8d4d3400fdc53f",
+    "hash" : "23a97d0a97f98ab7402b15640fbe7bff9235476029f2de0132e583e0c06d4d82",
     "detail" : "vocabulary vocab-2026.10.15.2: the version and the classifier sources it was given for"
   }, {
     "id" : "B11",
