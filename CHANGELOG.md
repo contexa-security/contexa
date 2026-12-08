@@ -11,6 +11,16 @@ The format is based on Keep a Changelog and the project follows semantic version
 - A store failure that reaches Contexa while the application is closing no longer starts a new watcher for the store.
   Before, the watcher outlived the closed application in the same JVM (a restart by developer tools or a redeployment)
   and reported the store as down once a minute. Shutting down the process was not affected.
+- An agent's request is no longer let on when what bounds it cannot be read. Before, when an agent's delegation or its
+  narrowed scope could not be read (a failing store), the confirmation gate logged the failure and let the request on
+  without that check, so a request under a revoked or expired delegation, or a write of an agent narrowed to reading,
+  could pass for as long as the store failed. Enforced, the request is now answered `429 ZERO_TRUST_ANALYSIS_BUSY`
+  with `Retry-After: 5`, the answer an agent gets when a decision cannot be made, and it does not count toward the
+  agent's denial alarm. In the report-only mode the request goes on as before.
+- A notice about an agent is mailed to a user the application signs in. Before, the mail channel looked the recipient
+  up by account name only, so a person known to Contexa as the bridge's copy of the application's user got the notice
+  on the console and no mail. The channel now finds that user's copy by its decision key and mails the address it
+  names. Copies that name different addresses are not mailed, and an account of the recipient's name is used as before.
 
 ## [0.3.0] - 2026-12-04
 
