@@ -81,6 +81,13 @@ public class AgentConfirmationGate {
     public static final String SCOPE_NARROWED = "AGENT_SCOPE_NARROWED";
     /** The answer to a request past the agent's call limit. */
     public static final String CALL_LIMIT = AgentCallGuard.CALL_LIMIT;
+    /**
+     * The answer to a request whose delegation or narrowed scope could not be read: the one an agent gets for a
+     * decision that could not be made, with a {@code Retry-After}.
+     */
+    public static final String ANALYSIS_BUSY = "ZERO_TRUST_ANALYSIS_BUSY";
+    /** The seconds after which an agent sends again a request whose delegation or narrowed scope could not be read. */
+    private static final int UNREADABLE_RETRY_AFTER_SECONDS = 5;
     /** The request's binding, kept for a CHALLENGE decided in the request. */
     private static final String BOUND_REQUEST = AgentConfirmationGate.class.getName() + ".boundRequest";
     /** The size of the bound request's body, kept with its binding. */
@@ -148,7 +155,9 @@ public class AgentConfirmationGate {
 
     /**
      * Lets the agent's request on, or answers it. Its answer counts toward the agent's denial alarm: a refusal
-     * here or further on counts, a request waiting for its confirmation does not.
+     * here or further on counts, a request waiting for its confirmation does not. A request whose delegation or
+     * narrowed scope could not be read is not let on without them: the agent is told to send it again shortly, which
+     * is no refusal of the agent and does not count.
      *
      * @return whether the request went on
      */
@@ -166,7 +175,16 @@ public class AgentConfirmationGate {
             }
             request.setAttribute(BridgeRequestAttributes.AGENT_RECENT_CALLS, admission.calls());
         }
-        Outcome outcome = decide(request, response, chain, subject, action);
+        Outcome outcome;
+        try {
+            outcome = decide(request, response, chain, subject, action);
+        } catch (Unreadable unreadable) {
+            response.setHeader("Retry-After", String.valueOf(UNREADABLE_RETRY_AFTER_SECONDS));
+            writeRefusal(response, request, ANALYSIS_BUSY,
+                    "What bounds this agent's requests could not be read; send the request again shortly",
+                    Map.of("retryAfterSeconds", UNREADABLE_RETRY_AFTER_SECONDS));
+            return false;
+        }
         if (callGuard != null && outcome != Outcome.WAITS) {
             int status = response.getStatus();
             callGuard.outcome(subject, outcome == Outcome.REFUSED || status == HttpServletResponse.SC_UNAUTHORIZED
@@ -180,6 +198,19 @@ public class AgentConfirmationGate {
         WENT,
         WAITS,
         REFUSED
+    }
+
+    /**
+     * What bounds the agent's request (its delegation, its narrowed scope) could not be read while the gate's checks
+     * are enforced. Raised before the request is let on, and answered by {@link #filter}.
+     */
+    private static final class Unreadable extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        private Unreadable(RuntimeException cause) {
+            super(null, cause, false, false);
+        }
     }
 
     private Outcome decide(HttpServletRequest request, HttpServletResponse response, FilterChain chain,
@@ -284,7 +315,10 @@ public class AgentConfirmationGate {
         return Boolean.TRUE.equals(bound.request().getAttribute(ASKED_IN_REQUEST)) ? Outcome.WAITS : Outcome.WENT;
     }
 
-    /** Answers a request outside the agent's narrowed scope; whether it did. */
+    /**
+     * Answers a request outside the agent's narrowed scope; whether it did. A scope that cannot be read is not the
+     * absence of one: enforced, the request is not let on ({@link Unreadable}).
+     */
     private boolean refusedByScope(HttpServletRequest request, HttpServletResponse response, ZeroTrustSubject subject)
             throws IOException {
         if (scopes == null) {
@@ -297,6 +331,9 @@ public class AgentConfirmationGate {
             refusing = scopes.refusing(subject, request.getMethod(), requestPath, declared);
         } catch (RuntimeException e) {
             log.error("Reading the agent's narrowed scope failed: agentId={}", subject.agentId(), e);
+            if (enforcing.getAsBoolean()) {
+                throw new Unreadable(e);
+            }
             return false;
         }
         if (refusing.isEmpty()) {
@@ -343,7 +380,8 @@ public class AgentConfirmationGate {
     /**
      * The person's delegation to the agent that has ended, or empty: not in force at the request's time (expired or
      * not started), or revoked by now. A revocation stops the agent from when it was made, whatever time the
-     * request is recorded at.
+     * request is recorded at. A delegation that cannot be read is not known to be in force: enforced, the request is
+     * not let on ({@link Unreadable}).
      */
     private Optional<AgentDelegation> endedDelegation(ZeroTrustSubject subject, Instant at) {
         if (delegations == null || !subject.delegatedAgent()) {
@@ -356,6 +394,9 @@ public class AgentConfirmationGate {
                     || delegation.revokedAt() != null && !delegation.revokedAt().isAfter(now));
         } catch (RuntimeException e) {
             log.error("Delegation lookup failed for an agent's request: agentId={}", subject.agentId(), e);
+            if (enforcing.getAsBoolean()) {
+                throw new Unreadable(e);
+            }
             return Optional.empty();
         }
     }
@@ -452,7 +493,7 @@ public class AgentConfirmationGate {
         body.putAll(facts);
         int status = switch (error) {
             case CONFIRMATION_UNBINDABLE -> HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE;
-            case CALL_LIMIT -> 429;
+            case CALL_LIMIT, ANALYSIS_BUSY -> 429;
             default -> HttpServletResponse.SC_FORBIDDEN;
         };
         responseWriter.writeErrorResponse(response, status, error, message, request.getRequestURI(), body);

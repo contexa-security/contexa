@@ -35,10 +35,13 @@ import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.agent.AgentRequestBinding;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
+import io.contexa.contexacore.autonomous.agent.AgentScopeStore;
+import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentScopeStore;
 import io.contexa.contexacore.autonomous.agent.ReadOnlyAgentScopeNarrower;
 import io.contexa.contexacore.autonomous.context.model.ResourceContextDescriptor;
 import io.contexa.contexacore.autonomous.context.registry.InMemoryResourceContextRegistry;
+import io.contexa.contexacore.autonomous.execution.ZeroTrustAccessDeniedException;
 import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
 import io.contexa.contexacore.autonomous.agent.AgentNotice;
@@ -83,6 +86,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -449,6 +453,63 @@ class AgentConfirmationGateTest {
                 .containsEntry("allowed", List.of("READ"));
     }
 
+    /** A delegation that cannot be read is not a delegation in force: the agent is told to come back. */
+    @Test
+    @DisplayName("A request whose delegation cannot be read is answered busy and reaches nothing")
+    void aRequestWhoseDelegationCannotBeReadIsAnsweredBusyAndReachesNothing() throws Exception {
+        gate.setDelegationRegistry(unreadable(DelegationRegistry.class));
+
+        MockHttpServletResponse answered = new MockHttpServletResponse();
+        Recording chain = new Recording();
+        assertThat(gate.filter(request(BODY), answered, chain, subject, ZeroTrustAction.ALLOW)).isFalse();
+
+        assertThat(chain.request()).as("the request reached nothing").isNull();
+        assertThat(writer.status).isEqualTo(429);
+        assertThat(writer.details).containsEntry("error", AgentConfirmationGate.ANALYSIS_BUSY);
+        assertThat(answered.getHeader("Retry-After")).isEqualTo("5");
+        assertThat(AgentConfirmationGate.ANALYSIS_BUSY).as("the answer of a decision that could not be made")
+                .isEqualTo(ZeroTrustAccessDeniedException.analysisBusy("resource", 5).getErrorCode());
+    }
+
+    /** A narrowed scope that cannot be read is not the absence of one, and an outage is no refusal of the agent. */
+    @Test
+    @DisplayName("A request whose narrowed scope cannot be read is answered busy and is not counted as a refusal")
+    void aRequestWhoseNarrowedScopeCannotBeReadIsAnsweredBusyAndIsNotCountedAsARefusal() throws Exception {
+        gate.setScopes(new AgentScopeService(unreadable(AgentScopeStore.class),
+                new ReadOnlyAgentScopeNarrower(Duration.ofHours(1), 0.7), null, clock));
+        SecurityZeroTrustProperties.DenialAlarm alarm = new SecurityZeroTrustProperties.DenialAlarm();
+        alarm.setMinRequests(2);
+        InMemoryAgentNoticeStore notices = new InMemoryAgentNoticeStore();
+        gate.setCallGuard(new AgentCallGuard(new SecurityZeroTrustProperties.CallLimit(), alarm,
+                new AgentNotices(notices, null), null, null, clock));
+
+        for (int sent = 0; sent < 3; sent++) {
+            Recording chain = new Recording();
+            assertThat(gate.filter(request(BODY), new MockHttpServletResponse(), chain, subject,
+                    ZeroTrustAction.ALLOW)).isFalse();
+            assertThat(chain.request()).as("the request reached nothing").isNull();
+            assertThat(writer.status).isEqualTo(429);
+            assertThat(writer.details).containsEntry("error", AgentConfirmationGate.ANALYSIS_BUSY);
+        }
+
+        assertThat(notices.forRecipient("alice", 5)).as("an outage raises no denial alarm").isEmpty();
+    }
+
+    /** In the report-only mode what cannot be read is logged and the request goes on, as with the gate's own checks. */
+    @Test
+    @DisplayName("In the report-only mode a request whose delegation or narrowed scope cannot be read goes on")
+    void inTheReportOnlyModeARequestWhoseDelegationOrNarrowedScopeCannotBeReadGoesOn() throws Exception {
+        gate.setEnforcing(() -> false);
+        gate.setDelegationRegistry(unreadable(DelegationRegistry.class));
+        gate.setScopes(new AgentScopeService(unreadable(AgentScopeStore.class),
+                new ReadOnlyAgentScopeNarrower(Duration.ofHours(1), 0.7), null, clock));
+
+        Recording observed = send(request(BODY), ZeroTrustAction.ALLOW);
+
+        assertThat(observed.went()).isTrue();
+        assertThat(observed.body()).isEqualTo(BODY);
+    }
+
     /** Past its call limit an agent is slowed down; its refusals count toward the denial alarm. */
     @Test
     @DisplayName("Past its call limit, an agent is slowed down and its refusals count")
@@ -618,6 +679,13 @@ class AgentConfirmationGateTest {
 
     private Recording send(MockHttpServletRequest request, ZeroTrustAction action) throws Exception {
         return send(request, action, subject);
+    }
+
+    /** A store none of whose calls answers. */
+    private static <T> T unreadable(Class<T> store) {
+        return mock(store, invocation -> {
+            throw new IllegalStateException("The store cannot be read");
+        });
     }
 
     /** A decision narrowed the agent to reading. */
