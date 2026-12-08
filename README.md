@@ -62,7 +62,7 @@ flowchart LR
     F -. read on the next request .-> B
 ```
 
-The request path only reads the stored decision; it never calls the model. The analysis runs separately, one user session at a time, and the two meet only at the decision store. Analysis is triggered by `@Protectable` calls and by MFA sign-in; an ordinary URL request that is not a protected method is not analyzed. Read [How Contexa Works](https://docs.ctxa.ai/en/docs/reference/architecture/overview.html) for the details.
+The request path only reads the stored decision; it never calls the model. The analysis runs separately, one user session at a time, and the two meet only at the decision store. Analysis is triggered by `@Protectable` calls and by MFA sign-in; an ordinary URL request that is not a protected method is not analyzed. Read [How Contexa Works](https://docs.ctxa.ai/en/docs/reference/architecture/overview) for the details.
 
 ## Get started
 
@@ -180,7 +180,7 @@ public class OrderService {
 }
 ```
 
-A signed-in user is needed when the method is called under `SHADOW` and `ENFORCE`: a Spring Security `Authentication`, or, for an application that signs in without Spring Security, a `ContexaSubjectResolver` bean or a `ContexaSubject` in the request attribute `ctxa.subject`; without one the call is refused with an `AccessDeniedException`. Run the application, call the method as a signed-in user, and look for `[IamSeedData] OSS schema provenance verified.` in the startup log. With Spring Boot Actuator, `GET /actuator/contexacapabilities` shows which parts are ready. Details: [Getting started](https://docs.ctxa.ai/en/get-started.html).
+A signed-in user is needed when the method is called under `SHADOW` and `ENFORCE`: a Spring Security `Authentication`, or, for an application that signs in without Spring Security, a `ContexaSubjectResolver` bean or a `ContexaSubject` in the request attribute `ctxa.subject`; without one the call is refused with an `AccessDeniedException`. Run the application, call the method as a signed-in user, and look for `[IamSeedData] OSS schema provenance verified.` in the startup log. With Spring Boot Actuator, `GET /actuator/contexacapabilities` shows which parts are ready. Details: [Getting started](https://docs.ctxa.ai/en/get-started).
 
 ### First sign-in and one-time codes (where Contexa provides the sign-in)
 
@@ -194,11 +194,11 @@ Three independent settings decide how Contexa runs:
 
 | Setting | Options | What it decides |
 |---|---|---|
-| Sign-in ownership | `SANDBOX` (default) / `FULL` | Your application keeps sign-in, or Contexa provides sign-in, MFA and the admin console (`@EnableAISecurity(mode = SecurityMode.FULL)`). `FULL` changes some answers your clients get (sign-in on paths without a URL policy, CSRF on writes, no HTTP Basic or Bearer of your application): read [what changes under `FULL`](https://docs.ctxa.ai/en/docs/install/spring-boot.html#full-changes) before you choose it |
+| Sign-in ownership | `SANDBOX` (default) / `FULL` | Your application keeps sign-in, or Contexa provides sign-in, MFA and the admin console (`@EnableAISecurity(mode = SecurityMode.FULL)`). `FULL` changes some answers your clients get (sign-in on paths without a URL policy, CSRF on writes, no HTTP Basic or Bearer of your application): read [what changes under `FULL`](https://docs.ctxa.ai/en/docs/install/spring-boot#full-changes) before you choose it |
 | Enforcement, `contexa.security.zerotrust.mode` | `SHADOW` / `ENFORCE` (default) / `OBSERVE` / `DISABLED` | `SHADOW` analyzes and records only; `ENFORCE` stores and applies decisions |
 | Infrastructure, `contexa.infrastructure.mode` | `standalone` (default) / `distributed` | State in memory of one server, or shared through Redis and Kafka. `distributed` needs a single Redis server or Sentinel: Redis Cluster is not supported in this release. `org.redisson:redisson` brings a JCache provider, so an application whose cache goes through JCache sets its cache, for example `spring.cache.type=caffeine`, or names its own provider, for example `spring.cache.jcache.provider=org.ehcache.jsr107.EhcacheCachingProvider` |
 
-**Start with `SHADOW`.** Watch the decisions for your own scenarios, then switch to `ENFORCE`. See [Start Safely with Enforcement Modes](https://docs.ctxa.ai/en/docs/install/shadow-mode.html).
+**Start with `SHADOW`.** Watch the decisions for your own scenarios, then switch to `ENFORCE`. See [Start Safely with Enforcement Modes](https://docs.ctxa.ai/en/docs/install/shadow-mode).
 
 ## What Contexa adds to your JVM
 
@@ -226,9 +226,9 @@ Decisions are made by your model, so how long a burst of new sessions waits for 
 
 ## Documentation and examples
 
-- **Documentation:** [docs.ctxa.ai](https://docs.ctxa.ai): [Getting started](https://docs.ctxa.ai/en/get-started.html), [How Contexa Works](https://docs.ctxa.ai/en/docs/reference/architecture/overview.html), [Configuration](https://docs.ctxa.ai/en/docs/install/configuration.html), [`@Protectable` reference](https://docs.ctxa.ai/en/docs/reference/iam/protectable.html).
+- **Documentation:** [docs.ctxa.ai](https://docs.ctxa.ai): [Getting started](https://docs.ctxa.ai/en/get-started), [How Contexa Works](https://docs.ctxa.ai/en/docs/reference/architecture/overview), [Configuration](https://docs.ctxa.ai/en/docs/install/configuration), [`@Protectable` reference](https://docs.ctxa.ai/en/docs/reference/iam/protectable).
 
-Runnable applications in [contexa-examples](https://github.com/contexa73/contexa-examples), described in the [Examples Guide](https://docs.ctxa.ai/en/docs/install/examples.html):
+Runnable applications in [contexa-examples](https://github.com/contexa73/contexa-examples), described in the [Examples Guide](https://docs.ctxa.ai/en/docs/install/examples):
 
 | Example | What it shows |
 |---|---|
@@ -254,7 +254,7 @@ These modules are the open-source runtime. Commercial and enterprise operational
 
 ## Project
 
-Contexa is at an early stage (`0.1.x`) and licensed under [Apache 2.0](LICENSE).
+Contexa is at an early stage (`0.3.x`) and licensed under [Apache 2.0](LICENSE).
 
 - **Contribute:** [Contributing guide](CONTRIBUTING.md), [issues](https://github.com/contexa-security/contexa/issues), [maintainers](MAINTAINERS.md), [governance](GOVERNANCE.md), [code of conduct](CODE_OF_CONDUCT.md).
 - **Report a vulnerability:** follow [SECURITY.md](SECURITY.md).
