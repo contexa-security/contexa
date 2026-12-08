@@ -20,6 +20,7 @@ import io.contexa.autoconfigure.core.ContexaOwnBeans;
 import io.contexa.autoconfigure.core.autonomous.CoreAutonomousAutoConfiguration;
 import io.contexa.contexacommon.repository.GroupRepository;
 import io.contexa.contexacommon.repository.UserRepository;
+import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacore.autonomous.agent.AgentLearningControl;
 import io.contexa.contexacore.autonomous.agent.AgentRegistry;
@@ -402,8 +403,13 @@ public class IamAgentRegistryAutoConfiguration {
         @Bean(name = "contexaAgentNoticeChannel")
         @ConditionalOnMissingBean(AgentNoticeChannel.class)
         AgentNoticeChannel agentNoticeChannel(ObjectProvider<EmailService> emailService,
-                                              ObjectProvider<UserRepository> userRepository) {
-            return new MailAgentNoticeChannel(emailService.getIfAvailable(), userRepository.getIfAvailable());
+                                              ObjectProvider<UserRepository> userRepository,
+                                              ObjectProvider<BridgeProperties> bridgeProperties) {
+            BridgeProperties bridge = bridgeProperties.getIfAvailable();
+            String syntheticDomain = bridge != null && bridge.getSync() != null
+                    ? bridge.getSync().getSyntheticEmailDomain() : null;
+            return new MailAgentNoticeChannel(emailService.getIfAvailable(), userRepository.getIfAvailable(),
+                    syntheticDomain);
         }
 
         /**

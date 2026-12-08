@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.repository;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
@@ -84,6 +85,16 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
     @Nullable
     public static ZeroTrustSubject of(@Nullable String userId, @Nullable DelegationStamp stamp,
                                       @Nullable String tenantId) {
+        return of(userId, stamp, tenantId, null);
+    }
+
+    /**
+     * The subject of a request the bridge stamped, preserving {@link SubjectKind#SERVICE_CLIENT} when the
+     * authentication stamp identifies a non-human service client.
+     */
+    @Nullable
+    public static ZeroTrustSubject of(@Nullable String userId, @Nullable DelegationStamp stamp,
+                                      @Nullable String tenantId, @Nullable AuthenticationStamp authenticationStamp) {
         if (!StringUtils.hasText(userId)) {
             return null;
         }
@@ -91,6 +102,11 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
             return new ZeroTrustSubject(null, userId, SubjectKind.CONSOLE_ADMIN, null, null);
         }
         if (stamp == null || !StringUtils.hasText(stamp.agentId())) {
+            if (authenticationStamp != null
+                    && SubjectKind.SERVICE_CLIENT.subjectType().equalsIgnoreCase(authenticationStamp.principalType())) {
+                return new ZeroTrustSubject(StringUtils.hasText(tenantId) ? tenantId.trim() : null, userId,
+                        SubjectKind.SERVICE_CLIENT, null, null);
+            }
             return person(userId);
         }
         Object delegationId = stamp.attributes().get("delegationId");
@@ -156,6 +172,11 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
     /** Whether an agent acts for the person whose user ID the request carries. */
     public boolean delegatedAgent() {
         return kind == SubjectKind.DELEGATED_AGENT && agentId != null;
+    }
+
+    /** Whether a non-human service client (machine-to-machine credential) acts. */
+    public boolean serviceClient() {
+        return kind == SubjectKind.SERVICE_CLIENT;
     }
 
     /** Whether a session of the console acts. */

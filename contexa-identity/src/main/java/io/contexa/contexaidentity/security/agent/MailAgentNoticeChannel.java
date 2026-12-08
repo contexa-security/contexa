@@ -36,8 +36,8 @@ import java.util.Optional;
  * Mails a notice to the person accountable for an agent through the mail sender of the e-mail service
  * (the application's one sender, or, where the application has no single sender to take, the one Contexa builds from
  * spring.mail.*, the same in every way of running Contexa), to the address the person's account names, or, for a user
- * the application signs in, the address the bridge's copy of that user names. Without a mail sender or an address the
- * notice stays for the console.
+ * the application signs in, the address the bridge's copy of that user names (excluding synthetic placeholder domains).
+ * Without a mail sender or a mailable address the notice stays for the console.
  */
 @Slf4j
 public class MailAgentNoticeChannel implements AgentNoticeChannel {
@@ -47,15 +47,24 @@ public class MailAgentNoticeChannel implements AgentNoticeChannel {
 
     private final EmailService emailService;
     private final UserRepository users;
+    @Nullable
+    private final String syntheticEmailDomain;
 
     public MailAgentNoticeChannel(EmailService emailService, UserRepository users) {
+        this(emailService, users, null);
+    }
+
+    public MailAgentNoticeChannel(EmailService emailService, UserRepository users,
+                                  @Nullable String syntheticEmailDomain) {
         this.emailService = emailService;
         this.users = users;
+        this.syntheticEmailDomain = StringUtils.hasText(syntheticEmailDomain) ? syntheticEmailDomain.trim() : null;
     }
 
     @Override
     public String deliver(AgentNotice notice) {
-        if (emailService == null || !emailService.isMailSenderConfigured() || users == null) {
+        if (emailService == null || !emailService.isMailSenderConfigured() || users == null
+                || notice == null || !StringUtils.hasText(notice.recipientId())) {
             return null;
         }
         Optional<String> address = addressOf(notice);
@@ -81,12 +90,12 @@ public class MailAgentNoticeChannel implements AgentNoticeChannel {
     private Optional<String> addressOf(AgentNotice notice) {
         Optional<Users> account = users.findByUsername(notice.recipientId());
         if (account.isPresent()) {
-            return account.map(Users::getEmail).filter(StringUtils::hasText);
+            return account.map(Users::getEmail).filter(this::mailable).map(String::trim);
         }
         Map<String, String> addresses = new LinkedHashMap<>();
         for (Users copy : copiesOf(notice.recipientId(), notice.tenantId())) {
             String named = copy.getEmail();
-            if (StringUtils.hasText(named)) {
+            if (mailable(named)) {
                 addresses.putIfAbsent(named.trim().toLowerCase(Locale.ROOT), named.trim());
             }
         }
@@ -102,8 +111,11 @@ public class MailAgentNoticeChannel implements AgentNoticeChannel {
     private List<Users> copiesOf(String recipient, @Nullable String tenant) {
         String decisionKey = ZeroTrustUserKey.of(recipient);
         List<Users> copies = users.findByExternalSubjectIdAndBridgeManagedTrue(decisionKey);
-        if (copies.isEmpty() && !decisionKey.equals(recipient)) {
+        if ((copies == null || copies.isEmpty()) && !decisionKey.equals(recipient)) {
             copies = users.findByExternalSubjectIdAndBridgeManagedTrue(recipient);
+        }
+        if (copies == null || copies.isEmpty()) {
+            return List.of();
         }
         if (!StringUtils.hasText(tenant)) {
             return copies;
@@ -115,5 +127,17 @@ public class MailAgentNoticeChannel implements AgentNoticeChannel {
         return !ofTheTenant.isEmpty() ? ofTheTenant : copies.stream()
                 .filter(copy -> !StringUtils.hasText(copy.getOrganizationId()))
                 .toList();
+    }
+
+    private boolean mailable(@Nullable String address) {
+        if (!StringUtils.hasText(address) || !address.contains("@")) {
+            return false;
+        }
+        if (syntheticEmailDomain != null
+                && address.trim().toLowerCase(Locale.ROOT)
+                        .endsWith("@" + syntheticEmailDomain.toLowerCase(Locale.ROOT))) {
+            return false;
+        }
+        return true;
     }
 }

@@ -358,41 +358,47 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:process-alive:%s", NAMESPACE, instance));
     }
 
+    /** Cluster-shared HMAC key for multi-node {@link RequestFactRedaction#queryReference(String)} parity. */
+    public static String queryReferenceKey() {
+        return qualified(String.format("%s:autonomous:query-reference-key", NAMESPACE));
+    }
+
     /** Sliding window of new-context decisions taken for a subject key across nodes. */
     public static String newContextDecisionLimit(String key) {
         validateKey(key, "Decision limit key");
-        return qualified(String.format("%s:autonomous:new-context-limit:%s", NAMESPACE, key));
+        return qualified(String.format("%s:autonomous:new-context-limit:%s", NAMESPACE, ZeroTrustUserKey.of(key)));
     }
 
     /** Rate-limit report cooldown for new-context decision limits. */
     public static String newContextDecisionLimitReport(String key) {
         validateKey(key, "Decision limit report key");
-        return qualified(String.format("%s:autonomous:new-context-limit-report:%s", NAMESPACE, key));
+        return qualified(String.format("%s:autonomous:new-context-limit-report:%s", NAMESPACE, ZeroTrustUserKey.of(key)));
     }
 
     /** Sliding 1-minute call counter for an agent delegation or agent ID across nodes. */
     public static String agentCallGuardCalls(String key) {
         validateKey(key, "Call guard key");
-        return qualified(String.format("%s:autonomous:agent:call-guard:calls:%s", NAMESPACE, key));
+        return qualified(String.format("%s:autonomous:agent:call-guard:calls:%s", NAMESPACE, ZeroTrustUserKey.of(key)));
     }
 
     /** Sliding outcome window for an agent's denial-rate alarm across nodes. */
     public static String agentCallGuardOutcomes(String key) {
         validateKey(key, "Call guard outcome key");
-        return qualified(String.format("%s:autonomous:agent:call-guard:outcomes:%s", NAMESPACE, key));
+        return qualified(String.format("%s:autonomous:agent:call-guard:outcomes:%s", NAMESPACE, ZeroTrustUserKey.of(key)));
     }
 
     /** Cooldown timestamp for agent call-limit or denial-rate reports across nodes. */
     public static String agentCallGuardReport(String key) {
         validateKey(key, "Call guard report key");
-        return qualified(String.format("%s:autonomous:agent:call-guard:report:%s", NAMESPACE, key));
+        return qualified(String.format("%s:autonomous:agent:call-guard:report:%s", NAMESPACE, ZeroTrustUserKey.of(key)));
     }
 
     /** Shared ALLOW-reuse anchor hash for an agent subject key and anchor kind. */
     public static String agentAllowReuseAnchor(String kind, String subjectKey) {
         validateKey(kind, "Anchor kind");
         validateKey(subjectKey, "Subject key");
-        return qualified(String.format("%s:autonomous:agent:allow-reuse:%s:%s", NAMESPACE, kind, subjectKey));
+        return qualified(String.format("%s:autonomous:agent:allow-reuse:%s:%s", NAMESPACE, kind,
+                ZeroTrustUserKey.of(subjectKey)));
     }
 
     /** Active in-flight analyses hash for a subject (hash-tagged for Redis Cluster multi-key Lua). */
@@ -422,7 +428,7 @@ public class ZeroTrustRedisKeys {
 
     private static String flightHashTag(String subjectKey) {
         validateKey(subjectKey, "Flight subject key");
-        return "{" + DigestUtils.md5DigestAsHex(subjectKey.getBytes(StandardCharsets.UTF_8)) + "}";
+        return "{" + DigestUtils.md5DigestAsHex(ZeroTrustUserKey.of(subjectKey).getBytes(StandardCharsets.UTF_8)) + "}";
     }
 
     private static void validateKey(String value, String label) {

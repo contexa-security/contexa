@@ -345,7 +345,8 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
                 entry.reasoningSummary,
                 entry.requestId,
                 entry.contextBindingHash,
-                entry.llmProposedAction
+                entry.llmProposedAction,
+                entry.technicalFallbackReason
         );
     }
 
@@ -521,6 +522,10 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
                 Object llmProposedAction = additionalFields.get("llmProposedAction");
                 if (llmProposedAction != null) {
                     entry.llmProposedAction = llmProposedAction.toString();
+                }
+                Object technicalFallbackReason = additionalFields.get("technicalFallbackReason");
+                if (technicalFallbackReason != null) {
+                    entry.technicalFallbackReason = technicalFallbackReason.toString();
                 }
             }
 
@@ -1256,6 +1261,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         String requestId;
         String contextBindingHash;
         String llmProposedAction;
+        String technicalFallbackReason;
         /** The action is a CHALLENGE no model decided. */
         boolean technicalChallenge;
 
@@ -1274,6 +1280,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
             copy.requestId = requestId;
             copy.contextBindingHash = contextBindingHash;
             copy.llmProposedAction = llmProposedAction;
+            copy.technicalFallbackReason = technicalFallbackReason;
             copy.technicalChallenge = technicalChallenge;
             return copy;
         }

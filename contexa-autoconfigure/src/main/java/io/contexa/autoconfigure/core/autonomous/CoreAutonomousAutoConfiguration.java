@@ -104,6 +104,7 @@ import io.contexa.contexacore.autonomous.tiered.strategy.Layer1ContextualStrateg
 import io.contexa.contexacore.autonomous.tiered.strategy.Layer2ExpertStrategy;
 import io.contexa.contexacore.autonomous.tiered.util.SecurityEventEnricher;
 import io.contexa.contexacore.autonomous.utils.InMemoryThreatScoreUtil;
+import io.contexa.contexacore.autonomous.utils.RedisQueryReferenceKeySynchronizer;
 import io.contexa.contexacore.autonomous.utils.RedisThreatScoreUtil;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.autonomous.utils.ThreatScoreUtil;
@@ -1229,6 +1230,17 @@ public class CoreAutonomousAutoConfiguration {
                 ObjectProvider<StringRedisTemplate> stringRedisTemplate,
                 @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
             return new RedisAgentDecisionFlightsStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+        }
+
+        @Bean(name = "contexaRedisQueryReferenceKeySynchronizer")
+        @ConditionalOnMissingBean(RedisQueryReferenceKeySynchronizer.class)
+        public RedisQueryReferenceKeySynchronizer redisQueryReferenceKeySynchronizer(
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            RedisQueryReferenceKeySynchronizer synchronizer = new RedisQueryReferenceKeySynchronizer(
+                    contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+            synchronizer.synchronize();
+            return synchronizer;
         }
     }
 

@@ -61,6 +61,27 @@ class ZeroTrustRedisKeysNamespaceTest {
         }
     }
 
+    @Test
+    @DisplayName("Distributed agent guard keys normalize subject key casing consistently with action keys")
+    void distributedAgentGuardKeysNormalizeCase() {
+        try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("sm-shared")) {
+            String upper = "S2018006::agent::SVC_AGT_APR04";
+            String lower = "s2018006::agent::svc_agt_apr04";
+            assertThat(ZeroTrustRedisKeys.agentAllowReuseAnchor("sensitive", upper))
+                    .isEqualTo(ZeroTrustRedisKeys.agentAllowReuseAnchor("sensitive", lower));
+            assertThat(ZeroTrustRedisKeys.agentCallGuardCalls(upper))
+                    .isEqualTo(ZeroTrustRedisKeys.agentCallGuardCalls(lower));
+            assertThat(ZeroTrustRedisKeys.agentCallGuardOutcomes(upper))
+                    .isEqualTo(ZeroTrustRedisKeys.agentCallGuardOutcomes(lower));
+            assertThat(ZeroTrustRedisKeys.agentFlightsActive(upper))
+                    .isEqualTo(ZeroTrustRedisKeys.agentFlightsActive(lower));
+            assertThat(ZeroTrustRedisKeys.newContextDecisionLimit("S2014010"))
+                    .isEqualTo(ZeroTrustRedisKeys.newContextDecisionLimit("s2014010"));
+            assertThat(ZeroTrustRedisKeys.queryReferenceKey())
+                    .isEqualTo("ctxa:sm-shared:security:autonomous:query-reference-key");
+        }
+    }
+
     private static List<Method> builders() {
         List<Method> found = new ArrayList<>();
         for (Method method : ZeroTrustRedisKeys.class.getDeclaredMethods()) {

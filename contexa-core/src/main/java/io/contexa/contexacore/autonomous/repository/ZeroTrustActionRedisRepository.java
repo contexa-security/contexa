@@ -646,7 +646,8 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     entries.get("reasoningSummary") != null ? entries.get("reasoningSummary").toString() : null,
                     entries.get("requestId") != null ? entries.get("requestId").toString() : null,
                     entries.get("contextBindingHash") != null ? entries.get("contextBindingHash").toString() : null,
-                    entries.get("llmProposedAction") != null ? entries.get("llmProposedAction").toString() : null
+                    entries.get("llmProposedAction") != null ? entries.get("llmProposedAction").toString() : null,
+                    entries.get("technicalFallbackReason") != null ? entries.get("technicalFallbackReason").toString() : null
             );
         } catch (Exception e) {
             if (!StoreFailures.isReportedOutage(e)) {

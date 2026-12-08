@@ -267,8 +267,10 @@ public class SynchronousProtectableDecisionService {
             }
             throw undecided(event, failure);
         }
-        agentDecided(event, contextBindingHash);
         SyncDecisionResult result = currentResult(event, userId, contextBindingHash, processingContext);
+        if (result.action() == ZeroTrustAction.ALLOW) {
+            agentDecided(event, contextBindingHash);
+        }
         if (result.action() == ZeroTrustAction.PENDING_ANALYSIS && contexaStores.anyDown()) {
             throw undecided(event, null);
         }

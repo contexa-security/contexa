@@ -454,8 +454,18 @@ public class AgentConfirmationGate {
             if (analysis == null) {
                 return null;
             }
-            return StringUtils.hasText(analysis.reasoningSummary()) ? analysis.reasoningSummary()
-                    : analysis.reasoning();
+            if (StringUtils.hasText(analysis.reasoningSummary())) {
+                return analysis.reasoningSummary();
+            }
+            if (StringUtils.hasText(analysis.reasoning())) {
+                return analysis.reasoning();
+            }
+            if (StringUtils.hasText(analysis.technicalFallbackReason())) {
+                return "Security model fallback confirmation required: " + analysis.technicalFallbackReason();
+            }
+            return actions.isTechnicalChallenge(subject.storageKey())
+                    ? "Security model was temporarily unavailable; accountable person confirmation is required"
+                    : null;
         } catch (RuntimeException e) {
             log.error("Reading the decision's reasoning failed: agentId={}", subject.agentId(), e);
             return null;

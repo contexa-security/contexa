@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * A notice reaches the person by mail through the application's mail sender, escaped; without a
- * mail sender or an address it is kept for the console only.
+ * mail sender or a mailable address it is kept for the console only.
  */
 class MailAgentNoticeChannelTest {
 
@@ -169,6 +169,20 @@ class MailAgentNoticeChannelTest {
         assertThat(channel.deliver(notice("bob", "Stopped", null))).isNull();
 
         verify(users, never()).findByExternalSubjectIdAndBridgeManagedTrue(anyString());
+        verify(email, never()).sendHtmlMessage(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("Synthetic placeholder email domains are skipped so notices stay console-only")
+    void syntheticEmailDomainAddressesAreNotMailed() {
+        MailAgentNoticeChannel sandboxChannel = new MailAgentNoticeChannel(email, users, "contexa.invalid");
+        when(email.isMailSenderConfigured()).thenReturn(true);
+        when(users.findByUsername("S2099999")).thenReturn(Optional.empty());
+        when(users.findByExternalSubjectIdAndBridgeManagedTrue("s2099999"))
+                .thenReturn(List.of(copy("brg_syn", "s2099999", "s2099999@contexa.invalid", null)));
+
+        assertThat(sandboxChannel.deliver(notice("S2099999", "Synthetic only", null))).isNull();
+
         verify(email, never()).sendHtmlMessage(anyString(), anyString(), anyString());
     }
 

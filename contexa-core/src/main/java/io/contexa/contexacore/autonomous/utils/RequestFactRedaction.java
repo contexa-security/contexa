@@ -54,8 +54,15 @@ public final class RequestFactRedaction {
     private static final int SESSION_REFERENCE_BYTES = 12;
     private static final String QUERY_REFERENCE_PREFIX = "qry-";
     private static final String QUERY_REFERENCE_ALGORITHM = "HmacSHA256";
-    /** This process's own: a value short enough to guess ({@code pin=1234}) cannot be tried against a reference. */
-    private static final byte[] QUERY_REFERENCE_KEY = randomKey();
+    private static final String QUERY_REFERENCE_DERIVE_CONTEXT = "contexa/query-reference-key/v1/";
+    private static final int MIN_QUERY_REFERENCE_KEY_BYTES = 16;
+    /**
+     * Keyed HMAC secret for query references. Starts with a per-process random key so single-JVM runs never expose a
+     * plain digest of short values ({@code pin=1234}); distributed nodes bind a cluster-shared key at startup so every
+     * node produces the same {@code qry-*} reference for the same query across Redis-backed allow-reuse and flights.
+     */
+    private static volatile byte[] queryReferenceKey = randomKey();
+    private static volatile boolean queryReferenceKeyConfigured;
 
     /** A reference as this class writes it: a session id that only starts alike is still a session id. */
     private static final Pattern SESSION_REFERENCE =
@@ -231,8 +238,49 @@ public final class RequestFactRedaction {
     }
 
     /**
-     * A reference of a whole query, values included: the same query has the same reference in this process, and another
-     * process reads another one. It tells nothing of the values. Null without a query.
+     * Binds a cluster-shared HMAC key for {@link #queryReference(String)} so multiple nodes sharing Redis-backed
+     * allow-reuse and decision-flights produce identical query references for the same query string.
+     */
+    public static void configureQueryReferenceKey(@Nullable byte[] key) {
+        if (key == null || key.length < MIN_QUERY_REFERENCE_KEY_BYTES) {
+            return;
+        }
+        queryReferenceKey = key.clone();
+        queryReferenceKeyConfigured = true;
+    }
+
+    /**
+     * Derives a 32-byte domain-separated HMAC key from a configured cluster secret and binds it for
+     * {@link #queryReference(String)}.
+     */
+    public static void configureQueryReferenceKeyFromSecret(@Nullable String secret) {
+        if (!StringUtils.hasText(secret)) {
+            return;
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] derived = digest.digest(
+                    (QUERY_REFERENCE_DERIVE_CONTEXT + secret.trim()).getBytes(StandardCharsets.UTF_8));
+            configureQueryReferenceKey(derived);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+    }
+
+    /** Whether a shared key was explicitly configured (from properties or cluster store). */
+    public static boolean isQueryReferenceKeyConfigured() {
+        return queryReferenceKeyConfigured;
+    }
+
+    /** Package-private reset for unit tests so configured keys never leak across test cases. */
+    static void resetQueryReferenceKeyForTest() {
+        queryReferenceKey = randomKey();
+        queryReferenceKeyConfigured = false;
+    }
+
+    /**
+     * A reference of a whole query, values included: the same query has the same reference across every node sharing
+     * the same configured key (or within this process when standalone). It tells nothing of the values. Null without a query.
      */
     @Nullable
     public static String queryReference(@Nullable String queryString) {
@@ -240,8 +288,9 @@ public final class RequestFactRedaction {
             return null;
         }
         try {
+            byte[] key = queryReferenceKey;
             Mac mac = Mac.getInstance(QUERY_REFERENCE_ALGORITHM);
-            mac.init(new SecretKeySpec(QUERY_REFERENCE_KEY, QUERY_REFERENCE_ALGORITHM));
+            mac.init(new SecretKeySpec(key, QUERY_REFERENCE_ALGORITHM));
             byte[] keyed = mac.doFinal(queryString.getBytes(StandardCharsets.UTF_8));
             return QUERY_REFERENCE_PREFIX + HexFormat.of().formatHex(keyed, 0, SESSION_REFERENCE_BYTES);
         } catch (GeneralSecurityException e) {

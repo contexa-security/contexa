@@ -48,6 +48,13 @@ public class ReadOnlyAgentScopeNarrower implements AgentScopeNarrower {
             return Optional.empty();
         }
         ZeroTrustAction action = ZeroTrustAction.fromString(result.getAction());
+        // A technical fallback CHALLENGE means the security model could not answer (e.g., transient outage), not that
+        // the agent behaved riskily; do not lock the agent to read-only for an hour past model recovery.
+        if (action == ZeroTrustAction.CHALLENGE
+                && (Boolean.FALSE.equals(result.getLlmDecisionPresent())
+                        || Boolean.TRUE.equals(result.getTechnicalFallbackApplied()))) {
+            return Optional.empty();
+        }
         double risk = risk(result);
         boolean risky = action == ZeroTrustAction.CHALLENGE || action == ZeroTrustAction.ESCALATE
                 || action == ZeroTrustAction.BLOCK

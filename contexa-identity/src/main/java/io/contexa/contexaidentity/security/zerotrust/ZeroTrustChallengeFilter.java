@@ -22,7 +22,9 @@ import io.contexa.contexacommon.security.RequestPaths;
 import io.contexa.contexacommon.security.ZeroTrustScreens;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustChallengeFlowStarter;
@@ -41,7 +43,6 @@ import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
-import io.contexa.contexaidentity.security.utils.WebUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -68,6 +69,10 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
 
     /** The answer to an agent under CHALLENGE: its accountable party confirms, it never steps up like a person. */
     public static final String AGENT_CONFIRMATION_REQUIRED = "AGENT_CONFIRMATION_REQUIRED";
+
+    /** The answer to a non-human service client under CHALLENGE: human MFA step-up does not apply. */
+    public static final String SERVICE_VERIFICATION_REQUIRED = "SERVICE_VERIFICATION_REQUIRED";
+    private static final int DEFAULT_SERVICE_RETRY_AFTER_SECONDS = 60;
 
     private static final String LOCK_KEY_PREFIX = "mfa:challenge:init:";
     private static final Duration DEFAULT_LOCK_WAIT_TIME = Duration.ZERO;
@@ -260,7 +265,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
         String contextBindingHash = SessionFingerprintUtil.generateContextBindingHash(request);
         // An agent acting for the user reads its own decision, not the user's.
         ZeroTrustSubject subject = ZeroTrustSubject.of(userId, delegationStamp(request),
-                RequestInfoExtractor.extractTenantId(request));
+                RequestInfoExtractor.extractTenantId(request), authenticationStamp(request));
         ZeroTrustAction currentAction = subject != null
                 ? subject.currentAction(actionRepository, contextBindingHash)
                 : actionRepository.getCurrentAction(userId, contextBindingHash);
@@ -283,7 +288,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
 
         // Mode SANDBOX: a re-authentication the application made after the CHALLENGE answers it; the request goes on.
         String decisionKey = subject != null ? subject.storageKey() : userId;
-        if (sandboxStepUp != null && !isAgentRequest(request)
+        if (sandboxStepUp != null && !isAgentRequest(request) && !isServiceClientRequest(request, subject)
                 && sandboxStepUp.resolvedByHostReauthentication(request, auth, decisionKey)) {
             filterChain.doFilter(request, response);
             return;
@@ -296,6 +301,11 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
 
         if (isAgentRequest(request)) {
             writeAgentConfirmationRequired(response, request);
+            return;
+        }
+
+        if (isServiceClientRequest(request, subject)) {
+            writeServiceVerificationRequired(response, request);
             return;
         }
 
@@ -372,7 +382,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
     @Override
     public Optional<String> start(HttpServletRequest request, HttpServletResponse response) {
         Authentication auth = ContexaIdentity.of(request);
-        if (auth == null || !auth.isAuthenticated() || isAgentRequest(request)) {
+        if (auth == null || !auth.isAuthenticated() || isAgentRequest(request) || isServiceClientRequest(request)) {
             return Optional.empty();
         }
         if (sandboxStepUp != null) {
@@ -533,10 +543,10 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
         String mfaPageUrl = buildMfaPageUrl(context, request);
         String challengeNoticeUrl = buildChallengeNoticeUrl(mfaPageUrl, request);
 
-        if (WebUtil.isApiOrAjaxRequest(request)) {
-            writeMfaChallengeResponse(response, request, context, mfaPageUrl, challengeNoticeUrl);
-        } else {
+        if (ZeroTrustScreens.isBrowserNavigation(request)) {
             response.sendRedirect(challengeNoticeUrl);
+        } else {
+            writeMfaChallengeResponse(response, request, context, mfaPageUrl, challengeNoticeUrl);
         }
     }
 
@@ -546,10 +556,26 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
                 ? stamp : null;
     }
 
+    /** The authentication the bridge stamped on the request, or null. */
+    private static AuthenticationStamp authenticationStamp(HttpServletRequest request) {
+        return request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP) instanceof AuthenticationStamp stamp
+                ? stamp : null;
+    }
+
     /** Whether the bridge named an agent for the request; the bridge filter runs before this one in every chain. */
     private static boolean isAgentRequest(HttpServletRequest request) {
         return request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP) instanceof DelegationStamp stamp
                 && stamp.agentId() != null && !stamp.agentId().isBlank();
+    }
+
+    /** Whether the bridge identified the caller as a non-human service client. */
+    private static boolean isServiceClientRequest(HttpServletRequest request) {
+        AuthenticationStamp stamp = authenticationStamp(request);
+        return stamp != null && SubjectKind.SERVICE_CLIENT.subjectType().equalsIgnoreCase(stamp.principalType());
+    }
+
+    private static boolean isServiceClientRequest(HttpServletRequest request, ZeroTrustSubject subject) {
+        return (subject != null && subject.serviceClient()) || isServiceClientRequest(request);
     }
 
     /**
@@ -572,13 +598,37 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
     }
 
     /**
+     * A non-human service client cannot complete a human MFA/OTT step-up flow; return 403 with a dedicated machine
+     * verification code and a backoff hint so batch callers pause instead of looping on human step-up URLs.
+     */
+    private void writeServiceVerificationRequired(HttpServletResponse response, HttpServletRequest request)
+            throws IOException {
+        response.setHeader("Retry-After", Integer.toString(DEFAULT_SERVICE_RETRY_AFTER_SECONDS));
+        Map<String, Object> responseBody = new HashMap<>();
+        responseBody.put("error", SERVICE_VERIFICATION_REQUIRED);
+        responseBody.put("code", CHALLENGE_CODE);
+        responseBody.put("subjectKind", SubjectKind.SERVICE_CLIENT.name());
+        responseBody.put("retryAfterSeconds", DEFAULT_SERVICE_RETRY_AFTER_SECONDS);
+        responseBody.put("message",
+                "Service client requires security verification or administrator release; human MFA step-up does not apply");
+        responseWriter.writeErrorResponse(
+                response,
+                HttpServletResponse.SC_FORBIDDEN,
+                SERVICE_VERIFICATION_REQUIRED,
+                "Service client requires security verification or administrator release; human MFA step-up does not apply",
+                request.getRequestURI(),
+                responseBody
+        );
+    }
+
+    /**
      * Mode SANDBOX: a browser goes to the notice that leads to Contexa's step-up; an API client gets 401 with the same
      * code and links as in mode FULL, without the flow fields (no flow is started).
      */
     private void writeSandboxStepUp(HttpServletRequest request, HttpServletResponse response) throws IOException {
         String stepUpUrl = sandboxStepUp.stepUpUrl(request);
         String challengeNoticeUrl = ZeroTrustScreens.challengeRequired(request, stepUpUrl);
-        if (!WebUtil.isApiOrAjaxRequest(request)) {
+        if (ZeroTrustScreens.isBrowserNavigation(request)) {
             response.sendRedirect(challengeNoticeUrl);
             return;
         }
@@ -605,7 +655,7 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
      */
     private void writeChallengeWithoutProcedure(HttpServletResponse response, HttpServletRequest request)
             throws IOException {
-        if (!WebUtil.isApiOrAjaxRequest(request)) {
+        if (ZeroTrustScreens.isBrowserNavigation(request)) {
             response.sendRedirect(ZeroTrustScreens.challengeRequiredWithoutStepUp(request));
             return;
         }

@@ -25,6 +25,7 @@ import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacommon.security.bridge.subject.ContexaAuthentication;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacommon.security.bridge.sync.BridgeUserMirrorSyncService;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
@@ -233,10 +234,11 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         }
     }
 
-    /** The user's situation, or null for an anonymous request or an agent's (an agent answers no factor). */
+    /** The user's situation, or null for an anonymous, agent, or service client request (non-human subjects answer no factor). */
     @Nullable
     public Situation situation(HttpServletRequest request, @Nullable Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated() || isAgentRequest(request)) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || isAgentRequest(request) || isServiceClientRequest(request)) {
             return null;
         }
         boolean console = ConsoleSession.of(request);
@@ -805,5 +807,10 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     private static boolean isAgentRequest(HttpServletRequest request) {
         return request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP) instanceof DelegationStamp stamp
                 && stamp.agentId() != null && !stamp.agentId().isBlank();
+    }
+
+    private static boolean isServiceClientRequest(HttpServletRequest request) {
+        return request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP) instanceof AuthenticationStamp stamp
+                && SubjectKind.SERVICE_CLIENT.subjectType().equalsIgnoreCase(stamp.principalType());
     }
 }

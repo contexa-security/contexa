@@ -394,6 +394,7 @@ class ZeroTrustChallengeFilterTest {
         filter.setChallengeProcedureAvailable(false);
         when(request.getRequestURI()).thenReturn("/reports");
         when(request.getContextPath()).thenReturn("/app");
+        when(request.getHeader("Accept")).thenReturn("text/html");
         setUpChallengeAuthentication();
         when(actionRepository.getCurrentAction(eq("testUser"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
 
@@ -526,6 +527,7 @@ class ZeroTrustChallengeFilterTest {
     void sandboxBrowserGoesToTheStepUpNotice() throws Exception {
         filter.setSandboxStepUp((req, auth, key) -> false);
         when(request.getRequestURI()).thenReturn("/dashboard");
+        when(request.getHeader("Accept")).thenReturn("text/html");
         setUpChallengeAuthentication();
         when(actionRepository.getCurrentAction(eq("testUser"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
 
@@ -795,6 +797,51 @@ class ZeroTrustChallengeFilterTest {
         assertThat(filter.shouldNotFilter(request)).isTrue();
         when(request.getRequestURI()).thenReturn("/contexa/admin/dashboard");
         assertThat(filter.shouldNotFilter(request)).isFalse();
+    }
+
+    @Test
+    @DisplayName("A non-human SERVICE_CLIENT under CHALLENGE gets 403 SERVICE_VERIFICATION_REQUIRED instead of human step-up")
+    void serviceClientUnderChallengeGetsDedicated403InsteadOfHumanStepUp() throws Exception {
+        filter.setSandboxStepUp((req, auth, key) -> false);
+        when(request.getRequestURI()).thenReturn("/hr/employee-master/search");
+        when(request.getHeader("Accept")).thenReturn("*/*");
+        setUpChallengeAuthentication();
+        when(authentication.getName()).thenReturn("SVC_ERP_SYNC");
+        when(actionRepository.getCurrentAction(eq("SVC_ERP_SYNC"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
+        when(request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP)).thenReturn(
+                new AuthenticationStamp("SVC_ERP_SYNC", "SVC_ERP_SYNC", "SERVICE_CLIENT", true,
+                        "CLIENT_CREDENTIALS", "HOST_RESOLVER", null, false, null, null, List.of(), Map.of()));
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(response).setHeader("Retry-After", "60");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
+        verify(responseWriter).writeErrorResponse(eq(response), eq(HttpServletResponse.SC_FORBIDDEN),
+                eq(ZeroTrustChallengeFilter.SERVICE_VERIFICATION_REQUIRED), anyString(), eq("/hr/employee-master/search"),
+                body.capture());
+        assertThat(body.getValue())
+                .containsEntry("error", ZeroTrustChallengeFilter.SERVICE_VERIFICATION_REQUIRED)
+                .containsEntry("subjectKind", "SERVICE_CLIENT")
+                .doesNotContainKey("mfaUrl");
+        verify(response, never()).sendRedirect(anyString());
+        assertThat(filter.start(request, response)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Non-browser clients (Accept: */* or absent) on non-/api/ paths receive JSON 401 instead of 302 HTML redirect")
+    void nonBrowserClientAcceptWildcardGetsJson401NotHtmlRedirect() throws Exception {
+        filter.setSandboxStepUp((req, auth, key) -> false);
+        when(request.getRequestURI()).thenReturn("/plm/drawing/view");
+        when(request.getHeader("Accept")).thenReturn("*/*");
+        setUpChallengeAuthentication();
+        when(actionRepository.getCurrentAction(eq("testUser"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(response, never()).sendRedirect(anyString());
+        verify(responseWriter).writeErrorResponse(eq(response), eq(HttpServletResponse.SC_UNAUTHORIZED),
+                eq("MFA_CHALLENGE_REQUIRED"), anyString(), eq("/plm/drawing/view"), any());
     }
 
     private static DelegationStamp agentStamp() {

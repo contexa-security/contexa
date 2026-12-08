@@ -18,6 +18,9 @@ package io.contexa.contexacore.autonomous.execution;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.ZeroTrustScreens;
+import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
+import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.blocking.BlockableResponseWrapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -49,6 +52,8 @@ public class ZeroTrustExceptionHandler implements Ordered {
 
     /** A step-up the client can continue, as the request filters name it: the name the browser SDK follows. */
     private static final String MFA_CHALLENGE_REQUIRED = "MFA_CHALLENGE_REQUIRED";
+    private static final String SERVICE_VERIFICATION_REQUIRED = "SERVICE_VERIFICATION_REQUIRED";
+    private static final int DEFAULT_SERVICE_RETRY_AFTER_SECONDS = 60;
 
     private final ZeroTrustChallengeFlowStarter challengeFlowStarter;
 
@@ -81,6 +86,21 @@ public class ZeroTrustExceptionHandler implements Ordered {
 
         if (answeredForAgent(ex, request, servletResponse)) {
             return null;
+        }
+        if (isServiceClientChallenge(ex, request)) {
+            servletResponse.setHeader("Retry-After", Integer.toString(DEFAULT_SERVICE_RETRY_AFTER_SECONDS));
+            ZeroTrustErrorResponse serviceResponse = ZeroTrustErrorResponse.builder()
+                    .status(HttpServletResponse.SC_FORBIDDEN)
+                    .error(SERVICE_VERIFICATION_REQUIRED)
+                    .code(ex.getErrorCode())
+                    .message("Service client requires security verification or administrator release; human MFA step-up does not apply")
+                    .action(ex.getAction())
+                    .resourceId(ex.getResourceId())
+                    .riskScore(ex.getRiskScore())
+                    .analysisTimeout(ex.isAnalysisTimeout())
+                    .timestamp(Instant.now())
+                    .build();
+            return ResponseEntity.status(HttpServletResponse.SC_FORBIDDEN).body(serviceResponse);
         }
         if (ex.getBusyRetryAfterSeconds() > 0) {
             // Refused because the engine had no place or time to analyse the request; try again later.
@@ -197,6 +217,14 @@ public class ZeroTrustExceptionHandler implements Ordered {
                 ex.getResourceId(), e);
             return false;
         }
+    }
+
+    private static boolean isServiceClientChallenge(ZeroTrustAccessDeniedException ex, HttpServletRequest request) {
+        if (request == null || !ZeroTrustAction.CHALLENGE.name().equals(ex.getAction())) {
+            return false;
+        }
+        return request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP) instanceof AuthenticationStamp stamp
+                && SubjectKind.SERVICE_CLIENT.subjectType().equalsIgnoreCase(stamp.principalType());
     }
 
     /**

@@ -198,4 +198,27 @@ class RequestFactRedactionTest {
         assertThat(RequestFactRedaction.readableTarget(null)).isNull();
         assertThat(RequestFactRedaction.readableTarget("")).isEmpty();
     }
+
+    @Test
+    @DisplayName("Configuring a shared cluster secret yields identical query references across nodes")
+    void configuredClusterSecretAlignsQueryReferences() throws Exception {
+        try {
+            RequestFactRedaction.configureQueryReferenceKeyFromSecret("cluster-secret-A");
+            String refA1 = RequestFactRedaction.queryReference("apprId=GW-R000863");
+            RequestFactRedaction.resetQueryReferenceKeyForTest();
+            RequestFactRedaction.configureQueryReferenceKeyFromSecret("cluster-secret-A");
+            String refA2 = RequestFactRedaction.queryReference("apprId=GW-R000863");
+            assertThat(refA1).startsWith("qry-").hasSize(28).isEqualTo(refA2);
+
+            RequestFactRedaction.configureQueryReferenceKeyFromSecret("cluster-secret-B");
+            String refB = RequestFactRedaction.queryReference("apprId=GW-R000863");
+            assertThat(refB).isNotEqualTo(refA1);
+
+            byte[] plainDigest = MessageDigest.getInstance("SHA-256")
+                    .digest("apprId=GW-R000863".getBytes(StandardCharsets.UTF_8));
+            assertThat(refA1).isNotEqualTo("qry-" + HexFormat.of().formatHex(plainDigest, 0, 12));
+        } finally {
+            RequestFactRedaction.resetQueryReferenceKeyForTest();
+        }
+    }
 }

@@ -285,8 +285,38 @@ public interface ZeroTrustActionRepository {
             String reasoningSummary,
             String requestId,
             String contextBindingHash,
-            String llmProposedAction
+            String llmProposedAction,
+            String technicalFallbackReason
     ) {
+        public ZeroTrustAnalysisData(
+                String action,
+                Double riskScore,
+                Double confidence,
+                String threatEvidence,
+                Integer analysisDepth,
+                String updatedAt,
+                String reasoning,
+                String reasoningSummary,
+                String requestId,
+                String contextBindingHash,
+                String llmProposedAction
+        ) {
+            this(
+                    action,
+                    riskScore,
+                    confidence,
+                    threatEvidence,
+                    analysisDepth,
+                    updatedAt,
+                    reasoning,
+                    reasoningSummary,
+                    requestId,
+                    contextBindingHash,
+                    llmProposedAction,
+                    null
+            );
+        }
+
         public ZeroTrustAnalysisData(
                 String action,
                 Double riskScore,
@@ -306,6 +336,7 @@ public interface ZeroTrustActionRepository {
                     null,
                     null,
                     null,
+                    null,
                     null
             );
         }
@@ -313,7 +344,7 @@ public interface ZeroTrustActionRepository {
         public static ZeroTrustAnalysisData pending() {
             return new ZeroTrustAnalysisData(
                     ZeroTrustAction.PENDING_ANALYSIS.name(),
-                    null,  null, null, null, null, null, null, null, null, null
+                    null,  null, null, null, null, null, null, null, null, null, null
             );
         }
     }

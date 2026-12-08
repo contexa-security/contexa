@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.ToLongFunction;
 
 /**
@@ -67,6 +68,8 @@ public class DecisionPriorityCaptureSampling implements SealedEvidenceCaptureSam
     private final Clock clock;
     private final AtomicLong notSealedOverLimit = new AtomicLong();
     private final ErrorLogThrottle limitReport;
+    /** Uses a virtual-thread-friendly lock instead of synchronized monitors around JDBC count refreshes. */
+    private final ReentrantLock refreshLock = new ReentrantLock();
 
     private LocalDate day;
     private Instant readAt;
@@ -131,21 +134,31 @@ public class DecisionPriorityCaptureSampling implements SealedEvidenceCaptureSam
     }
 
     /** A package the window or the share sealed counts toward the day. */
-    private synchronized void counted() {
+    private void counted() {
         if (dailyLimit == 0) {
             return;
         }
-        refresh();
-        sealedSinceRead++;
+        refreshLock.lock();
+        try {
+            refresh();
+            sealedSinceRead++;
+        } finally {
+            refreshLock.unlock();
+        }
     }
 
-    private synchronized boolean takeFromTheDay() {
-        refresh();
-        if (sealedAtRead + sealedSinceRead >= dailyLimit) {
-            return false;
+    private boolean takeFromTheDay() {
+        refreshLock.lock();
+        try {
+            refresh();
+            if (sealedAtRead + sealedSinceRead >= dailyLimit) {
+                return false;
+            }
+            sealedSinceRead++;
+            return true;
+        } finally {
+            refreshLock.unlock();
         }
-        sealedSinceRead++;
-        return true;
     }
 
     /** Reads the day's count from the store when the day changed or the last read is older than the refresh time. */

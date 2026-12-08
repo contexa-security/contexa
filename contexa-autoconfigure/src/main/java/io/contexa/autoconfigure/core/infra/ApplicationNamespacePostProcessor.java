@@ -16,6 +16,7 @@
 package io.contexa.autoconfigure.core.infra;
 
 import io.contexa.contexacommon.store.ApplicationNamespace;
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.core.Ordered;
@@ -25,12 +26,14 @@ import org.springframework.core.env.ConfigurableEnvironment;
  * Binds Contexa's namespace for Redis keys, Kafka topics and the Kafka consumer group before any bean exists, so that
  * no key is made without it. {@code contexa.namespace} takes precedence when set so multiple microservices with
  * distinct {@code spring.application.name} values can share one Contexa security plane; when blank or unset it falls
- * back to {@code spring.application.name}.
+ * back to {@code spring.application.name}. Also binds {@code contexa.security.query-reference-key} when explicitly
+ * configured so multi-node query redaction HMAC keys align before any request is processed.
  */
 public class ApplicationNamespacePostProcessor implements EnvironmentPostProcessor, Ordered {
 
     static final String NAMESPACE_PROPERTY = "contexa.namespace";
     static final String APPLICATION_NAME_PROPERTY = "spring.application.name";
+    static final String QUERY_REFERENCE_KEY_PROPERTY = "contexa.security.query-reference-key";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
@@ -39,6 +42,10 @@ public class ApplicationNamespacePostProcessor implements EnvironmentPostProcess
             namespace = environment.getProperty(APPLICATION_NAME_PROPERTY);
         }
         ApplicationNamespace.configure(namespace);
+        String queryReferenceSecret = environment.getProperty(QUERY_REFERENCE_KEY_PROPERTY);
+        if (queryReferenceSecret != null && !queryReferenceSecret.isBlank()) {
+            RequestFactRedaction.configureQueryReferenceKeyFromSecret(queryReferenceSecret);
+        }
     }
 
     @Override
