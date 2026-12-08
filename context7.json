@@ -1,0 +1,30 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Contexa",
+  "description": "Open-source Spring Boot library for post-authentication security. For each request to a protected method it asks an AI model whether the signed-in user or AI agent is the account's owner doing their own work, stores the answer as a decision and applies it to that user's requests: continue, step-up authentication (MFA) or block. Built on Spring Security and Spring AI.",
+  "excludeFolders": [
+    ".github",
+    "**/src/test",
+    "**/src/main/resources/templates",
+    "**/src/main/resources/static"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "RELEASE_NOTES.md",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "GOVERNANCE.md",
+    "MAINTAINERS.md",
+    "SECURITY.md",
+    "LICENSE.md",
+    "NEWS.md"
+  ],
+  "rules": [
+    "Contexa needs Spring Boot 4.x and Java 17 or later on the servlet stack. Spring Boot 3 and WebFlux are not supported.",
+    "Add ai.ctxa:spring-boot-starter-contexa together with spring-boot-starter-security and the Spring AI model and vector-store starters. The Contexa starter does not bring Spring Security.",
+    "Put @EnableAISecurity (io.contexa.contexacommon.annotation.EnableAISecurity) on the application class. With only the dependency Contexa stays off.",
+    "Give Contexa a dedicated PostgreSQL database with the pgvector extension under contexa.datasource. Do not point it at the application's own database.",
+    "Mark the methods to protect with @Protectable (io.contexa.contexacommon.annotation.Protectable). Use @Protectable(sync = true) only where the decision must be made inside the call.",
+    "Start with contexa.security.zerotrust.mode set to SHADOW, which analyzes and records decisions without applying them, and switch to ENFORCE after watching the decisions."
+  ]
+}
