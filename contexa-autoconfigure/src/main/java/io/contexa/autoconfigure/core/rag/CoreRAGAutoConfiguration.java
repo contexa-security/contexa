@@ -54,6 +54,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.rag.Query;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.preretrieval.query.transformation.QueryTransformer;
@@ -148,9 +149,10 @@ public class CoreRAGAutoConfiguration {
     public VectorStoreCacheLayer vectorStoreCacheLayer(
             @Qualifier("contexaVectorStore") VectorStore vectorStore,
             TieredStrategyProperties tieredStrategyProperties,
-            PgVectorStoreProperties pgVectorStoreProperties) {
+            PgVectorStoreProperties pgVectorStoreProperties,
+            @Qualifier("contexaPrimaryEmbeddingModel") ObjectProvider<EmbeddingModel> embeddingModelProvider) {
         return new VectorStoreCacheLayer(vectorStore, tieredStrategyProperties,
-                new PgVectorSearchSettings(pgVectorStoreProperties));
+                new PgVectorSearchSettings(pgVectorStoreProperties, embeddingModelProvider.getIfAvailable()));
     }
 
     /**

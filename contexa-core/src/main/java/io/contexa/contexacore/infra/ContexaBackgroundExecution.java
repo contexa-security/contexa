@@ -18,6 +18,7 @@ package io.contexa.contexacore.infra;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
@@ -51,11 +52,19 @@ public final class ContexaBackgroundExecution {
     /** Created on the first use: an application where Contexa does nothing never pays for them. */
     private static final class Pools {
 
-        private static final Scheduler SCHEDULER = Schedulers.newBoundedElastic(
-                Schedulers.DEFAULT_BOUNDED_ELASTIC_SIZE, Schedulers.DEFAULT_BOUNDED_ELASTIC_QUEUESIZE,
-                "contexa-blocking", IDLE_SECONDS, true);
+        private static final Scheduler SCHEDULER = scheduler();
 
         private static final ExecutorService EXECUTOR = executor();
+
+        private static Scheduler scheduler() {
+            Executor virtualExecutor = ContexaVirtualThreads.applicationVirtualExecutor("contexa-blocking-");
+            if (virtualExecutor != null) {
+                return Schedulers.fromExecutor(virtualExecutor);
+            }
+            return Schedulers.newBoundedElastic(
+                    Schedulers.DEFAULT_BOUNDED_ELASTIC_SIZE, Schedulers.DEFAULT_BOUNDED_ELASTIC_QUEUESIZE,
+                    "contexa-blocking", IDLE_SECONDS, true);
+        }
 
         private static ExecutorService executor() {
             int size = Math.max(4, Runtime.getRuntime().availableProcessors());

@@ -21,6 +21,7 @@ import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.Objects;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadFactory;
 
 /**
@@ -76,6 +77,21 @@ public final class ContexaVirtualThreads {
      */
     public static void bind(Environment environment) {
         applicationEnvironment = Objects.requireNonNull(environment, "environment");
+    }
+
+    /** Whether the bound application environment runs Contexa blocking work on virtual threads. */
+    public static boolean isApplicationVirtual() {
+        Environment environment = applicationEnvironment;
+        return environment != null && isActive(environment);
+    }
+
+    /**
+     * Unpooled virtual-thread executor (one virtual thread per task, per JEP 444) when the bound application
+     * environment has virtual threads active; returns null on Java 17 or when virtual threads are disabled.
+     */
+    public static Executor applicationVirtualExecutor(String threadNamePrefix) {
+        Objects.requireNonNull(threadNamePrefix, "threadNamePrefix");
+        return isApplicationVirtual() ? new VirtualThreadTaskExecutor(threadNamePrefix) : null;
     }
 
     /**

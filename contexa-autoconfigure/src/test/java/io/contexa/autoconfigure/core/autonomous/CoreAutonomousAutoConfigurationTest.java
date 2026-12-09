@@ -33,6 +33,7 @@ import io.contexa.contexacore.std.components.prompt.version.AssembledPrompt;
 import io.contexa.contexacore.std.components.prompt.version.PromptAssembler;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionDocumentReader;
 import io.contexa.contexacore.std.components.prompt.version.PromptVersionStore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
 import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfileCollector;
@@ -91,7 +92,8 @@ class CoreAutonomousAutoConfigurationTest {
         @DisplayName("Should only create VectorStoreCacheLayer when VectorStore is available")
         void shouldGuardVectorStoreCacheLayerWithVectorStoreBean() throws Exception {
             Method method = CoreAutonomousAutoConfiguration.class
-                    .getDeclaredMethod("vectorStoreCacheLayer", VectorStore.class, TieredStrategyProperties.class);
+                    .getDeclaredMethod("vectorStoreCacheLayer", VectorStore.class, TieredStrategyProperties.class,
+                            ObjectProvider.class, ObjectProvider.class);
 
             assertThat(method.getReturnType()).isEqualTo(VectorStoreCacheLayer.class);
             ConditionalOnBean annotation = method.getAnnotation(ConditionalOnBean.class);

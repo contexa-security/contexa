@@ -20,8 +20,14 @@ import io.contexa.contexacommon.entity.AuditLog;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import io.contexa.contexacore.verification.evidence.EvidenceSigner;
@@ -37,9 +43,14 @@ public class CentralAuditFacade {
     private final ApplicationEventPublisher eventPublisher;
     /** The category whose records are sealed (the decision records). */
     static final String SEALED_CATEGORY = "SECURITY_DECISION";
+    /** PostgreSQL transaction-scoped advisory lock key serializing multi-node decision hash-chain sealing. */
+    private static final long PG_AUDIT_SEAL_LOCK_KEY = 7281946201834129L;
 
     private final ReentrantLock sealLock = new ReentrantLock();
     private EvidenceSigner evidenceSigner;
+    private volatile TransactionTemplate sealTransactionTemplate;
+    private volatile JdbcOperations sealJdbcOperations;
+    private volatile Boolean postgresAdvisoryLockSupported;
     private final ObjectMapper objectMapper;
 
     public CentralAuditFacade(AuditLogRepository auditLogRepository,
@@ -97,6 +108,26 @@ public class CentralAuditFacade {
     }
 
     /**
+     * Enables cross-node hash-chain serialization on PostgreSQL via a transaction-scoped advisory lock
+     * ({@code pg_advisory_xact_lock}) while keeping JVM-local locking on non-PostgreSQL stores (e.g. H2).
+     */
+    public void setDistributedSealSupport(PlatformTransactionManager transactionManager,
+                                          JdbcOperations jdbcOperations) {
+        if (transactionManager == null || jdbcOperations == null) {
+            this.sealTransactionTemplate = null;
+            this.sealJdbcOperations = null;
+            this.postgresAdvisoryLockSupported = null;
+            return;
+        }
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        template.setReadOnly(false);
+        this.sealTransactionTemplate = template;
+        this.sealJdbcOperations = jdbcOperations;
+        this.postgresAdvisoryLockSupported = null;
+    }
+
+    /**
      * Saves the record; a decision record is sealed after the decision record saved before it. The
      * records this facade saves are linked in the order it saves them.
      */
@@ -107,19 +138,49 @@ public class CentralAuditFacade {
         }
         sealLock.lock();
         try {
-            String previous = auditLogRepository
-                    .findTopByEventCategoryAndRecordHashIsNotNullOrderByIdDesc(SEALED_CATEGORY)
-                    .map(AuditLog::getRecordHash)
-                    .orElse(null);
-            // The time the hash covers is the one stored; a record without one gets it here, before the seal.
-            if (auditLog.getTimestamp() == null) {
-                auditLog.setTimestamp(LocalDateTime.now());
+            TransactionTemplate txTemplate = sealTransactionTemplate;
+            JdbcOperations jdbc = sealJdbcOperations;
+            if (txTemplate != null && jdbc != null && supportsPostgresAdvisoryLock(jdbc)) {
+                txTemplate.executeWithoutResult(status -> {
+                    jdbc.execute("SELECT pg_advisory_xact_lock(" + PG_AUDIT_SEAL_LOCK_KEY + ")");
+                    sealAndPersist(auditLog);
+                });
+                return;
             }
-            DecisionRecordSeal.seal(auditLog, previous, evidenceSigner);
-            auditLogRepository.save(auditLog);
+            sealAndPersist(auditLog);
         } finally {
             sealLock.unlock();
         }
+    }
+
+    private void sealAndPersist(AuditLog auditLog) {
+        String previous = auditLogRepository
+                .findTopByEventCategoryAndRecordHashIsNotNullOrderByIdDesc(SEALED_CATEGORY)
+                .map(AuditLog::getRecordHash)
+                .orElse(null);
+        // The time the hash covers is the one stored; a record without one gets it here, before the seal.
+        if (auditLog.getTimestamp() == null) {
+            auditLog.setTimestamp(LocalDateTime.now());
+        }
+        DecisionRecordSeal.seal(auditLog, previous, evidenceSigner);
+        auditLogRepository.save(auditLog);
+    }
+
+    private boolean supportsPostgresAdvisoryLock(JdbcOperations jdbc) {
+        Boolean cached = postgresAdvisoryLockSupported;
+        if (cached != null) {
+            return cached;
+        }
+        boolean supported = false;
+        try {
+            String product = jdbc.execute((ConnectionCallback<String>) connection ->
+                    connection.getMetaData().getDatabaseProductName());
+            supported = product != null && product.toLowerCase(Locale.ROOT).contains("postgresql");
+        } catch (RuntimeException e) {
+            log.debug("Could not detect database product for audit seal advisory lock; using local lock", e);
+        }
+        postgresAdvisoryLockSupported = supported;
+        return supported;
     }
 
     private void recordSyncFallback(AuditRecord record) {

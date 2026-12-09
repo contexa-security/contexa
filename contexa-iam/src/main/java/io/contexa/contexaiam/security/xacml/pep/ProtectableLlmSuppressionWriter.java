@@ -24,7 +24,6 @@ import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aopalliance.intercept.MethodInvocation;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -192,7 +191,7 @@ public class ProtectableLlmSuppressionWriter {
             } else {
                 insert.run();
             }
-        } catch (DataAccessException ex) {
+        } catch (RuntimeException ex) {
             log.warn("[ProtectableLlmSuppressionWriter] Failed to record suppressed protectable LLM trigger: userId={}, resourceId={}, reason={}",
                     userId,
                     resourceId,

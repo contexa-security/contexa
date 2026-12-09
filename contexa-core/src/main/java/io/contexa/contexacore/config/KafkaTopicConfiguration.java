@@ -73,22 +73,28 @@ public class KafkaTopicConfiguration {
      */
     List<NewTopic> topicsToMake(SecurityKafkaProperties.TopicSettings names) {
         List<NewTopic> topics = new ArrayList<>();
-        SecurityEventTopics.declared().forEach(topic -> topics.add(eventTopic(topic).build()));
-        topics.add(deadLetterQueueTopic(names.getDlq()).build());
+        int eventPartitions = Math.max(1, names.getEventPartitions());
+        int dlqPartitions = Math.max(1, names.getDlqPartitions());
+        int dlqReplicas = Math.max(0, names.getDlqReplicas());
+        SecurityEventTopics.declared().forEach(topic -> topics.add(eventTopic(topic, eventPartitions).build()));
+        topics.add(deadLetterQueueTopic(names.getDlq(), dlqPartitions, dlqReplicas).build());
         return topics;
     }
 
     /** The replicas are the broker's: one replica would fail every send under a broker's min.insync.replicas of two. */
-    private TopicBuilder eventTopic(String name) {
+    private TopicBuilder eventTopic(String name, int partitions) {
         return TopicBuilder.name(name)
-            .partitions(3)
+            .partitions(partitions)
             .config(TopicConfig.RETENTION_MS_CONFIG, "604800000");
     }
 
-    private TopicBuilder deadLetterQueueTopic(String name) {
-        return TopicBuilder.name(name)
-            .partitions(1)  
-            .replicas(1)
-            .config(TopicConfig.RETENTION_MS_CONFIG, "2592000000");  
+    private TopicBuilder deadLetterQueueTopic(String name, int partitions, int replicas) {
+        TopicBuilder builder = TopicBuilder.name(name)
+            .partitions(partitions)
+            .config(TopicConfig.RETENTION_MS_CONFIG, "2592000000");
+        if (replicas > 0) {
+            builder.replicas(replicas);
+        }
+        return builder;
     }
 }

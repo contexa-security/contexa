@@ -411,6 +411,11 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:autonomous:agent:flights:%s:queue", NAMESPACE, flightHashTag(subjectKey)));
     }
 
+    /** Active followers ZSet per flight token for a subject (hash-tagged, bounded to prevent stampedes). */
+    public static String agentFlightsFollowers(String subjectKey) {
+        return qualified(String.format("%s:autonomous:agent:flights:%s:followers", NAMESPACE, flightHashTag(subjectKey)));
+    }
+
     /** Pre-verdict pass budget hash for a subject (hash-tagged). */
     public static String agentFlightsPasses(String subjectKey) {
         return qualified(String.format("%s:autonomous:agent:flights:%s:passes", NAMESPACE, flightHashTag(subjectKey)));

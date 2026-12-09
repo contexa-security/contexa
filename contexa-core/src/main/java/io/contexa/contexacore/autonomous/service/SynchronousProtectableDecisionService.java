@@ -49,6 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -68,6 +69,8 @@ public class SynchronousProtectableDecisionService {
      */
     private static final Duration DEFAULT_BEHIND_WAIT = Duration.ofSeconds(3);
     private static final long VERDICT_POLL_MS = 100L;
+    /** Caps concurrent 3-second behind-verdict waiters so a backlog cannot exhaust servlet threads or flood Redis. */
+    private static final int MAX_CONCURRENT_BEHIND_WAITERS = 16;
     private static final int STORE_RETRY_AFTER_SECONDS = 5;
     private static final int WAITING_ROOM_RETRY_AFTER_SECONDS = 5;
     /**
@@ -118,6 +121,7 @@ public class SynchronousProtectableDecisionService {
     /** The changed contexts whose analysis a held request has started: one for each, however many calls are turned away. */
     private ExpiringKeySpace<Boolean> contextsAskedAbout = contextsAskedAbout(Clock.systemUTC());
     private NewContextDecisionLimit newContextDecisionLimit;
+    private final Semaphore behindWaiters = new Semaphore(MAX_CONCURRENT_BEHIND_WAITERS);
 
     public SynchronousProtectableDecisionService(
             ZeroTrustEventPublisher zeroTrustEventPublisher,
@@ -838,7 +842,15 @@ public class SynchronousProtectableDecisionService {
                                                    ZeroTrustSpringEvent event, String gateContext) {
         zeroTrustEventPublisher.publishMethodAuthorization(methodInvocation, authentication, true, null,
                 ZeroTrustEventPublisher.METHOD_NOT_RUN, null);
-        ZeroTrustAction verdict = awaitVerdict(event, gateContext);
+        if (!behindWaiters.tryAcquire()) {
+            return AsyncProtectableGate.restricted(ZeroTrustAction.CHALLENGE);
+        }
+        ZeroTrustAction verdict;
+        try {
+            verdict = awaitVerdict(event, gateContext);
+        } finally {
+            behindWaiters.release();
+        }
         if (verdict == ZeroTrustAction.ALLOW) {
             return AsyncProtectableGate.PASS_AND_RECORD;
         }

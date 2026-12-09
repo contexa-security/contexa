@@ -26,7 +26,7 @@ import org.springframework.web.context.request.RequestContextHolder;
  */
 public final class RequestPathScope {
 
-    private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Integer> DEPTH = new ThreadLocal<>();
 
     private RequestPathScope() {
     }
@@ -38,16 +38,19 @@ public final class RequestPathScope {
 
     /** Whether this thread is in Contexa's own work. */
     public static boolean inContexaWork() {
-        return DEPTH.get() > 0;
+        Integer depth = DEPTH.get();
+        return depth != null && depth > 0;
     }
 
     /** Contexa's own work starts here; {@link #leave()} ends it. A scope opened inside another one keeps the outer one. */
     public static void enter() {
-        DEPTH.set(DEPTH.get() + 1);
+        Integer depth = DEPTH.get();
+        DEPTH.set(depth == null ? 1 : depth + 1);
     }
 
     public static void leave() {
-        int depth = DEPTH.get() - 1;
+        Integer current = DEPTH.get();
+        int depth = current == null ? 0 : current - 1;
         if (depth > 0) {
             DEPTH.set(depth);
         } else {
@@ -57,9 +60,9 @@ public final class RequestPathScope {
 
     /** The application's method runs from here until {@link #resume(int)}; returns what to resume with. */
     public static int suspend() {
-        int depth = DEPTH.get();
+        Integer current = DEPTH.get();
         DEPTH.remove();
-        return depth;
+        return current != null ? current : 0;
     }
 
     public static void resume(int depth) {

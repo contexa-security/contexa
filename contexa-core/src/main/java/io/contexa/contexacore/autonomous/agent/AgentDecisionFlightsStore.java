@@ -77,6 +77,17 @@ public interface AgentDecisionFlightsStore {
                                 long nowMs, long leaseMs, long queueDeadlineMs);
 
     /**
+     * Overload enforcing a per-flight concurrent follower hard cap ({@code maxFollowers}, 0 = unbounded) independently
+     * of {@code queueCapacity}.
+     */
+    default AcquireResult acquireOrJoin(String subjectKey, String flightKey, boolean sensitive, @Nullable String resource,
+                                        int maxInFlight, int queueCapacity, int maxFollowers, String ticketId,
+                                        long nowMs, long leaseMs, long queueDeadlineMs) {
+        return acquireOrJoin(subjectKey, flightKey, sensitive, resource, maxInFlight, queueCapacity, ticketId,
+                nowMs, leaseMs, queueDeadlineMs);
+    }
+
+    /**
      * Ends a flight owned by {@code token}. When {@code failureMessage} is non-null, records it briefly so remote
      * followers receive the leader's failure instead of retrying blindly.
      */
@@ -85,6 +96,10 @@ public interface AgentDecisionFlightsStore {
 
     /** Removes a caller's ticket from the subject's waiting queue. */
     void leaveQueue(String subjectKey, String ticketId);
+
+    /** Releases a follower slot held on {@code token} when the follower stops waiting. */
+    default void leaveFollower(String subjectKey, @Nullable String token, String ticketId) {
+    }
 
     /** Inspects whether the flight identified by {@code token} is still active, ended normally, or ended with failure. */
     FlightStatus inspectFlight(String subjectKey, String flightKey, String token, long nowMs);

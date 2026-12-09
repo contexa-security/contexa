@@ -131,6 +131,26 @@ public final class ZeroTrustUserKey {
     }
 
     private static String normalized(String userId) {
+        int len = userId.length();
+        boolean hasUpper = false;
+        boolean asciiPlain = true;
+        for (int i = 0; i < len; i++) {
+            char c = userId.charAt(i);
+            if (c < 0x20 || c > 0x7E) {
+                asciiPlain = false;
+                break;
+            }
+            if ((i == 0 || i == len - 1) && c == ' ') {
+                asciiPlain = false;
+                break;
+            }
+            if (c >= 'A' && c <= 'Z') {
+                hasUpper = true;
+            }
+        }
+        if (asciiPlain) {
+            return hasUpper ? userId.toLowerCase(Locale.ROOT) : userId;
+        }
         return Normalizer.normalize(userId, Normalizer.Form.NFKC).strip()
                 .toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT);
     }

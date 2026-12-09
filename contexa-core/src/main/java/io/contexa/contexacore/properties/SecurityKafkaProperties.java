@@ -54,6 +54,12 @@ public class SecurityKafkaProperties {
         private String dlq;
         /** Default {@code ctxa.<application>.soar-action-events}. */
         private String soarAction;
+        /** Number of partitions for auto-created security event topics (at least 1). */
+        private int eventPartitions = 3;
+        /** Number of partitions for the auto-created dead-letter queue topic (at least 1). */
+        private int dlqPartitions = 1;
+        /** Replication factor for the DLQ topic; 0 uses the broker default so min.insync.replicas clusters stay safe. */
+        private int dlqReplicas = 0;
 
         public String getAuthorization() {
             return authorization != null ? authorization : ApplicationNamespace.topic("security-authorization-events");

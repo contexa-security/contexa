@@ -122,8 +122,11 @@ import io.contexa.contexacore.properties.*;
 import io.contexa.contexacore.soar.approval.ApprovalService;
 import io.contexa.contexacore.std.labs.behavior.BehaviorVectorService;
 import io.contexa.contexacore.std.llm.client.UnifiedLLMOrchestrator;
+import io.contexa.contexacore.std.rag.properties.PgVectorStoreProperties;
+import io.contexa.contexacore.std.rag.service.PgVectorSearchSettings;
 import io.contexa.contexacore.std.rag.service.UnifiedVectorService;
 import io.contexa.contexacore.std.security.PromptContextAuthorizationService;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ListableBeanFactory;
@@ -149,6 +152,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.time.Duration;
@@ -652,10 +656,17 @@ public class CoreAutonomousAutoConfiguration {
             AuditLogRepository auditLogRepository,
             ApplicationEventPublisher eventPublisher,
             @Qualifier("contexaObjectMapper") ObjectMapper objectMapper,
-            ObjectProvider<EvidenceSigner> evidenceSigner) {
+            ObjectProvider<EvidenceSigner> evidenceSigner,
+            @Qualifier("contexaTransactionManager") ObjectProvider<PlatformTransactionManager> contexaTransactionManager,
+            @Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> contexaJdbcTemplate) {
         CentralAuditFacade facade = new CentralAuditFacade(auditLogRepository, eventPublisher, objectMapper);
         // Decision records are signed and linked.
         evidenceSigner.ifAvailable(facade::setEvidenceSigner);
+        PlatformTransactionManager txManager = contexaTransactionManager.getIfAvailable();
+        JdbcOperations jdbc = contexaJdbcTemplate.getIfAvailable();
+        if (txManager != null && jdbc != null) {
+            facade.setDistributedSealSupport(txManager, jdbc);
+        }
         return facade;
     }
 
@@ -707,16 +718,20 @@ public class CoreAutonomousAutoConfiguration {
     @ConditionalOnBean(name = "contexaVectorStore")
     public VectorStoreCacheLayer vectorStoreCacheLayer(
             @Qualifier("contexaVectorStore") VectorStore vectorStore,
-            TieredStrategyProperties tieredStrategyProperties) {
-        return new VectorStoreCacheLayer(vectorStore, tieredStrategyProperties);
+            TieredStrategyProperties tieredStrategyProperties,
+            ObjectProvider<PgVectorStoreProperties> pgVectorStoreProperties,
+            @Qualifier("contexaPrimaryEmbeddingModel") ObjectProvider<EmbeddingModel> embeddingModelProvider) {
+        return new VectorStoreCacheLayer(vectorStore, tieredStrategyProperties,
+                new PgVectorSearchSettings(pgVectorStoreProperties.getIfAvailable(),
+                        embeddingModelProvider.getIfAvailable()));
     }
 
     @Bean(name = "contexaLayer1RagRetrievalExecutor", destroyMethod = "shutdown", defaultCandidate = false)
     @ConditionalOnMissingBean(name = "contexaLayer1RagRetrievalExecutor")
     public ExecutorService layer1RagRetrievalExecutor(Environment environment) {
         ThreadPoolExecutor pool = new ThreadPoolExecutor(
-                2,
                 8,
+                16,
                 60L,
                 TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(500),
@@ -922,10 +937,12 @@ public class CoreAutonomousAutoConfiguration {
             ZeroTrustActionRepository zeroTrustActionRepository,
             ObjectProvider<AgentAllowReuse> agentAllowReuse,
             ObjectProvider<UnanalysedRequestRecorder> unanalysedRequestRecorder,
-            ObjectProvider<ShadowDecisionMemory> shadowMemory) {
+            ObjectProvider<ShadowDecisionMemory> shadowMemory,
+            ObjectProvider<SecurityZeroTrustProperties> securityZeroTrustProperties) {
         return new QueuedAgentEventRecheck(ShadowDecisionMemory.answersOf(shadowMemory.getIfAvailable(), zeroTrustActionRepository),
                 agentAllowReuse.getIfAvailable(),
-                unanalysedRequestRecorder.getIfAvailable());
+                unanalysedRequestRecorder.getIfAvailable(),
+                securityZeroTrustProperties.getIfAvailable());
     }
 
     @Bean(name = "contexaEventTimeZoneRegistrar")

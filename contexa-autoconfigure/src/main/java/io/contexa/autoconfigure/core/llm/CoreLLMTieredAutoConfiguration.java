@@ -55,6 +55,7 @@ import io.contexa.contexacore.std.pipeline.streaming.JsonStreamingProcessor;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.annotation.PostConstruct;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -487,9 +488,15 @@ public class CoreLLMTieredAutoConfiguration {
     @ConditionalOnClass(name = "org.springframework.ai.anthropic.http.okhttp.AnthropicHttpClientBuilderCustomizer")
     public static class AnthropicModelCallConfiguration {
 
+        private static final int OKHTTP_MAX_IDLE_CONNECTIONS = 32;
+        private static final Duration OKHTTP_KEEP_ALIVE_DURATION = Duration.ofMinutes(5);
+
         @Bean(name = "contexaAnthropicModelCallCustomizer")
         public AnthropicHttpClientBuilderCustomizer contexaAnthropicModelCallCustomizer() {
-            return builder -> builder.interceptor(ModelCallInterceptor.INSTANCE);
+            return builder -> builder
+                    .interceptor(ModelCallInterceptor.INSTANCE)
+                    .maxIdleConnections(OKHTTP_MAX_IDLE_CONNECTIONS)
+                    .keepAliveDuration(OKHTTP_KEEP_ALIVE_DURATION);
         }
     }
 
@@ -498,9 +505,15 @@ public class CoreLLMTieredAutoConfiguration {
     @ConditionalOnClass(name = "org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer")
     public static class OpenAiModelCallConfiguration {
 
+        private static final int OKHTTP_MAX_IDLE_CONNECTIONS = 32;
+        private static final Duration OKHTTP_KEEP_ALIVE_DURATION = Duration.ofMinutes(5);
+
         @Bean(name = "contexaOpenAiModelCallCustomizer")
         public OpenAiHttpClientBuilderCustomizer contexaOpenAiModelCallCustomizer() {
-            return builder -> builder.interceptor(ModelCallInterceptor.INSTANCE);
+            return builder -> builder
+                    .interceptor(ModelCallInterceptor.INSTANCE)
+                    .maxIdleConnections(OKHTTP_MAX_IDLE_CONNECTIONS)
+                    .keepAliveDuration(OKHTTP_KEEP_ALIVE_DURATION);
         }
     }
 

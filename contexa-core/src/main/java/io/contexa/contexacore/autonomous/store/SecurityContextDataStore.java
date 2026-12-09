@@ -221,11 +221,25 @@ public interface SecurityContextDataStore {
 
     void setSessionStartedAt(String sessionId, long timestamp);
 
+    /**
+     * Records when a session started only when no start time is held yet, keeping the existing TTL fresh when one is.
+     */
+    default void setSessionStartedAtIfAbsent(String sessionId, long timestamp) {
+        if (getSessionStartedAt(sessionId) == null) {
+            setSessionStartedAt(sessionId, timestamp);
+        }
+    }
+
     Long getSessionStartedAt(String sessionId);
 
     void setSessionLastRequestTime(String sessionId, long timestamp);
 
     Long getSessionLastRequestTime(String sessionId);
+
+    /** Reads the session's last request timestamp without an extra TTL touch when a write immediately follows. */
+    default Long peekSessionLastRequestTime(String sessionId) {
+        return getSessionLastRequestTime(sessionId);
+    }
 
     void setSessionPreviousPath(String sessionId, String path);
 

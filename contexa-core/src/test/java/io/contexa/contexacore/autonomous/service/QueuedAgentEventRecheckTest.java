@@ -225,4 +225,28 @@ class QueuedAgentEventRecheckTest {
         assertThat(recheck.answeredWithoutAnalysis(noUser)).isFalse();
         assertThat(recheck.answeredWithoutAnalysis(null)).isFalse();
     }
+
+    @Test
+    @DisplayName("A high-risk async person request bypasses stored ALLOW during queue recheck while routine CONFIDENTIAL READ still reuses ALLOW")
+    void highRiskAsyncPersonRequestBypassesStoredAllowDuringRecheck() {
+        when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.ALLOW);
+
+        SecurityEvent highRiskDownload = personsRequest();
+        highRiskDownload.addMetadata("exportSensitive", true);
+        highRiskDownload.addMetadata("protectableActionFamily", "EXPORT");
+        assertThat(recheck.answeredWithoutAnalysis(highRiskDownload)).isFalse();
+
+        SecurityEvent routineRead = personsRequest();
+        routineRead.addMetadata("resourceSensitivity", "RESTRICTED");
+        routineRead.addMetadata("protectableActionFamily", "READ");
+        assertThat(recheck.answeredWithoutAnalysis(routineRead)).isTrue();
+
+        SecurityEvent restrictedWrite = personsRequest();
+        restrictedWrite.addMetadata("resourceSensitivity", "RESTRICTED");
+        restrictedWrite.addMetadata("protectableActionFamily", "WRITE");
+        assertThat(recheck.answeredWithoutAnalysis(restrictedWrite)).isFalse();
+
+        when(repository.getCurrentAction(SUBJECT, CONTEXT)).thenReturn(ZeroTrustAction.BLOCK);
+        assertThat(recheck.answeredWithoutAnalysis(highRiskDownload)).isTrue();
+    }
 }

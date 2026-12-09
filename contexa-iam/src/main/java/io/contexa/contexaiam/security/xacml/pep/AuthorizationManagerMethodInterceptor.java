@@ -59,6 +59,9 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.lang.Nullable;
 
 import java.lang.reflect.Method;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicLong;
@@ -90,6 +93,8 @@ public class AuthorizationManagerMethodInterceptor
     private ZeroTrustCoverageCounter coverageCounter;
     private AuthenticationTrustResolver authenticationTrustResolver = new AuthenticationTrustResolverImpl();
     private final AtomicLong lastWithoutUserReport = new AtomicLong();
+    private final Set<String> warnedHighRiskAsyncMethods = ConcurrentHashMap.newKeySet();
+    private static final Set<String> HIGH_RISK_PROTECTABLE_ACTIONS = Set.of("DELETE", "EXPORT");
 
     /** Why a call without a user is refused where Contexa decides on users (SHADOW, ENFORCE). */
     private static final String NO_USER = "the request has no signed-in user: neither the application's Spring Security nor the"
@@ -197,7 +202,7 @@ public class AuthorizationManagerMethodInterceptor
                 enforcePromptQualityCertificateGate(mi, authentication, protectable);
             }
 
-            boolean decideInPlace = isSyncProtectable(protectable);
+            boolean decideInPlace = isSyncProtectable(mi, protectable);
             if (llmAnalysisAllowed && !decideInPlace) {
                 // A stored BLOCK, CHALLENGE or ESCALATE restricts every request of the user; an asynchronous method
                 // does not wait for a new decision, so the one in force is enforced before it runs. A person's call
@@ -481,8 +486,53 @@ public class AuthorizationManagerMethodInterceptor
         return AnnotationUtils.findAnnotation(mi.getMethod().getDeclaringClass(), Protectable.class);
     }
 
-    private boolean isSyncProtectable(Protectable protectable) {
-        return protectable != null && protectable.sync();
+    private boolean isSyncProtectable(MethodInvocation mi, Protectable protectable) {
+        if (protectable == null) {
+            return false;
+        }
+        if (protectable.sync()) {
+            return true;
+        }
+        if (!isHighRiskProtectable(protectable)) {
+            return false;
+        }
+        String resourceId = buildResourceId(mi, protectable);
+        SecurityZeroTrustProperties.ProtectableSettings settings = securityZeroTrustProperties != null
+                ? securityZeroTrustProperties.getProtectable() : null;
+        boolean escalate = settings != null && settings.isEscalateHighRiskAsyncToSync();
+        if (warnedHighRiskAsyncMethods.add(resourceId)) {
+            if (escalate) {
+                log.warn("[Contexa][Guardrail] Promoting high-risk @Protectable(sync=false) method '{}' to sync=true "
+                        + "(exportSensitive={}, privileged={}, sensitivity='{}') via escalate-high-risk-async-to-sync=true.",
+                        resourceId, protectable.exportSensitive(), protectable.privileged(), protectable.sensitivity());
+            } else {
+                log.warn("[Contexa][Guardrail] High-risk @Protectable method '{}' is declared with sync=false "
+                        + "(exportSensitive={}, privileged={}, sensitivity='{}'). Short-lived single-shot mutations/exports "
+                        + "can commit before async LLM enforcement arrives; consider @Protectable(sync=true) or "
+                        + "contexa.security.zerotrust.protectable.escalate-high-risk-async-to-sync=true.",
+                        resourceId, protectable.exportSensitive(), protectable.privileged(), protectable.sensitivity());
+            }
+        }
+        return escalate;
+    }
+
+    private static boolean isHighRiskProtectable(Protectable protectable) {
+        if (protectable.exportSensitive() || protectable.privileged()) {
+            return true;
+        }
+        if (protectable.sensitivity() != null
+                && "CRITICAL".equalsIgnoreCase(protectable.sensitivity().trim())) {
+            return true;
+        }
+        String[] actions = protectable.actions();
+        if (actions != null) {
+            for (String action : actions) {
+                if (action != null && HIGH_RISK_PROTECTABLE_ACTIONS.contains(action.trim().toUpperCase(Locale.ROOT))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void enforcePromptQualityCertificateGate(
@@ -688,7 +738,12 @@ public class AuthorizationManagerMethodInterceptor
         if (protectableLlmSuppressionWriter == null) {
             return;
         }
-        protectableLlmSuppressionWriter.recordSuppressed(authentication, mi, reason, securityZeroTrustMode());
+        try {
+            protectableLlmSuppressionWriter.recordSuppressed(authentication, mi, reason, securityZeroTrustMode());
+        } catch (RuntimeException ex) {
+            log.warn("[ZeroTrust] Failed to record suppressed protectable call: resource={}, reason={}",
+                    buildResourceId(mi), reason, ex);
+        }
     }
 
     private boolean isEnforcementDisabled() {

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -46,6 +47,7 @@ public class InMemorySecurityEventCollector implements SecurityEventCollector {
     private final Map<String, Instant> eventCache = new ConcurrentHashMap<>();
     private final AtomicLong eventCount = new AtomicLong(0);
     private final AtomicLong errorCount = new AtomicLong(0);
+    private final AtomicBoolean evicting = new AtomicBoolean(false);
 
     @Override
     public void registerListener(SecurityEventListener listener) {
@@ -112,11 +114,18 @@ public class InMemorySecurityEventCollector implements SecurityEventCollector {
     }
 
     private void evictOldEntries() {
-        eventCache.entrySet().stream()
-                .sorted(Map.Entry.comparingByValue())
-                .limit(EVICTION_BATCH)
-                .map(Map.Entry::getKey)
-                .toList()
-                .forEach(eventCache::remove);
+        if (!evicting.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            eventCache.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue())
+                    .limit(EVICTION_BATCH)
+                    .map(Map.Entry::getKey)
+                    .toList()
+                    .forEach(eventCache::remove);
+        } finally {
+            evicting.set(false);
+        }
     }
 }

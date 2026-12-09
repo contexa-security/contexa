@@ -54,6 +54,7 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
     private static final DefaultRedisScript<List> ACQUIRE_SCRIPT = new DefaultRedisScript<>(
             "local activeKey = KEYS[1]\n"
                     + "local queueKey = KEYS[2]\n"
+                    + "local followersKey = KEYS[3]\n"
                     + "local flightKey = ARGV[1]\n"
                     + "local sensFlag = ARGV[2]\n"
                     + "local maxInFlight = tonumber(ARGV[3])\n"
@@ -64,12 +65,31 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "local leaseMs = tonumber(ARGV[8])\n"
                     + "local queueDeadlineMs = tonumber(ARGV[9])\n"
                     + "local resEncoded = ARGV[10]\n"
+                    + "local maxFollowers = tonumber(ARGV[11] or '0')\n"
                     + CLEAN_EXPIRED_ACTIVE_LUA
                     + "redis.call('ZREMRANGEBYSCORE', queueKey, '-inf', nowMs)\n"
+                    + "redis.call('ZREMRANGEBYSCORE', followersKey, '-inf', nowMs)\n"
                     + "local existing = redis.call('HGET', activeKey, flightKey)\n"
                     + "if existing then\n"
                     + "  redis.call('ZREM', queueKey, ticketId)\n"
                     + "  local mode, sens, tok, expStr, startStr, res = string.match(existing, '^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|(.*)$')\n"
+                    + "  if maxFollowers > 0 then\n"
+                    + "    local member = tok .. '|' .. ticketId\n"
+                    + "    if not redis.call('ZSCORE', followersKey, member) then\n"
+                    + "      local prefix = tok .. '|'\n"
+                    + "      local pLen = string.len(prefix)\n"
+                    + "      local fCount = 0\n"
+                    + "      for _, m in ipairs(redis.call('ZRANGE', followersKey, 0, -1)) do\n"
+                    + "        if string.sub(m, 1, pLen) == prefix then fCount = fCount + 1 end\n"
+                    + "      end\n"
+                    + "      if fCount >= maxFollowers then\n"
+                    + "        return {'BUSY', '', '', '0', ''}\n"
+                    + "      end\n"
+                    + "      redis.call('ZADD', followersKey, queueDeadlineMs, member)\n"
+                    + "      local fTtl = math.max(1000, (queueDeadlineMs - nowMs) + 10000)\n"
+                    + "      redis.call('PEXPIRE', followersKey, fTtl)\n"
+                    + "    end\n"
+                    + "  end\n"
                     + "  return {'FOLLOW', tok, mode, startStr, res}\n"
                     + "end\n"
                     + "if activeCount < maxInFlight then\n"
@@ -215,14 +235,24 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
     public AcquireResult acquireOrJoin(String subjectKey, String flightKey, boolean sensitive, @Nullable String resource,
                                        int maxInFlight, int queueCapacity, String ticketId,
                                        long nowMs, long leaseMs, long queueDeadlineMs) {
+        return acquireOrJoin(subjectKey, flightKey, sensitive, resource, maxInFlight, queueCapacity,
+                AgentDecisionFlights.DEFAULT_MAX_FOLLOWERS_PER_FLIGHT, ticketId, nowMs, leaseMs, queueDeadlineMs);
+    }
+
+    @Override
+    public AcquireResult acquireOrJoin(String subjectKey, String flightKey, boolean sensitive, @Nullable String resource,
+                                       int maxInFlight, int queueCapacity, int maxFollowers, String ticketId,
+                                       long nowMs, long leaseMs, long queueDeadlineMs) {
         String activeKey = ZeroTrustRedisKeys.agentFlightsActive(subjectKey);
         String queueKey = ZeroTrustRedisKeys.agentFlightsQueue(subjectKey);
+        String followersKey = ZeroTrustRedisKeys.agentFlightsFollowers(subjectKey);
         String newToken = UUID.randomUUID().toString();
         try {
-            List<?> raw = stringRedisTemplate.execute(ACQUIRE_SCRIPT, List.of(activeKey, queueKey),
+            List<?> raw = stringRedisTemplate.execute(ACQUIRE_SCRIPT, List.of(activeKey, queueKey, followersKey),
                     flightKey, sensitive ? "S" : "N", Integer.toString(maxInFlight), Integer.toString(queueCapacity),
                     ticketId, newToken, Long.toString(nowMs), Long.toString(leaseMs),
-                    Long.toString(queueDeadlineMs), encodeResource(resource));
+                    Long.toString(queueDeadlineMs), encodeResource(resource),
+                    Integer.toString(Math.max(0, maxFollowers)));
             if (raw == null || raw.size() < 5) {
                 throw new IllegalStateException("Unexpected empty response from flights acquire script");
             }
@@ -264,6 +294,21 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
         } catch (RuntimeException e) {
             if (!StoreFailures.isReportedOutage(e)) {
                 log.error("[AgentDecisionFlights] Redis leaveQueue failed: subject={}", subjectKey, e);
+            }
+        }
+    }
+
+    @Override
+    public void leaveFollower(String subjectKey, @Nullable String token, String ticketId) {
+        if (token == null || token.isEmpty()) {
+            return;
+        }
+        String followersKey = ZeroTrustRedisKeys.agentFlightsFollowers(subjectKey);
+        try {
+            stringRedisTemplate.opsForZSet().remove(followersKey, token + "|" + ticketId);
+        } catch (RuntimeException e) {
+            if (!StoreFailures.isReportedOutage(e)) {
+                log.error("[AgentDecisionFlights] Redis leaveFollower failed: subject={}", subjectKey, e);
             }
         }
     }

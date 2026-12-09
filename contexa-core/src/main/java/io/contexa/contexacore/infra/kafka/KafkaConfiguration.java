@@ -85,7 +85,9 @@ public class KafkaConfiguration {
         applyConnection(props, details != null ? details.getConsumer() : null);
         props.putIfAbsent(ConsumerConfig.GROUP_ID_CONFIG, ApplicationNamespace.consumerGroup("security-plane-consumer"));
         props.putIfAbsent(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
-        props.putIfAbsent(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 500);
+        // Bound a single poll to 50 records so worst-case queue saturation (50 * 1s enqueueTimeoutMs = 50s)
+        // stays well below Kafka's 300s max.poll.interval.ms and never triggers a rebalance storm.
+        props.putIfAbsent(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
         keepClientIdApart(props);
 
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);

@@ -281,6 +281,74 @@ class SecurityMonitoringServiceTest {
         verify(eventCollector, timeout(3000)).settled(event);
     }
 
+    @Test
+    @DisplayName("Requeueing a failed batch when the main queue is saturated does not deadlock the single dispatcher")
+    void shouldNotDeadlockWhenRequeueingFailedBatchIntoSaturatedQueue() throws Exception {
+        SecurityPlaneProperties properties = new SecurityPlaneProperties();
+        properties.getMonitor().setQueueSize(1);
+        properties.getMonitor().setBatchSize(1);
+        properties.getMonitor().setFlushIntervalMs(10);
+        properties.getMonitor().setEnqueueTimeoutMs(500L);
+        properties.getAgent().setMaxDeferredRetries(2);
+
+        service = new SecurityMonitoringService(eventCollector, properties);
+        AtomicInteger attempts = new AtomicInteger(0);
+        CountDownLatch succeeded = new CountDownLatch(2);
+        CountDownLatch firstBatchEntered = new CountDownLatch(1);
+        CountDownLatch releaseFirstBatch = new CountDownLatch(1);
+        service.setBatchProcessor(events -> {
+            if ("evt-fail-once".equals(events.get(0).getEventId()) && attempts.incrementAndGet() == 1) {
+                firstBatchEntered.countDown();
+                try {
+                    releaseFirstBatch.await(2, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                throw new IllegalStateException("transient failure");
+            }
+            succeeded.countDown();
+        });
+        service.initialize();
+
+        ArgumentCaptor<SecurityEventListener> listenerCaptor = ArgumentCaptor.forClass(SecurityEventListener.class);
+        verify(eventCollector).registerListener(listenerCaptor.capture());
+        SecurityEventListener listener = listenerCaptor.getValue();
+
+        listener.onSecurityEvent(SecurityEvent.builder().eventId("evt-fail-once").userId("user-1").build());
+        assertThat(firstBatchEntered.await(2, TimeUnit.SECONDS)).isTrue();
+        // Saturate the 1-slot main queue before the dispatcher fails and requeues evt-fail-once.
+        listener.onSecurityEvent(SecurityEvent.builder().eventId("evt-fills-main-queue").userId("user-2").build());
+        releaseFirstBatch.countDown();
+
+        assertThat(succeeded.await(3, TimeUnit.SECONDS)).isTrue();
+        assertThat(attempts.get()).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Enqueueing into a permanently saturated queue sheds after enqueueTimeoutMs and settles the event")
+    void shouldShedAndSettleWhenQueueRemainsFullPastEnqueueTimeout() {
+        SecurityPlaneProperties properties = new SecurityPlaneProperties();
+        properties.getMonitor().setQueueSize(1);
+        properties.getMonitor().setBatchSize(1);
+        properties.getMonitor().setFlushIntervalMs(20);
+        properties.getMonitor().setEnqueueTimeoutMs(80L);
+
+        service = new SecurityMonitoringService(eventCollector, properties);
+        service.initialize();
+
+        ArgumentCaptor<SecurityEventListener> listenerCaptor = ArgumentCaptor.forClass(SecurityEventListener.class);
+        verify(eventCollector).registerListener(listenerCaptor.capture());
+        SecurityEventListener listener = listenerCaptor.getValue();
+
+        SecurityEvent first = SecurityEvent.builder().eventId("evt-1").userId("user-1").build();
+        SecurityEvent overflow = SecurityEvent.builder().eventId("evt-overflow").userId("user-2").build();
+        listener.onSecurityEvent(first);
+        listener.onSecurityEvent(overflow);
+
+        assertThat(service.droppedOnFullCount()).isEqualTo(1L);
+        verify(eventCollector).settled(overflow);
+    }
+
     private boolean waitForMetadata(SecurityEvent event, String key, Object expectedValue) throws InterruptedException {
         long deadlineAt = System.currentTimeMillis() + 2000L;
         while (System.currentTimeMillis() < deadlineAt) {

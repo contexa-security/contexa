@@ -106,6 +106,24 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     + "redis.call('psetex', KEYS[1], " + EVENT_PROCESSING_TTL.toMillis() + ", ARGV[2]); "
                     + "return 1 else return 0 end",
             Long.class);
+    /** Atomically appends to a bounded Redis list, trims to the newest maxSize entries, and refreshes its TTL in 1 RTT. */
+    private static final DefaultRedisScript<Long> PUSH_BOUNDED_LIST_SCRIPT = new DefaultRedisScript<>(
+            "redis.call('rpush', KEYS[1], ARGV[1]) "
+                    + "local maxSize = tonumber(string.match(ARGV[2], '%d+')) "
+                    + "local ttlMs = tonumber(string.match(ARGV[3], '%d+')) "
+                    + "if maxSize and maxSize > 0 then redis.call('ltrim', KEYS[1], -maxSize, -1) end "
+                    + "if ttlMs and ttlMs > 0 then redis.call('pexpire', KEYS[1], ttlMs) end "
+                    + "return 1",
+            Long.class);
+    /** Sets session startedAt only when absent while still sliding the TTL on an existing key, in 1 RTT. */
+    private static final DefaultRedisScript<Long> SET_SESSION_STARTED_AT_IF_ABSENT_SCRIPT = new DefaultRedisScript<>(
+            "local ttlMs = tonumber(string.match(ARGV[2], '%d+')) "
+                    + "if redis.call('exists', KEYS[1]) == 1 then "
+                    + "if ttlMs and ttlMs > 0 then redis.call('pexpire', KEYS[1], ttlMs) end "
+                    + "return 0 end "
+                    + "redis.call('psetex', KEYS[1], ttlMs, ARGV[1]) "
+                    + "return 1",
+            Long.class);
     /**
      * Records a session's last request (KEYS[1] its time, KEYS[2] when given its path) unless a later request is
      * already recorded; the stored time is read as the number it holds.
@@ -239,14 +257,8 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     @Override
     public void addSessionAction(String sessionId, String action) {
         try {
-            String key = ZeroTrustRedisKeys.sessionActions(sessionId);
-            redisTemplate.opsForList().rightPush(key, action);
-            redisTemplate.expire(key, SESSION_ACTIONS_TTL);
-
-            Long size = redisTemplate.opsForList().size(key);
-            if (size != null && size > MAX_SESSION_ACTIONS) {
-                redisTemplate.opsForList().leftPop(key);
-            }
+            pushBoundedList(ZeroTrustRedisKeys.sessionActions(sessionId), action, SESSION_ACTIONS_TTL,
+                    MAX_SESSION_ACTIONS);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to add session action: sessionId={}", sessionId, e);
         }
@@ -453,6 +465,19 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     }
 
     @Override
+    public void setSessionStartedAtIfAbsent(String sessionId, long timestamp) {
+        try {
+            redisTemplate.execute(
+                    SET_SESSION_STARTED_AT_IF_ABSENT_SCRIPT,
+                    List.of(ZeroTrustRedisKeys.sessionStartedAt(sessionId)),
+                    Long.toString(timestamp),
+                    Long.toString(SESSION_NARRATIVE_TTL.toMillis()));
+        } catch (Exception e) {
+            log.error("[SecurityContextDataStore] Failed to set session startedAt if absent: sessionId={}", sessionId, e);
+        }
+    }
+
+    @Override
     public Long getSessionStartedAt(String sessionId) {
         try {
             return readLongValueAndTouch(ZeroTrustRedisKeys.sessionStartedAt(sessionId), SESSION_NARRATIVE_TTL);
@@ -480,6 +505,17 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             return readLongValueAndTouch(ZeroTrustRedisKeys.sessionLastRequestTime(sessionId), SESSION_NARRATIVE_TTL);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to get session last request time: sessionId={}", sessionId, e);
+            return null;
+        }
+    }
+
+    @Override
+    public Long peekSessionLastRequestTime(String sessionId) {
+        try {
+            Object value = redisTemplate.opsForValue().get(ZeroTrustRedisKeys.sessionLastRequestTime(sessionId));
+            return value == null ? null : Long.parseLong(value.toString());
+        } catch (Exception e) {
+            log.error("[SecurityContextDataStore] Failed to peek session last request time: sessionId={}", sessionId, e);
             return null;
         }
     }
@@ -1370,14 +1406,12 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     }
 
     private void pushBoundedList(String key, Object value, Duration ttl, int maxSize) {
-        redisTemplate.opsForList().rightPush(key, value);
-        redisTemplate.expire(key, ttl);
-
-        Long size = redisTemplate.opsForList().size(key);
-        if (size != null && size > maxSize) {
-            // The newest maxSize stay, also when a smaller capacity was set over a longer list.
-            redisTemplate.opsForList().trim(key, -maxSize, -1);
-        }
+        redisTemplate.execute(
+                PUSH_BOUNDED_LIST_SCRIPT,
+                List.of(key),
+                value,
+                Integer.toString(maxSize),
+                Long.toString(ttl.toMillis()));
     }
 
     /**

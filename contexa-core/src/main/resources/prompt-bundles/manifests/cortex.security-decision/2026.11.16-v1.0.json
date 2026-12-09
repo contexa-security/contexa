@@ -1,7 +1,7 @@
 {
   "promptKey" : "cortex.security-decision",
   "bundleVersion" : "2026.11.16-v1.0",
-  "bundleHash" : "b79f5bb4289ce211c03494c63f106d8f46082e6e403f2c42da3f8b734b961990",
+  "bundleHash" : "8a821c6c39a20fa7636f661300e527ef85e3756a87835bea21577478a26a88af",
   "elements" : [ {
     "id" : "B1",
     "state" : "PRESENT",
@@ -20,7 +20,7 @@
   }, {
     "id" : "B4",
     "state" : "PRESENT",
-    "hash" : "da5b8eeb02538dca1a5ece6c538d81e743a81dd2370154150109416f01d4ee0e",
+    "hash" : "1f9df30c72893132905e865dad14ee83bc15541bca45108ae45729c60f3b1ff3",
     "detail" : "format instructions, the output contract v5 schema and the response fields"
   }, {
     "id" : "B5",

@@ -414,6 +414,21 @@ public class SecurityZeroTrustProperties {
          * verdict and answers directly, for clients or browsers that do not retry on 429.
          */
         private ChangedContextSensitive changedContextSensitive = ChangedContextSensitive.RETURN_BUSY;
+        /**
+         * Prevents a prior session-level ALLOW (e.g. from a normal READ) from answering a subsequent high-risk
+         * asynchronous @Protectable call (sensitive/critical resource, exportSensitive, privileged, DELETE, or EXPORT).
+         */
+        private boolean bypassAllowReuseOnHighRiskAsync = true;
+        /**
+         * Also bypasses session-level ALLOW reuse on asynchronous WRITE/UPDATE/CREATE mutations when set to true.
+         */
+        private boolean bypassAllowReuseOnWrite = false;
+        /**
+         * Automatically promotes high-risk @Protectable(sync=false) methods (exportSensitive, privileged, DELETE,
+         * EXPORT, or CRITICAL sensitivity) to synchronous pre-execution analysis. When false, logs a startup/first-call
+         * guardrail warning instead so callers are aware of the asynchronous enforcement window.
+         */
+        private boolean escalateHighRiskAsyncToSync = false;
     }
 
     @Data
@@ -512,8 +527,11 @@ public class SecurityZeroTrustProperties {
      */
     @Data
     public static class Flight {
-        /** Off, every agent request that no stored decision answers is analysed on its own, as before. */
-        private boolean enabled = false;
+        /**
+         * On by default so concurrent requests from the same agent coalesce onto one flight and respect per-subject
+         * concurrency and queue caps; turn off only when every agent request must run an independent analysis.
+         */
+        private boolean enabled = true;
         /** The analyses one agent may have running at once, whatever the contexts it works in. */
         private int maxInFlightAnalyses = 3;
         /**

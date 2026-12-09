@@ -119,11 +119,31 @@ class KafkaTopicConfigurationTest {
             for (NewTopic topic : new KafkaTopicConfiguration().topicsToMake(bound(Map.of()))) {
                 if (topic.name().equals("ctxa.shop.security-events-dlq")) {
                     assertThat(topic.numPartitions()).isEqualTo(1);
-                    assertThat(topic.replicationFactor()).isEqualTo((short) 1);
+                    // Broker default (-1) so DLQ creation does not break clusters enforcing min.insync.replicas >= 2.
+                    assertThat(topic.replicationFactor()).isEqualTo((short) -1);
                     assertThat(topic.configs()).containsEntry("retention.ms", "2592000000");
                 } else {
                     assertThat(topic.numPartitions()).as(topic.name()).isEqualTo(3);
                     assertThat(topic.configs()).as(topic.name()).containsEntry("retention.ms", "604800000");
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("operators can override event partition count and DLQ replication factor")
+    void operatorOverridesPartitionAndDlqReplicas() {
+        try (ApplicationNamespace.Scope ignored = ApplicationNamespace.using("shop")) {
+            SecurityKafkaProperties.TopicSettings settings = bound(Map.of(
+                    "contexa.security.kafka.topic.event-partitions", "12",
+                    "contexa.security.kafka.topic.dlq-partitions", "3",
+                    "contexa.security.kafka.topic.dlq-replicas", "3"));
+            for (NewTopic topic : new KafkaTopicConfiguration().topicsToMake(settings)) {
+                if (topic.name().equals("ctxa.shop.security-events-dlq")) {
+                    assertThat(topic.numPartitions()).isEqualTo(3);
+                    assertThat(topic.replicationFactor()).isEqualTo((short) 3);
+                } else {
+                    assertThat(topic.numPartitions()).as(topic.name()).isEqualTo(12);
                 }
             }
         }

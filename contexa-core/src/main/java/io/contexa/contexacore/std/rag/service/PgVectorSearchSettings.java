@@ -15,9 +15,11 @@
  */
 package io.contexa.contexacore.std.rag.service;
 
+import io.contexa.contexacore.std.llm.gate.GatedEmbeddingModel;
 import io.contexa.contexacore.std.rag.properties.PgVectorStoreProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,12 +47,18 @@ public class PgVectorSearchSettings {
     private static final int[] ITERATIVE_SCAN_VERSION = {0, 8, 0};
 
     private final int efSearch;
+    private final GatedEmbeddingModel gatedEmbeddingModel;
     private final ConcurrentMap<DataSource, TransactionTemplate> transactions = new ConcurrentHashMap<>();
     private final ConcurrentMap<DataSource, Boolean> iterativeScan = new ConcurrentHashMap<>();
 
     public PgVectorSearchSettings(PgVectorStoreProperties properties) {
+        this(properties, null);
+    }
+
+    public PgVectorSearchSettings(PgVectorStoreProperties properties, EmbeddingModel embeddingModel) {
         PgVectorStoreProperties source = properties != null ? properties : new PgVectorStoreProperties();
         this.efSearch = source.getHnsw().getEfSearch();
+        this.gatedEmbeddingModel = embeddingModel instanceof GatedEmbeddingModel gated ? gated : null;
     }
 
     public List<Document> search(VectorStore vectorStore, SearchRequest request) {
@@ -61,17 +69,26 @@ public class PgVectorSearchSettings {
         DataSource dataSource = jdbcTemplate.getDataSource();
         boolean personal = VectorSearchScope.of(request.getFilterExpression()).personal();
         boolean iterative = !personal && iterativeScanSupported(jdbcTemplate, dataSource);
-        return transactions.computeIfAbsent(dataSource, PgVectorSearchSettings::readOnlyTransaction).execute(status -> {
-            if (personal) {
-                jdbcTemplate.execute("SET LOCAL enable_indexscan = off");
-            } else {
-                jdbcTemplate.execute("SET LOCAL hnsw.ef_search = " + efSearch);
-                if (iterative) {
-                    jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = strict_order");
+        // Compute the query embedding before opening the JDBC transaction so slow embedding HTTP calls
+        // and ModelServerGate waits never hold a PostgreSQL connection idle in transaction.
+        String query = request.getQuery();
+        float[] precomputed = null;
+        if (gatedEmbeddingModel != null && query != null && !query.isEmpty()) {
+            precomputed = gatedEmbeddingModel.embed(query);
+        }
+        try (GatedEmbeddingModel.PrecomputedScope ignored = GatedEmbeddingModel.withPrecomputed(query, precomputed)) {
+            return transactions.computeIfAbsent(dataSource, PgVectorSearchSettings::readOnlyTransaction).execute(status -> {
+                if (personal) {
+                    jdbcTemplate.execute("SET LOCAL enable_indexscan = off");
+                } else {
+                    jdbcTemplate.execute("SET LOCAL hnsw.ef_search = " + efSearch);
+                    if (iterative) {
+                        jdbcTemplate.execute("SET LOCAL hnsw.iterative_scan = strict_order");
+                    }
                 }
-            }
-            return vectorStore.similaritySearch(request);
-        });
+                return vectorStore.similaritySearch(request);
+            });
+        }
     }
 
     /** The JDBC template of a pgvector store, the one it searches with; null for any other store. */

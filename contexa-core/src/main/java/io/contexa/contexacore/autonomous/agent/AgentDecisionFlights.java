@@ -61,11 +61,15 @@ import java.util.concurrent.locks.ReentrantLock;
 @Slf4j
 public final class AgentDecisionFlights {
 
-    /** How often a follower reads the stored state while it waits. */
+    /** Initial poll interval a follower uses while waiting for a remote flight or queue slot. */
     private static final long POLL_MILLIS = 25L;
+    /** Cap for exponential backoff polling in distributed mode to avoid excessive Redis RTTs under burst load. */
+    private static final long MAX_POLL_MILLIS = 150L;
     /** How long passes count as waiting for a verdict that never lands. */
     private static final long PASS_WINDOW_MILLIS = 60_000L;
     private static final int IDLE_SUBJECTS_KEPT = 10_000;
+    /** Default hard cap on concurrent followers per single flight key (preserves 200-way coalescing contract while bounding unbounded bursts). */
+    public static final int DEFAULT_MAX_FOLLOWERS_PER_FLIGHT = 256;
 
     /**
      * @param enabled              off, every request is analysed on its own as before
@@ -86,9 +90,9 @@ public final class AgentDecisionFlights {
             passFamilies = passFamilies == null ? Set.of() : Set.copyOf(passFamilies);
         }
 
-        /** The defaults: 3 analyses, a queue of 20, 10 seconds, 3 passes of a read. Off. */
+        /** The defaults: 3 analyses, a queue of 20, 40 seconds, 3 passes of a read. On by default. */
         public static Settings defaults() {
-            return new Settings(false, 3, 20, Duration.ofSeconds(40), 3, Set.of(ActionFamily.READ));
+            return new Settings(true, 3, 20, Duration.ofSeconds(40), 3, Set.of(ActionFamily.READ));
         }
     }
 
@@ -217,6 +221,8 @@ public final class AgentDecisionFlights {
         /** Held while the anchor is made, so that the followers wait for it without pinning a virtual thread. */
         final ReentrantLock anchorLock = new ReentrantLock();
         final long startedAt = System.nanoTime();
+        /** Current active followers waiting on this flight; guarded by SubjectState.lock. */
+        int followers;
         volatile Throwable failure;
         volatile boolean abandoned;
 
@@ -253,6 +259,7 @@ public final class AgentDecisionFlights {
     @Nullable
     private final AgentDecisionFlightsStore distributedStore;
     private final Clock clock;
+    private final int maxFollowersPerFlight;
     private final Map<String, SubjectState> states = new ConcurrentHashMap<>();
     private final Map<String, LocalDistributedFlight> localDistributedFlights = new ConcurrentHashMap<>();
     private final AtomicLong flightCount = new AtomicLong();
@@ -272,9 +279,19 @@ public final class AgentDecisionFlights {
 
     public AgentDecisionFlights(Settings settings, @Nullable AgentDecisionFlightsStore distributedStore,
                                 @Nullable Clock clock) {
+        this(settings, distributedStore, clock, DEFAULT_MAX_FOLLOWERS_PER_FLIGHT);
+    }
+
+    public AgentDecisionFlights(Settings settings, @Nullable AgentDecisionFlightsStore distributedStore,
+                                @Nullable Clock clock, int maxFollowersPerFlight) {
         this.settings = settings != null ? settings : Settings.defaults();
         this.distributedStore = distributedStore;
         this.clock = clock != null ? clock : Clock.systemUTC();
+        this.maxFollowersPerFlight = Math.max(0, maxFollowersPerFlight);
+    }
+
+    public int maxFollowersPerFlight() {
+        return maxFollowersPerFlight;
     }
 
     public boolean enabled() {
@@ -301,6 +318,10 @@ public final class AgentDecisionFlights {
         if (distributedStore != null) {
             return executeDistributed(request, ground, analysis, distributedStore);
         }
+        return executeLocal(request, ground, analysis);
+    }
+
+    private <R> Result<R> executeLocal(Request request, Ground ground, Callable<R> analysis) throws Exception {
         long deadline = System.nanoTime() + settings.maxWait().toNanos();
         SubjectState state = states.computeIfAbsent(request.subjectKey(), key -> new SubjectState());
         boolean queued = false;
@@ -356,9 +377,16 @@ public final class AgentDecisionFlights {
                                     TimeUnit.MILLISECONDS);
                             continue;
                         }
-                    } else if (queued) {
-                        state.queued--;
-                        queued = false;
+                    } else {
+                        if (queued) {
+                            state.queued--;
+                            queued = false;
+                        }
+                        if (maxFollowersPerFlight > 0 && toFollow.followers >= maxFollowersPerFlight) {
+                            busyCount.incrementAndGet();
+                            return Result.busy();
+                        }
+                        toFollow.followers++;
                     }
                 } finally {
                     state.lock.unlock();
@@ -383,7 +411,17 @@ public final class AgentDecisionFlights {
                     return lead(request, ground, state, mine, analysis, fromAnalysis);
                 }
                 followerCount.incrementAndGet();
-                Result<R> followed = follow(request, ground, toFollow, deadline);
+                Result<R> followed;
+                try {
+                    followed = follow(request, ground, toFollow, deadline);
+                } finally {
+                    state.lock.lock();
+                    try {
+                        toFollow.followers = Math.max(0, toFollow.followers - 1);
+                    } finally {
+                        state.lock.unlock();
+                    }
+                }
                 if (followed != null) {
                     return followed;
                 }
@@ -632,6 +670,7 @@ public final class AgentDecisionFlights {
         String ticketId = UUID.randomUUID().toString();
         boolean queued = false;
         boolean joined = false;
+        long waitPollMs = POLL_MILLIS;
         Throwable[] fromAnalysis = new Throwable[1];
         try {
             while (true) {
@@ -646,7 +685,7 @@ public final class AgentDecisionFlights {
                 joined = false;
                 AgentDecisionFlightsStore.AcquireResult acquired = store.acquireOrJoin(
                         request.subjectKey(), request.flightKey(), request.sensitive(), request.resource(),
-                        settings.maxInFlightAnalyses(), settings.queueCapacity(), ticketId,
+                        settings.maxInFlightAnalyses(), settings.queueCapacity(), maxFollowersPerFlight, ticketId,
                         clock.millis(), leaseMs, queueDeadlineMs);
                 switch (acquired.outcome()) {
                     case LEAD -> {
@@ -671,7 +710,12 @@ public final class AgentDecisionFlights {
                     case FOLLOW -> {
                         queued = false;
                         followerCount.incrementAndGet();
-                        Result<R> followed = followDistributed(store, request, ground, acquired, deadline);
+                        Result<R> followed;
+                        try {
+                            followed = followDistributed(store, request, ground, acquired, deadline);
+                        } finally {
+                            store.leaveFollower(request.subjectKey(), acquired.token(), ticketId);
+                        }
                         if (followed != null) {
                             return followed;
                         }
@@ -691,8 +735,9 @@ public final class AgentDecisionFlights {
                             busyCount.incrementAndGet();
                             return Result.busy();
                         }
-                        long slice = Math.max(1L, Math.min(POLL_MILLIS, TimeUnit.NANOSECONDS.toMillis(remaining)));
+                        long slice = Math.max(1L, Math.min(waitPollMs, TimeUnit.NANOSECONDS.toMillis(remaining)));
                         Thread.sleep(slice);
+                        waitPollMs = Math.min(MAX_POLL_MILLIS, waitPollMs * 2L);
                     }
                 }
             }
@@ -704,9 +749,9 @@ public final class AgentDecisionFlights {
                 throw machinery;
             }
             fallbackCount.incrementAndGet();
-            log.error("[AgentDecisionFlights] Distributed flights failed; the request is analysed on its own: subject={}",
+            log.error("[AgentDecisionFlights] Distributed flights failed; falling back to local flights: subject={}",
                     request.subjectKey(), machinery);
-            return Result.led(analysis.call());
+            return executeLocal(request, ground, analysis);
         } finally {
             if (queued) {
                 store.leaveQueue(request.subjectKey(), ticketId);
@@ -758,13 +803,14 @@ public final class AgentDecisionFlights {
                                             long deadline) throws Exception {
         String token = joined.token();
         LocalDistributedFlight local = token != null ? localDistributedFlights.get(token) : null;
+        long pollMs = POLL_MILLIS;
         while (true) {
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) {
                 busyCount.incrementAndGet();
                 return Result.busy();
             }
-            long slice = Math.max(1L, Math.min(POLL_MILLIS, TimeUnit.NANOSECONDS.toMillis(remaining)));
+            long slice = Math.max(1L, Math.min(pollMs, TimeUnit.NANOSECONDS.toMillis(remaining)));
             if (local != null) {
                 if (local.finished.await(slice, TimeUnit.MILLISECONDS)) {
                     if (local.failure != null) {
@@ -775,6 +821,7 @@ public final class AgentDecisionFlights {
             } else {
                 Thread.sleep(slice);
             }
+            pollMs = Math.min(MAX_POLL_MILLIS, pollMs * 2L);
             ZeroTrustAction restriction = ground.restriction(request);
             if (restriction != null) {
                 restrictedCount.incrementAndGet();

@@ -168,7 +168,7 @@ class KafkaConfigurationClientSettingsTest {
             assertThat(consumer(context)).containsEntry(ConsumerConfig.GROUP_ID_CONFIG, "security-plane-consumer")
                     .containsEntry(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest")
                     .containsEntry(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false)
-                    .containsEntry(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 500);
+                    .containsEntry(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
             assertThat(producer(context)).containsEntry(ProducerConfig.ACKS_CONFIG, "all");
         });
     }

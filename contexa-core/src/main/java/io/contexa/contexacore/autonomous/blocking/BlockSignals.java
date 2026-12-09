@@ -85,19 +85,22 @@ final class BlockSignals {
     }
 
     boolean cuts(String userId, long responseStartNanos) {
-        Signal signal = current(userId);
+        if (signals.isEmpty() && probe == null) {
+            return false;
+        }
+        String key = ZeroTrustUserKey.of(userId);
+        Signal signal = currentByKey(key);
         if (signal != null && signal.receivedNanos() - responseStartNanos >= 0) {
             return true;
         }
-        return blockedInForce(userId, responseStartNanos);
+        return blockedInForce(userId, key, responseStartNanos);
     }
 
-    private boolean blockedInForce(String userId, long responseStartNanos) {
+    private boolean blockedInForce(String userId, String key, long responseStartNanos) {
         if (probe == null) {
             return false;
         }
         long now = now();
-        String key = ZeroTrustUserKey.of(userId);
         Long last = probedAt.get(key);
         long since = last != null && last - responseStartNanos > 0 ? last : responseStartNanos;
         if (now - since < probeIntervalNanos) {
@@ -119,7 +122,10 @@ final class BlockSignals {
     }
 
     private Signal current(String userId) {
-        String key = ZeroTrustUserKey.of(userId);
+        return currentByKey(ZeroTrustUserKey.of(userId));
+    }
+
+    private Signal currentByKey(String key) {
         Signal signal = signals.get(key);
         if (signal != null && expired(signal, now())) {
             signals.remove(key, signal);

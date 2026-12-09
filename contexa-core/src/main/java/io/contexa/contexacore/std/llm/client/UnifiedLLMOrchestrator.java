@@ -44,9 +44,10 @@ import java.util.regex.Pattern;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -135,16 +136,33 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     private volatile ObservationRegistry observationRegistry = ObservationRegistry.NOOP;
     private volatile ModelServerGates modelServerGates;
     private final ProviderThrottle providerThrottle = new ProviderThrottle();
+    private static final int MAX_PROVIDER_CALL_THREADS = 128;
+    private static final int PROVIDER_CALL_QUEUE_CAPACITY = 512;
     private static final AtomicInteger PROVIDER_CALL_THREAD_SEQUENCE = new AtomicInteger();
-    private static final ExecutorService PROVIDER_CALL_EXECUTOR = Executors.newCachedThreadPool(
-            ContexaVirtualThreads.applicationFactory("contexa-llm-provider-call-", new ThreadFactory() {
-        @Override
-        public Thread newThread(Runnable runnable) {
-            Thread thread = new Thread(runnable, "contexa-llm-provider-call-" + PROVIDER_CALL_THREAD_SEQUENCE.incrementAndGet());
-            thread.setDaemon(true);
-            return thread;
+
+    /** Lazy holder so {@link ContexaVirtualThreads#bind} has run before the executor is built, and bounded on platform threads. */
+    private static final class ProviderCallPool {
+
+        private static final ExecutorService EXECUTOR = create();
+
+        private static ExecutorService create() {
+            ThreadFactory factory = ContexaVirtualThreads.applicationFactory("contexa-llm-provider-call-", runnable -> {
+                Thread thread = new Thread(runnable,
+                        "contexa-llm-provider-call-" + PROVIDER_CALL_THREAD_SEQUENCE.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            });
+            ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                    MAX_PROVIDER_CALL_THREADS,
+                    MAX_PROVIDER_CALL_THREADS,
+                    60L,
+                    TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(PROVIDER_CALL_QUEUE_CAPACITY),
+                    factory);
+            pool.allowCoreThreadTimeOut(true);
+            return pool;
         }
-    }));
+    }
 
     private static final List<String> SECURITY_DECISION_PARSER_METADATA_KEYS = List.of(
             "securityDecisionParsingMode",
@@ -760,7 +778,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         }
         // The call runs as a model call of Contexa: a model client's own retry stops at once for an unreachable server.
         ModelCall modelCall = new ModelCall();
-        Future<T> future = PROVIDER_CALL_EXECUTOR.submit(() -> ModelCallScope.call(modelCall, providerCall));
+        Future<T> future = ProviderCallPool.EXECUTOR.submit(() -> ModelCallScope.call(modelCall, providerCall));
         try {
             return future.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {

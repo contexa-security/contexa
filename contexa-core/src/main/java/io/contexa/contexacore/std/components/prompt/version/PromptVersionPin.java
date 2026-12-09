@@ -61,17 +61,38 @@ public final class PromptVersionPin {
             return forced;
         }
         Pinned current = pinned.get();
-        if (request != null && current != null && current.request().get() == request) {
-            return current.choice();
+        if (current != null) {
+            Object pinnedRequest = current.request().get();
+            if (pinnedRequest == null) {
+                pinned.remove();
+            } else if (request != null && pinnedRequest == request) {
+                return current.choice();
+            }
         }
         PromptVersionInUse.Choice choice = choose.get();
-        pinned.set(new Pinned(new WeakReference<>(request), choice));
+        if (request != null) {
+            pinned.set(new Pinned(new WeakReference<>(request), choice));
+        } else {
+            pinned.remove();
+        }
         return choice;
     }
 
-    /** The version of the last request on this thread, for the descriptor of its call; else a new choice. */
+    /** The version of the last live request on this thread, for the descriptor of its call; else a new choice. */
     public PromptVersionInUse.Choice last(Supplier<PromptVersionInUse.Choice> choose) {
         Pinned current = pinned.get();
-        return current != null ? current.choice() : choose.get();
+        if (current != null) {
+            if (current.request().get() == null) {
+                pinned.remove();
+            } else {
+                return current.choice();
+            }
+        }
+        return choose.get();
+    }
+
+    /** Clears any pinned prompt version held by the current thread. */
+    public void clear() {
+        pinned.remove();
     }
 }

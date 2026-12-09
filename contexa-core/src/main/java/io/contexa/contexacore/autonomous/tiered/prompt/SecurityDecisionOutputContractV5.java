@@ -37,7 +37,9 @@ public final class SecurityDecisionOutputContractV5 {
     /** The keys of a v5 answer, in the order the system text names them. */
     public static final List<String> KEYS = List.of("action", "riskScore", "hypothesis", "reasonCodes", "reason");
 
-    private static final String PROVIDER_SCHEMA = writeProviderSchema(true);
+    // Code meanings are already declared verbatim in the system prompt; duplicating them in the JSON schema wastes
+    // ~1,000-3,100 cached tokens per call without improving decision accuracy (verified via 12-case live replay A/B).
+    private static final String PROVIDER_SCHEMA = writeProviderSchema(false);
     private static final String TEXT_SCHEMA = writeProviderSchema(false);
 
     private SecurityDecisionOutputContractV5() {

@@ -62,6 +62,7 @@ import io.contexa.contexacore.autonomous.saas.SaasThreatKnowledgePackService;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.decision.DecisionFacts;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
+import io.contexa.contexacore.autonomous.telemetry.SecurityEventTelemetryContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionCitationCheck;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionContext;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV5;
@@ -111,6 +112,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -132,7 +134,6 @@ import reactor.core.publisher.Mono;
 @Slf4j
 public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy {
 
-    private static final ExecutorService RAG_EXECUTOR = createRagExecutor();
     private static final Duration MISSING_USER_ID_LOG_INTERVAL = Duration.ofMinutes(5);
     private static final String SAME_RESOURCE_RAG_ALLOW_REASONING =
             "Authorization allows access, and authorized RAG is relevant to the same resource.";
@@ -146,20 +147,42 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             "Authorization allows access with a limited baseline, "
                     + "and no concrete risk or verification requirement is present.";
 
-    private static ExecutorService createRagExecutor() {
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(
-                32, 32, 60L, TimeUnit.SECONDS,
-                new LinkedBlockingQueue<>(500),
-                ContexaVirtualThreads.applicationFactory("contexa-tiered-rag-worker-", r -> {
-                    Thread thread = new Thread(r, "contexa-tiered-rag-worker");
-                    thread.setDaemon(true);
-                    return thread;
-                }),
-                new ContexaWorkCallerRunsPolicy()
-        );
-        // threads that have nothing to do are given back: the pool grows with the work and shrinks without it
-        pool.allowCoreThreadTimeOut(true);
-        return pool;
+    /**
+     * Lazy holder so {@link ContexaVirtualThreads#bind} runs before the RAG pools create their thread factories.
+     * Sub-queries submitted by {@link #searchBySimilarity} use a distinct executor from {@link #EXECUTOR} to
+     * prevent thread-pool starvation deadlock when concurrent parent lookups fill {@link #EXECUTOR} and join on
+     * child futures.
+     */
+    private static final class RagExecutorHolder {
+
+        private static final ExecutorService EXECUTOR = createRagExecutor("contexa-tiered-rag-worker-", 32, 32);
+        private static final Executor SUBQUERY_EXECUTOR = ContexaVirtualThreads.isApplicationVirtual()
+                ? ContexaVirtualThreads.applicationVirtualExecutor("contexa-tiered-rag-subquery-")
+                : createRagExecutor("contexa-tiered-rag-subquery-", 32, 64);
+
+        private static ExecutorService createRagExecutor(String prefix, int core, int max) {
+            ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                    core, max, 60L, TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(500),
+                    ContexaVirtualThreads.applicationFactory(prefix, r -> {
+                        Thread thread = new Thread(r, prefix + "0");
+                        thread.setDaemon(true);
+                        return thread;
+                    }),
+                    new ContexaWorkCallerRunsPolicy()
+            );
+            // threads that have nothing to do are given back: the pool grows with the work and shrinks without it
+            pool.allowCoreThreadTimeOut(true);
+            return pool;
+        }
+    }
+
+    private static ExecutorService ragExecutor() {
+        return RagExecutorHolder.EXECUTOR;
+    }
+
+    private static Executor ragSubqueryExecutor() {
+        return RagExecutorHolder.SUBQUERY_EXECUTOR;
     }
 
     protected static final PipelineConfiguration SECURITY_DECISION_PIPELINE_CONFIGURATION =
@@ -415,7 +438,14 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         ModelCallTimer timer = ModelCallTimer.start(limitMs).withDeadline(processingDeadline(event))
                 .firstInLine(event != null && event.getMetadata() != null
                         && Boolean.TRUE.equals(event.getMetadata().get(AnalysisTurn.FIRST_DECISION)));
-        Callable<T> work = pipeline::block;
+        Callable<T> work = () -> {
+            if (event == null) {
+                return pipeline.block();
+            }
+            try (SecurityEventTelemetryContext.Scope ignored = SecurityEventTelemetryContext.open(event)) {
+                return pipeline.block();
+            }
+        };
         CompletableFuture<T> future = Mono.fromCallable(timer.bind(work))
                 .subscribeOn(ContexaBackgroundExecution.scheduler())
                 .toFuture();
@@ -982,7 +1012,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             // 1. Search behavior documents scoped to the current user.
             CompletableFuture<List<Document>> personalFuture = CompletableFuture.supplyAsync(() ->
                     searchBehaviorDocuments(query, requestedTopK, similarityThreshold,
-                            buildBehaviorFilterForUser(userId, retrievalPurpose, resourceScope, sessionIds)), RAG_EXECUTOR);
+                            buildBehaviorFilterForUser(userId, retrievalPurpose, resourceScope, sessionIds)), ragSubqueryExecutor());
 
             // 2. Search broader related context when it differs from the personal query.
             String broadQuery = buildBroadRelatedContextQuery(event, targetResource);
@@ -991,7 +1021,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             CompletableFuture<List<Document>> broadFuture = runBroad
                     ? CompletableFuture.supplyAsync(() ->
                             searchBehaviorDocuments(broadQuery, requestedTopK, broadThreshold,
-                                    buildBehaviorFilterForUser(userId, retrievalPurpose, resourceScope, sessionIds)), RAG_EXECUTOR)
+                                    buildBehaviorFilterForUser(userId, retrievalPurpose, resourceScope, sessionIds)), ragSubqueryExecutor())
                     : CompletableFuture.completedFuture(Collections.emptyList());
 
             // 3. Search the user baseline context when it adds another signal.
@@ -1002,7 +1032,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             CompletableFuture<List<Document>> baselineFuture = runBaseline
                     ? CompletableFuture.supplyAsync(() ->
                             searchBehaviorDocuments(userBaselineQuery, requestedTopK, 0.0d,
-                                    buildBehaviorFilterForUser(userId, retrievalPurpose, resourceScope, sessionIds)), RAG_EXECUTOR)
+                                    buildBehaviorFilterForUser(userId, retrievalPurpose, resourceScope, sessionIds)), ragSubqueryExecutor())
                     : CompletableFuture.completedFuture(Collections.emptyList());
 
             // 4. Search supporting organization documents when the personal baseline is not established.
@@ -1028,7 +1058,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                                     organizationId,
                                     retrievalPurpose,
                                     userId);
-                        }, RAG_EXECUTOR)
+                        }, ragSubqueryExecutor())
                     : CompletableFuture.completedFuture(Collections.emptyList());
 
             // 5. Wait for the parallel RAG searches and merge the results.
@@ -1119,11 +1149,18 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         Queue<AuthorizedPromptContext> similarAudits = holdPromptContextAudits(similarSearchId);
         List<Document> exact;
         List<Document> similar;
+        long startedAt = System.currentTimeMillis();
+        long similarWaitBudgetMs = resolveSimilarCaseWaitBudgetMs();
+        boolean backgroundWarmup = shouldContinueSimilarWarmupAfterBudget();
         try {
             CompletableFuture<List<Document>> exactLookup = CompletableFuture.supplyAsync(
-                    () -> searchPastRecordsExactly(event, searchId, retrievalPurpose, requestedTopK), RAG_EXECUTOR);
-            similar = similarCases(copy, similarSearchId, retrievalPurpose, requestedTopK, similarityThreshold);
+                    () -> searchPastRecordsExactly(event, searchId, retrievalPurpose, requestedTopK), ragExecutor());
+            CompletableFuture<List<Document>> similarLookup = CompletableFuture.supplyAsync(
+                    () -> similarCases(copy, similarSearchId, retrievalPurpose, requestedTopK, similarityThreshold),
+                    ragExecutor());
+            // Always keep the fast SQL exact lookup records first so a slow embedding search never discards them.
             exact = joinExactLookup(exactLookup);
+            similar = awaitSimilarLookup(similarLookup, startedAt, similarWaitBudgetMs, backgroundWarmup, copy);
         }
         finally {
             releasePromptContextAudits(searchId);
@@ -1131,6 +1168,47 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             captureHeldPromptContextAudits(event, retrievalPurpose, exactAudits, similarAudits);
         }
         return SimilarCases.join(exact, similar);
+    }
+
+    /** Wait budget for the optional embedding similarity search; 0 or less waits without an extra cap (Layer 2). */
+    protected long resolveSimilarCaseWaitBudgetMs() {
+        return 0L;
+    }
+
+    /** Whether an embedding similarity search that outlives the Layer 1 wait budget keeps running to warm the cache. */
+    protected boolean shouldContinueSimilarWarmupAfterBudget() {
+        return true;
+    }
+
+    private List<Document> awaitSimilarLookup(CompletableFuture<List<Document>> similarLookup,
+                                              long startedAt,
+                                              long waitBudgetMs,
+                                              boolean backgroundWarmup,
+                                              SecurityEvent copy) {
+        try {
+            if (waitBudgetMs <= 0L) {
+                return similarLookup.get();
+            }
+            long elapsedMs = Math.max(0L, System.currentTimeMillis() - startedAt);
+            long remainingMs = Math.max(1L, waitBudgetMs - elapsedMs);
+            return similarLookup.get(remainingMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException timedOut) {
+            if (!backgroundWarmup) {
+                similarLookup.cancel(true);
+            }
+            log.warn("[{}] Similar case search exceeded {}ms wait budget; preserving exact past records for event {}",
+                    getLayerName(), waitBudgetMs, copy != null ? copy.getEventId() : "unknown");
+            return List.of();
+        } catch (InterruptedException interrupted) {
+            similarLookup.cancel(true);
+            Thread.currentThread().interrupt();
+            return List.of();
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause() != null ? failed.getCause() : failed;
+            log.error("[{}] The similar case search failed; the exact lookup's records stay: eventId={}",
+                    getLayerName(), copy != null ? copy.getEventId() : "unknown", cause);
+            return List.of();
+        }
     }
 
     /** The similarity search of the similar cases; none when it fails, and the exact lookup's records stay. */

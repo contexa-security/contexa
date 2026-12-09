@@ -103,6 +103,8 @@ public class SecurityPlaneProperties {
         private int queueSize = 10000;
         private int batchSize = 8;
         private long flushIntervalMs = 500;
+        /** Maximum time a caller waits to enqueue into a saturated monitoring queue before shedding (0 = unbounded). */
+        private long enqueueTimeoutMs = 1000L;
         private int correlationWindowMinutes = 10;
 
         private int dedupWindowMinutes = 5;

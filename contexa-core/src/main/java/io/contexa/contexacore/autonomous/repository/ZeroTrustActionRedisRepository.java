@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -850,9 +851,17 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     SCRIPT_RESULT_SERIALIZER, finalActionKeys(userId),
                     finalActionScriptArgs(action, additionalFields).toArray());
         } catch (Exception exception) {
-            log.error("[ZeroTrustActionRedisRepository] Failed to save final action: userId={}, action={}",
-                    userId, action, exception);
-            return false;
+            if (isCrossSlotError(exception)) {
+                written = saveFinalActionCrossSlotFallback(userId, action, additionalFields,
+                        ZeroTrustActionPrecedence.keepsActiveRestriction(ZeroTrustAction.BLOCK, action),
+                        refusingActions(action, additionalFields, true),
+                        refusingUnmarkedActions(action, additionalFields),
+                        ZeroTrustActionPrecedence.keepsActiveRestriction(ZeroTrustAction.CHALLENGE, action));
+            } else {
+                log.error("[ZeroTrustActionRedisRepository] Failed to save final action: userId={}, action={}",
+                        userId, action, exception);
+                return false;
+            }
         }
         if (written == null) {
             log.error("[ZeroTrustActionRedisRepository] Final action script gave no answer: userId={}, action={}",
@@ -901,9 +910,15 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                             List.of(ZeroTrustAction.BLOCK, ZeroTrustAction.ESCALATE), List.of(ZeroTrustAction.CHALLENGE),
                             true).toArray());
         } catch (Exception exception) {
-            log.error("[ZeroTrustActionRedisRepository] Failed to save an undecided CHALLENGE: userId={}", userId,
-                    exception);
-            return FinalActionWrite.FAILED;
+            if (isCrossSlotError(exception)) {
+                written = saveFinalActionCrossSlotFallback(userId, ZeroTrustAction.CHALLENGE, challenge, true,
+                        List.of(ZeroTrustAction.BLOCK, ZeroTrustAction.ESCALATE), List.of(ZeroTrustAction.CHALLENGE),
+                        true);
+            } else {
+                log.error("[ZeroTrustActionRedisRepository] Failed to save an undecided CHALLENGE: userId={}", userId,
+                        exception);
+                return FinalActionWrite.FAILED;
+            }
         }
         if (written == null) {
             return FinalActionWrite.FAILED;
@@ -1513,6 +1528,104 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                 ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId),
                 ZeroTrustRedisKeys.userBlocked(userId),
                 ZeroTrustRedisKeys.autonomousChallengeHold(userId));
+    }
+
+    private static boolean isCrossSlotError(Throwable error) {
+        Throwable cursor = error;
+        int depth = 0;
+        while (cursor != null && depth++ < 8) {
+            String message = cursor.getMessage();
+            if (message != null && message.toUpperCase(Locale.ROOT).contains("CROSSSLOT")) {
+                return true;
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
+    }
+
+    private List<ZeroTrustAction> refusingActions(ZeroTrustAction action, Map<String, Object> additionalFields,
+                                                  boolean technical) {
+        List<ZeroTrustAction> restrictions = List.of(ZeroTrustAction.BLOCK, ZeroTrustAction.CHALLENGE,
+                ZeroTrustAction.ESCALATE);
+        return restrictions.stream()
+                .filter(active -> ZeroTrustActionPrecedence.keepsActiveRestriction(active, technical, action, additionalFields))
+                .toList();
+    }
+
+    private List<ZeroTrustAction> refusingUnmarkedActions(ZeroTrustAction action, Map<String, Object> additionalFields) {
+        List<ZeroTrustAction> refusing = refusingActions(action, additionalFields, true);
+        List<ZeroTrustAction> restrictions = List.of(ZeroTrustAction.BLOCK, ZeroTrustAction.CHALLENGE,
+                ZeroTrustAction.ESCALATE);
+        return restrictions.stream()
+                .filter(active -> !refusing.contains(active)
+                        && ZeroTrustActionPrecedence.keepsActiveRestriction(active, false, action, additionalFields))
+                .toList();
+    }
+
+    /**
+     * Redis Cluster fallback when keys hash to different slots and multi-key {@link #SAVE_FINAL_ACTION_SCRIPT} fails
+     * with CROSSSLOT: enforces the exact same precedence checks using single-key operations while preserving the
+     * existing key format for rolling compatibility.
+     */
+    private Long saveFinalActionCrossSlotFallback(String userId, ZeroTrustAction action,
+                                                  Map<String, Object> additionalFields,
+                                                  boolean refusedByBlockFlag,
+                                                  List<ZeroTrustAction> refusing,
+                                                  List<ZeroTrustAction> refusingUnmarked,
+                                                  boolean refusedByHold) {
+        try {
+            if (refusedByBlockFlag && "true".equals(stringRedisTemplate.opsForValue().get(ZeroTrustRedisKeys.userBlocked(userId)))) {
+                return 0L;
+            }
+            Map<Object, Object> currentAnalysis = readAnalysis(userId);
+            Object rawCurrent = currentAnalysis.get("action");
+            ZeroTrustAction currentAction = rawCurrent != null ? ZeroTrustAction.fromString(rawCurrent.toString()) : null;
+            if (currentAction != null) {
+                if (refusing.contains(currentAction)) {
+                    return 0L;
+                }
+                boolean technical = currentAnalysis.containsKey(TECHNICAL_CHALLENGE);
+                if (!technical && refusingUnmarked.contains(currentAction)) {
+                    return 0L;
+                }
+            }
+            Object contextBindingHash = additionalFields.get("contextBindingHash");
+            if (refusedByHold) {
+                String holdKey = ZeroTrustRedisKeys.autonomousChallengeHold(userId);
+                if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(holdKey))) {
+                    boolean answered = contextBindingHash != null
+                            && Boolean.TRUE.equals(stringRedisTemplate.opsForHash().hasKey(holdKey, contextBindingHash.toString()));
+                    if (!answered) {
+                        return 0L;
+                    }
+                }
+            }
+            Map<String, Object> fields = new HashMap<>();
+            if (currentAction != null) {
+                fields.put("previousAction", currentAction.name());
+            } else if (rawCurrent != null) {
+                fields.put("previousAction", rawCurrent.toString());
+            }
+            fields.put("action", action.name());
+            fields.put("updatedAt", Instant.now().toString());
+            fields.putAll(additionalFields);
+            replaceAnalysisAtomically(ZeroTrustRedisKeys.autonomousActionAnalysis(userId), fields,
+                    ttlOf(action, additionalFields));
+            stringRedisTemplate.opsForValue().set(ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId),
+                    action.name(), LAST_VERIFIED_ACTION_TTL);
+            String lastContextKey = ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId);
+            if (contextBindingHash != null) {
+                stringRedisTemplate.opsForValue().set(lastContextKey, contextBindingHash.toString(),
+                        LAST_VERIFIED_ACTION_TTL);
+            } else {
+                stringRedisTemplate.delete(lastContextKey);
+            }
+            return 1L;
+        } catch (Exception fallbackFailure) {
+            log.error("[ZeroTrustActionRedisRepository] CROSSSLOT fallback failed: userId={}, action={}",
+                    userId, action, fallbackFailure);
+            return null;
+        }
     }
 
     private List<byte[]> finalActionScriptArgs(ZeroTrustAction action, Map<String, Object> additionalFields) {

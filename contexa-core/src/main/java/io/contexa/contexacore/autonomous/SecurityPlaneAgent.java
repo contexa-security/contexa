@@ -1128,6 +1128,8 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         }
 
         CompletableFuture<SecurityEventContext> processingFuture = new CompletableFuture<>();
+        AtomicReference<Thread> workerThread = new AtomicReference<>();
+        AtomicBoolean timedOut = new AtomicBoolean(false);
         long submittedAt = System.currentTimeMillis();
         long deadlineAt = submittedAt + timeoutMs;
         event.addMetadata("analysisSubmittedAt", submittedAt);
@@ -1136,6 +1138,14 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
 
         try {
             llmAnalysisExecutor.execute(AnalysisTurn.of(() -> {
+            if (timedOut.get()) {
+                return;
+            }
+            workerThread.set(Thread.currentThread());
+            if (timedOut.get()) {
+                workerThread.set(null);
+                return;
+            }
             try (SecurityEventTelemetryContext.Scope ignored = SecurityEventTelemetryContext.open(event)) {
                 long executionStartedAt = System.currentTimeMillis();
                 event.addMetadata("analysisExecutionStartedAt", executionStartedAt);
@@ -1160,6 +1170,9 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
             } catch (Throwable throwable) {
                 processingFuture.completeExceptionally(throwable);
             } finally {
+                workerThread.set(null);
+                // Clear any late interrupt delivered by a timeout cancel so pooled worker threads stay clean.
+                Thread.interrupted();
                 event.addMetadata("analysisExecutionFinishedAt", System.currentTimeMillis());
             }
         }, Boolean.TRUE.equals(event.getMetadata().get(AnalysisTurn.FIRST_DECISION))));
@@ -1183,15 +1196,22 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
             }
             return context;
         } catch (TimeoutException timeoutException) {
+            timedOut.set(true);
             processingFuture.cancel(true);
+            Thread running = workerThread.getAndSet(null);
+            if (running != null) {
+                running.interrupt();
+            }
             event.addMetadata("analysisCompletedAt", System.currentTimeMillis());
             event.addMetadata(SecurityEventProcessor.PROCESSING_TIMED_OUT, true);
             event.addMetadata("decisionFailureCategory", "EVENT_TIMEOUT");
             event.addMetadata(PROCESSING_TIMEOUT_MS, timeoutMs);
             event.addMetadata(PROCESSING_TIMEOUT_AT, System.currentTimeMillis());
             event.addMetadata(PROCESSING_TIMEOUT_CANCELLATION_REQUESTED, true);
-            recordTimeoutObservation(event, "Event processing timeout: budget exceeded");
+            // Release ownership before writing the timeout observation so a timed-out worker thread cannot pass
+            // an ownership check and enforce a late decision concurrently while the observation is being persisted.
             releaseEventProcessing(claimed);
+            recordTimeoutObservation(event, "Event processing timeout: budget exceeded");
             throw timeoutException;
         }
     }
@@ -1283,7 +1303,16 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
      */
     private void defer(SecurityEvent event, String reason, int deferredCount) {
         ScheduledExecutorService timer = judgeAgainTimer;
-        long waitMs = EVENT_PROCESSING_IN_FLIGHT.equals(reason) ? judgeAgainInterval.toMillis() * deferredCount : 0L;
+        long waitMs;
+        if (EVENT_PROCESSING_IN_FLIGHT.equals(reason)) {
+            waitMs = judgeAgainInterval.toMillis() * deferredCount;
+        } else if (deferredCount >= 1) {
+            // Exponential backoff on repeated retries (500ms, 1000ms, 2000ms, capped at 5000ms) so transient DB/LLM
+            // outages or backpressure do not burn all retries within milliseconds while keeping the first retry immediate.
+            waitMs = Math.min(5_000L, 500L << Math.min(4, deferredCount - 1));
+        } else {
+            waitMs = 0L;
+        }
         if (waitMs > 0L && timer != null && waitingForAnOwner.get() < MAX_WAITING_TO_JUDGE_AGAIN) {
             waitingForAnOwner.incrementAndGet();
             try {

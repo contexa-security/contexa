@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.service;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.context.collector.ContextObservationRecorder;
+import io.contexa.contexacore.autonomous.context.collector.DefaultSessionNarrativeCollector;
 import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeCollector;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
@@ -135,7 +136,13 @@ public class UnanalysedRequestRecorder {
         Object boundary = securityEvent.getMetadata() != null ? securityEvent.getMetadata().get("decisionBoundaryMode") : null;
         boolean enforced = (securityZeroTrustProperties == null || securityZeroTrustProperties.isEnforcementEnabled())
                 && (boundary == null || !"SHADOW".equalsIgnoreCase(boundary.toString().trim()));
-        record(securityEvent, action, counted(), enforced);
+        boolean counted = counted();
+        if (recordingLine == null) {
+            record(securityEvent, action, counted, enforced);
+            return;
+        }
+        String session = securityEvent.getSessionId() != null ? securityEvent.getSessionId() : securityEvent.getUserId();
+        recordingLine.run(session, () -> record(securityEvent, action, counted, enforced));
     }
 
     /**
@@ -179,6 +186,15 @@ public class UnanalysedRequestRecorder {
         if (securityEvent == null) {
             return;
         }
+        if (recordingLine == null) {
+            recordPassedNow(securityEvent);
+            return;
+        }
+        String session = securityEvent.getSessionId() != null ? securityEvent.getSessionId() : securityEvent.getUserId();
+        recordingLine.run(session, () -> recordPassedNow(securityEvent));
+    }
+
+    private void recordPassedNow(SecurityEvent securityEvent) {
         try {
             if (recorder.committed(securityEvent)) {
                 return;
@@ -195,7 +211,11 @@ public class UnanalysedRequestRecorder {
      */
     private void commit(SecurityEvent securityEvent, ZeroTrustAction action, boolean enforced) {
         boolean analysing = recorder.staged(securityEvent);
-        sessionNarrativeCollector.collect(securityEvent);
+        if (sessionNarrativeCollector instanceof DefaultSessionNarrativeCollector defaultCollector) {
+            defaultCollector.stageForCommitOnly(securityEvent);
+        } else {
+            sessionNarrativeCollector.collect(securityEvent);
+        }
         recorder.commit(securityEvent, action.name(), enforced);
         if (!analysing) {
             recorder.release(securityEvent);

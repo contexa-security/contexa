@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.service.impl;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.event.SecurityEventCollector;
 import io.contexa.contexacore.autonomous.event.SecurityEventListener;
+import io.contexa.contexacore.autonomous.event.listener.InMemorySecurityEventCollector;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import jakarta.annotation.PostConstruct;
@@ -28,9 +29,11 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BlockingDeque;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class SecurityMonitoringService {
@@ -50,11 +53,20 @@ public class SecurityMonitoringService {
     private final AtomicLong enqueuedCounter;
     private final AtomicLong batchDispatchCounter;
     private final AtomicLong deferredCounter;
+    private final AtomicLong droppedOnFullCounter;
     private final AtomicLong batchSequence;
     private final BlockingDeque<SecurityEvent> eventQueue;
+    /** Separate priority deque for deferred and requeued events so the single dispatcher can never deadlock on putFirst. */
+    private final ConcurrentLinkedDeque<SecurityEvent> retryDeque;
+    /** O(1) bounded size tracker for retryDeque to avoid O(N) ConcurrentLinkedDeque.size() scans and TOCTOU races. */
+    private final AtomicInteger retryQueueSize;
+    /** Standalone InMemorySecurityEventCollector dispatches on HTTP request threads, so saturated queues must fail fast. */
+    private final boolean nonBlockingCollector;
     private final AtomicBoolean running;
     private final List<Thread> dispatcherThreads;
     private final long flushIntervalMs;
+    private final long enqueueTimeoutMs;
+    private final int maxQueueSize;
     private final int batchSize;
     private final int maxBatchRequeueAttempts;
 
@@ -68,21 +80,27 @@ public class SecurityMonitoringService {
         this.enqueuedCounter = new AtomicLong(0);
         this.batchDispatchCounter = new AtomicLong(0);
         this.deferredCounter = new AtomicLong(0);
+        this.droppedOnFullCounter = new AtomicLong(0);
         this.batchSequence = new AtomicLong(0);
         this.running = new AtomicBoolean(false);
 
         SecurityPlaneProperties.MonitorSettings monitorSettings = securityPlaneProperties.getMonitor();
         int queueSize = Math.max(1, monitorSettings.getQueueSize());
+        this.maxQueueSize = queueSize;
         int configuredBatchSize = monitorSettings.getBatchSize() > 0
                 ? monitorSettings.getBatchSize()
                 : DEFAULT_BATCH_SIZE;
         this.batchSize = Math.max(1, Math.min(queueSize, configuredBatchSize));
         this.flushIntervalMs = Math.max(10L, monitorSettings.getFlushIntervalMs());
+        this.enqueueTimeoutMs = Math.max(0L, monitorSettings.getEnqueueTimeoutMs());
         SecurityPlaneProperties.AgentSettings agentSettings = securityPlaneProperties.getAgent();
         this.maxBatchRequeueAttempts = agentSettings != null
                 ? Math.max(0, agentSettings.getMaxDeferredRetries())
                 : 0;
         this.eventQueue = new LinkedBlockingDeque<>(queueSize);
+        this.retryDeque = new ConcurrentLinkedDeque<>();
+        this.retryQueueSize = new AtomicInteger(0);
+        this.nonBlockingCollector = eventCollector instanceof InMemorySecurityEventCollector;
         this.dispatcherThreads = new ArrayList<>(1);
         Thread dispatcherThread = new Thread(this::dispatchLoop, "contexa-security-monitoring-batch-dispatcher-0");
         dispatcherThread.setDaemon(true);
@@ -128,7 +146,7 @@ public class SecurityMonitoringService {
     }
 
     private void dispatchLoop() {
-        while (running.get() || !eventQueue.isEmpty()) {
+        while (running.get() || !retryDeque.isEmpty() || !eventQueue.isEmpty()) {
             List<SecurityEvent> batch = null;
             try {
                 SecurityEventBatchProcessor processor = batchProcessor;
@@ -137,14 +155,39 @@ public class SecurityMonitoringService {
                     continue;
                 }
 
-                SecurityEvent first = eventQueue.pollFirst(flushIntervalMs, TimeUnit.MILLISECONDS);
+                SecurityEvent first = pollRetry();
+                boolean firstWasRetry = first != null;
+                if (first == null) {
+                    first = eventQueue.pollFirst(flushIntervalMs, TimeUnit.MILLISECONDS);
+                }
                 if (first == null) {
                     continue;
                 }
 
                 batch = new ArrayList<>(batchSize);
                 batch.add(first);
-                eventQueue.drainTo(batch, batchSize - 1);
+                // Reserve at least half of each multi-item batch for fresh eventQueue items so a retry storm
+                // cannot starve new traffic indefinitely; if eventQueue is empty, fill remaining slots from retryDeque.
+                int maxRetryPerBatch = Math.max(1, batchSize / 2);
+                int retryTaken = firstWasRetry ? 1 : 0;
+                while (batch.size() < batchSize && retryTaken < maxRetryPerBatch) {
+                    SecurityEvent retryNext = pollRetry();
+                    if (retryNext == null) {
+                        break;
+                    }
+                    batch.add(retryNext);
+                    retryTaken++;
+                }
+                if (batch.size() < batchSize) {
+                    eventQueue.drainTo(batch, batchSize - batch.size());
+                }
+                while (batch.size() < batchSize) {
+                    SecurityEvent retryExtra = pollRetry();
+                    if (retryExtra == null) {
+                        break;
+                    }
+                    batch.add(retryExtra);
+                }
                 annotateBatch(batch);
 
                 processor.processBatch(List.copyOf(batch));
@@ -167,7 +210,25 @@ public class SecurityMonitoringService {
         for (SecurityEvent event : events) {
             try {
                 annotateQueueEnqueue(event, false, null);
-                eventQueue.putLast(event);
+                if (nonBlockingCollector) {
+                    if (!eventQueue.offerLast(event)) {
+                        long dropped = droppedOnFullCounter.incrementAndGet();
+                        log.warn("[SecurityMonitoringService] Dropping event immediately on saturated standalone queue: eventId={}, queueSize={}, totalDropped={}",
+                                event.getEventId(), maxQueueSize, dropped);
+                        settled(event);
+                        continue;
+                    }
+                } else if (enqueueTimeoutMs > 0L) {
+                    if (!eventQueue.offerLast(event, enqueueTimeoutMs, TimeUnit.MILLISECONDS)) {
+                        long dropped = droppedOnFullCounter.incrementAndGet();
+                        log.warn("[SecurityMonitoringService] Dropping event after queue remained full for {}ms: eventId={}, queueSize={}, totalDropped={}",
+                                enqueueTimeoutMs, event.getEventId(), maxQueueSize, dropped);
+                        settled(event);
+                        continue;
+                    }
+                } else {
+                    eventQueue.putLast(event);
+                }
                 enqueuedCounter.incrementAndGet();
             } catch (InterruptedException interruptedException) {
                 Thread.currentThread().interrupt();
@@ -180,15 +241,38 @@ public class SecurityMonitoringService {
         if (event == null) {
             return;
         }
-        try {
-            annotateQueueEnqueue(event, true, reason);
-            eventQueue.putFirst(event);
-            enqueuedCounter.incrementAndGet();
-            deferredCounter.incrementAndGet();
-        } catch (InterruptedException interruptedException) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while deferring security event", interruptedException);
+        annotateQueueEnqueue(event, true, reason);
+        if (!offerRetryFront(event)) {
+            long dropped = droppedOnFullCounter.incrementAndGet();
+            log.warn("[SecurityMonitoringService] Dropping deferred event because retry deque is full ({}): eventId={}, totalDropped={}",
+                    maxQueueSize, event.getEventId(), dropped);
+            settled(event);
+            return;
         }
+        enqueuedCounter.incrementAndGet();
+        deferredCounter.incrementAndGet();
+    }
+
+    private boolean offerRetryFront(SecurityEvent event) {
+        if (retryQueueSize.incrementAndGet() > maxQueueSize) {
+            retryQueueSize.decrementAndGet();
+            return false;
+        }
+        retryDeque.offerFirst(event);
+        return true;
+    }
+
+    private SecurityEvent pollRetry() {
+        SecurityEvent event = retryDeque.pollFirst();
+        if (event != null) {
+            retryQueueSize.decrementAndGet();
+        }
+        return event;
+    }
+
+    /** Number of events dropped because the monitoring queue stayed saturated past the enqueue wait limit. */
+    public long droppedOnFullCount() {
+        return droppedOnFullCounter.get();
     }
 
     /** Tells the collector the analysis is done with the event; see {@link SecurityEventCollector#settled}. */
@@ -212,11 +296,12 @@ public class SecurityMonitoringService {
                 settled(event);
                 continue;
             }
-            try {
-                eventQueue.putFirst(event);
-            } catch (InterruptedException interruptedException) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("Interrupted while requeueing failed security event batch", interruptedException);
+            if (!offerRetryFront(event)) {
+                long dropped = droppedOnFullCounter.incrementAndGet();
+                log.warn("[SecurityMonitoringService] Dropping failed batch event because retry deque is full ({}): eventId={}, totalDropped={}",
+                        maxQueueSize, event.getEventId(), dropped);
+                settled(event);
+                continue;
             }
         }
     }
@@ -310,6 +395,7 @@ public class SecurityMonitoringService {
 
             SecurityEvent processed = preprocessEventSafe(event);
             if (processed == null) {
+                settled(event);
                 return;
             }
 

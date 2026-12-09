@@ -181,6 +181,34 @@ class KafkaSecurityEventCollectorDecidedRecordTest {
         assertThatThrownBy(() -> consume(10, acknowledgment)).isInstanceOf(IllegalStateException.class);
 
         verify(acknowledgment, never()).acknowledge();
+        assertThat(decided.undecidedRecords()).isZero();
+    }
+
+    @Test
+    void repeatedFailuresDispatchDlqOnceAndDoNotStallLaterOffsets() {
+        SecurityEventListener failing = mock(SecurityEventListener.class);
+        when(failing.isActive()).thenReturn(true);
+        when(failing.getListenerName()).thenReturn("failing");
+        when(failing.settlesItsEvents()).thenReturn(true);
+        doThrow(new IllegalStateException("boom")).when(failing).onSecurityEvent(any());
+        collector.registerListener(failing);
+        doReturn(CompletableFuture.completedFuture(null)).when(template).send(anyString(), any());
+
+        for (int attempt = 0; attempt < 4; attempt++) {
+            assertThatThrownBy(() -> consume(10, acknowledgment)).isInstanceOf(IllegalStateException.class);
+        }
+
+        assertThat(collector.getStatistics())
+                .containsEntry("dlq_dispatch_requested_count", 1L)
+                .containsEntry("undecided_records", 0L);
+
+        // Once the next offset succeeds, its commit proceeds immediately without a 13-minute stall.
+        collector.unregisterListener(failing);
+        collector.registerListener(analysis);
+        Acknowledgment nextAck = mock(Acknowledgment.class);
+        consume(11, nextAck);
+        collector.settled(received.get(0));
+        verify(nextAck).acknowledge();
     }
 
     @Test

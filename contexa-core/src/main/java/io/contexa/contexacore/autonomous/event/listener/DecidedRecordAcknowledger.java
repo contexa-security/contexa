@@ -31,6 +31,7 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Keeps what is committed of each partition below its first record the analysis is not done with, so that a node that
@@ -81,6 +82,17 @@ public class DecidedRecordAcknowledger implements ConsumerAwareRebalanceListener
         HeldPartition held = partitions.get(new TopicPartition(topic, partition));
         if (held != null) {
             held.settled(topic, partition, offset);
+        }
+    }
+
+    /**
+     * Releases a record whose dispatch threw before analysis could take ownership, without acknowledging it.
+     * Prevents a permanently failing record from blocking later offsets of the same partition for {@code decisionLimit}.
+     */
+    public void release(String topic, int partition, long offset) {
+        HeldPartition held = partitions.get(new TopicPartition(topic, partition));
+        if (held != null) {
+            held.release(topic, partition, offset);
         }
     }
 
@@ -154,6 +166,8 @@ public class DecidedRecordAcknowledger implements ConsumerAwareRebalanceListener
     private final class HeldPartition {
 
         private final Consumer<?, ?> consumer;
+        /** ReentrantLock avoids virtual-thread carrier pinning during Kafka acknowledgment I/O. */
+        private final ReentrantLock partitionLock = new ReentrantLock();
         private final NavigableMap<Long, Undecided> undecided = new TreeMap<>();
         /** The last record of each run of settled records past the first undecided one. */
         private final NavigableMap<Long, Acknowledgment> decided = new TreeMap<>();
@@ -167,19 +181,40 @@ public class DecidedRecordAcknowledger implements ConsumerAwareRebalanceListener
             return consumer == null || consumer == asking;
         }
 
-        private synchronized void taken(String topic, int partition, long offset, Acknowledgment acknowledgment) {
-            if (offset > acknowledgedUpTo && !decided.containsKey(offset)) {
-                Undecided known = undecided.get(offset);
-                undecided.put(offset, new Undecided(acknowledgment, known != null ? known.takenAt() : clock.millis()));
+        private void taken(String topic, int partition, long offset, Acknowledgment acknowledgment) {
+            partitionLock.lock();
+            try {
+                if (offset > acknowledgedUpTo && !decided.containsKey(offset)) {
+                    Undecided known = undecided.get(offset);
+                    undecided.put(offset, new Undecided(acknowledgment, known != null ? known.takenAt() : clock.millis()));
+                }
+                moveOn(topic, partition);
+            } finally {
+                partitionLock.unlock();
             }
-            moveOn(topic, partition);
         }
 
-        private synchronized void settled(String topic, int partition, long offset) {
-            Undecided record = undecided.remove(offset);
-            if (record != null) {
-                decide(offset, record.acknowledgment());
-                moveOn(topic, partition);
+        private void settled(String topic, int partition, long offset) {
+            partitionLock.lock();
+            try {
+                Undecided record = undecided.remove(offset);
+                if (record != null) {
+                    decide(offset, record.acknowledgment());
+                    moveOn(topic, partition);
+                }
+            } finally {
+                partitionLock.unlock();
+            }
+        }
+
+        private void release(String topic, int partition, long offset) {
+            partitionLock.lock();
+            try {
+                if (undecided.remove(offset) != null) {
+                    moveOn(topic, partition);
+                }
+            } finally {
+                partitionLock.unlock();
             }
         }
 
@@ -232,17 +267,32 @@ public class DecidedRecordAcknowledger implements ConsumerAwareRebalanceListener
             }
         }
 
-        private synchronized void forget() {
-            undecided.clear();
-            decided.clear();
+        private void forget() {
+            partitionLock.lock();
+            try {
+                undecided.clear();
+                decided.clear();
+            } finally {
+                partitionLock.unlock();
+            }
         }
 
-        private synchronized long undecided() {
-            return undecided.size();
+        private long undecided() {
+            partitionLock.lock();
+            try {
+                return undecided.size();
+            } finally {
+                partitionLock.unlock();
+            }
         }
 
-        private synchronized long acknowledgmentsHeld() {
-            return undecided.size() + decided.size();
+        private long acknowledgmentsHeld() {
+            partitionLock.lock();
+            try {
+                return undecided.size() + decided.size();
+            } finally {
+                partitionLock.unlock();
+            }
         }
     }
 }

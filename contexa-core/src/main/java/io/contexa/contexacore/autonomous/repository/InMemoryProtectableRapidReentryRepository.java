@@ -30,6 +30,7 @@ public class InMemoryProtectableRapidReentryRepository
         implements ProtectableRapidReentryRepository, ExpiringStateStore, AutoCloseable {
 
     private static final String KEY_PART_SEPARATOR = Character.toString(0);
+    private static final int MAX_HELD_WINDOWS = 50_000;
 
     private final ExpiringKeySpace<Boolean> reentryWindows;
 
@@ -39,7 +40,7 @@ public class InMemoryProtectableRapidReentryRepository
 
     /** Measures the windows with {@code clock}. */
     InMemoryProtectableRapidReentryRepository(Clock clock) {
-        this.reentryWindows = ExpiringKeySpace.<Boolean>builder(clock).build();
+        this.reentryWindows = ExpiringKeySpace.<Boolean>builder(clock).bound(MAX_HELD_WINDOWS).build();
     }
 
     @Override

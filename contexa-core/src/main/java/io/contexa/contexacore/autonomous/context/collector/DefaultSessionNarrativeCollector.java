@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.StringJoiner;
+import java.util.function.Consumer;
 
 import io.contexa.contexacore.autonomous.context.policy.PromptRelevantRequestPathPolicy;
 
@@ -167,7 +168,56 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
                 .build();
 
         Long interval = lastRequestIntervalMs;
-        recorder.stage(event, ContextObservationRecorder.SESSION_NARRATIVE, snapshot, commit -> {
+        recorder.stage(event, ContextObservationRecorder.SESSION_NARRATIVE, snapshot,
+                narrativeCommitAction(sessionId, currentTimestamp, currentActionFamily, protectablePath, interval,
+                        currentPath, currentClient));
+        return Optional.of(snapshot);
+    }
+
+    /**
+     * Stages the exact same session-narrative write action as {@link #collect(SecurityEvent)} without reading the
+     * historical lists or cross-session decision logs needed only to build a {@link SessionNarrativeSnapshot}. Used
+     * when recording an unanalysed request whose snapshot is never read, cutting 12+K Redis RTTs per request down to
+     * a single {@code peekSessionLastRequestTime} read while preserving identical persisted data.
+     */
+    public void stageForCommitOnly(SecurityEvent event) {
+        if (event == null || !StringUtils.hasText(event.getSessionId())) {
+            return;
+        }
+        if (recorder.resolved(event, ContextObservationRecorder.SESSION_NARRATIVE, SessionNarrativeSnapshot.class)
+                .isPresent()) {
+            return;
+        }
+        String sessionId = event.getSessionId().trim();
+        long currentTimestamp = resolveTimestamp(event);
+        String currentPath = resolveRequestPath(event);
+        if (!PromptRelevantRequestPathPolicy.isPromptRelevantPath(currentPath)) {
+            recorder.stage(event, ContextObservationRecorder.SESSION_NARRATIVE, null,
+                    commit -> startSession(commit.dataStore(), sessionId, currentTimestamp));
+            return;
+        }
+        Long previousRequestTimestamp = dataStore.peekSessionLastRequestTime(sessionId);
+        Long lastRequestIntervalMs = null;
+        if (previousRequestTimestamp != null && currentTimestamp >= previousRequestTimestamp) {
+            lastRequestIntervalMs = currentTimestamp - previousRequestTimestamp;
+        }
+        String currentActionFamily = resolveActionFamily(event);
+        String protectablePath = isProtectableRequest(event) && StringUtils.hasText(currentPath) ? currentPath : null;
+        SessionClient currentClient = SessionClient.of(event);
+        recorder.stage(event, ContextObservationRecorder.SESSION_NARRATIVE, null,
+                narrativeCommitAction(sessionId, currentTimestamp, currentActionFamily, protectablePath,
+                        lastRequestIntervalMs, currentPath, currentClient));
+    }
+
+    private static Consumer<ContextObservationRecorder.Commit> narrativeCommitAction(
+            String sessionId,
+            long currentTimestamp,
+            String currentActionFamily,
+            String protectablePath,
+            Long interval,
+            String currentPath,
+            SessionClient currentClient) {
+        return commit -> {
             SecurityContextDataStore store = commit.dataStore();
             startSession(store, sessionId, currentTimestamp);
             // A request is recorded once its decision is known, which can be after a later request of the session
@@ -186,8 +236,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
             if (currentClient != null) {
                 store.setSessionFirstClientIfAbsent(sessionId, currentClient.encode());
             }
-        });
-        return Optional.of(snapshot);
+        };
     }
 
     /**
@@ -221,9 +270,7 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
     }
 
     private static void startSession(SecurityContextDataStore store, String sessionId, long timestamp) {
-        if (store.getSessionStartedAt(sessionId) == null) {
-            store.setSessionStartedAt(sessionId, timestamp);
-        }
+        store.setSessionStartedAtIfAbsent(sessionId, timestamp);
     }
 
     /** What the store read with this request's value after it, the most recent {@code limit} kept. */

@@ -485,4 +485,101 @@ class ZeroTrustEventListenerTest {
         verify(securityEventPublisher).publishGenericSecurityEvent(event);
         verify(unanalysed, never()).record(any(), any());
     }
+
+    @Test
+    @DisplayName("A prior session ALLOW does not skip LLM analysis for high-risk async sensitive/export/delete calls")
+    void highRiskAsyncCallDoesNotReusePriorSessionAllow() {
+        when(securityZeroTrustProperties.getProtectable()).thenReturn(new SecurityZeroTrustProperties.ProtectableSettings());
+        ZeroTrustSpringEvent sensitiveExport = ZeroTrustSpringEvent.builder("test")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-high-risk")
+                .sessionId("session-hr")
+                .clientIp("10.0.0.9")
+                .userAgent("TestAgent")
+                .payload(new HashMap<>(Map.of("exportSensitive", true, "protectableActionFamily", "EXPORT")))
+                .build();
+        String hash = listener.generateAuthorizationContextBindingHash(sensitiveExport);
+        when(actionRepository.getCurrentAction("user-high-risk", hash)).thenReturn(ZeroTrustAction.ALLOW);
+
+        assertThat(listener.shouldPublishAuthorizationEvent(sensitiveExport)).isTrue();
+        listener.handleZeroTrustEvent(sensitiveExport);
+
+        verify(securityEventPublisher).publishGenericSecurityEvent(sensitiveExport);
+    }
+
+    @Test
+    @DisplayName("A stored BLOCK restriction still blocks high-risk async calls without reusing ALLOW")
+    void storedBlockStillAnswersHighRiskAsyncCall() {
+        when(securityZeroTrustProperties.getProtectable()).thenReturn(new SecurityZeroTrustProperties.ProtectableSettings());
+        ZeroTrustSpringEvent deleteCall = ZeroTrustSpringEvent.builder("test")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-blocked")
+                .sessionId("session-blk")
+                .clientIp("10.0.0.10")
+                .userAgent("TestAgent")
+                .payload(new HashMap<>(Map.of("protectableActionFamily", "DELETE")))
+                .build();
+        String hash = listener.generateAuthorizationContextBindingHash(deleteCall);
+        when(actionRepository.getCurrentAction("user-blocked", hash)).thenReturn(ZeroTrustAction.BLOCK);
+
+        assertThat(listener.shouldPublishAuthorizationEvent(deleteCall)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Routine CONFIDENTIAL READ async calls still reuse a prior session ALLOW without triggering redundant LLM calls")
+    void routineConfidentialReadStillReusesPriorSessionAllow() {
+        when(securityZeroTrustProperties.getProtectable()).thenReturn(new SecurityZeroTrustProperties.ProtectableSettings());
+        ZeroTrustSpringEvent normalConfidentialRead = ZeroTrustSpringEvent.builder("test")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-normal-read")
+                .sessionId("session-nr")
+                .clientIp("10.0.0.11")
+                .userAgent("TestAgent")
+                .payload(new HashMap<>(Map.of(
+                        "resourceSensitivity", "CONFIDENTIAL",
+                        "protectableActionFamily", "READ",
+                        "exportSensitive", false,
+                        "protectablePrivileged", false)))
+                .build();
+        String hash = listener.generateAuthorizationContextBindingHash(normalConfidentialRead);
+        when(actionRepository.getCurrentAction("user-normal-read", hash)).thenReturn(ZeroTrustAction.ALLOW);
+
+        assertThat(listener.shouldPublishAuthorizationEvent(normalConfidentialRead)).isFalse();
+        listener.handleZeroTrustEvent(normalConfidentialRead);
+
+        verify(securityEventPublisher, never()).publishGenericSecurityEvent(normalConfidentialRead);
+
+        ZeroTrustSpringEvent restrictedRead = ZeroTrustSpringEvent.builder("test")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-normal-read")
+                .sessionId("session-nr")
+                .clientIp("10.0.0.11")
+                .userAgent("TestAgent")
+                .payload(new HashMap<>(Map.of(
+                        "resourceSensitivity", "RESTRICTED",
+                        "protectableActionFamily", "READ",
+                        "exportSensitive", false,
+                        "protectablePrivileged", false)))
+                .build();
+        assertThat(listener.shouldPublishAuthorizationEvent(restrictedRead)).isFalse();
+
+        ZeroTrustSpringEvent restrictedWrite = ZeroTrustSpringEvent.builder("test")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-normal-read")
+                .sessionId("session-nr")
+                .clientIp("10.0.0.11")
+                .userAgent("TestAgent")
+                .payload(new HashMap<>(Map.of(
+                        "resourceSensitivity", "RESTRICTED",
+                        "protectableActionFamily", "WRITE",
+                        "exportSensitive", false,
+                        "protectablePrivileged", false)))
+                .build();
+        assertThat(listener.shouldPublishAuthorizationEvent(restrictedWrite)).isTrue();
+    }
 }

@@ -23,13 +23,50 @@ import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
+import org.springframework.ai.embedding.Embedding;
 
 /**
  * The embedding model Contexa's vector store embeds with, each call through the gate of its model server, so an
  * embedding goes in before the chats waiting for the same server instead of queueing behind all of them there.
  */
 public final class GatedEmbeddingModel implements EmbeddingModel {
+
+    private static final ThreadLocal<PrecomputedQuery> PRECOMPUTED = new ThreadLocal<>();
+
+    private record PrecomputedQuery(String text, float[] vector) {
+    }
+
+    /**
+     * Scopes a single precomputed query embedding to the current thread so that {@code PgVectorSearchSettings}
+     * can complete the embedding HTTP call and {@link ModelServerGate} wait outside a JDBC transaction before
+     * entering the short read-only SQL transaction for {@code SET LOCAL ...} + similarity search.
+     */
+    public interface PrecomputedScope extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    public static PrecomputedScope withPrecomputed(String text, float[] vector) {
+        if (text == null || vector == null) {
+            return () -> { };
+        }
+        PrecomputedQuery previous = PRECOMPUTED.get();
+        PRECOMPUTED.set(new PrecomputedQuery(text, vector));
+        return () -> {
+            if (previous == null) {
+                PRECOMPUTED.remove();
+            } else {
+                PRECOMPUTED.set(previous);
+            }
+        };
+    }
+
+    private static float[] matchPrecomputed(String text) {
+        PrecomputedQuery cached = PRECOMPUTED.get();
+        return cached != null && Objects.equals(cached.text(), text) ? cached.vector() : null;
+    }
 
     private final EmbeddingModel delegate;
     private final ModelServerGates gates;
@@ -48,6 +85,12 @@ public final class GatedEmbeddingModel implements EmbeddingModel {
 
     @Override
     public EmbeddingResponse call(EmbeddingRequest request) {
+        if (request != null && request.getInstructions() != null && request.getInstructions().size() == 1) {
+            float[] precomputed = matchPrecomputed(request.getInstructions().get(0));
+            if (precomputed != null) {
+                return new EmbeddingResponse(List.of(new Embedding(precomputed, 0)));
+            }
+        }
         return gated(() -> delegate.call(request));
     }
 
@@ -63,11 +106,21 @@ public final class GatedEmbeddingModel implements EmbeddingModel {
 
     @Override
     public float[] embed(String text) {
+        float[] precomputed = matchPrecomputed(text);
+        if (precomputed != null) {
+            return precomputed;
+        }
         return gated(() -> delegate.embed(text));
     }
 
     @Override
     public List<float[]> embed(List<String> texts) {
+        if (texts != null && texts.size() == 1) {
+            float[] precomputed = matchPrecomputed(texts.get(0));
+            if (precomputed != null) {
+                return List.of(precomputed);
+            }
+        }
         return gated(() -> delegate.embed(texts));
     }
 
@@ -78,6 +131,12 @@ public final class GatedEmbeddingModel implements EmbeddingModel {
 
     @Override
     public EmbeddingResponse embedForResponse(List<String> texts) {
+        if (texts != null && texts.size() == 1) {
+            float[] precomputed = matchPrecomputed(texts.get(0));
+            if (precomputed != null) {
+                return new EmbeddingResponse(List.of(new Embedding(precomputed, 0)));
+            }
+        }
         return gated(() -> delegate.embedForResponse(texts));
     }
 

@@ -617,6 +617,27 @@ public class Layer1ContextualStrategy extends AbstractTieredStrategy {
         }
     }
 
+    @Override
+    protected long resolveSimilarCaseWaitBudgetMs() {
+        TieredStrategyProperties.Layer1.Timeout timeout = tieredStrategyProperties.getLayer1().getTimeout();
+        if (timeout == null) {
+            return 0L;
+        }
+        long fullTimeoutMs = Math.max(1L, timeout.getRagMs());
+        long interactiveWaitMs = timeout.getInteractiveRagWaitMs();
+        if (interactiveWaitMs <= 0L) {
+            return 0L;
+        }
+        // Leave a small margin inside interactiveRagWaitMs so exact SQL records always return before outer timeout.
+        long budget = Math.min(fullTimeoutMs, Math.max(1L, interactiveWaitMs));
+        return Math.max(50L, budget - 50L);
+    }
+
+    @Override
+    protected boolean shouldContinueSimilarWarmupAfterBudget() {
+        return shouldContinueRagWarmupAfterInteractiveTimeout(null);
+    }
+
     private long resolveLayer1RagWaitMs(SecurityEvent event, long ragTimeoutMs) {
         long fullTimeoutMs = Math.max(1L, ragTimeoutMs);
         long interactiveWaitMs = tieredStrategyProperties.getLayer1().getTimeout().getInteractiveRagWaitMs();

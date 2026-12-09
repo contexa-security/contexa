@@ -434,6 +434,30 @@ class ModelServerGateTest {
     }
 
     @Test
+    @DisplayName("After back-off expires, only a single half-open probe enters until it succeeds")
+    void afterBackOffExpiresOnlyASingleHalfOpenProbeEntersUntilItSucceeds() throws Exception {
+        ModelServerGate gate = new ModelServerGate(LOCAL, 4, false, Duration.ofMillis(120));
+        ModelServerGate.Permit failed = gate.enter(CallKind.CHAT, "qwen3:8b", 1_000L);
+        failed.overloaded();
+        failed.close();
+
+        // Wait until backoff window has passed, then acquire the single half-open probe.
+        ModelServerGate.Permit probe = gate.enter(CallKind.CHAT, "qwen3:8b", 2_000L);
+        try {
+            // While the half-open probe is in flight, a second caller must wait rather than stampeding.
+            assertThatThrownBy(() -> gate.enter(CallKind.CHAT, "qwen3:8b", 80L))
+                    .isInstanceOf(ModelServerBusyException.class);
+        } finally {
+            probe.close();
+        }
+        // Once the probe succeeds, full concurrency reopens immediately.
+        try (ModelServerGate.Permit p1 = gate.enter(CallKind.CHAT, "qwen3:8b", 500L);
+             ModelServerGate.Permit p2 = gate.enter(CallKind.CHAT, "qwen3:8b", 500L)) {
+            assertThat(gate.running()).isEqualTo(2);
+        }
+    }
+
+    @Test
     @DisplayName("The wait is left out of the callers time limits")
     void theWaitIsLeftOutOfTheCallersTimeLimits() throws Exception {
         ModelServerGate gate = new ModelServerGate(LOCAL, 1, false, Duration.ZERO);

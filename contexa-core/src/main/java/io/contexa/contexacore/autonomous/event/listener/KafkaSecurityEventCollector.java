@@ -35,6 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -57,6 +58,7 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
     private static final String RECORD_TOPIC = "kafka.topic";
     private static final String RECORD_PARTITION = "kafka.partition";
     private static final String RECORD_OFFSET = "kafka.offset";
+    private static final int MAX_DLQ_DEDUP_ENTRIES = 4_096;
 
     private final ObjectMapper objectMapper;
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -67,6 +69,8 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
      * kept, since an analysed event holds its whole context.
      */
     private final Map<String, Instant> eventCache;
+    /** Tracks offsets already dispatched to DLQ so error-handler retries do not duplicate DLQ records. */
+    private final Set<String> dlqDispatchedOffsets;
     private final AtomicLong eventCount;
     private final AtomicLong ackCount;
     private final AtomicLong errorCount;
@@ -86,6 +90,7 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
         this.securityKafkaProperties = securityKafkaProperties;
         this.listeners = new CopyOnWriteArrayList<>();
         this.eventCache = new ConcurrentHashMap<>();
+        this.dlqDispatchedOffsets = ConcurrentHashMap.newKeySet();
         this.eventCount = new AtomicLong(0);
         this.ackCount = new AtomicLong(0);
         this.errorCount = new AtomicLong(0);
@@ -156,6 +161,8 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
             return;
         }
 
+        DecidedRecordAcknowledger decided = acknowledgment != null ? decidedRecords : null;
+        boolean takenRegistered = false;
         try {
             ZeroTrustSpringEvent zeroTrustEvent = objectMapper.readValue(message, ZeroTrustSpringEvent.class);
             SecurityEvent event = ZeroTrustSecurityEventConverter.convert(zeroTrustEvent);
@@ -167,10 +174,10 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
             event.addMetadata("zerotrust.eventType", zeroTrustEvent.getEventType());
             event.addMetadata("ingestAt", System.currentTimeMillis());
 
-            DecidedRecordAcknowledger decided = acknowledgment != null ? decidedRecords : null;
             if (decided != null) {
                 // Before the hand-over: the analysis may be done with the event before it returns.
                 decided.taken(topic, partition, offset, acknowledgment);
+                takenRegistered = true;
             }
             boolean settledLater = processEvent(event);
             eventCount.incrementAndGet();
@@ -186,11 +193,14 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
             }
 
         } catch (Exception e) {
+            if (decided != null && takenRegistered) {
+                decided.release(topic, partition, offset);
+            }
             log.error("[KafkaCollector] ERROR processing ZeroTrust event - topic: {}, offset: {}, error: {}",
                     topic, offset, e.getMessage(), e);
             errorCount.incrementAndGet();
             redeliveryScheduledCount.incrementAndGet();
-            sendToDeadLetterQueueAsync(message, topic, partition, offset, e);
+            sendToDeadLetterQueueOnce(message, topic, partition, offset, e);
             throw new IllegalStateException("Kafka security event processing failed - redelivery scheduled", e);
         }
     }
@@ -324,6 +334,19 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
         stats.put("listener_count", listeners.size());
         stats.put("running", running);
         return stats;
+    }
+
+    private void sendToDeadLetterQueueOnce(String message, String topic, int partition, long offset, Exception exception) {
+        String key = topic + ":" + partition + ":" + offset;
+        if (dlqDispatchedOffsets.size() >= MAX_DLQ_DEDUP_ENTRIES) {
+            dlqDispatchedOffsets.clear();
+        }
+        if (!dlqDispatchedOffsets.add(key)) {
+            log.debug("[KafkaCollector] Skipping duplicate DLQ dispatch during redelivery - topic: {}, partition: {}, offset: {}",
+                    topic, partition, offset);
+            return;
+        }
+        sendToDeadLetterQueueAsync(message, topic, partition, offset, exception);
     }
 
     private void sendToDeadLetterQueueAsync(String message, String topic, int partition, long offset, Exception exception) {

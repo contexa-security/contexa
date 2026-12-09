@@ -96,6 +96,21 @@ public class ZeroTrustEventPublisher {
     /** The request attribute that says the request's sign-in went to the engine: one sign-in is one decision. */
     public static final String SIGN_IN_PUBLISHED = ZeroTrustEventPublisher.class.getName() + ".SIGN_IN_PUBLISHED";
 
+    /** Request-scoped cache for stored MFA / login-failure lookups shared across multiple event builds in one request. */
+    private static final String STORED_SECURITY_CONTEXT_CACHE =
+            ZeroTrustEventPublisher.class.getName() + ".STORED_SECURITY_CONTEXT_CACHE";
+
+    private record StoredSecurityContextSnapshot(
+            String cacheKey,
+            Instant stepUpPassedAt,
+            boolean lastMfaChecked,
+            Instant lastMfaElsewhere,
+            boolean failuresChecked,
+            Integer failures,
+            int windowMinutes,
+            boolean includeFailures) {
+    }
+
     /**
      * The payload key of the source the request's identity came from, by its name in
      * {@code contexa.bridge.identity-sources} ({@link IdentityResolution#name}); absent when the identity did not resolve.
@@ -230,7 +245,10 @@ public class ZeroTrustEventPublisher {
                 tokenSession != null ? tokenSession.toString() : null));
         populateAuthenticationFallback(authentication, payload);
         String userId = ContexaIdentity.userId(request, authentication);
-        populateStoredSecurityContext(userId, requestInfo, payload);
+        if (request != null) {
+            request.removeAttribute(STORED_SECURITY_CONTEXT_CACHE);
+        }
+        populateStoredSecurityContext(userId, requestInfo, payload, false);
         putIfAbsent(payload, "decisionBoundaryMode", securityZeroTrustMode());
         eventPublisher.publishEvent(build(
                 ZeroTrustEventCategory.AUTHENTICATION,
@@ -1045,14 +1063,35 @@ public class ZeroTrustEventPublisher {
             String userId,
             RequestInfo requestInfo,
             Map<String, Object> payload) {
+        populateStoredSecurityContext(userId, requestInfo, payload, true);
+    }
+
+    private void populateStoredSecurityContext(
+            String userId,
+            RequestInfo requestInfo,
+            Map<String, Object> payload,
+            boolean allowRequestCache) {
         if (securityContextDataStore == null || !StringUtils.hasText(userId) || payload == null) {
             return;
         }
         try {
+            String personKey = ZeroTrustUserKey.person(userId);
+            String contextBindingHash = textValue(payload.get("contextBindingHash"));
+            boolean needFailures = !hasNonNullPayload(payload, "failedLoginAttempts");
+            HttpServletRequest currentRequest = allowRequestCache ? currentHttpRequest() : null;
+            String cacheKey = personKey + "|" + (contextBindingHash != null ? contextBindingHash : "");
+            StoredSecurityContextSnapshot cached = null;
+            if (currentRequest != null
+                    && currentRequest.getAttribute(STORED_SECURITY_CONTEXT_CACHE) instanceof StoredSecurityContextSnapshot snap
+                    && cacheKey.equals(snap.cacheKey())) {
+                cached = snap;
+            }
+
             // A step-up passed in this context is this session's MFA in either mode: in mode SANDBOX the
             // application's authentication stays as it was, so nothing else tells the next decision of it.
-            Instant stepUpPassedAt = securityContextDataStore.getChallengeVerifiedAt(ZeroTrustUserKey.person(userId),
-                    textValue(payload.get("contextBindingHash")));
+            Instant stepUpPassedAt = cached != null
+                    ? cached.stepUpPassedAt()
+                    : securityContextDataStore.getChallengeVerifiedAt(personKey, contextBindingHash);
             if (stepUpPassedAt != null) {
                 payload.put("mfaVerified", true);
                 putIfAbsent(payload, "challengeVerifiedAt", stepUpPassedAt.toString());
@@ -1060,32 +1099,55 @@ public class ZeroTrustEventPublisher {
             }
             // The user-level MFA mark is not this session's MFA: another session (or device) may have set it. It
             // is carried as its own fact when this session has no MFA of its own.
+            boolean lastMfaChecked = cached != null && cached.lastMfaChecked();
+            Instant lastMfaElsewhere = cached != null ? cached.lastMfaElsewhere() : null;
             if (!Boolean.TRUE.equals(payload.get("mfaVerified"))) {
-                Instant lastMfaElsewhere = securityContextDataStore.getLastMfaVerifiedAt(ZeroTrustUserKey.person(userId));
+                if (!lastMfaChecked) {
+                    lastMfaElsewhere = securityContextDataStore.getLastMfaVerifiedAt(personKey);
+                    lastMfaChecked = true;
+                }
                 if (lastMfaElsewhere != null) {
                     payload.put("recentMfaElsewhereAt", lastMfaElsewhere.toString());
                 }
             }
-            if (!hasNonNullPayload(payload, "failedLoginAttempts")) {
-                // The window ends at the request's own time, the clock the failures are recorded on.
-                Instant observedAt = requestInfo != null ? requestInfo.getObservedAt() : null;
-                long now = observedAt != null ? observedAt.toEpochMilli() : System.currentTimeMillis();
-                int windowMinutes = Math.max(
-                        1,
-                        securityPlaneProperties.getContext().getLoginFailureWindowMinutes());
-                long windowStart = now - windowMinutes * 60_000L;
-                // The user's own failures only: other users failing from the same address are not this user's.
-                // Unknown stays out of the payload, so the prompt says it is unknown rather than zero.
-                Integer failures = securityContextDataStore.findRecentLoginFailures(ZeroTrustUserKey.person(userId),
-                        windowStart, now);
-                if (failures != null && (failures > 0 || failedSignInsReachContexa())) {
+            boolean failuresChecked = cached != null && cached.failuresChecked();
+            Integer failures = cached != null ? cached.failures() : null;
+            int windowMinutes = cached != null ? cached.windowMinutes() : 0;
+            boolean includeFailures = cached != null && cached.includeFailures();
+            if (needFailures) {
+                if (!failuresChecked) {
+                    // The window ends at the request's own time, the clock the failures are recorded on.
+                    Instant observedAt = requestInfo != null ? requestInfo.getObservedAt() : null;
+                    long now = observedAt != null ? observedAt.toEpochMilli() : System.currentTimeMillis();
+                    windowMinutes = Math.max(
+                            1,
+                            securityPlaneProperties.getContext().getLoginFailureWindowMinutes());
+                    long windowStart = now - windowMinutes * 60_000L;
+                    // The user's own failures only: other users failing from the same address are not this user's.
+                    // Unknown stays out of the payload, so the prompt says it is unknown rather than zero.
+                    failures = securityContextDataStore.findRecentLoginFailures(personKey, windowStart, now);
+                    includeFailures = failures != null && (failures > 0 || failedSignInsReachContexa());
+                    failuresChecked = true;
+                }
+                if (includeFailures) {
                     payload.put("failedLoginAttempts", failures);
                     payload.put("failedLoginWindowMinutes", windowMinutes);
                 }
             }
+            if (currentRequest != null) {
+                currentRequest.setAttribute(STORED_SECURITY_CONTEXT_CACHE, new StoredSecurityContextSnapshot(
+                        cacheKey, stepUpPassedAt, lastMfaChecked, lastMfaElsewhere,
+                        failuresChecked, failures, windowMinutes, includeFailures));
+            }
         } catch (RuntimeException exception) {
             log.error("Failed to populate stored authentication context: userId={}", userId, exception);
         }
+    }
+
+    private static HttpServletRequest currentHttpRequest() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? attributes.getRequest()
+                : null;
     }
 
     /** Whether no failure on record means no failure: Contexa keeps its own sign-ins, the application's reach it by events. */

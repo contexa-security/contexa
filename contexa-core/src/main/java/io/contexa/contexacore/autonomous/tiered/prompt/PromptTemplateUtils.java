@@ -25,8 +25,7 @@ public final class PromptTemplateUtils {
 
     private static final Pattern TEMPLATE_VARIABLE = Pattern.compile("\\{[A-Za-z_][A-Za-z0-9_]*}");
 
-    private static final ThreadLocal<Boolean> TRUNCATION_DISABLED =
-            ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final ThreadLocal<Boolean> TRUNCATION_DISABLED = new ThreadLocal<>();
 
     private PromptTemplateUtils() {
 

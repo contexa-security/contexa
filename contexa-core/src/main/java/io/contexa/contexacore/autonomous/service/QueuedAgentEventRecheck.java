@@ -20,9 +20,11 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.SecurityPlaneAgent;
 import io.contexa.contexacore.autonomous.agent.AgentAllowReuse;
+import io.contexa.contexacore.autonomous.event.listener.ZeroTrustEventListener;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 
@@ -45,13 +47,23 @@ public class QueuedAgentEventRecheck implements SecurityPlaneAgent.QueuedEventRe
     private final ZeroTrustActionRepository actionRepository;
     private final AgentAllowReuse agentAllowReuse;
     private final UnanalysedRequestRecorder unanalysedRequestRecorder;
+    @Nullable
+    private final SecurityZeroTrustProperties securityZeroTrustProperties;
 
     public QueuedAgentEventRecheck(ZeroTrustActionRepository actionRepository,
                                    @Nullable AgentAllowReuse agentAllowReuse,
                                    @Nullable UnanalysedRequestRecorder unanalysedRequestRecorder) {
+        this(actionRepository, agentAllowReuse, unanalysedRequestRecorder, null);
+    }
+
+    public QueuedAgentEventRecheck(ZeroTrustActionRepository actionRepository,
+                                   @Nullable AgentAllowReuse agentAllowReuse,
+                                   @Nullable UnanalysedRequestRecorder unanalysedRequestRecorder,
+                                   @Nullable SecurityZeroTrustProperties securityZeroTrustProperties) {
         this.actionRepository = actionRepository;
         this.agentAllowReuse = agentAllowReuse;
         this.unanalysedRequestRecorder = unanalysedRequestRecorder;
+        this.securityZeroTrustProperties = securityZeroTrustProperties;
     }
 
     @Override
@@ -71,9 +83,11 @@ public class QueuedAgentEventRecheck implements SecurityPlaneAgent.QueuedEventRe
             ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(event.getUserId(), event.getMetadata());
             String key = subject != null ? subject.storageKey() : event.getUserId();
             ZeroTrustAction action = actionRepository.getCurrentAction(key, contextHash);
+            boolean bypassPersonAllow = !agent && ZeroTrustEventListener.requiresFreshAnalysisForHighRiskAsync(
+                    event.getMetadata(), securityZeroTrustProperties);
             boolean answered = action == ZeroTrustAction.BLOCK || action == ZeroTrustAction.ESCALATE
                     || (action == ZeroTrustAction.CHALLENGE && !actionRepository.isTechnicalChallenge(key))
-                    || (action == ZeroTrustAction.ALLOW && !agent);
+                    || (action == ZeroTrustAction.ALLOW && !agent && !bypassPersonAllow);
             if (!answered && action == ZeroTrustAction.ALLOW && agentAllowReuse != null) {
                 String path = text(event.getMetadata().get("requestPath"));
                 answered = agentAllowReuse.answers(key, contextHash,

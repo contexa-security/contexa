@@ -56,8 +56,7 @@ public final class ModelServerGate {
     /** The back-off grows to at most this many times the first one (2 s, 4 s, 8 s, 12 s by default). */
     private static final int MAX_BACK_OFF_FACTOR = 6;
     /** The gates whose slot the work running on this thread holds, with how deep the scopes are. */
-    private static final ThreadLocal<Map<ModelServerGate, Integer>> SCOPES =
-            ThreadLocal.withInitial(IdentityHashMap::new);
+    private static final ThreadLocal<Map<ModelServerGate, Integer>> SCOPES = new ThreadLocal<>();
 
     private final ModelServer server;
     private final int maxConcurrent;
@@ -79,6 +78,11 @@ public final class ModelServerGate {
     private boolean chatSeen;
     private long closedUntilNanos;
     private boolean closed;
+    /** Incremented on every backOff() so stale in-flight calls admitted earlier cannot clear a newer half-open gate. */
+    private long backOffEpoch;
+    /** After a backoff window ends, admit a single half-open probe before reopening full concurrency. */
+    private boolean halfOpenRequired;
+    private boolean halfOpenProbeInFlight;
 
     public ModelServerGate(ModelServer server, int maxConcurrent, boolean oneModelAtATime, Duration firstBackOff) {
         this.server = server;
@@ -117,8 +121,9 @@ public final class ModelServerGate {
         CallKind callKind = kind != null ? kind : CallKind.CHAT;
         Waiter waiter = new Waiter(callKind, model != null && !model.isBlank() ? model.trim() : callKind.name(),
                 timer != null && timer.firstInLine(), callKind == CallKind.CHAT && timer != null && timer.behindDecisions());
-        if (SCOPES.get().containsKey(this)) {
-            return new Permit(waiter.model, waiter.kind, 0L, true);
+        Map<ModelServerGate, Integer> activeScopes = SCOPES.get();
+        if (activeScopes != null && activeScopes.containsKey(this)) {
+            return new Permit(waiter.model, waiter.kind, 0L, true, 0L);
         }
         long started = System.nanoTime();
         long waitUntil = started + TimeUnit.MILLISECONDS.toNanos(Math.max(0L, maxWaitMs));
@@ -235,6 +240,9 @@ public final class ModelServerGate {
             }
             closed = false;
         }
+        if (halfOpenRequired && (halfOpenProbeInFlight || running > 0)) {
+            return false;
+        }
         if (maxConcurrent > 0 && running >= maxConcurrent) {
             return false;
         }
@@ -270,11 +278,14 @@ public final class ModelServerGate {
 
     private Permit admit(Waiter waiter, long waitedNanos) {
         running++;
+        if (halfOpenRequired) {
+            halfOpenProbeInFlight = true;
+        }
         if (waiter.kind == CallKind.CHAT) {
             chatSeen = true;
         }
         runningByModel.merge(waiter.model, 1, Integer::sum);
-        return new Permit(waiter.model, waiter.kind, TimeUnit.NANOSECONDS.toMillis(waitedNanos), false);
+        return new Permit(waiter.model, waiter.kind, TimeUnit.NANOSECONDS.toMillis(waitedNanos), false, backOffEpoch);
     }
 
     private void leave(Permit permit) {
@@ -283,10 +294,16 @@ public final class ModelServerGate {
             running = Math.max(0, running - 1);
             runningByModel.computeIfPresent(permit.model, (model, count) -> count > 1 ? count - 1 : null);
             if (!permit.overloaded) {
-                overloadsInARow = 0;
+                if (permit.admittedEpoch == backOffEpoch) {
+                    overloadsInARow = 0;
+                    halfOpenRequired = false;
+                    halfOpenProbeInFlight = false;
+                }
                 if (permit.kind == CallKind.CHAT) {
                     recordChatCallLocked(System.nanoTime() - permit.admittedNanos);
                 }
+            } else {
+                halfOpenProbeInFlight = false;
             }
             changed.signalAll();
         } finally {
@@ -300,6 +317,7 @@ public final class ModelServerGate {
         }
         lock.lock();
         try {
+            backOffEpoch++;
             overloadsInARow++;
             long factor = Math.min(MAX_BACK_OFF_FACTOR, 1L << Math.min(30, overloadsInARow - 1));
             long until = System.nanoTime() + firstBackOffNanos * factor;
@@ -307,6 +325,8 @@ public final class ModelServerGate {
                 closedUntilNanos = until;
             }
             closed = true;
+            halfOpenRequired = true;
+            halfOpenProbeInFlight = false;
             changed.signalAll();
         } finally {
             lock.unlock();
@@ -353,15 +373,17 @@ public final class ModelServerGate {
         private final CallKind kind;
         private final long waitedMillis;
         private final boolean nested;
+        private final long admittedEpoch;
         private final long admittedNanos = System.nanoTime();
         private final AtomicBoolean left = new AtomicBoolean();
         private volatile boolean overloaded;
 
-        private Permit(String model, CallKind kind, long waitedMillis, boolean nested) {
+        private Permit(String model, CallKind kind, long waitedMillis, boolean nested, long admittedEpoch) {
             this.model = model;
             this.kind = kind;
             this.waitedMillis = waitedMillis;
             this.nested = nested;
+            this.admittedEpoch = admittedEpoch;
         }
 
         /** How long the call waited to get in. */
@@ -383,6 +405,10 @@ public final class ModelServerGate {
         public <T> Callable<T> scope(Callable<T> work) {
             return () -> {
                 Map<ModelServerGate, Integer> scopes = SCOPES.get();
+                if (scopes == null) {
+                    scopes = new IdentityHashMap<>();
+                    SCOPES.set(scopes);
+                }
                 scopes.merge(ModelServerGate.this, 1, Integer::sum);
                 try {
                     return work.call();

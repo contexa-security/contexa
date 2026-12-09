@@ -35,11 +35,11 @@ class AgentDecisionFlightsWiringTest {
     }
 
     @Test
-    @DisplayName("By default the flights are off and hold the planned limits")
-    void byDefaultTheFlightsAreOffAndHoldThePlannedLimits() {
+    @DisplayName("By default the flights are enabled and hold the planned limits")
+    void byDefaultTheFlightsAreEnabledAndHoldThePlannedLimits() {
         AgentDecisionFlights flights = flightsOf(new SecurityZeroTrustProperties());
 
-        assertThat(flights.enabled()).isFalse();
+        assertThat(flights.enabled()).isTrue();
         AgentDecisionFlights.Settings settings = flights.settings();
         assertThat(settings.maxInFlightAnalyses()).isEqualTo(3);
         assertThat(settings.queueCapacity()).isEqualTo(20);

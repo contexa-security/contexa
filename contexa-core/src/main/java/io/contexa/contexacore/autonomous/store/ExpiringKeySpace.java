@@ -63,7 +63,7 @@ import java.util.function.ToLongFunction;
 public final class ExpiringKeySpace<V> {
 
     /** How deep the calling thread is in the functions of updates, of any space: a bound is kept only outside them. */
-    private static final ThreadLocal<int[]> UPDATE_DEPTH = ThreadLocal.withInitial(() -> new int[1]);
+    private static final ThreadLocal<int[]> UPDATE_DEPTH = new ThreadLocal<>();
 
     private final ConcurrentHashMap<String, Entry<V>> entries = new ConcurrentHashMap<>();
     private final Clock clock;
@@ -454,7 +454,7 @@ public final class ExpiringKeySpace<V> {
      */
     public void trimToBound() {
         keepWithinBudget();
-        if (maxKeys <= 0 || entries.size() <= maxKeys || UPDATE_DEPTH.get()[0] > 0 || !trimLock.tryLock()) {
+        if (maxKeys <= 0 || entries.size() <= maxKeys || currentUpdateDepth() > 0 || !trimLock.tryLock()) {
             return;
         }
         try {
@@ -553,7 +553,7 @@ public final class ExpiringKeySpace<V> {
 
     /** Lets keys go for the budget, outside the functions of updates: going takes other keys' locks. */
     private void keepWithinBudget() {
-        if (budget != null && UPDATE_DEPTH.get()[0] == 0) {
+        if (budget != null && currentUpdateDepth() == 0) {
             budget.keepWithinLimit();
         }
     }
@@ -588,12 +588,28 @@ public final class ExpiringKeySpace<V> {
         return ttlMs >= Long.MAX_VALUE - nowMs ? Long.MAX_VALUE : nowMs + ttlMs;
     }
 
+    private static int currentUpdateDepth() {
+        int[] depth = UPDATE_DEPTH.get();
+        return depth != null ? depth[0] : 0;
+    }
+
     private static void enterUpdate() {
-        UPDATE_DEPTH.get()[0]++;
+        int[] depth = UPDATE_DEPTH.get();
+        if (depth == null) {
+            depth = new int[1];
+            UPDATE_DEPTH.set(depth);
+        }
+        depth[0]++;
     }
 
     private static void exitUpdate() {
-        UPDATE_DEPTH.get()[0]--;
+        int[] depth = UPDATE_DEPTH.get();
+        if (depth == null) {
+            return;
+        }
+        if (--depth[0] <= 0) {
+            UPDATE_DEPTH.remove();
+        }
     }
 
     /**
