@@ -96,7 +96,7 @@ public final class RequestInfoExtractor {
                 runtimeDisableRetries,
                 runtimeDisableOllamaThinking);
         return RequestInfo.builder()
-                .requestUri(request.getRequestURI())
+                .requestUri(RequestFactRedaction.sanitizeRequestPath(request.getRequestURI()))
                 .method(request.getMethod())
                 .clientIp(extractClientIp(request, security))
                 .userAgent(extractUserAgent(request))
@@ -249,7 +249,7 @@ public final class RequestInfoExtractor {
         }
 
         RequestContextSnapshot requestContext = new RequestContextSnapshot(
-                request.getRequestURI(),
+                RequestFactRedaction.sanitizeRequestPath(request.getRequestURI()),
                 request.getMethod(),
                 extractClientIp(request, security),
                 extractUserAgent(request),

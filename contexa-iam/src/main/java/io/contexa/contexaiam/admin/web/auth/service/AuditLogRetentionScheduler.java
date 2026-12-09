@@ -20,23 +20,24 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
 /**
- * Scheduled task to clean up audit logs based on retention policy.
+ * Scheduled task to clean up audit logs based on retention policy in bounded per-batch transactions.
  */
 @Slf4j
 @RequiredArgsConstructor
 public class AuditLogRetentionScheduler {
+
+    static final int DELETE_BATCH_SIZE = 5_000;
+    static final int MAX_BATCHES_PER_RUN = 500;
 
     private final AuditLogRepository auditLogRepository;
     private final SystemRuntimeSettingsService systemRuntimeSettingsService;
 
     @Scheduled(scheduler = "contexaTaskScheduler", cron = "0 0 2 * * *")
     @SchedulerLock(name = "auditLogRetentionCleanup", lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
-    @Transactional(transactionManager = "contexaTransactionManager")
     public void cleanupExpiredAuditLogs() {
         int retentionDays = systemRuntimeSettingsService.getSettings().getAuditLogRetentionDays();
         if (retentionDays <= 0) {
@@ -44,10 +45,22 @@ public class AuditLogRetentionScheduler {
         }
 
         LocalDateTime cutoff = LocalDateTime.now().minusDays(retentionDays);
-        int deleted = auditLogRepository.deleteByTimestampBefore(cutoff);
-        if (deleted > 0) {
-            log.info("Audit log retention: deleted {} records older than {} days (before {})",
-                    deleted, retentionDays, cutoff);
+        long totalDeleted = 0L;
+        int batches = 0;
+        while (batches < MAX_BATCHES_PER_RUN) {
+            int deleted = auditLogRepository.deleteBatchByTimestampBefore(cutoff, DELETE_BATCH_SIZE);
+            if (deleted <= 0) {
+                break;
+            }
+            totalDeleted += deleted;
+            batches++;
+            if (deleted < DELETE_BATCH_SIZE) {
+                break;
+            }
+        }
+        if (totalDeleted > 0) {
+            log.info("Audit log retention: deleted {} records in {} batch(es) older than {} days (before {})",
+                    totalDeleted, batches, retentionDays, cutoff);
         }
     }
 }

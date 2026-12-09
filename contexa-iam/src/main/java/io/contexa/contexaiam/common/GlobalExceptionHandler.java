@@ -16,10 +16,13 @@
 package io.contexa.contexaiam.common;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +32,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 @Slf4j
-@RestControllerAdvice
+@Order(Ordered.LOWEST_PRECEDENCE)
+@RestControllerAdvice(basePackages = "io.contexa.contexaiam")
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(Throwable.class)
@@ -53,6 +57,28 @@ public class GlobalExceptionHandler {
             null
         );
         return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<?> handleResponseStatusException(ResponseStatusException ex, HttpServletRequest request) {
+        String acceptHeader = request.getHeader("Accept");
+        if (acceptHeader != null && acceptHeader.contains(MediaType.TEXT_EVENT_STREAM_VALUE)) {
+            return ResponseEntity.status(ex.getStatusCode()).build();
+        }
+        int statusCode = ex.getStatusCode().value();
+        String message = ex.getReason() != null && !ex.getReason().isBlank()
+                ? ex.getReason()
+                : HttpStatus.resolve(statusCode) != null
+                        ? HttpStatus.resolve(statusCode).getReasonPhrase()
+                        : "Request failed";
+        ErrorResponse errorResponse = new ErrorResponse(
+                LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                statusCode,
+                "HTTP_" + statusCode,
+                message,
+                null
+        );
+        return ResponseEntity.status(ex.getStatusCode()).body(errorResponse);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

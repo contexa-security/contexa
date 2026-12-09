@@ -236,9 +236,10 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
 
         boolean sideEffectsEnabled = !isEnforcementSuppressed(event);
         // Asked before the observations are committed: a held request is marked so that the work profile leaves it
-        // out.
-        boolean heldForPromotion = sideEffectsEnabled
-                && ZeroTrustAction.fromString(result.getAction()) == ZeroTrustAction.ALLOW && holdsForPromotion(event);
+        // out. Applied in SHADOW as well so single-shot observations still pass LearningPromotionService before
+        // warming the production baseline.
+        boolean heldForPromotion = ZeroTrustAction.fromString(result.getAction()) == ZeroTrustAction.ALLOW
+                && holdsForPromotion(event);
 
         Enforcement enforcement;
         try {
@@ -465,7 +466,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
                                          Map<String, Object> fields, boolean technicalChallenge, String observationId,
                                          String contextBindingHash) {
         if (shadowMemory == null || securityZeroTrustProperties == null || !securityZeroTrustProperties.allowsLlmAnalysis()
-                || discardsAsOfADeletedAccount(event)) {
+                || !isEnforcementDisabled() || discardsAsOfADeletedAccount(event)) {
             return Enforcement.SHADOW;
         }
         if (observationId == null || observationId.isBlank()) {

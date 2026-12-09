@@ -136,6 +136,29 @@ public final class RequestFactRedaction {
                 : readablePath(path) + "?" + readableQuery(target.substring(queryStart + 1));
     }
 
+    /** Masks matrix parameters like {@code ;jsessionid=...} and secret-shaped path segments while preserving normal paths. */
+    @Nullable
+    public static String sanitizeRequestPath(@Nullable String path) {
+        if (!StringUtils.hasText(path)) {
+            return path;
+        }
+        return readablePath(path);
+    }
+
+    /** Masks secret-shaped substrings (JWT, Bearer, provider API keys, PEM keys, national IDs) inside free text. */
+    @Nullable
+    public static String maskSecrets(@Nullable String text) {
+        if (!StringUtils.hasText(text)) {
+            return text;
+        }
+        return SECRET_VALUE.matcher(text).replaceAll(MASK);
+    }
+
+    /** Whether a parameter or argument name indicates a credential, token, session identifier, or secret. */
+    public static boolean isSecretName(@Nullable String name) {
+        return StringUtils.hasText(name) && secretName(name);
+    }
+
     private static String readablePath(String path) {
         String masked = PATH_PARAMETER.matcher(path).replaceAll(parameter -> Matcher.quoteReplacement(
                 secretName(parameter.group(1)) ? ";" + parameter.group(1) + "=" + MASK : parameter.group()));

@@ -50,9 +50,6 @@ WORKDIR /app
 # Copy built JAR
 COPY --from=builder /build/spring-boot-starter-contexa/build/libs/*.jar app.jar
 
-# Copy GeoLite2 database (if available)
-COPY data/GeoLite2-City.mmdb data/GeoLite2-City.mmdb
-
 # Create directories for logs and temp files
 RUN mkdir -p /app/logs /app/temp && chown -R contexa:contexa /app
 
@@ -71,6 +68,6 @@ ENV JAVA_OPTS="-XX:+UseG1GC \
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=60s \
-  CMD curl -sf http://localhost:8080/actuator/health || exit 1
+  CMD curl -sfL -o /dev/null http://localhost:8080/actuator/health || exit 1
 
 ENTRYPOINT ["sh", "-c", "java ${JAVA_OPTS} -jar app.jar"]

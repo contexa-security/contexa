@@ -90,13 +90,16 @@ public class BlockableResponseWrapper extends HttpServletResponseWrapper {
         return cut.isCut();
     }
 
+    private boolean suppressMonitoringHeaders;
+
     /** The application's responses then carry no sign of Contexa; Contexa's browser SDK reads these headers. */
     public void omitMonitoringHeaders() {
+        suppressMonitoringHeaders = true;
         monitoredHeaderSet = true;
     }
 
     private void ensureMonitoredHeader() {
-        if (!monitoredHeaderSet) {
+        if (!suppressMonitoringHeaders && !monitoredHeaderSet) {
             monitoredHeaderSet = true;
             setHeader("X-Contexa-Monitored", "true");
             if (blockedRedirectUrl != null && !blockedRedirectUrl.isBlank()) {
@@ -146,8 +149,19 @@ public class BlockableResponseWrapper extends HttpServletResponseWrapper {
     }
 
     @Override
+    public void reset() {
+        super.reset();
+        this.blockableStream = null;
+        this.writer = null;
+        this.monitoredHeaderSet = suppressMonitoringHeaders;
+    }
+
+    @Override
     public void flushBuffer() throws IOException {
         ensureNotBlocked();
+        if (writer != null) {
+            writer.flush();
+        }
         if (blockableStream != null) {
             blockableStream.flush();
         }

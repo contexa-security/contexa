@@ -153,13 +153,7 @@ subprojects {
 
         implementation platform("org.springframework.ai:spring-ai-bom:2.1.0")
 
-        implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
-        runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
-        runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
-
         implementation("com.github.ben-manes.caffeine:caffeine")
-
-        implementation 'io.opentelemetry:opentelemetry-api'
 
         implementation 'org.apache.commons:commons-pool2'
         compileOnly 'org.projectlombok:lombok'
@@ -172,6 +166,12 @@ subprojects {
         imports {
             mavenBom "org.springframework.statemachine:spring-statemachine-bom:4.0.2"
         }
+    }
+
+    // Do not publish internal testFixtures variants to Maven repositories (avoids POM mapping warnings and stray artifacts).
+    plugins.withId('java-test-fixtures') {
+        components.java.withVariantsFromConfiguration(configurations.testFixturesApiElements) { skip() }
+        components.java.withVariantsFromConfiguration(configurations.testFixturesRuntimeElements) { skip() }
     }
 
     // Maven repository publishing configuration
@@ -230,7 +230,12 @@ subprojects {
             useInMemoryPgpKeys(signingKey, signingPassword)
         }
         sign publishing.publications.mavenJava
-        required { signingKey != null && !version.endsWith('SNAPSHOT') }
+        required {
+            !version.endsWith('SNAPSHOT') && (
+                    signingKey != null
+                    || gradle.taskGraph.allTasks.any { it.name == 'publishAllPublicationsToSonatypeRepository' }
+            )
+        }
     }
 
 }
@@ -248,8 +253,11 @@ tasks.register('publishToMavenCentral') {
         }
         def tokenUser = findProperty('ossrhUsername') ?: System.getenv('OSSRH_USERNAME') ?: ''
         def tokenPass = findProperty('ossrhPassword') ?: System.getenv('OSSRH_PASSWORD') ?: ''
+        if (!tokenUser || !tokenPass) {
+            throw new GradleException('OSSRH_USERNAME and OSSRH_PASSWORD (or ossrhUsername/ossrhPassword) are required for Central Portal registration.')
+        }
         def credentials = "${tokenUser}:${tokenPass}".bytes.encodeBase64().toString()
-        def namespace = project.group.toString().replace('.', '.')
+        def namespace = project.group.toString()
         def url = "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/${namespace}?publishing_type=user_managed"
 
         println "Triggering Central Portal registration: ${url}"
@@ -261,7 +269,7 @@ tasks.register('publishToMavenCentral') {
             println "Central Portal registration successful (${responseCode}). Check https://central.sonatype.com/publishing/deployments"
         } else {
             def error = connection.errorStream?.text ?: 'No error body'
-            println "Central Portal registration failed (${responseCode}): ${error}"
+            throw new GradleException("Central Portal registration failed (${responseCode}): ${error}")
         }
     }
 }

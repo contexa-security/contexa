@@ -153,15 +153,16 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         });
         this.verificationLearning = learningSpace(this::releaseHeldRecords);
         this.promotionLearning = learningSpace(this::releaseHeldRecords);
-        this.stoppedRequests = ExpiringKeySpace.<StoppedRequests>builder(clock).build();
+        this.stoppedRequests = ExpiringKeySpace.<StoppedRequests>builder(clock).bound(MAX_SESSION_ENTRIES).build();
         this.loginFailures = ExpiringKeySpace.<ConcurrentSkipListSet<Long>>builder(clock)
                 .bound(LoginFailureRecording.MAX_KEYS).evictWith(this::evictLoginFailures).build();
-        this.mfaVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(MFA_VERIFIED_TTL).build();
-        this.challengeVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(MFA_VERIFIED_TTL).build();
-        this.accountDeletions = ExpiringKeySpace.<Instant>builder(clock).build();
+        this.mfaVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(MFA_VERIFIED_TTL).bound(MAX_SESSION_ENTRIES).build();
+        this.challengeVerifiedAt = ExpiringKeySpace.<Long>builder(clock).ttl(MFA_VERIFIED_TTL).bound(MAX_SESSION_ENTRIES).build();
+        this.accountDeletions = ExpiringKeySpace.<Instant>builder(clock).bound(MAX_SESSION_ENTRIES).build();
         this.userSessions = ExpiringKeySpace.<Set<String>>builder(clock).ttl(userSessionsTtl)
                 .bound(MAX_SESSION_ENTRIES).build();
-        this.processingEventOwners = ExpiringKeySpace.<String>builder(clock).ttl(EVENT_PROCESSING_TTL).build();
+        this.processingEventOwners = ExpiringKeySpace.<String>builder(clock).ttl(EVENT_PROCESSING_TTL)
+                .bound(MAX_PROCESSED_EVENTS).build();
         this.processedEvents = ExpiringKeySpace.<String>builder(clock).ttl(eventProcessedTtl)
                 .bound(MAX_PROCESSED_EVENTS).build();
         this.soarExecutions = ExpiringKeySpace.<Object>builder(clock).ttl(soarTtl).bound(MAX_SOAR_EXECUTIONS).build();
@@ -235,7 +236,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     /** Moves on each time what accounts may do changes. */
     private final AtomicLong authoritiesVersion = new AtomicLong();
     /** Guards the moves of an event between its processing claim and its processed mark. */
-    private final Object eventProcessingLock = new Object();
+    private final ReentrantLock eventProcessingLock = new ReentrantLock();
     /** The owner of each event in processing, for {@link #EVENT_PROCESSING_TTL}. */
     private final ExpiringKeySpace<String> processingEventOwners;
     /** The owner of each event processed, or {@code legacy}. */
@@ -252,6 +253,7 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
     /** The records of one key, the oldest first, and what they are counted at. */
     private static final class RecordSequence {
 
+        private final ReentrantLock lock = new ReentrantLock();
         private final List<String> records = new ArrayList<>();
         private long bytes;
 
@@ -259,44 +261,82 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
             return 2L * record.length() + SEQUENCE_RECORD_BYTES;
         }
 
-        private synchronized void add(String record) {
-            records.add(record);
-            bytes += bytesOf(record);
+        private void add(String record) {
+            lock.lock();
+            try {
+                records.add(record);
+                bytes += bytesOf(record);
+            } finally {
+                lock.unlock();
+            }
         }
 
-        private synchronized void addAll(RecordSequence other) {
-            for (String record : other.copy()) {
-                add(record);
+        private void addAll(RecordSequence other) {
+            // Snapshot the source outside our own lock to avoid AB-BA nested-lock deadlocks.
+            List<String> incoming = other.copy();
+            lock.lock();
+            try {
+                for (String record : incoming) {
+                    records.add(record);
+                    bytes += bytesOf(record);
+                }
+            } finally {
+                lock.unlock();
             }
         }
 
         /** Keeps the newest {@code maxSize}. */
-        private synchronized void keepNewest(int maxSize) {
-            int excess = records.size() - maxSize;
-            if (excess > 0) {
-                List<String> oldest = records.subList(0, excess);
-                for (String record : oldest) {
-                    bytes -= bytesOf(record);
+        private void keepNewest(int maxSize) {
+            lock.lock();
+            try {
+                int excess = records.size() - maxSize;
+                if (excess > 0) {
+                    List<String> oldest = records.subList(0, excess);
+                    for (String record : oldest) {
+                        bytes -= bytesOf(record);
+                    }
+                    oldest.clear();
                 }
-                oldest.clear();
+            } finally {
+                lock.unlock();
             }
         }
 
-        private synchronized List<String> copy() {
-            return new ArrayList<>(records);
+        private List<String> copy() {
+            lock.lock();
+            try {
+                return new ArrayList<>(records);
+            } finally {
+                lock.unlock();
+            }
         }
 
-        private synchronized List<String> recent(int count) {
-            int size = records.size();
-            return new ArrayList<>(records.subList(Math.min(size, Math.max(0, size - count)), size));
+        private List<String> recent(int count) {
+            lock.lock();
+            try {
+                int size = records.size();
+                return new ArrayList<>(records.subList(Math.min(size, Math.max(0, size - count)), size));
+            } finally {
+                lock.unlock();
+            }
         }
 
-        private synchronized boolean isEmpty() {
-            return records.isEmpty();
+        private boolean isEmpty() {
+            lock.lock();
+            try {
+                return records.isEmpty();
+            } finally {
+                lock.unlock();
+            }
         }
 
-        private synchronized long bytes() {
-            return bytes;
+        private long bytes() {
+            lock.lock();
+            try {
+                return bytes;
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
@@ -904,7 +944,8 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
 
     @Override
     public EventProcessingLease claimEventProcessingLease(String eventId) {
-        synchronized (eventProcessingLock) {
+        eventProcessingLock.lock();
+        try {
             if (processedEvents.containsKey(eventId)) {
                 return new EventProcessingLease(EventProcessingClaim.PROCESSED, null);
             }
@@ -913,6 +954,8 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
                 return new EventProcessingLease(EventProcessingClaim.IN_FLIGHT, null);
             }
             return new EventProcessingLease(EventProcessingClaim.ACQUIRED, ownerToken);
+        } finally {
+            eventProcessingLock.unlock();
         }
     }
 
@@ -921,43 +964,58 @@ public class InMemorySecurityContextDataStore implements SecurityContextDataStor
         if (ownerToken == null || ownerToken.isBlank()) {
             return false;
         }
-        synchronized (eventProcessingLock) {
+        eventProcessingLock.lock();
+        try {
             return ownerToken.equals(processingEventOwners.get(eventId))
                     || ownerToken.equals(processedEvents.get(eventId));
+        } finally {
+            eventProcessingLock.unlock();
         }
     }
 
     @Override
     public void markEventProcessed(String eventId) {
-        synchronized (eventProcessingLock) {
+        eventProcessingLock.lock();
+        try {
             String ownerToken = processingEventOwners.remove(eventId);
             processedEvents.put(eventId, ownerToken != null ? ownerToken : "legacy");
+        } finally {
+            eventProcessingLock.unlock();
         }
     }
 
     @Override
     public boolean markEventProcessed(String eventId, String ownerToken) {
-        synchronized (eventProcessingLock) {
+        eventProcessingLock.lock();
+        try {
             if (ownerToken == null || !ownerToken.equals(processingEventOwners.get(eventId))) {
                 return false;
             }
             processingEventOwners.remove(eventId);
             processedEvents.put(eventId, ownerToken);
             return true;
+        } finally {
+            eventProcessingLock.unlock();
         }
     }
 
     @Override
     public void releaseEventProcessing(String eventId) {
-        synchronized (eventProcessingLock) {
+        eventProcessingLock.lock();
+        try {
             processingEventOwners.remove(eventId);
+        } finally {
+            eventProcessingLock.unlock();
         }
     }
 
     @Override
     public boolean releaseEventProcessing(String eventId, String ownerToken) {
-        synchronized (eventProcessingLock) {
+        eventProcessingLock.lock();
+        try {
             return ownerToken != null && processingEventOwners.remove(eventId, ownerToken);
+        } finally {
+            eventProcessingLock.unlock();
         }
     }
 

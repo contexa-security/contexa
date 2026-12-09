@@ -89,6 +89,24 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
     }
 
+    private void syncLocalRestrictionAfterWrite(String userId, ZeroTrustAction action, boolean technical) {
+        String key = ZeroTrustUserKey.of(userId);
+        if (action != null && action.isAccessRestricted()) {
+            restrictionsRead.put(key, Restriction.of(action, heldWhileUnreadable(new StoredAction(action, technical)), null));
+            if (action == ZeroTrustAction.BLOCK) {
+                blockRecordAnswers.put(key, Boolean.TRUE);
+            }
+        } else {
+            invalidateLocalRestrictionCache(userId);
+        }
+    }
+
+    private void invalidateLocalRestrictionCache(String userId) {
+        String key = ZeroTrustUserKey.of(userId);
+        restrictionsRead.invalidate(key);
+        blockRecordAnswers.invalidate(key);
+    }
+
     /** What the store holds for a user, and whether it is a CHALLENGE no model decided. */
     private record StoredAction(ZeroTrustAction action, boolean technical) {
 
@@ -870,6 +888,10 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
         if (written == 0L) {
             finalWriteKeptStricter.set(Boolean.TRUE);
+        } else {
+            boolean technical = action == ZeroTrustAction.CHALLENGE
+                    && additionalFields != null && additionalFields.containsKey(TECHNICAL_CHALLENGE);
+            syncLocalRestrictionAfterWrite(userId, action, technical);
         }
         // The script checked and wrote in one step, so its answer is the outcome of this write, as the in-memory
         // repository's write under the user's lock is. The keys are not read back: a later decision of the same user
@@ -923,6 +945,9 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         if (written == null) {
             return FinalActionWrite.FAILED;
         }
+        if (written != 0L) {
+            syncLocalRestrictionAfterWrite(userId, ZeroTrustAction.CHALLENGE, true);
+        }
         return written == 0L ? FinalActionWrite.KEPT_STRICTER : FinalActionWrite.APPLIED;
     }
 
@@ -950,6 +975,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
             String lastActionKey = ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId);
             stringRedisTemplate.opsForValue().set(lastActionKey, newAction.name(), LAST_VERIFIED_ACTION_TTL);
+            syncLocalRestrictionAfterWrite(userId, newAction, false);
 
             String lastContextKey = ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId);
             stringRedisTemplate.delete(lastContextKey);
@@ -985,6 +1011,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
             String lastActionKey = ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId);
             stringRedisTemplate.opsForValue().set(lastActionKey, newAction.name(), LAST_VERIFIED_ACTION_TTL);
+            syncLocalRestrictionAfterWrite(userId, newAction, false);
 
             String lastContextKey = ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId);
             if (contextBindingHash != null) {
@@ -1005,6 +1032,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         try {
             String userBlockedKey = ZeroTrustRedisKeys.userBlocked(userId);
             stringRedisTemplate.opsForValue().set(userBlockedKey, "true");
+            syncLocalRestrictionAfterWrite(userId, ZeroTrustAction.BLOCK, false);
         } catch (Exception e) {
             log.error("[ZeroTrustActionRedisRepository] Failed to set blocked flag: userId={}", userId, e);
             throw new IllegalStateException("Required BLOCK flag could not be stored", e);
@@ -1022,7 +1050,10 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
 
         try {
-            return Boolean.TRUE.equals(stringRedisTemplate.opsForValue().setIfAbsent(ZeroTrustRedisKeys.userBlocked(userId), "true"));
+            boolean restored = Boolean.TRUE.equals(
+                    stringRedisTemplate.opsForValue().setIfAbsent(ZeroTrustRedisKeys.userBlocked(userId), "true"));
+            syncLocalRestrictionAfterWrite(userId, ZeroTrustAction.BLOCK, false);
+            return restored;
         } catch (Exception e) {
             throw new IllegalStateException("A BLOCK flag could not be restored", e);
         }
@@ -1105,6 +1136,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         try {
             stringRedisTemplate.delete(List.of(ZeroTrustRedisKeys.userBlocked(userId),
                     ZeroTrustRedisKeys.userBlockedAsTyped(userId), ZeroTrustRedisKeys.blockMfaVerified(userId)));
+            invalidateLocalRestrictionCache(userId);
         } catch (Exception e) {
             log.error("[ZeroTrustActionRedisRepository] Failed to remove blocked flag: userId={}", userId, e);
         }
@@ -1176,6 +1208,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     ZeroTrustRedisKeys.escalateRetry(userId)
             );
             stringRedisTemplate.delete(stringKeys);
+            invalidateLocalRestrictionCache(userId);
         } catch (Exception e) {
             log.error("[ZeroTrustActionRedisRepository] Failed to remove all user data: userId={}", userId, e);
         }
@@ -1306,6 +1339,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             });
 
             stringRedisTemplate.opsForValue().set(lastActionKey, newAction.name(), LAST_VERIFIED_ACTION_TTL);
+            syncLocalRestrictionAfterWrite(userId, newAction, false);
 
             String lastContextKey = ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId);
             stringRedisTemplate.delete(lastContextKey);

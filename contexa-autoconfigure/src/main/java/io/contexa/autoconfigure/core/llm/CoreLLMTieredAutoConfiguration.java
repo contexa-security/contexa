@@ -569,7 +569,7 @@ public class CoreLLMTieredAutoConfiguration {
                     resolveChatOllamaBaseUrl(contexaProperties),
                     modelCallRestClient(restClientBuilderProvider, requestFactoryBuilderProvider, requestFactorySettingsProvider),
                     webClientBuilderProvider,
-                    responseErrorHandlerProvider.getIfAvailable(DefaultResponseErrorHandler::new)
+                    responseErrorHandlerProvider.getIfUnique(DefaultResponseErrorHandler::new)
             );
         }
 
@@ -614,7 +614,7 @@ public class CoreLLMTieredAutoConfiguration {
             String baseUrl = resolveDedicatedEmbeddingOllamaBaseUrl(contexaProperties);
             return buildOllamaApi(baseUrl,
                     modelCallRestClient(restClientBuilderProvider, requestFactoryBuilderProvider, requestFactorySettingsProvider),
-                    webClientBuilderProvider, responseErrorHandlerProvider.getIfAvailable(DefaultResponseErrorHandler::new));
+                    webClientBuilderProvider, responseErrorHandlerProvider.getIfUnique(DefaultResponseErrorHandler::new));
         }
 
         @Bean(name = "contexaDedicatedOllamaEmbeddingModel", defaultCandidate = false)
@@ -701,16 +701,16 @@ public class CoreLLMTieredAutoConfiguration {
                 ObjectProvider<RestClient.Builder> restClientBuilderProvider,
                 ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
                 ObjectProvider<HttpClientSettings> requestFactorySettingsProvider) {
-            RestClient.Builder application = restClientBuilderProvider.getIfAvailable();
+            RestClient.Builder application = restClientBuilderProvider.getIfUnique();
             if (application == null) {
                 return defaultModelCallRestClient();
             }
             ClientHttpRequestFactoryBuilder<?> requestFactories =
-                    requestFactoryBuilderProvider.getIfAvailable(ClientHttpRequestFactoryBuilder::detect);
+                    requestFactoryBuilderProvider.getIfUnique(ClientHttpRequestFactoryBuilder::detect);
             ClientHttpRequestFactoryBuilder<?> reactor = requestFactories instanceof ReactorClientHttpRequestFactoryBuilder
                     ? requestFactories : ClientHttpRequestFactoryBuilder.reactor();
             return application.clone().requestFactory(ContexaReactorResources.onContexaLoops(reactor)
-                    .build(requestFactorySettingsProvider.getIfAvailable(HttpClientSettings::defaults)));
+                    .build(requestFactorySettingsProvider.getIfUnique(HttpClientSettings::defaults)));
         }
 
         /**

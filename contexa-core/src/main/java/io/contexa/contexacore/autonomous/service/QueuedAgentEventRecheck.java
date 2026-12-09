@@ -88,7 +88,9 @@ public class QueuedAgentEventRecheck implements SecurityPlaneAgent.QueuedEventRe
             boolean answered = action == ZeroTrustAction.BLOCK || action == ZeroTrustAction.ESCALATE
                     || (action == ZeroTrustAction.CHALLENGE && !actionRepository.isTechnicalChallenge(key))
                     || (action == ZeroTrustAction.ALLOW && !agent && !bypassPersonAllow);
-            if (!answered && action == ZeroTrustAction.ALLOW && agentAllowReuse != null) {
+            boolean shadowBoundary = "SHADOW".equalsIgnoreCase(text(event.getMetadata().get("decisionBoundaryMode")))
+                    || (securityZeroTrustProperties != null && !securityZeroTrustProperties.isEnforcementEnabled());
+            if (!answered && action == ZeroTrustAction.ALLOW && agentAllowReuse != null && !shadowBoundary) {
                 String path = text(event.getMetadata().get("requestPath"));
                 answered = agentAllowReuse.answers(key, contextHash,
                         AgentAllowReuse.operation(event.getMetadata(), path),

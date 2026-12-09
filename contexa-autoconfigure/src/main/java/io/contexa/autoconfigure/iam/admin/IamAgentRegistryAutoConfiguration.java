@@ -189,6 +189,8 @@ public class IamAgentRegistryAutoConfiguration {
      * The confirmation of agents' requests by the people accountable for them. A report
      * stops the agent through the autonomous security plane's containment when it runs.
      */
+    private static final EvidenceSigner SHARED_FALLBACK_SIGNER = HmacEvidenceSigner.of(Map.of(), null);
+
     @Bean(name = "contexaAgentConfirmationService")
     @ConditionalOnMissingBean
     public AgentConfirmationService agentConfirmationService(AgentConfirmationStore contexaAgentConfirmationStore,
@@ -200,7 +202,7 @@ public class IamAgentRegistryAutoConfiguration {
                                                              ObjectProvider<AgentContainmentService> containment) {
         AgentConfirmationService service = new AgentConfirmationService(contexaAgentConfirmationStore,
                 authorizer.getIfAvailable(() -> new SignedAgentConfirmationAuthorizer(
-                        evidenceSigner.getIfAvailable(() -> HmacEvidenceSigner.of(Map.of(), null)))),
+                        evidenceSigner.getIfAvailable(() -> SHARED_FALLBACK_SIGNER))),
                 contexaAgentNotices, contexaAgentRegistry, auditFacade.getIfAvailable(),
                 properties.getIfAvailable(SecurityZeroTrustProperties::new).getAgent().getConfirmationTimeout(),
                 null);
@@ -424,7 +426,7 @@ public class IamAgentRegistryAutoConfiguration {
                                                                 ObjectProvider<AgentRegistry> agentRegistry,
                                                                 ObjectProvider<EvidenceSigner> evidenceSigner) {
             AgentConfirmationAuthorizer signed = new SignedAgentConfirmationAuthorizer(
-                    evidenceSigner.getIfAvailable(() -> HmacEvidenceSigner.of(Map.of(), null)));
+                    evidenceSigner.getIfAvailable(() -> SHARED_FALLBACK_SIGNER));
             OAuth2AuthorizationService service = ContexaOwnBeans.ownIfPresent(beanFactory,
                     OAuth2StateAdapter.CONTEXA_AUTHORIZATION_SERVICE, OAuth2AuthorizationService.class);
             RegisteredClientRepository repository = ContexaOwnBeans.ownIfPresent(beanFactory,

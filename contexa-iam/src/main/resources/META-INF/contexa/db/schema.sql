@@ -401,9 +401,6 @@ create table ctxa_vector_store
 create index ctxa_vector_store_embedding_idx
     on ctxa_vector_store using hnsw (embedding vector_cosine_ops);
 
-create index ctxa_vector_store_index
-    on ctxa_vector_store using hnsw (embedding vector_cosine_ops);
-
 create table ctxa_user_behavior_profiles
 (
     id                      bigserial
@@ -2172,6 +2169,21 @@ CREATE INDEX IF NOT EXISTS ctxa_idx_audit_log_category_timestamp
 
 CREATE INDEX IF NOT EXISTS ctxa_idx_audit_log_correlation
     ON ctxa_audit_log (correlation_id);
+
+CREATE INDEX IF NOT EXISTS ctxa_idx_audit_log_record_hash
+    ON ctxa_audit_log (record_hash) WHERE record_hash IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ctxa_idx_audit_log_category_sealed_id
+    ON ctxa_audit_log (event_category, id) WHERE record_hash IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ctxa_idx_audit_log_category_sigkey_id
+    ON ctxa_audit_log (event_category, signature_key_id, id) WHERE signature_key_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ctxa_idx_sep_package_hash
+    ON ctxa_sealed_evidence_package (package_hash);
+
+CREATE INDEX IF NOT EXISTS ctxa_idx_sep_sigkey_captured
+    ON ctxa_sealed_evidence_package (signature_key_id, captured_at) WHERE package_signature IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS ctxa_idx_blocked_user_user_status
     ON ctxa_blocked_user (user_id, status);

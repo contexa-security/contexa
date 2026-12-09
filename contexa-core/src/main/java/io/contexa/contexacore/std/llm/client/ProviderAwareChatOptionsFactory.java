@@ -291,7 +291,7 @@ public final class ProviderAwareChatOptionsFactory {
             openAi.write(copy, ProviderOptionField.MAX_COMPLETION_TOKENS, maxTokens);
             copy.maxTokens(null);
         }
-        applyOpenAiRuntimeOptions(openAi, copy, context);
+        applyOpenAiRuntimeOptions(openAi, copy, context, options.getModel());
         return withOutputSchema(copy.build(), context);
     }
 
@@ -720,12 +720,12 @@ public final class ProviderAwareChatOptionsFactory {
             }
             builder.maxTokens(null);
         }
-        applyOpenAiRuntimeOptions(openAi, builder, context);
+        applyOpenAiRuntimeOptions(openAi, builder, context, modelName);
         return builder.build();
     }
 
     private static void applyOpenAiRuntimeOptions(ProviderChatModelSupport openAi, ChatOptions.Builder<?> builder,
-                                                  ExecutionContext context) {
+                                                  ExecutionContext context, String modelName) {
         if (context == null) {
             return;
         }
@@ -739,11 +739,20 @@ public final class ProviderAwareChatOptionsFactory {
         String verbosity = firstNonBlank(
                 metadataText(context, "openAiVerbosity"),
                 metadataText(context, "runtimeOpenAiVerbosity"));
-        if (verbosity != null) {
+        // OpenAI o1/o3/o4 reasoning models reject the GPT-5-only 'verbosity' parameter with HTTP 400.
+        if (verbosity != null && !isOpenAiOSeriesModel(modelName)) {
             openAi.write(builder, ProviderOptionField.VERBOSITY, verbosity);
             context.addMetadata("openAiVerbosity", verbosity);
         }
         applyPromptCacheKey(openAi, builder, context);
+    }
+
+    private static boolean isOpenAiOSeriesModel(String modelName) {
+        if (modelName == null || modelName.isBlank()) {
+            return false;
+        }
+        String normalized = modelName.trim().toLowerCase(Locale.ROOT);
+        return normalized.length() >= 2 && normalized.charAt(0) == 'o' && Character.isDigit(normalized.charAt(1));
     }
 
     /** The default options of an OpenAI model to start a call's options from; none for any other model. */
@@ -1022,22 +1031,38 @@ public final class ProviderAwareChatOptionsFactory {
             return context.getPreferredModel();
         }
 
+        String selectedModelDefault = selectedModel != null && selectedModel.getOptions() != null
+                ? selectedModel.getOptions().getModel() : null;
+        if (selectedModelDefault != null && selectedModelDefault.isBlank()) {
+            selectedModelDefault = null;
+        }
+
         if (context.getAnalysisLevel() != null) {
             int tier = context.getAnalysisLevel().getDefaultTier();
-            return tieredLLMProperties != null ? tieredLLMProperties.getModelNameForTier(tier) : "qwen2.5:7b";
+            String configured = tieredLLMProperties != null ? tieredLLMProperties.getModelNameForTier(tier) : null;
+            return configured != null && !configured.isBlank() ? configured
+                    : (selectedModelDefault != null ? selectedModelDefault : "qwen2.5:7b");
         }
 
         if (context.getTier() != null) {
-            return resolveConfiguredModelNameForTier(context.getTier(), tieredLLMProperties);
+            String configured = resolveConfiguredModelNameForTier(context.getTier(), tieredLLMProperties);
+            return configured != null && !configured.isBlank() ? configured : selectedModelDefault;
         }
 
         if (context.getSecurityTaskType() != null) {
             int tier = context.getSecurityTaskType().getDefaultTier();
-            return tieredLLMProperties != null ? tieredLLMProperties.getModelNameForTier(tier) : "qwen2.5:7b";
+            String configured = tieredLLMProperties != null ? tieredLLMProperties.getModelNameForTier(tier) : null;
+            return configured != null && !configured.isBlank() ? configured
+                    : (selectedModelDefault != null ? selectedModelDefault : "qwen2.5:7b");
         }
 
         String defaultModel = resolveConfiguredModelNameForTier(1, tieredLLMProperties);
-        log.error("Model selection unavailable, using default model: {}", defaultModel);
+        if (defaultModel == null || defaultModel.isBlank()) {
+            defaultModel = selectedModelDefault;
+        }
+        if (defaultModel == null || defaultModel.isBlank()) {
+            log.error("Model selection unavailable, using default model: {}", defaultModel);
+        }
         return defaultModel;
     }
 

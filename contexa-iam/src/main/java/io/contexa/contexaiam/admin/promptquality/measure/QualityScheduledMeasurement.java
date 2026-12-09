@@ -102,6 +102,7 @@ public class QualityScheduledMeasurement {
     private final double significance;
     private final ObjectMapper json;
     private final Clock clock;
+    private volatile boolean autoRemeasureEnabled = true;
 
     /**
      * @param cron         the schedule, a Spring cron expression in UTC; "-" or none turns it off
@@ -121,10 +122,24 @@ public class QualityScheduledMeasurement {
         this.clock = clock != null ? clock : Clock.systemUTC();
     }
 
+    /** Controls scheduled and settings-change automatic re-measurements without disabling manual comparisons. */
+    public void setAutoRemeasureEnabled(boolean autoRemeasureEnabled) {
+        this.autoRemeasureEnabled = autoRemeasureEnabled;
+    }
+
+    public boolean isAutoRemeasureEnabled() {
+        return autoRemeasureEnabled;
+    }
+
     /** The version in use of every scope, measured again on schedule, by one server. */
     @Scheduled(scheduler = "contexaTaskScheduler", cron = "${" + CRON_PROPERTY + ":" + DEFAULT_CRON + "}", zone = "UTC")
     @SchedulerLock(name = SCHEDULE_LOCK, lockAtMostFor = "PT30M", lockAtLeastFor = "PT1M")
     public void remeasureOnSchedule() {
+        if (!autoRemeasureEnabled) {
+            log.debug("[PromptQualityRemeasure] Scheduled re-measurement skipped "
+                    + "(contexa.pqa.oss.quality.remeasure.enabled=false)");
+            return;
+        }
         try {
             List<QualityAutoMeasurement.Result> results = auto.remeasureInUse(QualityAutoMeasurement.Reason.SCHEDULED);
             log.info("[PromptQualityRemeasure] Scheduled measurement of the versions in use: {}", results);
@@ -142,7 +157,9 @@ public class QualityScheduledMeasurement {
     @SchedulerLock(name = WATCH_LOCK, lockAtMostFor = "PT9M", lockAtLeastFor = "PT30S")
     public void watch() {
         try {
-            auto.remeasureInUse(QualityAutoMeasurement.Reason.SETTINGS_CHANGED);
+            if (autoRemeasureEnabled) {
+                auto.remeasureInUse(QualityAutoMeasurement.Reason.SETTINGS_CHANGED);
+            }
             compareFinished();
         }
         catch (RuntimeException failure) {

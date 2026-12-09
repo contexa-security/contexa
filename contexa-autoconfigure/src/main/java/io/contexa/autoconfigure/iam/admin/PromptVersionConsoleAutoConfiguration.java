@@ -74,6 +74,7 @@ import io.contexa.autoconfigure.core.ContexaOwnBeans;
 import io.contexa.autoconfigure.core.infra.CoreSchedulerLockAutoConfiguration;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustConsoleService;
 import io.contexa.contexaiam.admin.web.zerotrust.ZeroTrustDecisionRecords;
+import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.core.LockProvider;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -112,6 +113,7 @@ import java.util.UUID;
  * Contexa. The menu bar of the screens of the prompt quality assurance group and its new screens
  * stand on the version service too.
  */
+@Slf4j
 @AutoConfiguration(after = {PromptVersionAutoConfiguration.class, PromptGovernanceAutoConfiguration.class,
         PromptInspectionAutoConfiguration.class, SealedDecisionReplayAutoConfiguration.class,
         IamAdminMonitoringAutoConfiguration.class, CoreSchedulerLockAutoConfiguration.class,
@@ -333,11 +335,14 @@ public class PromptVersionConsoleAutoConfiguration {
                                                          ObjectProvider<PromptQualityMeasurements> measurements,
                                                          ObjectProvider<PromptBundleSelector> selector,
                                                          QualityShippedMeasurements contexaQualityShippedMeasurements,
+                                                         PqaOssQualityProperties properties,
                                                          BeanFactory beanFactory) {
-        return new QualityAutoMeasurement(() -> jdbcTemplate, versions, contexaPromptQualityCases,
+        QualityAutoMeasurement auto = new QualityAutoMeasurement(() -> jdbcTemplate, versions, contexaPromptQualityCases,
                 measurements::getIfAvailable, new JdbcPromptVersionCatalog(versions, () -> jdbcTemplate,
                 selector::getIfUnique), contexaQualityShippedMeasurements,
                 contexaLock(beanFactory, QualityAutoMeasurement.LOCK_NAME));
+        auto.setAutoMeasureEnabled(properties.getAutoMeasure().isEnabled());
+        return auto;
     }
 
     /**
@@ -352,9 +357,12 @@ public class PromptVersionConsoleAutoConfiguration {
             QualityAutoMeasurement contexaQualityAutoMeasurement, ObjectProvider<PromptQualityMeasurements> measurements,
             PromptQualityCases contexaPromptQualityCases, PqaOssQualityProperties properties,
             @Qualifier("contexaObjectMapper") ObjectMapper objectMapper) {
-        return new QualityScheduledMeasurement(() -> jdbcTemplate, contexaQualityAutoMeasurement,
-                measurements::getIfAvailable, contexaPromptQualityCases, properties.getRemeasure().getCron(),
-                properties.getGate().getSignificance(), objectMapper, Clock.systemUTC());
+        QualityScheduledMeasurement scheduled = new QualityScheduledMeasurement(() -> jdbcTemplate,
+                contexaQualityAutoMeasurement, measurements::getIfAvailable, contexaPromptQualityCases,
+                properties.getRemeasure().getCron(), properties.getGate().getSignificance(), objectMapper,
+                Clock.systemUTC());
+        scheduled.setAutoRemeasureEnabled(properties.getRemeasure().isEnabled());
+        return scheduled;
     }
 
     /**
@@ -428,8 +436,17 @@ public class PromptVersionConsoleAutoConfiguration {
     @Bean(name = "contexaQualityAutoMeasurementStart")
     @ConditionalOnBean(QualityAutoMeasurement.class)
     public ApplicationListener<ApplicationReadyEvent> qualityAutoMeasurementStart(
-            QualityAutoMeasurement contexaQualityAutoMeasurement) {
-        return ready -> contexaQualityAutoMeasurement.measureDecidingVersionsLater();
+            QualityAutoMeasurement contexaQualityAutoMeasurement,
+            PqaOssQualityProperties properties) {
+        return ready -> {
+            if (!properties.getAutoMeasure().isEnabled()) {
+                log.info("[PromptQualityAutoMeasure] Startup automatic prompt-quality measurement is disabled "
+                        + "(contexa.pqa.oss.quality.auto-measure.enabled=false) to prevent unannounced ~210+ LLM calls. "
+                        + "Run measurements manually from the admin console or set auto-measure.enabled=true to opt in.");
+                return;
+            }
+            contexaQualityAutoMeasurement.measureDecidingVersionsLater();
+        };
     }
 
     /** The deletion of a person reaches the labelled cases whose decision is the person's. */

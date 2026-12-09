@@ -64,7 +64,7 @@ final class ApplicationWebClientBuilder {
                 return BootCustomizers.applyTo(beanFactory, WebClient.builder());
             }
         }
-        return builders.getIfAvailable(WebClient::builder).clone();
+        return builders.getIfUnique(WebClient::builder).clone();
     }
 
     /** The class that declares the factory method of the bean, or null when the bean is not made by one. */

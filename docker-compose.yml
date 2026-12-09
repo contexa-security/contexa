@@ -20,10 +20,10 @@ services:
     environment:
       POSTGRES_DB: contexa
       POSTGRES_USER: contexa
-      POSTGRES_PASSWORD: contexa1234!@#
+      POSTGRES_PASSWORD: ${CONTEXA_DB_PASSWORD:-contexa1234!@#}
       POSTGRES_INITDB_ARGS: "-E UTF8 --locale=C"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
@@ -36,11 +36,12 @@ services:
     restart: unless-stopped
 
   # Ollama - local LLM server for AI-native security analysis
+  # Pin to a specific release tag or digest in production environments.
   ollama:
     image: ollama/ollama:latest
     container_name: contexa-ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama-data:/root/.ollama
     networks:
@@ -77,21 +78,19 @@ services:
       CONTEXA_INFRASTRUCTURE_MODE: standalone
       CONTEXA_DATASOURCE_URL: jdbc:postgresql://postgres:5432/contexa
       CONTEXA_DATASOURCE_USERNAME: contexa
-      CONTEXA_DATASOURCE_PASSWORD: contexa1234!@#
+      CONTEXA_DATASOURCE_PASSWORD: ${CONTEXA_DB_PASSWORD:-contexa1234!@#}
       # Ollama chat and embedding runtime (pull the models first, see README "Start infrastructure").
       CONTEXA_LLM_SELECTION_CHAT_PRIORITY: ollama
       CONTEXA_LLM_SELECTION_EMBEDDING_PRIORITY: ollama
       SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
-      SPRING_AI_OLLAMA_CHAT_MODEL: qwen2.5:7b
+      SPRING_AI_OLLAMA_CHAT_MODEL: qwen3:8b
       SPRING_AI_OLLAMA_EMBEDDING_MODEL: mxbai-embed-large
     ports:
       - "8080:8080"
-    volumes:
-      - ./data:/app/data:ro
     networks:
       - contexa-network
     healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-sfL", "-o", "/dev/null", "http://localhost:8080/actuator/health"]
       interval: 30s
       timeout: 10s
       retries: 5
@@ -107,7 +106,7 @@ services:
     profiles:
       - distributed
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
     volumes:
       - redis-data:/data
@@ -130,7 +129,7 @@ services:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
     ports:
-      - "2181:2181"
+      - "127.0.0.1:2181:2181"
     volumes:
       - zookeeper-data:/var/lib/zookeeper/data
       - zookeeper-logs:/var/lib/zookeeper/log
@@ -165,7 +164,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     volumes:
       - kafka-data:/var/lib/kafka/data
     networks:
@@ -180,7 +179,7 @@ services:
 
   # Kafka UI - management interface
   kafka-ui:
-    image: provectuslabs/kafka-ui:latest
+    image: provectuslabs/kafka-ui:v0.7.2
     container_name: contexa-kafka-ui
     profiles:
       - distributed
@@ -193,7 +192,7 @@ services:
       KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
       DYNAMIC_CONFIG_ENABLED: "true"
     ports:
-      - "9091:8080"
+      - "127.0.0.1:9091:8080"
     networks:
       - contexa-network
     restart: unless-stopped

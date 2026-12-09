@@ -106,6 +106,8 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
     private final QualityShippedMeasurements shipped;
     private final QualityMeasureLock lock;
     private final ExecutorService executor;
+    private volatile boolean autoMeasureEnabled = true;
+    private volatile boolean outsideGateSkipLogged;
 
     /**
      * @param measurements the measurement runner; a supplier of null when this application cannot replay decisions
@@ -250,10 +252,28 @@ public class QualityAutoMeasurement implements PromptVersionResolver.OutsideGate
         });
     }
 
+    /** Controls automatic measurement triggers (startup and outside-gate); manual caseSet/request calls remain available. */
+    public void setAutoMeasureEnabled(boolean autoMeasureEnabled) {
+        this.autoMeasureEnabled = autoMeasureEnabled;
+    }
+
+    public boolean isAutoMeasureEnabled() {
+        return autoMeasureEnabled;
+    }
+
     /** A version found deciding outside the gate without a measurement here is measured. */
     @Override
     public void decidesOutsideGate(String prompt, String version, PromptBundleSelectionSource source,
                                    QualityMeasurementState state) {
+        if (!autoMeasureEnabled) {
+            if (!outsideGateSkipLogged) {
+                outsideGateSkipLogged = true;
+                log.info("[PromptQualityAutoMeasure] Automatic baseline measurement is disabled "
+                        + "(contexa.pqa.oss.quality.auto-measure.enabled=false); skipping outside-gate run for {} {}. "
+                        + "Run a measurement manually from the admin console or opt in when ready.", prompt, version);
+            }
+            return;
+        }
         if (state != QualityMeasurementState.UNMEASURABLE) {
             requestLater(PromptVersionService.PLATFORM_SCOPE, prompt, version, Reason.OUTSIDE_GATE);
         }

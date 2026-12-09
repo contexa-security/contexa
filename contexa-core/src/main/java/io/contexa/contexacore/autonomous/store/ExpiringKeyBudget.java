@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -43,6 +44,7 @@ public final class ExpiringKeyBudget {
 
     private final String name;
     private final Consumer<String> evictor;
+    private final ReentrantLock lock = new ReentrantLock();
     /** What each key is counted at, the key written the longest ago first. */
     private final Map<String, Long> keys = new LinkedHashMap<>();
     private long bytes;
@@ -80,36 +82,51 @@ public final class ExpiringKeyBudget {
     }
 
     /** What the records take now, as counted against the limit. */
-    public synchronized long bytes() {
-        return bytes;
+    public long bytes() {
+        lock.lock();
+        try {
+            return bytes;
+        } finally {
+            lock.unlock();
+        }
     }
 
     /** A write moved the key's bytes by {@code change}: the key is now the one written last. */
-    synchronized void written(String key, long change) {
-        Long held = keys.remove(key);
-        long before = held != null ? held : 0L;
-        long after = Math.max(0L, before + change);
-        bytes += after - before;
-        if (after > 0L) {
-            keys.put(key, after);
-            if (after > limitBytes) {
-                oversized = key;
+    void written(String key, long change) {
+        lock.lock();
+        try {
+            Long held = keys.remove(key);
+            long before = held != null ? held : 0L;
+            long after = Math.max(0L, before + change);
+            bytes += after - before;
+            if (after > 0L) {
+                keys.put(key, after);
+                if (after > limitBytes) {
+                    oversized = key;
+                }
             }
+        } finally {
+            lock.unlock();
         }
     }
 
     /** {@code gone} bytes of the key left; the key keeps its place. A key that went for the limit counts for nothing. */
-    synchronized void left(String key, long gone) {
-        Long held = keys.get(key);
-        if (held == null) {
-            return;
-        }
-        long after = Math.max(0L, held - gone);
-        bytes -= held - after;
-        if (after > 0L) {
-            keys.put(key, after);
-        } else {
-            keys.remove(key);
+    void left(String key, long gone) {
+        lock.lock();
+        try {
+            Long held = keys.get(key);
+            if (held == null) {
+                return;
+            }
+            long after = Math.max(0L, held - gone);
+            bytes -= held - after;
+            if (after > 0L) {
+                keys.put(key, after);
+            } else {
+                keys.remove(key);
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
@@ -122,20 +139,33 @@ public final class ExpiringKeyBudget {
     }
 
     /** Takes the next key to go out of the count, or says none is left to go. */
-    private synchronized String nextToGo() {
-        if (bytes <= limitBytes || keys.isEmpty()) {
-            return null;
+    private String nextToGo() {
+        String key;
+        long releasedSnapshot = -1L;
+        long limitSnapshot = 0L;
+        lock.lock();
+        try {
+            if (bytes <= limitBytes || keys.isEmpty()) {
+                return null;
+            }
+            key = oversized != null && keys.containsKey(oversized) ? oversized : oldest();
+            oversized = null;
+            bytes -= keys.remove(key);
+            keysReleased++;
+            long now = System.currentTimeMillis();
+            if (now - reportedAtMs >= REPORT_INTERVAL_MS) {
+                reportedAtMs = now;
+                releasedSnapshot = keysReleased;
+                limitSnapshot = limitBytes;
+            }
+        } finally {
+            lock.unlock();
         }
-        String key = oversized != null && keys.containsKey(oversized) ? oversized : oldest();
-        oversized = null;
-        bytes -= keys.remove(key);
-        keysReleased++;
-        long now = System.currentTimeMillis();
-        if (now - reportedAtMs >= REPORT_INTERVAL_MS) {
-            reportedAtMs = now;
+        // Log outside the lock so logging I/O never pins a virtual thread or blocks concurrent writers.
+        if (releasedSnapshot > 0L) {
             log.warn("[Contexa] The {} kept in memory reached their limit of {} bytes, a share of the heap: {} of the keys "
                     + "written the longest ago were dropped since the start, and later decisions read less of them. "
-                    + "contexa.infrastructure.mode=distributed keeps them in Redis.", name, limitBytes, keysReleased);
+                    + "contexa.infrastructure.mode=distributed keeps them in Redis.", name, limitSnapshot, releasedSnapshot);
         }
         return key;
     }

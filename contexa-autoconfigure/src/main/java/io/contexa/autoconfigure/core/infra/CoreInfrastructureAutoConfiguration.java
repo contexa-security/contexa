@@ -42,6 +42,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 @AutoConfigureBefore(name = "org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration")
 @AutoConfigureAfter(name = {
         "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+        "org.redisson.spring.starter.RedissonAutoConfiguration",
         "io.contexa.contexacommon.config.redis.CommonRedisAutoConfiguration"
 })
 @ConditionalOnProperty(prefix = "contexa", name = "enabled", havingValue = "true", matchIfMissing = true)

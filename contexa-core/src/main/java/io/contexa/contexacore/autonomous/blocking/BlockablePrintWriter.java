@@ -35,7 +35,7 @@ public class BlockablePrintWriter extends PrintWriter {
     }
 
     BlockablePrintWriter(PrintWriter delegate, ResponseCut cut) {
-        super(delegate, true);
+        super(delegate, false);
         this.cut = cut;
     }
 

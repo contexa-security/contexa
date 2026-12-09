@@ -15,11 +15,18 @@ out/
 .gitignore
 
 # Documentation (a bare *.md matches the context root only)
+docs/
+data/
 *.md
 **/*.md
+*.MD
+**/*.MD
 !README.md
-# Local secrets must never enter a build context
+# Local secrets and internal files must never enter a build context
+*API_KEY*
+*APIKEY*
 **/APIKEY.md
+contexa_market.md
 LICENSE
 CONTRIBUTING.md
 CODE_OF_CONDUCT.md

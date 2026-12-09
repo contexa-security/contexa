@@ -141,17 +141,27 @@ class SystemSettingsServiceTest {
 
             SystemSettingsForm form = validForm();
             form.setAuditLogRetentionDays(90);
-            form.setDefaultRole("ROLE_ADMIN");
+            form.setDefaultRole("ROLE_MEMBER");
             form.setPolicyCombiningAlgorithm("PERMIT_OVERRIDES");
 
             service.updateSettings(form);
 
             verify(repository).save(existing);
             assertThat(existing.getAuditLogRetentionDays()).isEqualTo(90);
-            assertThat(existing.getDefaultRole()).isEqualTo("ROLE_ADMIN");
+            assertThat(existing.getDefaultRole()).isEqualTo("ROLE_MEMBER");
             assertThat(existing.getPolicyCombiningAlgorithm()).isEqualTo("PERMIT_OVERRIDES");
             assertThat(existing.getNoMatchingUrlPolicyDecision()).as("the form's default").isEqualTo("AUTHENTICATED");
             assertThat(existing.getMissingMethodPolicyDecision()).isEqualTo("PERMIT");
+        }
+
+        @Test
+        @DisplayName("should refuse ROLE_ADMIN as default role for newly created accounts")
+        void refusesRoleAdminAsDefaultRole() {
+            SystemSettingsForm form = validForm();
+            form.setDefaultRole("ROLE_ADMIN");
+
+            assertThatThrownBy(() -> service.updateSettings(form))
+                    .isInstanceOf(SystemSettingsService.SettingRefusedException.class);
         }
 
         @Test

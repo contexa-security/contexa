@@ -230,6 +230,13 @@ public class KafkaSecurityEventPublisher implements SecurityEventPublisher, Disp
     }
 
     private void sendToDeadLetterQueueAsync(Object event, Throwable exception) {
+        if (isBrokerUnavailable(exception)) {
+            // Avoid a second synchronous MAX_BLOCK_MS wait against the same unreachable Kafka broker.
+            dlqDispatchFailedCount.incrementAndGet();
+            log.warn("[KafkaPublisher] Skipping DLQ dispatch while Kafka broker is unreachable: error={}",
+                    exception != null ? exception.getMessage() : "unknown");
+            return;
+        }
         try {
             DeadLetterEvent dlqEvent = DeadLetterEvent.builder()
                     .originalEvent(event)
@@ -242,7 +249,8 @@ public class KafkaSecurityEventPublisher implements SecurityEventPublisher, Disp
                     .whenComplete((result, dlqError) -> {
                         if (dlqError == null) {
                             dlqDispatchConfirmedCount.incrementAndGet();
-                            log.debug("Event sent to Dead Letter Queue: {}", event);
+                            log.debug("Event sent to Dead Letter Queue: type={}",
+                                    event != null ? event.getClass().getSimpleName() : "null");
                             return;
                         }
                         dlqDispatchFailedCount.incrementAndGet();
@@ -252,6 +260,20 @@ public class KafkaSecurityEventPublisher implements SecurityEventPublisher, Disp
             dlqDispatchFailedCount.incrementAndGet();
             log.error("Failed to send event to Dead Letter Queue", e);
         }
+    }
+
+    private static boolean isBrokerUnavailable(Throwable failure) {
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < 12; depth++) {
+            String name = current.getClass().getName();
+            if (name.endsWith("NetworkException")
+                    || name.endsWith("DisconnectException")
+                    || name.endsWith("ConnectException")) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     /** Lets what is waiting leave, within a limit: a broker that is gone does not hold the application's shutdown. */

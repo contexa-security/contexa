@@ -69,7 +69,7 @@ class ZeroTrustBlockedScreensNamedKeyTest {
     @Test
     @DisplayName("the request to unblock is the user's own, not the console's")
     void theUnblockRequestIsTheUsers() {
-        when(blockMfa.isVerified(OWN)).thenReturn(true);
+        when(blockMfa.isVerified(eq(OWN), any())).thenReturn(true);
         UnblockRequest request = new UnblockRequest();
         request.setReason("it was me");
 

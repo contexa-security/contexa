@@ -23,6 +23,7 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegri
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -57,17 +58,29 @@ public class DecisionRecordSealCheck {
 
     /** What the seal of the decision record says; at most three reads of the store. */
     public Status check(AuditLog record) {
+        return checkSequential(record, null, false, false);
+    }
+
+    /**
+     * Sequential id-ascending variant used by hourly batch verification: uses {@code seenRecordHashes} to verify
+     * contiguous chain links in O(1) memory before falling back to DB lookups, avoiding O(N) queries per batch.
+     */
+    public Status checkSequential(AuditLog record, @Nullable Set<String> seenRecordHashes,
+                                  boolean olderSealedKnown, boolean olderActiveKeyKnown) {
         if (auditLogRepository == null) {
             return Status.UNVERIFIABLE;
         }
         EvidenceSigner evidenceSigner = signer.get();
         try {
-            return DecisionRecordSeal.evaluate(record, evidenceSigner, auditLogRepository::existsByRecordHash,
-                    kept -> auditLogRepository.existsByEventCategoryAndRecordHashIsNotNullAndIdLessThan(SEALED_CATEGORY,
-                            kept.getId()),
-                    kept -> evidenceSigner != null && auditLogRepository
-                            .existsByEventCategoryAndSignatureKeyIdAndIdLessThan(SEALED_CATEGORY,
-                                    evidenceSigner.activeKeyId(), kept.getId()));
+            return DecisionRecordSeal.evaluate(record, evidenceSigner,
+                    hash -> (seenRecordHashes != null && seenRecordHashes.contains(hash))
+                            || auditLogRepository.existsByRecordHash(hash),
+                    kept -> olderSealedKnown
+                            || auditLogRepository.existsByEventCategoryAndRecordHashIsNotNullAndIdLessThan(
+                                    SEALED_CATEGORY, kept.getId()),
+                    kept -> evidenceSigner != null && (olderActiveKeyKnown
+                            || auditLogRepository.existsByEventCategoryAndSignatureKeyIdAndIdLessThan(
+                                    SEALED_CATEGORY, evidenceSigner.activeKeyId(), kept.getId())));
         } catch (RuntimeException e) {
             log.error("Integrity check failed for audit log {}", record.getId(), e);
             return Status.UNVERIFIABLE;

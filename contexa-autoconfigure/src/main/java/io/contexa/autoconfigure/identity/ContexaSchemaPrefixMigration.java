@@ -115,6 +115,9 @@ public final class ContexaSchemaPrefixMigration {
     /** True when the database holds a complete Contexa installation under the old names (and none under the new). */
     public boolean hasLegacyInstallation() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
+            if (!"PostgreSQL".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName())) {
+                return false;
+            }
             return LEGACY_MARKERS.stream().allMatch(marker -> relationExists(connection, marker));
         }
     }

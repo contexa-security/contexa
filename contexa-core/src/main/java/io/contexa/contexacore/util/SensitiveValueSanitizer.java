@@ -26,8 +26,15 @@ import java.util.regex.Pattern;
 public final class SensitiveValueSanitizer {
 
     private static final Pattern OPENAI_KEY = Pattern.compile("sk-[A-Za-z0-9_*\\-]{8,}");
+    private static final Pattern JWT_TOKEN = Pattern.compile("eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]*");
+    private static final Pattern AWS_ACCESS_KEY = Pattern.compile("AKIA[0-9A-Z]{16}");
+    private static final Pattern GITHUB_TOKEN = Pattern.compile("gh[pousr]_[A-Za-z0-9]{20,}");
+    private static final Pattern PEM_PRIVATE_KEY = Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)");
     private static final Pattern BEARER_TOKEN = Pattern.compile("(?i)(authorization\\s*[:=]\\s*bearer\\s+)([^\\s,'\"}]+)");
-    private static final Pattern API_KEY_ASSIGNMENT = Pattern.compile("(?i)((?:api[_ -]?key|secret[_ -]?key|access[_ -]?token|bearer[_ -]?token)\\s*[:=]\\s*)([^\\s,'\"}]+)");
+    private static final Pattern STANDALONE_BEARER = Pattern.compile("(?i)(\\bbearer\\s+)([A-Za-z0-9._~+/=-]{8,})");
+    private static final Pattern COOKIE_SESSION = Pattern.compile("(?i)((?:jsessionid|mfa_sid|sessionid)\\s*[:=]\\s*)([^\\s;,\"'}]+)");
+    private static final Pattern API_KEY_ASSIGNMENT = Pattern.compile(
+            "(?i)((?:api[_ -]?key|secret[_ -]?key|access[_ -]?token|bearer[_ -]?token|password|passwd|pwd)\\s*[:=]\\s*)([^\\s,'\"}]+)");
 
     private SensitiveValueSanitizer() {
     }
@@ -37,7 +44,13 @@ public final class SensitiveValueSanitizer {
             return value;
         }
         String sanitized = OPENAI_KEY.matcher(value).replaceAll("[REDACTED_OPENAI_API_KEY]");
+        sanitized = PEM_PRIVATE_KEY.matcher(sanitized).replaceAll("[REDACTED_PRIVATE_KEY]");
+        sanitized = JWT_TOKEN.matcher(sanitized).replaceAll("[REDACTED_JWT]");
+        sanitized = AWS_ACCESS_KEY.matcher(sanitized).replaceAll("[REDACTED_AWS_KEY]");
+        sanitized = GITHUB_TOKEN.matcher(sanitized).replaceAll("[REDACTED_TOKEN]");
         sanitized = BEARER_TOKEN.matcher(sanitized).replaceAll("$1[REDACTED_TOKEN]");
+        sanitized = STANDALONE_BEARER.matcher(sanitized).replaceAll("$1[REDACTED_TOKEN]");
+        sanitized = COOKIE_SESSION.matcher(sanitized).replaceAll("$1[REDACTED_SESSION]");
         sanitized = API_KEY_ASSIGNMENT.matcher(sanitized).replaceAll("$1[REDACTED_SECRET]");
         return sanitized;
     }
@@ -88,7 +101,18 @@ public final class SensitiveValueSanitizer {
                 || normalizedKey.contains("authorization")
                 || normalizedKey.equals("token")
                 || normalizedKey.endsWith("token")
-                || normalizedKey.contains("bearer")) {
+                || normalizedKey.contains("bearer")
+                || normalizedKey.contains("password")
+                || normalizedKey.contains("passwd")
+                || normalizedKey.equals("pwd")
+                || normalizedKey.contains("cookie")
+                || normalizedKey.contains("sessionid")
+                || normalizedKey.equals("otp")
+                || normalizedKey.equals("pin")
+                || normalizedKey.contains("credential")
+                || normalizedKey.equals("ssn")
+                || normalizedKey.equals("cvv")
+                || normalizedKey.equals("cvc")) {
             return "[REDACTED]";
         }
         return sanitizeObject(value);

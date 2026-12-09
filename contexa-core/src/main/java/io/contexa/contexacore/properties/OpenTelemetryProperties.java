@@ -22,9 +22,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "contexa.opentelemetry")
 public class OpenTelemetryProperties {
     /**
-     * Off by default. When on, Contexa builds an OpenTelemetry SDK, registers it as the JVM's global instance, installs a shutdown hook and
-     * exports spans to {@link #exporterEndpoint}: an application that has its own OpenTelemetry (an agent, its own SDK) must not meet that
-     * unless it asked for it.
+     * Off by default. When on, Contexa builds an OpenTelemetry SDK, registers it as the JVM's global instance, closes
+     * it when the application context closes and exports spans to {@link #exporterEndpoint}: an application that has
+     * its own OpenTelemetry (an agent, its own SDK) must not meet that unless it asked for it.
      */
     private boolean enabled = false;
     private String serviceName = "contexa-core";

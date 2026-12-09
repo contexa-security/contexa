@@ -80,7 +80,7 @@ public class UnifiedRedisConfiguration {
                 .build();
     }
 
-    @Bean(name = "contexaRedisMessageListenerContainer")
+    @Bean(name = "contexaRedisMessageListenerContainer", defaultCandidate = false)
     public RedisMessageListenerContainer redisMessageListenerContainer(
             RedisConnectionFactory connectionFactory,
             @Autowired(required = false) SoarApprovalNotifier soarApprovalNotifier,

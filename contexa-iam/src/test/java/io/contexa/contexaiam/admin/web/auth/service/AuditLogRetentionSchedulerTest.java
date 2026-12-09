@@ -56,19 +56,21 @@ class AuditLogRetentionSchedulerTest {
     }
 
     @Test
-    @DisplayName("should call deleteByTimestampBefore when retention days is positive")
+    @DisplayName("should delete expired audit logs in bounded batches when retention days is positive")
     void performCleanup() {
         SystemSettings settings = SystemSettings.builder()
                 .auditLogRetentionDays(30)
                 .build();
         when(systemRuntimeSettingsService.getSettings()).thenReturn(settings);
-        when(auditLogRepository.deleteByTimestampBefore(any(LocalDateTime.class))).thenReturn(5);
+        when(auditLogRepository.deleteBatchByTimestampBefore(any(LocalDateTime.class),
+                eq(AuditLogRetentionScheduler.DELETE_BATCH_SIZE)))
+                .thenReturn(AuditLogRetentionScheduler.DELETE_BATCH_SIZE, 5);
 
         scheduler.cleanupExpiredAuditLogs();
 
-        verify(auditLogRepository).deleteByTimestampBefore(argThat(time ->
+        verify(auditLogRepository, times(2)).deleteBatchByTimestampBefore(argThat(time ->
                 time.isBefore(LocalDateTime.now().minusDays(29).minusHours(23)) &&
                 time.isAfter(LocalDateTime.now().minusDays(30).minusMinutes(5))
-        ));
+        ), eq(AuditLogRetentionScheduler.DELETE_BATCH_SIZE));
     }
 }

@@ -226,4 +226,24 @@ class PromptVersionConsoleAutoConfigurationTest {
                 .withPropertyValues("contexa.prompt.governance.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(PromptVersionConsole.class));
     }
+
+    @Test
+    @DisplayName("Automatic prompt-quality measurements and scheduled re-measurements are disabled by default and opt-in")
+    void automaticMeasurementsAreOptInByDefault() {
+        runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
+                .withBean(SealedDecisionReplays.class, () -> mock(SealedDecisionReplays.class))
+                .run(context -> {
+                    assertThat(context.getBean(QualityAutoMeasurement.class).isAutoMeasureEnabled()).isFalse();
+                    assertThat(context.getBean(QualityScheduledMeasurement.class).isAutoRemeasureEnabled()).isFalse();
+                });
+        runner.withBean(PromptVersionService.class, () -> mock(PromptVersionService.class))
+                .withBean(SealedDecisionReplays.class, () -> mock(SealedDecisionReplays.class))
+                .withPropertyValues(
+                        "contexa.pqa.oss.quality.auto-measure.enabled=true",
+                        "contexa.pqa.oss.quality.remeasure.enabled=true")
+                .run(context -> {
+                    assertThat(context.getBean(QualityAutoMeasurement.class).isAutoMeasureEnabled()).isTrue();
+                    assertThat(context.getBean(QualityScheduledMeasurement.class).isAutoRemeasureEnabled()).isTrue();
+                });
+    }
 }

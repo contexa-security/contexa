@@ -19,6 +19,7 @@ import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexaiam.aiam.web.dto.UnblockRequest;
 
 import io.contexa.contexacore.autonomous.store.BlockMfaStateStore;
+import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexaiam.admin.web.auth.service.BlockedUserService;
@@ -91,7 +92,8 @@ public class ZeroTrustUnblockController {
                     .body(new ZeroTrustMessageResponse(false, "Authentication required"));
         }
 
-        boolean mfaVerified = blockMfaStateStore.isVerified(userId);
+        boolean mfaVerified = blockMfaStateStore.isVerified(
+                userId, SessionFingerprintUtil.verificationContext(servletRequest));
 
         if (!mfaVerified) {
             return ResponseEntity.status(403)

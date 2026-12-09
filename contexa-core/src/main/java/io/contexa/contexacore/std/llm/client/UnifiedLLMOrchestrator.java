@@ -228,6 +228,7 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                                     "Add at least one Spring AI chat provider starter to the application dependencies, configure the matching provider under spring.ai.*, and ensure a ChatModel bean is available to CONTEXA."));
                 }
                 ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
+                throttleProviderCall(context, selectedModel);
 
                 ChatClient chatClient = buildChatClient(selectedModel, context.getAdvisorEnabled());
 

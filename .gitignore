@@ -64,6 +64,11 @@ nul
 *.draft.*
 
 # Sensitive/internal files
+/docs/
+/.claude/
+contexa_market.md
+*API_KEY*
+*APIKEY*
 *.png
 !logo.png
 *.pdf

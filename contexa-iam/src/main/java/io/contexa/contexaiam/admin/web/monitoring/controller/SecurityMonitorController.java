@@ -50,8 +50,14 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Spliterator;
+import java.util.Spliterators;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import org.springframework.lang.Nullable;
@@ -350,18 +356,48 @@ public class SecurityMonitorController {
                 () -> loadAllLogs(category, filter, keyword, subjectKind, since, now));
     }
 
-    /** Every row of the list, read as the screen reads its pages. */
+    private static final int MAX_CSV_EXPORT_ROWS = 100_000;
+
+    /** Streams audit log pages lazily after reading the first page so CSV exports stay bounded without O(N) heap use. */
     private Stream<AuditLog> loadAllLogs(@Nullable String category, @Nullable String filter, @Nullable String keyword,
                                          @Nullable String subjectKind, LocalDateTime since, LocalDateTime until) {
-        List<AuditLog> allLogs = new ArrayList<>();
         Criteria criteria = new Criteria(since, until, category, filter, keyword, subjectKind);
-        Pageable pageable = PageRequest.of(0, CSV_BATCH);
-        Page<AuditLog> page;
-        do {
-            page = read(criteria, pageable);
-            allLogs.addAll(page.getContent());
-            pageable = pageable.next();
-        } while (page.hasNext());
-        return allLogs.stream();
+        Page<AuditLog> firstPage = read(criteria, PageRequest.of(0, CSV_BATCH));
+        if (!firstPage.hasNext()) {
+            return firstPage.getContent().stream().limit(MAX_CSV_EXPORT_ROWS);
+        }
+        Spliterator<AuditLog> spliterator = new Spliterators.AbstractSpliterator<>(
+                Long.MAX_VALUE, Spliterator.ORDERED | Spliterator.NONNULL) {
+            private Pageable nextPage = firstPage.nextPageable();
+            private Iterator<AuditLog> currentIterator = firstPage.getContent().iterator();
+            private boolean exhausted;
+            private int emitted;
+
+            @Override
+            public boolean tryAdvance(Consumer<? super AuditLog> action) {
+                while (!currentIterator.hasNext()) {
+                    if (exhausted || emitted >= MAX_CSV_EXPORT_ROWS) {
+                        return false;
+                    }
+                    Page<AuditLog> page = read(criteria, nextPage);
+                    currentIterator = page.getContent().iterator();
+                    if (page.hasNext()) {
+                        nextPage = page.nextPageable();
+                    } else {
+                        exhausted = true;
+                    }
+                    if (!currentIterator.hasNext()) {
+                        return false;
+                    }
+                }
+                if (emitted >= MAX_CSV_EXPORT_ROWS) {
+                    return false;
+                }
+                emitted++;
+                action.accept(currentIterator.next());
+                return true;
+            }
+        };
+        return StreamSupport.stream(spliterator, false);
     }
 }

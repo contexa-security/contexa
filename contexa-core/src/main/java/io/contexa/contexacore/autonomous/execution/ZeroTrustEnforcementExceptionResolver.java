@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.execution;
 
 import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexacore.autonomous.blocking.ResponseBlockedException;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustExceptionHandler.ZeroTrustErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -69,6 +70,10 @@ public class ZeroTrustEnforcementExceptionResolver implements HandlerExceptionRe
     @Override
     public ModelAndView resolveException(HttpServletRequest request, HttpServletResponse response, Object handler,
                                          Exception exception) {
+        if (isResponseBlocked(exception)) {
+            // ResponseCut already terminated the response (403 + marker); stop before host @ControllerAdvice turns it into a 500.
+            return new ModelAndView();
+        }
         RuntimeException decision = decisionIn(exception);
         if (decision == null) {
             return null;
@@ -86,6 +91,17 @@ public class ZeroTrustEnforcementExceptionResolver implements HandlerExceptionRe
             }
         }
         return new ModelAndView();
+    }
+
+    private static boolean isResponseBlocked(Exception exception) {
+        Throwable current = exception;
+        for (int depth = 0; current != null && depth < MAX_CAUSES; depth++) {
+            if (current instanceof ResponseBlockedException) {
+                return true;
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     /** The decision the exception is or carries; Spring's own matching of a handler looks into the causes too. */
@@ -113,6 +129,10 @@ public class ZeroTrustEnforcementExceptionResolver implements HandlerExceptionRe
     }
 
     private static void write(ResponseEntity<ZeroTrustErrorResponse> answer, HttpServletResponse response) throws IOException {
+        if (response.isCommitted()) {
+            return;
+        }
+        response.resetBuffer();
         response.setStatus(answer.getStatusCode().value());
         answer.getHeaders().forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
         if (answer.getBody() == null) {

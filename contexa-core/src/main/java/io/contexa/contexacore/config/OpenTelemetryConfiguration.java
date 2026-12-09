@@ -36,20 +36,23 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 @Slf4j
 @Configuration
 @ConditionalOnClass(name = {"io.opentelemetry.sdk.OpenTelemetrySdk", "io.opentelemetry.exporter.otlp.trace.OtlpGrpcSpanExporter"})
 @RequiredArgsConstructor
-public class OpenTelemetryConfiguration {
+public class OpenTelemetryConfiguration implements DisposableBean {
 
     private final OpenTelemetryProperties openTelemetryProperties;
+    private final AtomicReference<OpenTelemetrySdk> createdSdk = new AtomicReference<>();
 
-    @Bean(name = "contexaOpenTelemetry", defaultCandidate = false)
+    @Bean(name = "contexaOpenTelemetry", defaultCandidate = false, destroyMethod = "")
     public OpenTelemetry openTelemetry() {
         if (!openTelemetryProperties.isEnabled()) {
-                        return OpenTelemetry.noop();
+            return OpenTelemetry.noop();
         }
 
         Resource resource = Resource.getDefault()
@@ -84,9 +87,24 @@ public class OpenTelemetryConfiguration {
                 .build();
         registerGlobal(openTelemetrySdk);
 
-        Runtime.getRuntime().addShutdownHook(new Thread(tracerProvider::close, "contexa-opentelemetry-shutdown"));
+        OpenTelemetrySdk previous = createdSdk.getAndSet(openTelemetrySdk);
+        if (previous != null) {
+            previous.close();
+        }
 
-                return openTelemetrySdk;
+        return openTelemetrySdk;
+    }
+
+    @Override
+    public void destroy() {
+        OpenTelemetrySdk sdk = createdSdk.getAndSet(null);
+        if (sdk != null) {
+            sdk.close();
+        }
+    }
+
+    boolean hasActiveSdk() {
+        return createdSdk.get() != null;
     }
 
     /**

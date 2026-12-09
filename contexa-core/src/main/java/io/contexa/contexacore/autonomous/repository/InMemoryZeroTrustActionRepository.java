@@ -87,6 +87,9 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     private final ExpiringKeySpace<Boolean> mfaPending;
     private final ExpiringKeySpace<Boolean> escalateRetries;
     private final ConcurrentHashMap<String, ReentrantLock> userLocks = new ConcurrentHashMap<>();
+    private static final int MAX_DECISION_AUDIT_CONTEXTS_PER_USER = 256;
+    private static final int HARD_USER_CEILING_MULTIPLIER = 4;
+    private static final int HARD_USER_CEILING_MIN_HEADROOM = 10_000;
     /** Each user's decision audit markers, by context. */
     private final ConcurrentHashMap<String, ExpiringKeySpace<Boolean>> decisionAuditPending = new ConcurrentHashMap<>();
     private static final String DECISION_AUDIT_NO_CONTEXT = "no-context";
@@ -883,7 +886,9 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         // Written within the user's entry, so the sweep cannot release the user's markers between lookup and write.
         decisionAuditPending.compute(userId, (key, contexts) -> {
             ExpiringKeySpace<Boolean> pending = contexts != null
-                    ? contexts : ExpiringKeySpace.<Boolean>builder(clock).build();
+                    ? contexts : ExpiringKeySpace.<Boolean>builder(clock)
+                    .bound(MAX_DECISION_AUDIT_CONTEXTS_PER_USER)
+                    .build();
             pending.put(contextKey, Boolean.TRUE, ttl);
             return pending;
         });
@@ -1010,11 +1015,23 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
         lastWrittenMs.remove(userId, writtenMs);
     }
 
-    /** Whether the bound may release the user: nothing restricts and no decision with a TTL is in force. */
+    /**
+     * Whether the bound may release the user: normally nothing restricts and no decision with a TTL is in force.
+     * Above the hard heap ceiling, non-restricted active ALLOW entries become evictable so unbounded unique users
+     * cannot exhaust the standalone JVM heap while active restrictions remain protected.
+     */
     private boolean releasable(String userId) {
+        if (restricts(userId)) {
+            return false;
+        }
+        long hardCeiling = Math.max((long) maxUsers * HARD_USER_CEILING_MULTIPLIER,
+                (long) maxUsers + HARD_USER_CEILING_MIN_HEADROOM);
+        if (lastWrittenMs.size() > hardCeiling) {
+            return true;
+        }
         long analysisExpiresAtMs = analyses.expiresAtMs(userId);
         boolean decidedWithinTtl = analysisExpiresAtMs != 0 && analysisExpiresAtMs != Long.MAX_VALUE;
-        return !decidedWithinTtl && !restricts(userId);
+        return !decidedWithinTtl;
     }
 
     /**

@@ -249,7 +249,7 @@ public class ZeroTrustEventPublisher {
             request.removeAttribute(STORED_SECURITY_CONTEXT_CACHE);
         }
         populateStoredSecurityContext(userId, requestInfo, payload, false);
-        putIfAbsent(payload, "decisionBoundaryMode", securityZeroTrustMode());
+        applyDecisionBoundaryMode(payload);
         eventPublisher.publishEvent(build(
                 ZeroTrustEventCategory.AUTHENTICATION,
                 ZeroTrustSpringEvent.TYPE_AUTHENTICATION_SUCCESS,
@@ -455,7 +455,7 @@ public class ZeroTrustEventPublisher {
         } else {
             recordUnfinishedCheck(checkFailure, payload);
         }
-        putIfAbsent(payload, "decisionBoundaryMode", securityZeroTrustMode());
+        applyDecisionBoundaryMode(payload);
 
         if (actionRedisRepository != null && authentication != null) {
             // The decision in force for the request's subject, classified as the event records it.
@@ -653,6 +653,21 @@ public class ZeroTrustEventPublisher {
         return pattern == null || !StringUtils.hasText(String.valueOf(pattern))
                 ? null
                 : String.valueOf(pattern).trim();
+    }
+
+    private void applyDecisionBoundaryMode(Map<String, Object> payload) {
+        String configuredMode = securityZeroTrustMode();
+        Object existing = payload.get("decisionBoundaryMode");
+        // Global SHADOW/OBSERVE/DISABLED must never be masked by a request-level RUNTIME_MODEL_SELECTION tag.
+        if (configuredMode != null && !"ENFORCE".equalsIgnoreCase(configuredMode)
+                && (existing == null || "RUNTIME_MODEL_SELECTION".equalsIgnoreCase(existing.toString()))) {
+            if (existing != null) {
+                payload.put("runtimeModelSelection", true);
+            }
+            payload.put("decisionBoundaryMode", configuredMode);
+            return;
+        }
+        putIfAbsent(payload, "decisionBoundaryMode", configuredMode);
     }
 
     private String securityZeroTrustMode() {

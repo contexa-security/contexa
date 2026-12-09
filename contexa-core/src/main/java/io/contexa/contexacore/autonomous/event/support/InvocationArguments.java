@@ -16,6 +16,7 @@
 package io.contexa.contexacore.autonomous.event.support;
 
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import org.springframework.lang.Nullable;
 
 import java.lang.reflect.Method;
@@ -59,9 +60,11 @@ public final class InvocationArguments {
     static final String HIDDEN = "<hidden>";
     private static final List<String> SECRET_WORDS = List.of(
             "password", "passwd", "passphrase", "passcode", "pwd", "pincode", "secret", "token", "credential", "apikey",
-            "api_key", "privatekey", "private_key");
+            "api_key", "privatekey", "private_key", "authorization", "bearer", "cookie", "jsessionid", "sessionid",
+            "accesskey", "access_key", "signature");
     /** Too short to look for inside a name, where "pin" lies in "shipping" and "ssn" in "className": whole words only. */
-    private static final Set<String> SECRET_NAME_WORDS = Set.of("pin", "pass", "otp", "totp", "ssn", "rrn", "cvv", "cvc");
+    private static final Set<String> SECRET_NAME_WORDS = Set.of(
+            "pin", "pass", "otp", "totp", "ssn", "rrn", "cvv", "cvc", "auth", "session", "sid", "sig");
     private static final Pattern NAME_WORD_BREAK =
             Pattern.compile("[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
 
@@ -114,7 +117,8 @@ public final class InvocationArguments {
         if (text == null || text.toString().isBlank()) {
             return null;
         }
-        return cut(text.toString().strip(), MAX_LENGTH);
+        String masked = RequestFactRedaction.maskSecrets(text.toString().strip());
+        return cut(masked != null ? masked : "", MAX_LENGTH);
     }
 
     /** Whether the parameter is the one the host passes the argument origins in (by its type, or by the value it holds). */
@@ -134,7 +138,8 @@ public final class InvocationArguments {
             return "<" + bytes.length + " bytes>";
         }
         if (value instanceof CharSequence text) {
-            return cut(text.toString(), MAX_VALUE_LENGTH);
+            String masked = RequestFactRedaction.maskSecrets(text.toString());
+            return cut(masked != null ? masked : "", MAX_VALUE_LENGTH);
         }
         if (value instanceof Number || value instanceof Boolean || value instanceof Character || value instanceof Enum<?>
                 || value instanceof UUID || value instanceof Temporal) {

@@ -156,8 +156,38 @@ public class OwnershipStartupDiagnostics implements SmartInitializingSingleton {
                     log.warn(open);
                 }
             }
+            warnIfHostOsivEnabled(beans.getBeanProvider(Environment.class).getIfAvailable());
         } catch (RuntimeException e) {
             log.warn("[Contexa] The ownership start-up checks could not run: {}", e.getMessage());
+        }
+    }
+
+    /** Warns when JPA Open Session In View is active in the host app while synchronous @Protectable waits can hold connections. */
+    private void warnIfHostOsivEnabled(@Nullable Environment environment) {
+        if (environment == null || !ClassUtils.isPresent("jakarta.persistence.EntityManagerFactory", getClass().getClassLoader())) {
+            return;
+        }
+        boolean osivEnabled = environment.getProperty("spring.jpa.open-in-view", Boolean.class, Boolean.TRUE);
+        if (osivEnabled && beans.getBeanNamesForType(Object.class, false, false).length > 0) {
+            boolean hasHostJpa = false;
+            try {
+                Class<?> emfType = ClassUtils.forName("jakarta.persistence.EntityManagerFactory", getClass().getClassLoader());
+                String[] emfNames = beans.getBeanNamesForType(emfType, false, false);
+                for (String name : emfNames) {
+                    if (!"contexaEntityManagerFactory".equals(name)) {
+                        hasHostJpa = true;
+                        break;
+                    }
+                }
+            } catch (ClassNotFoundException | LinkageError ignored) {
+                return;
+            }
+            if (hasHostJpa) {
+                log.warn("[Contexa] Host JPA detected with spring.jpa.open-in-view=true (OSIV enabled). "
+                        + "Synchronous @Protectable(sync=true) or agent DECIDE_IN_PLACE waits can hold host HikariCP "
+                        + "connections across LLM calls and exhaust the host DB pool; consider setting "
+                        + "spring.jpa.open-in-view=false or placing @Protectable outside JPA/transaction boundaries.");
+            }
         }
     }
 

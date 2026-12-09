@@ -272,7 +272,7 @@ public class SynchronousProtectableDecisionService {
             throw undecided(event, failure);
         }
         SyncDecisionResult result = currentResult(event, userId, contextBindingHash, processingContext);
-        if (result.action() == ZeroTrustAction.ALLOW) {
+        if (result.action() == ZeroTrustAction.ALLOW && !isEventShadowBoundary(event)) {
             agentDecided(event, contextBindingHash);
         }
         if (result.action() == ZeroTrustAction.PENDING_ANALYSIS && contexaStores.anyDown()) {
@@ -1044,6 +1044,9 @@ public class SynchronousProtectableDecisionService {
     }
 
     private boolean isEventShadowBoundary(ZeroTrustSpringEvent event) {
+        if (!enforcing.getAsBoolean()) {
+            return true;
+        }
         if (event == null || event.getPayload() == null) {
             return false;
         }

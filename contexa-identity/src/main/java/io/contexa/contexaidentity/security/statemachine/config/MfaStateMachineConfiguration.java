@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.statemachine.config;
 
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexaidentity.security.statemachine.action.*;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
@@ -373,9 +374,12 @@ public class MfaStateMachineConfiguration extends EnumStateMachineConfigurerAdap
             public void eventNotAccepted(Message<MfaEvent> event) {
                 MfaEvent mfaEvent = event.getPayload();
                 Object sessionId = event.getHeaders().get("sessionId");
+                String sessionRef = sessionId != null
+                        ? RequestFactRedaction.sessionReference(sessionId.toString())
+                        : "none";
 
-                log.warn("[MFA SM] [{}] Event rejected: {} (headers: {})",
-                        sessionId, mfaEvent, event.getHeaders());
+                log.warn("[MFA SM] [{}] Event rejected: {} (headerKeys: {})",
+                        sessionRef, mfaEvent, event.getHeaders().keySet());
             }
 
             @Override

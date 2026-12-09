@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -101,17 +102,41 @@ final class ResponseCut {
 
     private void terminate() {
         String action = registry.getBlockAction(userId);
-        String signal = SIGNAL_PREFIX + (action != null ? action : "BLOCK") + "\n";
+        String resolvedAction = action != null ? action : "BLOCK";
+        String signal = SIGNAL_PREFIX + resolvedAction + "\n";
+        boolean committedBeforeCut = response != null && response.isCommitted();
+        String contentType = response != null ? response.getContentType() : null;
+        String contentEncoding = response != null ? response.getHeader("Content-Encoding") : null;
+        boolean sse = contentType != null && contentType.toLowerCase(Locale.ROOT).contains("text/event-stream");
+        boolean compressed = contentEncoding != null
+                && !contentEncoding.isBlank()
+                && !"identity".equalsIgnoreCase(contentEncoding.trim());
+        if (sse) {
+            signal = "\nevent: contexa-blocked\ndata: " + SIGNAL_PREFIX.trim() + resolvedAction + "\n\n";
+        }
+        byte[] signalBytes = signal.getBytes(StandardCharsets.UTF_8);
         if (response != null) {
             try {
-                if (!response.isCommitted()) {
-                    // Nothing written before the decision has left yet: it is dropped, so only the cut goes out.
+                if (!committedBeforeCut) {
+                    // Nothing written before the decision has left yet: clear buffered bytes and framing/download/compression
+                    // headers so the 403 cut marker is valid HTTP without Content-Length/Content-Encoding mismatches.
                     response.resetBuffer();
+                    clearHeaderIfPresent(response, "Content-Encoding");
+                    clearHeaderIfPresent(response, "Content-Disposition");
+                    clearHeaderIfPresent(response, "Transfer-Encoding");
+                    compressed = false;
+                    response.setContentType(sse ? "text/event-stream; charset=UTF-8" : "text/plain; charset=UTF-8");
+                    response.setContentLength(signalBytes.length);
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 }
             } catch (IllegalStateException committedMeanwhile) {
                 // The container committed the response between the check and the reset; the marker still follows.
+                committedBeforeCut = true;
             }
+        }
+        if (committedBeforeCut && compressed) {
+            // Do not inject uncompressed plaintext into an already-committed compressed stream (e.g. gzip).
+            return;
         }
         try {
             PrintWriter openWriter = writer;
@@ -122,11 +147,21 @@ final class ResponseCut {
             }
             ServletOutputStream out = stream != null ? stream : (response != null ? response.getOutputStream() : null);
             if (out != null) {
-                out.write(signal.getBytes(StandardCharsets.UTF_8));
+                out.write(signalBytes);
                 out.flush();
             }
         } catch (IOException | IllegalStateException clientGone) {
             // The client left or the channel cannot take the marker: the response is cut all the same.
+        }
+    }
+
+    private static void clearHeaderIfPresent(HttpServletResponse response, String headerName) {
+        try {
+            if (response.containsHeader(headerName)) {
+                response.setHeader(headerName, null);
+            }
+        } catch (RuntimeException ignored) {
+            // Some servlet response wrappers reject null header values; proceed with status and body cut.
         }
     }
 }

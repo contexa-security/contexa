@@ -22,6 +22,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -33,6 +34,14 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     @Modifying
     @Query("DELETE FROM AuditLog a WHERE a.timestamp < :cutoff")
     int deleteByTimestampBefore(@Param("cutoff") LocalDateTime cutoff);
+
+    /** Deletes at most {@code batchSize} expired rows in a single bounded transaction to avoid WAL/lock spikes. */
+    @Modifying
+    @Transactional(transactionManager = "contexaTransactionManager")
+    @Query(value = "DELETE FROM ctxa_audit_log WHERE id IN ("
+            + "SELECT id FROM ctxa_audit_log WHERE timestamp < :cutoff ORDER BY id LIMIT :batchSize)",
+            nativeQuery = true)
+    int deleteBatchByTimestampBefore(@Param("cutoff") LocalDateTime cutoff, @Param("batchSize") int batchSize);
 
     List<AuditLog> findTop5ByPrincipalNameOrderByIdDesc(String principalName);
 

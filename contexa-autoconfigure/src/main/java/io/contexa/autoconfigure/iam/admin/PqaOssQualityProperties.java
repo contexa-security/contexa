@@ -44,10 +44,16 @@ public class PqaOssQualityProperties {
 
     private final Gate gate = new Gate();
 
+    private final AutoMeasure autoMeasure = new AutoMeasure();
+
     private final Remeasure remeasure = new Remeasure();
 
     public Measurement getMeasurement() {
         return measurement;
+    }
+
+    public AutoMeasure getAutoMeasure() {
+        return autoMeasure;
     }
 
     public Remeasure getRemeasure() {
@@ -67,10 +73,34 @@ public class PqaOssQualityProperties {
     }
 
     /**
+     * Automatic baseline prompt-quality measurement on startup and outside-gate decisions.
+     * Disabled by default so first-time and paid-API deployments do not trigger ~210+ background LLM calls
+     * without explicit opt-in; operators can trigger measurements manually from the console or opt in here.
+     */
+    public static class AutoMeasure {
+
+        private boolean enabled = false;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    /**
      * The version in use measured again on schedule and when the model setting changed, and told
      * when it came out worse than its measurement before.
      */
     public static class Remeasure {
+
+        /**
+         * Whether scheduled and settings-change automatic re-measurements (~210+ model calls per run) are active.
+         * Disabled by default to prevent unannounced background token billing or local GPU saturation.
+         */
+        private boolean enabled = false;
 
         /**
          * When the version in use is measured again, a Spring cron expression in UTC; "-" turns the schedule off.
@@ -78,6 +108,14 @@ public class PqaOssQualityProperties {
          * default case set.
          */
         private String cron = QualityScheduledMeasurement.DEFAULT_CRON;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
 
         public String getCron() {
             return cron;

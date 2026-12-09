@@ -147,8 +147,21 @@ public final class EmbeddingDimensionResolver {
             if (!StringUtils.hasText(modelKey) || DEFAULT_OLLAMA_EMBEDDING_MODEL.equals(modelKey)) {
                 return ModelDimensionPolicy.known(PRODUCT_DEFAULT_DIMENSIONS, "ollama-mxbai-embed-large-default");
             }
-            if ("bge-m3".equals(modelKey)) {
+            String baseModel = modelKey.contains(":") ? modelKey.substring(0, modelKey.indexOf(':')) : modelKey;
+            if ("mxbai-embed-large".equals(baseModel)) {
+                return ModelDimensionPolicy.known(PRODUCT_DEFAULT_DIMENSIONS, "ollama-mxbai-embed-large-default");
+            }
+            if ("bge-m3".equals(baseModel)) {
                 return ModelDimensionPolicy.known(PRODUCT_DEFAULT_DIMENSIONS, "ollama-bge-m3-default");
+            }
+            if ("nomic-embed-text".equals(baseModel)) {
+                return ModelDimensionPolicy.known(768, "ollama-nomic-embed-text-default");
+            }
+            if ("all-minilm".equals(baseModel)) {
+                return ModelDimensionPolicy.known(384, "ollama-all-minilm-default");
+            }
+            if ("snowflake-arctic-embed".equals(baseModel) || "bge-large".equals(baseModel)) {
+                return ModelDimensionPolicy.known(PRODUCT_DEFAULT_DIMENSIONS, "ollama-" + baseModel + "-default");
             }
             return ModelDimensionPolicy.unknown();
         }

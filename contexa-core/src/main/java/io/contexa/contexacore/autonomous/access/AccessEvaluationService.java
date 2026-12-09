@@ -21,6 +21,7 @@ import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher
 import io.contexa.contexacore.autonomous.event.support.InvocationArguments;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService;
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
@@ -224,7 +225,7 @@ public class AccessEvaluationService {
         }
         Map<String, Object> httpRequest = context.get("request") instanceof Map<?, ?> map ? stringKeys(map) : Map.of();
         String method = AccessEvaluationRequest.text(httpRequest, "method");
-        String path = AccessEvaluationRequest.text(httpRequest, "path");
+        String path = RequestFactRedaction.sanitizeRequestPath(AccessEvaluationRequest.text(httpRequest, "path"));
         put(payload, "httpMethod", method != null ? method.toUpperCase(Locale.ROOT) : null);
         if (path != null) {
             payload.put("requestPath", path);

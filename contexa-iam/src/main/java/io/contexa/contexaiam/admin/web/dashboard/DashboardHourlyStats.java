@@ -38,7 +38,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 
@@ -263,16 +265,23 @@ public class DashboardHourlyStats {
         List<Long> mismatched = new ArrayList<>();
         long unverifiable = 0;
         long afterId = 0;
+        // Track hashes verified in ascending id order so contiguous links check in O(1) without per-row DB queries.
+        Set<String> seenHashes = new HashSet<>();
+        boolean olderSealedKnown = false;
         while (true) {
             List<AuditLog> batch = auditLogRepository.findSealedBatch(DecisionRecordSealCheck.SEALED_CATEGORY, from, to,
                     afterId, PageRequest.of(0, SEAL_BATCH));
             for (AuditLog record : batch) {
-                Status status = sealCheck.check(record);
+                Status status = sealCheck.checkSequential(record, seenHashes, olderSealedKnown, false);
                 checked++;
                 if (status == Status.MISMATCH) {
                     mismatched.add(record.getId());
                 } else if (status == Status.UNVERIFIABLE) {
                     unverifiable++;
+                }
+                if (record.getRecordHash() != null && !record.getRecordHash().isBlank()) {
+                    seenHashes.add(record.getRecordHash());
+                    olderSealedKnown = true;
                 }
                 afterId = record.getId();
             }
@@ -291,12 +300,15 @@ public class DashboardHourlyStats {
                     """, bucket, checked, mismatched.size(), unverifiable, at);
         }
         if (!mismatched.isEmpty()) {
-            // The records themselves, under the hour they were counted in.
-            jdbc.batchUpdate("""
-                    INSERT INTO ctxa_dashboard_seal_mismatch (audit_id, bucket_start, computed_at) VALUES (?, ?, ?)
-                    ON CONFLICT (audit_id) DO UPDATE SET bucket_start = EXCLUDED.bucket_start,
-                                                         computed_at = EXCLUDED.computed_at
-                    """, mismatched.stream().map(id -> new Object[]{id, bucket, at}).toList());
+            // Flush mismatches in bounded chunks so large tamper spikes do not build a single giant batch.
+            for (int start = 0; start < mismatched.size(); start += SEAL_BATCH) {
+                List<Long> chunk = mismatched.subList(start, Math.min(start + SEAL_BATCH, mismatched.size()));
+                jdbc.batchUpdate("""
+                        INSERT INTO ctxa_dashboard_seal_mismatch (audit_id, bucket_start, computed_at) VALUES (?, ?, ?)
+                        ON CONFLICT (audit_id) DO UPDATE SET bucket_start = EXCLUDED.bucket_start,
+                                                             computed_at = EXCLUDED.computed_at
+                        """, chunk.stream().map(id -> new Object[]{id, bucket, at}).toList());
+            }
             log.warn("[DashboardHourlyStats] {} decision records of the hour {} do not match their seal",
                     mismatched.size(), hour);
         }

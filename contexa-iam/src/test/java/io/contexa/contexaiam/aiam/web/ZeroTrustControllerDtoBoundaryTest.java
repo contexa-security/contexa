@@ -28,6 +28,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -97,7 +99,7 @@ class ZeroTrustControllerDtoBoundaryTest {
     @Test
     @DisplayName("unblock request preserves MFA-required JSON")
     void unblockRequestPreservesMfaRequiredJson() throws Exception {
-        when(blockMfaStateStore.isVerified("alice")).thenReturn(false);
+        when(blockMfaStateStore.isVerified(eq("alice"), any())).thenReturn(false);
         MockMvc mockMvc = MockMvcBuilders
                 .standaloneSetup(newZeroTrustUnblockController())
                 .build();
@@ -114,7 +116,7 @@ class ZeroTrustControllerDtoBoundaryTest {
     @Test
     @DisplayName("unblock request preserves success JSON")
     void unblockRequestPreservesSuccessJson() throws Exception {
-        when(blockMfaStateStore.isVerified("alice")).thenReturn(true);
+        when(blockMfaStateStore.isVerified(eq("alice"), any())).thenReturn(true);
         MockMvc mockMvc = MockMvcBuilders
                 .standaloneSetup(newZeroTrustUnblockController())
                 .build();

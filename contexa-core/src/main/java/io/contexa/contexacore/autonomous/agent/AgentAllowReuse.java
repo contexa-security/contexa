@@ -107,11 +107,15 @@ public class AgentAllowReuse {
         this.sensitiveMaxDistinctResources = Math.max(1, Math.min(sensitiveMaxDistinctResources,
                 this.maxDistinctResources));
         this.clock = clock != null ? clock : Clock.systemUTC();
-        this.store = store != null ? store : inMemoryStore();
+        this.store = store != null ? store : inMemoryStore(this.clock);
     }
 
     static AgentAllowReuseStore inMemoryStore() {
-        return new InMemoryStore();
+        return new InMemoryStore(Clock.systemUTC());
+    }
+
+    static AgentAllowReuseStore inMemoryStore(Clock clock) {
+        return new InMemoryStore(clock);
     }
 
     /**
@@ -204,9 +208,14 @@ public class AgentAllowReuse {
 
     private static final class InMemoryStore implements AgentAllowReuseStore {
 
+        private final Clock clock;
         private final Map<String, Anchor> anchors = new ConcurrentHashMap<>();
         private final Map<String, Anchor> sensitiveAnchors = new ConcurrentHashMap<>();
         private final Map<String, Anchor> generalAnchors = new ConcurrentHashMap<>();
+
+        private InMemoryStore(Clock clock) {
+            this.clock = clock != null ? clock : Clock.systemUTC();
+        }
 
         private Map<String, Anchor> bucket(AnchorKind kind) {
             return switch (kind) {
@@ -224,11 +233,33 @@ public class AgentAllowReuse {
             if (resource != null) {
                 resources.add(resource);
             }
-            if (target.size() >= CAPACITY) {
+            if (target.size() >= CAPACITY && !target.containsKey(subjectKey)) {
                 Instant old = now.minus(ttl);
                 target.values().removeIf(anchor -> anchor.at().isBefore(old));
+                // Hard upper bound even when all active anchors are within TTL: evict oldest entries to prevent OOM.
+                if (target.size() >= CAPACITY) {
+                    evictOldest(target, Math.max(1, target.size() - CAPACITY + 1));
+                }
             }
             target.put(subjectKey, new Anchor(contextHash, operation, resources, Set.of(), 1, now));
+        }
+
+        private static void evictOldest(Map<String, Anchor> target, int toRemove) {
+            for (int removed = 0; removed < toRemove && !target.isEmpty(); removed++) {
+                String oldestKey = null;
+                Instant oldestAt = null;
+                for (Map.Entry<String, Anchor> entry : target.entrySet()) {
+                    Instant at = entry.getValue().at();
+                    if (oldestAt == null || at.isBefore(oldestAt)) {
+                        oldestAt = at;
+                        oldestKey = entry.getKey();
+                    }
+                }
+                if (oldestKey == null) {
+                    break;
+                }
+                target.remove(oldestKey);
+            }
         }
 
         @Override
@@ -236,8 +267,12 @@ public class AgentAllowReuse {
                                   ActionFamily operation, @Nullable String resource, int maxRequests,
                                   int distinctLimit, boolean needsNamedResource, boolean counted) {
             Map<String, Anchor> target = bucket(kind);
+            Instant cutoff = clock.instant().minus(FORGET_AFTER);
             boolean[] answered = new boolean[1];
             target.computeIfPresent(subjectKey, (key, anchor) -> {
+                if (anchor.at().isBefore(cutoff)) {
+                    return null;
+                }
                 if (!matches(anchor, contextHash, operation, maxRequests, counted)
                         || (needsNamedResource && anchor.resources().isEmpty())) {
                     return anchor;
@@ -260,8 +295,12 @@ public class AgentAllowReuse {
         public boolean answerGeneralBySensitive(String subjectKey, @Nullable String contextHash, ActionFamily operation,
                                                 @Nullable String resource, int maxRequests, int maxDistinctResources,
                                                 boolean counted) {
+            Instant cutoff = clock.instant().minus(FORGET_AFTER);
             boolean[] answered = new boolean[1];
             sensitiveAnchors.computeIfPresent(subjectKey, (key, anchor) -> {
+                if (anchor.at().isBefore(cutoff)) {
+                    return null;
+                }
                 if (!matches(anchor, contextHash, operation, maxRequests, counted)) {
                     return anchor;
                 }

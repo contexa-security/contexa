@@ -109,15 +109,15 @@ class ApplicationNamespacePostProcessorTest {
             String[] boundWhenTheContextRefreshes = new String[1];
             try (var context = new SpringApplicationBuilder(Nothing.class)
                     .web(WebApplicationType.NONE)
-                    .properties("spring.application.name=sm-sales", "contexa.namespace=Seumstone-Plane")
+                    .properties("spring.application.name=orders-api", "contexa.namespace=Acme-Plane")
                     .listeners(event -> {
                         if (event instanceof ApplicationPreparedEvent) {
                             boundWhenTheContextRefreshes[0] = ApplicationNamespace.identifier();
                         }
                     })
                     .run()) {
-                assertThat(boundWhenTheContextRefreshes[0]).isEqualTo("seumstone-plane");
-                assertThat(ApplicationNamespace.key("k")).isEqualTo("ctxa:seumstone-plane:k");
+                assertThat(boundWhenTheContextRefreshes[0]).isEqualTo("acme-plane");
+                assertThat(ApplicationNamespace.key("k")).isEqualTo("ctxa:acme-plane:k");
             }
         }
     }

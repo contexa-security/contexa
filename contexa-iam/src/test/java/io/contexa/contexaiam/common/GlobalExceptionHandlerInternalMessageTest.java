@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -32,6 +33,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
@@ -62,6 +64,11 @@ class GlobalExceptionHandlerInternalMessageTest {
         @GetMapping("/status-filter")
         String filter(@RequestParam String status) {
             return ManagedResource.Status.valueOf(status).name();
+        }
+
+        @GetMapping("/auth-required")
+        String authRequired() {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }
     }
 
@@ -128,6 +135,22 @@ class GlobalExceptionHandlerInternalMessageTest {
 
         assertThat(answer.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(answer.getBody().message()).isEqualTo("Invalid request parameter");
+    }
+
+    @Test
+    @DisplayName("ResponseStatusException keeps its HTTP status instead of being swallowed as 500")
+    void responseStatusExceptionPreservesStatus() throws Exception {
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new StatusFilter())
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+
+        mvc.perform(get("/auth-required"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Authentication required"));
+
+        mvc.perform(get("/auth-required").accept(MediaType.TEXT_EVENT_STREAM))
+                .andExpect(status().isUnauthorized());
     }
 
     private static IllegalArgumentException enumLookupFailure() {

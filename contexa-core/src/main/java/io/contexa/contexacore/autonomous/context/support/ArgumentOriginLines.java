@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.context.support;
 import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.prompt.PromptSlotRenderer;
+import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import org.springframework.lang.Nullable;
 
 import java.util.ArrayList;
@@ -67,11 +68,14 @@ public final class ArgumentOriginLines {
             if (origin.source() != ArgumentOrigins.Source.TOOL_OUTPUT || origin.value() == null) {
                 continue;
             }
+            String safeValue = RequestFactRedaction.isSecretName(origin.argument())
+                    ? "[MASKED]" : RequestFactRedaction.maskSecrets(origin.value());
+            String safeExcerpt = RequestFactRedaction.maskSecrets(origin.excerpt());
             ArgumentOrigins.Origin clipped = new ArgumentOrigins.Origin(
                     ArgumentOrigins.clip(origin.argument(), ArgumentOrigins.MAX_NAME_CHARS),
-                    ArgumentOrigins.clip(origin.value(), ArgumentOrigins.MAX_VALUE_CHARS), origin.source(),
+                    ArgumentOrigins.clip(safeValue, ArgumentOrigins.MAX_VALUE_CHARS), origin.source(),
                     ArgumentOrigins.clip(origin.toolName(), ArgumentOrigins.MAX_NAME_CHARS),
-                    ArgumentOrigins.clip(origin.excerpt(), ArgumentOrigins.MAX_EXCERPT_CHARS));
+                    ArgumentOrigins.clip(safeExcerpt, ArgumentOrigins.MAX_EXCERPT_CHARS));
             if (seen.add(clipped.argument() + "\u0000" + clipped.value())) {
                 stated.add(clipped);
             }

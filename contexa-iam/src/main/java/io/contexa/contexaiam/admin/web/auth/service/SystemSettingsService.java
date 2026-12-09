@@ -151,6 +151,7 @@ public class SystemSettingsService {
         Map<String, String> roles = new LinkedHashMap<>();
         roleRepository.findAllRolesWithoutExpression().stream()
                 .filter(Role::isEnabled)
+                .filter(role -> !"ROLE_ADMIN".equalsIgnoreCase(role.getRoleName()))
                 .sorted(Comparator.comparing(Role::getRoleName, String.CASE_INSENSITIVE_ORDER))
                 .forEach(role -> roles.put(role.getRoleName(), role.getRoleDesc()));
         // The operator reads the roles by their descriptions; a role's name shows only beside a shared one.
@@ -261,6 +262,9 @@ public class SystemSettingsService {
         String defaultRole = form.getDefaultRole();
         if (!StringUtils.hasText(defaultRole)) {
             throw new SettingRefusedException("admin.system.settings.refused.required", "admin.system.settings.default.role");
+        }
+        if ("ROLE_ADMIN".equalsIgnoreCase(defaultRole.trim())) {
+            throw new SettingRefusedException("admin.system.settings.refused.role", null, defaultRole);
         }
         boolean assignable = roleRepository.findAllRolesWithoutExpression().stream()
                 .anyMatch(role -> role.isEnabled() && defaultRole.equals(role.getRoleName()));

@@ -58,7 +58,7 @@ public class IdentityAsepAutoConfiguration {
     public IdentityAsepAutoConfiguration(ObjectProvider<ServerHttpMessageConvertersCustomizer> serverConvertersCustomizers,
             ObjectProvider<ConversionService> conversionServiceProvider) {
         this.messageConverters = serverMessageConverters(serverConvertersCustomizers);
-        this.conversionService = conversionServiceProvider.getIfAvailable(FormattingConversionService::new);
+        this.conversionService = conversionServiceProvider.getIfUnique(FormattingConversionService::new);
     }
 
     /**

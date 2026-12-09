@@ -120,7 +120,7 @@ class IamSeedDataAutoConfigurationTest {
                 );
 
                 alter table ctxa_one_time_tokens
-                    owner to contexa_sim;
+                    owner to sample_owner;
 
                 create index idx_one_time_tokens_username
                     on ctxa_one_time_tokens (token_value);
@@ -131,7 +131,7 @@ class IamSeedDataAutoConfigurationTest {
         assertThat(sanitized)
                 .contains("create table if not exists ctxa_one_time_tokens")
                 .contains("create index if not exists idx_one_time_tokens_username")
-                .doesNotContain("owner to contexa_sim");
+                .doesNotContain("owner to sample_owner");
     }
 
     @Test

@@ -166,12 +166,17 @@ public class AgentConfirmationGate {
         if (callGuard != null) {
             AgentCallGuard.Admission admission = callGuard.admit(subject, null);
             if (!admission.admitted()) {
-                response.setHeader("Retry-After", String.valueOf(admission.retryAfterSeconds()));
-                writeRefusal(response, request, CALL_LIMIT, "The agent passed its call limit; slow down",
-                        Map.of("scope", admission.scope(), "limit", admission.limit(),
-                                "retryAfterSeconds", admission.retryAfterSeconds()));
-                callGuard.outcome(subject, true);
-                return false;
+                if (!enforcing.getAsBoolean()) {
+                    log.info("[AgentConfirmationGate][SHADOW] Agent call limit reached; letting request on: "
+                            + "agentId={}, scope={}, limit={}", subject.agentId(), admission.scope(), admission.limit());
+                } else {
+                    response.setHeader("Retry-After", String.valueOf(admission.retryAfterSeconds()));
+                    writeRefusal(response, request, CALL_LIMIT, "The agent passed its call limit; slow down",
+                            Map.of("scope", admission.scope(), "limit", admission.limit(),
+                                    "retryAfterSeconds", admission.retryAfterSeconds()));
+                    callGuard.outcome(subject, true);
+                    return false;
+                }
             }
             request.setAttribute(BridgeRequestAttributes.AGENT_RECENT_CALLS, admission.calls());
         }
@@ -219,19 +224,32 @@ public class AgentConfirmationGate {
         Instant at = requestTime(request);
         Optional<AgentDelegation> ended = endedDelegation(subject, at);
         if (ended.isPresent() && !enforcing.getAsBoolean()) {
-            confirmations.recordEndedDelegation(subject, ended.get(), request.getMethod(), target(request),
-                    "OBSERVED");
+            try {
+                confirmations.recordEndedDelegation(subject, ended.get(), request.getMethod(), target(request),
+                        "OBSERVED");
+            } catch (RuntimeException e) {
+                log.error("Recording an observed ended delegation failed: agentId={}", subject.agentId(), e);
+            }
             ended = Optional.empty();
         }
         if (ended.isPresent() && ended.get().revokedAt() != null && !ended.get().revokedAt()
                 .isAfter(ended.get().expiresAt())) {
-            confirmations.recordRevokedDelegation(subject, ended.get(), request.getMethod(), target(request));
+            try {
+                confirmations.recordRevokedDelegation(subject, ended.get(), request.getMethod(), target(request));
+            } catch (RuntimeException e) {
+                log.error("Recording a revoked delegation failed: agentId={}", subject.agentId(), e);
+            }
             writeRefusal(response, request, DELEGATION_REVOKED,
                     "The delegation to this agent was revoked; the person delegates again for it to act",
                     Map.of("delegationId", ended.get().delegationId()));
             return Outcome.REFUSED;
         }
-        String trigger = action == ZeroTrustAction.CHALLENGE ? AgentConfirmation.DECISION_CHALLENGE
+        boolean isEnforcing = enforcing.getAsBoolean();
+        if (!isEnforcing && action == ZeroTrustAction.CHALLENGE) {
+            log.info("[AgentConfirmationGate][SHADOW] Stored CHALLENGE observed; letting agent request on: agentId={}",
+                    subject.agentId());
+        }
+        String trigger = (isEnforcing && action == ZeroTrustAction.CHALLENGE) ? AgentConfirmation.DECISION_CHALLENGE
                 : ended.isPresent() ? AgentConfirmation.DELEGATION_ENDED : null;
         // Every request is bound, so a CHALLENGE decided in the request can ask for that very request too.
         Bound bound = bind(request, subject);
@@ -252,7 +270,16 @@ public class AgentConfirmationGate {
                     "The request is too large to be confirmed; send it in smaller parts", Map.of());
             return Outcome.REFUSED;
         }
-        Optional<AgentConfirmation> used = confirmations.consume(subject, bound.hash(), named);
+        Optional<AgentConfirmation> used;
+        try {
+            used = confirmations.consume(subject, bound.hash(), named);
+        } catch (RuntimeException e) {
+            log.error("Consuming an agent confirmation failed: agentId={}", subject.agentId(), e);
+            if (isEnforcing) {
+                throw new Unreadable(e);
+            }
+            used = Optional.empty();
+        }
         if (used.isPresent()) {
             AgentConfirmation confirmation = used.get();
             bound.request().setAttribute(BridgeRequestAttributes.AGENT_CONFIRMATION, confirmation.confirmationId());
@@ -271,10 +298,19 @@ public class AgentConfirmationGate {
             }
             return goOn(bound, response, chain);
         }
-        Optional<AgentConfirmation> asked = confirmations.request(new AgentConfirmationService.ConfirmationRequest(
-                subject, bound.hash(), request.getMethod(), target(request), trigger,
-                reason(subject, trigger, ended.orElse(null), at), correlationId(request), linkBase(request),
-                bound.bodyBytes()));
+        Optional<AgentConfirmation> asked;
+        try {
+            asked = confirmations.request(new AgentConfirmationService.ConfirmationRequest(
+                    subject, bound.hash(), request.getMethod(), target(request), trigger,
+                    reason(subject, trigger, ended.orElse(null), at), correlationId(request), linkBase(request),
+                    bound.bodyBytes()));
+        } catch (RuntimeException e) {
+            log.error("Requesting an agent confirmation failed: agentId={}", subject.agentId(), e);
+            if (isEnforcing) {
+                throw new Unreadable(e);
+            }
+            return goOn(bound, response, chain);
+        }
         writeConfirmationRequired(response, request, asked.orElse(null), trigger);
         return asked.isPresent() ? Outcome.WAITS : Outcome.REFUSED;
     }
