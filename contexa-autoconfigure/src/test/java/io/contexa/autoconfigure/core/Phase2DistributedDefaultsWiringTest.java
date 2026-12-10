@@ -20,24 +20,28 @@ import io.contexa.autoconfigure.core.autonomous.CoreAutonomousAutoConfiguration;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.store.ContexaStores;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRedisRepository;
-import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.properties.SecurityKafkaProperties;
-import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.mock.env.MockEnvironment;
 
 import javax.sql.DataSource;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -100,23 +104,30 @@ class Phase2DistributedDefaultsWiringTest {
         // Kafka default event partitions raised to 12 for multi-node consumer balance
         SecurityKafkaProperties kafkaProps = new SecurityKafkaProperties();
         assertThat(kafkaProps.getTopic().getEventPartitions()).isEqualTo(12);
+
+        // Verify canonical schema DDL extraction works on test classpath
+        assertThat(canonicalFallbackDdl()).hasSizeGreaterThanOrEqualTo(20);
     }
+
+    private static final String B03_TEST_SCHEMA = "phase2_b03_fallback_test";
 
     @Test
     @DisplayName("B-03 (Real PostgreSQL): Cold replica resolves active CHALLENGE from PostgreSQL during Redis outage")
-    void b03RealPostgresActiveRestrictionFallbackDuringRedisOutage() {
+    void b03RealPostgresActiveRestrictionFallbackDuringRedisOutage() throws Exception {
         String dbUrl = System.getenv("CONTEXA_TEST_DB_URL");
         String dbUser = System.getenv("CONTEXA_TEST_DB_USERNAME");
         String dbPass = System.getenv("CONTEXA_TEST_DB_PASSWORD");
         assumeTrue(dbUrl != null && !dbUrl.isBlank() && dbUser != null && !dbUser.isBlank() && dbPass != null,
                 "CONTEXA_TEST_DB_* not configured");
+        SingleConnectionDataSource ds;
         JdbcTemplate jdbc;
         try {
-            DriverManagerDataSource ds = new DriverManagerDataSource(dbUrl, dbUser, dbPass);
+            Connection connection = DriverManager.getConnection(dbUrl, dbUser, dbPass);
+            ds = new SingleConnectionDataSource(connection, true);
             jdbc = new JdbcTemplate(ds);
             Integer one = jdbc.queryForObject("SELECT 1", Integer.class);
             assumeTrue(Integer.valueOf(1).equals(one), "PostgreSQL unreachable");
-        } catch (RuntimeException unavailable) {
+        } catch (Exception unavailable) {
             assumeTrue(false, "PostgreSQL unavailable: " + unavailable.getMessage());
             return;
         }
@@ -133,6 +144,12 @@ class Phase2DistributedDefaultsWiringTest {
         String agentSubjectKey = userId + "::agent::" + agentId;
         String agentEscSubjectKey = userId + "::agent::" + agentEscId;
         try {
+            jdbc.execute("DROP SCHEMA IF EXISTS " + B03_TEST_SCHEMA + " CASCADE");
+            jdbc.execute("CREATE SCHEMA " + B03_TEST_SCHEMA);
+            jdbc.execute("SET search_path TO " + B03_TEST_SCHEMA);
+            for (String ddl : canonicalFallbackDdl()) {
+                jdbc.execute(ddl);
+            }
             jdbc.update("INSERT INTO ctxa_ai_security_decision_observation "
                             + "(observation_id, user_id, actor_kind, final_action, decision_boundary_mode, created_at, decided_at) "
                             + "VALUES (?, ?, 'HUMAN', 'CHALLENGE', 'ENFORCE', ?, ?)",
@@ -204,11 +221,41 @@ class Phase2DistributedDefaultsWiringTest {
                     jdbc, userId, repo.challengeValidity(), repo.escalateValidity());
             assertThat(afterPass).isNull();
         } finally {
-            jdbc.update("DELETE FROM ctxa_zt_decision_outcome WHERE outcome_id = ?", outcomeId);
-            jdbc.update("DELETE FROM ctxa_ai_security_decision_observation WHERE observation_id IN (?, ?, ?)",
-                    obsId, obsResolvedBlockId, obsAgentEscalateId);
-            jdbc.update("DELETE FROM ctxa_agent_confirmation WHERE confirmation_id = ?", confId);
+            try {
+                jdbc.execute("DROP SCHEMA IF EXISTS " + B03_TEST_SCHEMA + " CASCADE");
+            } finally {
+                ds.destroy();
+            }
         }
+    }
+
+    private static List<String> canonicalFallbackDdl() throws Exception {
+        String schema = new ClassPathResource("META-INF/contexa/db/schema.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
+        List<String> statements = new ArrayList<>();
+        for (String table : List.of(
+                "ctxa_agent_registration",
+                "ctxa_agent_confirmation",
+                "ctxa_ai_security_decision_observation",
+                "ctxa_zt_decision_outcome")) {
+            Matcher create = Pattern.compile("(?is)create\\s+table\\s+if\\s+not\\s+exists\\s+" + table + "\\b.*?\\r?\\n\\);")
+                    .matcher(schema);
+            assertThat(create.find()).as("CREATE TABLE for " + table).isTrue();
+            statements.add(create.group().replace(";", ""));
+
+            Matcher alters = Pattern.compile("(?is)alter\\s+table\\s+" + table + "\\b[^;]*;")
+                    .matcher(schema);
+            while (alters.find()) {
+                statements.add(alters.group().replace(";", ""));
+            }
+
+            Matcher indexes = Pattern.compile("(?is)create\\s+(?:unique\\s+)?index\\s+if\\s+not\\s+exists\\s+\\S+\\s+on\\s+" + table + "\\b[^;]*;")
+                    .matcher(schema);
+            while (indexes.find()) {
+                statements.add(indexes.group().replace(";", ""));
+            }
+        }
+        return statements;
     }
 
     private static ContexaDataSourceProperties postgresProps() {
