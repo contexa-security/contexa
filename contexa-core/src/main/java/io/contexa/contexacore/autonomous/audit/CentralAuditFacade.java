@@ -171,16 +171,20 @@ public class CentralAuditFacade {
         if (cached != null) {
             return cached;
         }
-        boolean supported = false;
         try {
             String product = jdbc.execute((ConnectionCallback<String>) connection ->
                     connection.getMetaData().getDatabaseProductName());
-            supported = product != null && product.toLowerCase(Locale.ROOT).contains("postgresql");
+            if (product != null && !product.isBlank()) {
+                boolean supported = product.toLowerCase(Locale.ROOT).contains("postgresql");
+                postgresAdvisoryLockSupported = supported;
+                return supported;
+            }
+            return false;
         } catch (RuntimeException e) {
-            log.debug("Could not detect database product for audit seal advisory lock; using local lock", e);
+            // Do not permanently cache false on a transient DB outage; retry detection on the next seal.
+            log.debug("Could not detect database product for audit seal advisory lock; using local lock for this write", e);
+            return false;
         }
-        postgresAdvisoryLockSupported = supported;
-        return supported;
     }
 
     private void recordSyncFallback(AuditRecord record) {

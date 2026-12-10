@@ -116,16 +116,22 @@ public class PgVectorSearchSettings {
     }
 
     private boolean iterativeScanSupported(JdbcTemplate jdbcTemplate, DataSource dataSource) {
-        return iterativeScan.computeIfAbsent(dataSource, ignored -> {
-            try {
-                List<String> versions = jdbcTemplate.queryForList(
-                        "SELECT extversion FROM pg_extension WHERE extname = 'vector'", String.class);
-                return !versions.isEmpty() && atLeast(versions.get(0), ITERATIVE_SCAN_VERSION);
-            } catch (RuntimeException e) {
-                log.error("[PgVectorSearchSettings] pgvector version could not be read; iterative index scans stay off", e);
-                return false;
-            }
-        });
+        Boolean cached = iterativeScan.get(dataSource);
+        if (cached != null) {
+            return cached;
+        }
+        // Keep JDBC I/O outside ConcurrentHashMap.computeIfAbsent so JDK 21 virtual threads do not pin carriers.
+        boolean supported;
+        try {
+            List<String> versions = jdbcTemplate.queryForList(
+                    "SELECT extversion FROM pg_extension WHERE extname = 'vector'", String.class);
+            supported = !versions.isEmpty() && atLeast(versions.get(0), ITERATIVE_SCAN_VERSION);
+        } catch (RuntimeException e) {
+            log.error("[PgVectorSearchSettings] pgvector version could not be read; iterative index scans stay off", e);
+            supported = false;
+        }
+        iterativeScan.putIfAbsent(dataSource, supported);
+        return supported;
     }
 
     static boolean atLeast(String version, int[] minimum) {

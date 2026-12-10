@@ -65,7 +65,7 @@ class RedisKeyRoutingSourceTest {
             "RedisContexaCacheService", "ContexaCacheAutoConfiguration",
             "RedisNewContextDecisionLimitStore", "RedisAgentCallGuardStore",
             "RedisAgentAllowReuseStore", "RedisAgentDecisionFlightsStore",
-            "RedisQueryReferenceKeySynchronizer");
+            "RedisQueryReferenceKeySynchronizer", "RedisChangedContextCoordinationStore");
 
     /** The classes that name a Redis client and make no key: they build the clients, hand them over, or read a host's own key. */
     private static final Map<String, String> NO_KEYS = Map.ofEntries(

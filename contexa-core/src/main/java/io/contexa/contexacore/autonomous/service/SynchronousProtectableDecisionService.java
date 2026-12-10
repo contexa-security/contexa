@@ -115,11 +115,7 @@ public class SynchronousProtectableDecisionService {
     private ContexaStores contexaStores = new ContexaStores();
     /** The verdicts this server is reaching for changed contexts, one for each subject and context. */
     private final Map<String, VerdictUnderWay> changedContextVerdicts = new ConcurrentHashMap<>();
-    private ExpiringKeySpace<Boolean> unansweredContexts = unansweredContexts(Clock.systemUTC());
-    /** The contexts that asked for a place in the limit of new contexts, and whether they found one. */
-    private ExpiringKeySpace<PlaceInTheLimit> contextsOfTheLimit = contextsOfTheLimit(Clock.systemUTC());
-    /** The changed contexts whose analysis a held request has started: one for each, however many calls are turned away. */
-    private ExpiringKeySpace<Boolean> contextsAskedAbout = contextsAskedAbout(Clock.systemUTC());
+    private ChangedContextCoordinationStore changedContextCoordinationStore = new InMemoryChangedContextCoordinationStore();
     private NewContextDecisionLimit newContextDecisionLimit;
     private final Semaphore behindWaiters = new Semaphore(MAX_CONCURRENT_BEHIND_WAITERS);
 
@@ -164,23 +160,15 @@ public class SynchronousProtectableDecisionService {
                 ? decisionWait : null;
     }
 
+    /** Coordinates changed-context transient markers across cluster replicas in distributed mode. */
+    public void setChangedContextCoordinationStore(ChangedContextCoordinationStore changedContextCoordinationStore) {
+        this.changedContextCoordinationStore = changedContextCoordinationStore != null
+                ? changedContextCoordinationStore : new InMemoryChangedContextCoordinationStore();
+    }
+
     /** Measures the pause of a changed context with {@code clock}. */
     void setClock(Clock clock) {
-        this.unansweredContexts = unansweredContexts(clock);
-        this.contextsOfTheLimit = contextsOfTheLimit(clock);
-        this.contextsAskedAbout = contextsAskedAbout(clock);
-    }
-
-    private static ExpiringKeySpace<Boolean> contextsAskedAbout(Clock clock) {
-        return ExpiringKeySpace.<Boolean>builder(clock).ttl(CONTEXT_ASKED_ABOUT_KEPT).bound(CONTEXTS_OF_THE_LIMIT_KEPT).build();
-    }
-
-    private static ExpiringKeySpace<PlaceInTheLimit> contextsOfTheLimit(Clock clock) {
-        return ExpiringKeySpace.<PlaceInTheLimit>builder(clock).ttl(CONTEXT_OF_THE_LIMIT_KEPT).bound(CONTEXTS_OF_THE_LIMIT_KEPT).build();
-    }
-
-    private static ExpiringKeySpace<Boolean> unansweredContexts(Clock clock) {
-        return ExpiringKeySpace.<Boolean>builder(clock).ttl(UNANSWERED_CONTEXT_PAUSE).bound(UNANSWERED_CONTEXTS_KEPT).build();
+        this.changedContextCoordinationStore = new InMemoryChangedContextCoordinationStore(clock);
     }
 
     /** How long a verdict may still come while a store is down. */
@@ -203,12 +191,32 @@ public class SynchronousProtectableDecisionService {
     }
 
     public SyncDecisionResult analyze(MethodInvocation methodInvocation, Authentication authentication) {
-        return analyze(zeroTrustEventPublisher.buildMethodAuthorizationEvent(
-                methodInvocation,
-                authentication,
-                true,
-                null
-        ));
+        return analyze(methodInvocation, authentication, false);
+    }
+
+    /**
+     * Decides a method invocation in place. When {@code effectiveSync} is {@code true} (for example, a high-risk
+     * {@code @Protectable(sync = false)} method promoted to synchronous pre-execution evaluation), the event payload
+     * marks {@code protectableSync = true} so {@link AgentDecisionFlights} will not bypass fresh analysis via
+     * asynchronous {@link AgentAllowReuse} anchors.
+     */
+    public SyncDecisionResult analyze(MethodInvocation methodInvocation, Authentication authentication,
+                                      boolean effectiveSync) {
+        ZeroTrustSpringEvent event = effectiveSync
+                ? zeroTrustEventPublisher.buildMethodAuthorizationEvent(
+                        methodInvocation,
+                        authentication,
+                        true,
+                        null,
+                        true
+                )
+                : zeroTrustEventPublisher.buildMethodAuthorizationEvent(
+                        methodInvocation,
+                        authentication,
+                        true,
+                        null
+                );
+        return analyze(event);
     }
 
     /**
@@ -344,6 +352,7 @@ public class SynchronousProtectableDecisionService {
      * it is when the flights have no place for it.
      */
     private SyncDecisionResult withoutAVerdict(ZeroTrustSpringEvent event, String userId, String contextBindingHash) {
+        actionRepository.invalidateRequestCache();
         ZeroTrustAction inForce = currentAction(event, userId, contextBindingHash);
         if ((inForce == null || !inForce.isAccessRestricted()) && contexaStores.anyDown()) {
             // The store held the analysis back, which says nothing of the request.
@@ -402,6 +411,19 @@ public class SynchronousProtectableDecisionService {
             case LED:
                 return result.value();
             case FAILED:
+                if (result.failure() instanceof AgentDecisionFlights.RemoteLeaderFlightException) {
+                    actionRepository.invalidateRequestCache();
+                    ZeroTrustAction storedAfterRemoteFailure = confirmed(event, currentAction(event, userId, contextBindingHash));
+                    if (storedAfterRemoteFailure != null && storedAfterRemoteFailure.isAccessRestricted()) {
+                        SyncDecisionResult restricted = currentResult(event, userId, contextBindingHash, null);
+                        recordUnanalysed(event, restricted.action());
+                        settled(ZeroTrustCoverageCounter.REUSED_OUTCOME);
+                        return restricted;
+                    }
+                    settled(ZeroTrustCoverageCounter.ANALYSIS_BUSY);
+                    throw ZeroTrustAccessDeniedException.analysisBusy(event.getResource(),
+                            CHANGED_CONTEXT_RETRY_AFTER_SECONDS);
+                }
                 if (result.failure() instanceof RuntimeException failure) {
                     throw failure;
                 }
@@ -444,6 +466,7 @@ public class SynchronousProtectableDecisionService {
         return new AgentDecisionFlights.Ground() {
             @Override
             public ZeroTrustAction restriction(AgentDecisionFlights.Request request) {
+                actionRepository.invalidateRequestCache();
                 ZeroTrustAction action = confirmed(event, currentAction(event, userId, contextBindingHash));
                 return action == ZeroTrustAction.BLOCK || action == ZeroTrustAction.CHALLENGE
                         || action == ZeroTrustAction.ESCALATE ? action : null;
@@ -453,6 +476,7 @@ public class SynchronousProtectableDecisionService {
             public boolean covered(AgentDecisionFlights.Request request) {
                 // A synchronous request is decided on its own whatever was allowed before; an asynchronous
                 // one is answered by the ALLOW in force as far as the anchor reaches.
+                actionRepository.invalidateRequestCache();
                 return !request.sync() && agentAllowReuse != null
                         && currentAction(event, userId, contextBindingHash) == ZeroTrustAction.ALLOW
                         && agentAllowReuse.answers(request.subjectKey(), contextBindingHash, request.operation(),
@@ -463,6 +487,7 @@ public class SynchronousProtectableDecisionService {
             public boolean coveredJoined(AgentDecisionFlights.Request request) {
                 // The same, for a request that joined the flight whose ALLOW is in force: the request limit of the
                 // anchor does not count it.
+                actionRepository.invalidateRequestCache();
                 return !request.sync() && agentAllowReuse != null
                         && currentAction(event, userId, contextBindingHash) == ZeroTrustAction.ALLOW
                         && agentAllowReuse.answersJoined(request.subjectKey(), contextBindingHash, request.operation(),
@@ -471,6 +496,7 @@ public class SynchronousProtectableDecisionService {
 
             @Override
             public boolean decisionLanded(AgentDecisionFlights.Request request) {
+                actionRepository.invalidateRequestCache();
                 return currentAction(event, userId, contextBindingHash) != ZeroTrustAction.PENDING_ANALYSIS;
             }
 
@@ -512,6 +538,15 @@ public class SynchronousProtectableDecisionService {
      * while it is analysed as well.
      */
     public AsyncProtectableGate asyncGate(MethodInvocation methodInvocation, Authentication authentication) {
+        return asyncGateWithEvent(methodInvocation, authentication).gate();
+    }
+
+    /**
+     * Evaluates the asynchronous pre-execution gate and returns the already-built authorization event alongside the
+     * gate outcome so {@code AuthorizationManagerMethodInterceptor} can publish it after the method returns without
+     * rebuilding request facts and querying stored security context a second time.
+     */
+    public AsyncGateResult asyncGateWithEvent(MethodInvocation methodInvocation, Authentication authentication) {
         ZeroTrustSpringEvent event = zeroTrustEventPublisher.buildMethodAuthorizationEvent(
                 methodInvocation,
                 authentication,
@@ -519,7 +554,7 @@ public class SynchronousProtectableDecisionService {
                 null
         );
         if (isEventShadowBoundary(event)) {
-            return AsyncProtectableGate.PROCEED;
+            return new AsyncGateResult(AsyncProtectableGate.PROCEED, event);
         }
         String gateContext = zeroTrustEventListener.generateAuthorizationContextBindingHash(event);
         ZeroTrustAction action = confirmed(event, currentAction(event, event.getUserId(), gateContext));
@@ -530,7 +565,7 @@ public class SynchronousProtectableDecisionService {
         if (action == ZeroTrustAction.BLOCK || action == ZeroTrustAction.CHALLENGE
                 || action == ZeroTrustAction.ESCALATE) {
             recordUnanalysed(event, action);
-            return AsyncProtectableGate.answered(action);
+            return new AsyncGateResult(AsyncProtectableGate.answered(action), null);
         }
         // A request its accountable person confirmed is read as allowed for that request
         // (AgentRequestConfirmation), so it is not decided again in place; the analysis after it still runs.
@@ -544,14 +579,14 @@ public class SynchronousProtectableDecisionService {
                         flightRequest(event, event.getUserId(), gateContext),
                         ground(event, event.getUserId(), gateContext));
                 if (pass == AgentDecisionFlights.Pass.LEAD) {
-                    return AsyncProtectableGate.PASS_AND_ANALYSE;
+                    return new AsyncGateResult(AsyncProtectableGate.PASS_AND_ANALYSE, event);
                 }
                 if (pass == AgentDecisionFlights.Pass.FOLLOW) {
                     recordPassed(event);
-                    return AsyncProtectableGate.PASS_WITH_LEADING_REQUEST;
+                    return new AsyncGateResult(AsyncProtectableGate.PASS_WITH_LEADING_REQUEST, null);
                 }
             }
-            return AsyncProtectableGate.DECIDE_IN_PLACE;
+            return new AsyncGateResult(AsyncProtectableGate.DECIDE_IN_PLACE, null);
         }
         // An ALLOW answers an agent's later requests only for the same operation and a few resources;
         // past them the request is decided here, before it runs.
@@ -562,25 +597,25 @@ public class SynchronousProtectableDecisionService {
                 AgentAllowReuse.operation(event.getPayload(), event.getResource()),
                 AgentAllowReuse.resource(event.getPayload(), event.getResource()),
                 AgentAllowReuse.sensitive(event.getPayload()))) {
-            return AsyncProtectableGate.DECIDE_IN_PLACE;
+            return new AsyncGateResult(AsyncProtectableGate.DECIDE_IN_PLACE, null);
         }
         if (action == ZeroTrustAction.PENDING_ANALYSIS && !agentRequest(event) && enforcing.getAsBoolean()) {
             if (personRequest(event) && contextChanged(event, gateContext)) {
                 if (pastTheChangedContextLimit(event, gateContext)) {
-                    return pastTheLimit(event, gateContext);
+                    return new AsyncGateResult(pastTheLimit(event, gateContext), null);
                 }
                 if (AgentAllowReuse.sensitive(event.getPayload())) {
                     if (changedContextSensitive == SecurityZeroTrustProperties.ChangedContextSensitive.WAIT) {
-                        return answerToAChangedContext(event, gateContext, true);
+                        return new AsyncGateResult(answerToAChangedContext(event, gateContext, true), null);
                     }
                     throw sensitiveWaitsForItsContext(methodInvocation, authentication, event, gateContext);
                 }
             }
             if (AgentAllowReuse.sensitive(event.getPayload()) && securityPlaneAgent.isBehind()) {
-                return heldForItsVerdict(methodInvocation, authentication, event, gateContext);
+                return new AsyncGateResult(heldForItsVerdict(methodInvocation, authentication, event, gateContext), null);
             }
         }
-        return AsyncProtectableGate.PROCEED;
+        return new AsyncGateResult(AsyncProtectableGate.PROCEED, event);
     }
 
     /**
@@ -615,7 +650,7 @@ public class SynchronousProtectableDecisionService {
                                                                        Authentication authentication,
                                                                        ZeroTrustSpringEvent event, String gateContext) {
         String question = decisionKey(event, event.getUserId()) + '\u0000' + gateContext;
-        if (contextsAskedAbout.putIfAbsent(question, Boolean.TRUE)) {
+        if (changedContextCoordinationStore.claimAskedAbout(question, CONTEXT_ASKED_ABOUT_KEPT)) {
             zeroTrustEventPublisher.publishMethodAuthorization(methodInvocation, authentication, true, null,
                     ZeroTrustEventPublisher.METHOD_NOT_RUN, null);
         } else {
@@ -642,16 +677,12 @@ public class SynchronousProtectableDecisionService {
         }
         String subject = decisionKey(event, event.getUserId());
         String onRecord = contextOnRecord(subject);
-        Boolean granted = contextsOfTheLimit.atomically(subject + '\u0000' + gateContext, slot -> {
-            PlaceInTheLimit asked = slot.value();
-            if (asked != null && asked.against().equals(onRecord)) {
-                return asked.found();
-            }
-            boolean taken = newContextDecisionLimit.take(subject, NewContextDecisionLimit.Kind.CHANGED_CONTEXT);
-            slot.set(new PlaceInTheLimit(onRecord, taken));
-            return taken;
-        });
-        return !Boolean.TRUE.equals(granted);
+        boolean granted = changedContextCoordinationStore.resolveLimitPlace(
+                subject + '\u0000' + gateContext,
+                onRecord,
+                CONTEXT_OF_THE_LIMIT_KEPT,
+                () -> newContextDecisionLimit.take(subject, NewContextDecisionLimit.Kind.CHANGED_CONTEXT));
+        return !granted;
     }
 
     /**
@@ -687,7 +718,7 @@ public class SynchronousProtectableDecisionService {
     private AsyncProtectableGate answerToAChangedContext(ZeroTrustSpringEvent event, String gateContext,
                                                          boolean limitAlreadyChecked) {
         String question = decisionKey(event, event.getUserId()) + '\u0000' + gateContext;
-        if (unansweredContexts.containsKey(question)) {
+        if (changedContextCoordinationStore.isUnanswered(question)) {
             return withoutItsVerdict(event, gateContext);
         }
         VerdictUnderWay mine = new VerdictUnderWay();
@@ -721,6 +752,7 @@ public class SynchronousProtectableDecisionService {
         } finally {
             underWay.waiting.decrementAndGet();
         }
+        actionRepository.invalidateRequestCache();
         if (underWay.pastTheLimit) {
             return pastTheLimit(event, gateContext);
         }
@@ -748,7 +780,7 @@ public class SynchronousProtectableDecisionService {
             verdict = verdictOf(event, event.getUserId(), gateContext).action();
         } catch (DecisionNotInTimeException notInTime) {
             log.debug("[ZeroTrust] No verdict in time for a changed context: userId={}", event.getUserId());
-            unansweredContexts.put(question, Boolean.TRUE);
+            changedContextCoordinationStore.markUnanswered(question, UNANSWERED_CONTEXT_PAUSE);
         } catch (RuntimeException failure) {
             // Neither a model nor a store that fails is the application's failure: what is in force answers.
             if (!StoreFailures.isStoreFailure(failure)) {
@@ -772,6 +804,7 @@ public class SynchronousProtectableDecisionService {
      * store is down the call is asked to come back instead, as no verification could be kept.
      */
     private AsyncProtectableGate pastTheLimit(ZeroTrustSpringEvent event, String gateContext) {
+        actionRepository.invalidateRequestCache();
         ZeroTrustAction inForce = currentAction(event, event.getUserId(), gateContext);
         if (inForce != null && inForce.isAccessRestricted()) {
             recordUnanalysed(event, inForce);
@@ -813,6 +846,7 @@ public class SynchronousProtectableDecisionService {
      * is asked to verify, or to come back while a store is down, when no verification could be kept.
      */
     private AsyncProtectableGate answerInForce(ZeroTrustSpringEvent event, String gateContext) {
+        actionRepository.invalidateRequestCache();
         ZeroTrustAction inForce = currentAction(event, event.getUserId(), gateContext);
         if (inForce == ZeroTrustAction.ALLOW) {
             return AsyncProtectableGate.PROCEED;
@@ -861,6 +895,7 @@ public class SynchronousProtectableDecisionService {
     private ZeroTrustAction awaitVerdict(ZeroTrustSpringEvent event, String gateContext) {
         long until = System.nanoTime() + behindWait.toNanos();
         while (true) {
+            actionRepository.invalidateRequestCache();
             ZeroTrustAction action = currentAction(event, event.getUserId(), gateContext);
             if (action != ZeroTrustAction.PENDING_ANALYSIS) {
                 return action;
@@ -972,6 +1007,7 @@ public class SynchronousProtectableDecisionService {
         if (processingResult != null && isEventShadowBoundary(event)) {
             return ZeroTrustAction.ALLOW;
         }
+        actionRepository.invalidateRequestCache();
         ZeroTrustAction stored = currentAction(event, userId, contextBindingHash);
         ZeroTrustAction processingAction = processingAction(processingResult);
         if (processingAction == null) {
@@ -1075,6 +1111,9 @@ public class SynchronousProtectableDecisionService {
      * settled without an analysis of its own when the gate's answer settles it (see
      * {@link ZeroTrustCoverageCounter#settled}); it is null when the call's own analysis decides it.
      */
+    public record AsyncGateResult(AsyncProtectableGate gate, ZeroTrustSpringEvent preparedEvent) {
+    }
+
     public record AsyncProtectableGate(ZeroTrustAction restriction, boolean decideInPlace, boolean passed,
                                        boolean publishesEvent, String coverage) {
 

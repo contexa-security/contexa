@@ -29,12 +29,15 @@ public final class SensitiveValueSanitizer {
     private static final Pattern JWT_TOKEN = Pattern.compile("eyJ[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]{6,}\\.[A-Za-z0-9_-]*");
     private static final Pattern AWS_ACCESS_KEY = Pattern.compile("AKIA[0-9A-Z]{16}");
     private static final Pattern GITHUB_TOKEN = Pattern.compile("gh[pousr]_[A-Za-z0-9]{20,}");
+    private static final Pattern SLACK_TOKEN = Pattern.compile("xox[baprs]-[A-Za-z0-9-]{10,}");
     private static final Pattern PEM_PRIVATE_KEY = Pattern.compile("-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)");
     private static final Pattern BEARER_TOKEN = Pattern.compile("(?i)(authorization\\s*[:=]\\s*bearer\\s+)([^\\s,'\"}]+)");
     private static final Pattern STANDALONE_BEARER = Pattern.compile("(?i)(\\bbearer\\s+)([A-Za-z0-9._~+/=-]{8,})");
     private static final Pattern COOKIE_SESSION = Pattern.compile("(?i)((?:jsessionid|mfa_sid|sessionid)\\s*[:=]\\s*)([^\\s;,\"'}]+)");
     private static final Pattern API_KEY_ASSIGNMENT = Pattern.compile(
             "(?i)((?:api[_ -]?key|secret[_ -]?key|access[_ -]?token|bearer[_ -]?token|password|passwd|pwd)\\s*[:=]\\s*)([^\\s,'\"}]+)");
+    private static final Pattern KOREAN_RRN = Pattern.compile("(?<!\\d)\\d{6}-[1-8]\\d{6}(?!\\d)");
+    private static final Pattern US_SSN = Pattern.compile("(?<!\\d)(?!000|666|9\\d\\d)\\d{3}-(?!00)\\d{2}-(?!0000)\\d{4}(?!\\d)");
 
     private SensitiveValueSanitizer() {
     }
@@ -48,10 +51,13 @@ public final class SensitiveValueSanitizer {
         sanitized = JWT_TOKEN.matcher(sanitized).replaceAll("[REDACTED_JWT]");
         sanitized = AWS_ACCESS_KEY.matcher(sanitized).replaceAll("[REDACTED_AWS_KEY]");
         sanitized = GITHUB_TOKEN.matcher(sanitized).replaceAll("[REDACTED_TOKEN]");
+        sanitized = SLACK_TOKEN.matcher(sanitized).replaceAll("[REDACTED_TOKEN]");
         sanitized = BEARER_TOKEN.matcher(sanitized).replaceAll("$1[REDACTED_TOKEN]");
         sanitized = STANDALONE_BEARER.matcher(sanitized).replaceAll("$1[REDACTED_TOKEN]");
         sanitized = COOKIE_SESSION.matcher(sanitized).replaceAll("$1[REDACTED_SESSION]");
         sanitized = API_KEY_ASSIGNMENT.matcher(sanitized).replaceAll("$1[REDACTED_SECRET]");
+        sanitized = KOREAN_RRN.matcher(sanitized).replaceAll("[REDACTED_PII]");
+        sanitized = US_SSN.matcher(sanitized).replaceAll("[REDACTED_PII]");
         return sanitized;
     }
 

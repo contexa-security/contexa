@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -34,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -135,6 +137,22 @@ class ProtectableWorkProfileCollectorStoreParityTest {
 
         when(redisTemplate.opsForList()).thenReturn(listOperations);
         when(redisTemplate.expire(anyString(), any(Duration.class))).thenReturn(true);
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class))).thenAnswer(invocation -> {
+            List<String> keys = invocation.getArgument(1);
+            Object[] args = invocation.getArguments();
+            if (keys == null || keys.isEmpty() || args.length < 3) {
+                return 0L;
+            }
+            String key = keys.get(0);
+            Object value = args[2];
+            int maxSize = args.length >= 4 && args[3] != null ? Integer.parseInt(args[3].toString()) : 0;
+            List<Object> list = lists.computeIfAbsent(key, ignored -> new ArrayList<>());
+            list.add(value);
+            if (maxSize > 0 && list.size() > maxSize) {
+                list.subList(0, list.size() - maxSize).clear();
+            }
+            return 1L;
+        });
 
         when(listOperations.rightPush(anyString(), any())).thenAnswer(invocation -> {
             String key = invocation.getArgument(0);

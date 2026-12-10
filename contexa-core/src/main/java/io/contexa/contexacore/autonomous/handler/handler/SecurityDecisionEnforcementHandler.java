@@ -510,7 +510,10 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         boolean shadowed = isEnforcementSuppressed(event)
                 || "SHADOW".equalsIgnoreCase(persisted.decisionBoundaryMode())
                 || "SHADOW".equalsIgnoreCase(persisted.runtimeEnforcementMode());
-        if (shadowed && (shadowMemory == null || discardsAsOfADeletedAccount(event))) {
+        if (shadowed && (shadowMemory == null
+                || !isEnforcementDisabled()
+                || (securityZeroTrustProperties != null && !securityZeroTrustProperties.allowsLlmAnalysis())
+                || discardsAsOfADeletedAccount(event))) {
             return;
         }
 

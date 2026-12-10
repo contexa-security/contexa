@@ -17,6 +17,7 @@ package io.contexa.contexacore.std.llm.client;
 
 import io.contexa.contexacore.infra.ContexaBackgroundExecution;
 import io.contexa.contexacore.infra.ContexaVirtualThreads;
+import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
 import io.contexa.contexacore.util.SensitiveValueSanitizer;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.config.TieredLLMProperties;
@@ -228,7 +229,6 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                                     "Add at least one Spring AI chat provider starter to the application dependencies, configure the matching provider under spring.ai.*, and ensure a ChatModel bean is available to CONTEXA."));
                 }
                 ProviderAwareChatOptionsFactory.checkModelDefaultOptions(selectedModel);
-                throttleProviderCall(context, selectedModel);
 
                 ChatClient chatClient = buildChatClient(selectedModel, context.getAdvisorEnabled());
 
@@ -245,27 +245,52 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     }
 
     /**
-     * A stream holds a slot of its model server's gate from its start to its end. The wait for the slot runs on a
-     * thread that may block; the stream's own time limit starts when it is in.
+     * A stream holds a slot of its model server's gate from its start to its end. Both the provider throttle wait and
+     * the wait for the gate slot run on a thread that may block (never the caller or Netty event loop); the stream's
+     * own time limit starts when it is in.
      */
     private Flux<String> throughModelServerGate(ExecutionContext context, ChatModel selectedModel, Flux<String> stream) {
         ModelServerGates gates = modelServerGates;
         ModelServerGate gate = gates != null ? gates.gateFor(selectedModel, CallKind.CHAT) : null;
         if (gate == null) {
-            return stream;
+            if (!isProviderThrottleActive(context, selectedModel)) {
+                throttleProviderCall(context, selectedModel);
+                return stream;
+            }
+            return Flux.defer(() -> {
+                        throttleProviderCall(context, selectedModel);
+                        return stream;
+                    })
+                    .subscribeOn(ContexaBackgroundExecution.scheduler());
         }
         rememberCallTimer(context);
         ModelCallTimer timer = context.getModelCallTimer();
         String model = chatModelName(context, selectedModel);
         context.addMetadata(MODEL_SERVER, gate.server().key());
         return Flux.using(
-                        () -> gate.enter(CallKind.CHAT, model, gates.maxWaitMs(timer), timer),
+                        () -> {
+                            throttleProviderCall(context, selectedModel);
+                            return gate.enter(CallKind.CHAT, model, gates.maxWaitMs(timer), timer);
+                        },
                         permit -> {
                             context.addMetadata(MODEL_SERVER_WAIT_MS, permit.waitedMillis());
                             return stream.doOnError(error -> signalServerLoad(permit, error));
                         },
                         ModelServerGate.Permit::close)
                 .subscribeOn(ContexaBackgroundExecution.scheduler());
+    }
+
+    private boolean isProviderThrottleActive(ExecutionContext context, ChatModel selectedModel) {
+        LlmProviderThrottleSettings settings = securityPlaneProperties != null
+                ? securityPlaneProperties.getLlmProviderThrottle()
+                : null;
+        if (settings == null || !settings.isEnabled()) {
+            return false;
+        }
+        if (settings.isOpenAiOnly() && !isOpenAiModel(context, selectedModel)) {
+            return false;
+        }
+        return settings.getRequestsPerMinute() > 0 || settings.getTokensPerMinute() > 0;
     }
 
     @Override
@@ -325,6 +350,11 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
                     if (isModelServerBusy(error)) {
                         log.warn("LLM security decision got no turn at the model server - RequestId: {}: {}",
                                 context.getRequestId(), error.getMessage());
+                    } else if (InfrastructureErrorDiagnostics.isPredictableInfrastructureFailure(error)) {
+                        log.error("LLM security decision execution failed - RequestId: {} | {}",
+                                context.getRequestId(), InfrastructureErrorDiagnostics.summarize(error));
+                        log.debug("LLM security decision execution failure trace - RequestId: {}",
+                                context.getRequestId(), error);
                     } else {
                         log.error("LLM security decision raw guarded execution failed - RequestId: {}",
                                 context.getRequestId(), error);
@@ -440,6 +470,10 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         } else if (isRetryableProviderFailure(error)) {
             log.warn("{} failed and may pass when sent again - RequestId: {}: {}", operation, requestId,
                     error.getMessage());
+        } else if (InfrastructureErrorDiagnostics.isPredictableInfrastructureFailure(error)) {
+            log.error("{} failed - RequestId: {} | {}", operation, requestId,
+                    InfrastructureErrorDiagnostics.summarize(error));
+            log.debug("{} failure trace - RequestId: {}", operation, requestId, error);
         } else {
             log.error("{} failed - RequestId: {}", operation, requestId, error);
         }

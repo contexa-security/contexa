@@ -39,6 +39,7 @@ public class ContexaOwnedDataSourceAutoConfiguration implements EnvironmentAware
     @ConditionalOnMissingBean(DataSource.class)
     public DataSource contexaOwnedDataSource(ContexaDataSourceProperties properties) {
         ContexaDataSourceIsolation.validate(properties, environment);
+        CoreDataAutoConfiguration.applyDistributedPoolDefaultsIfUnset(properties, environment, "contexa-owned");
         return properties.initializeDataSource();
     }
 

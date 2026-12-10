@@ -152,6 +152,7 @@ subprojects {
         implementation 'commons-logging:commons-logging'
 
         implementation platform("org.springframework.ai:spring-ai-bom:2.1.0")
+        implementation platform("org.springframework.statemachine:spring-statemachine-bom:4.0.2")
 
         implementation("com.github.ben-manes.caffeine:caffeine")
 
@@ -160,12 +161,6 @@ subprojects {
         annotationProcessor 'org.projectlombok:lombok'
         annotationProcessor "org.springframework.boot:spring-boot-configuration-processor"
         implementation 'org.modelmapper:modelmapper:3.2.3'
-    }
-
-    dependencyManagement {
-        imports {
-            mavenBom "org.springframework.statemachine:spring-statemachine-bom:4.0.2"
-        }
     }
 
     // Do not publish internal testFixtures variants to Maven repositories (avoids POM mapping warnings and stray artifacts).

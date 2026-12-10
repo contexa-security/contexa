@@ -15,6 +15,9 @@
  */
 package io.contexa.contexacore.autonomous.blocking;
 
+import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.PortBinding;
+import com.github.dockerjava.api.model.Ports;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRedisRepository;
 import io.contexa.contexacore.testsupport.RedisTestTemplates;
@@ -32,6 +35,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.function.LongSupplier;
 
@@ -48,10 +53,21 @@ import static org.awaitility.Awaitility.await;
 class RedisBlockingSignalBroadcasterContractTest extends BlockingSignalBroadcasterContractTest {
 
     private static final String TOPIC = "contexa:security:block-signal";
+    private static final int REDIS_PORT = freePort();
 
     @Container
     private static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.2-alpine"))
-            .withExposedPorts(6379);
+            .withExposedPorts(6379)
+            .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
+                    new PortBinding(Ports.Binding.bindIpAndPort("127.0.0.1", REDIS_PORT), ExposedPort.tcp(6379))));
+
+    private static int freePort() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     private static RedissonClient first;
     private static RedissonClient second;
@@ -62,8 +78,7 @@ class RedisBlockingSignalBroadcasterContractTest extends BlockingSignalBroadcast
     static void connect() {
         first = client();
         second = client();
-        connections = new LettuceConnectionFactory(new RedisStandaloneConfiguration(REDIS.getHost(),
-                REDIS.getMappedPort(6379)));
+        connections = new LettuceConnectionFactory(new RedisStandaloneConfiguration("127.0.0.1", REDIS_PORT));
         connections.afterPropertiesSet();
         store = new ZeroTrustActionRedisRepository(RedisTestTemplates.newProductionAlignedRedisTemplate(connections),
                 RedisTestTemplates.newStringRedisTemplate(connections));
@@ -71,14 +86,20 @@ class RedisBlockingSignalBroadcasterContractTest extends BlockingSignalBroadcast
 
     @AfterAll
     static void disconnect() {
-        first.shutdown();
-        second.shutdown();
-        connections.destroy();
+        if (first != null) {
+            first.shutdown();
+        }
+        if (second != null) {
+            second.shutdown();
+        }
+        if (connections != null) {
+            connections.destroy();
+        }
     }
 
     private static RedissonClient client() {
         Config config = new Config();
-        config.useSingleServer().setAddress("redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
+        config.useSingleServer().setAddress("redis://127.0.0.1:" + REDIS_PORT);
         return Redisson.create(config);
     }
 

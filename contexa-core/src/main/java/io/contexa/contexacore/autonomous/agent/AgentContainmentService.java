@@ -29,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -110,17 +111,32 @@ public class AgentContainmentService {
         String client = StringUtils.hasText(clientId) ? clientId.trim()
                 : registration.map(AgentRegistration::clientId).filter(StringUtils::hasText).orElse(null);
         String why = StringUtils.hasText(reason) ? reason.trim() : "a security decision stopped the agent";
+        try {
+            if (actions.getCurrentAction(subject.storageKey()) != ZeroTrustAction.BLOCK) {
+                actions.saveAction(subject.storageKey(), ZeroTrustAction.BLOCK, Map.of("reason", why));
+                actions.setBlockedFlag(subject.storageKey());
+            }
+        } catch (RuntimeException e) {
+            log.error("Keeping the stopped agent's BLOCK failed: agentId={}", agentId, e);
+        }
         List<String> steps = new ArrayList<>();
+        String resolvedDelegationId = subject.delegatedAgent()
+                ? resolveDelegationId(tenantId, subject.userId(), agentId, subject.delegationId())
+                : subject.delegationId();
         if (subject.delegatedAgent()) {
-            revokeDelegation(subject.delegationId(), why).ifPresent(steps::add);
+            Optional<String> delegationStep = revokeDelegation(resolvedDelegationId, why);
+            delegationStep.ifPresent(steps::add);
             if (client != null) {
                 revokeTokens(subject.userId(), client).ifPresent(steps::add);
             }
+            String delegationEffect = delegationStep.filter("DELEGATION_REVOKED"::equals).isPresent()
+                    ? "Its delegation was revoked and the tokens it held for you were revoked."
+                    : "The agent was blocked for you and any tokens it held for you were revoked.";
             notifyStop(tenantId, StringUtils.hasText(accountable) ? accountable : subject.userId(), agentId,
-                    subject.delegationId(), "The agent " + agentId + " was stopped while it worked for you",
-                    "Contexa stopped the agent " + agentId + " acting for you: " + why + ". Its delegation was revoked "
-                            + "and the tokens it held for you were revoked. Your own work is not affected. Delegate "
-                            + "again once the agent is trusted.", correlationId, "DELEGATOR_NOTIFIED")
+                    resolvedDelegationId, "The agent " + agentId + " was stopped while it worked for you",
+                    "Contexa stopped the agent " + agentId + " acting for you: " + why + ". " + delegationEffect
+                            + " Your own work is not affected. Delegate again once the agent is trusted.",
+                    correlationId, "DELEGATOR_NOTIFIED")
                     .ifPresent(steps::add);
         } else {
             // The registration found may be the single-tenant one; it is suspended where it is kept.
@@ -138,7 +154,7 @@ public class AgentContainmentService {
                     .ifPresent(steps::add);
         }
         record(AuditEventCategory.AGENT_STOPPED, REVOKED_BY, agentId, "AGENT_STOPPED", why, subject.kind().name(),
-                subject.delegatedAgent() ? subject.userId() : null, subject.delegationId(), tenantId,
+                subject.delegatedAgent() ? subject.userId() : null, resolvedDelegationId, tenantId,
                 Map.of("user", subject.userId(), "steps", String.join(", ", steps), "correlationId",
                         Objects.toString(correlationId, "")));
         return steps;
@@ -160,6 +176,7 @@ public class AgentContainmentService {
         List<String> steps = new ArrayList<>();
         try {
             actions.saveAction(subject.storageKey(), ZeroTrustAction.BLOCK, Map.of("reason", why));
+            actions.setBlockedFlag(subject.storageKey());
             steps.add("AGENT_BLOCKED");
         } catch (RuntimeException e) {
             log.error("Keeping the reported agent's BLOCK failed: agentId={}", subject.agentId(), e);
@@ -208,12 +225,29 @@ public class AgentContainmentService {
      */
     public List<String> killSwitch(@Nullable String tenantId, @Nullable String agentType, String by, String reason) {
         List<String> stopped = new ArrayList<>();
+        String why = KILL_SWITCH_REASON + Objects.toString(reason, "");
         for (AgentRegistration agent : scope(tenantId, agentType)) {
             if (agent.status() != AgentStatus.ACTIVE) {
                 continue;
             }
-            registry.suspend(agent.tenantId(), agent.agentId(), KILL_SWITCH_REASON + Objects.toString(reason, ""))
-                    .ifPresent(suspended -> stopped.add(suspended.agentId()));
+            registry.suspend(agent.tenantId(), agent.agentId(), why)
+                    .ifPresent(suspended -> {
+                        try {
+                            String agentKey = ZeroTrustUserKey.person(suspended.agentId());
+                            actions.saveAction(agentKey, ZeroTrustAction.BLOCK, Map.of("reason", why));
+                            actions.setBlockedFlag(agentKey);
+                            if (StringUtils.hasText(suspended.clientId())
+                                    && !suspended.clientId().equals(suspended.agentId())) {
+                                String clientKey = ZeroTrustUserKey.person(suspended.clientId());
+                                actions.saveAction(clientKey, ZeroTrustAction.BLOCK, Map.of("reason", why));
+                                actions.setBlockedFlag(clientKey);
+                            }
+                        } catch (RuntimeException e) {
+                            log.error("Keeping kill-switch BLOCK failed for agent {}: {}", suspended.agentId(),
+                                    e.getMessage(), e);
+                        }
+                        stopped.add(suspended.agentId());
+                    });
         }
         record(AuditEventCategory.AGENT_KILL_SWITCH, by, Objects.toString(agentType, "*"), "KILL_SWITCH_ON", reason,
                 null, null, null, tenantId, Map.of("agents", String.join(", ", stopped)));
@@ -230,7 +264,13 @@ public class AgentContainmentService {
                 continue;
             }
             registry.resume(agent.tenantId(), agent.agentId(), "RELEASED: " + Objects.toString(reason, ""))
-                    .ifPresent(resumed -> released.add(resumed.agentId()));
+                    .ifPresent(resumed -> {
+                        actions.removeAllUserData(ZeroTrustUserKey.person(resumed.agentId()));
+                        if (StringUtils.hasText(resumed.clientId())) {
+                            actions.removeAllUserData(ZeroTrustUserKey.person(resumed.clientId()));
+                        }
+                        released.add(resumed.agentId());
+                    });
         }
         record(AuditEventCategory.AGENT_KILL_SWITCH, by, Objects.toString(agentType, "*"), "KILL_SWITCH_OFF", reason,
                 null, null, null, tenantId, Map.of("agents", String.join(", ", released)));
@@ -244,6 +284,26 @@ public class AgentContainmentService {
         return registry.list(tenantId, KILL_SWITCH_SCOPE).stream()
                 .filter(agent -> !StringUtils.hasText(agentType) || agentType.trim().equals(agent.agentType()))
                 .toList();
+    }
+
+    @Nullable
+    private String resolveDelegationId(@Nullable String tenantId, String userId, String agentId,
+                                       @Nullable String statedDelegationId) {
+        if (StringUtils.hasText(statedDelegationId)) {
+            return statedDelegationId.trim();
+        }
+        if (delegations == null || !StringUtils.hasText(userId) || !StringUtils.hasText(agentId)) {
+            return null;
+        }
+        try {
+            return AgentDelegations.forRequest(delegations, tenantId, userId, agentId, null, Instant.now())
+                    .filter(delegation -> delegation.revokedAt() == null)
+                    .map(AgentDelegation::delegationId)
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.error("Delegation lookup failed after a BLOCK: userId={}, agentId={}", userId, agentId, e);
+            return null;
+        }
     }
 
     private Optional<String> revokeDelegation(@Nullable String delegationId, String reason) {

@@ -42,6 +42,7 @@ import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -157,7 +158,9 @@ class RedisAgentGuardsContractTest {
         assertThat(refusedDelegation.scope()).isEqualTo("DELEGATION");
         assertThat(refusedDelegation.retryAfterSeconds()).isPositive();
 
-        // Across bob + alice, agent-1 already has 3 calls, so bob's first call hits the cluster-wide AGENT limit.
+        // Alice's rejected 3rd call (DELEGATION limit) does NOT burn the shared agent-1 bucket (B-05 DoS fix):
+        // bob's 1st call succeeds (total 3 = alice 2 + bob 1), and bob's 2nd call hits the cluster-wide AGENT limit.
+        assertThat(nodeB.admit(bob, "client-1").admitted()).isTrue();
         AgentCallGuard.Admission refusedAgent = nodeB.admit(bob, "client-1");
         assertThat(refusedAgent.admitted()).isFalse();
         assertThat(refusedAgent.scope()).isEqualTo("AGENT");
@@ -206,11 +209,14 @@ class RedisAgentGuardsContractTest {
         assertThat(nodeB.answersJoined(subject, "ctx-1", ActionFamily.READ, "CUS-1", true)).isTrue();
         assertThat(nodeB.answersJoined(subject, "ctx-1", ActionFamily.READ, "CUS-2", true)).isFalse();
 
-        // General anchor recorded on node B never answers a sensitive request on node A.
+        // General anchor recorded on node B never answers a sensitive request on node A,
+        // allows up to maxDistinctResources (3) general resources (DOC-1, DOC-2, DOC-3), and forces re-analysis on the 4th (DOC-4).
         String other = "bob:agent-7";
         nodeB.decided(other, "ctx-1", ActionFamily.READ, "DOC-1", false);
         assertThat(nodeA.answers(other, "ctx-1", ActionFamily.READ, "CUS-1", true)).isFalse();
         assertThat(nodeA.answers(other, "ctx-1", ActionFamily.READ, "DOC-2", false)).isTrue();
+        assertThat(nodeB.answers(other, "ctx-1", ActionFamily.READ, "DOC-3", false)).isTrue();
+        assertThat(nodeA.answers(other, "ctx-1", ActionFamily.READ, "DOC-4", false)).isFalse();
     }
 
     @Test
@@ -222,7 +228,7 @@ class RedisAgentGuardsContractTest {
                 new RedisAgentAllowReuseStore(stringRedisTemplate));
 
         AgentDecisionFlights.Settings settings = new AgentDecisionFlights.Settings(
-                true, 1, 0, Duration.ofSeconds(5), 2, Set.of(ActionFamily.READ));
+                true, 1, 0, Duration.ofSeconds(5), 3, Set.of(ActionFamily.READ));
         AgentDecisionFlights nodeA = new AgentDecisionFlights(settings,
                 new RedisAgentDecisionFlightsStore(stringRedisTemplate));
         AgentDecisionFlights nodeB = new AgentDecisionFlights(settings,
@@ -284,10 +290,11 @@ class RedisAgentGuardsContractTest {
             assertThat(analyses.get()).isEqualTo(1);
             assertThat(nodeB.counters().followers()).isEqualTo(1);
 
-            // After leader finishes, pass budget (2) is shared across node A and node B, then reset by verdictSeen.
+            // After leader finishes, default pass budget (3) is shared across node A and node B, then reset by verdictSeen.
             assertThat(nodeA.tryPass(passCandidate, groundA)).isEqualTo(AgentDecisionFlights.Pass.LEAD);
             assertThat(nodeB.tryPass(passCandidate, groundB)).isEqualTo(AgentDecisionFlights.Pass.FOLLOW);
-            assertThat(nodeA.tryPass(passCandidate, groundA)).isEqualTo(AgentDecisionFlights.Pass.NONE);
+            assertThat(nodeA.tryPass(passCandidate, groundA)).isEqualTo(AgentDecisionFlights.Pass.FOLLOW);
+            assertThat(nodeB.tryPass(passCandidate, groundB)).isEqualTo(AgentDecisionFlights.Pass.NONE);
 
             nodeB.verdictSeen(passCandidate.subjectKey());
             assertThat(nodeA.tryPass(passCandidate, groundA)).isEqualTo(AgentDecisionFlights.Pass.LEAD);
@@ -360,6 +367,74 @@ class RedisAgentGuardsContractTest {
 
         ApplicationNamespace.configure("service-b");
         assertThat(limit.take("alice", NewContextDecisionLimit.Kind.CHANGED_CONTEXT)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Q-A5: exportSensitive=true promotes GENERAL resource to sensitive 1-resource cap and forces AgentDecisionFlights re-analysis on second distinct resource")
+    void exportSensitiveTrueEnforcesOneResourceCapAndFlightsReentryOnSecondResource() throws Exception {
+        AgentAllowReuse reuseNodeA = new AgentAllowReuse(10, 3, 1, null,
+                new RedisAgentAllowReuseStore(stringRedisTemplate));
+        AgentAllowReuse reuseNodeB = new AgentAllowReuse(10, 3, 1, null,
+                new RedisAgentAllowReuseStore(stringRedisTemplate));
+        AgentDecisionFlights.Settings settings = new AgentDecisionFlights.Settings(
+                true, 2, 4, Duration.ofSeconds(5), 3, Set.of(ActionFamily.READ));
+        AgentDecisionFlights flightsNodeA = new AgentDecisionFlights(settings,
+                new RedisAgentDecisionFlightsStore(stringRedisTemplate));
+        AgentDecisionFlights flightsNodeB = new AgentDecisionFlights(settings,
+                new RedisAgentDecisionFlightsStore(stringRedisTemplate));
+
+        // Payload matching QualProtectableController.exportSensitiveOnly: sensitivity=GENERAL + exportSensitive=true
+        Map<String, Object> exportSensitivePayload = Map.of(
+                "resourceSensitivity", "GENERAL",
+                "exportSensitive", true,
+                "protectableActionFamily", "EXPORT");
+        boolean promotedSensitive = AgentAllowReuse.sensitive(exportSensitivePayload);
+        assertThat(promotedSensitive).isTrue();
+
+        AtomicReference<ZeroTrustAction> restriction = new AtomicReference<>();
+        AgentDecisionFlights.Ground groundA = sharedGround(reuseNodeA, restriction);
+        AgentDecisionFlights.Ground groundB = sharedGround(reuseNodeB, restriction);
+        AtomicInteger analyses = new AtomicInteger();
+
+        AgentDecisionFlights.Request d1 = new AgentDecisionFlights.Request(
+                "s2020010::agent::svc_agt_exp01", "ctx-qa5", ActionFamily.EXPORT,
+                "/plm/drawing/qual-export-only?docId=DOC-1", promotedSensitive, false, false);
+        AgentDecisionFlights.Request d2 = new AgentDecisionFlights.Request(
+                "s2020010::agent::svc_agt_exp01", "ctx-qa5", ActionFamily.EXPORT,
+                "/plm/drawing/qual-export-only?docId=DOC-2", promotedSensitive, false, false);
+
+        // 1) First resource d1 enters AgentDecisionFlights and receives genuine ALLOW
+        AgentDecisionFlights.Result<ZeroTrustAction> r1 = flightsNodeA.execute(d1, groundA, () -> {
+            analyses.incrementAndGet();
+            groundA.allowed(d1);
+            return ZeroTrustAction.ALLOW;
+        });
+        assertThat(r1.kind()).isEqualTo(AgentDecisionFlights.Kind.LED);
+        assertThat(r1.value()).isEqualTo(ZeroTrustAction.ALLOW);
+        assertThat(analyses.get()).isEqualTo(1);
+
+        // 2) Repeat SAME resource d1 on another node -> covered by 1-resource AgentAllowReuse (no LLM call!)
+        assertThat(groundB.covered(d1)).isTrue();
+        assertThat(analyses.get()).isEqualTo(1);
+
+        // 3) Distinct resource d2 (doc1 != doc2) -> NOT covered under 1-resource cap; forces genuine flights re-entry!
+        assertThat(groundB.covered(d2)).isFalse();
+        AgentDecisionFlights.Result<ZeroTrustAction> r2 = flightsNodeB.execute(d2, groundB, () -> {
+            analyses.incrementAndGet();
+            return ZeroTrustAction.ALLOW;
+        });
+        assertThat(r2.kind()).isEqualTo(AgentDecisionFlights.Kind.LED);
+        assertThat(analyses.get()).isEqualTo(2);
+
+        // Control: identical GENERAL resource with exportSensitive=false allows 3 distinct resources before miss
+        Map<String, Object> generalPayload = Map.of(
+                "resourceSensitivity", "GENERAL",
+                "exportSensitive", false);
+        assertThat(AgentAllowReuse.sensitive(generalPayload)).isFalse();
+        reuseNodeA.decided("s2020010::agent::svc_agt_gen", "ctx-gen", ActionFamily.READ, "/api/gen/1", false);
+        assertThat(reuseNodeB.answers("s2020010::agent::svc_agt_gen", "ctx-gen", ActionFamily.READ, "/api/gen/2", false)).isTrue();
+        assertThat(reuseNodeB.answers("s2020010::agent::svc_agt_gen", "ctx-gen", ActionFamily.READ, "/api/gen/3", false)).isTrue();
+        assertThat(reuseNodeB.answers("s2020010::agent::svc_agt_gen", "ctx-gen", ActionFamily.READ, "/api/gen/4", false)).isFalse();
     }
 
     private static AgentDecisionFlights.Ground sharedGround(AgentAllowReuse reuse,

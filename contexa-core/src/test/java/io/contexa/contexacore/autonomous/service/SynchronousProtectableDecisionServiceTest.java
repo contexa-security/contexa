@@ -794,6 +794,32 @@ class SynchronousProtectableDecisionServiceTest {
         assertThat(service.sensitive(methodInvocation, authentication)).isFalse();
     }
 
+    @Test
+    @DisplayName("effectiveSync=true uses the publisher overload so unmodifiable event payloads never throw")
+    void effectiveSyncTrueDoesNotMutateUnmodifiableEventPayload() {
+        ZeroTrustSpringEvent immutableEvent = ZeroTrustSpringEvent.builder(new Object())
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType(ZeroTrustSpringEvent.TYPE_AUTHORIZATION_METHOD)
+                .userId(USER_ID)
+                .sessionId("session-1")
+                .clientIp("203.0.113.10")
+                .userAgent("JUnit")
+                .resource("/plm/drawing/download")
+                .payload(Map.of("httpMethod", "GET", "requestPath", "/plm/drawing/download", "protectableSync", Boolean.TRUE))
+                .build();
+        when(eventPublisher.buildMethodAuthorizationEvent(methodInvocation, authentication, true, null, true))
+                .thenReturn(immutableEvent);
+        when(eventListener.generateAuthorizationContextBindingHash(immutableEvent)).thenReturn("ctx-hash");
+        when(eventListener.shouldPublishSynchronousAuthorizationEvent(immutableEvent)).thenReturn(false);
+        when(actionRepository.getCurrentAction(USER_ID, "ctx-hash")).thenReturn(ZeroTrustAction.CHALLENGE);
+
+        SynchronousProtectableDecisionService.SyncDecisionResult result =
+                service.analyze(methodInvocation, authentication, true);
+
+        assertThat(result.action()).isEqualTo(ZeroTrustAction.CHALLENGE);
+        verify(eventPublisher).buildMethodAuthorizationEvent(methodInvocation, authentication, true, null, true);
+    }
+
     private void bindRequest(MockHttpServletRequest request) {
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
     }

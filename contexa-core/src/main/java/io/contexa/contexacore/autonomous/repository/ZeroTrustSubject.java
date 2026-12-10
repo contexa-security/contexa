@@ -162,9 +162,11 @@ public record ZeroTrustSubject(@Nullable String tenantId, String userId, Subject
     }
 
     private ZeroTrustAction withDelegatorBlock(ZeroTrustActionRepository repository, ZeroTrustAction action) {
-        if (delegatedAgent() && action != ZeroTrustAction.BLOCK
-                && repository.getCurrentAction(ZeroTrustUserKey.person(userId)) == ZeroTrustAction.BLOCK) {
-            return ZeroTrustAction.BLOCK;
+        if (delegatedAgent() && action != ZeroTrustAction.BLOCK) {
+            if (repository.getCurrentAction(ZeroTrustUserKey.person(userId)) == ZeroTrustAction.BLOCK
+                    || repository.getCurrentAction(ZeroTrustUserKey.person(agentId)) == ZeroTrustAction.BLOCK) {
+                return ZeroTrustAction.BLOCK;
+            }
         }
         return action;
     }

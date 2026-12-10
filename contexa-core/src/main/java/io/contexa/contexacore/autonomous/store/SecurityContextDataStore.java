@@ -108,6 +108,35 @@ public interface SecurityContextDataStore {
     }
 
     /**
+     * Persists one session narrative step (session start, action family, protectable path, request interval,
+     * last request timestamp/path, and first client). Redis-backed implementations batch the independent list and
+     * key writes in a single pipeline round-trip while preserving exact data parity with the individual methods.
+     */
+    default void recordSessionNarrativeStep(
+            String sessionId,
+            long requestTimestamp,
+            String actionFamily,
+            String protectablePath,
+            Long intervalMs,
+            String currentPath,
+            String firstClientEncoded) {
+        setSessionStartedAtIfAbsent(sessionId, requestTimestamp);
+        if (actionFamily != null && !actionFamily.isBlank()) {
+            addSessionNarrativeActionFamily(sessionId, actionFamily, requestTimestamp);
+        }
+        if (protectablePath != null) {
+            addSessionProtectableAccess(sessionId, protectablePath, requestTimestamp);
+        }
+        if (intervalMs != null) {
+            addSessionRequestInterval(sessionId, intervalMs, requestTimestamp);
+        }
+        recordSessionLastRequest(sessionId, requestTimestamp, currentPath);
+        if (firstClientEncoded != null) {
+            setSessionFirstClientIfAbsent(sessionId, firstClientEncoded);
+        }
+    }
+
+    /**
      * Keeps the facts of a request a restriction stopped (CHALLENGE, ESCALATE or BLOCK), so that they are learned at
      * a reduced weight once the user is verified or an administrator releases the block. A store that keeps
      * none learns nothing from them.

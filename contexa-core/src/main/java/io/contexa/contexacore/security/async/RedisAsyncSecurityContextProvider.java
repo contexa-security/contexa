@@ -66,7 +66,14 @@ public class RedisAsyncSecurityContextProvider extends AbstractAsyncSecurityCont
 
     @Override
     protected Optional<AsyncAuthenticationData> resolveByUserId(String userId) {
-        return authCache.get(userId, this::getAuthenticationByUserId);
+        Optional<AsyncAuthenticationData> cached = authCache.getIfPresent(userId);
+        if (cached != null) {
+            return cached;
+        }
+        // Keep Redis I/O outside Caffeine's synchronized compute bin to avoid JDK 21 virtual-thread carrier pinning.
+        Optional<AsyncAuthenticationData> loaded = getAuthenticationByUserId(userId);
+        authCache.put(userId, loaded);
+        return loaded;
     }
 
     @Override

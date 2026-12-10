@@ -95,6 +95,15 @@ public final class ContexaVirtualThreads {
     }
 
     /**
+     * Virtual thread factory named {@code threadNamePrefix} followed by a counter when the bound application
+     * environment has virtual threads active; returns null on Java 17 or when virtual threads are disabled.
+     */
+    public static ThreadFactory applicationVirtualThreadFactory(String threadNamePrefix) {
+        Objects.requireNonNull(threadNamePrefix, "threadNamePrefix");
+        return isApplicationVirtual() ? virtualThreadFactory(threadNamePrefix) : null;
+    }
+
+    /**
      * For a pool that is created once for the JVM: virtual threads named {@code threadNamePrefix} followed by a counter when
      * an environment was {@linkplain #bind(Environment) bound} and {@link #isActive(Environment)} holds for it, otherwise
      * {@code platformFactory}. Without a bound environment (a unit test, a library used without Spring Boot) the pool keeps

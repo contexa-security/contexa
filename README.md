@@ -150,6 +150,15 @@ contexa:
   security:
     zerotrust:
       mode: SHADOW             # analyze and record decisions without applying them
+    plane:
+      llm-timeout:
+        provider-call-timeout-ms: 120000   # allow local 8B reasoning models to finish cold/first calls
+    tiered:
+      layer1:
+        timeout:
+          llm-ms: 120000                   # allow local 8B reasoning models to complete Layer 1 analysis
+      layer2:
+        timeout-ms: 120000                 # allow local 8B reasoning models to complete Layer 2 analysis
   datasource:                  # the dedicated Contexa database, not your application's
     url: jdbc:postgresql://localhost:5432/contexa
     username: contexa
@@ -165,6 +174,13 @@ contexa:
     chat:
       ollama:
         base-url: http://127.0.0.1:11434
+        model: qwen3:8b
+    embedding:
+      ollama:
+        model: mxbai-embed-large
+    model-capabilities:
+      ollama:
+        context-length: 8192   # fits 8 GB GPU VRAM; Contexa expands automatically when a prompt needs more
 ```
 
 **4. Protect a method.**

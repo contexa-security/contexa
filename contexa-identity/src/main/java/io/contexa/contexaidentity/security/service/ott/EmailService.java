@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaidentity.security.service.ott;
 
-import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.DisposableBean;
@@ -93,8 +92,9 @@ public class EmailService implements DisposableBean {
     }
 
     /**
-     * @param environment the application's environment: the mail threads are virtual threads when the application runs
-     * its blocking work on them, and the mail server still holds as many of them as it does now; null for platform threads
+     * @param environment retained for source compatibility; mail threads always use bounded daemon platform threads
+     *                    because Jakarta Mail / Angus {@code SMTPTransport} performs blocking socket I/O inside
+     *                    {@code synchronized} monitors (avoiding JDK 21 virtual-thread carrier pinning)
      */
     public EmailService(JavaMailSender mailSender, int maxConcurrentSends, int sendWaitSeconds, int smtpTimeoutSeconds,
                         @Nullable Environment environment) {
@@ -193,7 +193,12 @@ public class EmailService implements DisposableBean {
         }
     }
 
-    /** Threads that are made when a mail is to be sent and end a minute after the last one. */
+    /**
+     * Threads that are made when a mail is to be sent and end a minute after the last one.
+     * Always uses bounded daemon platform threads rather than JDK 21 virtual threads because Jakarta Mail /
+     * Angus {@code SMTPTransport} performs blocking socket I/O inside {@code synchronized} monitors, which
+     * would pin virtual-thread carrier threads on every outbound message.
+     */
     private static ThreadPoolExecutor senders(int count, @Nullable Environment environment) {
         AtomicInteger number = new AtomicInteger();
         ThreadFactory platformThreads = task -> {
@@ -202,9 +207,7 @@ public class EmailService implements DisposableBean {
             return thread;
         };
         ThreadPoolExecutor senders = new ThreadPoolExecutor(count, count, 60, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(WAITING), environment != null
-                ? ContexaVirtualThreads.factory(environment, THREAD_NAME_PREFIX, platformThreads)
-                : platformThreads);
+                new ArrayBlockingQueue<>(WAITING), platformThreads);
         senders.allowCoreThreadTimeOut(true);
         return senders;
     }

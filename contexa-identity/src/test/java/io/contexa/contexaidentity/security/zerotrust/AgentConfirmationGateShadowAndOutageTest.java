@@ -26,6 +26,8 @@ import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.verification.evidence.HmacEvidenceSigner;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -40,10 +42,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -114,5 +118,75 @@ class AgentConfirmationGateShadowAndOutageTest {
         assertThat(response.getHeader("Retry-After")).isEqualTo("5");
         verify(writer).writeErrorResponse(eq(response), eq(429), eq(AgentConfirmationGate.ANALYSIS_BUSY),
                 anyString(), eq("/crm/bid/view"), anyMap());
+    }
+
+    @Test
+    @DisplayName("answerDecidedChallenge turns confirmation DB outage into 429 ANALYSIS_BUSY instead of throwing")
+    void answerDecidedChallengeTurnsStoreFailureInto429InsteadOf500() throws Exception {
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        AgentConfirmationService failingConfirmations = mock(AgentConfirmationService.class);
+        when(failingConfirmations.request(any()))
+                .thenThrow(new IllegalStateException("Contexa database unavailable"));
+        AuthResponseWriter writer = mock(AuthResponseWriter.class);
+        AgentConfirmationGate gate = new AgentConfirmationGate(
+                failingConfirmations, new InMemoryZeroTrustActionRepository(), writer, 1024, null, clock);
+        gate.setEnforcing(() -> true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/crm/bid/export");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = (req, res) -> {
+            // Simulate a synchronous CHALLENGE decided inside the request calling answerDecidedChallenge.
+            boolean answered = gate.answerDecidedChallenge((HttpServletRequest) req,
+                    (HttpServletResponse) res, AGENT);
+            assertThat(answered).isTrue();
+        };
+
+        boolean went = gate.filter(request, response, chain, AGENT, ZeroTrustAction.ALLOW);
+
+        assertThat(went).isFalse();
+        assertThat(response.getHeader("Retry-After")).isEqualTo("5");
+        verify(writer).writeErrorResponse(eq(response), eq(429), eq(AgentConfirmationGate.ANALYSIS_BUSY),
+                anyString(), eq("/crm/bid/export"), anyMap());
+    }
+
+    @Test
+    @DisplayName("callGuard admit outage returns 429 ANALYSIS_BUSY and outcome outage does not fail a completed request")
+    void callGuardOutageIsFailSafeWithoutHttp500() throws Exception {
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        AgentConfirmationService confirmations = new AgentConfirmationService(
+                new InMemoryAgentConfirmationStore(),
+                new SignedAgentConfirmationAuthorizer(HmacEvidenceSigner.of(Map.of(), null)),
+                null, null, null, Duration.ofMinutes(15), clock);
+        AuthResponseWriter writer = mock(AuthResponseWriter.class);
+        AgentConfirmationGate gate = new AgentConfirmationGate(
+                confirmations, new InMemoryZeroTrustActionRepository(), writer, 1024, null, clock);
+        gate.setEnforcing(() -> true);
+
+        AgentCallGuard failingAdmit = mock(AgentCallGuard.class);
+        when(failingAdmit.admit(any(), any())).thenThrow(new IllegalStateException("Redis unavailable"));
+        gate.setCallGuard(failingAdmit);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/crm/bid/view");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean reachedChain = new AtomicBoolean();
+        boolean went = gate.filter(request, response, (req, res) -> reachedChain.set(true), AGENT, ZeroTrustAction.ALLOW);
+
+        assertThat(went).isFalse();
+        assertThat(reachedChain.get()).isFalse();
+        assertThat(response.getHeader("Retry-After")).isEqualTo("5");
+        verify(writer).writeErrorResponse(eq(response), eq(429), eq(AgentConfirmationGate.ANALYSIS_BUSY),
+                anyString(), eq("/crm/bid/view"), anyMap());
+
+        // Now verify outcome() failure does not propagate as 500 after chain succeeded.
+        AgentCallGuard failingOutcome = mock(AgentCallGuard.class);
+        when(failingOutcome.admit(any(), any())).thenReturn(new AgentCallGuard.Admission(true, "agent", 1, 60, 0));
+        doThrow(new IllegalStateException("Redis unavailable"))
+                .when(failingOutcome).outcome(any(), anyBoolean());
+        gate.setCallGuard(failingOutcome);
+
+        MockHttpServletRequest request2 = new MockHttpServletRequest("GET", "/crm/bid/view");
+        MockHttpServletResponse response2 = new MockHttpServletResponse();
+        boolean went2 = gate.filter(request2, response2, (req, res) -> {}, AGENT, ZeroTrustAction.ALLOW);
+        assertThat(went2).isTrue();
     }
 }

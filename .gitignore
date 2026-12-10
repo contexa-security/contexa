@@ -64,6 +64,10 @@ nul
 *.draft.*
 
 # Sensitive/internal files
+.env
+.env.*
+*.p12
+*.jks
 /docs/
 /.claude/
 contexa_market.md

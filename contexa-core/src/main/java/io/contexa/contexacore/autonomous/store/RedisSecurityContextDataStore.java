@@ -27,8 +27,10 @@ import io.contexa.contexacore.util.ErrorLogThrottle;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 
 import java.time.Duration;
@@ -563,6 +565,107 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
             log.error("[SecurityContextDataStore] Failed to get session previous path: sessionId={}", sessionId, e);
             return null;
         }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public void recordSessionNarrativeStep(
+            String sessionId,
+            long requestTimestamp,
+            String actionFamily,
+            String protectablePath,
+            Long intervalMs,
+            String currentPath,
+            String firstClientEncoded) {
+        try {
+            String startedAtKey = ZeroTrustRedisKeys.sessionStartedAt(sessionId);
+            String actionsKey = (actionFamily != null && !actionFamily.isBlank())
+                    ? ZeroTrustRedisKeys.sessionNarrativeActions(sessionId) : null;
+            String protectableKey = protectablePath != null
+                    ? ZeroTrustRedisKeys.sessionProtectableAccesses(sessionId) : null;
+            String intervalsKey = intervalMs != null
+                    ? ZeroTrustRedisKeys.sessionRequestIntervals(sessionId) : null;
+            String firstClientKey = firstClientEncoded != null
+                    ? ZeroTrustRedisKeys.sessionFirstClient(sessionId) : null;
+            redisTemplate.executePipelined(new SessionCallback<Object>() {
+                @Override
+                public Object execute(RedisOperations operations) {
+                    operations.opsForValue().setIfAbsent(startedAtKey, Long.toString(requestTimestamp),
+                            SESSION_NARRATIVE_TTL);
+                    operations.expire(startedAtKey, SESSION_NARRATIVE_TTL);
+                    if (actionsKey != null) {
+                        operations.opsForList().rightPush(actionsKey,
+                                SessionNarrativeEntries.encode(requestTimestamp, actionFamily));
+                        operations.opsForList().trim(actionsKey, -MAX_SESSION_ACTIONS, -1);
+                        operations.expire(actionsKey, SESSION_NARRATIVE_TTL);
+                    }
+                    if (protectableKey != null) {
+                        operations.opsForList().rightPush(protectableKey,
+                                SessionNarrativeEntries.encode(requestTimestamp, protectablePath));
+                        operations.opsForList().trim(protectableKey, -MAX_SESSION_ACTIONS, -1);
+                        operations.expire(protectableKey, SESSION_NARRATIVE_TTL);
+                    }
+                    if (intervalsKey != null) {
+                        operations.opsForList().rightPush(intervalsKey,
+                                SessionNarrativeEntries.encode(requestTimestamp, Long.toString(intervalMs)));
+                        operations.opsForList().trim(intervalsKey, -MAX_SESSION_ACTIONS, -1);
+                        operations.expire(intervalsKey, SESSION_NARRATIVE_TTL);
+                    }
+                    if (firstClientKey != null) {
+                        operations.opsForValue().setIfAbsent(firstClientKey, firstClientEncoded,
+                                SESSION_NARRATIVE_TTL);
+                        operations.expire(firstClientKey, SESSION_NARRATIVE_TTL);
+                    }
+                    return null;
+                }
+            });
+            recordSessionLastRequest(sessionId, requestTimestamp, currentPath);
+        } catch (UnsupportedOperationException e) {
+            recordSessionNarrativeStepIndividually(sessionId, requestTimestamp, actionFamily,
+                    protectablePath, intervalMs, currentPath, firstClientEncoded);
+        } catch (Exception e) {
+            if (isCrossSlotOrClusterPipelineUnsupported(e)) {
+                recordSessionNarrativeStepIndividually(sessionId, requestTimestamp, actionFamily,
+                        protectablePath, intervalMs, currentPath, firstClientEncoded);
+                return;
+            }
+            log.error("[SecurityContextDataStore] Failed to record session narrative step: sessionId={}", sessionId, e);
+        }
+    }
+
+    private void recordSessionNarrativeStepIndividually(
+            String sessionId,
+            long requestTimestamp,
+            String actionFamily,
+            String protectablePath,
+            Long intervalMs,
+            String currentPath,
+            String firstClientEncoded) {
+        SecurityContextDataStore.super.recordSessionNarrativeStep(
+                sessionId, requestTimestamp, actionFamily, protectablePath, intervalMs, currentPath, firstClientEncoded);
+        if (firstClientEncoded != null) {
+            try {
+                redisTemplate.expire(ZeroTrustRedisKeys.sessionFirstClient(sessionId), SESSION_NARRATIVE_TTL);
+            } catch (Exception ignored) {
+                // Best-effort TTL touch in individual fallback mode.
+            }
+        }
+    }
+
+    private static boolean isCrossSlotOrClusterPipelineUnsupported(Throwable throwable) {
+        Throwable cursor = throwable;
+        int depth = 0;
+        while (cursor != null && depth++ < 8) {
+            if (cursor instanceof UnsupportedOperationException) {
+                return true;
+            }
+            String message = cursor.getMessage();
+            if (message != null && (message.contains("CROSSSLOT") || message.contains("pipelining is not supported"))) {
+                return true;
+            }
+            cursor = cursor.getCause();
+        }
+        return false;
     }
 
     @Override

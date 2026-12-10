@@ -72,7 +72,7 @@ class RequestBoundDataSourceOutageTest {
             .waitingFor(Wait.forLogMessage(".*database system is ready to accept connections.*", 2))
             .withCreateContainerCmdModifier(command -> {
                 command.withName("p3infra-postgres-" + UUID.randomUUID());
-                command.getHostConfig().withPortBindings(new PortBinding(Ports.Binding.bindPort(PORT), ExposedPort.tcp(5432)));
+                command.getHostConfig().withPortBindings(new PortBinding(Ports.Binding.bindIpAndPort("127.0.0.1", PORT), ExposedPort.tcp(5432)));
             });
 
     private HikariDataSource pool;

@@ -24,6 +24,7 @@ import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import io.contexa.contexacore.std.rag.properties.PgVectorStoreProperties;
 import io.contexa.contexacore.std.rag.properties.VectorStoreRetryProperties;
 import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.ContentFormatter;
 import org.springframework.ai.document.DefaultContentFormatter;
@@ -383,7 +384,13 @@ public class UnifiedVectorService implements VectorOperations, DisposableBean {
                 .computeIfAbsent(operationLabel, label -> new ErrorLogThrottle(FAILURE_LOG_INTERVAL))
                 .tryAcquire();
         if (notLogged != ErrorLogThrottle.SUPPRESSED) {
-            log.error("[UnifiedVectorService] {} failed: similarSinceLastReport={}", operationLabel, notLogged, failure);
+            if (InfrastructureErrorDiagnostics.isPredictableInfrastructureFailure(failure)) {
+                log.error("[UnifiedVectorService] {} failed: similarSinceLastReport={} | {}",
+                        operationLabel, notLogged, InfrastructureErrorDiagnostics.summarize(failure));
+                log.debug("[UnifiedVectorService] {} failure trace", operationLabel, failure);
+            } else {
+                log.error("[UnifiedVectorService] {} failed: similarSinceLastReport={}", operationLabel, notLogged, failure);
+            }
         } else {
             log.debug("[UnifiedVectorService] {} failed: cause={}", operationLabel, failure.toString());
         }

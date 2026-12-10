@@ -323,9 +323,10 @@ public class IamSeedDataAutoConfiguration {
             seedPopulator(seed).execute(dataSource);
             log.info("[IamSeedData] {} executed", location);
             if (ACCOUNT_SEED_LOCATION.equals(location)) {
-                log.warn("[IamSeedData] Sample accounts were added because no user account existed: admin (administrator), "
-                        + "manager, developer, user and finance, all with the password 1111. Sign in to the console at "
-                        + "/contexa/admin/login and change the password with \"Change password\" in the console header.");
+                log.warn("[IamSeedData] SECURITY WARNING: Default sample accounts were created because no user account existed "
+                        + "(admin/manager/developer/user/finance, password: 1111). Before production use, sign in at "
+                        + "/contexa/admin/login to change passwords, or provision a custom admin via contexa.iam.seed.admin.password "
+                        + "and disable sample account seeding with contexa.iam.seed.accounts.enabled=false.");
             }
         }
     }

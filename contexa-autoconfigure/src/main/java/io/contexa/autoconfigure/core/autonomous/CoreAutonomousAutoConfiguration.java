@@ -48,7 +48,17 @@ import io.contexa.contexacore.autonomous.audit.AuditPersistenceListener;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.audit.UndecidedCallsAudit;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacore.autonomous.agent.AgentRegistry;
+import io.contexa.contexacore.autonomous.baseline.LearningSubject;
+import io.contexa.contexacore.autonomous.service.ChangedContextCoordinationStore;
+import io.contexa.contexacore.autonomous.service.RedisChangedContextCoordinationStore;
 import io.contexa.contexacore.autonomous.service.RestrictionRestorer;
+import org.springframework.jdbc.core.JdbcOperations;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
 import io.contexa.contexacommon.store.ContexaStores;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.autonomous.context.*;
@@ -173,6 +183,7 @@ import io.contexa.contexacore.autonomous.context.collector.ProtectableWorkProfil
 import io.contexa.contexacore.autonomous.context.collector.RoleScopeCollector;
 import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeCollector;
 import io.contexa.contexacore.autonomous.agent.ActiveAgentList;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.agent.AgentRegistry;
 import io.contexa.contexacore.autonomous.agent.RegistryAgentClientDirectory;
 import io.contexa.contexacore.autonomous.agent.AgentRegistryRecorder;
@@ -1249,6 +1260,14 @@ public class CoreAutonomousAutoConfiguration {
             return new RedisAgentDecisionFlightsStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
         }
 
+        @Bean(name = "contexaRedisChangedContextCoordinationStore")
+        @ConditionalOnMissingBean(ChangedContextCoordinationStore.class)
+        public RedisChangedContextCoordinationStore redisChangedContextCoordinationStore(
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            return new RedisChangedContextCoordinationStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+        }
+
         @Bean(name = "contexaRedisQueryReferenceKeySynchronizer")
         @ConditionalOnMissingBean(RedisQueryReferenceKeySynchronizer.class)
         public RedisQueryReferenceKeySynchronizer redisQueryReferenceKeySynchronizer(
@@ -1402,6 +1421,202 @@ public class CoreAutonomousAutoConfiguration {
         contexaStores.ifAvailable(restorer::setContexaStores);
         securityZeroTrustProperties.ifAvailable(properties -> restorer.setEnforcing(properties::isEnforcementEnabled));
         return restorer;
+    }
+
+    /**
+     * Connects distributed resilience collaborators once singletons are ready without changing existing factory
+     * signatures: changed-context coordination store, database active-restriction fallback during Redis outages,
+     * Redis recovery hooks for query-reference key resynchronization, and suspended-agent restoration.
+     */
+    @Bean(name = "contexaAutonomousDistributedWiring")
+    public SmartInitializingSingleton contexaAutonomousDistributedWiring(
+            ObjectProvider<SynchronousProtectableDecisionService> synchronousDecisions,
+            ObjectProvider<ChangedContextCoordinationStore> changedContextCoordinationStore,
+            ObjectProvider<ZeroTrustActionRedisRepository> actionRedisRepository,
+            @Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> contexaJdbcTemplate,
+            ObjectProvider<RedisQueryReferenceKeySynchronizer> queryReferenceKeySynchronizer,
+            ObjectProvider<ContexaStores> contexaStores,
+            ObjectProvider<RestrictionRestorer> restrictionRestorer,
+            ObjectProvider<AgentRegistry> agentRegistry) {
+        return () -> {
+            changedContextCoordinationStore.ifAvailable(store ->
+                    synchronousDecisions.ifAvailable(service -> service.setChangedContextCoordinationStore(store)));
+            actionRedisRepository.ifAvailable(repo -> repo.setActiveRestrictionRecord(userId ->
+                    lookupActiveRestrictionInDatabase(contexaJdbcTemplate.getIfAvailable(), userId,
+                            repo.challengeValidity(), repo.escalateValidity())));
+            queryReferenceKeySynchronizer.ifAvailable(sync -> contexaStores.ifAvailable(sync::setContexaStores));
+            restrictionRestorer.ifAvailable(restorer -> restorer.setAgentRegistry(agentRegistry::getIfAvailable));
+        };
+    }
+
+    public static ZeroTrustAction lookupActiveRestrictionInDatabase(
+            JdbcOperations jdbc, String userId, Duration challengeValidity, Duration escalateValidity) {
+        if (jdbc == null || userId == null || userId.isBlank()) {
+            return null;
+        }
+        String rawKey = userId.trim();
+        String normalizedKey = ZeroTrustUserKey.of(rawKey);
+        String upperKey = rawKey.toUpperCase(Locale.ROOT);
+        Instant now = Instant.now();
+        if (normalizedKey.contains(LearningSubject.AGENT_KEY)) {
+            int sep = normalizedKey.indexOf(LearningSubject.AGENT_KEY);
+            String delegatorKey = sep > 0 ? normalizedKey.substring(0, sep) : "";
+            String agentId = normalizedKey.substring(sep + LearningSubject.AGENT_KEY.length());
+            String rawDelegator = rawKey.contains(LearningSubject.AGENT_KEY)
+                    ? rawKey.substring(0, rawKey.indexOf(LearningSubject.AGENT_KEY)) : delegatorKey;
+            String rawAgentId = rawKey.contains(LearningSubject.AGENT_KEY)
+                    ? rawKey.substring(rawKey.indexOf(LearningSubject.AGENT_KEY) + LearningSubject.AGENT_KEY.length()) : agentId;
+            String upperDelegator = rawDelegator.toUpperCase(Locale.ROOT);
+            String upperAgentId = rawAgentId.toUpperCase(Locale.ROOT);
+            if (!agentId.isBlank()) {
+                try {
+                    Integer suspended = jdbc.queryForObject(
+                            "SELECT COUNT(*) FROM ctxa_agent_registration "
+                                    + "WHERE agent_id IN (?, ?, ?) AND status = 'SUSPENDED'",
+                            Integer.class, rawAgentId, agentId, upperAgentId);
+                    if (suspended != null && suspended > 0) {
+                        return ZeroTrustAction.BLOCK;
+                    }
+                } catch (Exception ignored) {
+                    // Older schemas without ctxa_agent_registration fall through to confirmations/observations.
+                }
+            }
+            Integer pendingConfirmations = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM ctxa_agent_confirmation "
+                            + "WHERE subject_key IN (?, ?, ?) AND status = 'PENDING' AND expires_at > CURRENT_TIMESTAMP",
+                    Integer.class, rawKey, normalizedKey, upperKey);
+            if (pendingConfirmations != null && pendingConfirmations > 0) {
+                return ZeroTrustAction.CHALLENGE;
+            }
+            Duration lookback = challengeValidity.compareTo(escalateValidity) >= 0 ? challengeValidity : escalateValidity;
+            Timestamp since = Timestamp.from(now.minus(lookback));
+            List<Map<String, Object>> agentRows;
+            if (!agentId.isBlank()) {
+                agentRows = jdbc.queryForList(
+                        "SELECT observation_id, request_id, final_action, COALESCE(decided_at, created_at) AS effective_at "
+                                + "FROM ctxa_ai_security_decision_observation "
+                                + "WHERE ((user_id IN (?, ?, ?)) OR (user_id IN (?, ?, ?) AND ("
+                                + "metadata_json LIKE ? OR metadata_json LIKE ? OR metadata_json LIKE ? OR "
+                                + "metadata_json LIKE ? OR metadata_json LIKE ? OR metadata_json LIKE ?))) "
+                                + "AND UPPER(actor_kind) = 'AGENT' "
+                                + "AND final_action IS NOT NULL "
+                                + "AND (decision_boundary_mode IS NULL OR UPPER(decision_boundary_mode) <> 'SHADOW') "
+                                + "AND created_at >= ? "
+                                + "ORDER BY created_at DESC LIMIT 1",
+                        rawKey, normalizedKey, upperKey,
+                        rawDelegator, delegatorKey, upperDelegator,
+                        "%\"agentId\":\"" + rawAgentId + "\"%", "%\"agentId\":\"" + agentId + "\"%",
+                        "%\"agentId\":\"" + upperAgentId + "\"%",
+                        "%\"agentId\": \"" + rawAgentId + "\"%", "%\"agentId\": \"" + agentId + "\"%",
+                        "%\"agentId\": \"" + upperAgentId + "\"%",
+                        since);
+            } else {
+                agentRows = jdbc.queryForList(
+                        "SELECT observation_id, request_id, final_action, COALESCE(decided_at, created_at) AS effective_at "
+                                + "FROM ctxa_ai_security_decision_observation "
+                                + "WHERE user_id IN (?, ?, ?) "
+                                + "AND UPPER(actor_kind) = 'AGENT' "
+                                + "AND final_action IS NOT NULL "
+                                + "AND (decision_boundary_mode IS NULL OR UPPER(decision_boundary_mode) <> 'SHADOW') "
+                                + "AND created_at >= ? "
+                                + "ORDER BY created_at DESC LIMIT 1",
+                        rawKey, normalizedKey, upperKey, since);
+            }
+            return resolveUnresolvedChallengeOrEscalate(jdbc, agentRows, rawKey, normalizedKey, upperKey,
+                    challengeValidity, escalateValidity, now);
+        }
+        Duration lookback = challengeValidity.compareTo(escalateValidity) >= 0 ? challengeValidity : escalateValidity;
+        Timestamp since = Timestamp.from(now.minus(lookback));
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT observation_id, request_id, final_action, COALESCE(decided_at, created_at) AS effective_at "
+                        + "FROM ctxa_ai_security_decision_observation "
+                        + "WHERE user_id IN (?, ?, ?) "
+                        + "AND (actor_kind IS NULL OR UPPER(actor_kind) <> 'AGENT') "
+                        + "AND final_action IS NOT NULL "
+                        + "AND (decision_boundary_mode IS NULL OR UPPER(decision_boundary_mode) <> 'SHADOW') "
+                        + "AND created_at >= ? "
+                        + "ORDER BY created_at DESC LIMIT 1",
+                rawKey, normalizedKey, upperKey, since);
+        return resolveUnresolvedChallengeOrEscalate(jdbc, rows, rawKey, normalizedKey, upperKey,
+                challengeValidity, escalateValidity, now);
+    }
+
+    private static ZeroTrustAction resolveUnresolvedChallengeOrEscalate(
+            JdbcOperations jdbc,
+            List<Map<String, Object>> rows,
+            String rawKey,
+            String normalizedKey,
+            String upperKey,
+            Duration challengeValidity,
+            Duration escalateValidity,
+            Instant now) {
+        if (rows == null || rows.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> latest = rows.get(0);
+        Object rawAction = latest.get("final_action");
+        if (rawAction == null) {
+            return null;
+        }
+        ZeroTrustAction action = ZeroTrustAction.fromString(rawAction.toString());
+        // BLOCK authority is strictly ctxa_blocked_user (already checked via blockRecord) or SUSPENDED registry;
+        // never resurrect a resolved BLOCK from historical observation rows.
+        if (action != ZeroTrustAction.ESCALATE && action != ZeroTrustAction.CHALLENGE) {
+            return null;
+        }
+        Object rawAt = latest.get("effective_at");
+        Instant effectiveAt = rawAt instanceof Timestamp ts ? ts.toInstant() : now;
+        Duration validity = action == ZeroTrustAction.ESCALATE ? escalateValidity : challengeValidity;
+        if (effectiveAt.plus(validity).isBefore(now)) {
+            return null;
+        }
+        if (hasResolutionOutcome(jdbc, latest.get("observation_id"), latest.get("request_id"),
+                rawKey, normalizedKey, upperKey, effectiveAt)) {
+            return null;
+        }
+        return action;
+    }
+
+    private static boolean hasResolutionOutcome(
+            JdbcOperations jdbc,
+            Object observationId,
+            Object requestId,
+            String rawKey,
+            String normalizedKey,
+            String upperKey,
+            Instant effectiveAt) {
+        try {
+            if (observationId != null && !observationId.toString().isBlank()) {
+                Integer resolvedByObs = jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM ctxa_zt_decision_outcome "
+                                + "WHERE observation_id = ? "
+                                + "AND outcome_kind IN ('ADMIN_RELEASED', 'CHALLENGE_PASSED', 'CHALLENGE_EXPIRED')",
+                        Integer.class, observationId.toString());
+                if (resolvedByObs != null && resolvedByObs > 0) {
+                    return true;
+                }
+            }
+            if (requestId != null && !requestId.toString().isBlank()) {
+                Integer resolvedByReq = jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM ctxa_zt_decision_outcome "
+                                + "WHERE request_id = ? "
+                                + "AND outcome_kind IN ('ADMIN_RELEASED', 'CHALLENGE_PASSED', 'CHALLENGE_EXPIRED')",
+                        Integer.class, requestId.toString());
+                if (resolvedByReq != null && resolvedByReq > 0) {
+                    return true;
+                }
+            }
+            Integer resolvedByUser = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM ctxa_zt_decision_outcome "
+                            + "WHERE user_id IN (?, ?, ?) "
+                            + "AND occurred_at >= ? "
+                            + "AND outcome_kind IN ('ADMIN_RELEASED', 'CHALLENGE_PASSED', 'CHALLENGE_EXPIRED')",
+                    Integer.class, rawKey, normalizedKey, upperKey, Timestamp.from(effectiveAt));
+            return resolvedByUser != null && resolvedByUser > 0;
+        } catch (Exception ignored) {
+            // If ctxa_zt_decision_outcome is absent in a minimal schema, keep fail-safe restriction.
+            return false;
+        }
     }
 
     /** Discards the late writes of a deleted account's requests for the analysis budget and a margin. */

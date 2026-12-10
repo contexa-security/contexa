@@ -24,16 +24,23 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
  * Entry point of the standalone Contexa platform image built from this module (see the repository Dockerfile).
  *
  * <p>This class ships inside the starter library jar, so it intentionally carries no stereotype annotation
- * such as {@code @SpringBootApplication} or {@code @Configuration}. Host applications that depend on the
- * starter and component-scan {@code io.contexa} therefore never pick it up, and its {@code @EnableAISecurity}
- * only takes effect when this class is the primary source passed to {@link SpringApplication}.</p>
+ * such as {@code @SpringBootApplication} or {@code @Configuration}, and declares no {@code @Bean} methods
+ * referencing optional {@code compileOnly} types such as Spring Security's {@code HttpSecurity}. Host applications
+ * that depend on the starter and component-scan or reflect on {@code io.contexa} therefore never pick it up or
+ * fail classloading, and its {@code @EnableAISecurity} only takes effect when this class is the primary source
+ * passed to {@link SpringApplication}.</p>
  */
 @EnableAutoConfiguration
 @EnableAISecurity(mode = SecurityMode.FULL)
 public class SpringBootStarterContexaApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(SpringBootStarterContexaApplication.class, args);
+        SpringApplication.run(
+                new Class<?>[] {
+                        SpringBootStarterContexaApplication.class,
+                        ContexaPlatformHealthConfiguration.class
+                },
+                args);
     }
 
 }

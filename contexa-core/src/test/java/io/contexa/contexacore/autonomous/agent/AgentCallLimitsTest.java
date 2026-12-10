@@ -16,10 +16,12 @@
 package io.contexa.contexacore.autonomous.agent;
 
 import io.contexa.contexacommon.enums.AuditEventCategory;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
+import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import org.junit.jupiter.api.DisplayName;
@@ -127,6 +129,23 @@ class AgentCallLimitsTest {
         ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit).recordSync(record.capture());
         assertThat(record.getValue().getOutcome()).isEqualTo("STOPPED");
+    }
+
+    @Test
+    @DisplayName("On exceed STOP with real containment persists BLOCK for the agent without affecting the delegator")
+    void onExceedStopWithRealContainmentPersistsBlockWithoutAffectingDelegator() {
+        InMemoryZeroTrustActionRepository actions = new InMemoryZeroTrustActionRepository();
+        actions.saveAction("alice", ZeroTrustAction.ALLOW, Map.of());
+        AgentContainmentService realContainment = new AgentContainmentService(actions, null, null, null, null, audit);
+        AgentCallGuard guard = guard(limits(2, 100, SecurityZeroTrustProperties.CallLimit.OnExceed.STOP));
+        guard.setContainment(realContainment);
+
+        assertThat(guard.admit(ALICE_AGENT, "report-client").admitted()).isTrue();
+        assertThat(guard.admit(ALICE_AGENT, "report-client").admitted()).isTrue();
+        assertThat(guard.admit(ALICE_AGENT, "report-client").admitted()).isFalse();
+
+        assertThat(actions.getCurrentAction(ALICE_AGENT.storageKey())).isEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(actions.getCurrentAction("alice")).isEqualTo(ZeroTrustAction.ALLOW);
     }
 
     @Test

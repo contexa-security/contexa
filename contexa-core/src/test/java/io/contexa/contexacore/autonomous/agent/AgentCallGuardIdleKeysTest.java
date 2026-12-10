@@ -18,6 +18,7 @@ package io.contexa.contexacore.autonomous.agent;
 import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -95,6 +96,33 @@ class AgentCallGuardIdleKeysTest {
 
         clock.advance(Duration.ofSeconds(31));
         assertThat(guard.recentCalls(alice)).isZero();
+    }
+
+    @Test
+    @DisplayName("delegation limit exceedance does not burn the shared agent bucket for other delegators")
+    void delegationExceedDoesNotBurnSharedAgentBucketForOtherDelegators() {
+        SecurityZeroTrustProperties.CallLimit limits = new SecurityZeroTrustProperties.CallLimit();
+        limits.setPerDelegationPerMinute(3);
+        limits.setPerAgentPerMinute(5);
+        AgentCallGuard guard = guard(limits);
+        ZeroTrustSubject alice = agentFor("alice");
+        ZeroTrustSubject bob = agentFor("bob");
+
+        for (int i = 0; i < 3; i++) {
+            assertThat(guard.admit(alice, null).admitted()).isTrue();
+        }
+        // Alice retries 10 times past her delegation cap; every call is rejected at DELEGATION and must NOT consume agent bucket
+        for (int i = 0; i < 10; i++) {
+            AgentCallGuard.Admission rejected = guard.admit(alice, null);
+            assertThat(rejected.admitted()).isFalse();
+            assertThat(rejected.scope()).isEqualTo("DELEGATION");
+        }
+        // Bob still has 2 calls available under perAgentPerMinute=5 (3 used by alice + 2 by bob = 5)
+        assertThat(guard.admit(bob, null).admitted()).isTrue();
+        assertThat(guard.admit(bob, null).admitted()).isTrue();
+        AgentCallGuard.Admission thirdBob = guard.admit(bob, null);
+        assertThat(thirdBob.admitted()).isFalse();
+        assertThat(thirdBob.scope()).isEqualTo("AGENT");
     }
 
     private AgentCallGuard guard(SecurityZeroTrustProperties.CallLimit limits) {

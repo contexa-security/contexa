@@ -219,23 +219,14 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
             SessionClient currentClient) {
         return commit -> {
             SecurityContextDataStore store = commit.dataStore();
-            startSession(store, sessionId, currentTimestamp);
-            // A request is recorded once its decision is known, which can be after a later request of the session
-            // is recorded; the store keeps the request's time so that the session reads in the order made.
-            if (StringUtils.hasText(currentActionFamily)) {
-                store.addSessionNarrativeActionFamily(sessionId, currentActionFamily, currentTimestamp);
-            }
-            if (protectablePath != null) {
-                store.addSessionProtectableAccess(sessionId, protectablePath, currentTimestamp);
-            }
-            if (interval != null) {
-                store.addSessionRequestInterval(sessionId, interval, currentTimestamp);
-            }
-            store.recordSessionLastRequest(sessionId, currentTimestamp,
-                    StringUtils.hasText(currentPath) ? currentPath : null);
-            if (currentClient != null) {
-                store.setSessionFirstClientIfAbsent(sessionId, currentClient.encode());
-            }
+            store.recordSessionNarrativeStep(
+                    sessionId,
+                    currentTimestamp,
+                    StringUtils.hasText(currentActionFamily) ? currentActionFamily : null,
+                    protectablePath,
+                    interval,
+                    StringUtils.hasText(currentPath) ? currentPath : null,
+                    currentClient != null ? currentClient.encode() : null);
         };
     }
 

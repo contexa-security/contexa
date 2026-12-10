@@ -15,17 +15,28 @@
  */
 package io.contexa.contexacore.autonomous.blocking;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletOutputStream;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
+import org.apache.catalina.Context;
+import org.apache.catalina.startup.Tomcat;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -226,5 +237,72 @@ class BlockableResponseCutTest {
         BlockableResponseWrapper read = new BlockableResponseWrapper(response, signals, USER, null, started);
 
         assertThat(read.responseStartNanos()).isEqualTo(started);
+    }
+
+    @Test
+    @DisplayName("wrapper reset() clears held writer/stream references so a subsequent cut writes cleanly")
+    void wrapperResetClearsWriterAndStreamBeforeSubsequentCut() throws IOException {
+        PrintWriter firstWriter = wrapper.getWriter();
+        firstWriter.write("stale-buffered");
+        wrapper.reset();
+
+        ServletOutputStream out = wrapper.getOutputStream();
+        out.write(bytes("fresh-buffered"));
+        block();
+
+        assertThatThrownBy(() -> out.write(bytes("more"))).isInstanceOf(IOException.class);
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_FORBIDDEN);
+        assertThat(response.getContentAsString()).isEqualTo(MARKER);
+        assertThat(wrapper.isCut()).isTrue();
+    }
+
+    @Test
+    @DisplayName("real embedded Tomcat: pre-commit cut removes Content-Encoding and Content-Disposition while preserving monitoring headers")
+    void realTomcatPreCommitCutRemovesCompressionAndDispositionHeaders() throws Exception {
+        File baseDir = Files.createTempDirectory("contexa-tomcat-cut-").toFile();
+        Tomcat tomcat = new Tomcat();
+        tomcat.setBaseDir(baseDir.getAbsolutePath());
+        tomcat.setPort(0);
+        tomcat.getConnector();
+        InMemoryBlockingSignalBroadcaster tomcatSignals = new InMemoryBlockingSignalBroadcaster();
+        Context ctx = tomcat.addContext("", baseDir.getAbsolutePath());
+        Tomcat.addServlet(ctx, "cutServlet", new HttpServlet() {
+            @Override
+            protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+                BlockableResponseWrapper wrapped = new BlockableResponseWrapper(
+                        resp, tomcatSignals, USER, "/contexa/zero-trust/blocked", System.nanoTime());
+                wrapped.setHeader("Content-Encoding", "gzip");
+                wrapped.setHeader("Content-Disposition", "attachment; filename=\"secret.csv\"");
+                wrapped.setHeader("Access-Control-Allow-Origin", "https://app.example.com");
+                ServletOutputStream out = wrapped.getOutputStream();
+                out.write(bytes("secret-chunk-1"));
+                tomcatSignals.registerBlock(USER);
+                try {
+                    out.write(bytes("secret-chunk-2"));
+                } catch (IOException expected) {
+                    // Normal cut path in servlet.
+                }
+            }
+        });
+        ctx.addServletMappingDecoded("/gzip-cut", "cutServlet");
+        tomcat.start();
+        try {
+            int port = tomcat.getConnector().getLocalPort();
+            HttpClient client = HttpClient.newHttpClient();
+            HttpResponse<String> httpResponse = client.send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/gzip-cut")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+            assertThat(httpResponse.statusCode()).isEqualTo(HttpServletResponse.SC_FORBIDDEN);
+            assertThat(httpResponse.headers().firstValue("Content-Encoding")).isEmpty();
+            assertThat(httpResponse.headers().firstValue("Content-Disposition")).isEmpty();
+            assertThat(httpResponse.headers().firstValue("X-Contexa-Monitored")).contains("true");
+            assertThat(httpResponse.headers().firstValue("Access-Control-Allow-Origin"))
+                    .contains("https://app.example.com");
+            assertThat(httpResponse.body()).isEqualTo(MARKER);
+        } finally {
+            tomcat.stop();
+            tomcat.destroy();
+        }
     }
 }

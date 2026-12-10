@@ -22,7 +22,6 @@ import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.store.StoreFailures;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
-import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustRedisKeys;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import java.time.Duration;
@@ -36,10 +35,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.RedisOperations;
@@ -68,6 +70,9 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     private static final int RESTRICTIONS_KEPT = 100_000;
     /** How long the record's answer for a user stands while Redis does not answer: one read, not one per request. */
     private static final Duration BLOCK_RECORD_ANSWER_TTL = Duration.ofSeconds(30);
+    /** Request-scoped cache attribute avoiding repeated identical Redis OneTrip reads within one HTTP request. */
+    private static final String REQUEST_ACTION_CACHE_ATTR =
+            ZeroTrustActionRedisRepository.class.getName() + ".REQUEST_ACTION_CACHE";
 
     /**
      * A restriction this server read, and until when it holds; a BLOCK holds until a read says otherwise. A CHALLENGE held
@@ -96,15 +101,71 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             if (action == ZeroTrustAction.BLOCK) {
                 blockRecordAnswers.put(key, Boolean.TRUE);
             }
+            activeRestrictionAnswers.put(key, action);
         } else {
             invalidateLocalRestrictionCache(userId);
         }
+        invalidateRequestCache();
     }
 
     private void invalidateLocalRestrictionCache(String userId) {
         String key = ZeroTrustUserKey.of(userId);
         restrictionsRead.invalidate(key);
         blockRecordAnswers.invalidate(key);
+        activeRestrictionAnswers.invalidate(key);
+        invalidateRequestCache();
+    }
+
+    @Override
+    public void invalidateRequestCache() {
+        HttpServletRequest request = currentHttpRequest();
+        if (request != null) {
+            request.removeAttribute(REQUEST_ACTION_CACHE_ATTR);
+        }
+    }
+
+    private static HttpServletRequest currentHttpRequest() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            return attrs.getRequest();
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private ZeroTrustAction getCachedRequestAction(String userId, String contextBindingHash) {
+        HttpServletRequest request = currentHttpRequest();
+        if (request == null) {
+            return null;
+        }
+        Object attr = request.getAttribute(REQUEST_ACTION_CACHE_ATTR);
+        if (!(attr instanceof Map<?, ?> map)) {
+            return null;
+        }
+        return ((Map<String, ZeroTrustAction>) map).get(requestCacheKey(userId, contextBindingHash));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void cacheRequestAction(String userId, String contextBindingHash, ZeroTrustAction action) {
+        if (action == null) {
+            return;
+        }
+        HttpServletRequest request = currentHttpRequest();
+        if (request == null) {
+            return;
+        }
+        Map<String, ZeroTrustAction> map;
+        Object attr = request.getAttribute(REQUEST_ACTION_CACHE_ATTR);
+        if (attr instanceof Map<?, ?> existing) {
+            map = (Map<String, ZeroTrustAction>) existing;
+        } else {
+            map = new ConcurrentHashMap<>(4);
+            request.setAttribute(REQUEST_ACTION_CACHE_ATTR, map);
+        }
+        map.put(requestCacheKey(userId, contextBindingHash), action);
+    }
+
+    private static String requestCacheKey(String userId, String contextBindingHash) {
+        return ZeroTrustUserKey.of(userId) + '\u0000' + (contextBindingHash != null ? contextBindingHash : "");
     }
 
     /** What the store holds for a user, and whether it is a CHALLENGE no model decided. */
@@ -194,6 +255,70 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                 redis.call('DEL', KEYS[3])
             end
             return 1
+            """, Long.class);
+
+    /**
+     * Single-key variant of {@link #SAVE_FINAL_ACTION_SCRIPT} used by the Redis Cluster CROSSSLOT fallback: enforces
+     * exact action precedence atomically on {@code KEYS[1]} (the analysis hash) without crossing hash slots, using the
+     * exact same {@code ARGV} layout as {@link #SAVE_FINAL_ACTION_SCRIPT}.
+     */
+    private static final DefaultRedisScript<Long> SAVE_FINAL_ANALYSIS_SINGLE_KEY_SCRIPT = new DefaultRedisScript<>("""
+            local actionField = ARGV[1]
+            local previousField = ARGV[2]
+            local current = redis.call('HGET', KEYS[1], actionField)
+            local index = 4
+            local refusedCount = tonumber(ARGV[index])
+            index = index + 1
+            for i = index, index + refusedCount - 1 do
+                if current == ARGV[i] then
+                    return 0
+                end
+            end
+            index = index + refusedCount
+            local technical = redis.call('HEXISTS', KEYS[1], ARGV[index]) == 1
+            local unmarkedCount = tonumber(ARGV[index + 1])
+            index = index + 2
+            for i = index, index + unmarkedCount - 1 do
+                if current == ARGV[i] and not technical then
+                    return 0
+                end
+            end
+            index = index + unmarkedCount
+            local previous = current
+            local formCount = tonumber(ARGV[index])
+            index = index + 1
+            for i = index, index + 2 * formCount - 1, 2 do
+                if current == ARGV[i] then
+                    previous = ARGV[i + 1]
+                end
+            end
+            index = index + 2 * formCount
+            local analysisTtl = ARGV[index]
+            index = index + 6
+            redis.call('DEL', KEYS[1])
+            if previous then
+                redis.call('HSET', KEYS[1], previousField, previous)
+            end
+            for i = index, #ARGV, 2 do
+                redis.call('HSET', KEYS[1], ARGV[i], ARGV[i + 1])
+            end
+            if tonumber(analysisTtl) > 0 then
+                redis.call('PEXPIRE', KEYS[1], analysisTtl)
+            end
+            return 1
+            """, Long.class);
+
+    /**
+     * Conditional single-key delete used after CROSSSLOT fallback writes when a concurrent BLOCK flag is detected:
+     * deletes {@code KEYS[1]} only if its {@code action} field still holds the weaker action just written, so a
+     * concurrent BLOCK analysis hash written in the meantime is never erased.
+     */
+    private static final DefaultRedisScript<Long> DELETE_ANALYSIS_IF_ACTION_MATCHES_SCRIPT = new DefaultRedisScript<>("""
+            local current = redis.call('HGET', KEYS[1], ARGV[1])
+            if current == ARGV[2] or current == ARGV[3] then
+                return redis.call('DEL', KEYS[1])
+            end
+            return 0
             """, Long.class);
 
     /**
@@ -305,8 +430,12 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     private final Cache<String, Restriction> restrictionsRead = ContexaCaffeine.newBuilder().maximumSize(RESTRICTIONS_KEPT).build();
     private final Cache<String, Boolean> blockRecordAnswers = ContexaCaffeine.newBuilder().maximumSize(RESTRICTIONS_KEPT)
             .expireAfterWrite(BLOCK_RECORD_ANSWER_TTL).build();
+    private final Cache<String, ZeroTrustAction> activeRestrictionAnswers = ContexaCaffeine.newBuilder()
+            .maximumSize(RESTRICTIONS_KEPT).expireAfterWrite(BLOCK_RECORD_ANSWER_TTL).build();
     /** Whether the database's record holds a block in force for a user; the second copy of a BLOCK. */
     private volatile Predicate<String> blockRecord;
+    /** Optional database fallback resolving active BLOCK/ESCALATE/CHALLENGE for replicas with cold cache during Redis outage. */
+    private volatile Function<String, ZeroTrustAction> activeRestrictionRecord;
 
     public ZeroTrustActionRedisRepository(RedisTemplate<String, Object> redisTemplate,
                                           StringRedisTemplate stringRedisTemplate) {
@@ -335,16 +464,27 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
     }
 
     /**
+     * Resolves any active restriction (BLOCK, ESCALATE, or CHALLENGE) persisted in the database when Redis is
+     * unreachable and this replica has no local cached entry for the user, preventing cross-replica Fail-Open.
+     */
+    public void setActiveRestrictionRecord(Function<String, ZeroTrustAction> activeRestrictionRecord) {
+        this.activeRestrictionRecord = activeRestrictionRecord;
+    }
+
+    /**
      * Keeps what a read found for the moment Redis stops answering, and passes it on. It is kept under the key a restriction
      * is enforced under, so every spelling of a name meets it. It stands as long as it lasts by itself: a CHALLENGE
      * no model decided is short, and an outage of the store does not make it long.
      */
     private ZeroTrustAction read(String userId, StoredAction stored) {
         ZeroTrustAction action = stored.action();
+        String key = ZeroTrustUserKey.of(userId);
         if (action.isAccessRestricted()) {
-            restrictionsRead.put(ZeroTrustUserKey.of(userId), Restriction.of(action, heldWhileUnreadable(stored), null));
+            restrictionsRead.put(key, Restriction.of(action, heldWhileUnreadable(stored), null));
         } else {
-            restrictionsRead.invalidate(ZeroTrustUserKey.of(userId));
+            restrictionsRead.invalidate(key);
+            blockRecordAnswers.invalidate(key);
+            activeRestrictionAnswers.invalidate(key);
         }
         return action;
     }
@@ -362,7 +502,39 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         if (restriction != null && restriction.holdsFor(contextBindingHash)) {
             return restriction.action();
         }
-        return blockRecorded(userId) ? ZeroTrustAction.BLOCK : ZeroTrustAction.PENDING_ANALYSIS;
+        if (blockRecorded(userId)) {
+            return ZeroTrustAction.BLOCK;
+        }
+        ZeroTrustAction dbRestriction = activeRestrictionRecorded(userId);
+        if (dbRestriction != null && dbRestriction.isAccessRestricted()) {
+            return dbRestriction;
+        }
+        return ZeroTrustAction.PENDING_ANALYSIS;
+    }
+
+    private ZeroTrustAction activeRestrictionRecorded(String userId) {
+        Function<String, ZeroTrustAction> record = activeRestrictionRecord;
+        if (record == null) {
+            return null;
+        }
+        String key = ZeroTrustUserKey.of(userId);
+        ZeroTrustAction answered = activeRestrictionAnswers.getIfPresent(key);
+        if (answered != null) {
+            return answered == ZeroTrustAction.PENDING_ANALYSIS ? null : answered;
+        }
+        ZeroTrustAction recorded;
+        try {
+            recorded = record.apply(userId);
+        } catch (RuntimeException unavailable) {
+            if (!StoreFailures.isReportedOutage(unavailable)) {
+                log.error("[ZeroTrustActionRedisRepository] Failed to read active restriction record: userId={}", userId, unavailable);
+            }
+            return null;
+        }
+        ZeroTrustAction normalized = recorded != null && recorded.isAccessRestricted()
+                ? recorded : ZeroTrustAction.PENDING_ANALYSIS;
+        activeRestrictionAnswers.put(key, normalized);
+        return normalized == ZeroTrustAction.PENDING_ANALYSIS ? null : normalized;
     }
 
     /** How long what this server read of the user stands while Redis does not answer; 0 when it read no restriction. */
@@ -433,13 +605,22 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         if (userId == null || userId.isBlank()) {
             return ZeroTrustAction.PENDING_ANALYSIS;
         }
+        ZeroTrustAction cached = getCachedRequestAction(userId, contextBindingHash);
+        if (cached != null) {
+            return cached;
+        }
 
         try {
             OneTrip oneTrip = oneTrip(userId, contextBindingHash);
             if (blockedFlagStands(userId, oneTrip)) {
-                return read(userId, StoredAction.of(ZeroTrustAction.BLOCK));
+                ZeroTrustAction resolved = read(userId, StoredAction.of(ZeroTrustAction.BLOCK));
+                cacheRequestAction(userId, contextBindingHash, resolved);
+                return resolved;
             }
-            return heldBack(userId, contextBindingHash, read(userId, storedAction(userId, contextBindingHash, oneTrip)), oneTrip);
+            ZeroTrustAction resolved = heldBack(userId, contextBindingHash,
+                    read(userId, storedAction(userId, contextBindingHash, oneTrip)), oneTrip);
+            cacheRequestAction(userId, contextBindingHash, resolved);
+            return resolved;
         } catch (Exception e) {
             return inForceWhileUnreadable(userId, contextBindingHash, e);
         }
@@ -524,16 +705,56 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         RedisSerializer<Object> hashKeySerializer = (RedisSerializer<Object>) redisTemplate.getHashKeySerializer();
         RedisSerializer<Object> hashValueSerializer = (RedisSerializer<Object>) redisTemplate.getHashValueSerializer();
         Object decidedAt = readAnalysis(userId).get("updatedAt");
-        stringRedisTemplate.execute(HOLD_CHALLENGE_SCRIPT, RedisSerializer.byteArray(), SCRIPT_RESULT_SERIALIZER,
-                List.of(ZeroTrustRedisKeys.autonomousActionAnalysis(userId), ZeroTrustRedisKeys.autonomousChallengeHold(userId)),
-                (Object[]) new byte[][] {
-                        serialize(hashKeySerializer, "action"),
-                        utf8(ZeroTrustAction.CHALLENGE.name()),
-                        serialize(hashValueSerializer, ZeroTrustAction.CHALLENGE.name()),
-                        utf8(HOLD_SINCE_FIELD),
-                        utf8(decidedAt != null ? decidedAt.toString() : Instant.now().toString()),
-                        utf8(contextBindingHash != null ? contextBindingHash : ""),
-                        utf8(Long.toString(challengeValidity.toMillis()))});
+        String analysisKey = ZeroTrustRedisKeys.autonomousActionAnalysis(userId);
+        String holdKey = ZeroTrustRedisKeys.autonomousChallengeHold(userId);
+        String decidedAtText = decidedAt != null ? decidedAt.toString() : Instant.now().toString();
+        String contextText = contextBindingHash != null ? contextBindingHash : "";
+        try {
+            stringRedisTemplate.execute(HOLD_CHALLENGE_SCRIPT, RedisSerializer.byteArray(), SCRIPT_RESULT_SERIALIZER,
+                    List.of(analysisKey, holdKey),
+                    (Object[]) new byte[][] {
+                            serialize(hashKeySerializer, "action"),
+                            utf8(ZeroTrustAction.CHALLENGE.name()),
+                            serialize(hashValueSerializer, ZeroTrustAction.CHALLENGE.name()),
+                            utf8(HOLD_SINCE_FIELD),
+                            utf8(decidedAtText),
+                            utf8(contextText),
+                            utf8(Long.toString(challengeValidity.toMillis()))});
+        } catch (Exception exception) {
+            if (isCrossSlotError(exception)) {
+                holdChallengeCrossSlotFallback(userId, analysisKey, holdKey, decidedAtText, contextText);
+            } else {
+                throw exception;
+            }
+        }
+        invalidateRequestCache();
+    }
+
+    private void holdChallengeCrossSlotFallback(String userId, String analysisKey, String holdKey,
+                                                String decidedAtText, String contextText) {
+        Object rawAction = readAnalysis(userId).get("action");
+        ZeroTrustAction currentAction = rawAction != null ? ZeroTrustAction.fromString(rawAction.toString()) : null;
+        if (currentAction == ZeroTrustAction.CHALLENGE) {
+            Long analysisTtlMs = stringRedisTemplate.getExpire(analysisKey, TimeUnit.MILLISECONDS);
+            long ttlMs = analysisTtlMs != null && analysisTtlMs > 0L ? analysisTtlMs : challengeValidity.toMillis();
+            Long holdTtlMs = stringRedisTemplate.getExpire(holdKey, TimeUnit.MILLISECONDS);
+            if (holdTtlMs != null && holdTtlMs > ttlMs) {
+                if (!contextText.isEmpty()) {
+                    stringRedisTemplate.opsForHash().put(holdKey, contextText, "1");
+                }
+                return;
+            }
+            stringRedisTemplate.delete(holdKey);
+            stringRedisTemplate.opsForHash().put(holdKey, HOLD_SINCE_FIELD, decidedAtText);
+            if (!contextText.isEmpty()) {
+                stringRedisTemplate.opsForHash().put(holdKey, contextText, "1");
+            }
+            stringRedisTemplate.expire(holdKey, Duration.ofMillis(ttlMs));
+            return;
+        }
+        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(holdKey)) && !contextText.isEmpty()) {
+            stringRedisTemplate.opsForHash().put(holdKey, contextText, "1");
+        }
     }
 
     @Override
@@ -550,6 +771,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             return null;
         }
     }
+
 
     /** The user's BLOCK flag, or the one an earlier version stored under the name as typed. */
     private boolean blockedFlagStands(String userId, OneTrip oneTrip) {
@@ -629,10 +851,20 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         kept.keySet().removeAll(List.of("action", "previousAction", "updatedAt"));
         List<ZeroTrustAction> otherActions = Arrays.stream(ZeroTrustAction.values())
                 .filter(action -> action != ZeroTrustAction.ESCALATE).toList();
-        Long written = stringRedisTemplate.execute(SAVE_FINAL_ACTION_SCRIPT, RedisSerializer.byteArray(),
-                SCRIPT_RESULT_SERIALIZER, finalActionKeys(userId),
-                actionScriptArgs(replacement, kept, true, otherActions, List.of(), false).toArray());
+        Long written;
+        try {
+            written = stringRedisTemplate.execute(SAVE_FINAL_ACTION_SCRIPT, RedisSerializer.byteArray(),
+                    SCRIPT_RESULT_SERIALIZER, finalActionKeys(userId),
+                    actionScriptArgs(replacement, kept, true, otherActions, List.of(), false).toArray());
+        } catch (Exception exception) {
+            if (isCrossSlotError(exception)) {
+                written = saveFinalActionCrossSlotFallback(userId, replacement, kept, true, otherActions, List.of(), false);
+            } else {
+                throw exception;
+            }
+        }
         if (written != null && written == 1L) {
+            syncLocalRestrictionAfterWrite(userId, replacement, false);
             log.warn("[ZeroTrustActionRedisRepository] Stored ESCALATE ended: userId={}, action={}", userId, replacement);
         }
     }
@@ -693,6 +925,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
     }
 
+
     @Override
     public boolean isTechnicalChallenge(String userId) {
         if (userId == null || userId.isBlank()) {
@@ -724,6 +957,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             return null;
         }
     }
+
 
     public boolean isStale(String userId, long maxAgeMs) {
         if (userId == null || userId.isBlank()) {
@@ -838,6 +1072,9 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             } else {
                 stringRedisTemplate.delete(lastContextKey);
             }
+            boolean technical = action == ZeroTrustAction.CHALLENGE
+                    && additionalFields != null && additionalFields.containsKey(TECHNICAL_CHALLENGE);
+            syncLocalRestrictionAfterWrite(userId, action, technical);
         } catch (Exception e) {
             log.error("[ZeroTrustActionRedisRepository] Failed to save action: userId={}, action={}", userId, action, e);
         }
@@ -1073,6 +1310,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
     }
 
+
     /** A read that fails is thrown: an empty answer would say no decision is on record. */
     @Override
     public String decidedContext(String userId) {
@@ -1177,14 +1415,53 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                 """, Long.class);
         // The context of the last decision stays: the logout ends one session, and another one stolen elsewhere is
         // still compared with it. It answers nothing by itself and lapses with its own time.
-        stringRedisTemplate.execute(script, List.of(
+        List<String> logoutKeys = List.of(
                 ZeroTrustRedisKeys.autonomousActionAnalysis(userId),
                 ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId),
                 ZeroTrustRedisKeys.userBlocked(userId),
                 ZeroTrustRedisKeys.blockMfaPending(userId),
                 ZeroTrustRedisKeys.blockMfaVerified(userId),
-                ZeroTrustRedisKeys.blockMfaFailCount(userId)),
-                retainedActions.toArray());
+                ZeroTrustRedisKeys.blockMfaFailCount(userId));
+        Long deleted;
+        try {
+            deleted = stringRedisTemplate.execute(script, logoutKeys, retainedActions.toArray());
+        } catch (Exception exception) {
+            if (isCrossSlotError(exception)) {
+                deleted = removeLogoutDataCrossSlotFallback(userId, logoutKeys);
+            } else {
+                throw exception;
+            }
+        }
+        if (deleted != null && deleted > 0L) {
+            invalidateLocalRestrictionCache(userId);
+        }
+    }
+
+    private Long removeLogoutDataCrossSlotFallback(String userId, List<String> logoutKeys) {
+        if ("true".equals(stringRedisTemplate.opsForValue().get(ZeroTrustRedisKeys.userBlocked(userId)))) {
+            return 0L;
+        }
+        String lastVerified = readLastVerifiedAction(userId);
+        if (ZeroTrustAction.BLOCK.name().equals(lastVerified)) {
+            return 0L;
+        }
+        Object rawAction = readAnalysis(userId).get("action");
+        if (rawAction == null && ZeroTrustAction.ESCALATE.name().equals(lastVerified)) {
+            return 0L;
+        }
+        ZeroTrustAction currentAction = rawAction != null ? ZeroTrustAction.fromString(rawAction.toString()) : null;
+        if (currentAction == ZeroTrustAction.BLOCK
+                || currentAction == ZeroTrustAction.ESCALATE
+                || currentAction == ZeroTrustAction.CHALLENGE) {
+            return 0L;
+        }
+        long removed = 0L;
+        for (String key : logoutKeys) {
+            if (Boolean.TRUE.equals(stringRedisTemplate.delete(key))) {
+                removed++;
+            }
+        }
+        return removed;
     }
 
     public void removeAllUserData(String userId) {
@@ -1240,6 +1517,11 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         if (!keys.isEmpty()) {
             stringRedisTemplate.delete(keys);
         }
+        String agentCachePrefix = ZeroTrustUserKey.of(userId) + LearningSubject.AGENT_KEY;
+        restrictionsRead.asMap().keySet().removeIf(key -> key.startsWith(agentCachePrefix));
+        blockRecordAnswers.asMap().keySet().removeIf(key -> key.startsWith(agentCachePrefix));
+        activeRestrictionAnswers.asMap().keySet().removeIf(key -> key.startsWith(agentCachePrefix));
+        invalidateRequestCache();
     }
 
     @Override
@@ -1360,6 +1642,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
     }
 
+
     private Integer parseInteger(Object value) {
         if (value == null) {
             return null;
@@ -1370,6 +1653,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             return null;
         }
     }
+
 
     /**
      * What a call of {@code getCurrentAction} reads first, in the order it reads it: the BLOCK flag (and the flag under the name
@@ -1498,6 +1782,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
     }
 
+
     private static String text(RedisSerializer<Object> values, Object raw) {
         return raw != null ? (String) values.deserialize((byte[]) raw) : null;
     }
@@ -1598,8 +1883,9 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
     /**
      * Redis Cluster fallback when keys hash to different slots and multi-key {@link #SAVE_FINAL_ACTION_SCRIPT} fails
-     * with CROSSSLOT: enforces the exact same precedence checks using single-key operations while preserving the
-     * existing key format for rolling compatibility.
+     * with CROSSSLOT: enforces action precedence atomically on {@code analysisKey} via
+     * {@link #SAVE_FINAL_ANALYSIS_SINGLE_KEY_SCRIPT} (single-key Lua, never crosses slots), with pre- and post-write
+     * BLOCK flag verification so a concurrent BLOCK is never overwritten by a weaker decision.
      */
     private Long saveFinalActionCrossSlotFallback(String userId, ZeroTrustAction action,
                                                   Map<String, Object> additionalFields,
@@ -1610,18 +1896,6 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         try {
             if (refusedByBlockFlag && "true".equals(stringRedisTemplate.opsForValue().get(ZeroTrustRedisKeys.userBlocked(userId)))) {
                 return 0L;
-            }
-            Map<Object, Object> currentAnalysis = readAnalysis(userId);
-            Object rawCurrent = currentAnalysis.get("action");
-            ZeroTrustAction currentAction = rawCurrent != null ? ZeroTrustAction.fromString(rawCurrent.toString()) : null;
-            if (currentAction != null) {
-                if (refusing.contains(currentAction)) {
-                    return 0L;
-                }
-                boolean technical = currentAnalysis.containsKey(TECHNICAL_CHALLENGE);
-                if (!technical && refusingUnmarked.contains(currentAction)) {
-                    return 0L;
-                }
             }
             Object contextBindingHash = additionalFields.get("contextBindingHash");
             if (refusedByHold) {
@@ -1634,17 +1908,24 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     }
                 }
             }
-            Map<String, Object> fields = new HashMap<>();
-            if (currentAction != null) {
-                fields.put("previousAction", currentAction.name());
-            } else if (rawCurrent != null) {
-                fields.put("previousAction", rawCurrent.toString());
+            String analysisKey = ZeroTrustRedisKeys.autonomousActionAnalysis(userId);
+            List<byte[]> scriptArgs = actionScriptArgs(action, additionalFields, refusedByBlockFlag,
+                    refusing, refusingUnmarked, refusedByHold);
+            Long analysisWritten = stringRedisTemplate.execute(
+                    SAVE_FINAL_ANALYSIS_SINGLE_KEY_SCRIPT,
+                    RedisSerializer.byteArray(),
+                    SCRIPT_RESULT_SERIALIZER,
+                    List.of(analysisKey),
+                    scriptArgs.toArray());
+            if (analysisWritten == null || analysisWritten == 0L) {
+                return analysisWritten;
             }
-            fields.put("action", action.name());
-            fields.put("updatedAt", Instant.now().toString());
-            fields.putAll(additionalFields);
-            replaceAnalysisAtomically(ZeroTrustRedisKeys.autonomousActionAnalysis(userId), fields,
-                    ttlOf(action, additionalFields));
+            if (refusedByBlockFlag && "true".equals(stringRedisTemplate.opsForValue().get(ZeroTrustRedisKeys.userBlocked(userId)))) {
+                // A concurrent BLOCK flag landed between the pre-check and single-key write; conditionally remove only
+                // if analysisKey still holds our weaker action so a concurrent BLOCK analysis hash is never erased.
+                deleteAnalysisIfActionMatches(analysisKey, action);
+                return 0L;
+            }
             stringRedisTemplate.opsForValue().set(ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId),
                     action.name(), LAST_VERIFIED_ACTION_TTL);
             String lastContextKey = ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId);
@@ -1660,6 +1941,22 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     userId, action, fallbackFailure);
             return null;
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void deleteAnalysisIfActionMatches(String analysisKey, ZeroTrustAction expectedAction) {
+        RedisSerializer<Object> hashKeySerializer = (RedisSerializer<Object>) redisTemplate.getHashKeySerializer();
+        RedisSerializer<Object> hashValueSerializer = (RedisSerializer<Object>) redisTemplate.getHashValueSerializer();
+        stringRedisTemplate.execute(
+                DELETE_ANALYSIS_IF_ACTION_MATCHES_SCRIPT,
+                RedisSerializer.byteArray(),
+                SCRIPT_RESULT_SERIALIZER,
+                List.of(analysisKey),
+                (Object[]) new byte[][] {
+                        serialize(hashKeySerializer, "action"),
+                        utf8(expectedAction.name()),
+                        serialize(hashValueSerializer, expectedAction.name())
+                });
     }
 
     private List<byte[]> finalActionScriptArgs(ZeroTrustAction action, Map<String, Object> additionalFields) {

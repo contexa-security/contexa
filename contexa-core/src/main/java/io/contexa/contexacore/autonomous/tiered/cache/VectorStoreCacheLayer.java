@@ -29,11 +29,14 @@ import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.rag.service.PgVectorSearchSettings;
 import io.contexa.contexacore.std.rag.service.VectorSearchScope;
 import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
 
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
@@ -53,6 +56,12 @@ public class VectorStoreCacheLayer {
      * it is logged with its trace once per interval, as the store failure of SecurityDecisionPostProcessor is.
      */
     private final ErrorLogThrottle searchFailureLog = new ErrorLogThrottle(Duration.ofMinutes(1));
+    /**
+     * Single-flight map for concurrent vector searches: keeps blocking embedding/PgVector I/O outside
+     * Caffeine's synchronized compute bin so JDK 21 virtual threads never pin carrier threads.
+     */
+    private final ConcurrentHashMap<String, CompletableFuture<List<Document>>> inFlightSearches =
+            new ConcurrentHashMap<>();
 
     public VectorStoreCacheLayer(VectorStore vectorStore, TieredStrategyProperties tieredStrategyProperties) {
         this.vectorStore = vectorStore;
@@ -148,13 +157,42 @@ public class VectorStoreCacheLayer {
 
         try {
             String cacheKey = generateCacheKey(request);
-
-            // The scope goes in before the search is kept, so that whatever removes the search removes its scope.
-            return cache.get(cacheKey, ignored -> {
+            List<Document> cached = cache.getIfPresent(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+            CompletableFuture<List<Document>> mine = new CompletableFuture<>();
+            CompletableFuture<List<Document>> existing = inFlightSearches.putIfAbsent(cacheKey, mine);
+            if (existing != null) {
+                return awaitInFlightSearch(existing);
+            }
+            try {
+                // Double-check after claiming leadership so a thread that saw a miss just before the previous
+                // leader populated the cache and removed its in-flight future never triggers a duplicate search.
+                List<Document> rechecked = cache.getIfPresent(cacheKey);
+                if (rechecked != null) {
+                    mine.complete(rechecked);
+                    return rechecked;
+                }
                 List<Document> result = search(request);
+                List<Document> immutable = result != null ? List.copyOf(result) : List.of();
+                // The scope goes in before the search is kept, so that whatever removes the search removes its scope.
                 scopes.put(cacheKey, VectorSearchScope.of(request.getFilterExpression()));
-                return result != null ? List.copyOf(result) : List.of();
-            });
+                cache.put(cacheKey, immutable);
+                mine.complete(immutable);
+                return immutable;
+            } catch (Throwable failure) {
+                mine.completeExceptionally(failure);
+                if (failure instanceof Error error) {
+                    throw error;
+                }
+                if (failure instanceof Exception ex) {
+                    throw ex;
+                }
+                throw new RuntimeException(failure);
+            } finally {
+                inFlightSearches.remove(cacheKey, mine);
+            }
 
         } catch (Exception e) {
             logSearchFailure("Error during similarity search", e);
@@ -162,10 +200,34 @@ public class VectorStoreCacheLayer {
         }
     }
 
+    private static List<Document> awaitInFlightSearch(CompletableFuture<List<Document>> future) throws Exception {
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw e;
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            if (cause instanceof Exception ex) {
+                throw ex;
+            }
+            throw new RuntimeException(cause);
+        }
+    }
+
     private void logSearchFailure(String what, Exception e) {
         long notLogged = searchFailureLog.tryAcquire();
         if (notLogged != ErrorLogThrottle.SUPPRESSED) {
-            log.error("[VectorStoreCacheLayer] {}: similarSinceLastReport={}", what, notLogged, e);
+            if (InfrastructureErrorDiagnostics.isPredictableInfrastructureFailure(e)) {
+                log.error("[VectorStoreCacheLayer] {}: similarSinceLastReport={} | {}",
+                        what, notLogged, InfrastructureErrorDiagnostics.summarize(e));
+                log.debug("[VectorStoreCacheLayer] {} trace", what, e);
+            } else {
+                log.error("[VectorStoreCacheLayer] {}: similarSinceLastReport={}", what, notLogged, e);
+            }
         } else {
             log.debug("[VectorStoreCacheLayer] {}: cause={}", what, e.toString());
         }

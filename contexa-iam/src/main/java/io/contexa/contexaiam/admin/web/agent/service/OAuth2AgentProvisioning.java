@@ -51,6 +51,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -184,12 +185,15 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
         if (userRepository != null && userRepository.findByUsername(clientId).isPresent()) {
             throw new IllegalArgumentException("An account named " + clientId + " already exists");
         }
+        if (userRepository != null) {
+            Users existingAgentNamedAccount = userRepository.findByUsername(agentId).orElse(null);
+            if (existingAgentNamedAccount != null && (account || !isAgentAccount(existingAgentNamedAccount))) {
+                throw new IllegalArgumentException("An account named " + agentId + " already exists");
+            }
+        }
         List<Long> groupIds = account ? groupIds(request.accountGroups()) : List.of();
         if (account) {
             requireAccounts();
-            if (userRepository.findByUsername(agentId).isPresent()) {
-                throw new IllegalArgumentException("An account named " + agentId + " already exists");
-            }
         }
         Duration lifetime = request.tokenLifetime() != null ? request.tokenLifetime() : defaultTokenLifetime;
         String secret = secret();
@@ -278,7 +282,7 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
         boolean accountDisabled = false;
         if (userRepository != null) {
             Users account = userRepository.findByUsername(registration.agentId()).orElse(null);
-            if (account != null && account.isEnabled()) {
+            if (isAgentAccount(account) && account.isEnabled()) {
                 account.setEnabled(false);
                 userRepository.save(account);
                 accountDisabled = true;
@@ -305,7 +309,7 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
         boolean accountRemoved = false;
         if (userRepository != null && users != null) {
             Users account = userRepository.findByUsername(registration.agentId()).orElse(null);
-            if (account != null) {
+            if (isAgentAccount(account)) {
                 users.deleteUser(account.getId());
                 accountRemoved = true;
             }
@@ -323,6 +327,14 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
         details.put("clientStatePurged", clientStatePurged);
         audit(AuditEventCategory.AGENT_REMOVED, administrator, registration.agentId(), null, details);
         return registration;
+    }
+
+    /** Only accounts created by agent provisioning (reserved {@link #ACCOUNT_EMAIL_DOMAIN}) may be altered or removed. */
+    private static boolean isAgentAccount(@Nullable Users account) {
+        if (account == null || account.getEmail() == null) {
+            return false;
+        }
+        return account.getEmail().trim().toLowerCase(Locale.ROOT).endsWith(ACCOUNT_EMAIL_DOMAIN);
     }
 
     private AgentRegistration known(@Nullable String tenantId, String agentId) {

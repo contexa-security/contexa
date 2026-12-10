@@ -17,6 +17,9 @@ package io.contexa.contexaidentity.security.zerotrust;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.github.dockerjava.api.model.ExposedPort;
+import com.github.dockerjava.api.model.PortBinding;
+import com.github.dockerjava.api.model.Ports;
 import io.contexa.contexacommon.config.redis.ContexaJsonRedisSerializer;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.json.ContexaJsonMappers;
@@ -44,6 +47,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.cfg.DateTimeFeature;
 
+import java.io.IOException;
+import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -64,12 +69,23 @@ import static org.awaitility.Awaitility.await;
 class RedisResponseCutTomcatTest extends ResponseCutTomcatTestSupport {
 
     private static final String TOPIC = "contexa:security:block-signal";
+    private static final int REDIS_PORT = freePort();
 
     private static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.2-alpine"))
-            .withExposedPorts(6379);
+            .withExposedPorts(6379)
+            .withCreateContainerCmdModifier(command -> command.getHostConfig().withPortBindings(
+                    new PortBinding(Ports.Binding.bindIpAndPort("127.0.0.1", REDIS_PORT), ExposedPort.tcp(6379))));
 
     static {
         REDIS.start();
+    }
+
+    private static int freePort() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Autowired
@@ -77,7 +93,7 @@ class RedisResponseCutTomcatTest extends ResponseCutTomcatTestSupport {
 
     static RedissonClient client() {
         Config config = new Config();
-        config.useSingleServer().setAddress("redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
+        config.useSingleServer().setAddress("redis://127.0.0.1:" + REDIS_PORT);
         return Redisson.create(config);
     }
 
@@ -147,7 +163,7 @@ class RedisResponseCutTomcatTest extends ResponseCutTomcatTestSupport {
         @Bean(destroyMethod = "destroy")
         LettuceConnectionFactory redisConnections() {
             LettuceConnectionFactory connections = new LettuceConnectionFactory(
-                    new RedisStandaloneConfiguration(REDIS.getHost(), REDIS.getMappedPort(6379)));
+                    new RedisStandaloneConfiguration("127.0.0.1", REDIS_PORT));
             connections.afterPropertiesSet();
             return connections;
         }

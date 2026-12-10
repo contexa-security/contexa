@@ -23,6 +23,7 @@ import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +45,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * A BLOCK stops the agent only. Acting for a person, its delegation and the tokens its client holds
@@ -271,16 +273,66 @@ class AgentContainmentServiceTest {
         assertThat(registry.find(null, "a3")).map(AgentRegistration::status).contains(AgentStatus.ACTIVE);
         assertThat(registry.find(null, "a1")).map(AgentRegistration::statusReason)
                 .contains(AgentContainmentService.KILL_SWITCH_REASON + "incident 42");
+        // Kill switch immediately enforces BLOCK on agent and any delegated request acting as that agent (while person stays unaffected)
+        ZeroTrustSubject delegatedA1 = new ZeroTrustSubject(null, "alice", SubjectKind.DELEGATED_AGENT, "a1", null);
+        assertThat(actions.getCurrentAction("a1")).isEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(delegatedA1.currentAction(actions)).isEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(ZeroTrustSubject.person("alice").currentAction(actions)).isNotEqualTo(ZeroTrustAction.BLOCK);
 
         assertThat(containment.releaseKillSwitch(null, "REPORTING", "admin", "incident closed"))
                 .containsExactlyInAnyOrder("a1", "a4");
         assertThat(registry.find(null, "a1")).map(AgentRegistration::status).contains(AgentStatus.ACTIVE);
+        assertThat(actions.getCurrentAction("a1")).isNotEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(delegatedA1.currentAction(actions)).isNotEqualTo(ZeroTrustAction.BLOCK);
         // An agent a decision stopped stays stopped.
         assertThat(registry.find(null, "a2")).map(AgentRegistration::status).contains(AgentStatus.SUSPENDED);
         ArgumentCaptor<AuditRecord> records = ArgumentCaptor.forClass(AuditRecord.class);
         verify(audit, atLeastOnce()).recordSync(records.capture());
         assertThat(records.getAllValues()).extracting(AuditRecord::getAction)
                 .containsExactly("KILL_SWITCH_ON", "KILL_SWITCH_OFF");
+    }
+
+    @Test
+    @DisplayName("A block without an explicit delegationId resolves and revokes the active delegation from the registry")
+    void aBlockWithoutExplicitDelegationIdResolvesAndRevokesActiveDelegation() {
+        AgentDelegation active = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
+                "REPORTING", "Prepare report", List.of("READ"), List.of("HX-310"), null,
+                null, null, NOW.minusSeconds(3600), NOW.plus(Duration.ofDays(3)), null, null));
+        ZeroTrustSubject subjectWithoutDelegationId = new ZeroTrustSubject(null, "alice",
+                SubjectKind.DELEGATED_AGENT, "report-agent", null);
+
+        List<String> steps = containment.onBlock(subjectWithoutDelegationId, "report-client", null,
+                "Call limit exceeded (STOP)", null);
+
+        assertThat(steps).containsExactly("DELEGATION_REVOKED", "TOKENS_REVOKED(2)", "DELEGATOR_NOTIFIED(MAIL)");
+        assertThat(actions.getCurrentAction("alice::agent::report-agent")).isEqualTo(ZeroTrustAction.BLOCK);
+        assertThat(delegations.find(active.delegationId())).map(AgentDelegation::revokedAt).isPresent();
+        assertThat(delegations.find(active.delegationId())).map(AgentDelegation::revokedBy)
+                .contains(AgentContainmentService.REVOKED_BY);
+        assertThat(auditRecord().getDelegationId()).isEqualTo(active.delegationId());
+    }
+
+    @Test
+    @DisplayName("Action store failure in onBlock does not halt delegation revocation or notification")
+    void actionStoreFailureInOnBlockDoesNotHaltContainmentSteps() {
+        ZeroTrustActionRepository failingActions = mock(ZeroTrustActionRepository.class);
+        when(failingActions.getCurrentAction(any()))
+                .thenThrow(new IllegalStateException("Redis unavailable"));
+        AgentContainmentService resilient = new AgentContainmentService(failingActions, registry, delegations,
+                (principal, clientId) -> {
+                    revoked.add(principal + "/" + clientId);
+                    return 1;
+                },
+                new AgentNotices(noticeStore, notice -> "MAIL", Clock.fixed(NOW, ZoneOffset.UTC)), audit);
+        AgentDelegation active = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent", null,
+                "REPORTING", "Prepare report", List.of("READ"), List.of("HX-310"), null,
+                null, null, NOW.minusSeconds(3600), NOW.plus(Duration.ofDays(3)), null, null));
+
+        List<String> steps = resilient.onBlock(new ZeroTrustSubject(null, "alice",
+                SubjectKind.DELEGATED_AGENT, "report-agent", null), "report-client", null, "Stopped", null);
+
+        assertThat(steps).containsExactly("DELEGATION_REVOKED", "TOKENS_REVOKED(1)", "DELEGATOR_NOTIFIED(MAIL)");
+        assertThat(delegations.find(active.delegationId())).map(AgentDelegation::revokedAt).isPresent();
     }
 
     private AuditRecord auditRecord() {

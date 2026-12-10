@@ -151,7 +151,15 @@ public class JdbcAgentRegistry implements AgentRegistry {
         if (agentId == null || agentId.isBlank()) {
             return Optional.empty();
         }
-        return lookups.get(cacheKey(tenantId, agentId), key -> read(tenantId, agentId));
+        String key = cacheKey(tenantId, agentId);
+        Optional<AgentRegistration> cached = lookups.getIfPresent(key);
+        if (cached != null) {
+            return cached;
+        }
+        // Perform JDBC outside Caffeine's synchronized compute bin to avoid JDK 21 virtual-thread carrier pinning.
+        Optional<AgentRegistration> loaded = read(tenantId, agentId);
+        lookups.put(key, loaded);
+        return loaded;
     }
 
     @Override
@@ -160,13 +168,18 @@ public class JdbcAgentRegistry implements AgentRegistry {
             return Optional.empty();
         }
         String client = clientId.trim();
-        return clientLookups.get(cacheKey(tenantId, client), key -> {
-            List<AgentRegistration> rows = jdbc.query("select " + COLUMNS + " from ctxa_agent_registration "
-                            + "where tenant_key = ? and (client_id = ? or agent_id = ?) "
-                            + "order by case when client_id = ? then 0 else 1 end, agent_id limit 1",
-                    ROW_MAPPER, AgentRegistrations.tenantKey(tenantId), client, client, client);
-            return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
-        });
+        String key = cacheKey(tenantId, client);
+        Optional<AgentRegistration> cached = clientLookups.getIfPresent(key);
+        if (cached != null) {
+            return cached;
+        }
+        List<AgentRegistration> rows = jdbc.query("select " + COLUMNS + " from ctxa_agent_registration "
+                        + "where tenant_key = ? and (client_id = ? or agent_id = ?) "
+                        + "order by case when client_id = ? then 0 else 1 end, agent_id limit 1",
+                ROW_MAPPER, AgentRegistrations.tenantKey(tenantId), client, client, client);
+        Optional<AgentRegistration> loaded = rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+        clientLookups.put(key, loaded);
+        return loaded;
     }
 
     @Override
@@ -175,9 +188,15 @@ public class JdbcAgentRegistry implements AgentRegistry {
             return List.of();
         }
         String client = clientId.trim();
-        return everyTenantClientLookups.get(client, key -> AgentRegistrations.eachTenantsForClient(
+        List<AgentRegistration> cached = everyTenantClientLookups.getIfPresent(client);
+        if (cached != null) {
+            return cached;
+        }
+        List<AgentRegistration> loaded = AgentRegistrations.eachTenantsForClient(
                 jdbc.query("select " + COLUMNS + " from ctxa_agent_registration where client_id = ? or agent_id = ?",
-                        ROW_MAPPER, client, client), client));
+                        ROW_MAPPER, client, client), client);
+        everyTenantClientLookups.put(client, loaded);
+        return loaded;
     }
 
     @Override

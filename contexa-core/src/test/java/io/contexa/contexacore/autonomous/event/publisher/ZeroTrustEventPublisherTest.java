@@ -84,6 +84,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -1714,6 +1715,161 @@ class ZeroTrustEventPublisherTest {
 
         @Protectable(importance = ResourceImportance.SENSITIVE, sensitivity = "INTERNAL")
         public void readWorded() {
+        }
+    }
+
+    @Test
+    @DisplayName("publishPreparedMethodAuthorization merges dynamic ctxa.context target facts written during method execution")
+    void publishPreparedMethodAuthorizationMergesPostExecutionTargetContextAttributes() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/plm/drawing/view");
+        request.setRemoteAddr("10.30.1.10");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            MethodInvocation invocation = mock(MethodInvocation.class);
+            when(invocation.getMethod()).thenReturn(SampleService.class.getDeclaredMethod("protectableApprove"));
+
+            ApplicationEventPublisher eventBus = mock(ApplicationEventPublisher.class);
+            SecurityContextDataStore dataStore = mock(SecurityContextDataStore.class);
+            when(dataStore.findRecentLoginFailures(eq("alice"), anyLong(), anyLong())).thenReturn(2);
+
+            ZeroTrustEventPublisher publisher = new ZeroTrustEventPublisher(
+                    eventBus, new TieredStrategyProperties(), dataStore, new SecurityPlaneProperties());
+
+            // Pre-execution build (before host method populates dynamic target resource facts)
+            ZeroTrustSpringEvent prepared = publisher.buildMethodAuthorizationEvent(
+                    invocation,
+                    new UsernamePasswordAuthenticationToken("alice", "n/a"),
+                    true,
+                    null);
+            Object originalRequestId = prepared.getPayload().get("requestId");
+
+            // Simulate host application writing dynamic target facts during mi.proceed() (e.g. SmContexaTargetFacts)
+            request.setAttribute("ctxa.context.resourceId", "DRW-HX310-001");
+            request.setAttribute("ctxa.context.resourceScope", "PROJECT:HX-310;DEPT:ENG");
+            request.setAttribute("ctxa.context.resourceSensitivity", "RESTRICTED");
+            request.setAttribute("ctxa.context.resourceBusinessLabel", "HX-310 Turbine Blade CAD");
+            request.setAttribute("ctxa.context.resourceAuthorText", "S2008006");
+            request.setAttribute("ctxa.context.requestItems", 42);
+
+            publisher.publishPreparedMethodAuthorization(
+                    prepared, true, null, ZeroTrustEventPublisher.METHOD_COMPLETED, null);
+
+            ArgumentCaptor<ZeroTrustSpringEvent> captor =
+                    ArgumentCaptor.forClass(ZeroTrustSpringEvent.class);
+            verify(eventBus).publishEvent(captor.capture());
+            Map<String, Object> publishedPayload = captor.getValue().getPayload();
+
+            assertThat(publishedPayload)
+                    .containsEntry("requestId", originalRequestId)
+                    .containsEntry("failedLoginAttempts", 2)
+                    .containsEntry("methodExecutionOutcome", ZeroTrustEventPublisher.METHOD_COMPLETED)
+                    .containsEntry("resourceId", "DRW-HX310-001")
+                    .containsEntry("resourceScope", "PROJECT:HX-310;DEPT:ENG")
+                    .containsEntry("resourceSensitivity", "RESTRICTED")
+                    .containsEntry("resourceLabel", "HX-310 Turbine Blade CAD")
+                    .containsEntry("resourceAuthorText", "S2008006")
+                    .containsEntry("requestItems", 42);
+            // Hot-path property preserved: stored security context queried only once (during pre-execution prepare)
+            verify(dataStore, times(1))
+                    .findRecentLoginFailures(eq("alice"), anyLong(), anyLong());
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    @DisplayName("publishPreparedMethodAuthorization does not downgrade resolved mfaVerified, impossibleTravel, or delegated to false")
+    void publishPreparedMethodAuthorizationDoesNotDowngradeResolvedSecurityFacts() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/plm/drawing/view");
+        request.setRemoteAddr("10.30.1.10");
+        request.setAttribute(BridgeRequestAttributes.RESOLUTION_RESULT, createBridgeResolutionResult());
+        request.setAttribute("ctxa.context.mfaVerified", false);
+        request.setAttribute("ctxa.context.impossibleTravel", true);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            MethodInvocation invocation = mock(MethodInvocation.class);
+            when(invocation.getMethod()).thenReturn(SampleService.class.getDeclaredMethod("protectableApprove"));
+
+            ApplicationEventPublisher eventBus = mock(ApplicationEventPublisher.class);
+            SecurityContextDataStore dataStore = mock(SecurityContextDataStore.class);
+            String contextHash = SessionFingerprintUtil.generateContextBindingHash(request);
+            when(dataStore.getChallengeVerifiedAt(eq("alice"), eq(contextHash)))
+                    .thenReturn(Instant.parse("2026-12-10T01:00:00Z"));
+
+            ZeroTrustEventPublisher publisher = new ZeroTrustEventPublisher(
+                    eventBus, new TieredStrategyProperties(), dataStore, new SecurityPlaneProperties());
+
+            ZeroTrustSpringEvent prepared = publisher.buildMethodAuthorizationEvent(
+                    invocation,
+                    new UsernamePasswordAuthenticationToken("alice", "n/a"),
+                    true,
+                    null);
+            assertThat(prepared.getPayload()).containsEntry("mfaVerified", true);
+            assertThat(prepared.getPayload()).containsEntry("impossibleTravel", true);
+            assertThat(prepared.getPayload()).containsEntry("delegated", true);
+
+            // Simulate post-execution request attributes carrying false for already-resolved security facts
+            request.setAttribute("ctxa.context.mfaVerified", false);
+            request.setAttribute("ctxa.context.impossibleTravel", false);
+            request.setAttribute("ctxa.context.delegated", false);
+            request.setAttribute("ctxa.context.actionFamily", "EXPORT");
+            request.setAttribute("ctxa.context.resourceCategory", "PLM_DRAWING");
+
+            publisher.publishPreparedMethodAuthorization(
+                    prepared, true, null, ZeroTrustEventPublisher.METHOD_COMPLETED, null);
+
+            ArgumentCaptor<ZeroTrustSpringEvent> captor = ArgumentCaptor.forClass(ZeroTrustSpringEvent.class);
+            verify(eventBus).publishEvent(captor.capture());
+            Map<String, Object> publishedPayload = captor.getValue().getPayload();
+
+            assertThat(publishedPayload)
+                    .containsEntry("mfaVerified", true)
+                    .containsEntry("impossibleTravel", true)
+                    .containsEntry("delegated", true)
+                    .containsEntry("actionFamily", "EXPORT")
+                    .containsEntry("resourceCategory", "PLM_DRAWING");
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    @DisplayName("publishPreparedMethodAuthorization updates provenance to METHOD_AUTHORIZATION_CHECK when bridge sent UNKNOWN")
+    void publishPreparedMethodAuthorizationReconcilesUnknownBridgeEffect() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/plm/drawing/view");
+        request.setRemoteAddr("10.30.1.10");
+        request.setAttribute(BridgeRequestAttributes.RESOLUTION_RESULT,
+                createBridgeResolutionResultWithEffect(AuthorizationEffect.UNKNOWN));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            MethodInvocation invocation = mock(MethodInvocation.class);
+            when(invocation.getMethod()).thenReturn(SampleService.class.getDeclaredMethod("protectableApprove"));
+
+            ApplicationEventPublisher eventBus = mock(ApplicationEventPublisher.class);
+            ZeroTrustEventPublisher publisher = new ZeroTrustEventPublisher(
+                    eventBus, new TieredStrategyProperties(), null, new SecurityPlaneProperties());
+
+            ZeroTrustSpringEvent prepared = publisher.buildMethodAuthorizationEvent(
+                    invocation,
+                    new UsernamePasswordAuthenticationToken("alice", "n/a"),
+                    true,
+                    null);
+            assertThat(prepared.getPayload())
+                    .containsEntry("bridgeAuthorizationEffect", "UNKNOWN")
+                    .containsEntry("authorizationEffectProvenance", "METHOD_AUTHORIZATION_BEFORE_EXECUTION");
+
+            publisher.publishPreparedMethodAuthorization(
+                    prepared, true, null, ZeroTrustEventPublisher.METHOD_COMPLETED, null);
+
+            ArgumentCaptor<ZeroTrustSpringEvent> captor = ArgumentCaptor.forClass(ZeroTrustSpringEvent.class);
+            verify(eventBus).publishEvent(captor.capture());
+            assertThat(captor.getValue().getPayload())
+                    .containsEntry("bridgeAuthorizationEffect", "UNKNOWN")
+                    .containsEntry("authorizationEffect", "ALLOW")
+                    .containsEntry("authorizationEffectProvenance", "METHOD_AUTHORIZATION_CHECK")
+                    .containsEntry("methodExecutionOutcome", ZeroTrustEventPublisher.METHOD_COMPLETED);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
         }
     }
 

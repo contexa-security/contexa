@@ -41,12 +41,27 @@ public class OpenAiChatModelOptionsAutoConfiguration {
                             OpenAiModelCapabilitiesProperties.PREFIX,
                             Bindable.of(OpenAiModelCapabilitiesProperties.class))
                     .orElseGet(OpenAiModelCapabilitiesProperties::new);
-            String model = environment.getProperty("spring.ai.openai.chat.model");
+            String model = firstNonBlank(
+                    environment.getProperty("spring.ai.openai.chat.model"),
+                    environment.getProperty("spring.ai.openai.chat.options.model"),
+                    environment.getProperty("contexa.llm.chat.openai.model"));
             ProviderAwareChatOptionsFactory.configureModelCapabilities(
-                    model != null && !model.isBlank() ? model : environment.getProperty("spring.ai.openai.chat.options.model"),
+                    model,
                     capabilities.getMaxCompletionTokenPatterns(),
                     capabilities.getDefaultSamplingOnlyPatterns(),
                     environment.getProperty("contexa.llm.model-capabilities.ollama.disable-thinking-patterns"));
         };
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        if (candidates == null) {
+            return null;
+        }
+        for (String candidate : candidates) {
+            if (candidate != null && !candidate.isBlank()) {
+                return candidate.trim();
+            }
+        }
+        return null;
     }
 }

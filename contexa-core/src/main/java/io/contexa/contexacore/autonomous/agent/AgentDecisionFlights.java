@@ -666,7 +666,7 @@ public final class AgentDecisionFlights {
                                              AgentDecisionFlightsStore store) throws Exception {
         long deadline = System.nanoTime() + settings.maxWait().toNanos();
         long queueDeadlineMs = clock.millis() + Math.max(1000L, settings.maxWait().toMillis());
-        long leaseMs = Math.max(120_000L, settings.maxWait().toMillis() + 30_000L);
+        long leaseMs = Math.max(30_000L, settings.maxWait().toMillis() + 15_000L);
         String ticketId = UUID.randomUUID().toString();
         boolean queued = false;
         boolean joined = false;
@@ -858,7 +858,7 @@ public final class AgentDecisionFlights {
                 AgentDecisionFlightsStore.FlightStatus status = store.inspectFlight(
                         request.subjectKey(), request.flightKey(), token, clock.millis());
                 if (status.kind() == AgentDecisionFlightsStore.FlightStatusKind.FAILED) {
-                    return Result.failed(new IllegalStateException(
+                    return Result.failed(new RemoteLeaderFlightException(
                             "Leader flight failed on another node: " + status.failureMessage()));
                 }
                 if (status.kind() == AgentDecisionFlightsStore.FlightStatusKind.ENDED) {
@@ -886,6 +886,19 @@ public final class AgentDecisionFlights {
             log.error("[AgentDecisionFlights] Distributed pass could not be decided: subject={}",
                     request.subjectKey(), machinery);
             return Pass.NONE;
+        }
+    }
+
+    /**
+     * Signals that the distributed leader flight executing on another cluster node failed; callers translate this
+     * into a retryable 429 ({@code ZERO_TRUST_ANALYSIS_BUSY}) rather than leaking HTTP 500.
+     */
+    public static final class RemoteLeaderFlightException extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
+
+        public RemoteLeaderFlightException(String message) {
+            super(message);
         }
     }
 }

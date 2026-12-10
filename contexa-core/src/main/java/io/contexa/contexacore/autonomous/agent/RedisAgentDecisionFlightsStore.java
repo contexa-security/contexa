@@ -33,6 +33,15 @@ import java.util.UUID;
 @Slf4j
 public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore {
 
+    private static final String KEEP_LONGER_TTL_LUA =
+            "local function keepLongerTtl(key, ttlMs)\n"
+                    + "  local desired = math.max(1000, ttlMs)\n"
+                    + "  local current = redis.call('PTTL', key)\n"
+                    + "  if current < desired then\n"
+                    + "    redis.call('PEXPIRE', key, desired)\n"
+                    + "  end\n"
+                    + "end\n";
+
     private static final String CLEAN_EXPIRED_ACTIVE_LUA =
             "local allActive = redis.call('HGETALL', activeKey)\n"
                     + "local activeCount = 0\n"
@@ -66,6 +75,7 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "local queueDeadlineMs = tonumber(ARGV[9])\n"
                     + "local resEncoded = ARGV[10]\n"
                     + "local maxFollowers = tonumber(ARGV[11] or '0')\n"
+                    + KEEP_LONGER_TTL_LUA
                     + CLEAN_EXPIRED_ACTIVE_LUA
                     + "redis.call('ZREMRANGEBYSCORE', queueKey, '-inf', nowMs)\n"
                     + "redis.call('ZREMRANGEBYSCORE', followersKey, '-inf', nowMs)\n"
@@ -87,7 +97,7 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "      end\n"
                     + "      redis.call('ZADD', followersKey, queueDeadlineMs, member)\n"
                     + "      local fTtl = math.max(1000, (queueDeadlineMs - nowMs) + 10000)\n"
-                    + "      redis.call('PEXPIRE', followersKey, fTtl)\n"
+                    + "      keepLongerTtl(followersKey, fTtl)\n"
                     + "    end\n"
                     + "  end\n"
                     + "  return {'FOLLOW', tok, mode, startStr, res}\n"
@@ -97,7 +107,7 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "  local expAt = nowMs + leaseMs\n"
                     + "  local val = 'F|' .. sensFlag .. '|' .. newToken .. '|' .. tostring(expAt) .. '|' .. tostring(nowMs) .. '|' .. resEncoded\n"
                     + "  redis.call('HSET', activeKey, flightKey, val)\n"
-                    + "  redis.call('PEXPIRE', activeKey, leaseMs + 60000)\n"
+                    + "  keepLongerTtl(activeKey, leaseMs + 60000)\n"
                     + "  return {'LEAD', newToken, 'F', tostring(nowMs), resEncoded}\n"
                     + "end\n"
                     + "if redis.call('ZSCORE', queueKey, ticketId) then\n"
@@ -109,7 +119,7 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "end\n"
                     + "redis.call('ZADD', queueKey, queueDeadlineMs, ticketId)\n"
                     + "local qTtl = math.max(1000, (queueDeadlineMs - nowMs) + 10000)\n"
-                    + "redis.call('PEXPIRE', queueKey, qTtl)\n"
+                    + "keepLongerTtl(queueKey, qTtl)\n"
                     + "return {'WAIT', '', '', '0', ''}\n",
             List.class);
 
@@ -130,7 +140,10 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "end\n"
                     + "if hasFailure == '1' then\n"
                     + "  redis.call('HSET', failKey, token, failMsg)\n"
-                    + "  redis.call('PEXPIRE', failKey, math.max(1000, failTtlMs))\n"
+                    + "  local desired = math.max(1000, failTtlMs)\n"
+                    + "  if redis.call('PTTL', failKey) < desired then\n"
+                    + "    redis.call('PEXPIRE', failKey, desired)\n"
+                    + "  end\n"
                     + "end\n"
                     + "return 1\n",
             Long.class);
@@ -171,6 +184,7 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "local leaseMs = tonumber(ARGV[6])\n"
                     + "local newToken = ARGV[7]\n"
                     + "local resEncoded = ARGV[8]\n"
+                    + KEEP_LONGER_TTL_LUA
                     + CLEAN_EXPIRED_ACTIVE_LUA
                     + "if sensitiveCount > 0 then\n"
                     + "  return 'NONE'\n"
@@ -183,21 +197,23 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "if passes >= passBudget then\n"
                     + "  return 'NONE'\n"
                     + "end\n"
+                    + "local existing = redis.call('HGET', activeKey, flightKey)\n"
+                    + "if not existing and activeCount >= maxInFlight then\n"
+                    + "  return 'NONE'\n"
+                    + "end\n"
                     + "passes = passes + 1\n"
                     + "redis.call('HSET', passesKey, 'count', tostring(passes))\n"
                     + "if passes == 1 then\n"
                     + "  redis.call('HSET', passesKey, 'since', tostring(nowMs))\n"
-                    + "  redis.call('PEXPIRE', passesKey, passWindowMs + 10000)\n"
-                    + "  if not redis.call('HGET', activeKey, flightKey) and activeCount < maxInFlight then\n"
-                    + "    local expAt = nowMs + leaseMs\n"
-                    + "    local val = 'B|N|' .. newToken .. '|' .. tostring(expAt) .. '|' .. tostring(nowMs) .. '|' .. resEncoded\n"
-                    + "    redis.call('HSET', activeKey, flightKey, val)\n"
-                    + "    redis.call('PEXPIRE', activeKey, leaseMs + 60000)\n"
-                    + "    return 'LEAD'\n"
-                    + "  end\n"
-                    + "  return 'FOLLOW'\n"
                     + "end\n"
-                    + "redis.call('PEXPIRE', passesKey, passWindowMs + 10000)\n"
+                    + "keepLongerTtl(passesKey, passWindowMs + 10000)\n"
+                    + "if not existing then\n"
+                    + "  local expAt = nowMs + leaseMs\n"
+                    + "  local val = 'B|N|' .. newToken .. '|' .. tostring(expAt) .. '|' .. tostring(nowMs) .. '|' .. resEncoded\n"
+                    + "  redis.call('HSET', activeKey, flightKey, val)\n"
+                    + "  keepLongerTtl(activeKey, leaseMs + 60000)\n"
+                    + "  return 'LEAD'\n"
+                    + "end\n"
                     + "return 'FOLLOW'\n",
             String.class);
 
@@ -206,7 +222,10 @@ public class RedisAgentDecisionFlightsStore implements AgentDecisionFlightsStore
                     + "local token = ARGV[1]\n"
                     + "local ttlMs = tonumber(ARGV[2])\n"
                     + "local claimed = redis.call('HSETNX', anchorsKey, token, '1')\n"
-                    + "redis.call('PEXPIRE', anchorsKey, math.max(1000, ttlMs))\n"
+                    + "local desired = math.max(1000, ttlMs)\n"
+                    + "if redis.call('PTTL', anchorsKey) < desired then\n"
+                    + "  redis.call('PEXPIRE', anchorsKey, desired)\n"
+                    + "end\n"
                     + "return claimed\n",
             Long.class);
 

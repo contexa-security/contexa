@@ -63,6 +63,7 @@ public final class RequestFactRedaction {
      */
     private static volatile byte[] queryReferenceKey = randomKey();
     private static volatile boolean queryReferenceKeyConfigured;
+    private static volatile boolean queryReferenceKeyExplicitlyConfigured;
 
     /** A reference as this class writes it: a session id that only starts alike is still a session id. */
     private static final Pattern SESSION_REFERENCE =
@@ -265,11 +266,18 @@ public final class RequestFactRedaction {
      * allow-reuse and decision-flights produce identical query references for the same query string.
      */
     public static void configureQueryReferenceKey(@Nullable byte[] key) {
+        configureQueryReferenceKey(key, false);
+    }
+
+    private static void configureQueryReferenceKey(@Nullable byte[] key, boolean explicitSecret) {
         if (key == null || key.length < MIN_QUERY_REFERENCE_KEY_BYTES) {
             return;
         }
         queryReferenceKey = key.clone();
         queryReferenceKeyConfigured = true;
+        if (explicitSecret) {
+            queryReferenceKeyExplicitlyConfigured = true;
+        }
     }
 
     /**
@@ -284,7 +292,7 @@ public final class RequestFactRedaction {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] derived = digest.digest(
                     (QUERY_REFERENCE_DERIVE_CONTEXT + secret.trim()).getBytes(StandardCharsets.UTF_8));
-            configureQueryReferenceKey(derived);
+            configureQueryReferenceKey(derived, true);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available", e);
         }
@@ -295,10 +303,21 @@ public final class RequestFactRedaction {
         return queryReferenceKeyConfigured;
     }
 
+    /** Whether a shared key was pinned via explicit application properties (takes precedence over Redis sync). */
+    public static boolean isQueryReferenceKeyExplicitlyConfigured() {
+        return queryReferenceKeyExplicitlyConfigured;
+    }
+
+    /** Returns a defensive copy of the currently active HMAC key bytes (for Redis re-seeding after flush). */
+    static byte[] currentQueryReferenceKeyCopy() {
+        return queryReferenceKey.clone();
+    }
+
     /** Package-private reset for unit tests so configured keys never leak across test cases. */
     static void resetQueryReferenceKeyForTest() {
         queryReferenceKey = randomKey();
         queryReferenceKeyConfigured = false;
+        queryReferenceKeyExplicitlyConfigured = false;
     }
 
     /**

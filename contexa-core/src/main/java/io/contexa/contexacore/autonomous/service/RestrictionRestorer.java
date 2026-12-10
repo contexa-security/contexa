@@ -17,14 +17,20 @@ package io.contexa.contexacore.autonomous.service;
 
 import io.contexa.contexacommon.store.ApplicationNamespace;
 import io.contexa.contexacommon.store.ContexaStores;
+import io.contexa.contexacore.autonomous.agent.AgentRegistration;
+import io.contexa.contexacore.autonomous.agent.AgentRegistry;
+import io.contexa.contexacore.autonomous.agent.AgentStatus;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
+import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,6 +106,8 @@ public class RestrictionRestorer implements SmartLifecycle {
 
     private static final String THREAD = "contexa-restriction-restorer";
 
+    private static final int SUSPENDED_AGENT_RESTORE_LIMIT = 20_000;
+
     private final Supplier<ZeroTrustActionRepository> actions;
     private final Supplier<IBlockedUserRecorder> recorder;
     private final Supplier<SecurityContextDataStore> contextStore;
@@ -108,6 +116,8 @@ public class RestrictionRestorer implements SmartLifecycle {
     private final Duration lookAgainAfter;
     /** The blocks this server wrote that no look has confirmed, by the record of that moment, to be in force still. */
     private final Set<String> unconfirmed = ConcurrentHashMap.newKeySet();
+
+    private volatile Supplier<AgentRegistry> agentRegistry = () -> null;
 
     private volatile boolean running;
     private volatile ScheduledThreadPoolExecutor executor;
@@ -159,6 +169,11 @@ public class RestrictionRestorer implements SmartLifecycle {
     public void setContexaStores(ContexaStores stores) {
         this.stores = stores;
         stores.redis().whenBack(this::redisAnswersAgain);
+    }
+
+    /** Optional agent registry so SUSPENDED agents also have their BLOCK flags restored after Redis flush or restart. */
+    public void setAgentRegistry(Supplier<AgentRegistry> agentRegistry) {
+        this.agentRegistry = agentRegistry != null ? agentRegistry : () -> null;
     }
 
     @Override
@@ -218,7 +233,8 @@ public class RestrictionRestorer implements SmartLifecycle {
      */
     private boolean storeCanLoseBlocks() {
         ZeroTrustActionRepository repository = actions.get();
-        return repository != null && !(repository instanceof InMemoryZeroTrustActionRepository) && recorder.get() != null;
+        return repository != null && !(repository instanceof InMemoryZeroTrustActionRepository)
+                && (recorder.get() != null || agentRegistry.get() != null);
     }
 
     private void attempt(int attempt) {
@@ -272,18 +288,19 @@ public class RestrictionRestorer implements SmartLifecycle {
     private record Restored(int inForce, int written) {
     }
 
-    /** Writes each block the record holds in force where the store has none. */
+    /** Writes each block the record or suspended agent registry holds in force where the store has none. */
     private Restored restoreBlocks() {
         ZeroTrustActionRepository repository = actions.get();
         IBlockedUserRecorder record = recorder.get();
-        if (repository == null || record == null) {
+        AgentRegistry registry = agentRegistry.get();
+        if (repository == null || (record == null && registry == null)) {
             return new Restored(0, 0);
         }
         RuntimeException failure = null;
         int inForce = 0;
         int written = 0;
         try {
-            List<String> blocks = record.blocksInForce();
+            Set<String> blocks = collectBlocksInForce(record, registry);
             inForce = blocks.size();
             for (String userId : blocks) {
                 if (repository.restoreBlockedFlag(userId)) {
@@ -295,7 +312,7 @@ public class RestrictionRestorer implements SmartLifecycle {
             failure = failed;
         }
         try {
-            withdrawReleased(repository, record);
+            withdrawReleased(repository, record, registry);
         } catch (RuntimeException failed) {
             if (failure == null) {
                 failure = failed;
@@ -309,20 +326,39 @@ public class RestrictionRestorer implements SmartLifecycle {
         return new Restored(inForce, written);
     }
 
+    private static Set<String> collectBlocksInForce(IBlockedUserRecorder record, AgentRegistry registry) {
+        Set<String> blocks = new LinkedHashSet<>();
+        if (record != null) {
+            blocks.addAll(record.blocksInForce());
+        }
+        if (registry != null) {
+            for (AgentRegistration agent : registry.list(null, SUSPENDED_AGENT_RESTORE_LIMIT)) {
+                if (agent.status() != AgentStatus.SUSPENDED) {
+                    continue;
+                }
+                if (StringUtils.hasText(agent.agentId())) {
+                    blocks.add(ZeroTrustUserKey.person(agent.agentId().trim()));
+                }
+                if (StringUtils.hasText(agent.clientId())) {
+                    blocks.add(ZeroTrustUserKey.person(agent.clientId().trim()));
+                }
+            }
+        }
+        return blocks;
+    }
+
     /**
      * An administrator's release resolves the record in the database and, once that is committed, clears the BLOCK flag. A
      * write that read the record before the release and reached the store after the flag was cleared would put the block
      * back for good: the record no longer holds it, so no later try would take it away. So each block written here is
-     * asked after the write whether the record still holds it in force, and taken out again when it does not. Read in this
-     * order the answer is never wrong for long: a release committed before the question is seen by it, and one committed
-     * after it clears the flag after this write, as the flag is cleared only after the commit. The question is asked of
-     * the list the record gives, which is the list the writes came from, in one statement for all the blocks written.
+     * asked after the write whether the record still holds it in force, and taken out again when it does not.
      */
-    private void withdrawReleased(ZeroTrustActionRepository repository, IBlockedUserRecorder record) {
+    private void withdrawReleased(ZeroTrustActionRepository repository, IBlockedUserRecorder record,
+                                  AgentRegistry registry) {
         if (unconfirmed.isEmpty()) {
             return;
         }
-        Set<String> inForce = new HashSet<>(record.blocksInForce());
+        Set<String> inForce = new HashSet<>(collectBlocksInForce(record, registry));
         for (String userId : List.copyOf(unconfirmed)) {
             if (!inForce.contains(userId)) {
                 repository.removeBlockedFlag(userId);

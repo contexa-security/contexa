@@ -236,6 +236,11 @@ public final class ShadowAwareActionRepository implements ZeroTrustActionReposit
         repository.approveOverrideAtomically(key(userId), newAction);
     }
 
+    @Override
+    public void invalidateRequestCache() {
+        repository.invalidateRequestCache();
+    }
+
     /** The repository carries what a stored ESCALATE ends as; the memory has no setting of its own. */
     @Override
     public void setEscalateTerminalAction(ZeroTrustAction action) {

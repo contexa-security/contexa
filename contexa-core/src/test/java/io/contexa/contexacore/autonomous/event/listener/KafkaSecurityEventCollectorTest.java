@@ -148,7 +148,7 @@ class KafkaSecurityEventCollectorTest {
     }
 
     @Test
-    @DisplayName("When the listener fails, the DLQ send is tried without blocking and the original is left unacknowledged for redelivery")
+    @DisplayName("When the listener fails transiently, 1st failure retries without DLQ; persistent 2nd failure dispatches DLQ once and subsequent redeliveries deduplicate")
     void shouldRequestDlqAndAvoidAckWhenListenerFails() throws Exception {
         ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("evt")
                 .category(ZeroTrustEventCategory.AUTHORIZATION)
@@ -166,6 +166,7 @@ class KafkaSecurityEventCollectorTest {
         Mockito.doThrow(new IllegalStateException("listener boom"))
                 .when(listener).onSecurityEvent(any());
 
+        // 1st transient failure: schedules redelivery without polluting DLQ yet.
         assertThatThrownBy(() -> collector.consumeZeroTrustEvents("{json}", "security.events.auth", 1, 99L, acknowledgment))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("redelivery scheduled");
@@ -173,7 +174,54 @@ class KafkaSecurityEventCollectorTest {
         verify(acknowledgment, never()).acknowledge();
         assertThat(collector.getStatistics())
                 .containsEntry("redelivery_scheduled_count", 1L)
+                .containsEntry("dlq_dispatch_requested_count", 0L)
+                .containsEntry("dlq_dispatch_confirmed_count", 0L);
+
+        // 2nd consecutive failure on same offset: dispatches to DLQ once.
+        assertThatThrownBy(() -> collector.consumeZeroTrustEvents("{json}", "security.events.auth", 1, 99L, acknowledgment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("redelivery scheduled");
+
+        assertThat(collector.getStatistics())
+                .containsEntry("redelivery_scheduled_count", 2L)
                 .containsEntry("dlq_dispatch_requested_count", 1L)
                 .containsEntry("dlq_dispatch_confirmed_count", 1L);
+
+        // 3rd redelivery failure on same offset: deduplicated (no second DLQ record).
+        assertThatThrownBy(() -> collector.consumeZeroTrustEvents("{json}", "security.events.auth", 1, 99L, acknowledgment))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(collector.getStatistics())
+                .containsEntry("redelivery_scheduled_count", 3L)
+                .containsEntry("dlq_dispatch_requested_count", 1L)
+                .containsEntry("dlq_dispatch_confirmed_count", 1L);
+    }
+
+    @Test
+    @DisplayName("A transient 1st-attempt failure that recovers on 2nd attempt never dispatches to DLQ")
+    void shouldNotDispatchDlqWhenTransientFailureRecoversOnRedelivery() throws Exception {
+        ZeroTrustSpringEvent event = ZeroTrustSpringEvent.builder("evt-recover")
+                .category(ZeroTrustEventCategory.AUTHORIZATION)
+                .eventType("METHOD")
+                .userId("user-1")
+                .sessionId("session-1")
+                .clientIp("127.0.0.1")
+                .payload(Map.of("action", "ALLOW"))
+                .build();
+
+        collector.registerListener(listener);
+        when(objectMapper.readValue(eq("{json}"), eq(ZeroTrustSpringEvent.class))).thenReturn(event);
+        Mockito.doThrow(new IllegalStateException("transient glitch"))
+                .doNothing()
+                .when(listener).onSecurityEvent(any());
+
+        assertThatThrownBy(() -> collector.consumeZeroTrustEvents("{json}", "security.events.auth", 0, 100L, acknowledgment))
+                .isInstanceOf(IllegalStateException.class);
+        collector.consumeZeroTrustEvents("{json}", "security.events.auth", 0, 100L, acknowledgment);
+
+        verify(acknowledgment).acknowledge();
+        assertThat(collector.getStatistics())
+                .containsEntry("dlq_dispatch_requested_count", 0L)
+                .containsEntry("redelivery_scheduled_count", 1L);
     }
 }

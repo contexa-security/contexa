@@ -15,6 +15,8 @@
  */
 package io.contexa.contexacore.autonomous.event.listener;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.SecurityEventCollector;
@@ -31,10 +33,12 @@ import java.io.StringWriter;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
@@ -46,6 +50,7 @@ import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.kafka.support.KafkaHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.messaging.handler.annotation.Payload;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 
@@ -59,6 +64,8 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
     private static final String RECORD_PARTITION = "kafka.partition";
     private static final String RECORD_OFFSET = "kafka.offset";
     private static final int MAX_DLQ_DEDUP_ENTRIES = 4_096;
+    /** Minimum consecutive failures before a transient error is sent to DLQ (avoids polluting DLQ on 1st-attempt hiccups). */
+    private static final int DEFAULT_DLQ_FAILURE_THRESHOLD = 2;
 
     private final ObjectMapper objectMapper;
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -71,6 +78,11 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
     private final Map<String, Instant> eventCache;
     /** Tracks offsets already dispatched to DLQ so error-handler retries do not duplicate DLQ records. */
     private final Set<String> dlqDispatchedOffsets;
+    /** FIFO eviction order so reaching the dedup cap evicts only the oldest entry instead of clearing all recent offsets. */
+    private final Queue<String> dlqDispatchedOrder;
+    /** Per-offset consecutive failure count (bounded via Caffeine) so transient 1st-attempt errors retry before polluting DLQ. */
+    private final Cache<String, Integer> offsetFailureCounts;
+    private volatile int dlqFailureThreshold = DEFAULT_DLQ_FAILURE_THRESHOLD;
     private final AtomicLong eventCount;
     private final AtomicLong ackCount;
     private final AtomicLong errorCount;
@@ -91,6 +103,8 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
         this.listeners = new CopyOnWriteArrayList<>();
         this.eventCache = new ConcurrentHashMap<>();
         this.dlqDispatchedOffsets = ConcurrentHashMap.newKeySet();
+        this.dlqDispatchedOrder = new ConcurrentLinkedQueue<>();
+        this.offsetFailureCounts = ContexaCaffeine.newBuilder().maximumSize(MAX_DLQ_DEDUP_ENTRIES).build();
         this.eventCount = new AtomicLong(0);
         this.ackCount = new AtomicLong(0);
         this.errorCount = new AtomicLong(0);
@@ -181,6 +195,7 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
             }
             boolean settledLater = processEvent(event);
             eventCount.incrementAndGet();
+            offsetFailureCounts.invalidate(offsetKey(topic, partition, offset));
 
             if (decided != null) {
                 if (!settledLater) {
@@ -200,7 +215,12 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
                     topic, offset, e.getMessage(), e);
             errorCount.incrementAndGet();
             redeliveryScheduledCount.incrementAndGet();
-            sendToDeadLetterQueueOnce(message, topic, partition, offset, e);
+            if (shouldDispatchToDlq(topic, partition, offset, e)) {
+                sendToDeadLetterQueueOnce(message, topic, partition, offset, e);
+            } else {
+                log.debug("[KafkaCollector] Deferring DLQ dispatch on transient failure until redelivery confirms persistence - topic: {}, partition: {}, offset: {}",
+                        topic, partition, offset);
+            }
             throw new IllegalStateException("Kafka security event processing failed - redelivery scheduled", e);
         }
     }
@@ -336,15 +356,38 @@ public class KafkaSecurityEventCollector implements SecurityEventCollector {
         return stats;
     }
 
-    private void sendToDeadLetterQueueOnce(String message, String topic, int partition, long offset, Exception exception) {
-        String key = topic + ":" + partition + ":" + offset;
-        if (dlqDispatchedOffsets.size() >= MAX_DLQ_DEDUP_ENTRIES) {
-            dlqDispatchedOffsets.clear();
+    private static String offsetKey(String topic, int partition, long offset) {
+        return topic + ":" + partition + ":" + offset;
+    }
+
+    /**
+     * Poison-pill deserialization errors ({@link JacksonException}) can never succeed on redelivery and go to DLQ
+     * immediately once. Transient processing/listener failures retry first and only dispatch to DLQ once consecutive
+     * failures reach {@link #dlqFailureThreshold}, preventing recovered transient glitches from polluting DLQ.
+     */
+    private boolean shouldDispatchToDlq(String topic, int partition, long offset, Exception exception) {
+        if (exception instanceof JacksonException) {
+            return true;
         }
+        String key = offsetKey(topic, partition, offset);
+        Integer failures = offsetFailureCounts.asMap().merge(key, 1, Integer::sum);
+        return failures != null && failures >= Math.max(1, dlqFailureThreshold);
+    }
+
+    private void sendToDeadLetterQueueOnce(String message, String topic, int partition, long offset, Exception exception) {
+        String key = offsetKey(topic, partition, offset);
         if (!dlqDispatchedOffsets.add(key)) {
             log.debug("[KafkaCollector] Skipping duplicate DLQ dispatch during redelivery - topic: {}, partition: {}, offset: {}",
                     topic, partition, offset);
             return;
+        }
+        dlqDispatchedOrder.offer(key);
+        while (dlqDispatchedOffsets.size() > MAX_DLQ_DEDUP_ENTRIES) {
+            String oldest = dlqDispatchedOrder.poll();
+            if (oldest == null) {
+                break;
+            }
+            dlqDispatchedOffsets.remove(oldest);
         }
         sendToDeadLetterQueueAsync(message, topic, partition, offset, exception);
     }

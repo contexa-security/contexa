@@ -15,6 +15,8 @@
  */
 package io.contexa.contexacore.autonomous.execution;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import org.springframework.security.authorization.AuthorizationDeniedException;
@@ -36,6 +38,12 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
     /** The engine could not take the request in; it is refused, not passed. Zero when the exception is no such answer. */
     private final int busyRetryAfterSeconds;
 
+    /** Set when an agent's narrowed scope refused a protected method (such as {@code @Service} {@code EXPORT}). */
+    private final boolean scopeNarrowed;
+    private final List<String> allowedOperations;
+    private final Instant narrowedUntil;
+    private final String deniedOperation;
+
     public ZeroTrustAccessDeniedException(String action, String resourceId,
                                           Double riskScore, String reason) {
         super(formatMessage(action, reason));
@@ -45,6 +53,10 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
         this.reason = reason;
         this.analysisTimeout = false;
         this.busyRetryAfterSeconds = 0;
+        this.scopeNarrowed = false;
+        this.allowedOperations = List.of();
+        this.narrowedUntil = null;
+        this.deniedOperation = null;
     }
 
     private ZeroTrustAccessDeniedException(String resourceId, int retryAfterSeconds) {
@@ -56,6 +68,28 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
         this.reason = "The security analysis is busy; retry after " + retryAfterSeconds + " seconds";
         this.analysisTimeout = false;
         this.busyRetryAfterSeconds = Math.max(1, retryAfterSeconds);
+        this.scopeNarrowed = false;
+        this.allowedOperations = List.of();
+        this.narrowedUntil = null;
+        this.deniedOperation = null;
+    }
+
+    private ZeroTrustAccessDeniedException(String resourceId, List<String> allowedOperations,
+                                           Instant narrowedUntil, String deniedOperation) {
+        super(formatMessage(ZeroTrustAction.BLOCK.name(),
+                "A decision narrowed this agent's requests; this operation waits until the narrowing ends or the "
+                        + "accountable person confirms the request"));
+        this.action = ZeroTrustAction.BLOCK;
+        this.resourceId = resourceId;
+        this.riskScore = null;
+        this.reason = "A decision narrowed this agent's requests; this operation waits until the narrowing ends or the "
+                + "accountable person confirms the request";
+        this.analysisTimeout = false;
+        this.busyRetryAfterSeconds = 0;
+        this.scopeNarrowed = true;
+        this.allowedOperations = allowedOperations != null ? List.copyOf(allowedOperations) : List.of();
+        this.narrowedUntil = narrowedUntil;
+        this.deniedOperation = deniedOperation;
     }
 
     public ZeroTrustAccessDeniedException(String action, String resourceId,
@@ -68,6 +102,16 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
         this.reason = reason;
         this.analysisTimeout = analysisTimeout;
         this.busyRetryAfterSeconds = 0;
+        this.scopeNarrowed = false;
+        this.allowedOperations = List.of();
+        this.narrowedUntil = null;
+        this.deniedOperation = null;
+    }
+
+    /** Refused because an active scope narrowing disallows the protected method's declared operation. */
+    public static ZeroTrustAccessDeniedException scopeNarrowed(String resourceId, List<String> allowedOperations,
+                                                               Instant narrowedUntil, String deniedOperation) {
+        return new ZeroTrustAccessDeniedException(resourceId, allowedOperations, narrowedUntil, deniedOperation);
     }
 
     /**
@@ -131,6 +175,9 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
     }
 
     public int getHttpStatus() {
+        if (scopeNarrowed) {
+            return 403;
+        }
         if (action == null) {
             return 403;
         }
@@ -144,10 +191,29 @@ public class ZeroTrustAccessDeniedException extends AuthorizationDeniedException
     }
 
     public String getErrorCode() {
+        if (scopeNarrowed) {
+            return "AGENT_SCOPE_NARROWED";
+        }
         if (busyRetryAfterSeconds > 0) {
             return "ZERO_TRUST_ANALYSIS_BUSY";
         }
         return "ZERO_TRUST_" + (action != null ? action.name() : "UNKNOWN");
+    }
+
+    public boolean isScopeNarrowed() {
+        return scopeNarrowed;
+    }
+
+    public List<String> getAllowedOperations() {
+        return allowedOperations;
+    }
+
+    public Instant getNarrowedUntil() {
+        return narrowedUntil;
+    }
+
+    public String getDeniedOperation() {
+        return deniedOperation;
     }
 
     /** The seconds after which the refused request may be sent again; zero when this is not a busy answer. */

@@ -424,11 +424,11 @@ public class SecurityZeroTrustProperties {
          */
         private boolean bypassAllowReuseOnWrite = false;
         /**
-         * Automatically promotes high-risk @Protectable(sync=false) methods (exportSensitive, privileged, DELETE,
-         * EXPORT, or CRITICAL sensitivity) to synchronous pre-execution analysis. When false, logs a startup/first-call
-         * guardrail warning instead so callers are aware of the asynchronous enforcement window.
+         * Automatically promotes irreversible high-risk @Protectable(sync=false) methods (exportSensitive, privileged,
+         * DELETE, or EXPORT) to synchronous pre-execution analysis so a single-shot bulk export or destructive action
+         * cannot commit before LLM enforcement arrives. Routine READ endpoints remain asynchronous.
          */
-        private boolean escalateHighRiskAsyncToSync = false;
+        private boolean escalateHighRiskAsyncToSync = true;
     }
 
     @Data

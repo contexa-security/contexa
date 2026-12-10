@@ -44,23 +44,22 @@ public class RedisAgentCallGuardStore implements AgentCallGuardStore {
                     + "local windowMs = tonumber(ARGV[4])\n"
                     + "local member = ARGV[5]\n"
                     + "redis.call('ZREMRANGEBYSCORE', key, '-inf', sinceMs)\n"
-                    + "redis.call('ZADD', key, nowMs, member)\n"
-                    + "redis.call('PEXPIRE', key, windowMs)\n"
-                    + "local count = redis.call('ZCARD', key)\n"
-                    + "local retry = 0\n"
-                    + "if count > limit then\n"
-                    + "  local idx = count - limit\n"
+                    + "local existing = redis.call('ZCARD', key)\n"
+                    + "if existing >= limit then\n"
+                    + "  local idx = existing - limit\n"
                     + "  local entry = redis.call('ZRANGE', key, idx, idx, 'WITHSCORES')\n"
+                    + "  local retry = 1\n"
                     + "  if entry and entry[2] then\n"
-                    + "    local lastMs = tonumber(entry[2])\n"
-                    + "    local diffMs = (lastMs + windowMs) - nowMs\n"
+                    + "    local oldestMs = tonumber(entry[2])\n"
+                    + "    local diffMs = (oldestMs + windowMs) - nowMs\n"
                     + "    local secs = math.floor(diffMs / 1000)\n"
                     + "    retry = math.max(1, secs + 1)\n"
-                    + "  else\n"
-                    + "    retry = 1\n"
                     + "  end\n"
+                    + "  return {existing + 1, retry}\n"
                     + "end\n"
-                    + "return {count, retry}\n",
+                    + "redis.call('ZADD', key, nowMs, member)\n"
+                    + "redis.call('PEXPIRE', key, windowMs)\n"
+                    + "return {existing + 1, 0}\n",
             List.class);
 
     private static final DefaultRedisScript<Long> RECENT_CALLS_SCRIPT = new DefaultRedisScript<>(

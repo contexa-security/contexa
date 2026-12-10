@@ -103,6 +103,7 @@ import io.contexa.contexacore.std.security.AuthorizedPromptContextItem;
 import io.contexa.contexacore.std.security.ContextProvenanceRecord;
 import io.contexa.contexacore.std.security.PromptContextAuthorizationService;
 import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -114,10 +115,12 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongFunction;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -161,11 +164,12 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
                 : createRagExecutor("contexa-tiered-rag-subquery-", 32, 64);
 
         private static ExecutorService createRagExecutor(String prefix, int core, int max) {
+            AtomicInteger threadCounter = new AtomicInteger();
             ThreadPoolExecutor pool = new ThreadPoolExecutor(
                     core, max, 60L, TimeUnit.SECONDS,
                     new LinkedBlockingQueue<>(500),
                     ContexaVirtualThreads.applicationFactory(prefix, r -> {
-                        Thread thread = new Thread(r, prefix + "0");
+                        Thread thread = new Thread(r, prefix + threadCounter.incrementAndGet());
                         thread.setDaemon(true);
                         return thread;
                     }),
@@ -1121,8 +1125,14 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
             Exception targetException = cause instanceof Exception ? (Exception) cause : new RuntimeException(cause);
             long notLogged = vectorSearchFailureLog.tryAcquire();
             if (notLogged != ErrorLogThrottle.SUPPRESSED) {
-                log.error("[{}] Vector store context search failed: similarSinceLastReport={}", getLayerName(),
-                        notLogged, targetException);
+                if (InfrastructureErrorDiagnostics.isPredictableInfrastructureFailure(targetException)) {
+                    log.error("[{}] Vector store context search failed: similarSinceLastReport={} | {}",
+                            getLayerName(), notLogged, InfrastructureErrorDiagnostics.summarize(targetException));
+                    log.debug("[{}] Vector store context search failure trace", getLayerName(), targetException);
+                } else {
+                    log.error("[{}] Vector store context search failed: similarSinceLastReport={}", getLayerName(),
+                            notLogged, targetException);
+                }
             } else {
                 log.debug("[{}] Vector store context search failed: cause={}", getLayerName(), targetException.toString());
             }
@@ -1155,9 +1165,8 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         try {
             CompletableFuture<List<Document>> exactLookup = CompletableFuture.supplyAsync(
                     () -> searchPastRecordsExactly(event, searchId, retrievalPurpose, requestedTopK), ragExecutor());
-            CompletableFuture<List<Document>> similarLookup = CompletableFuture.supplyAsync(
-                    () -> similarCases(copy, similarSearchId, retrievalPurpose, requestedTopK, similarityThreshold),
-                    ragExecutor());
+            Future<List<Document>> similarLookup = ragExecutor().submit(
+                    () -> similarCases(copy, similarSearchId, retrievalPurpose, requestedTopK, similarityThreshold));
             // Always keep the fast SQL exact lookup records first so a slow embedding search never discards them.
             exact = joinExactLookup(exactLookup);
             similar = awaitSimilarLookup(similarLookup, startedAt, similarWaitBudgetMs, backgroundWarmup, copy);
@@ -1180,7 +1189,7 @@ public abstract class AbstractTieredStrategy implements ThreatEvaluationStrategy
         return true;
     }
 
-    private List<Document> awaitSimilarLookup(CompletableFuture<List<Document>> similarLookup,
+    private List<Document> awaitSimilarLookup(Future<List<Document>> similarLookup,
                                               long startedAt,
                                               long waitBudgetMs,
                                               boolean backgroundWarmup,

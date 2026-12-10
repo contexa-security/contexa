@@ -1967,6 +1967,9 @@ CREATE INDEX IF NOT EXISTS ctxa_idx_zt_outcome_request
 CREATE INDEX IF NOT EXISTS ctxa_idx_zt_outcome_kind_occurred
     ON ctxa_zt_decision_outcome (outcome_kind, occurred_at);
 
+CREATE INDEX IF NOT EXISTS ctxa_idx_zt_outcome_user_occurred
+    ON ctxa_zt_decision_outcome (user_id, occurred_at);
+
 CREATE TABLE IF NOT EXISTS ctxa_zt_stats_hourly (
     bucket_start TIMESTAMP(6) NOT NULL,
     tenant_id VARCHAR(160) NOT NULL DEFAULT '',

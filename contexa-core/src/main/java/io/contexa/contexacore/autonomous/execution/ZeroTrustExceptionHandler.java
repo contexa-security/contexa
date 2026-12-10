@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Answers the zero-trust decisions made at a protected method. It goes before every other advice: it handles Contexa's
@@ -84,6 +85,23 @@ public class ZeroTrustExceptionHandler implements Ordered {
         log.warn("Zero Trust access denied - action: {}, resource: {}, risk: {}, reason: {}",
             ex.getAction(), ex.getResourceId(), ex.getRiskScore(), ex.getReason());
 
+        if (ex.isScopeNarrowed()) {
+            ZeroTrustErrorResponse narrowedResponse = ZeroTrustErrorResponse.builder()
+                    .status(HttpServletResponse.SC_FORBIDDEN)
+                    .error(ex.getErrorCode())
+                    .code(ex.getErrorCode())
+                    .message(ex.getReason())
+                    .action(ex.getAction())
+                    .resourceId(ex.getResourceId())
+                    .riskScore(ex.getRiskScore())
+                    .analysisTimeout(false)
+                    .timestamp(Instant.now())
+                    .allowed(ex.getAllowedOperations())
+                    .until(ex.getNarrowedUntil() != null ? ex.getNarrowedUntil().toString() : null)
+                    .operation(ex.getDeniedOperation())
+                    .build();
+            return ResponseEntity.status(HttpServletResponse.SC_FORBIDDEN).body(narrowedResponse);
+        }
         if (answeredForAgent(ex, request, servletResponse)) {
             return null;
         }
@@ -276,5 +294,15 @@ public class ZeroTrustExceptionHandler implements Ordered {
         /** The notice that leads to {@link #mfaUrl}, the page a CHALLENGE of the request filters shows first. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private final String challengeNoticeUrl;
+
+        /** Present on {@code AGENT_SCOPE_NARROWED} denials enforced at the method boundary. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private final List<String> allowed;
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private final String until;
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private final String operation;
     }
 }

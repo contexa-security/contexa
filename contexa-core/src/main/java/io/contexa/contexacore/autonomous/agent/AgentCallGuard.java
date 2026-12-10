@@ -124,17 +124,19 @@ public class AgentCallGuard {
         Instant now = clock.instant();
         AgentCallGuardStore.CallCount delegation = store.recordCall("delegation:" + subject.storageKey(),
                 limits.getPerDelegationPerMinute(), now);
-        AgentCallGuardStore.CallCount agent = store.recordCall("agent:" + subject.agentId(),
-                limits.getPerAgentPerMinute(), now);
         Admission admission;
         if (delegation.count() > limits.getPerDelegationPerMinute()) {
             admission = new Admission(false, "DELEGATION", delegation.count(), limits.getPerDelegationPerMinute(),
                     Math.max(1, delegation.retryAfterSeconds()));
-        } else if (agent.count() > limits.getPerAgentPerMinute()) {
-            admission = new Admission(false, "AGENT", agent.count(), limits.getPerAgentPerMinute(),
-                    Math.max(1, agent.retryAfterSeconds()));
         } else {
-            return new Admission(true, null, delegation.count(), limits.getPerDelegationPerMinute(), 0);
+            AgentCallGuardStore.CallCount agent = store.recordCall("agent:" + subject.agentId(),
+                    limits.getPerAgentPerMinute(), now);
+            if (agent.count() > limits.getPerAgentPerMinute()) {
+                admission = new Admission(false, "AGENT", agent.count(), limits.getPerAgentPerMinute(),
+                        Math.max(1, agent.retryAfterSeconds()));
+            } else {
+                return new Admission(true, null, delegation.count(), limits.getPerDelegationPerMinute(), 0);
+            }
         }
         boolean enforced = enforcing.getAsBoolean();
         exceeded(subject, clientId, admission, now, enforced);

@@ -431,6 +431,26 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:autonomous:agent:flights:%s:anchors", NAMESPACE, flightHashTag(subjectKey)));
     }
 
+    /** Distributed marker saying a changed-context analysis was already started for this subject/context. */
+    public static String changedContextAskedAbout(String question) {
+        return qualified(String.format("%s:autonomous:changed-context:asked:%s", NAMESPACE, questionHash(question)));
+    }
+
+    /** Distributed pause marker for a changed context whose verdict did not arrive in time. */
+    public static String changedContextUnanswered(String question) {
+        return qualified(String.format("%s:autonomous:changed-context:unanswered:%s", NAMESPACE, questionHash(question)));
+    }
+
+    /** Distributed cache of whether a changed context obtained a place in NewContextDecisionLimit. */
+    public static String changedContextLimitPlace(String question) {
+        return qualified(String.format("%s:autonomous:changed-context:limit:%s", NAMESPACE, questionHash(question)));
+    }
+
+    private static String questionHash(String question) {
+        validateKey(question, "Changed-context question");
+        return DigestUtils.md5DigestAsHex(question.getBytes(StandardCharsets.UTF_8));
+    }
+
     private static String flightHashTag(String subjectKey) {
         validateKey(subjectKey, "Flight subject key");
         return "{" + DigestUtils.md5DigestAsHex(ZeroTrustUserKey.of(subjectKey).getBytes(StandardCharsets.UTF_8)) + "}";

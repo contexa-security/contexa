@@ -316,6 +316,65 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
+     * Publishes a method authorization event already built during pre-execution gating, updating only the post-method
+     * execution outcome so the hot path avoids rebuilding request facts and querying stored security context twice.
+     */
+    public void publishPreparedMethodAuthorization(
+            ZeroTrustSpringEvent preparedEvent,
+            boolean granted,
+            String denialReason,
+            String executionOutcome,
+            String executionFailure) {
+        if (preparedEvent == null) {
+            return;
+        }
+        Map<String, Object> payload = preparedEvent.getPayload() != null
+                ? new HashMap<>(preparedEvent.getPayload())
+                : new HashMap<>();
+        RequestInfo postExecutionRequestInfo = extractRequestInfoFromContext();
+        if (postExecutionRequestInfo != null) {
+            overlayPostExecutionRequestFacts(postExecutionRequestInfo, payload);
+        }
+        payload.put("granted", Boolean.valueOf(granted));
+        payload.put("denialReason", denialReason != null ? denialReason : "");
+        if (executionOutcome != null) {
+            payload.put("methodExecutionOutcome", executionOutcome);
+        } else {
+            payload.remove("methodExecutionOutcome");
+        }
+        if (executionFailure != null) {
+            payload.put("methodExecutionFailure", executionFailure);
+        } else {
+            payload.remove("methodExecutionFailure");
+        }
+        if (payload.containsKey("authorizationEffectFallbackFrom")
+                && (!hasNonNullPayload(payload, "bridgeAuthorizationEffect")
+                        || EFFECT_UNKNOWN.equalsIgnoreCase(textValue(payload.get("bridgeAuthorizationEffect"))))) {
+            String fallbackFrom = textValue(payload.remove("authorizationEffectFallbackFrom"));
+            payload.remove("authorizationEffectProvenance");
+            payload.remove("authorizationDecisionConflict");
+            if (StringUtils.hasText(fallbackFrom) && !"ABSENT".equalsIgnoreCase(fallbackFrom)) {
+                payload.put("authorizationEffect", fallbackFrom);
+            } else {
+                payload.remove("authorizationEffect");
+            }
+        }
+        reconcileAuthorizationDecision(granted, payload);
+        ZeroTrustSpringEvent updated = build(
+                ZeroTrustEventCategory.AUTHORIZATION,
+                ZeroTrustSpringEvent.TYPE_AUTHORIZATION_METHOD,
+                preparedEvent.getUserId(),
+                preparedEvent.getSessionId(),
+                preparedEvent.getClientIp(),
+                preparedEvent.getUserAgent(),
+                preparedEvent.getResource(),
+                payload,
+                preparedEvent.getEventTimestamp()
+        );
+        eventPublisher.publishEvent(updated);
+    }
+
+    /**
      * The event of a call whose authorization check did not finish. A store that did not answer, or a check
      * that failed, says nothing about the user: it was recorded as a DENY, and a DENY requires a BLOCK whatever the model
      * answers, so an outage ended in a permanent BLOCK of normal users. What the check would have said is not known.
@@ -340,7 +399,22 @@ public class ZeroTrustEventPublisher {
             Authentication authentication,
             boolean granted,
             String denialReason) {
-        return buildMethodAuthorizationEvent(methodInvocation, authentication, granted, denialReason, METHOD_NOT_RUN, null);
+        return buildMethodAuthorizationEvent(methodInvocation, authentication, granted, denialReason, false);
+    }
+
+    /**
+     * The event of an authorization check made before the method runs, optionally marking {@code protectableSync = true}
+     * before the event payload becomes unmodifiable when a high-risk asynchronous {@code @Protectable} method is
+     * promoted to synchronous pre-execution evaluation.
+     */
+    public ZeroTrustSpringEvent buildMethodAuthorizationEvent(
+            MethodInvocation methodInvocation,
+            Authentication authentication,
+            boolean granted,
+            String denialReason,
+            boolean effectiveSync) {
+        return buildMethodAuthorizationEvent(methodInvocation, authentication, Boolean.valueOf(granted), denialReason,
+                METHOD_NOT_RUN, null, null, effectiveSync);
     }
 
     /**
@@ -388,6 +462,19 @@ public class ZeroTrustEventPublisher {
             String executionOutcome,
             String executionFailure,
             String checkFailure) {
+        return buildMethodAuthorizationEvent(methodInvocation, authentication, granted, denialReason,
+                executionOutcome, executionFailure, checkFailure, false);
+    }
+
+    private ZeroTrustSpringEvent buildMethodAuthorizationEvent(
+            MethodInvocation methodInvocation,
+            Authentication authentication,
+            Boolean granted,
+            String denialReason,
+            String executionOutcome,
+            String executionFailure,
+            String checkFailure,
+            boolean effectiveSync) {
 
         RequestInfo requestInfo = extractRequestInfoFromContext();
         String effectiveUserId = resolveEffectiveUserId(authentication);
@@ -425,7 +512,7 @@ public class ZeroTrustEventPublisher {
             // Where the argument values came from, as the host states it; its own key, only when the host gave
             // some, written as the settings let the decision prompt state them.
             putArgumentOrigins(methodInvocation.getArguments(), payload);
-            payload.put("protectableSync", protectable.sync());
+            payload.put("protectableSync", effectiveSync || protectable.sync());
             payload.put("protectableVerificationRequired", protectable.verificationRequired());
             payload.put("protectableMethod", methodInvocation.getMethod().getDeclaringClass().getName()
                     + "." + methodInvocation.getMethod().getName());
@@ -1025,6 +1112,72 @@ public class ZeroTrustEventPublisher {
         requestInfo.getOfficialContextFields().forEach((key, value) -> putIfAbsent(payload, key, value));
     }
 
+    /**
+     * Merges dynamic request-bound security facts written by the host application while the protected method ran
+     * (such as {@code ctxa.context.*} target resource attributes) into a prepared event payload without re-querying
+     * Redis or overwriting already-resolved correlation, stored-context, or current-action fields.
+     */
+    private void overlayPostExecutionRequestFacts(RequestInfo requestInfo, Map<String, Object> payload) {
+        if (Boolean.TRUE.equals(requestInfo.getIsSensitiveResource())) {
+            payload.put("isSensitiveResource", true);
+        }
+        putIfPresent(payload, "untrustedAnomalySignalClaim", requestInfo.getUntrustedAnomalySignalClaim());
+        putIfPresent(payload, "resourceSensitivity", requestInfo.getResourceSensitivity());
+        putIfPresent(payload, "resourceLabel", requestInfo.getResourceBusinessLabel());
+        putIfPresent(payload, "resourceAuthorText", requestInfo.getResourceAuthorText());
+        putIfPresent(payload, "resourceScope", requestInfo.getResourceScope());
+        putIfPresent(payload, "claimedRecord", requestInfo.getClaimedRecord());
+        putIfPresent(payload, "requestItems", requestInfo.getRequestItems());
+        putIfPresent(payload, "resourceId", requestInfo.getResourceId());
+        putIfPresent(payload, "tenantId", requestInfo.getTenantId());
+        putIfPresent(payload, "organizationId", requestInfo.getOrganizationId());
+        putIfPresent(payload, "currentResourceFamily", requestInfo.getCurrentResourceFamily());
+        putIfPresent(payload, "currentActionFamily", requestInfo.getCurrentActionFamily());
+        if (requestInfo.getExpectedResourceFamilies() != null && !requestInfo.getExpectedResourceFamilies().isEmpty()) {
+            payload.put("expectedResourceFamilies", requestInfo.getExpectedResourceFamilies());
+        }
+        if (requestInfo.getExpectedActionFamilies() != null && !requestInfo.getExpectedActionFamilies().isEmpty()) {
+            payload.put("expectedActionFamilies", requestInfo.getExpectedActionFamilies());
+        }
+        if (requestInfo.getRecentPermissionChanges() != null && !requestInfo.getRecentPermissionChanges().isEmpty()) {
+            payload.put("recentPermissionChanges", requestInfo.getRecentPermissionChanges());
+        }
+        putIfPresent(payload, "approvalRequired", requestInfo.getApprovalRequired());
+        putIfPresent(payload, "approvalGranted", requestInfo.getApprovalGranted());
+        putIfPresent(payload, "approvalMissing", requestInfo.getApprovalMissing());
+        putIfPresent(payload, "approvalStatus", requestInfo.getApprovalStatus());
+        if (Boolean.TRUE.equals(requestInfo.getDelegated())) {
+            payload.put("delegated", true);
+        } else {
+            putIfAbsent(payload, "delegated", requestInfo.getDelegated());
+        }
+        putIfPresent(payload, "objectiveDrift", requestInfo.getObjectiveDrift());
+        putIfPresent(payload, "objectiveDriftSummary", requestInfo.getObjectiveDriftSummary());
+        putIfPresent(payload, "geoCountry", requestInfo.getGeoCountry());
+        putIfPresent(payload, "geoCity", requestInfo.getGeoCity());
+        putIfPresent(payload, "geoLatitude", requestInfo.getGeoLatitude());
+        putIfPresent(payload, "geoLongitude", requestInfo.getGeoLongitude());
+        if (Boolean.TRUE.equals(requestInfo.getImpossibleTravel())) {
+            payload.put("impossibleTravel", true);
+        }
+        putIfPresent(payload, "travelDistanceKm", requestInfo.getTravelDistanceKm());
+        putIfPresent(payload, "travelElapsedMinutes", requestInfo.getTravelElapsedMinutes());
+        putIfPresent(payload, "previousLocation", requestInfo.getPreviousLocation());
+        if (requestInfo.getOfficialContextFields() != null && !requestInfo.getOfficialContextFields().isEmpty()) {
+            requestInfo.getOfficialContextFields().forEach((key, value) -> {
+                if (value == null) {
+                    return;
+                }
+                if ("actionFamily".equals(key) || "resourceCategory".equals(key)) {
+                    payload.put(key, value);
+                } else {
+                    payload.putIfAbsent(key, value);
+                }
+            });
+        }
+        promoteProtectableDescriptor(payload);
+    }
+
     private void populateAuthenticationFallback(Authentication authentication, Map<String, Object> payload) {
         // What the access token says about how the request was authorised; a session has none.
         CredentialFacts.of(authentication, bridgeProperties != null && bridgeProperties.getDelegation() != null
@@ -1519,8 +1672,8 @@ public class ZeroTrustEventPublisher {
             return;
         }
         String agentId = textValue(payload.get("agentId"));
-        String sponsorId = null;
-        if (agentRegistry != null && agentId != null) {
+        String sponsorId = textValue(payload.get("agentSponsorId"));
+        if (agentRegistry != null && agentId != null && !hasNonNullPayload(payload, "agentRegistrationStatus")) {
             try {
                 String requestTenant = firstText(payload.get("tenantId"), payload.get("organizationId"));
                 // A token or account that names no tenant was admitted as the agent's single-tenant registration

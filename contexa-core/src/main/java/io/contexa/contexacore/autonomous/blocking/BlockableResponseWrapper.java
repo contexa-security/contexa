@@ -153,6 +153,8 @@ public class BlockableResponseWrapper extends HttpServletResponseWrapper {
         super.reset();
         this.blockableStream = null;
         this.writer = null;
+        this.cut.useStream(null);
+        this.cut.useWriter(null);
         this.monitoredHeaderSet = suppressMonitoringHeaders;
     }
 

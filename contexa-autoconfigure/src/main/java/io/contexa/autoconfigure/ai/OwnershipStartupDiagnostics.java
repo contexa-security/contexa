@@ -164,7 +164,9 @@ public class OwnershipStartupDiagnostics implements SmartInitializingSingleton {
 
     /** Warns when JPA Open Session In View is active in the host app while synchronous @Protectable waits can hold connections. */
     private void warnIfHostOsivEnabled(@Nullable Environment environment) {
-        if (environment == null || !ClassUtils.isPresent("jakarta.persistence.EntityManagerFactory", getClass().getClassLoader())) {
+        if (profile.contexaOwnsApplicationData()
+                || environment == null
+                || !ClassUtils.isPresent("jakarta.persistence.EntityManagerFactory", getClass().getClassLoader())) {
             return;
         }
         boolean osivEnabled = environment.getProperty("spring.jpa.open-in-view", Boolean.class, Boolean.TRUE);

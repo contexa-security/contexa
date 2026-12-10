@@ -273,6 +273,13 @@ public interface ZeroTrustActionRepository {
     default void setEscalateTerminalAction(ZeroTrustAction action) {
     }
 
+    /**
+     * Clears any request-scoped read cache for the current HTTP request so subsequent polling or post-analysis checks
+     * observe the latest state from the backing store.
+     */
+    default void invalidateRequestCache() {
+    }
+
 
     record ZeroTrustAnalysisData(
             String action,

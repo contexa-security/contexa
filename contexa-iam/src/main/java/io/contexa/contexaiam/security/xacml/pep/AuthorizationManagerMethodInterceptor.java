@@ -31,7 +31,17 @@ import io.contexa.contexacore.metrics.AuthorizationMetrics;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacommon.security.SandboxIdentityNotice;
+import io.contexa.contexacommon.security.bridge.AgentRequestConfirmation;
+import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
+import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacore.autonomous.agent.AgentScopeRestriction;
+import io.contexa.contexacore.autonomous.agent.AgentScopeService;
+import io.contexa.contexacore.autonomous.context.support.ActionFamily;
+import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.aopalliance.aop.Advice;
@@ -60,6 +70,7 @@ import org.springframework.lang.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -89,6 +100,7 @@ public class AuthorizationManagerMethodInterceptor
     private ProtectableResourceCertificationGate protectableResourceCertificationGate;
     private ProtectableLlmSuppressionWriter protectableLlmSuppressionWriter;
     private AuthorizationDenialRecorder authorizationDenialRecorder;
+    private AgentScopeService agentScopeService;
     private ContexaStores contexaStores = new ContexaStores();
     private ZeroTrustCoverageCounter coverageCounter;
     private AuthenticationTrustResolver authenticationTrustResolver = new AuthenticationTrustResolverImpl();
@@ -153,11 +165,13 @@ public class AuthorizationManagerMethodInterceptor
         String executionFailure = null;
         String checkFailure = null;
         Protectable protectable = resolveProtectable(mi);
+        boolean escalatedOrDeclaredSync = isSyncProtectable(mi, protectable);
         // Where a console session lifts a restriction no decision stands in its way.
         boolean llmAnalysisAllowed = isLlmAnalysisAllowed() && !ConsoleSession.onReleasePath(currentRequest());
         boolean rapidReentryAllowed = true;
         // How this call is settled here without an analysis of its own, counted once at the end.
         String settledHere = null;
+        ZeroTrustSpringEvent preparedEvent = null;
         if (llmAnalysisAllowed && coverageCounter != null) {
             coverageCounter.protectedCall();
         }
@@ -170,7 +184,7 @@ public class AuthorizationManagerMethodInterceptor
                         securityZeroTrustMode());
             } else {
                 rapidReentryAllowed = rapidReentryGuard.tryAcquire(authentication, mi, securityZeroTrustMode());
-                if (!rapidReentryAllowed && (protectable == null || !protectable.sync())) {
+                if (!rapidReentryAllowed && !escalatedOrDeclaredSync) {
                     publishEvent = false;
                     settledHere = ZeroTrustCoverageCounter.RAPID_REENTRY;
                     recordSuppressedProtectable(authentication, mi, "RAPID_REENTRY_ACTOR_SESSION");
@@ -199,15 +213,18 @@ public class AuthorizationManagerMethodInterceptor
             }
             checkDelegatorAuthority(mi, authentication);
             if (llmAnalysisAllowed) {
+                enforceAgentScopeNarrowing(mi, authentication, protectable);
                 enforcePromptQualityCertificateGate(mi, authentication, protectable);
             }
 
-            boolean decideInPlace = isSyncProtectable(mi, protectable);
+            boolean decideInPlace = escalatedOrDeclaredSync;
             if (llmAnalysisAllowed && !decideInPlace) {
                 // A stored BLOCK, CHALLENGE or ESCALATE restricts every request of the user; an asynchronous method
                 // does not wait for a new decision, so the one in force is enforced before it runs. A person's call
                 // whose session, address or browser changed does wait: the gate holds it and answers with its verdict.
-                SynchronousProtectableDecisionService.AsyncProtectableGate gate = asyncGate(mi, authentication);
+                SynchronousProtectableDecisionService.AsyncGateResult gateResult = asyncGateWithEvent(mi, authentication);
+                SynchronousProtectableDecisionService.AsyncProtectableGate gate = gateResult.gate();
+                preparedEvent = gateResult.preparedEvent();
                 ZeroTrustAction restriction = gate.restriction();
                 if (restriction != null) {
                     if (isEnforcementDisabled()) {
@@ -239,7 +256,7 @@ public class AuthorizationManagerMethodInterceptor
             if (llmAnalysisAllowed && rapidReentryAllowed && decideInPlace) {
                 SynchronousProtectableDecisionService.SyncDecisionResult syncDecision;
                 try {
-                    syncDecision = evaluateSynchronousProtectable(mi, authentication);
+                    syncDecision = evaluateSynchronousProtectable(mi, authentication, escalatedOrDeclaredSync);
                 } catch (RuntimeException syncEvaluationFailure) {
                     if (!isEnforcementDisabled()) {
                         if (!StoreFailures.isStoreFailure(syncEvaluationFailure)) {
@@ -333,7 +350,7 @@ public class AuthorizationManagerMethodInterceptor
                             ? (executionFailure != null ? ZeroTrustEventPublisher.METHOD_FAILED : ZeroTrustEventPublisher.METHOD_COMPLETED)
                             : null;
                     publishAuthorizationEvent(mi, authentication, granted, denialReason, executionOutcome, executionFailure,
-                            checkFailure);
+                            checkFailure, preparedEvent);
                 }
             } finally {
                 RequestPathScope.leave();
@@ -499,7 +516,8 @@ public class AuthorizationManagerMethodInterceptor
         String resourceId = buildResourceId(mi, protectable);
         SecurityZeroTrustProperties.ProtectableSettings settings = securityZeroTrustProperties != null
                 ? securityZeroTrustProperties.getProtectable() : null;
-        boolean escalate = settings != null && settings.isEscalateHighRiskAsyncToSync();
+        boolean escalate = settings != null && settings.isEscalateHighRiskAsyncToSync()
+                && synchronousProtectableDecisionService != null;
         if (warnedHighRiskAsyncMethods.add(resourceId)) {
             if (escalate) {
                 log.warn("[Contexa][Guardrail] Promoting high-risk @Protectable(sync=false) method '{}' to sync=true "
@@ -520,10 +538,6 @@ public class AuthorizationManagerMethodInterceptor
         if (protectable.exportSensitive() || protectable.privileged()) {
             return true;
         }
-        if (protectable.sensitivity() != null
-                && "CRITICAL".equalsIgnoreCase(protectable.sensitivity().trim())) {
-            return true;
-        }
         String[] actions = protectable.actions();
         if (actions != null) {
             for (String action : actions) {
@@ -533,6 +547,99 @@ public class AuthorizationManagerMethodInterceptor
             }
         }
         return false;
+    }
+
+    /**
+     * Enforces an agent's narrowed scope at the {@code @Protectable} method boundary, covering {@code @Service}-level
+     * annotations whose declared actions (for example {@code actions = "EXPORT"} or {@code exportSensitive = true})
+     * are invisible to HTTP controller URL scanning in {@code AgentConfirmationGate}.
+     */
+    private void enforceAgentScopeNarrowing(MethodInvocation mi, Authentication authentication,
+                                            @Nullable Protectable protectable) {
+        if (agentScopeService == null || protectable == null || AgentRequestConfirmation.current() != null) {
+            return;
+        }
+        HttpServletRequest request = currentRequest();
+        ZeroTrustSubject subject = resolveAgentSubject(request, authentication);
+        if (subject == null || subject.agentId() == null) {
+            return;
+        }
+        ActionFamily declared = declaredActionFamily(protectable);
+        if (declared == null) {
+            return;
+        }
+        String httpMethod = request != null ? request.getMethod() : null;
+        String requestPath = request != null ? requestPathWithoutContext(request) : buildResourceId(mi, protectable);
+        Optional<AgentScopeRestriction> refusing;
+        try {
+            refusing = agentScopeService.refusing(subject, httpMethod, requestPath, declared);
+        } catch (RuntimeException failure) {
+            log.error("[ZeroTrust] Reading narrowed scope at method boundary failed: agentId={}, resource={}",
+                    subject.agentId(), buildResourceId(mi, protectable), failure);
+            if (!isEnforcementDisabled()) {
+                throw ZeroTrustAccessDeniedException.analysisBusy(buildResourceId(mi, protectable), 5);
+            }
+            return;
+        }
+        if (refusing.isEmpty()) {
+            return;
+        }
+        ActionFamily operation = AgentScopeService.operation(httpMethod, requestPath, declared);
+        if (isEnforcementDisabled()) {
+            log.info("[ZeroTrust][SHADOW] Method-level narrowed scope observed but not enforced: agentId={}, resource={}, operation={}, allowed={}",
+                    subject.agentId(), buildResourceId(mi, protectable), operation, refusing.get().allowed());
+            return;
+        }
+        throw ZeroTrustAccessDeniedException.scopeNarrowed(
+                buildResourceId(mi, protectable),
+                refusing.get().allowed().stream().map(Enum::name).sorted().toList(),
+                refusing.get().until(),
+                operation.name());
+    }
+
+    @Nullable
+    private static ZeroTrustSubject resolveAgentSubject(@Nullable HttpServletRequest request,
+                                                        @Nullable Authentication authentication) {
+        if (request == null) {
+            return null;
+        }
+        DelegationStamp delegation = request.getAttribute(BridgeRequestAttributes.DELEGATION_STAMP) instanceof DelegationStamp d
+                ? d : null;
+        if (delegation == null || delegation.agentId() == null || delegation.agentId().isBlank()) {
+            return null;
+        }
+        AuthenticationStamp authStamp = request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP) instanceof AuthenticationStamp a
+                ? a : null;
+        String userId = ContexaIdentity.userId(request, authentication);
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        return ZeroTrustSubject.of(userId, delegation, tenantId, authStamp);
+    }
+
+    @Nullable
+    private static ActionFamily declaredActionFamily(Protectable protectable) {
+        ActionFamily result = protectable.exportSensitive() ? ActionFamily.EXPORT : null;
+        if (protectable.privileged()) {
+            result = ActionFamily.riskier(result, ActionFamily.ADMIN);
+        }
+        String[] actions = protectable.actions();
+        if (actions != null) {
+            for (String action : actions) {
+                ActionFamily family = ActionFamily.of(action);
+                if (family != null && family != ActionFamily.UNKNOWN) {
+                    result = ActionFamily.riskier(result, family);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static String requestPathWithoutContext(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String context = request.getContextPath();
+        if (context != null && !context.isEmpty() && uri != null && uri.startsWith(context)) {
+            return uri.substring(context.length());
+        }
+        return uri;
     }
 
     private void enforcePromptQualityCertificateGate(
@@ -568,28 +675,46 @@ public class AuthorizationManagerMethodInterceptor
 
     private SynchronousProtectableDecisionService.SyncDecisionResult evaluateSynchronousProtectable(
             MethodInvocation mi,
-            Authentication authentication) {
+            Authentication authentication,
+            boolean effectiveSync) {
         if (synchronousProtectableDecisionService == null) {
             throw ZeroTrustAccessDeniedException.analysisRequired(buildResourceId(mi, resolveProtectable(mi)));
+        }
+        if (effectiveSync) {
+            SynchronousProtectableDecisionService.SyncDecisionResult promoted =
+                    synchronousProtectableDecisionService.analyze(mi, authentication, true);
+            if (promoted != null) {
+                return promoted;
+            }
         }
         return synchronousProtectableDecisionService.analyze(mi, authentication);
     }
 
-    private SynchronousProtectableDecisionService.AsyncProtectableGate asyncGate(MethodInvocation mi,
-                                                                                 Authentication authentication) {
+    private SynchronousProtectableDecisionService.AsyncGateResult asyncGateWithEvent(MethodInvocation mi,
+                                                                                     Authentication authentication) {
         if (synchronousProtectableDecisionService == null || authentication == null) {
-            return SynchronousProtectableDecisionService.AsyncProtectableGate.PROCEED;
+            return new SynchronousProtectableDecisionService.AsyncGateResult(
+                    SynchronousProtectableDecisionService.AsyncProtectableGate.PROCEED, null);
         }
         try {
-            SynchronousProtectableDecisionService.AsyncProtectableGate gate =
+            SynchronousProtectableDecisionService.AsyncGateResult result =
+                    synchronousProtectableDecisionService.asyncGateWithEvent(mi, authentication);
+            if (result != null && result.gate() != null) {
+                return result;
+            }
+            SynchronousProtectableDecisionService.AsyncProtectableGate fallbackGate =
                     synchronousProtectableDecisionService.asyncGate(mi, authentication);
-            return gate != null ? gate : SynchronousProtectableDecisionService.AsyncProtectableGate.PROCEED;
+            return new SynchronousProtectableDecisionService.AsyncGateResult(
+                    fallbackGate != null ? fallbackGate
+                            : SynchronousProtectableDecisionService.AsyncProtectableGate.PROCEED,
+                    null);
         } catch (RuntimeException unfinished) {
             // The stored restrictions answer from what the repository keeps; a gate a store ended found none of them.
             if (!StoreFailures.isStoreFailure(unfinished)) {
                 throw unfinished;
             }
-            return SynchronousProtectableDecisionService.AsyncProtectableGate.PROCEED;
+            return new SynchronousProtectableDecisionService.AsyncGateResult(
+                    SynchronousProtectableDecisionService.AsyncProtectableGate.PROCEED, null);
         }
     }
 
@@ -724,6 +849,11 @@ public class AuthorizationManagerMethodInterceptor
         this.authorizationDenialRecorder = authorizationDenialRecorder;
     }
 
+    /** Enforces narrowed agent scopes on {@code @Service} and controller {@code @Protectable} methods. */
+    public void setAgentScopeService(AgentScopeService agentScopeService) {
+        this.agentScopeService = agentScopeService;
+    }
+
     /** The stores a decision needs, and the record of the calls that went on without one. */
     public void setContexaStores(ContexaStores contexaStores) {
         this.contexaStores = contexaStores;
@@ -764,6 +894,14 @@ public class AuthorizationManagerMethodInterceptor
     private void publishAuthorizationEvent(MethodInvocation mi, Authentication authentication,
                                            boolean granted, String denialReason,
                                            String executionOutcome, String executionFailure, String checkFailure) {
+        publishAuthorizationEvent(mi, authentication, granted, denialReason, executionOutcome, executionFailure,
+                checkFailure, null);
+    }
+
+    private void publishAuthorizationEvent(MethodInvocation mi, Authentication authentication,
+                                           boolean granted, String denialReason,
+                                           String executionOutcome, String executionFailure, String checkFailure,
+                                           @Nullable ZeroTrustSpringEvent preparedEvent) {
         if (zeroTrustEventPublisher == null) {
             return;
         }
@@ -776,6 +914,14 @@ public class AuthorizationManagerMethodInterceptor
                     mi,
                     authentication,
                     checkFailure,
+                    executionOutcome,
+                    executionFailure
+                );
+            } else if (preparedEvent != null && granted && denialReason == null) {
+                zeroTrustEventPublisher.publishPreparedMethodAuthorization(
+                    preparedEvent,
+                    true,
+                    null,
                     executionOutcome,
                     executionFailure
                 );

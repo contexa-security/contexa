@@ -15,12 +15,8 @@
  */
 package io.contexa.autoconfigure.core.llm;
 
-import java.time.Duration;
-import reactor.netty.http.HttpResources;
 import reactor.netty.resources.ConnectionProvider;
 import reactor.netty.http.client.HttpClient;
-import org.springframework.http.client.ReactorClientHttpRequestFactory;
-import org.springframework.http.client.ReactorResourceFactory;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
@@ -703,7 +699,7 @@ public class CoreLLMTieredAutoConfiguration {
                 ObjectProvider<HttpClientSettings> requestFactorySettingsProvider) {
             RestClient.Builder application = restClientBuilderProvider.getIfUnique();
             if (application == null) {
-                return defaultModelCallRestClient();
+                return defaultModelCallRestClient(requestFactoryBuilderProvider, requestFactorySettingsProvider);
             }
             ClientHttpRequestFactoryBuilder<?> requestFactories =
                     requestFactoryBuilderProvider.getIfUnique(ClientHttpRequestFactoryBuilder::detect);
@@ -714,20 +710,30 @@ public class CoreLLMTieredAutoConfiguration {
         }
 
         /**
-         * RestClient.builder() as an application without Boot's builder has it, with Spring's Reactor Netty client and its defaults
-         * on the same connections, on Contexa's event loop. An Apache HttpClient or a Jetty client on the class path is not
-         * used for model calls (its blocking read does not end at the call's time limit).
+         * RestClient.builder() as an application without a unique Boot builder has it, using Spring's Reactor Netty
+         * factory builder on Contexa's event loops while preserving the application's {@link HttpClientSettings}
+         * ({@code spring.http.clients.*}: SSL bundle, redirects, connectTimeout, explicit readTimeout). When no
+         * readTimeout is configured, defaults to 3 minutes instead of Spring 7's 10-second socket default so model
+         * calls are governed by Contexa's own {@code providerCallTimeoutMs}.
          */
-        private static RestClient.Builder defaultModelCallRestClient() {
+        private static RestClient.Builder defaultModelCallRestClient(
+                ObjectProvider<ClientHttpRequestFactoryBuilder<?>> requestFactoryBuilderProvider,
+                ObjectProvider<HttpClientSettings> requestFactorySettingsProvider) {
             if (!ClassUtils.isPresent("reactor.netty.http.client.HttpClient", RestClient.class.getClassLoader())) {
                 return RestClient.builder();
             }
-            ReactorResourceFactory resources = new ReactorResourceFactory();
-            resources.setUseGlobalResources(false);
-            resources.setConnectionProvider(HttpResources.get());
-            resources.setLoopResources(ContexaReactorResources.eventLoops());
-            resources.start();
-            return RestClient.builder().requestFactory(new ReactorClientHttpRequestFactory(resources, client -> client));
+            ClientHttpRequestFactoryBuilder<?> requestFactories = requestFactoryBuilderProvider != null
+                    ? requestFactoryBuilderProvider.getIfUnique(ClientHttpRequestFactoryBuilder::detect)
+                    : ClientHttpRequestFactoryBuilder.detect();
+            ClientHttpRequestFactoryBuilder<?> reactor = requestFactories instanceof ReactorClientHttpRequestFactoryBuilder
+                    ? requestFactories : ClientHttpRequestFactoryBuilder.reactor();
+            HttpClientSettings baseSettings = requestFactorySettingsProvider != null
+                    ? requestFactorySettingsProvider.getIfUnique(HttpClientSettings::defaults)
+                    : HttpClientSettings.defaults();
+            HttpClientSettings effectiveSettings = baseSettings.readTimeout() != null
+                    ? baseSettings : baseSettings.withReadTimeout(Duration.ofMinutes(3));
+            return RestClient.builder()
+                    .requestFactory(ContexaReactorResources.onContexaLoops(reactor).build(effectiveSettings));
         }
 
         private OllamaEmbeddingModel buildOllamaEmbeddingModel(

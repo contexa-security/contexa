@@ -21,7 +21,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -100,6 +105,15 @@ final class ResponseCut {
         return true;
     }
 
+    private static final List<String> PRESERVED_HEADERS_ON_CUT = List.of(
+            "X-Contexa-Monitored",
+            "X-Contexa-Blocked-Redirect",
+            "Access-Control-Allow-Origin",
+            "Access-Control-Allow-Credentials",
+            "Access-Control-Expose-Headers",
+            "Vary"
+    );
+
     private void terminate() {
         String action = registry.getBlockAction(userId);
         String resolvedAction = action != null ? action : "BLOCK";
@@ -118,12 +132,14 @@ final class ResponseCut {
         if (response != null) {
             try {
                 if (!committedBeforeCut) {
-                    // Nothing written before the decision has left yet: clear buffered bytes and framing/download/compression
-                    // headers so the 403 cut marker is valid HTTP without Content-Length/Content-Encoding mismatches.
-                    response.resetBuffer();
-                    clearHeaderIfPresent(response, "Content-Encoding");
-                    clearHeaderIfPresent(response, "Content-Disposition");
-                    clearHeaderIfPresent(response, "Transfer-Encoding");
+                    // Nothing written before the decision has left yet: full response.reset() clears buffered bytes
+                    // AND all container headers (including Content-Encoding, Content-Disposition, Transfer-Encoding
+                    // where Tomcat treats setHeader(name, null) as a no-op), while preserving monitoring/CORS headers.
+                    Map<String, List<String>> preserved = capturePreservedHeaders(response);
+                    response.reset();
+                    restorePreservedHeaders(response, preserved);
+                    stream = null;
+                    writer = null;
                     compressed = false;
                     response.setContentType(sse ? "text/event-stream; charset=UTF-8" : "text/plain; charset=UTF-8");
                     response.setContentLength(signalBytes.length);
@@ -155,13 +171,31 @@ final class ResponseCut {
         }
     }
 
-    private static void clearHeaderIfPresent(HttpServletResponse response, String headerName) {
-        try {
-            if (response.containsHeader(headerName)) {
-                response.setHeader(headerName, null);
+    private static Map<String, List<String>> capturePreservedHeaders(HttpServletResponse response) {
+        Map<String, List<String>> preserved = new LinkedHashMap<>();
+        for (String name : PRESERVED_HEADERS_ON_CUT) {
+            Collection<String> values = response.getHeaders(name);
+            if (values != null && !values.isEmpty()) {
+                preserved.put(name, new ArrayList<>(values));
             }
-        } catch (RuntimeException ignored) {
-            // Some servlet response wrappers reject null header values; proceed with status and body cut.
+        }
+        return preserved;
+    }
+
+    private static void restorePreservedHeaders(HttpServletResponse response, Map<String, List<String>> preserved) {
+        for (Map.Entry<String, List<String>> entry : preserved.entrySet()) {
+            boolean first = true;
+            for (String value : entry.getValue()) {
+                if (value == null) {
+                    continue;
+                }
+                if (first) {
+                    response.setHeader(entry.getKey(), value);
+                    first = false;
+                } else {
+                    response.addHeader(entry.getKey(), value);
+                }
+            }
         }
     }
 }

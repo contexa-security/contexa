@@ -288,10 +288,12 @@ public final class ProviderAwareChatOptionsFactory {
         Integer maxTokens = options.getMaxTokens();
         Object maxCompletionTokens = openAi.read(options, ProviderOptionField.MAX_COMPLETION_TOKENS);
         if (maxTokens != null && maxCompletionTokens == null) {
+            copy.maxTokens(null);
             openAi.write(copy, ProviderOptionField.MAX_COMPLETION_TOKENS, maxTokens);
+        } else if (maxTokens != null) {
             copy.maxTokens(null);
         }
-        applyOpenAiRuntimeOptions(openAi, copy, context, options.getModel());
+        applyOpenAiRuntimeOptions(openAi, copy, context, modelName);
         return withOutputSchema(copy.build(), context);
     }
 
@@ -344,13 +346,13 @@ public final class ProviderAwareChatOptionsFactory {
         if (requiresMaxCompletion) {
             Integer maxTokens = options.getMaxTokens();
             Object maxCompletionTokens = openAi.read(options, ProviderOptionField.MAX_COMPLETION_TOKENS);
+            builder.maxTokens(null);
             if (maxTokens != null && maxCompletionTokens == null) {
                 openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, maxTokens);
             }
             if (maxTokens != null) {
                 takenOut.add(MAX_TOKENS);
             }
-            builder.maxTokens(null);
         }
         return new NormalizedDefaults(builder.build(), takenOut);
     }
@@ -709,16 +711,16 @@ public final class ProviderAwareChatOptionsFactory {
             openAi.write(builder, ProviderOptionField.SEED, context.getSeed());
         }
         if (context.getMaxTokens() != null) {
-            openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, context.getMaxTokens());
             builder.maxTokens(null);
+            openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, context.getMaxTokens());
         } else {
             Integer defaultMaxTokens = defaults != null ? defaults.getMaxTokens() : null;
             Object defaultMaxCompletionTokens = defaults != null
                     ? openAi.read(defaults, ProviderOptionField.MAX_COMPLETION_TOKENS) : null;
+            builder.maxTokens(null);
             if (defaultMaxTokens != null && defaultMaxCompletionTokens == null) {
                 openAi.write(builder, ProviderOptionField.MAX_COMPLETION_TOKENS, defaultMaxTokens);
             }
-            builder.maxTokens(null);
         }
         applyOpenAiRuntimeOptions(openAi, builder, context, modelName);
         return builder.build();
@@ -740,7 +742,9 @@ public final class ProviderAwareChatOptionsFactory {
                 metadataText(context, "openAiVerbosity"),
                 metadataText(context, "runtimeOpenAiVerbosity"));
         // OpenAI o1/o3/o4 reasoning models reject the GPT-5-only 'verbosity' parameter with HTTP 400.
-        if (verbosity != null && !isOpenAiOSeriesModel(modelName)) {
+        if (isOpenAiOSeriesModel(modelName)) {
+            openAi.write(builder, ProviderOptionField.VERBOSITY, null);
+        } else if (verbosity != null) {
             openAi.write(builder, ProviderOptionField.VERBOSITY, verbosity);
             context.addMetadata("openAiVerbosity", verbosity);
         }
@@ -1040,8 +1044,7 @@ public final class ProviderAwareChatOptionsFactory {
         if (context.getAnalysisLevel() != null) {
             int tier = context.getAnalysisLevel().getDefaultTier();
             String configured = tieredLLMProperties != null ? tieredLLMProperties.getModelNameForTier(tier) : null;
-            return configured != null && !configured.isBlank() ? configured
-                    : (selectedModelDefault != null ? selectedModelDefault : "qwen2.5:7b");
+            return configured != null && !configured.isBlank() ? configured : selectedModelDefault;
         }
 
         if (context.getTier() != null) {
@@ -1052,8 +1055,7 @@ public final class ProviderAwareChatOptionsFactory {
         if (context.getSecurityTaskType() != null) {
             int tier = context.getSecurityTaskType().getDefaultTier();
             String configured = tieredLLMProperties != null ? tieredLLMProperties.getModelNameForTier(tier) : null;
-            return configured != null && !configured.isBlank() ? configured
-                    : (selectedModelDefault != null ? selectedModelDefault : "qwen2.5:7b");
+            return configured != null && !configured.isBlank() ? configured : selectedModelDefault;
         }
 
         String defaultModel = resolveConfiguredModelNameForTier(1, tieredLLMProperties);
@@ -1084,7 +1086,7 @@ public final class ProviderAwareChatOptionsFactory {
 
     private static String resolveConfiguredModelNameForTier(Integer tier, TieredLLMProperties tieredLLMProperties) {
         if (tieredLLMProperties == null) {
-            return "qwen2.5:7b";
+            return null;
         }
         if (tier == null || tier <= 1) {
             return tieredLLMProperties.getModelNameForTier(1);

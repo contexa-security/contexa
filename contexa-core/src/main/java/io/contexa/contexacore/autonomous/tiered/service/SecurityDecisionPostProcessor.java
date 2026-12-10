@@ -39,6 +39,7 @@ import io.contexa.contexacore.autonomous.context.support.VocabularyVersion;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.std.rag.service.UnifiedVectorService;
 import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
 import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.time.LocalDateTime;
@@ -151,8 +152,16 @@ public class SecurityDecisionPostProcessor {
     private void logStoreFailure(String kind, SecurityEvent event, Exception e) {
         long notLogged = storeFailureLog.tryAcquire();
         if (notLogged != ErrorLogThrottle.SUPPRESSED) {
-            log.error("[SecurityDecisionPostProcessor] Failed to store {} document: eventId={}, "
-                    + "similarSinceLastReport={}", kind, event.getEventId(), notLogged, e);
+            if (InfrastructureErrorDiagnostics.isPredictableInfrastructureFailure(e)) {
+                log.error("[SecurityDecisionPostProcessor] Failed to store {} document: eventId={}, "
+                        + "similarSinceLastReport={} | {}", kind, event.getEventId(), notLogged,
+                        InfrastructureErrorDiagnostics.summarize(e));
+                log.debug("[SecurityDecisionPostProcessor] Failed to store {} document trace: eventId={}",
+                        kind, event.getEventId(), e);
+            } else {
+                log.error("[SecurityDecisionPostProcessor] Failed to store {} document: eventId={}, "
+                        + "similarSinceLastReport={}", kind, event.getEventId(), notLogged, e);
+            }
         } else {
             log.debug("[SecurityDecisionPostProcessor] Failed to store {} document: eventId={}, cause={}",
                     kind, event.getEventId(), e.toString());

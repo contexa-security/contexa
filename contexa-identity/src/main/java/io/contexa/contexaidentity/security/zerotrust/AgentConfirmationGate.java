@@ -164,38 +164,63 @@ public class AgentConfirmationGate {
     public boolean filter(HttpServletRequest request, HttpServletResponse response, FilterChain chain,
                           ZeroTrustSubject subject, ZeroTrustAction action) throws IOException, ServletException {
         if (callGuard != null) {
-            AgentCallGuard.Admission admission = callGuard.admit(subject, null);
-            if (!admission.admitted()) {
-                if (!enforcing.getAsBoolean()) {
-                    log.info("[AgentConfirmationGate][SHADOW] Agent call limit reached; letting request on: "
-                            + "agentId={}, scope={}, limit={}", subject.agentId(), admission.scope(), admission.limit());
-                } else {
-                    response.setHeader("Retry-After", String.valueOf(admission.retryAfterSeconds()));
-                    writeRefusal(response, request, CALL_LIMIT, "The agent passed its call limit; slow down",
-                            Map.of("scope", admission.scope(), "limit", admission.limit(),
-                                    "retryAfterSeconds", admission.retryAfterSeconds()));
-                    callGuard.outcome(subject, true);
+            AgentCallGuard.Admission admission;
+            try {
+                admission = callGuard.admit(subject, null);
+            } catch (RuntimeException e) {
+                log.error("Evaluating agent call guard failed: agentId={}", subject.agentId(), e);
+                if (enforcing.getAsBoolean()) {
+                    writeAnalysisBusy(response, request);
                     return false;
                 }
+                admission = null;
             }
-            request.setAttribute(BridgeRequestAttributes.AGENT_RECENT_CALLS, admission.calls());
+            if (admission != null) {
+                if (!admission.admitted()) {
+                    if (!enforcing.getAsBoolean()) {
+                        log.info("[AgentConfirmationGate][SHADOW] Agent call limit reached; letting request on: "
+                                + "agentId={}, scope={}, limit={}", subject.agentId(), admission.scope(), admission.limit());
+                    } else {
+                        response.setHeader("Retry-After", String.valueOf(admission.retryAfterSeconds()));
+                        writeRefusal(response, request, CALL_LIMIT, "The agent passed its call limit; slow down",
+                                Map.of("scope", admission.scope(), "limit", admission.limit(),
+                                        "retryAfterSeconds", admission.retryAfterSeconds()));
+                        recordCallGuardOutcomeSafely(subject, true);
+                        return false;
+                    }
+                }
+                request.setAttribute(BridgeRequestAttributes.AGENT_RECENT_CALLS, admission.calls());
+            }
         }
         Outcome outcome;
         try {
             outcome = decide(request, response, chain, subject, action);
         } catch (Unreadable unreadable) {
-            response.setHeader("Retry-After", String.valueOf(UNREADABLE_RETRY_AFTER_SECONDS));
-            writeRefusal(response, request, ANALYSIS_BUSY,
-                    "What bounds this agent's requests could not be read; send the request again shortly",
-                    Map.of("retryAfterSeconds", UNREADABLE_RETRY_AFTER_SECONDS));
+            writeAnalysisBusy(response, request);
             return false;
         }
         if (callGuard != null && outcome != Outcome.WAITS) {
             int status = response.getStatus();
-            callGuard.outcome(subject, outcome == Outcome.REFUSED || status == HttpServletResponse.SC_UNAUTHORIZED
+            recordCallGuardOutcomeSafely(subject, outcome == Outcome.REFUSED || status == HttpServletResponse.SC_UNAUTHORIZED
                     || status == HttpServletResponse.SC_FORBIDDEN);
         }
         return outcome == Outcome.WENT;
+    }
+
+    private void writeAnalysisBusy(HttpServletResponse response, HttpServletRequest request) throws IOException {
+        response.setHeader("Retry-After", String.valueOf(UNREADABLE_RETRY_AFTER_SECONDS));
+        writeRefusal(response, request, ANALYSIS_BUSY,
+                "What bounds this agent's requests could not be read; send the request again shortly",
+                Map.of("retryAfterSeconds", UNREADABLE_RETRY_AFTER_SECONDS));
+    }
+
+    private void recordCallGuardOutcomeSafely(ZeroTrustSubject subject, boolean refused) {
+        try {
+            callGuard.outcome(subject, refused);
+        } catch (RuntimeException e) {
+            log.error("Recording agent call guard outcome failed: agentId={}, refused={}",
+                    subject.agentId(), refused, e);
+        }
     }
 
     /** How the gate answered a request. */
@@ -331,10 +356,22 @@ public class AgentConfirmationGate {
             return false;
         }
         String trigger = AgentConfirmation.DECISION_CHALLENGE;
-        Optional<AgentConfirmation> asked = confirmations.request(new AgentConfirmationService.ConfirmationRequest(
-                subject, hash, request.getMethod(), target(request), trigger,
-                reason(subject, trigger, null, clock.instant()), correlationId(request), linkBase(request),
-                request.getAttribute(BOUND_BODY_BYTES) instanceof Long bodyBytes ? bodyBytes : null));
+        Optional<AgentConfirmation> asked;
+        try {
+            asked = confirmations.request(new AgentConfirmationService.ConfirmationRequest(
+                    subject, hash, request.getMethod(), target(request), trigger,
+                    reason(subject, trigger, null, clock.instant()), correlationId(request), linkBase(request),
+                    request.getAttribute(BOUND_BODY_BYTES) instanceof Long bodyBytes ? bodyBytes : null));
+        } catch (RuntimeException e) {
+            log.error("Requesting an agent confirmation for a decided CHALLENGE failed: agentId={}",
+                    subject.agentId(), e);
+            if (enforcing.getAsBoolean()) {
+                writeAnalysisBusy(response, request);
+                request.setAttribute(ASKED_IN_REQUEST, Boolean.TRUE);
+                return true;
+            }
+            return false;
+        }
         writeConfirmationRequired(response, request, asked.orElse(null), trigger);
         request.setAttribute(ASKED_IN_REQUEST, asked.isPresent());
         return true;

@@ -294,6 +294,7 @@ class MfaCodeSenderChoiceIntegrationTest {
                 "contexa.iam.seed.admin.username=" + ADMIN,
                 "contexa.iam.seed.admin.password=" + PASSWORD,
                 "contexa.iam.seed.admin.email=" + ADDRESS,
+                "contexa.auth.ott.code-to-console=false",
                 // the limits a mail setting of an application carries: without them a silent mail server holds the request
                 "spring.mail.properties.mail.smtp.connectiontimeout=2000",
                 "spring.mail.properties.mail.smtp.timeout=2000",

@@ -62,6 +62,7 @@ dependencies {
     // Contexa's own OpenAI client reads the connection the way Spring AI's OpenAI auto-configuration does (as in 3.x, where
     // Contexa's model calls went through a request factory of its own)
     compileOnly 'org.springframework.ai:spring-ai-autoconfigure-model-openai'
+    compileOnly 'org.springframework.ai:spring-ai-autoconfigure-model-ollama'
     // the class names of Spring AI's auto-configurations that Contexa orders itself against, checked on the test class path
     testImplementation 'org.springframework.ai:spring-ai-autoconfigure-model-anthropic'
     testImplementation 'org.springframework.ai:spring-ai-autoconfigure-model-openai'

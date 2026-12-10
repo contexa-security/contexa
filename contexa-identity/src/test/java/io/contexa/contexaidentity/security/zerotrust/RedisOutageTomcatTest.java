@@ -98,7 +98,7 @@ class RedisOutageTomcatTest {
             .withExposedPorts(6379)
             .withCreateContainerCmdModifier(command -> {
                 command.withName("p3infra-redis-" + UUID.randomUUID());
-                command.getHostConfig().withPortBindings(new PortBinding(Ports.Binding.bindPort(REDIS_PORT), ExposedPort.tcp(6379)));
+                command.getHostConfig().withPortBindings(new PortBinding(Ports.Binding.bindIpAndPort("127.0.0.1", REDIS_PORT), ExposedPort.tcp(6379)));
             });
 
     static {

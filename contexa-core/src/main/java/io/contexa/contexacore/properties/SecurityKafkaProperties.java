@@ -55,7 +55,7 @@ public class SecurityKafkaProperties {
         /** Default {@code ctxa.<application>.soar-action-events}. */
         private String soarAction;
         /** Number of partitions for auto-created security event topics (at least 1). */
-        private int eventPartitions = 3;
+        private int eventPartitions = 12;
         /** Number of partitions for the auto-created dead-letter queue topic (at least 1). */
         private int dlqPartitions = 1;
         /** Replication factor for the DLQ topic; 0 uses the broker default so min.insync.replicas clusters stay safe. */

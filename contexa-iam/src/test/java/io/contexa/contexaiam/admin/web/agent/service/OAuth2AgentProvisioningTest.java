@@ -245,6 +245,7 @@ class OAuth2AgentProvisioningTest {
         Users account = new Users();
         account.setId(11L);
         account.setUsername("agent-1");
+        account.setEmail("agent-1" + OAuth2AgentProvisioning.ACCOUNT_EMAIL_DOMAIN);
         account.setEnabled(true);
         when(userRepository.findByUsername("agent-1")).thenReturn(Optional.of(account));
 
@@ -269,6 +270,7 @@ class OAuth2AgentProvisioningTest {
         Users account = new Users();
         account.setId(11L);
         account.setUsername("agent-1");
+        account.setEmail("agent-1" + OAuth2AgentProvisioning.ACCOUNT_EMAIL_DOMAIN);
         when(userRepository.findByUsername("agent-1")).thenReturn(Optional.of(account));
         when(jdbc.update(eq("delete from ctxa_oauth2_registered_client where client_id = ?"), anyString())).thenReturn(1);
 

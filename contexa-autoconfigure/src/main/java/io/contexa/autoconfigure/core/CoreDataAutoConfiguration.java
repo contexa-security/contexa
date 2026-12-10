@@ -17,6 +17,8 @@ package io.contexa.autoconfigure.core;
 
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import jakarta.persistence.EntityManagerFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -95,6 +97,9 @@ public class CoreDataAutoConfiguration implements EnvironmentAware {
             "hibernate.jdbc.use_scrollable_resultset", "true");
 
     static final String POOL_NAME = "contexa-db";
+    private static final int DISTRIBUTED_DEFAULT_MAX_POOL_SIZE = 16;
+    private static final int DISTRIBUTED_DEFAULT_MIN_IDLE = 4;
+    private static final Logger log = LoggerFactory.getLogger(CoreDataAutoConfiguration.class);
 
     private Environment environment;
 
@@ -117,7 +122,37 @@ public class CoreDataAutoConfiguration implements EnvironmentAware {
     @ConditionalOnMissingBean(name = "contexaDataSource")
     public DataSource contexaDataSource(ContexaDataSourceProperties properties, ContexaStores contexaStores) {
         ContexaDataSourceIsolation.validate(properties, environment);
+        applyDistributedPoolDefaultsIfUnset(properties, environment, POOL_NAME);
         return new RequestBoundDataSource(properties.initializeDataSource(POOL_NAME), contexaStores.database());
+    }
+
+    static void applyDistributedPoolDefaultsIfUnset(ContexaDataSourceProperties properties,
+                                                    Environment environment,
+                                                    String poolLabel) {
+        if (environment == null || properties == null || properties.getHikari() == null) {
+            return;
+        }
+        String mode = environment.getProperty("contexa.infrastructure.mode", "standalone");
+        if (!"distributed".equalsIgnoreCase(mode.trim())) {
+            return;
+        }
+        boolean maxSet = environment.containsProperty("contexa.datasource.hikari.maximum-pool-size")
+                || environment.containsProperty("contexa.datasource.hikari.maximumPoolSize")
+                || environment.containsProperty("CONTEXA_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE");
+        boolean minSet = environment.containsProperty("contexa.datasource.hikari.minimum-idle")
+                || environment.containsProperty("contexa.datasource.hikari.minimumIdle")
+                || environment.containsProperty("CONTEXA_DATASOURCE_HIKARI_MINIMUM_IDLE");
+        if (!maxSet && properties.getHikari().getMaximumPoolSize() == 48) {
+            properties.getHikari().setMaximumPoolSize(DISTRIBUTED_DEFAULT_MAX_POOL_SIZE);
+            if (!minSet && properties.getHikari().getMinimumIdle() == 8) {
+                properties.getHikari().setMinimumIdle(DISTRIBUTED_DEFAULT_MIN_IDLE);
+            } else if (properties.getHikari().getMinimumIdle() > DISTRIBUTED_DEFAULT_MAX_POOL_SIZE) {
+                properties.getHikari().setMinimumIdle(DISTRIBUTED_DEFAULT_MAX_POOL_SIZE);
+            }
+            log.info("[Contexa] Distributed mode active without explicit contexa.datasource.hikari.maximum-pool-size; "
+                    + "sizing pool '{}' to maximumPoolSize={}, minimumIdle={} to protect shared PostgreSQL max_connections.",
+                    poolLabel, properties.getHikari().getMaximumPoolSize(), properties.getHikari().getMinimumIdle());
+        }
     }
 
     @Bean(name = "contexaEntityManagerFactory", defaultCandidate = false)

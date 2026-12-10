@@ -23,6 +23,11 @@ data/
 **/*.MD
 !README.md
 # Local secrets and internal files must never enter a build context
+.env
+.env.*
+*.mmdb
+*.p12
+*.jks
 *API_KEY*
 *APIKEY*
 **/APIKEY.md

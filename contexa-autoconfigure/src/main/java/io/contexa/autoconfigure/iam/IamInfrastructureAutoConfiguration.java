@@ -23,6 +23,7 @@ import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.security.HeldBean;
 import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import io.contexa.contexacommon.security.bridge.web.BridgeResolutionFilter;
+import io.contexa.contexacore.autonomous.agent.AgentScopeService;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.repository.ProtectableRapidReentryRepository;
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService;
@@ -167,6 +168,14 @@ public class IamInfrastructureAutoConfiguration {
     public SmartInitializingSingleton protectableAdvisorStores(
             ObjectProvider<AuthorizationManagerMethodInterceptor> advisor, ObjectProvider<ContexaStores> contexaStores) {
         return () -> contexaStores.ifAvailable(stores -> advisor.ifAvailable(found -> found.setContexaStores(stores)));
+    }
+
+    /** Wires AgentScopeService into the advisor once singletons exist so @Service @Protectable(EXPORT) enforces narrowing. */
+    @Bean(name = "contexaProtectableAdvisorAgentScope")
+    public SmartInitializingSingleton protectableAdvisorAgentScope(
+            ObjectProvider<AuthorizationManagerMethodInterceptor> advisor,
+            ObjectProvider<AgentScopeService> agentScopeService) {
+        return () -> agentScopeService.ifAvailable(scope -> advisor.ifAvailable(found -> found.setAgentScopeService(scope)));
     }
 
     @Bean(name = "contexaProtectableLlmSuppressionWriter")
