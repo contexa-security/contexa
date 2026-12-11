@@ -472,6 +472,8 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         body.put("redirectUrl", redirectUrl);
 
         if (WebUtil.isApiOrAjaxRequest(request)) {
+            log.warn("[Contexa][Enforce] BLOCK enforced (403): user={}, path={} {}, redirectUrl={}",
+                    userId, request.getMethod(), request.getRequestURI(), redirectUrl);
             responseWriter.writeErrorResponse(
                     response,
                     HttpServletResponse.SC_FORBIDDEN,
@@ -480,6 +482,8 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
                     request.getRequestURI(),
                     body);
         } else {
+            log.warn("[Contexa][Enforce] BLOCK enforced (redirect): user={}, path={} {}, target={}",
+                    userId, request.getMethod(), request.getRequestURI(), redirectUrl);
             response.sendRedirect(redirectUrl);
         }
     }
@@ -530,6 +534,8 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         response.setHeader("Retry-After", String.valueOf(RETRY_AFTER_SECONDS));
 
         if (WebUtil.isApiOrAjaxRequest(request)) {
+            log.warn("[Contexa][Enforce] ESCALATE enforced (423): path={} {}, retryAfterSeconds={}",
+                    request.getMethod(), request.getRequestURI(), RETRY_AFTER_SECONDS);
             responseWriter.writeErrorResponse(
                     response,
                     423,
@@ -538,6 +544,8 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
                     request.getRequestURI(),
                     body);
         } else {
+            log.warn("[Contexa][Enforce] ESCALATE enforced (redirect): path={} {}, target={}",
+                    request.getMethod(), request.getRequestURI(), redirectUrl);
             response.sendRedirect(redirectUrl);
         }
     }

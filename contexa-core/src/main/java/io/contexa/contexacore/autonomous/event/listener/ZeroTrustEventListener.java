@@ -159,6 +159,8 @@ public class ZeroTrustEventListener {
     private void processAuthorizationEvent(ZeroTrustSpringEvent event) {
         SkipCheck skip = evaluateSkip(event, generateAuthorizationContextBindingHash(event), true);
         if (skip != null) {
+            log.info("[Contexa][Protectable] Reused active decision without new LLM call: user={}, resource={}, activeAction={}, reason={}",
+                    decisionKey(event), event.getResource(), skip.currentAction(), skip.reason());
             recordUnanalysed(event, skip.currentAction());
             ZeroTrustCoverageCounter counter = coverageCounter;
             if (counter != null) {

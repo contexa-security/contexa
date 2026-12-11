@@ -544,8 +544,12 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
         String challengeNoticeUrl = buildChallengeNoticeUrl(mfaPageUrl, request);
 
         if (ZeroTrustScreens.isBrowserNavigation(request)) {
+            log.warn("[Contexa][Enforce] CHALLENGE enforced (MFA step-up redirect): user={}, path={} {}, target={}",
+                    extractUserId(request), request.getMethod(), request.getRequestURI(), challengeNoticeUrl);
             response.sendRedirect(challengeNoticeUrl);
         } else {
+            log.warn("[Contexa][Enforce] CHALLENGE enforced (MFA step-up 401): user={}, path={} {}, mfaUrl={}",
+                    extractUserId(request), request.getMethod(), request.getRequestURI(), mfaPageUrl);
             writeMfaChallengeResponse(response, request, context, mfaPageUrl, challengeNoticeUrl);
         }
     }
@@ -629,9 +633,13 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
         String stepUpUrl = sandboxStepUp.stepUpUrl(request);
         String challengeNoticeUrl = ZeroTrustScreens.challengeRequired(request, stepUpUrl);
         if (ZeroTrustScreens.isBrowserNavigation(request)) {
+            log.warn("[Contexa][Enforce] CHALLENGE enforced (SANDBOX step-up redirect): user={}, path={} {}, target={}",
+                    extractUserId(request), request.getMethod(), request.getRequestURI(), challengeNoticeUrl);
             response.sendRedirect(challengeNoticeUrl);
             return;
         }
+        log.warn("[Contexa][Enforce] CHALLENGE enforced (SANDBOX step-up 401): user={}, path={} {}, stepUpUrl={}",
+                extractUserId(request), request.getMethod(), request.getRequestURI(), stepUpUrl);
         Map<String, Object> responseBody = new HashMap<>();
         responseBody.put("error", "MFA_CHALLENGE_REQUIRED");
         responseBody.put("code", CHALLENGE_CODE);
@@ -656,9 +664,14 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
     private void writeChallengeWithoutProcedure(HttpServletResponse response, HttpServletRequest request)
             throws IOException {
         if (ZeroTrustScreens.isBrowserNavigation(request)) {
-            response.sendRedirect(ZeroTrustScreens.challengeRequiredWithoutStepUp(request));
+            String target = ZeroTrustScreens.challengeRequiredWithoutStepUp(request);
+            log.warn("[Contexa][Enforce] CHALLENGE enforced (no MFA flow configured, redirect): user={}, path={} {}, target={}",
+                    extractUserId(request), request.getMethod(), request.getRequestURI(), target);
+            response.sendRedirect(target);
             return;
         }
+        log.warn("[Contexa][Enforce] CHALLENGE enforced (no MFA flow configured, 401): user={}, path={} {}",
+                extractUserId(request), request.getMethod(), request.getRequestURI());
         Map<String, Object> responseBody = new HashMap<>();
         responseBody.put("error", CHALLENGE_CODE);
         responseBody.put("code", CHALLENGE_CODE);

@@ -15,7 +15,13 @@
  */
 package io.contexa.contexaiam.security.xacml.pep.interceptor;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.contexa.contexacore.SecurityEventContext;
+import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
+import org.slf4j.LoggerFactory;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustAccessDeniedException;
@@ -1094,6 +1100,47 @@ class AuthorizationManagerMethodInterceptorTest {
                     });
 
             verify(methodInvocation, never()).proceed();
+        }
+
+        @Test
+        @DisplayName("SHADOW mode: sync evaluation logs observed AI action instead of misleading action=ALLOW")
+        void shadow_syncEvaluation_logsObservedActionInsteadOfAllow() throws Throwable {
+            Method method = SyncProtectableService.class.getMethod("protectedMethod");
+            when(methodInvocation.getMethod()).thenReturn(method);
+            when(methodInvocation.getThis()).thenReturn(new SyncProtectableService());
+            when(rapidReentryGuard.tryAcquire(eq(authentication), eq(methodInvocation), anyString())).thenReturn(true);
+            when(methodInvocation.proceed()).thenReturn("protected");
+            interceptor.setSynchronousProtectableDecisionService(synchronousProtectableDecisionService);
+
+            SecurityZeroTrustProperties shadow = new SecurityZeroTrustProperties();
+            shadow.setMode(SecurityZeroTrustProperties.EnforcementMode.SHADOW);
+            interceptor.setSecurityZeroTrustProperties(shadow);
+
+            SecurityEventContext ctx = new SecurityEventContext();
+            ctx.getMetadata().put("processingResult", ProcessingResult.builder().action("CHALLENGE").build());
+            SynchronousProtectableDecisionService.SyncDecisionResult syncResult =
+                    new SynchronousProtectableDecisionService.SyncDecisionResult(
+                            null, "ctx-hash", ZeroTrustAction.ALLOW, null, ctx);
+            when(synchronousProtectableDecisionService.analyze(methodInvocation, authentication))
+                    .thenReturn(syncResult);
+
+            Logger logger = (Logger) LoggerFactory.getLogger(AuthorizationManagerMethodInterceptor.class);
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                Object result = interceptor.invoke(methodInvocation);
+                assertThat(result).isEqualTo("protected");
+            } finally {
+                logger.detachAppender(appender);
+            }
+
+            List<String> messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            assertThat(messages).anySatisfy(msg ->
+                    assertThat(msg).contains("Sync evaluation observed (SHADOW, not enforced)")
+                            .contains("observedAction=CHALLENGE"));
+            assertThat(messages).noneSatisfy(msg ->
+                    assertThat(msg).contains("Sync evaluation passed").contains("action=ALLOW"));
         }
     }
 }

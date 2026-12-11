@@ -1783,6 +1783,17 @@
                         window.location.href = redirectTarget;
                         return new Promise(() => {});
                     }
+                    if (data.error === 'ZERO_TRUST_CHALLENGE') {
+                        challengeError = true;
+                        var noStepUpTarget = data.challengeNoticeUrl || '/contexa/zero-trust/challenge-required?stepUp=none';
+                        ContexaMFAUtils.log(
+                            `Zero Trust challenge without MFA flow detected, redirecting to: ${noStepUpTarget}`,
+                            'info',
+                            data
+                        );
+                        window.location.href = noStepUpTarget;
+                        return new Promise(() => {});
+                    }
                 } catch (e) {
                 }
 
@@ -1817,6 +1828,17 @@
                         return new Promise(() => {});
                     }
 
+                    if (data.error === 'ZERO_TRUST_BLOCK') {
+                        var blockTarget = data.redirectUrl || '/contexa/zero-trust/blocked';
+                        ContexaMFAUtils.log(
+                            `Zero Trust block detected, redirecting to: ${blockTarget}`,
+                            'info',
+                            data
+                        );
+                        window.location.href = blockTarget;
+                        return new Promise(() => {});
+                    }
+
                     if (data.error === 'BLOCK_MFA_FAILED' && data.redirectUrl) {
                         ContexaMFAUtils.log(
                             `Block MFA failed (${data.failCount}/${data.maxAttempts}), redirecting to: ${data.redirectUrl}`,
@@ -1835,13 +1857,14 @@
                     const clonedResponse = response.clone();
                     const data = await clonedResponse.json();
 
-                    if (data.error === 'SECURITY_REVIEW_IN_PROGRESS' && data.redirectUrl) {
+                    if ((data.error === 'SECURITY_REVIEW_IN_PROGRESS' || data.error === 'ZERO_TRUST_ESCALATE')) {
+                        var escalateTarget = data.redirectUrl || '/contexa/zero-trust/analysis-pending';
                         ContexaMFAUtils.log(
-                            `Security review in progress, redirecting to: ${data.redirectUrl}`,
+                            `Security review in progress, redirecting to: ${escalateTarget}`,
                             'info',
                             data
                         );
-                        window.location.href = data.redirectUrl;
+                        window.location.href = escalateTarget;
                         return new Promise(() => {});
                     }
                 } catch (e) {

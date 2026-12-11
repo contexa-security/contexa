@@ -131,6 +131,7 @@ public class ChallengeResolution {
             if (blockingSignalBroadcaster != null) {
                 blockingSignalBroadcaster.registerUnblock(userId);
             }
+            log.info("[Contexa][StepUp] CHALLENGE resolved -> ALLOW for current session context: user={}", userId);
             return true;
         } catch (Exception e) {
             log.error("[MFA] Failed to set action to ALLOW for user: {}", userId, e);

@@ -397,6 +397,27 @@ class SandboxStepUpServiceTest {
         assertThat(service.situation(request, alice)).isNull();
     }
 
+    @Test
+    @DisplayName("without mail configured, codeToConsole=true allows local SANDBOX step-up code issuance and verification")
+    void codeToConsoleAllowsLocalStepUpWithoutMailSender() {
+        when(email.isMailSenderConfigured()).thenReturn(false);
+        when(actions.getCurrentAction(eq("alice"), any())).thenReturn(ZeroTrustAction.CHALLENGE);
+        bridged("brg_alice", "alice@corp.example");
+
+        assertThat(service.situation(request, alice).oneTimeCode()).isFalse();
+        assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.UNAVAILABLE);
+
+        service.setCodeToConsole(true);
+        when(oneTimeTokens.generate(any())).thenReturn(new DefaultOneTimeToken("console-code-1234", "step-up:42", Instant.now()));
+        when(oneTimeTokens.consume(any())).thenReturn(new DefaultOneTimeToken("console-code-1234", "step-up:42", Instant.now()));
+
+        assertThat(service.situation(request, alice).oneTimeCode()).isTrue();
+        assertThat(service.sendCode(request, alice)).isEqualTo(SandboxStepUpService.CodeSending.SENT);
+        verify(email, never()).sendHtmlMessage(anyString(), anyString(), anyString());
+        assertThat(service.verifyCode(request, alice, "console-code-1234")).isTrue();
+        verify(resolution, times(1)).releaseChallenge(eq("alice"), any(), eq(request), any());
+    }
+
     private static AuthenticationStamp stamp(boolean mfa, Instant at) {
         return new AuthenticationStamp("alice", "Alice", "USER", true, "OIDC", "IDP", "AAL2", mfa, at, null,
                 List.of(), null);

@@ -419,7 +419,9 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
             additionalFields.put("shadowReason", resolveSuppressionReason(event));
             log.info("[SecurityDecisionEnforcementHandler][SHADOW] Observation-only: decision remembered for SHADOW only, nothing applied. userId={}, ztAction={}, proposedAction={}",
                     userId, ztAction, result.getProposedAction());
-            return rememberInShadow(userId, event, result, ztAction, additionalFields, technicalChallenge, observationId, contextBindingHash);
+            Enforcement shadowOutcome = rememberInShadow(userId, event, result, ztAction, additionalFields, technicalChallenge, observationId, contextBindingHash);
+            logDecisionSummary(false, userId, event, result, ztAction, shadowOutcome);
+            return shadowOutcome;
         }
 
         // The persisted observation is both the audit record of the decision and the idempotency
@@ -444,6 +446,7 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         }
         releaseDecisionAuditPending(actionRedisRepository, userId, contextBindingHash, event);
         if (written == ZeroTrustActionRepository.FinalActionWrite.KEPT_STRICTER) {
+            logDecisionSummary(true, userId, event, result, ztAction, Enforcement.KEPT_STRICTER);
             return Enforcement.KEPT_STRICTER;
         }
 
@@ -453,7 +456,73 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         if (ztAction == ZeroTrustAction.BLOCK) {
             handleBlockDecision(userId, event, result);
         }
+        logDecisionSummary(true, userId, event, result, ztAction, Enforcement.APPLIED);
         return Enforcement.APPLIED;
+    }
+
+    private void logDecisionSummary(boolean enforcing, String userId, SecurityEvent event, ProcessingResult result,
+                                    ZeroTrustAction ztAction, Enforcement outcome) {
+        String mode = enforcing ? "ENFORCE" : "SHADOW";
+        String resource = firstNonBlank(
+                metadataText(event, "resourceId"),
+                metadataText(event, "resource"),
+                "unknown");
+        String httpMethod = metadataText(event, "httpMethod");
+        String requestPath = firstNonBlank(
+                metadataText(event, "requestPath"),
+                metadataText(event, "requestUri"),
+                "-");
+        String pathDisplay = httpMethod != null && !httpMethod.isBlank() ? httpMethod + " " + requestPath : requestPath;
+        String codes = formatReasonCodes(result);
+        String summary = summarizeReasoning(result.getReasoning());
+        String effect = describeDecisionEffect(enforcing, ztAction, outcome);
+        log.info("[Contexa][Decision] mode={}, user={}, resource={}, path={}, action={}, outcome={}, latencyMs={}, reasonCodes={}, reasoning=\"{}\", effect=\"{}\"",
+                mode, userId, resource, pathDisplay, ztAction, outcome, result.getProcessingTimeMs(), codes, summary, effect);
+    }
+
+    private static String firstNonBlank(String... candidates) {
+        for (String candidate : candidates) {
+            if (candidate != null && !candidate.isBlank()) {
+                return candidate;
+            }
+        }
+        return "unknown";
+    }
+
+    private static String formatReasonCodes(ProcessingResult result) {
+        if (result == null || result.getReasonCodes() == null || result.getReasonCodes().isEmpty()) {
+            return "[]";
+        }
+        List<String> items = new ArrayList<>();
+        for (var citation : result.getReasonCodes()) {
+            if (citation == null) {
+                continue;
+            }
+            if (citation.fact() != null && !citation.fact().isBlank()) {
+                items.add(citation.code() + ":" + citation.fact());
+            } else if (citation.code() != null && !citation.code().isBlank()) {
+                items.add(citation.code());
+            }
+        }
+        return items.toString();
+    }
+
+    private static String describeDecisionEffect(boolean enforcing, ZeroTrustAction ztAction, Enforcement outcome) {
+        if (!enforcing) {
+            return ztAction == ZeroTrustAction.ALLOW
+                    ? "Observed only (SHADOW); access permitted"
+                    : "Observed only (SHADOW); in ENFORCE mode this would enforce " + ztAction;
+        }
+        if (outcome == Enforcement.KEPT_STRICTER) {
+            return "Stricter active restriction retained for this user";
+        }
+        return switch (ztAction) {
+            case ALLOW -> "Access permitted; subsequent same-context async calls reuse ALLOW";
+            case CHALLENGE -> "Step-up/MFA verification required on current sync call or next request";
+            case BLOCK -> "User access blocked immediately";
+            case ESCALATE -> "Access held pending security review (HTTP 423)";
+            case PENDING_ANALYSIS -> "Analysis pending";
+        };
     }
 
     /**

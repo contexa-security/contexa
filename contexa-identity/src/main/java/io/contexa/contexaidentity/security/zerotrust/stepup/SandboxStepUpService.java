@@ -188,6 +188,12 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     private final int maxCodeAnswers;
     @Nullable
     private BridgeUserMirrorSyncService userMirror;
+    /** Development and local runs without SMTP: verification codes are also printed to the server log. */
+    private volatile boolean codeToConsole;
+
+    public void setCodeToConsole(boolean codeToConsole) {
+        this.codeToConsole = codeToConsole;
+    }
 
     /**
      * @param maxCodeAnswers the answers a session context gets for a one-time code, the setting of Contexa's own MFA
@@ -316,10 +322,25 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         }
         try {
             OneTimeToken token = stepUpCodes.generate(new GenerateOneTimeTokenRequest(codeKey(situation.user())));
-            email.sendHtmlMessage(situation.user().getEmail(), "Your verification code",
-                    "<p>Your verification code is: <strong style=\"font-size:1.2em;\">" + token.getTokenValue()
-                            + "</strong></p><p>It expires in a few minutes. If you did not ask for it, ignore this "
-                            + "email.</p>");
+            boolean mailConfigured = email != null && email.isMailSenderConfigured();
+            if (mailConfigured) {
+                try {
+                    email.sendHtmlMessage(situation.user().getEmail(), "Your verification code",
+                            "<p>Your verification code is: <strong style=\"font-size:1.2em;\">" + token.getTokenValue()
+                                    + "</strong></p><p>It expires in a few minutes. If you did not ask for it, ignore this "
+                                    + "email.</p>");
+                } catch (RuntimeException mailFailure) {
+                    if (!codeToConsole) {
+                        throw mailFailure;
+                    }
+                    log.warn("[StepUp] Verification email delivery failed (codeToConsole=true fallback active): decisionKey={}, reason={}",
+                            situation.decisionKey(), mailFailure.getMessage());
+                }
+            }
+            if (codeToConsole) {
+                log.warn("[StepUp][OTT] Verification code for {} ({}): {}",
+                        situation.decisionKey(), situation.user().getEmail(), token.getTokenValue());
+            }
             keepAsIssued(sessionContext(request, situation.decisionKey()), token);
             return CodeSending.SENT;
         } catch (RuntimeException e) {
@@ -497,10 +518,25 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         String context = sessionContext(request, situation.decisionKey());
         try {
             OneTimeToken token = stepUpCodes.generate(new GenerateOneTimeTokenRequest(addressCodeKey(user)));
-            email.sendHtmlMessage(waiting, "Confirm your email address",
-                    "<p>Your code to confirm this email address is: <strong style=\"font-size:1.2em;\">"
-                            + token.getTokenValue() + "</strong></p><p>It expires in a few minutes. If you did not "
-                            + "ask for it, ignore this email.</p>");
+            boolean mailConfigured = email != null && email.isMailSenderConfigured();
+            if (mailConfigured) {
+                try {
+                    email.sendHtmlMessage(waiting, "Confirm your email address",
+                            "<p>Your code to confirm this email address is: <strong style=\"font-size:1.2em;\">"
+                                    + token.getTokenValue() + "</strong></p><p>It expires in a few minutes. If you did not "
+                                    + "ask for it, ignore this email.</p>");
+                } catch (RuntimeException mailFailure) {
+                    if (!codeToConsole) {
+                        throw mailFailure;
+                    }
+                    log.warn("[StepUp] Address confirmation email delivery failed (codeToConsole=true fallback active): decisionKey={}, reason={}",
+                            situation.decisionKey(), mailFailure.getMessage());
+                }
+            }
+            if (codeToConsole) {
+                log.warn("[StepUp][OTT] Address confirmation code for {} ({}): {}",
+                        situation.decisionKey(), waiting, token.getTokenValue());
+            }
             options.put(ADDRESS_ISSUED + context + ":" + fingerprint(token.getTokenValue()), waiting);
             options.clearCount(ADDRESS_ANSWERS + context);
             return CodeSending.SENT;
@@ -763,9 +799,10 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         }
     }
 
-    /** A code can be mailed to the address: codes and mail are configured, and it is no address made up for a user. */
+    /** A code can be delivered to the address: codes and either mail or console delivery are configured, and it is no synthetic address. */
     private boolean mailable(@Nullable String address) {
-        return stepUpCodes != null && email != null && email.isMailSenderConfigured() && address != null
+        boolean mailConfigured = email != null && email.isMailSenderConfigured();
+        return stepUpCodes != null && (mailConfigured || codeToConsole) && address != null
                 && address.contains("@")
                 && !address.toLowerCase(Locale.ROOT).endsWith("@" + syntheticEmailDomain.toLowerCase(Locale.ROOT));
     }

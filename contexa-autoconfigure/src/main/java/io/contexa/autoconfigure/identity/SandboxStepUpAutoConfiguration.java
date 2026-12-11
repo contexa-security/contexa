@@ -48,6 +48,7 @@ import io.contexa.contexaidentity.security.zerotrust.stepup.SandboxStepUpControl
 import io.contexa.contexaidentity.security.zerotrust.stepup.SandboxStepUpService;
 import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
 import io.contexa.contexacommon.jdbc.LibraryTableNames;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
@@ -72,6 +73,7 @@ import org.springframework.security.web.webauthn.management.WebAuthnRelyingParty
  * {@link StepUpOptionsStoreAutoConfiguration}. In mode FULL Contexa's main chain signs the application's users in and its
  * own MFA answers a CHALLENGE, so none of this is created. The mode decides it, not the ownership.
  */
+@Slf4j
 @AutoConfiguration
 @AutoConfigureAfter({IdentitySecurityCoreAutoConfiguration.class, IdentityWebAuthnAutoConfiguration.class,
         IdentityServiceAutoConfiguration.class})
@@ -121,14 +123,26 @@ public class SandboxStepUpAutoConfiguration {
                 && PasskeyLibrary.available(SandboxStepUpAutoConfiguration.class.getClassLoader())
                 ? Webauthn4jRelyingParty.create(entities, credentials, authContextProperties, environment) : null;
 
+        EmailService resolvedEmail = emailService.getIfAvailable();
         SandboxStepUpService service = new SandboxStepUpService(actionRepository, resolution, userRepository,
                 bridgeProperties.getSync().getSyntheticEmailDomain(), contexaStepUpOptionsStore,
-                stepUpCodes, emailService.getIfAvailable(), relyingParty, entities,
+                stepUpCodes, resolvedEmail, relyingParty, entities,
                 credentials, passkeyCreationOptionsCodec.getIfAvailable(DefaultPasskeyCreationOptionsCodec::new),
                 bridgeProperties.getStepUp().getReauthenticationUrl(),
                 authContextProperties.getMfa().getMaxRetryAttempts());
         // An address the application showed for a copy that has one waits for the user's proof of the address on record.
         service.setUserMirror(userMirror.getIfAvailable());
+        boolean mailConfigured = resolvedEmail != null && resolvedEmail.isMailSenderConfigured();
+        boolean toConsole = IdentityServiceAutoConfiguration.codeToConsole(authContextProperties, environment, mailConfigured);
+        service.setCodeToConsole(toConsole);
+        if (toConsole) {
+            log.warn("[Contexa][StepUp] One-time step-up codes are written to this log ({}), so SANDBOX CHALLENGE "
+                            + "verification works locally without a mail server; configure spring.mail.* or set "
+                            + "contexa.auth.ott.code-to-console=false for production.",
+                    authContextProperties.getOtt().getCodeToConsole() != null ? "contexa.auth.ott.code-to-console=true"
+                            : mailConfigured
+                            ? "profile " + String.join(",", environment.getActiveProfiles()) : "no mail server is configured");
+        }
         return service;
     }
 

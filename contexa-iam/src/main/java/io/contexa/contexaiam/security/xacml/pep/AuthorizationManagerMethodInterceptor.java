@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
+import io.contexa.contexacore.SecurityEventContext;
+import io.contexa.contexacore.autonomous.processor.ProcessingResult;
 import io.contexa.contexacore.autonomous.service.AuthorizationDenialRecorder;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.annotation.ResourceImportance;
@@ -188,7 +190,8 @@ public class AuthorizationManagerMethodInterceptor
                     publishEvent = false;
                     settledHere = ZeroTrustCoverageCounter.RAPID_REENTRY;
                     recordSuppressedProtectable(authentication, mi, "RAPID_REENTRY_ACTOR_SESSION");
-                    log.debug("[ZeroTrust] Rapid re-entry detected for async protectable. Access will proceed and analysis will be skipped.");
+                    log.info("[Contexa][Protectable] Skipped duplicate async analysis (rapid re-entry window): mode={}, user={}, resource={}",
+                            securityZeroTrustMode(), userIdForLog(authentication), buildResourceId(mi, protectable));
                 } else if (!rapidReentryAllowed) {
                     publishEvent = false;
                     settledHere = ZeroTrustCoverageCounter.RAPID_REENTRY_SYNC;
@@ -231,9 +234,12 @@ public class AuthorizationManagerMethodInterceptor
                         log.info("[ZeroTrust][SHADOW] stored decision observed for async Protectable but not enforced. resource={}, action={}",
                                 buildResourceId(mi, protectable), restriction);
                     } else {
+                        String resourceId = buildResourceId(mi, protectable);
+                        log.warn("[Contexa][Enforce] Blocked async @Protectable by active decision: user={}, resource={}, path={}, activeAction={}",
+                                userIdForLog(authentication), resourceId, requestSummaryForLog(), restriction);
                         publishEvent = false;
                         settledHere = gate.coverage();
-                        throw toZeroTrustAccessDeniedException(restriction, buildResourceId(mi, protectable));
+                        throw toZeroTrustAccessDeniedException(restriction, resourceId);
                     }
                 } else if (gate.passed()) {
                     // One of the few reads of a resource the host declared non-sensitive that pass while the
@@ -254,6 +260,9 @@ public class AuthorizationManagerMethodInterceptor
             }
 
             if (llmAnalysisAllowed && rapidReentryAllowed && decideInPlace) {
+                String syncResourceId = buildResourceId(mi, protectable);
+                log.info("[Contexa][Protectable] Sync evaluation started (waiting for AI decision before execution): mode={}, user={}, resource={}, path={}",
+                        securityZeroTrustMode(), userIdForLog(authentication), syncResourceId, requestSummaryForLog());
                 SynchronousProtectableDecisionService.SyncDecisionResult syncDecision;
                 try {
                     syncDecision = evaluateSynchronousProtectable(mi, authentication, escalatedOrDeclaredSync);
@@ -269,22 +278,26 @@ public class AuthorizationManagerMethodInterceptor
                         return proceed(mi);
                     }
                     log.error("[ZeroTrust][SHADOW] sync Protectable evaluation failed and was not enforced. Access will proceed. resource={}",
-                            buildResourceId(mi, protectable), syncEvaluationFailure);
+                            syncResourceId, syncEvaluationFailure);
                     publishEvent = false;
                     granted = true;
                     invoked = true;
                     return proceed(mi);
                 }
-                if (syncDecision.action() != ZeroTrustAction.ALLOW) {
-                    if (isEnforcementDisabled()) {
-                        log.info("[ZeroTrust][SHADOW] sync Protectable decision observed but not enforced. resource={}, action={}",
-                                buildResourceId(mi, protectable), syncDecision.action());
-                        publishEvent = false;
-                    } else {
-                        publishEvent = false;
-                        throw toZeroTrustAccessDeniedException(syncDecision, buildResourceId(mi, protectable));
-                    }
+                boolean shadowObserved = isEnforcementDisabled() || isShadowBoundaryEvent(syncDecision.event());
+                if (shadowObserved) {
+                    ZeroTrustAction observedAction = resolveObservedSyncAction(syncDecision);
+                    log.info("[Contexa][Protectable] Sync evaluation observed (SHADOW, not enforced): user={}, resource={}, path={}, observedAction={}",
+                            userIdForLog(authentication), syncResourceId, requestSummaryForLog(), observedAction);
+                    publishEvent = false;
+                } else if (syncDecision.action() != ZeroTrustAction.ALLOW) {
+                    log.warn("[Contexa][Enforce] Sync @Protectable denied before method execution: user={}, resource={}, path={}, action={}",
+                            userIdForLog(authentication), syncResourceId, requestSummaryForLog(), syncDecision.action());
+                    publishEvent = false;
+                    throw toZeroTrustAccessDeniedException(syncDecision, syncResourceId);
                 } else {
+                    log.info("[Contexa][Protectable] Sync evaluation passed: mode={}, user={}, resource={}, path={}, action=ALLOW",
+                            securityZeroTrustMode(), userIdForLog(authentication), syncResourceId, requestSummaryForLog());
                     publishEvent = false;
                 }
             }
@@ -845,6 +858,25 @@ public class AuthorizationManagerMethodInterceptor
                 : null;
     }
 
+    private static String userIdForLog(@Nullable Authentication authentication) {
+        HttpServletRequest req = currentRequest();
+        if (req != null) {
+            String resolved = ContexaIdentity.userId(req, authentication);
+            if (resolved != null && !resolved.isBlank()) {
+                return resolved;
+            }
+        }
+        return authentication != null && authentication.getName() != null ? authentication.getName() : "anonymous";
+    }
+
+    private static String requestSummaryForLog() {
+        HttpServletRequest req = currentRequest();
+        if (req == null) {
+            return "non-http";
+        }
+        return req.getMethod() + " " + req.getRequestURI();
+    }
+
     public void setAuthorizationDenialRecorder(AuthorizationDenialRecorder authorizationDenialRecorder) {
         this.authorizationDenialRecorder = authorizationDenialRecorder;
     }
@@ -878,6 +910,34 @@ public class AuthorizationManagerMethodInterceptor
 
     private boolean isEnforcementDisabled() {
         return securityZeroTrustProperties != null && !securityZeroTrustProperties.isEnforcementEnabled();
+    }
+
+    private boolean isShadowBoundaryEvent(@Nullable ZeroTrustSpringEvent event) {
+        if (event == null || event.getPayload() == null) {
+            return false;
+        }
+        Object mode = event.getPayload().get("decisionBoundaryMode");
+        return mode != null && "SHADOW".equalsIgnoreCase(mode.toString().trim());
+    }
+
+    private ZeroTrustAction resolveObservedSyncAction(
+            @Nullable SynchronousProtectableDecisionService.SyncDecisionResult syncDecision) {
+        if (syncDecision == null) {
+            return null;
+        }
+        SecurityEventContext processingContext = syncDecision.processingContext();
+        if (processingContext != null && processingContext.getMetadata() != null) {
+            Object raw = processingContext.getMetadata().get("processingResult");
+            if (raw instanceof ProcessingResult result) {
+                if (result.getAction() != null && !result.getAction().isBlank()) {
+                    return ZeroTrustAction.fromString(result.getAction());
+                }
+                if (result.getProposedAction() != null && !result.getProposedAction().isBlank()) {
+                    return ZeroTrustAction.fromString(result.getProposedAction());
+                }
+            }
+        }
+        return syncDecision.action();
     }
 
     private boolean isLlmAnalysisAllowed() {
@@ -937,6 +997,8 @@ public class AuthorizationManagerMethodInterceptor
             }
 
             long duration = System.nanoTime() - startTime;
+            log.info("[Contexa][Protectable] Async evaluation queued: mode={}, user={}, resource={}, path={}, granted={}",
+                    securityZeroTrustMode(), userIdForLog(authentication), buildResourceId(mi), requestSummaryForLog(), granted);
 
             if (metricsCollector != null) {
                 metricsCollector.recordProtectable(duration);
