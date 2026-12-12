@@ -40,7 +40,7 @@ public class UnmodifiableSetSerializer extends Serializer<Set<?>> {
 
     @Override
     public Set<?> read(Kryo kryo, Input input, Class<? extends Set<?>> type) {
-        int size = input.readInt(true);
+        int size = MfaKryoCompat.readBoundedCollectionSize(input);
         Set<Object> set = new LinkedHashSet<>();
         for (int i = 0; i < size; i++) {
             set.add(kryo.readClassAndObject(input));

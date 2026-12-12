@@ -61,6 +61,16 @@ The current OSS default path includes:
 - `session(...)`
 - `build()`
 
+## Deploying behind an API Gateway or BFF
+
+When using this starter in cloud microservices with OIDC/JWT behind an API Gateway or BFF:
+
+- Forward `User-Agent` and trusted `X-Forwarded-For` consistently across every gateway/BFF hop (with `server.forward-headers-strategy=framework` on downstream services) so `contextBindingHash` stays consistent for `ALLOW` reuse and `challenge-hold` step-up verification.
+- Set gateway/BFF response timeouts to at least `15–30 s` on routes backed by `@Protectable(sync = true)` to accommodate cold multi-layer LLM decisions and upstream provider retries.
+- Set a unique `spring.application.name` per microservice for `ctxa:<app>:*` Redis key isolation in `distributed` mode. When only Contexa uses Redis, Contexa automatically excludes Spring Boot's auto-configured `redis` Actuator health indicator so a Redis outage does not fail host `/actuator/health` probes (set `management.health.redis.enabled=true` to keep it).
+
+See [Deploying behind an API Gateway or BFF](../README.md#deploying-behind-an-api-gateway-or-bff-cloud--microservices) in the root README for full details.
+
 ## What this starter does not claim
 
 This starter does not, by itself, document or ship:

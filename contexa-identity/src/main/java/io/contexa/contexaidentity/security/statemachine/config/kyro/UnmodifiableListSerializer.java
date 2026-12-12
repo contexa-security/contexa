@@ -41,7 +41,7 @@ public class UnmodifiableListSerializer extends Serializer<Collection<?>> {
 
     @Override
     public Collection<?> read(Kryo kryo, Input input, Class<? extends Collection<?>> type) {
-        int size = input.readInt(true);
+        int size = MfaKryoCompat.readBoundedCollectionSize(input);
         ArrayList<Object> list = new ArrayList<>(size); 
         for (int i = 0; i < size; i++) {
             list.add(kryo.readClassAndObject(input));

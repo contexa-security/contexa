@@ -41,7 +41,7 @@ public class UnmodifiableMapSerializer extends Serializer<Map<?, ?>> {
 
     @Override
     public Map<?, ?> read(Kryo kryo, Input input, Class<? extends Map<?, ?>> type) {
-        int size = input.readInt(true);
+        int size = MfaKryoCompat.readBoundedCollectionSize(input);
         Map<Object, Object> map = new LinkedHashMap<>();
         for (int i = 0; i < size; i++) {
             Object key = kryo.readClassAndObject(input);

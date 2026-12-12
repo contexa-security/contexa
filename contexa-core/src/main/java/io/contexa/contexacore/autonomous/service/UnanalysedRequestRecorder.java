@@ -23,6 +23,7 @@ import io.contexa.contexacore.autonomous.context.collector.SessionNarrativeColle
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.event.support.ZeroTrustSecurityEventConverter;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
@@ -49,6 +50,7 @@ public class UnanalysedRequestRecorder {
     private final ZeroTrustEventPublisher zeroTrustEventPublisher;
     private final SessionRecordingLine recordingLine;
     private VerificationLearningService verificationLearningService;
+    private ZeroTrustActionRepository actionRepository;
 
     /** The records are made on the thread that asks for them. */
     public UnanalysedRequestRecorder(SessionNarrativeCollector sessionNarrativeCollector,
@@ -80,6 +82,14 @@ public class UnanalysedRequestRecorder {
      */
     public void setVerificationLearningService(VerificationLearningService verificationLearningService) {
         this.verificationLearningService = verificationLearningService;
+    }
+
+    /**
+     * Supplies the action repository so requests whose current-state Redis round-trip already proved no
+     * {@code @verified} stopped requests exist skip the redundant resend-learning Redis check.
+     */
+    public void setActionRepository(@Nullable ZeroTrustActionRepository actionRepository) {
+        this.actionRepository = actionRepository;
     }
 
     /**
@@ -117,12 +127,13 @@ public class UnanalysedRequestRecorder {
         SecurityEvent securityEvent = ZeroTrustSecurityEventConverter.convert(event);
         boolean enforced = enforced(event);
         boolean counted = counted();
+        boolean skipResentCheck = shouldSkipResentCheck(securityEvent, action, enforced);
         if (recordingLine == null) {
-            record(securityEvent, action, counted, enforced);
+            record(securityEvent, action, counted, enforced, skipResentCheck);
             return;
         }
         String session = securityEvent.getSessionId() != null ? securityEvent.getSessionId() : securityEvent.getUserId();
-        recordingLine.run(session, () -> record(securityEvent, action, counted, enforced));
+        recordingLine.run(session, () -> record(securityEvent, action, counted, enforced, skipResentCheck));
     }
 
     /**
@@ -138,11 +149,11 @@ public class UnanalysedRequestRecorder {
                 && (boundary == null || !"SHADOW".equalsIgnoreCase(boundary.toString().trim()));
         boolean counted = counted();
         if (recordingLine == null) {
-            record(securityEvent, action, counted, enforced);
+            record(securityEvent, action, counted, enforced, false);
             return;
         }
         String session = securityEvent.getSessionId() != null ? securityEvent.getSessionId() : securityEvent.getUserId();
-        recordingLine.run(session, () -> record(securityEvent, action, counted, enforced));
+        recordingLine.run(session, () -> record(securityEvent, action, counted, enforced, false));
     }
 
     /**
@@ -154,13 +165,26 @@ public class UnanalysedRequestRecorder {
         return securityZeroTrustProperties == null || securityZeroTrustProperties.allowsLlmAnalysis();
     }
 
-    private void record(SecurityEvent securityEvent, ZeroTrustAction action, boolean counted, boolean enforced) {
+    private boolean shouldSkipResentCheck(SecurityEvent securityEvent, ZeroTrustAction action, boolean enforced) {
+        if (action != ZeroTrustAction.ALLOW || !enforced || verificationLearningService == null
+                || actionRepository == null || securityEvent == null) {
+            return false;
+        }
+        String userId = securityEvent.getUserId();
+        if (userId == null || userId.isBlank()) {
+            return false;
+        }
+        return Boolean.FALSE.equals(actionRepository.hasVerifiedStoppedRequestsInCurrentRequest(userId.trim()));
+    }
+
+    private void record(SecurityEvent securityEvent, ZeroTrustAction action, boolean counted, boolean enforced,
+                        boolean skipResentCheck) {
         try {
             if (recorder.committed(securityEvent)) {
                 return;
             }
             commit(securityEvent, action, counted);
-            if (action == ZeroTrustAction.ALLOW && enforced && verificationLearningService != null) {
+            if (!skipResentCheck && action == ZeroTrustAction.ALLOW && enforced && verificationLearningService != null) {
                 // The first request sent again, after the passed step-up, of those a filter stopped under the
                 // challenge is learned; any other request answered by the ALLOW in force is not.
                 verificationLearningService.learnResent(securityEvent);
@@ -210,6 +234,11 @@ public class UnanalysedRequestRecorder {
      * committed mark stays; an analysis of the same request that is still running keeps what it staged.
      */
     private void commit(SecurityEvent securityEvent, ZeroTrustAction action, boolean enforced) {
+        if (sessionNarrativeCollector instanceof DefaultSessionNarrativeCollector defaultCollector
+                && recorder.commitUnanalysed(securityEvent,
+                        store -> defaultCollector.recordUnanalysedDirect(securityEvent, store, action.name()))) {
+            return;
+        }
         boolean analysing = recorder.staged(securityEvent);
         if (sessionNarrativeCollector instanceof DefaultSessionNarrativeCollector defaultCollector) {
             defaultCollector.stageForCommitOnly(securityEvent);

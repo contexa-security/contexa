@@ -19,6 +19,7 @@ import java.util.Objects;
 import io.contexa.contexacore.autonomous.store.SessionDecisionRecord;
 import io.contexa.contexacore.autonomous.baseline.AgentBaselineView;
 import io.contexa.contexacore.autonomous.baseline.LearningSubject;
+import io.contexa.contexacommon.security.bridge.AgentSessionKey;
 import io.contexa.contexacommon.security.bridge.CredentialFacts;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.context.support.ActionFamilyResolver;
@@ -207,6 +208,41 @@ public class DefaultSessionNarrativeCollector implements SessionNarrativeCollect
         recorder.stage(event, ContextObservationRecorder.SESSION_NARRATIVE, null,
                 narrativeCommitAction(sessionId, currentTimestamp, currentActionFamily, protectablePath,
                         lastRequestIntervalMs, currentPath, currentClient));
+    }
+
+    /**
+     * Persists an unanalysed request's session narrative step, session decision record, and user-session index entry
+     * in a single store call, collapsing the interval lookup and independent writes into one Redis round-trip while
+     * keeping exact data parity with {@link #stageForCommitOnly(SecurityEvent)} plus
+     * {@link ContextObservationRecorder#commit(SecurityEvent, String, boolean)}.
+     */
+    public void recordUnanalysedDirect(SecurityEvent event, SecurityContextDataStore store, String outcome) {
+        if (event == null || store == null || !StringUtils.hasText(event.getSessionId())) {
+            return;
+        }
+        String sessionId = event.getSessionId().trim();
+        long currentTimestamp = resolveTimestamp(event);
+        String currentPath = resolveRequestPath(event);
+        boolean promptRelevant = PromptRelevantRequestPathPolicy.isPromptRelevantPath(currentPath);
+        String currentActionFamily = promptRelevant ? resolveActionFamily(event) : null;
+        String protectablePath = promptRelevant && isProtectableRequest(event) && StringUtils.hasText(currentPath)
+                ? currentPath : null;
+        SessionClient currentClient = promptRelevant ? SessionClient.of(event) : null;
+        String decisionRecord = outcome != null ? SessionDecisionRecord.of(event, outcome).encode() : null;
+        String userId = event.getUserId() != null ? event.getUserId().trim() : "";
+        String trackedUserId = (outcome != null && !userId.isEmpty()
+                && !sessionId.startsWith(AgentSessionKey.AGENT_PREFIX + ":"))
+                ? userId : null;
+        store.recordUnanalysedSessionStep(
+                sessionId,
+                currentTimestamp,
+                promptRelevant,
+                StringUtils.hasText(currentActionFamily) ? currentActionFamily : null,
+                protectablePath,
+                promptRelevant && StringUtils.hasText(currentPath) ? currentPath : null,
+                currentClient != null ? currentClient.encode() : null,
+                decisionRecord,
+                trackedUserId);
     }
 
     private static Consumer<ContextObservationRecorder.Commit> narrativeCommitAction(

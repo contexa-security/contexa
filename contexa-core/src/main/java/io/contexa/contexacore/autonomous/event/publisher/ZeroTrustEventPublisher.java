@@ -371,6 +371,7 @@ public class ZeroTrustEventPublisher {
                 payload,
                 preparedEvent.getEventTimestamp()
         );
+        updated.attachStoredSecurityContextHydrator(preparedEvent.pendingStoredSecurityContextHydrator());
         eventPublisher.publishEvent(updated);
     }
 
@@ -403,6 +404,21 @@ public class ZeroTrustEventPublisher {
     }
 
     /**
+     * Builds a method authorization event for asynchronous pre-execution gating without eagerly reading stored
+     * authentication context (step-up MFA, recent MFA elsewhere, login failures) from the backing store. If the event
+     * proceeds into actual analysis, {@link ZeroTrustSpringEvent#ensureStoredSecurityContext()} populates those fields
+     * on demand in a single round-trip; reused-ALLOW requests skip the read altogether.
+     */
+    public ZeroTrustSpringEvent buildDeferredMethodAuthorizationEvent(
+            MethodInvocation methodInvocation,
+            Authentication authentication,
+            boolean granted,
+            String denialReason) {
+        return buildMethodAuthorizationEvent(methodInvocation, authentication, Boolean.valueOf(granted), denialReason,
+                METHOD_NOT_RUN, null, null, false, true);
+    }
+
+    /**
      * The event of an authorization check made before the method runs, optionally marking {@code protectableSync = true}
      * before the event payload becomes unmodifiable when a high-risk asynchronous {@code @Protectable} method is
      * promoted to synchronous pre-execution evaluation.
@@ -414,7 +430,7 @@ public class ZeroTrustEventPublisher {
             String denialReason,
             boolean effectiveSync) {
         return buildMethodAuthorizationEvent(methodInvocation, authentication, Boolean.valueOf(granted), denialReason,
-                METHOD_NOT_RUN, null, null, effectiveSync);
+                METHOD_NOT_RUN, null, null, effectiveSync, false);
     }
 
     /**
@@ -463,7 +479,7 @@ public class ZeroTrustEventPublisher {
             String executionFailure,
             String checkFailure) {
         return buildMethodAuthorizationEvent(methodInvocation, authentication, granted, denialReason,
-                executionOutcome, executionFailure, checkFailure, false);
+                executionOutcome, executionFailure, checkFailure, false, false);
     }
 
     private ZeroTrustSpringEvent buildMethodAuthorizationEvent(
@@ -474,7 +490,8 @@ public class ZeroTrustEventPublisher {
             String executionOutcome,
             String executionFailure,
             String checkFailure,
-            boolean effectiveSync) {
+            boolean effectiveSync,
+            boolean deferStoredSecurityContext) {
 
         RequestInfo requestInfo = extractRequestInfoFromContext();
         String effectiveUserId = resolveEffectiveUserId(authentication);
@@ -536,7 +553,9 @@ public class ZeroTrustEventPublisher {
         promoteProtectableDescriptor(payload);
 
         populateAuthenticationFallback(authentication, payload);
-        populateStoredSecurityContext(effectiveUserId, requestInfo, payload);
+        if (!deferStoredSecurityContext) {
+            populateStoredSecurityContext(effectiveUserId, requestInfo, payload);
+        }
         if (granted != null) {
             reconcileAuthorizationDecision(granted, payload);
         } else {
@@ -549,14 +568,15 @@ public class ZeroTrustEventPublisher {
             ZeroTrustSubject subject = ZeroTrustSubject.ofFacts(effectiveUserId,
                     CanonicalExecutionEventMetadataSupport.enrich(consoleFact(payload)));
             ZeroTrustActionRepository counting = decisionMemory != null ? decisionMemory : actionRedisRepository;
-            ZeroTrustAction currentAction = subject != null ? subject.currentAction(counting)
-                    : counting.getCurrentAction(effectiveUserId);
+            String contextBindingHash = textValue(payload.get("contextBindingHash"));
+            ZeroTrustAction currentAction = resolveCurrentActionWithContext(counting, subject, effectiveUserId,
+                    contextBindingHash);
             if (currentAction != null) {
                 payload.put("action", currentAction.name());
             }
         }
 
-        return build(
+        ZeroTrustSpringEvent built = build(
                 ZeroTrustEventCategory.AUTHORIZATION,
                 ZeroTrustSpringEvent.TYPE_AUTHORIZATION_METHOD,
                 effectiveUserId,
@@ -567,6 +587,30 @@ public class ZeroTrustEventPublisher {
                 payload,
                 requestInfo != null ? requestInfo.getObservedAt() : null
         );
+        if (deferStoredSecurityContext && securityContextDataStore != null && StringUtils.hasText(effectiveUserId)) {
+            built.attachStoredSecurityContextHydrator(
+                    targetPayload -> populateStoredSecurityContext(effectiveUserId, requestInfo, targetPayload, true));
+        }
+        return built;
+    }
+
+    private static ZeroTrustAction resolveCurrentActionWithContext(
+            ZeroTrustActionRepository repository,
+            ZeroTrustSubject subject,
+            String effectiveUserId,
+            String contextBindingHash) {
+        ZeroTrustAction action = null;
+        if (StringUtils.hasText(contextBindingHash)) {
+            action = subject != null
+                    ? subject.currentAction(repository, contextBindingHash)
+                    : repository.getCurrentAction(effectiveUserId, contextBindingHash);
+        }
+        if (action == null) {
+            action = subject != null
+                    ? subject.currentAction(repository)
+                    : repository.getCurrentAction(effectiveUserId);
+        }
+        return action;
     }
 
     /** What the request says of itself, the bridge's stamps and what the application stated on it. */
@@ -1255,11 +1299,31 @@ public class ZeroTrustEventPublisher {
                 cached = snap;
             }
 
+            Instant observedAt = requestInfo != null ? requestInfo.getObservedAt() : null;
+            long now = observedAt != null ? observedAt.toEpochMilli() : System.currentTimeMillis();
+            int resolvedWindowMinutes = Math.max(
+                    1,
+                    securityPlaneProperties.getContext().getLoginFailureWindowMinutes());
+            long windowStart = now - resolvedWindowMinutes * 60_000L;
+
+            boolean needStepUp = cached == null;
+            boolean needLastMfa = !Boolean.TRUE.equals(payload.get("mfaVerified"))
+                    && (cached == null || !cached.lastMfaChecked());
+            boolean needFailureRead = needFailures && (cached == null || !cached.failuresChecked());
+
+            SecurityContextDataStore.StoredSecurityContextRead batch = null;
+            if (needStepUp && (needLastMfa || needFailureRead)) {
+                batch = securityContextDataStore.readStoredSecurityContext(
+                        personKey, contextBindingHash, needLastMfa, needFailureRead, windowStart, now);
+            }
+
             // A step-up passed in this context is this session's MFA in either mode: in mode SANDBOX the
             // application's authentication stays as it was, so nothing else tells the next decision of it.
             Instant stepUpPassedAt = cached != null
                     ? cached.stepUpPassedAt()
-                    : securityContextDataStore.getChallengeVerifiedAt(personKey, contextBindingHash);
+                    : (batch != null
+                            ? batch.stepUpPassedAt()
+                            : securityContextDataStore.getChallengeVerifiedAt(personKey, contextBindingHash));
             if (stepUpPassedAt != null) {
                 payload.put("mfaVerified", true);
                 putIfAbsent(payload, "challengeVerifiedAt", stepUpPassedAt.toString());
@@ -1271,7 +1335,11 @@ public class ZeroTrustEventPublisher {
             Instant lastMfaElsewhere = cached != null ? cached.lastMfaElsewhere() : null;
             if (!Boolean.TRUE.equals(payload.get("mfaVerified"))) {
                 if (!lastMfaChecked) {
-                    lastMfaElsewhere = securityContextDataStore.getLastMfaVerifiedAt(personKey);
+                    if (batch != null && batch.lastMfaChecked()) {
+                        lastMfaElsewhere = batch.lastMfaElsewhere();
+                    } else {
+                        lastMfaElsewhere = securityContextDataStore.getLastMfaVerifiedAt(personKey);
+                    }
                     lastMfaChecked = true;
                 }
                 if (lastMfaElsewhere != null) {
@@ -1285,15 +1353,12 @@ public class ZeroTrustEventPublisher {
             if (needFailures) {
                 if (!failuresChecked) {
                     // The window ends at the request's own time, the clock the failures are recorded on.
-                    Instant observedAt = requestInfo != null ? requestInfo.getObservedAt() : null;
-                    long now = observedAt != null ? observedAt.toEpochMilli() : System.currentTimeMillis();
-                    windowMinutes = Math.max(
-                            1,
-                            securityPlaneProperties.getContext().getLoginFailureWindowMinutes());
-                    long windowStart = now - windowMinutes * 60_000L;
+                    windowMinutes = resolvedWindowMinutes;
                     // The user's own failures only: other users failing from the same address are not this user's.
                     // Unknown stays out of the payload, so the prompt says it is unknown rather than zero.
-                    failures = securityContextDataStore.findRecentLoginFailures(personKey, windowStart, now);
+                    failures = (batch != null && batch.failuresChecked())
+                            ? batch.failures()
+                            : securityContextDataStore.findRecentLoginFailures(personKey, windowStart, now);
                     includeFailures = failures != null && (failures > 0 || failedSignInsReachContexa());
                     failuresChecked = true;
                 }

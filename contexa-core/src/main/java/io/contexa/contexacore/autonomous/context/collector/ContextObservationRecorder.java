@@ -287,6 +287,39 @@ public class ContextObservationRecorder {
     }
 
     /**
+     * Commits an unanalysed request in one store round-trip when nothing has been staged for it yet. Returns
+     * {@code true} when this call handled the request (either already committed or written directly), or {@code false}
+     * when staged observations already exist so the caller should run the standard commit path.
+     */
+    public boolean commitUnanalysed(SecurityEvent event, Consumer<SecurityContextDataStore> directWriter) {
+        String key = requestKey(event);
+        if (key == null) {
+            return false;
+        }
+        Request request = requests.get(key, ignored -> new Request());
+        request.lock.lock();
+        try {
+            if (request.committed) {
+                return true;
+            }
+            if (!request.staged.isEmpty()) {
+                return false;
+            }
+            request.committed = true;
+        } finally {
+            request.lock.unlock();
+        }
+        if (directWriter != null && dataStore != null) {
+            try {
+                directWriter.accept(dataStore);
+            } catch (RuntimeException e) {
+                log.error("Failed to record the unanalysed session step of a request", e);
+            }
+        }
+        return true;
+    }
+
+    /**
      * Lists the session among the user's sessions, so the user's recent requests are counted across them: a
      * token request's session is its login ({@code sid}), which the session store did not list. An agent acting for a
      * person has its own session, which is not counted as the person's.

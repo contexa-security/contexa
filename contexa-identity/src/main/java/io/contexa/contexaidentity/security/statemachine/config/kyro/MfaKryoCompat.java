@@ -56,6 +56,7 @@ final class MfaKryoCompat {
 
     private static final String KRYO5_INSTANTIATOR_STRATEGY = "com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy";
     private static final String KRYO4_INSTANTIATOR_STRATEGY = "com.esotericsoftware.kryo.Kryo$DefaultInstantiatorStrategy";
+    private static final int MAX_COLLECTION_SIZE = 10_000;
 
     private static final boolean KRYO_5;
     private static final MethodHandle SET_FIELD_VALUE_CLASS;
@@ -198,6 +199,15 @@ final class MfaKryoCompat {
         }
     }
 
+    static int readBoundedCollectionSize(Input input) {
+        int size = input.readInt(true);
+        if (size < 0 || size > MAX_COLLECTION_SIZE) {
+            throw new IllegalArgumentException(
+                    "Deserialized collection size out of bounds: " + size + " (max " + MAX_COLLECTION_SIZE + ")");
+        }
+        return size;
+    }
+
     private static final class UuidSerializer extends Serializer<UUID> {
 
         UuidSerializer() {
@@ -232,7 +242,7 @@ final class MfaKryoCompat {
 
         @Override
         public List<?> read(Kryo kryo, Input input, Class<? extends List<?>> type) {
-            int size = input.readInt(true);
+            int size = readBoundedCollectionSize(input);
             List<Object> elements = new ArrayList<>(size);
             for (int i = 0; i < size; i++) {
                 elements.add(kryo.readClassAndObject(input));
@@ -257,7 +267,7 @@ final class MfaKryoCompat {
 
         @Override
         public Set<?> read(Kryo kryo, Input input, Class<? extends Set<?>> type) {
-            int size = input.readInt(true);
+            int size = readBoundedCollectionSize(input);
             Set<Object> elements = new LinkedHashSet<>(size);
             for (int i = 0; i < size; i++) {
                 elements.add(kryo.readClassAndObject(input));
@@ -283,7 +293,7 @@ final class MfaKryoCompat {
 
         @Override
         public Map<?, ?> read(Kryo kryo, Input input, Class<? extends Map<?, ?>> type) {
-            int size = input.readInt(true);
+            int size = readBoundedCollectionSize(input);
             Map<Object, Object> entries = new LinkedHashMap<>(size);
             for (int i = 0; i < size; i++) {
                 Object key = kryo.readClassAndObject(input);
@@ -305,7 +315,7 @@ final class MfaKryoCompat {
 
         @Override
         public List<?> read(Kryo kryo, Input input, Class<? extends List<?>> type) {
-            int size = input.readInt(true);
+            int size = readBoundedCollectionSize(input);
             Object[] elements = new Object[size];
             for (int i = 0; i < size; i++) {
                 elements[i] = kryo.readClassAndObject(input);

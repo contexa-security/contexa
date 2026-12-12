@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.event.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.annotation.JsonPOJOBuilder;
@@ -26,6 +27,8 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 @Getter
 @JsonIgnoreProperties({"source"})
@@ -57,6 +60,13 @@ public class ZeroTrustSpringEvent extends ApplicationEvent {
 
     private final Map<String, Object> payload;
 
+    @JsonIgnore
+    private final transient Map<String, Object> mutablePayload;
+
+    @JsonIgnore
+    private final transient AtomicReference<Consumer<Map<String, Object>>> storedSecurityContextHydrator =
+            new AtomicReference<>();
+
     private ZeroTrustSpringEvent(
             Object source,
             ZeroTrustEventCategory category,
@@ -77,7 +87,30 @@ public class ZeroTrustSpringEvent extends ApplicationEvent {
         this.userAgent = userAgent;
         this.resource = resource;
         this.eventTimestamp = eventTimestamp != null ? eventTimestamp : Instant.now();
-        this.payload = payload != null ? Collections.unmodifiableMap(new HashMap<>(payload)) : Collections.emptyMap();
+        this.mutablePayload = payload != null ? new HashMap<>(payload) : new HashMap<>();
+        this.payload = Collections.unmodifiableMap(this.mutablePayload);
+    }
+
+    /**
+     * Registers a one-shot hydrator that populates stored authentication context fields (step-up MFA, recent MFA
+     * elsewhere, and recent login failures) lazily only if this event actually enters analysis.
+     */
+    public void attachStoredSecurityContextHydrator(Consumer<Map<String, Object>> hydrator) {
+        storedSecurityContextHydrator.set(hydrator);
+    }
+
+    /** Returns the pending hydrator without running it so derived events can inherit deferred hydration. */
+    @JsonIgnore
+    public Consumer<Map<String, Object>> pendingStoredSecurityContextHydrator() {
+        return storedSecurityContextHydrator.get();
+    }
+
+    /** Runs any deferred stored-security-context hydrator at most once before analysis reads this event's payload. */
+    public void ensureStoredSecurityContext() {
+        Consumer<Map<String, Object>> hydrator = storedSecurityContextHydrator.getAndSet(null);
+        if (hydrator != null) {
+            hydrator.accept(mutablePayload);
+        }
     }
 
     public String getFullEventType() {

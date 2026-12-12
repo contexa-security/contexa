@@ -143,6 +143,64 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
                     + "return 1",
             Long.class);
     /**
+     * Atomically records an unanalysed request's session narrative step, session decision history entry, and tracked
+     * user-session index entry in a single round-trip while computing the request interval inside Redis.
+     */
+    private static final String INTERVAL_PLACEHOLDER = "__INTERVAL__";
+    private static final DefaultRedisScript<Long> RECORD_UNANALYSED_SESSION_STEP_SCRIPT = new DefaultRedisScript<>(
+            "local narrativeTtl = " + SESSION_NARRATIVE_TTL.toMillis() + " "
+                    + "local decisionsTtl = " + SESSION_ACTIONS_TTL.toMillis() + " "
+                    + "local userSessionsTtl = " + Duration.ofDays(7).toMillis() + " "
+                    + "local maxActions = " + MAX_SESSION_ACTIONS + " "
+                    + "local flags = string.match(ARGV[2], '[01]+') or '' "
+                    + "if redis.call('exists', KEYS[1]) == 1 then "
+                    + "redis.call('pexpire', KEYS[1], narrativeTtl) "
+                    + "else redis.call('psetex', KEYS[1], narrativeTtl, ARGV[1]) end "
+                    + "if string.sub(flags, 1, 1) == '1' then "
+                    + "local prevRaw = redis.call('get', KEYS[2]) "
+                    + "local candidate = tonumber(string.match(ARGV[1], '%-?%d+')) "
+                    + "local recorded = prevRaw and tonumber(string.match(prevRaw, '%-?%d+')) or nil "
+                    + "if recorded and candidate and candidate >= recorded then "
+                    + "local interval = candidate - recorded "
+                    + "local encodedInterval = string.gsub(ARGV[5], '" + INTERVAL_PLACEHOLDER + "', tostring(interval), 1) "
+                    + "redis.call('rpush', KEYS[6], encodedInterval) "
+                    + "redis.call('ltrim', KEYS[6], -maxActions, -1) "
+                    + "redis.call('pexpire', KEYS[6], narrativeTtl) "
+                    + "end "
+                    + "if string.sub(flags, 2, 2) == '1' then "
+                    + "redis.call('rpush', KEYS[4], ARGV[3]) "
+                    + "redis.call('ltrim', KEYS[4], -maxActions, -1) "
+                    + "redis.call('pexpire', KEYS[4], narrativeTtl) "
+                    + "end "
+                    + "if string.sub(flags, 3, 3) == '1' then "
+                    + "redis.call('rpush', KEYS[5], ARGV[4]) "
+                    + "redis.call('ltrim', KEYS[5], -maxActions, -1) "
+                    + "redis.call('pexpire', KEYS[5], narrativeTtl) "
+                    + "end "
+                    + "if string.sub(flags, 5, 5) == '1' then "
+                    + "if redis.call('exists', KEYS[7]) == 1 then "
+                    + "redis.call('pexpire', KEYS[7], narrativeTtl) "
+                    + "else redis.call('psetex', KEYS[7], narrativeTtl, ARGV[7]) end "
+                    + "end "
+                    + "if not (recorded and candidate and recorded > candidate) then "
+                    + "redis.call('psetex', KEYS[2], narrativeTtl, ARGV[1]) "
+                    + "if string.sub(flags, 4, 4) == '1' then "
+                    + "redis.call('psetex', KEYS[3], narrativeTtl, ARGV[6]) "
+                    + "end "
+                    + "end "
+                    + "end "
+                    + "if string.sub(flags, 6, 6) == '1' then "
+                    + "redis.call('rpush', KEYS[8], ARGV[8]) "
+                    + "redis.call('ltrim', KEYS[8], -maxActions, -1) "
+                    + "redis.call('pexpire', KEYS[8], decisionsTtl) "
+                    + "end "
+                    + "if string.sub(flags, 7, 7) == '1' and #KEYS >= 9 then "
+                    + "redis.call('sadd', KEYS[9], ARGV[9]) "
+                    + "redis.call('pexpire', KEYS[9], userSessionsTtl) "
+                    + "end "
+                    + "return 1",
+            Long.class);
+    /**
      * Keeps a request a filter stopped under the user's challenge: a stop after a verification keeps the
      * stopped requests anew, the first stop sets how long they are kept, and only the first distinct ones are kept.
      */
@@ -633,6 +691,76 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
         }
     }
 
+    @Override
+    public void recordUnanalysedSessionStep(
+            String sessionId,
+            long requestTimestamp,
+            boolean promptRelevantPath,
+            String actionFamily,
+            String protectablePath,
+            String currentPath,
+            String firstClientEncoded,
+            String decisionRecord,
+            String trackedUserId) {
+        if (!hasText(sessionId)) {
+            return;
+        }
+        boolean hasAction = promptRelevantPath && hasText(actionFamily);
+        boolean hasProtectable = promptRelevantPath && hasText(protectablePath);
+        boolean hasPath = promptRelevantPath && hasText(currentPath);
+        boolean hasFirstClient = promptRelevantPath && firstClientEncoded != null;
+        boolean hasDecision = decisionRecord != null;
+        boolean hasTrack = hasText(trackedUserId);
+        List<String> keys = new ArrayList<>(hasTrack ? 9 : 8);
+        keys.add(ZeroTrustRedisKeys.sessionStartedAt(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionLastRequestTime(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionPreviousPath(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionNarrativeActions(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionProtectableAccesses(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionRequestIntervals(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionFirstClient(sessionId));
+        keys.add(ZeroTrustRedisKeys.sessionDecisions(sessionId));
+        if (hasTrack) {
+            keys.add(ZeroTrustRedisKeys.userSessions(trackedUserId));
+        }
+        String flags = (promptRelevantPath ? "1" : "0")
+                + (hasAction ? "1" : "0")
+                + (hasProtectable ? "1" : "0")
+                + (hasPath ? "1" : "0")
+                + (hasFirstClient ? "1" : "0")
+                + (hasDecision ? "1" : "0")
+                + (hasTrack ? "1" : "0");
+        try {
+            redisTemplate.execute(
+                    RECORD_UNANALYSED_SESSION_STEP_SCRIPT,
+                    keys,
+                    Long.toString(requestTimestamp),
+                    flags,
+                    hasAction ? SessionNarrativeEntries.encode(requestTimestamp, actionFamily) : "",
+                    hasProtectable ? SessionNarrativeEntries.encode(requestTimestamp, protectablePath) : "",
+                    SessionNarrativeEntries.encode(requestTimestamp, INTERVAL_PLACEHOLDER),
+                    hasPath ? currentPath : "",
+                    hasFirstClient ? firstClientEncoded : "",
+                    hasDecision ? decisionRecord : "",
+                    hasTrack ? sessionId : "");
+        } catch (UnsupportedOperationException e) {
+            SecurityContextDataStore.super.recordUnanalysedSessionStep(
+                    sessionId, requestTimestamp, promptRelevantPath, actionFamily, protectablePath,
+                    currentPath, firstClientEncoded, decisionRecord, trackedUserId);
+        } catch (Exception e) {
+            if (isCrossSlotOrClusterPipelineUnsupported(e)) {
+                SecurityContextDataStore.super.recordUnanalysedSessionStep(
+                        sessionId, requestTimestamp, promptRelevantPath, actionFamily, protectablePath,
+                        currentPath, firstClientEncoded, decisionRecord, trackedUserId);
+                return;
+            }
+            if (!StoreFailures.isReportedOutage(e)) {
+                log.error("[SecurityContextDataStore] Failed to record unanalysed session step: sessionId={}",
+                        sessionId, e);
+            }
+        }
+    }
+
     private void recordSessionNarrativeStepIndividually(
             String sessionId,
             long requestTimestamp,
@@ -905,19 +1033,23 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
     public Instant getLastMfaVerifiedAt(String userId) {
         try {
             Object value = redisTemplate.opsForValue().get(ZeroTrustRedisKeys.authenticationMfaVerified(userId));
-            if (value == null) {
-                return null;
-            }
-            String text = value.toString().replace("\"", "").trim();
-            return text.chars().allMatch(Character::isDigit) && !text.isEmpty()
-                    ? Instant.ofEpochMilli(Long.parseLong(text))
-                    : null;
+            return parseLastMfaVerifiedAt(value);
         } catch (Exception e) {
             if (!StoreFailures.isReportedOutage(e)) {
                 log.error("[SecurityContextDataStore] Failed to read MFA verification time: userId={}", userId, e);
             }
             return null;
         }
+    }
+
+    private static Instant parseLastMfaVerifiedAt(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = value.toString().replace("\"", "").trim();
+        return text.chars().allMatch(Character::isDigit) && !text.isEmpty()
+                ? Instant.ofEpochMilli(Long.parseLong(text))
+                : null;
     }
 
     @Override
@@ -945,16 +1077,107 @@ public class RedisSecurityContextDataStore implements SecurityContextDataStore, 
         try {
             Object value = redisTemplate.opsForHash()
                     .get(ZeroTrustRedisKeys.authenticationChallengeVerified(userId), contextBindingHash);
-            if (value == null) {
-                return null;
-            }
-            String[] parts = value.toString().replace("\"", "").trim().split(CHALLENGE_VERIFIED_VALUE_SEPARATOR);
-            return parts.length == 2 && System.currentTimeMillis() < Long.parseLong(parts[0])
-                    ? Instant.ofEpochMilli(Long.parseLong(parts[1]))
-                    : null;
+            return parseChallengeVerifiedAt(value);
         } catch (Exception e) {
             log.error("[SecurityContextDataStore] Failed to read a passed step-up: userId={}", userId, e);
             return null;
+        }
+    }
+
+    private static Instant parseChallengeVerifiedAt(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String[] parts = value.toString().replace("\"", "").trim().split(CHALLENGE_VERIFIED_VALUE_SEPARATOR);
+        return parts.length == 2 && System.currentTimeMillis() < Long.parseLong(parts[0])
+                ? Instant.ofEpochMilli(Long.parseLong(parts[1]))
+                : null;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public StoredSecurityContextRead readStoredSecurityContext(
+            String userId,
+            String contextBindingHash,
+            boolean readLastMfaIfNoStepUp,
+            boolean readFailures,
+            long failureWindowStartMs,
+            long failureWindowEndMs) {
+        if (!hasText(userId)) {
+            return new StoredSecurityContextRead(null, false, null, false, null);
+        }
+        boolean readStepUp = hasText(contextBindingHash);
+        boolean readLastMfa = readLastMfaIfNoStepUp;
+        if (!readStepUp && !readLastMfa && !readFailures) {
+            return new StoredSecurityContextRead(null, false, null, false, null);
+        }
+        String challengeKey = readStepUp ? ZeroTrustRedisKeys.authenticationChallengeVerified(userId) : null;
+        String mfaKey = readLastMfa ? ZeroTrustRedisKeys.authenticationMfaVerified(userId) : null;
+        String failureKey = readFailures ? loginFailureKey(userId) : null;
+        String failuresLostKey = readFailures ? ZeroTrustRedisKeys.authenticationLoginFailuresLost() : null;
+        int cursor = 0;
+        int stepUpIdx = readStepUp ? cursor++ : -1;
+        int lastMfaIdx = readLastMfa ? cursor++ : -1;
+        int failCountIdx = readFailures ? cursor++ : -1;
+        int failLostIdx = readFailures ? cursor++ : -1;
+        int failKeyIdx = readFailures ? cursor++ : -1;
+        int expectedSize = cursor;
+        try {
+            List<Object> results = redisTemplate.executePipelined(new SessionCallback<Object>() {
+                @Override
+                public Object execute(RedisOperations operations) {
+                    if (challengeKey != null) {
+                        operations.opsForHash().get(challengeKey, contextBindingHash);
+                    }
+                    if (mfaKey != null) {
+                        operations.opsForValue().get(mfaKey);
+                    }
+                    if (failureKey != null) {
+                        operations.opsForZSet().count(failureKey, failureWindowStartMs, failureWindowEndMs);
+                        operations.hasKey(failuresLostKey);
+                        operations.hasKey(failureKey);
+                    }
+                    return null;
+                }
+            });
+            if (results == null || results.size() != expectedSize) {
+                return SecurityContextDataStore.super.readStoredSecurityContext(
+                        userId, contextBindingHash, readLastMfaIfNoStepUp, readFailures,
+                        failureWindowStartMs, failureWindowEndMs);
+            }
+            Instant stepUpPassedAt = stepUpIdx >= 0 ? parseChallengeVerifiedAt(results.get(stepUpIdx)) : null;
+            boolean lastMfaChecked = readLastMfa && stepUpPassedAt == null;
+            Instant lastMfaElsewhere = (lastMfaChecked && lastMfaIdx >= 0)
+                    ? parseLastMfaVerifiedAt(results.get(lastMfaIdx))
+                    : null;
+            Integer failures = null;
+            if (readFailures) {
+                Object rawCount = results.get(failCountIdx);
+                Long count = rawCount instanceof Number n ? n.longValue() : null;
+                if (count != null) {
+                    boolean lost = count == 0L
+                            && Boolean.TRUE.equals(results.get(failLostIdx))
+                            && !Boolean.TRUE.equals(results.get(failKeyIdx));
+                    failures = lost ? null : count.intValue();
+                }
+            }
+            return new StoredSecurityContextRead(
+                    stepUpPassedAt, lastMfaChecked, lastMfaElsewhere, readFailures, failures);
+        } catch (UnsupportedOperationException e) {
+            return SecurityContextDataStore.super.readStoredSecurityContext(
+                    userId, contextBindingHash, readLastMfaIfNoStepUp, readFailures,
+                    failureWindowStartMs, failureWindowEndMs);
+        } catch (Exception e) {
+            if (isCrossSlotOrClusterPipelineUnsupported(e)) {
+                return SecurityContextDataStore.super.readStoredSecurityContext(
+                        userId, contextBindingHash, readLastMfaIfNoStepUp, readFailures,
+                        failureWindowStartMs, failureWindowEndMs);
+            }
+            if (!StoreFailures.isReportedOutage(e)) {
+                log.error("[SecurityContextDataStore] Failed to read stored security context in batch: userId={}",
+                        userId, e);
+            }
+            return new StoredSecurityContextRead(null, false, null, false, null);
         }
     }
 

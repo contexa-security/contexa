@@ -1026,11 +1026,13 @@ public class CoreAutonomousAutoConfiguration {
             SecurityZeroTrustProperties securityZeroTrustProperties,
             ZeroTrustEventPublisher contexaZeroTrustEventPublisher,
             ObjectProvider<VerificationLearningService> verificationLearningService,
+            ObjectProvider<ZeroTrustActionRepository> actionRepository,
             SessionRecordingLine contexaSessionRecordingLine) {
         UnanalysedRequestRecorder recorder = new UnanalysedRequestRecorder(contexaSessionNarrativeCollector,
                 contexaContextObservationRecorder, securityZeroTrustProperties, contexaZeroTrustEventPublisher,
                 contexaSessionRecordingLine);
         recorder.setVerificationLearningService(verificationLearningService.getIfAvailable());
+        recorder.setActionRepository(actionRepository.getIfAvailable());
         return recorder;
     }
 

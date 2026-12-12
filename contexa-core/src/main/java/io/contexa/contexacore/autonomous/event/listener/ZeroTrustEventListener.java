@@ -153,6 +153,7 @@ public class ZeroTrustEventListener {
         if (ZeroTrustSpringEvent.TYPE_AUTHENTICATION_SUCCESS.equals(event.getEventType())) {
             return;
         }
+        event.ensureStoredSecurityContext();
         securityEventPublisher.publishGenericSecurityEvent(event);
     }
 
@@ -168,6 +169,7 @@ public class ZeroTrustEventListener {
             }
             return;
         }
+        event.ensureStoredSecurityContext();
         securityEventPublisher.publishGenericSecurityEvent(event);
     }
 

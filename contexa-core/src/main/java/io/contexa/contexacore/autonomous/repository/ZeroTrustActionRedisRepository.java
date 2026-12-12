@@ -116,12 +116,53 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         invalidateRequestCache();
     }
 
+    private static final String REQUEST_VERIFIED_STOPPED_ATTR =
+            ZeroTrustActionRedisRepository.class.getName() + ".verifiedStopped";
+
     @Override
     public void invalidateRequestCache() {
         HttpServletRequest request = currentHttpRequest();
         if (request != null) {
             request.removeAttribute(REQUEST_ACTION_CACHE_ATTR);
+            request.removeAttribute(REQUEST_VERIFIED_STOPPED_ATTR);
         }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Boolean hasVerifiedStoppedRequestsInCurrentRequest(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        HttpServletRequest request = currentHttpRequest();
+        if (request == null) {
+            return null;
+        }
+        Object attr = request.getAttribute(REQUEST_VERIFIED_STOPPED_ATTR);
+        if (!(attr instanceof Map<?, ?> map)) {
+            return null;
+        }
+        return ((Map<String, Boolean>) map).get(ZeroTrustRedisKeys.stoppedRequests(userId.trim()));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void cacheRequestVerifiedStopped(String stoppedRequestsKey, Boolean hasVerified) {
+        if (stoppedRequestsKey == null || hasVerified == null) {
+            return;
+        }
+        HttpServletRequest request = currentHttpRequest();
+        if (request == null) {
+            return;
+        }
+        Map<String, Boolean> map;
+        Object attr = request.getAttribute(REQUEST_VERIFIED_STOPPED_ATTR);
+        if (attr instanceof Map<?, ?> existing) {
+            map = (Map<String, Boolean>) existing;
+        } else {
+            map = new ConcurrentHashMap<>(4);
+            request.setAttribute(REQUEST_VERIFIED_STOPPED_ATTR, map);
+        }
+        map.put(stoppedRequestsKey, hasVerified);
     }
 
     private static HttpServletRequest currentHttpRequest() {
@@ -1666,7 +1707,8 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
      * request before the first decision, cost two more round trips for them on the thread of the request.
      */
     private record OneTrip(String blocked, String blockedAsTyped, Map<Object, Object> analysis, List<Object> held,
-                           String lastVerified, String lastVerifiedContext, Long holdTtlMillis) {
+                           String lastVerified, String lastVerifiedContext, Long holdTtlMillis,
+                           Boolean verifiedStopped) {
     }
 
     /** Whether {@code getCurrentAction} reads in one trip; off only in a test that compares it with the reads one by one. */
@@ -1697,26 +1739,27 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
 
     /**
      * The reads in one script, which runs on the connection the other reads use. KEYS: the BLOCK flag, the analysis
-     * hash, the held CHALLENGE, the last-verified action, its context and, when it is another key, the flag under the
-     * name as typed. ARGV: the fields of the held CHALLENGE to read. Returns the flag, the flag as typed (or nothing),
-     * the analysis as a list of fields and values, the held fields, the last-verified action, its context, and the
-     * remaining TTL in milliseconds of the held CHALLENGE (or nothing when no challenge is held), each as the command
-     * answers.
+     * hash, the held CHALLENGE, the last-verified action, its context, the user's stopped-requests set, and, when it
+     * is another key, the flag under the name as typed. ARGV: the fields of the held CHALLENGE to read. Returns the
+     * flag, the flag as typed (or nothing), the analysis as a list of fields and values, the held fields, the
+     * last-verified action, its context, the remaining TTL in milliseconds of the held CHALLENGE (or nothing when no
+     * challenge is held), and whether the stopped-requests set holds {@code @verified} ({@code '1'} or {@code '0'}).
      */
     @SuppressWarnings("rawtypes")
     private static final DefaultRedisScript<List> CURRENT_STATE_SCRIPT = new DefaultRedisScript<>("""
             local blocked = redis.call('GET', KEYS[1])
             local typed = false
-            if KEYS[6] then
-                typed = redis.call('GET', KEYS[6])
+            if KEYS[7] then
+                typed = redis.call('GET', KEYS[7])
             end
             local held = redis.call('HMGET', KEYS[3], ARGV[1], ARGV[2])
             local holdTtl = false
             if held[1] then
                 holdTtl = tostring(redis.call('PTTL', KEYS[3]))
             end
+            local verifiedStopped = tostring(redis.call('SISMEMBER', KEYS[6], '@verified'))
             return {blocked, typed, redis.call('HGETALL', KEYS[2]), held,
-                    redis.call('GET', KEYS[4]), redis.call('GET', KEYS[5]), holdTtl}
+                    redis.call('GET', KEYS[4]), redis.call('GET', KEYS[5]), holdTtl, verifiedStopped}
             """, List.class);
 
     /**
@@ -1742,10 +1785,11 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
         String blockKey = ZeroTrustRedisKeys.userBlocked(userId);
         String typedKey = ZeroTrustRedisKeys.userBlockedAsTyped(userId);
+        String stoppedKey = ZeroTrustRedisKeys.stoppedRequests(userId.trim());
         boolean typedDiffers = !typedKey.equals(blockKey);
         List<String> keys = new ArrayList<>(List.of(blockKey, ZeroTrustRedisKeys.autonomousActionAnalysis(userId),
                 ZeroTrustRedisKeys.autonomousChallengeHold(userId), ZeroTrustRedisKeys.autonomousLastVerifiedAction(userId),
-                ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId)));
+                ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(userId), stoppedKey));
         if (typedDiffers) {
             keys.add(typedKey);
         }
@@ -1768,7 +1812,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     + " the reads are made one by one for {}", oneTripRetryAfter, failure);
             return null;
         }
-        if (result == null || result.size() != 7 || !(result.get(2) instanceof List<?> analysisFlat)
+        if (result == null || result.size() != 8 || !(result.get(2) instanceof List<?> analysisFlat)
                 || !(result.get(3) instanceof List<?> heldRaw)) {
             return null;
         }
@@ -1781,10 +1825,13 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             for (Object raw : heldRaw) {
                 held.add(raw != null ? holdValues.deserialize((byte[]) raw) : null);
             }
+            Boolean verifiedStopped = "1".equals(text(flags, result.get(7)));
+            cacheRequestVerifiedStopped(stoppedKey, verifiedStopped);
             readsInOneTrip.incrementAndGet();
             oneTripHeldBack = false;
             return new OneTrip(text(flags, result.get(0)), text(flags, result.get(1)), analysis, held,
-                    text(flags, result.get(4)), text(flags, result.get(5)), parseLong(text(flags, result.get(6))));
+                    text(flags, result.get(4)), text(flags, result.get(5)), parseLong(text(flags, result.get(6))),
+                    verifiedStopped);
         } catch (SerializationException | ClassCastException unreadableForm) {
             return null;
         }

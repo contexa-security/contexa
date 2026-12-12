@@ -260,6 +260,7 @@ public class SynchronousProtectableDecisionService {
      * @throws DecisionNotInTimeException when the verdict did not come in time, or there is no room for the analysis
      */
     private SyncDecisionResult verdictOf(ZeroTrustSpringEvent event, String userId, String contextBindingHash) {
+        event.ensureStoredSecurityContext();
         SecurityEvent securityEvent = ZeroTrustSecurityEventConverter.convert(event);
         // The engine takes the request in here, as a collector does for an analysis it queues.
         securityEvent.addMetadata(DeletedAccountWriteFence.TAKEN_IN_AT, System.currentTimeMillis());
@@ -547,12 +548,20 @@ public class SynchronousProtectableDecisionService {
      * rebuilding request facts and querying stored security context a second time.
      */
     public AsyncGateResult asyncGateWithEvent(MethodInvocation methodInvocation, Authentication authentication) {
-        ZeroTrustSpringEvent event = zeroTrustEventPublisher.buildMethodAuthorizationEvent(
+        ZeroTrustSpringEvent event = zeroTrustEventPublisher.buildDeferredMethodAuthorizationEvent(
                 methodInvocation,
                 authentication,
                 true,
                 null
         );
+        if (event == null) {
+            event = zeroTrustEventPublisher.buildMethodAuthorizationEvent(
+                    methodInvocation,
+                    authentication,
+                    true,
+                    null
+            );
+        }
         if (isEventShadowBoundary(event)) {
             return new AsyncGateResult(AsyncProtectableGate.PROCEED, event);
         }

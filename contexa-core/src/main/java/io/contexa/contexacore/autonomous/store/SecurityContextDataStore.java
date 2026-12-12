@@ -137,6 +137,47 @@ public interface SecurityContextDataStore {
     }
 
     /**
+     * Persists an unanalysed request's session narrative step, session decision record, and user-session index entry.
+     * Redis-backed stores collapse the interval lookup and all independent writes into a single atomic Lua round-trip
+     * while preserving exact data parity with the individual methods.
+     */
+    default void recordUnanalysedSessionStep(
+            String sessionId,
+            long requestTimestamp,
+            boolean promptRelevantPath,
+            String actionFamily,
+            String protectablePath,
+            String currentPath,
+            String firstClientEncoded,
+            String decisionRecord,
+            String trackedUserId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        if (!promptRelevantPath) {
+            setSessionStartedAtIfAbsent(sessionId, requestTimestamp);
+        } else {
+            Long previousTimestamp = peekSessionLastRequestTime(sessionId);
+            Long intervalMs = (previousTimestamp != null && requestTimestamp >= previousTimestamp)
+                    ? requestTimestamp - previousTimestamp : null;
+            recordSessionNarrativeStep(
+                    sessionId,
+                    requestTimestamp,
+                    actionFamily,
+                    protectablePath,
+                    intervalMs,
+                    currentPath,
+                    firstClientEncoded);
+        }
+        if (decisionRecord != null) {
+            addSessionDecision(sessionId, decisionRecord);
+        }
+        if (trackedUserId != null && !trackedUserId.isBlank()) {
+            trackUserSession(trackedUserId, sessionId);
+        }
+    }
+
+    /**
      * Keeps the facts of a request a restriction stopped (CHALLENGE, ESCALATE or BLOCK), so that they are learned at
      * a reduced weight once the user is verified or an administrator releases the block. A store that keeps
      * none learns nothing from them.
@@ -368,6 +409,45 @@ public interface SecurityContextDataStore {
     /** When the user passed a step-up in this context, while that lasts; null when unknown. */
     default Instant getChallengeVerifiedAt(String userId, String contextBindingHash) {
         return null;
+    }
+
+    /**
+     * Snapshot of stored authentication context fields read together for a request entering Zero Trust analysis.
+     */
+    record StoredSecurityContextRead(
+            Instant stepUpPassedAt,
+            boolean lastMfaChecked,
+            Instant lastMfaElsewhere,
+            boolean failuresChecked,
+            Integer failures) {
+    }
+
+    /**
+     * Reads stored authentication context (context-bound step-up MFA, user-level MFA elsewhere, and recent login
+     * failures) together. Redis-backed implementations execute these lookups in a single pipeline round-trip.
+     */
+    default StoredSecurityContextRead readStoredSecurityContext(
+            String userId,
+            String contextBindingHash,
+            boolean readLastMfaIfNoStepUp,
+            boolean readFailures,
+            long failureWindowStartMs,
+            long failureWindowEndMs) {
+        Instant stepUpPassedAt = getChallengeVerifiedAt(userId, contextBindingHash);
+        boolean lastMfaChecked = false;
+        Instant lastMfaElsewhere = null;
+        if (readLastMfaIfNoStepUp && stepUpPassedAt == null) {
+            lastMfaElsewhere = getLastMfaVerifiedAt(userId);
+            lastMfaChecked = true;
+        }
+        boolean failuresChecked = false;
+        Integer failures = null;
+        if (readFailures) {
+            failures = findRecentLoginFailures(userId, failureWindowStartMs, failureWindowEndMs);
+            failuresChecked = true;
+        }
+        return new StoredSecurityContextRead(
+                stepUpPassedAt, lastMfaChecked, lastMfaElsewhere, failuresChecked, failures);
     }
 
     /**

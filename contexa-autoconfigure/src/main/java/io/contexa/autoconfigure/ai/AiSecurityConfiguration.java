@@ -55,7 +55,7 @@ import org.springframework.security.web.SecurityFilterChain;
  */
 @Configuration
 @Import({AiBridgeConfiguration.class, ContexaFilterSlotConfiguration.class, HostHealthConfiguration.class,
-        HostMailHealthConfiguration.class, SandboxDiagnosticsConfiguration.class})
+        HostMailHealthConfiguration.class, HostRedisHealthConfiguration.class, SandboxDiagnosticsConfiguration.class})
 @ConditionalOnClass(SecurityFilterChain.class)
 public class AiSecurityConfiguration {
 

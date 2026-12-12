@@ -280,6 +280,17 @@ public interface ZeroTrustActionRepository {
     default void invalidateRequestCache() {
     }
 
+    /**
+     * Whether the current HTTP request already observed verified stopped requests waiting for resend learning for
+     * {@code userId}. Returns {@code Boolean.FALSE} only when the same request's Redis one-trip read proved that no
+     * {@code @verified} stopped-request marker exists; {@code null} when unknown so callers fall back to checking the
+     * store directly.
+     */
+    @Nullable
+    default Boolean hasVerifiedStoppedRequestsInCurrentRequest(String userId) {
+        return null;
+    }
+
 
     record ZeroTrustAnalysisData(
             String action,
