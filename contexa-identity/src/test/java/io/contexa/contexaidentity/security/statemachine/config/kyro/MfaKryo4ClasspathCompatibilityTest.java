@@ -18,6 +18,8 @@ package io.contexa.contexaidentity.security.statemachine.config.kyro;
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Registration;
 import com.esotericsoftware.kryo.Serializer;
+import com.esotericsoftware.kryo.io.Input;
+import com.esotericsoftware.kryo.io.Output;
 import com.esotericsoftware.kryo.serializers.FieldSerializer;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
@@ -34,6 +36,7 @@ import org.springframework.statemachine.StateMachineContext;
 import org.springframework.statemachine.support.DefaultExtendedState;
 import org.springframework.statemachine.support.DefaultStateMachineContext;
 
+import java.io.ByteArrayOutputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -154,6 +157,46 @@ class MfaKryo4ClasspathCompatibilityTest {
 
         assertThat(restored).isNotNull();
         assertSameContents(held ? ((List<?>) restored).get(0) : restored, sample);
+    }
+
+    @Test
+    @DisplayName("Pre-4.0.2 Spring Statemachine Kryo (without registerDefaults) is backfilled with identical IDs and wire compatibility under Kryo 4")
+    void pre402StatemachineKryoBackfillsDefaultsWithExactWireCompatibility() throws Exception {
+        Kryo pre402 = new Kryo();
+        pre402.setClassLoader(Thread.currentThread().getContextClassLoader());
+        allowlisted.configureKryoInstance(pre402);
+
+        Kryo modern402 = allowlisted.flowKryo();
+        assertThat(pre402.isRegistrationRequired()).isTrue();
+        assertThat(registrations(pre402)).containsExactlyElementsOf(registrations(modern402));
+
+        FactorContext written = aFlow();
+        DefaultExtendedState extendedState = new DefaultExtendedState();
+        StateContextHelper.setFactorContext(extendedState, written);
+        DefaultStateMachineContext<MfaState, MfaEvent> context = new DefaultStateMachineContext<>(
+                written.getCurrentState(), null, null, extendedState, null, written.getMfaSessionId());
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (Output out = new Output(baos)) {
+            pre402.writeObject(out, context);
+        }
+        byte[] encodedByPre402 = baos.toByteArray();
+
+        // Read by 4.0.2 pooled node
+        FactorContext restoredBy402 = read(allowlisted, encodedByPre402);
+        assertThat(restoredBy402.getMfaSessionId()).isEqualTo(written.getMfaSessionId());
+        assertThat(restoredBy402.getUsername()).isEqualTo(written.getUsername());
+        assertThat(restoredBy402.getAttribute("challengeReason")).isEqualTo("ZERO_TRUST_ADAPTIVE");
+
+        // Reverse direction: bytes written by 4.0.2 pooled node read by pre-4.0.2 Kryo
+        byte[] encodedBy402 = write(allowlisted, written);
+        try (Input in = new Input(encodedBy402)) {
+            @SuppressWarnings("unchecked")
+            StateMachineContext<MfaState, MfaEvent> decoded = pre402.readObject(in, StateMachineContext.class);
+            FactorContext restoredByPre402 = StateContextHelper.getFactorContext(decoded.getExtendedState());
+            assertThat(restoredByPre402.getMfaSessionId()).isEqualTo(written.getMfaSessionId());
+            assertThat(restoredByPre402.getUsername()).isEqualTo(written.getUsername());
+        }
     }
 
     private static FactorContext aFlow() {

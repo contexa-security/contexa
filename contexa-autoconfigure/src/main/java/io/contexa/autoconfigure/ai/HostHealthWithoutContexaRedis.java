@@ -249,7 +249,7 @@ final class HostHealthWithoutContexaRedis implements SmartInitializingSingleton 
             String declaring = annotated.getFactoryMethodMetadata().getDeclaringClassName();
             return declaring.startsWith(SPRING_BOOT) || declaring.startsWith(CONTEXA);
         }
-        // DataRedisRepositoriesRegistrar registers these infrastructure beans as non-@Bean definitions.
+        // DataRedisRepositoriesRegistrar registers these infrastructure beans directly as programmatic definitions.
         return definition.getRole() == BeanDefinition.ROLE_INFRASTRUCTURE
                 || SPRING_DATA_REDIS_AUTO_INFRA_BEAN_NAMES.contains(beanName);
     }

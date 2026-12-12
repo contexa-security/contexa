@@ -47,6 +47,7 @@ public class MfaKryoStateMachineSerialisationService extends KryoStateMachineSer
      */
     @Override
     protected void configureKryoInstance(Kryo kryo) {
+        MfaKryoRegistrations.ensureSpringStatemachineDefaults(kryo);
         kryo.setRegistrationRequired(true);
         kryo.addDefaultSerializer(Authentication.class, new MinimalAuthenticationSerializer());
         MfaKryoRegistrations.applyValueTypes(kryo);

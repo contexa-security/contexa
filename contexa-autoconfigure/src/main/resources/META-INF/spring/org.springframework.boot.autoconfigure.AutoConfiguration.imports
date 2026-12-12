@@ -12,6 +12,7 @@ io.contexa.autoconfigure.core.ContexaProxyModeAutoConfiguration
 io.contexa.autoconfigure.core.ContexaScopedTransactionAutoConfiguration
 io.contexa.autoconfigure.core.scope.ContexaScopedAnnotationAutoConfiguration
 io.contexa.autoconfigure.core.scope.ContexaScopedKafkaAutoConfiguration
+io.contexa.autoconfigure.core.scope.ContexaScopedMvcJsonAutoConfiguration
 io.contexa.autoconfigure.core.scope.ContexaLazyInitializationAutoConfiguration
 io.contexa.autoconfigure.core.ContexaOwnedDataSourceAutoConfiguration
 io.contexa.autoconfigure.core.CoreDataAutoConfiguration

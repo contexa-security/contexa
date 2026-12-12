@@ -29,6 +29,13 @@ import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
 import org.objenesis.strategy.StdInstantiatorStrategy;
 import org.springframework.lang.Nullable;
+import org.springframework.messaging.MessageHeaders;
+import org.springframework.statemachine.StateMachineContext;
+import org.springframework.statemachine.kryo.MessageHeadersSerializer;
+import org.springframework.statemachine.kryo.StateMachineContextSerializer;
+import org.springframework.statemachine.kryo.UUIDSerializer;
+import org.springframework.statemachine.support.DefaultStateMachineContext;
+import org.springframework.statemachine.support.ObservableMap;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -85,7 +92,47 @@ final class MfaKryoRegistrations {
 
     private static final String TEXT = "a";
 
+    /**
+     * Same 14 framework types registered by Spring Statemachine 4.0.2+ ({@code KryoStateMachineSerialisationDefaults}).
+     * Older 4.0.x builds (4.0.0 / 4.0.1) do not call {@code registerDefaults}, which breaks distributed MFA persistence
+     * as soon as {@code kryo.setRegistrationRequired(true)} is enforced unless Contexa backfills them in the exact order.
+     */
+    private static final List<Class<?>> SPRING_STATEMACHINE_DEFAULT_TYPES = List.of(
+            StateMachineContext.class,
+            DefaultStateMachineContext.class,
+            MessageHeaders.class,
+            UUID.class,
+            HashMap.class,
+            LinkedHashMap.class,
+            TreeMap.class,
+            ConcurrentHashMap.class,
+            ArrayList.class,
+            LinkedList.class,
+            HashSet.class,
+            LinkedHashSet.class,
+            TreeSet.class,
+            ObservableMap.class);
+
     private MfaKryoRegistrations() {
+    }
+
+    /**
+     * Backfills Spring Statemachine's Kryo serializers and registrations when the host application's dependency
+     * management brings a pre-4.0.2 {@code spring-statemachine-kryo} artifact that does not pre-register them.
+     * No-op on Spring Statemachine 4.0.2+ where {@link DefaultStateMachineContext} is already registered.
+     */
+    static void ensureSpringStatemachineDefaults(Kryo kryo) {
+        if (kryo.getClassResolver().getRegistration(DefaultStateMachineContext.class) != null) {
+            return;
+        }
+        kryo.addDefaultSerializer(StateMachineContext.class, new StateMachineContextSerializer<>());
+        kryo.addDefaultSerializer(MessageHeaders.class, new MessageHeadersSerializer());
+        kryo.addDefaultSerializer(UUID.class, new UUIDSerializer());
+        for (Class<?> type : SPRING_STATEMACHINE_DEFAULT_TYPES) {
+            if (kryo.getClassResolver().getRegistration(type) == null) {
+                kryo.register(type);
+            }
+        }
     }
 
     /**

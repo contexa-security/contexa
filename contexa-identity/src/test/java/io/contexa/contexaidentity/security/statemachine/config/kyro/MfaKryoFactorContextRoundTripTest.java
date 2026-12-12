@@ -15,6 +15,9 @@
  */
 package io.contexa.contexaidentity.security.statemachine.config.kyro;
 
+import com.esotericsoftware.kryo.Kryo;
+import com.esotericsoftware.kryo.io.Input;
+import com.esotericsoftware.kryo.io.Output;
 import io.contexa.contexacommon.domain.UserDto;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.StateType;
@@ -71,6 +74,7 @@ import org.springframework.statemachine.StateMachineContext;
 import org.springframework.statemachine.support.DefaultExtendedState;
 import org.springframework.statemachine.support.DefaultStateMachineContext;
 
+import java.io.ByteArrayOutputStream;
 import java.io.Serializable;
 import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
@@ -425,6 +429,36 @@ public class MfaKryoFactorContextRoundTripTest {
         assertSameFlow(restored, written);
         // The Kryo of the node that failed on the value goes back to its pool and has to keep working.
         assertSameFlow(roundTrip(written), written);
+    }
+
+    @Test
+    @DisplayName("A pre-4.0.2 Spring Statemachine Kryo (without registerDefaults) round-trips full flows and stays wire-compatible with 4.0.2")
+    void pre402StatemachineKryoRoundTripsAndMatches402WireFormat() throws Exception {
+        Kryo pre402 = new Kryo();
+        pre402.setClassLoader(Thread.currentThread().getContextClassLoader());
+        writingNode.configureKryoInstance(pre402);
+
+        assertThat(pre402.isRegistrationRequired()).isTrue();
+
+        FactorContext written = aChallengeInProgress(UsernamePasswordAuthenticationToken.authenticated(USERNAME, null, ROLES));
+        DefaultExtendedState extendedState = new DefaultExtendedState();
+        StateContextHelper.setFactorContext(extendedState, written);
+        DefaultStateMachineContext<MfaState, MfaEvent> context = new DefaultStateMachineContext<>(
+                written.getCurrentState(), null, null, extendedState, null, written.getMfaSessionId());
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (Output out = new Output(baos)) {
+            pre402.writeObject(out, context);
+        }
+        StateMachineContext<MfaState, MfaEvent> restoredBy402 = readingNode.deserialiseStateMachineContext(baos.toByteArray());
+        assertSameFlow(StateContextHelper.getFactorContext(restoredBy402.getExtendedState()), written);
+
+        byte[] writtenBy402 = write(written);
+        try (Input in = new Input(writtenBy402)) {
+            @SuppressWarnings("unchecked")
+            StateMachineContext<MfaState, MfaEvent> restoredByPre402 = pre402.readObject(in, StateMachineContext.class);
+            assertSameFlow(StateContextHelper.getFactorContext(restoredByPre402.getExtendedState()), written);
+        }
     }
 
     private FactorContext roundTrip(FactorContext context) throws Exception {
