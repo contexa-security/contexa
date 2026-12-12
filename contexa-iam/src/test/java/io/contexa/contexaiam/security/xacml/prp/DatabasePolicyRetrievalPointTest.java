@@ -28,6 +28,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 import tools.jackson.core.type.TypeReference;
 
 import java.util.List;
@@ -239,6 +242,46 @@ class DatabasePolicyRetrievalPointTest {
             // then
             verify(cacheService).invalidate("policies:method:*");
             assertThat(result).hasSize(1);
+        }
+    }
+
+    @Nested
+    @DisplayName("Hot-path transaction scoping")
+    class HotPathTransactionScoping {
+
+        @Test
+        @DisplayName("does not open a database transaction when method policies hit the cache")
+        void doesNotOpenTransactionOnCacheHit() {
+            PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+            DatabasePolicyRetrievalPoint prp = new DatabasePolicyRetrievalPoint(policyRepository, cacheService, txManager);
+            when(cacheService.get(eq("policies:method:com.example.App.read()"), any(Supplier.class), any(TypeReference.class), eq("policies")))
+                    .thenReturn(List.of());
+
+            List<Policy> result = prp.findMethodPolicies("com.example.App.read()");
+
+            assertThat(result).isEmpty();
+            verifyNoInteractions(txManager);
+            verifyNoInteractions(policyRepository);
+        }
+
+        @Test
+        @DisplayName("opens a read-only database transaction only on cache miss")
+        void opensReadOnlyTransactionOnlyOnCacheMiss() {
+            PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
+            when(txManager.getTransaction(any(TransactionDefinition.class))).thenReturn(new SimpleTransactionStatus());
+            DatabasePolicyRetrievalPoint prp = new DatabasePolicyRetrievalPoint(policyRepository, cacheService, txManager);
+            Policy policy = Policy.builder().id(20L).name("missed-policy").build();
+            when(policyRepository.findByMethodIdentifier("com.example.App.write()")).thenReturn(List.of(policy));
+            when(cacheService.get(eq("policies:method:com.example.App.write()"), any(Supplier.class), any(TypeReference.class), eq("policies")))
+                    .thenAnswer(invocation -> ((Supplier<List<Policy>>) invocation.getArgument(1)).get());
+
+            List<Policy> result = prp.findMethodPolicies("com.example.App.write()");
+
+            assertThat(result).containsExactly(policy);
+            ArgumentCaptor<TransactionDefinition> defCaptor = ArgumentCaptor.forClass(TransactionDefinition.class);
+            verify(txManager).getTransaction(defCaptor.capture());
+            assertThat(defCaptor.getValue().isReadOnly()).isTrue();
+            verify(txManager).commit(any());
         }
     }
 }

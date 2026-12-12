@@ -16,7 +16,10 @@
 package io.contexa.contexaidentity.security.core.mfa.policy.evaluator;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContextAttributes;
 import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
@@ -128,7 +131,10 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
             action = ZeroTrustAction.fromString(actionStr);
         } else if (actionRedisRepository != null) {
             try {
-                action = actionRedisRepository.getActionFromHash(ZeroTrustUserKey.person(user.getUsername()));
+                String person = ZeroTrustUserKey.person(user.getUsername());
+                boolean console = ConsoleSession.current() || ContexaSignInRealm.isAdminFlowType(context.getFlowTypeName());
+                String decisionKey = console ? ZeroTrustSubject.CONSOLE_KEY + person : person;
+                action = actionRedisRepository.getActionFromHash(decisionKey);
             } catch (Exception e) {
                 log.error("Failed to read action from Redis for user: {}", user.getUsername(), e);
             }

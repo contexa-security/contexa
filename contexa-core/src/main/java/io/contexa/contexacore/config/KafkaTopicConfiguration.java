@@ -36,7 +36,10 @@ import java.util.List;
 import java.util.Map;
 
 @Configuration
-@ConditionalOnClass(name = "org.springframework.kafka.core.KafkaTemplate")
+@ConditionalOnClass(name = {
+        "org.springframework.kafka.core.KafkaTemplate",
+        "org.springframework.boot.kafka.autoconfigure.KafkaProperties"
+})
 public class KafkaTopicConfiguration {
 
     @Bean(name = "contexaKafkaTopics", defaultCandidate = false)

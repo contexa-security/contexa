@@ -18,17 +18,22 @@ package io.contexa.contexaiam.security.xacml.prp;
 import tools.jackson.core.type.TypeReference;
 import io.contexa.contexacommon.cache.ContexaCacheService;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
-import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.repository.PolicyRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.lang.Nullable;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
+import java.util.function.Supplier;
 
+/**
+ * Policy Retrieval Point backed by {@link ContexaCacheService} and {@link PolicyRepository}.
+ * <p>
+ * Read-only database transactions are opened only inside cache-miss loaders so that L1/L2 cache hits on the request
+ * hot path never acquire a Contexa JDBC connection or fail when the database is temporarily unreachable.
+ */
 @Slf4j
-@RequiredArgsConstructor
-@Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
 public class DatabasePolicyRetrievalPoint implements PolicyRetrievalPoint {
 
     private static final String CACHE_DOMAIN = "policies";
@@ -40,15 +45,32 @@ public class DatabasePolicyRetrievalPoint implements PolicyRetrievalPoint {
 
     private final PolicyRepository policyRepository;
     private final ContexaCacheService cacheService;
+    @Nullable
+    private final TransactionTemplate readOnlyTransactionTemplate;
+
+    public DatabasePolicyRetrievalPoint(PolicyRepository policyRepository, ContexaCacheService cacheService) {
+        this(policyRepository, cacheService, null);
+    }
+
+    public DatabasePolicyRetrievalPoint(PolicyRepository policyRepository,
+                                        ContexaCacheService cacheService,
+                                        @Nullable PlatformTransactionManager transactionManager) {
+        this.policyRepository = policyRepository;
+        this.cacheService = cacheService;
+        if (transactionManager != null) {
+            TransactionTemplate template = new TransactionTemplate(transactionManager);
+            template.setReadOnly(true);
+            this.readOnlyTransactionTemplate = template;
+        } else {
+            this.readOnlyTransactionTemplate = null;
+        }
+    }
 
     @Override
     public List<Policy> findUrlPolicies() {
         return cacheService.get(
                 URL_POLICIES_KEY,
-                () -> {
-                    List<Policy> policies = policyRepository.findByTargetTypeWithDetails("URL");
-                    return policies;
-                },
+                () -> loadReadOnly(() -> policyRepository.findByTargetTypeWithDetails("URL")),
                 POLICY_LIST_TYPE,
                 CACHE_DOMAIN
         );
@@ -65,9 +87,7 @@ public class DatabasePolicyRetrievalPoint implements PolicyRetrievalPoint {
 
         return cacheService.get(
                 cacheKey,
-                () -> {
-                    return policyRepository.findByMethodIdentifier(methodIdentifier);
-                },
+                () -> loadReadOnly(() -> policyRepository.findByMethodIdentifier(methodIdentifier)),
                 POLICY_LIST_TYPE,
                 CACHE_DOMAIN
         );
@@ -76,5 +96,12 @@ public class DatabasePolicyRetrievalPoint implements PolicyRetrievalPoint {
     @Override
     public void clearMethodPoliciesCache() {
         cacheService.invalidate(METHOD_POLICIES_PREFIX + "*");
+    }
+
+    private <T> T loadReadOnly(Supplier<T> loader) {
+        if (readOnlyTransactionTemplate == null) {
+            return loader.get();
+        }
+        return readOnlyTransactionTemplate.execute(status -> loader.get());
     }
 }

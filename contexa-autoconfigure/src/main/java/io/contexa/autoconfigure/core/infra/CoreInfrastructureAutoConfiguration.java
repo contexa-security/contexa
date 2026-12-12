@@ -68,7 +68,10 @@ public class CoreInfrastructureAutoConfiguration {
     }
 
     @Configuration
-    @ConditionalOnClass(name = "org.springframework.kafka.core.KafkaTemplate")
+    @ConditionalOnClass(name = {
+            "org.springframework.kafka.core.KafkaTemplate",
+            "org.springframework.boot.kafka.autoconfigure.KafkaProperties"
+    })
     @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "distributed")
     @Import({
             KafkaConfiguration.class,

@@ -844,6 +844,19 @@ class ZeroTrustChallengeFilterTest {
                 eq("MFA_CHALLENGE_REQUIRED"), anyString(), eq("/plm/drawing/view"), any());
     }
 
+    @Test
+    @DisplayName("Under non-enforcing mode (SHADOW/OBSERVE/DISABLED), non-agent requests skip the decision-store lookup")
+    void nonEnforcingNonAgentSkipsDecisionStoreLookup() throws Exception {
+        filter.setEnforcing(() -> false);
+        when(request.getRequestURI()).thenReturn("/api/owners");
+        setUpAuthentication();
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        verifyNoInteractions(actionRepository);
+    }
+
     private static DelegationStamp agentStamp() {
         return new DelegationStamp("report-bot", "report-bot", false, null, null, null, List.of(), List.of(),
                 null, null, null, null, Map.of());

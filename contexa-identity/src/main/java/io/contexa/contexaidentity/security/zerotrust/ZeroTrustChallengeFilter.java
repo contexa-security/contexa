@@ -261,6 +261,13 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
             return;
         }
 
+        // Under SHADOW, OBSERVE or DISABLED a non-agent request is never stopped here; skip the
+        // synchronous decision-store lookup so non-enforcing traffic pays no extra Redis round-trip.
+        if (!enforcing.getAsBoolean() && !(agentConfirmationGate != null && isAgentRequest(request))) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String userId = extractUserId(request);
         String contextBindingHash = SessionFingerprintUtil.generateContextBindingHash(request);
         // An agent acting for the user reads its own decision, not the user's.

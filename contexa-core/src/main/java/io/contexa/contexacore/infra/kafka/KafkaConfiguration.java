@@ -55,7 +55,10 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 @Configuration
-@ConditionalOnClass(name = "org.springframework.kafka.core.KafkaTemplate")
+@ConditionalOnClass(name = {
+        "org.springframework.kafka.core.KafkaTemplate",
+        "org.springframework.boot.kafka.autoconfigure.KafkaProperties"
+})
 @EnableConfigurationProperties(KafkaProperties.class)
 @ConditionalOnProperty(prefix = "contexa.infrastructure", name = "mode", havingValue = "distributed")
 @RequiredArgsConstructor

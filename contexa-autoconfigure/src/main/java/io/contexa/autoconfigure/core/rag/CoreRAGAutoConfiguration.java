@@ -95,6 +95,7 @@ import java.util.function.Supplier;
 @AutoConfigureAfter(name = {
         "io.contexa.autoconfigure.core.advisor.CoreAdvisorAutoConfiguration",
         "io.contexa.autoconfigure.core.llm.CoreLLMTieredAutoConfiguration",
+        "io.contexa.autoconfigure.core.rag.ContexaPgVectorStoreAutoConfiguration",
         "org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration"
 })
 @ConditionalOnProperty(prefix = "contexa.rag", name = "enabled", havingValue = "true", matchIfMissing = true)

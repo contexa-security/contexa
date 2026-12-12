@@ -51,6 +51,27 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+def kryo4ClasspathTest = tasks.register('kryo4ClasspathTest', Test) {
+    description = 'Runs MFA Kryo serialization tests with kryo-shaded 4.x ordered ahead of kryo 5.x, matching Maven / Spring Boot executable JAR classpath order.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = files(
+            sourceSets.test.output,
+            sourceSets.main.output,
+            provider {
+                def runtimeFiles = sourceSets.test.runtimeClasspath.files
+                def kryo4Jars = runtimeFiles.findAll { it.name.startsWith('kryo-shaded-') }
+                def otherFiles = runtimeFiles.findAll { !it.name.startsWith('kryo-shaded-') }
+                return kryo4Jars + otherFiles
+            }
+    )
+    include '**/MfaKryoFactorContextRoundTripTest.class'
+    include '**/MfaKryo4ClasspathCompatibilityTest.class'
+    useJUnitPlatform()
+}
+
 tasks.named('test') {
     useJUnitPlatform()
+    exclude '**/MfaKryo4ClasspathCompatibilityTest.class'
+    finalizedBy kryo4ClasspathTest
 }

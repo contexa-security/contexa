@@ -688,7 +688,9 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         boolean answered = contextBindingHash != null && held.get(1) != null;
         // The hold outlives an outage as a restriction does: the sessions that did not answer stay stopped. It has the
         // time of the CHALLENGE it was made from, a short one when no model decided it, and stands no longer than that.
-        Long left = stringRedisTemplate.getExpire(ZeroTrustRedisKeys.autonomousChallengeHold(userId), TimeUnit.MILLISECONDS);
+        Long left = oneTrip != null && oneTrip.holdTtlMillis() != null
+                ? oneTrip.holdTtlMillis()
+                : stringRedisTemplate.getExpire(ZeroTrustRedisKeys.autonomousChallengeHold(userId), TimeUnit.MILLISECONDS);
         Duration ttl = left != null && left > 0 ? Duration.ofMillis(left) : challengeValidity;
         restrictionsRead.put(ZeroTrustUserKey.of(userId),
                 Restriction.of(ZeroTrustAction.CHALLENGE, ttl, answered ? contextBindingHash : null));
@@ -1664,7 +1666,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
      * request before the first decision, cost two more round trips for them on the thread of the request.
      */
     private record OneTrip(String blocked, String blockedAsTyped, Map<Object, Object> analysis, List<Object> held,
-                           String lastVerified, String lastVerifiedContext) {
+                           String lastVerified, String lastVerifiedContext, Long holdTtlMillis) {
     }
 
     /** Whether {@code getCurrentAction} reads in one trip; off only in a test that compares it with the reads one by one. */
@@ -1697,8 +1699,9 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
      * The reads in one script, which runs on the connection the other reads use. KEYS: the BLOCK flag, the analysis
      * hash, the held CHALLENGE, the last-verified action, its context and, when it is another key, the flag under the
      * name as typed. ARGV: the fields of the held CHALLENGE to read. Returns the flag, the flag as typed (or nothing),
-     * the analysis as a list of fields and values, the held fields, the last-verified action and its context, each as
-     * the command answers.
+     * the analysis as a list of fields and values, the held fields, the last-verified action, its context, and the
+     * remaining TTL in milliseconds of the held CHALLENGE (or nothing when no challenge is held), each as the command
+     * answers.
      */
     @SuppressWarnings("rawtypes")
     private static final DefaultRedisScript<List> CURRENT_STATE_SCRIPT = new DefaultRedisScript<>("""
@@ -1707,8 +1710,13 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             if KEYS[6] then
                 typed = redis.call('GET', KEYS[6])
             end
-            return {blocked, typed, redis.call('HGETALL', KEYS[2]), redis.call('HMGET', KEYS[3], ARGV[1], ARGV[2]),
-                    redis.call('GET', KEYS[4]), redis.call('GET', KEYS[5])}
+            local held = redis.call('HMGET', KEYS[3], ARGV[1], ARGV[2])
+            local holdTtl = false
+            if held[1] then
+                holdTtl = tostring(redis.call('PTTL', KEYS[3]))
+            end
+            return {blocked, typed, redis.call('HGETALL', KEYS[2]), held,
+                    redis.call('GET', KEYS[4]), redis.call('GET', KEYS[5]), holdTtl}
             """, List.class);
 
     /**
@@ -1760,7 +1768,7 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
                     + " the reads are made one by one for {}", oneTripRetryAfter, failure);
             return null;
         }
-        if (result == null || result.size() != 6 || !(result.get(2) instanceof List<?> analysisFlat)
+        if (result == null || result.size() != 7 || !(result.get(2) instanceof List<?> analysisFlat)
                 || !(result.get(3) instanceof List<?> heldRaw)) {
             return null;
         }
@@ -1776,8 +1784,19 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             readsInOneTrip.incrementAndGet();
             oneTripHeldBack = false;
             return new OneTrip(text(flags, result.get(0)), text(flags, result.get(1)), analysis, held,
-                    text(flags, result.get(4)), text(flags, result.get(5)));
+                    text(flags, result.get(4)), text(flags, result.get(5)), parseLong(text(flags, result.get(6))));
         } catch (SerializationException | ClassCastException unreadableForm) {
+            return null;
+        }
+    }
+
+    private static Long parseLong(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException ignored) {
             return null;
         }
     }

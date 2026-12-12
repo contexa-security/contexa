@@ -60,10 +60,14 @@ public class MfaKryoStateMachineSerialisationService extends KryoStateMachineSer
      */
     static FieldSerializer<FactorContext> factorContextSerializer(Kryo kryo, Kryo attributeValues) {
         FieldSerializer<FactorContext> serializer = new FieldSerializer<>(kryo, FactorContext.class);
-        serializer.getField("primaryAuthentication")
-                .setValueClass(Authentication.class, new MinimalAuthenticationSerializer());
-        serializer.getField("attributes")
-                .setValueClass(Map.class, new FactorContextAttributesSerializer(attributeValues));
+        MfaKryoCompat.setFieldValueClass(
+                serializer.getField("primaryAuthentication"),
+                Authentication.class,
+                new MinimalAuthenticationSerializer());
+        MfaKryoCompat.setFieldValueClass(
+                serializer.getField("attributes"),
+                Map.class,
+                new FactorContextAttributesSerializer(attributeValues));
         return serializer;
     }
 }

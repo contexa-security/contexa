@@ -16,8 +16,10 @@
 package io.contexa.contexacommon.security.bridge.identity;
 
 import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
+import io.contexa.contexacommon.security.bridge.AgentTokenClaims;
 import io.contexa.contexacommon.security.bridge.AuthenticationMethodReferences;
 import io.contexa.contexacommon.security.bridge.BridgeInstants;
+import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacommon.security.bridge.authentication.BridgeAuthenticationToken;
 import io.contexa.contexacommon.security.bridge.subject.ContexaAuthentication;
@@ -38,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -69,15 +72,48 @@ final class SpringSecuritySubjects {
 
     /** The subject of a signed-in authentication of a standard kind. */
     static ContexaSubject read(Authentication authentication, HttpServletRequest request, List<String> emailSources,
-                               @Nullable BridgeUserEmailProvider emailProvider, Problems problems) {
-        Map<String, Object> claims = OAuth2AuthenticationSupport.userClaims(authentication);
+                               @Nullable BridgeUserEmailProvider emailProvider,
+                               @Nullable BridgeProperties.Delegation.Token tokenConfig, Problems problems) {
+        Map<String, Object> tokenClaims = OAuth2AuthenticationSupport.tokenClaims(authentication);
+        Map<String, Object> claims = !tokenClaims.isEmpty()
+                ? tokenClaims
+                : OAuth2AuthenticationSupport.userClaims(authentication);
         String userId = authentication.getName();
-        return ContexaSubject.of(userId, email(userId, claims, emailSources, emailProvider, problems))
+        ContexaSubject.Builder builder = clientOwnSubjectBuilder(tokenClaims, userId, tokenConfig);
+        if (builder == null) {
+            builder = ContexaSubject.of(userId, email(userId, claims, emailSources, emailProvider, problems));
+        }
+        return builder
                 .displayName(text(claims.get("name")))
                 .authorities(authorities(authentication))
                 .authentication(facts(authentication, claims, request))
                 .sessionKey(OAuth2AuthenticationSupport.tokenAttribute(authentication, OAuth2AuthenticationSupport.SESSION_ID_CLAIM))
                 .build();
+    }
+
+    /**
+     * A client's own access token ({@code client_credentials}: {@code sub} equals {@code azp}/{@code client_id}/{@code appid})
+     * represents a non-human workload rather than a person, so no mail address is required or reported missing.
+     * Delegated agent tokens still identify the human subject and fall through to the user path.
+     */
+    @Nullable
+    private static ContexaSubject.Builder clientOwnSubjectBuilder(Map<String, Object> tokenClaims,
+                                                                  @Nullable String userId,
+                                                                  @Nullable BridgeProperties.Delegation.Token tokenConfig) {
+        if (tokenClaims.isEmpty()) {
+            return null;
+        }
+        BridgeProperties.Delegation.Token config = tokenConfig != null
+                ? tokenConfig
+                : new BridgeProperties.Delegation.Token();
+        if (!AgentTokenClaims.isClientOwnToken(tokenClaims, config)) {
+            return null;
+        }
+        Optional<AgentTokenClaims.Agent> agent = AgentTokenClaims.agent(tokenClaims, userId, config);
+        if (agent.isPresent()) {
+            return agent.get().delegated() ? null : ContexaSubject.autonomousAgent(userId);
+        }
+        return ContexaSubject.serviceClient(userId);
     }
 
     /** The subject of one of Contexa's own accounts, named by the account. */

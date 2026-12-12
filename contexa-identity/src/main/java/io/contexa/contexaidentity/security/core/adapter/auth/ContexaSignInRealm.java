@@ -45,7 +45,11 @@ public final class ContexaSignInRealm {
     }
 
     public static boolean isAdminFlow(@Nullable AuthenticationFlowConfig flow) {
-        return flow != null && adminFlowTypeName().equalsIgnoreCase(flow.getTypeName());
+        return flow != null && isAdminFlowType(flow.getTypeName());
+    }
+
+    public static boolean isAdminFlowType(@Nullable String flowTypeName) {
+        return flowTypeName != null && adminFlowTypeName().equalsIgnoreCase(flowTypeName);
     }
 
     /**

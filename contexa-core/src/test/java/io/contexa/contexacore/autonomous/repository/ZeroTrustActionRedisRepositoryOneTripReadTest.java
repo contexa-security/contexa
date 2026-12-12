@@ -37,6 +37,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -136,6 +137,31 @@ class ZeroTrustActionRedisRepositoryOneTripReadTest {
         List<ZeroTrustAction> answers = sameBothWays("held CHALLENGE");
 
         assertThat(answers).contains(ZeroTrustAction.CHALLENGE);
+    }
+
+    @Test
+    @DisplayName("a held CHALLENGE read in one trip carries its remaining TTL without an extra getExpire round trip")
+    void aHeldChallengeReadsHoldTtlWithoutExtraGetExpire() {
+        AtomicInteger getExpireCalls = new AtomicInteger();
+        StringRedisTemplate counting = new StringRedisTemplate(connectionFactory) {
+            @Override
+            public Long getExpire(String key, TimeUnit timeUnit) {
+                getExpireCalls.incrementAndGet();
+                return super.getExpire(key, timeUnit);
+            }
+        };
+        counting.afterPropertiesSet();
+        ZeroTrustActionRedisRepository counted = new ZeroTrustActionRedisRepository(redisTemplate, counting);
+
+        repository.saveActionWithPrevious(user, ZeroTrustAction.CHALLENGE, "context-a");
+        repository.holdChallengeForOtherSessions(user, "context-a");
+        repository.saveActionWithPrevious(user, ZeroTrustAction.ALLOW, "context-a");
+
+        assertThat(counted.getCurrentAction(user, "context-a")).isEqualTo(ZeroTrustAction.ALLOW);
+        assertThat(counted.getCurrentAction(user, "context-b")).isEqualTo(ZeroTrustAction.CHALLENGE);
+        assertThat(counted.oneTripReads()).isEqualTo(2L);
+        assertThat(getExpireCalls.get()).as("PTTL of the held challenge comes from CURRENT_STATE_SCRIPT").isZero();
+        assertThat(counted.restrictionHeldMillis(user)).isPositive();
     }
 
     @Test

@@ -22,15 +22,18 @@ import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.MfaSettings;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.LocalCredentialsVerifier;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustDecisionOutcomes;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
@@ -218,7 +221,7 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
         if (factorContext.getCurrentState() == MfaState.MFA_RETRY_LIMIT_EXCEEDED
                 && factorContext.getUsername() != null) {
             ChallengeResolution.recordChallengeFailure(actionRedisRepository, decisionOutcomes,
-                    ZeroTrustUserKey.person(factorContext.getUsername()));
+                    decisionKey(request, factorContext));
         }
 
         int attempts = factorContext.getRetryCount();
@@ -346,7 +349,7 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
     private void handleBlockMfaFailure(HttpServletRequest request,
                                         HttpServletResponse response,
                                         FactorContext factorContext) throws IOException {
-        String userId = ZeroTrustUserKey.person(factorContext.getUsername());
+        String userId = decisionKey(request, factorContext);
         long failCount = actionRedisRepository.incrementBlockMfaFailCount(userId);
 
         if (failCount >= MAX_BLOCK_MFA_ATTEMPTS) {
@@ -359,7 +362,8 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
             log.warn("[UnifiedAuthFailure] BLOCK MFA failed, attempt {}/{}: userId={}", failCount, MAX_BLOCK_MFA_ATTEMPTS, userId);
         }
 
-        String redirectUrl = request.getContextPath() + "/contexa/zero-trust/blocked";
+        String redirectUrl = request.getContextPath()
+                + (ConsoleSession.of(request) ? "/contexa/admin/blacklist" : "/contexa/zero-trust/blocked");
 
         Map<String, Object> body = new HashMap<>();
         body.put("blockMfaFailed", true);
@@ -524,6 +528,13 @@ public final class UnifiedAuthenticationFailureHandler extends AbstractTokenBase
                 log.error("Failed to audit authentication failure", e);
             }
         }
+    }
+
+    private static String decisionKey(HttpServletRequest request, FactorContext factorContext) {
+        String person = ZeroTrustUserKey.person(factorContext.getUsername());
+        boolean console = ConsoleSession.of(request)
+                || ContexaSignInRealm.isAdminFlowType(factorContext.getFlowTypeName());
+        return console ? ZeroTrustSubject.CONSOLE_KEY + person : person;
     }
 
 }

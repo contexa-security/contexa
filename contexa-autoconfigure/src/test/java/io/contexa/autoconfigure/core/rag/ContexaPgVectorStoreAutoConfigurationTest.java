@@ -1,11 +1,15 @@
 package io.contexa.autoconfigure.core.rag;
 
+import io.contexa.contexacore.infra.lock.DistributedLockService;
+import io.contexa.contexacore.std.components.event.AuditLogger;
+import io.contexa.contexacore.std.strategy.AIStrategyRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -86,6 +90,52 @@ class ContexaPgVectorStoreAutoConfigurationTest {
         });
     }
 
+    @Test
+    void createsContexaVectorStoreWithoutSpringAiPgVectorAutoConfigurationStarterOnClasspath() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ContexaPgVectorStoreAutoConfiguration.class))
+                .withClassLoader(new FilteredClassLoader(
+                        "org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreProperties",
+                        "org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration"))
+                .withUserConfiguration(TwoDatabases.class)
+                .withPropertyValues(
+                        "contexa.vectorstore.pgvector.dimensions=1536",
+                        "contexa.vectorstore.pgvector.table-name=ctxa_vector_store",
+                        "contexa.vectorstore.pgvector.initialize-schema=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("contexaVectorStore");
+                    PgVectorStore contexas = context.getBean("contexaVectorStore", PgVectorStore.class);
+                    assertThat(ReflectionTestUtils.getField(contexas, "jdbcTemplate"))
+                            .isSameAs(context.getBean("contexaJdbcTemplate"));
+                    assertThat(ReflectionTestUtils.getField(contexas, "vectorTableName"))
+                            .isEqualTo("ctxa_vector_store");
+                });
+    }
+
+    @Test
+    void runsBeforeCoreRagAutoConfigurationEvenWithoutSpringAiPgVectorAutoConfigurationOnClasspath() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        CoreRAGAutoConfiguration.class,
+                        ContexaPgVectorStoreAutoConfiguration.class))
+                .withClassLoader(new FilteredClassLoader(
+                        "org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreProperties",
+                        "org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration"))
+                .withUserConfiguration(TwoDatabases.class, RagSupportBeans.class)
+                .withPropertyValues(
+                        "contexa.vectorstore.pgvector.dimensions=1536",
+                        "contexa.vectorstore.pgvector.table-name=ctxa_vector_store",
+                        "contexa.vectorstore.pgvector.initialize-schema=false")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("contexaVectorStore");
+                    assertThat(context).hasBean("contexaVectorStoreCacheLayer");
+                    assertThat(context).hasBean("contexaUnifiedVectorService");
+                    assertThat(context).hasBean("contexaBehaviorVectorService");
+                });
+    }
+
     @Configuration(proxyBeanMethods = false)
     static class ApplicationDatabaseOnly {
 
@@ -121,6 +171,25 @@ class ContexaPgVectorStoreAutoConfigurationTest {
         @Bean
         VectorStore applicationVectorStore() {
             return mock(VectorStore.class);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class RagSupportBeans {
+
+        @Bean
+        AIStrategyRegistry strategyRegistry() {
+            return mock(AIStrategyRegistry.class);
+        }
+
+        @Bean(name = "contexaAuditLogger")
+        AuditLogger contexaAuditLogger() {
+            return mock(AuditLogger.class);
+        }
+
+        @Bean
+        DistributedLockService distributedLockService() {
+            return mock(DistributedLockService.class);
         }
     }
 }

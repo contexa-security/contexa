@@ -18,8 +18,6 @@ package io.contexa.contexaidentity.security.statemachine.config.kyro;
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Registration;
 import com.esotericsoftware.kryo.Serializer;
-import com.esotericsoftware.kryo.serializers.DefaultSerializers;
-import com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
@@ -126,7 +124,7 @@ final class MfaKryoRegistrations {
         return List.of(
                 value(32, BigInteger.class, BigInteger.valueOf(42)),
                 value(33, BigDecimal.class, new BigDecimal("0.85")),
-                new Entry(34, UUID.class, new DefaultSerializers.UUIDSerializer(),
+                new Entry(34, UUID.class, MfaKryoCompat.uuidSerializer(),
                         UUID.fromString("0e3bdc4c-9f5e-4c6f-8a53-0d1f6c2f3a11")),
                 value(35, Locale.class, Locale.KOREA),
                 value(36, Instant.class, Instant.ofEpochSecond(1_760_000_000L)),
@@ -198,15 +196,9 @@ final class MfaKryoRegistrations {
      * Kryo itself covers the empty, singleton and {@code List.of} kinds and {@code Arrays.asList}.
      */
     static void applyValueTypes(Kryo kryo) {
-        kryo.setInstantiatorStrategy(new DefaultInstantiatorStrategy(new StdInstantiatorStrategy()));
-        kryo.addDefaultSerializer(Collections.unmodifiableCollection(new ArrayList<>()).getClass(),
-                new UnmodifiableListSerializer());
-        kryo.addDefaultSerializer(Collections.unmodifiableList(new LinkedList<>()).getClass(),
-                new UnmodifiableListSerializer());
-        kryo.addDefaultSerializer(Collections.unmodifiableSet(new HashSet<>()).getClass(),
-                new UnmodifiableSetSerializer());
-        kryo.addDefaultSerializer(Collections.unmodifiableMap(new HashMap<>()).getClass(),
-                new UnmodifiableMapSerializer());
+        kryo.setInstantiatorStrategy(MfaKryoCompat.defaultInstantiatorStrategy(new StdInstantiatorStrategy()));
+        MfaKryoCompat.registerMissingKryo4Defaults(kryo);
+        MfaKryoCompat.registerUnmodifiableViewSerializers(kryo);
     }
 
     /**

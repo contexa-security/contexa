@@ -196,7 +196,7 @@ public final class IdentityResolution {
             return Attempt.INVALID;
         }
         ContexaSubject subject = SpringSecuritySubjects.read(application, request, settings.emailSources(), emailProvider,
-                problems);
+                settings.tokenConfig(), problems);
         return validated(subject, ContexaIdentity.Source.SPRING_SECURITY, application, problems);
     }
 
@@ -344,13 +344,20 @@ public final class IdentityResolution {
      * @param resolverSlowThreshold a resolver call taking longer is reported
      */
     public record Settings(List<ContexaIdentity.Source> order, List<String> emailSources,
-                           List<String> resolverExcludePaths, Duration resolverSlowThreshold) {
+                           List<String> resolverExcludePaths, Duration resolverSlowThreshold,
+                           BridgeProperties.Delegation.Token tokenConfig) {
+
+        public Settings(List<ContexaIdentity.Source> order, List<String> emailSources,
+                        List<String> resolverExcludePaths, Duration resolverSlowThreshold) {
+            this(order, emailSources, resolverExcludePaths, resolverSlowThreshold, new BridgeProperties.Delegation.Token());
+        }
 
         public Settings {
             order = List.copyOf(order);
             emailSources = List.copyOf(emailSources);
             resolverExcludePaths = List.copyOf(resolverExcludePaths);
             Objects.requireNonNull(resolverSlowThreshold, "resolverSlowThreshold");
+            tokenConfig = tokenConfig != null ? tokenConfig : new BridgeProperties.Delegation.Token();
         }
 
         /** The settings of an application that set nothing. */
@@ -364,8 +371,13 @@ public final class IdentityResolution {
          * @throws IllegalStateException when a source is unknown or none is left, so the start says what to set
          */
         public static Settings of(BridgeProperties properties) {
+            BridgeProperties.Delegation.Token token = properties.getDelegation() != null
+                    && properties.getDelegation().getToken() != null
+                    ? properties.getDelegation().getToken()
+                    : new BridgeProperties.Delegation.Token();
             return new Settings(order(properties.getIdentitySources()), emailSources(properties.getEmailSources()),
-                    paths(properties.getResolver().getExcludePaths()), threshold(properties.getResolver().getSlowThreshold()));
+                    paths(properties.getResolver().getExcludePaths()), threshold(properties.getResolver().getSlowThreshold()),
+                    token);
         }
 
         private static List<ContexaIdentity.Source> order(@Nullable List<String> names) {

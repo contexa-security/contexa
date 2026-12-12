@@ -16,9 +16,12 @@
 package io.contexa.contexaidentity.security.core.mfa.policy.evaluator;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository.ZeroTrustAnalysisData;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContextAttributes;
 import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
@@ -167,7 +170,7 @@ public class ZeroTrustPolicyEvaluator extends AbstractMfaPolicyEvaluator {
 
     private MfaDecision createPendingAnalysisDecision(FactorContext context, ZeroTrustAnalysisData analysis) {
         // Kept for the audit only: the last verified action has no context either, and it lasts a day.
-        ZeroTrustAction lastAction = getLastVerifiedAction(context.getUsername());
+        ZeroTrustAction lastAction = getLastVerifiedAction(context);
 
         MfaDecision challengeDecision = createChallengeDecision(context, analysis);
 
@@ -199,7 +202,7 @@ public class ZeroTrustPolicyEvaluator extends AbstractMfaPolicyEvaluator {
         }
 
         try {
-            ZeroTrustAnalysisData data = actionRedisRepository.getAnalysisData(ZeroTrustUserKey.person(userId));
+            ZeroTrustAnalysisData data = actionRedisRepository.getAnalysisData(decisionKey(context, userId));
             if (data.action() == null) {
                 return challengeAnalysis(data, "Zero Trust analysis unavailable - action missing");
             }
@@ -216,17 +219,28 @@ public class ZeroTrustPolicyEvaluator extends AbstractMfaPolicyEvaluator {
         }
     }
 
-    private ZeroTrustAction getLastVerifiedAction(String userId) {
+    private ZeroTrustAction getLastVerifiedAction(FactorContext context) {
+        String userId = context.getUsername();
         if (userId == null || userId.isBlank() || actionRedisRepository == null) {
             return null;
         }
 
         try {
-            return actionRedisRepository.getLastVerifiedAction(ZeroTrustUserKey.person(userId));
+            return actionRedisRepository.getLastVerifiedAction(decisionKey(context, userId));
         } catch (Exception e) {
             log.error("Failed to get last verified action for user: {}", userId, e);
             return null;
         }
+    }
+
+    /**
+     * Console administrators and host application users of the same name are separate subjects:
+     * a BLOCK on the host user must never lock out the console administrator who lifts it.
+     */
+    private static String decisionKey(FactorContext context, String userId) {
+        String person = ZeroTrustUserKey.person(userId);
+        boolean console = ConsoleSession.current() || ContexaSignInRealm.isAdminFlowType(context.getFlowTypeName());
+        return console ? ZeroTrustSubject.CONSOLE_KEY + person : person;
     }
 
     private boolean isStaleAnalysis(String updatedAt) {

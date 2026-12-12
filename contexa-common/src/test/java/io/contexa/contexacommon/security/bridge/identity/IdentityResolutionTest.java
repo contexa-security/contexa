@@ -24,6 +24,7 @@ import io.contexa.contexacommon.security.bridge.subject.ContexaSubjectResolver;
 import io.contexa.contexacommon.security.bridge.subject.SubjectProblem;
 import io.contexa.contexacommon.security.bridge.sync.BridgeUserEmailProvider;
 import io.contexa.contexacommon.security.context.OfficialContextField;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -284,6 +285,36 @@ class IdentityResolutionTest {
         assertThat(subject.getAuthentication().getMfa()).isTrue();
         assertThat(subject.getAuthentication().getAuthenticatedAt()).isEqualTo(signedInAt);
         assertThat(subject.getAuthentication().getAssurance()).isEqualTo("AAL2");
+    }
+
+    @Test
+    @DisplayName("With Spring Security: an OAuth2 client_credentials JWT resolves as SERVICE_CLIENT without EMAIL_MISSING")
+    void anOAuth2ClientCredentialsJwtResolvesAsServiceClientWithoutEmailMissing() {
+        AtomicInteger emailProviderCalls = new AtomicInteger();
+        Jwt jwt = Jwt.withTokenValue("client-token").header("alg", "RS256")
+                .subject("petclinic-batch-svc")
+                .claim("client_id", "petclinic-batch-svc")
+                .claim("azp", "petclinic-batch-svc")
+                .claim("grant_type", "client_credentials")
+                .build();
+        JwtAuthenticationToken token = new JwtAuthenticationToken(jwt,
+                AuthorityUtils.createAuthorityList("SCOPE_batch.read"));
+
+        IdentityResolution identityResolution = resolution(null, null, userId -> {
+            emailProviderCalls.incrementAndGet();
+            return userId + "@corp.example";
+        });
+        ContexaIdentity identity = identityResolution.resolve(new MockHttpServletRequest(), token);
+
+        ContexaSubject subject = identity.getSubject();
+        assertThat(identity.getOutcome()).isEqualTo(ContexaIdentity.Outcome.RESOLVED);
+        assertThat(identity.getSource()).isEqualTo(ContexaIdentity.Source.SPRING_SECURITY);
+        assertThat(subject.getUserId()).isEqualTo("petclinic-batch-svc");
+        assertThat(subject.getSubjectKind()).isEqualTo(SubjectKind.SERVICE_CLIENT);
+        assertThat(subject.getEmail()).isNull();
+        assertThat(identity.getProblems()).isEmpty();
+        assertThat(identityResolution.diagnostics().snapshot().problems().get(SubjectProblem.EMAIL_MISSING)).isZero();
+        assertThat(emailProviderCalls).hasValue(0);
     }
 
     @Test

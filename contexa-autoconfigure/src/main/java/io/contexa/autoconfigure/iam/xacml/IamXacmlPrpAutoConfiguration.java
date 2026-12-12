@@ -19,21 +19,27 @@ import io.contexa.contexacommon.cache.ContexaCacheAutoConfiguration;
 import io.contexa.contexacommon.cache.ContexaCacheService;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.prp.DatabasePolicyRetrievalPoint;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.transaction.PlatformTransactionManager;
 
 
-@AutoConfiguration(after = ContexaCacheAutoConfiguration.class)
+@AutoConfiguration(
+        after = ContexaCacheAutoConfiguration.class,
+        afterName = "io.contexa.autoconfigure.core.CoreDataAutoConfiguration"
+)
 public class IamXacmlPrpAutoConfiguration {
 
     @Bean(name = "contexaDatabasePolicyRetrievalPoint")
     @ConditionalOnMissingBean
     public DatabasePolicyRetrievalPoint databasePolicyRetrievalPoint(
             PolicyRepository policyRepository,
-            ContexaCacheService cacheService) {
-        return new DatabasePolicyRetrievalPoint(policyRepository, cacheService);
+            ContexaCacheService cacheService,
+            @Qualifier("contexaTransactionManager") ObjectProvider<PlatformTransactionManager> contexaTransactionManager) {
+        return new DatabasePolicyRetrievalPoint(policyRepository, cacheService, contexaTransactionManager.getIfAvailable());
     }
 }
 

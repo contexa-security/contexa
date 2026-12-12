@@ -27,16 +27,19 @@ import io.contexa.contexaidentity.security.core.mfa.util.MfaPasskeyRegistrationI
 import io.contexa.contexaidentity.security.core.mfa.util.MfaPendingSessionMarker;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacommon.domain.SecurityEvent;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.security.AISessionSecurityContextRepository;
 import io.contexa.contexaidentity.security.core.adapter.auth.ContexaOwnObjects;
 import io.contexa.contexaidentity.security.core.adapter.auth.ContexaAdminRealm;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexacore.security.zerotrust.ZeroTrustAuthenticationToken;
 import io.contexa.contexacore.autonomous.service.SecurityLearningService;
 import io.contexa.contexacore.autonomous.store.BlockMfaStateStore;
@@ -180,7 +183,10 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
                 request.setAttribute("mfaSessionReleased", true);
             }
 
-            String userId = ZeroTrustUserKey.person(finalAuthentication.getName());
+            boolean console = ConsoleSession.of(request)
+                    || (factorContext != null && ContexaSignInRealm.isAdminFlowType(factorContext.getFlowTypeName()));
+            String person = ZeroTrustUserKey.person(finalAuthentication.getName());
+            String userId = console ? ZeroTrustSubject.CONSOLE_KEY + person : person;
             if (factorContext != null && factorContext.isCompleted()) {
                 Boolean blockMfaFlow = (Boolean) factorContext.getAttribute(ZeroTrustAccessControlFilter.BLOCK_MFA_FLOW_ATTRIBUTE);
                 if (Boolean.TRUE.equals(blockMfaFlow)) {
@@ -691,7 +697,8 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
         challengeResolution().releaseBlockByMfa(userId, SessionFingerprintUtil.generateNextRequestContextBindingHash(
                 request, tokenSessionOf(stateType, finalAuthentication)));
 
-        String redirectUrl = request.getContextPath() + "/contexa/zero-trust/blocked";
+        String redirectUrl = request.getContextPath()
+                + (ConsoleSession.of(request) ? "/contexa/admin/blacklist" : "/contexa/zero-trust/blocked");
 
         if (isApiRequest(request)) {
             Map<String, Object> responseData = new HashMap<>();

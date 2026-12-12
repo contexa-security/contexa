@@ -15,10 +15,15 @@
  */
 package io.contexa.autoconfigure.core.infra;
 
+import io.contexa.contexacore.config.KafkaTopicConfiguration;
+import io.contexa.contexacore.infra.kafka.KafkaConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,6 +74,45 @@ class CoreInfrastructureAutoConfigurationTest {
             assertThat(kafkaAnnotation).isNotNull();
             assertThat(kafkaAnnotation.name()).containsExactly("contexa.infrastructure.mode");
             assertThat(kafkaAnnotation.havingValue()).isEqualTo("distributed");
+
+            ConditionalOnClass kafkaClassCond = kafkaClass.getAnnotation(ConditionalOnClass.class);
+            assertThat(kafkaClassCond).isNotNull();
+            assertThat(kafkaClassCond.name()).containsExactlyInAnyOrder(
+                    "org.springframework.kafka.core.KafkaTemplate",
+                    "org.springframework.boot.kafka.autoconfigure.KafkaProperties");
+        }
+
+        @Test
+        @DisplayName("KafkaConfiguration and KafkaTopicConfiguration should guard on Boot 4 KafkaProperties as well as KafkaTemplate")
+        void kafkaConfigurationsShouldGuardOnKafkaProperties() {
+            ConditionalOnClass kafkaConfigCond = KafkaConfiguration.class.getAnnotation(ConditionalOnClass.class);
+            assertThat(kafkaConfigCond).isNotNull();
+            assertThat(kafkaConfigCond.name()).containsExactlyInAnyOrder(
+                    "org.springframework.kafka.core.KafkaTemplate",
+                    "org.springframework.boot.kafka.autoconfigure.KafkaProperties");
+
+            ConditionalOnClass topicConfigCond = KafkaTopicConfiguration.class.getAnnotation(ConditionalOnClass.class);
+            assertThat(topicConfigCond).isNotNull();
+            assertThat(topicConfigCond.name()).containsExactlyInAnyOrder(
+                    "org.springframework.kafka.core.KafkaTemplate",
+                    "org.springframework.boot.kafka.autoconfigure.KafkaProperties");
+        }
+
+        @Test
+        @DisplayName("DistributedKafkaInfraConfiguration should skip cleanly when spring-kafka is present without spring-boot-kafka KafkaProperties")
+        void distributedKafkaConfigurationSkipsCleanlyWithoutKafkaProperties() throws Exception {
+            Class<?> kafkaClass = Class.forName(
+                    CoreInfrastructureAutoConfiguration.class.getName() + "$DistributedKafkaInfraConfiguration");
+            new ApplicationContextRunner()
+                    .withUserConfiguration(kafkaClass)
+                    .withClassLoader(new FilteredClassLoader(
+                            "org.springframework.boot.kafka.autoconfigure.KafkaProperties"))
+                    .withPropertyValues("contexa.infrastructure.mode=distributed")
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context).doesNotHaveBean("contexaKafkaTemplate");
+                        assertThat(context).doesNotHaveBean("contexaKafkaTopics");
+                    });
         }
 
         @Test
