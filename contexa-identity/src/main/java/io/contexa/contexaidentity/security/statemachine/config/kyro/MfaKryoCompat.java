@@ -56,7 +56,8 @@ final class MfaKryoCompat {
 
     private static final String KRYO5_INSTANTIATOR_STRATEGY = "com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy";
     private static final String KRYO4_INSTANTIATOR_STRATEGY = "com.esotericsoftware.kryo.Kryo$DefaultInstantiatorStrategy";
-    private static final int MAX_COLLECTION_SIZE = 10_000;
+    static final int MAX_COLLECTION_SIZE = 10_000;
+    static final int MAX_ATTRIBUTE_BYTES = 1_048_576;
 
     private static final boolean KRYO_5;
     private static final MethodHandle SET_FIELD_VALUE_CLASS;

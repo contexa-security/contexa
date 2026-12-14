@@ -77,7 +77,9 @@ class MfaStateMachineServiceImplOutageTest {
 
     @AfterAll
     static void disconnect() {
-        redisson.shutdown(0, 1, TimeUnit.SECONDS);
+        if (redisson != null) {
+            redisson.shutdown(0, 1, TimeUnit.SECONDS);
+        }
     }
 
     @BeforeEach

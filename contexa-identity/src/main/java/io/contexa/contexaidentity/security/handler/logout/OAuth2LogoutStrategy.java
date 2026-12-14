@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.handler.logout;
 
+import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.DeviceAwareOAuth2AuthorizationService;
 import io.contexa.contexaidentity.security.token.service.TokenService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,6 +32,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.util.Assert;
 
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -45,6 +47,12 @@ import java.util.Set;
  */
 @Slf4j
 public class OAuth2LogoutStrategy implements LogoutStrategy {
+
+    /** Request attribute storing the principal resolved from the OAuth2 token being signed out. */
+    public static final String LOGOUT_PRINCIPAL_ATTRIBUTE = OAuth2LogoutStrategy.class.getName() + ".PRINCIPAL";
+
+    /** Request attribute storing the token session id ({@code sid}) resolved from the OAuth2 token being signed out. */
+    public static final String LOGOUT_SESSION_ID_ATTRIBUTE = OAuth2LogoutStrategy.class.getName() + ".SESSION_ID";
 
     private final TokenService tokenService;
     private final DeviceAwareOAuth2AuthorizationService authorizationService;
@@ -77,7 +85,7 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
         String refreshToken = tokenService.resolveRefreshToken(request);
         if (refreshToken != null) {
             try {
-                personOfRefreshToken(refreshToken, signedOut);
+                personOfRefreshToken(request, refreshToken, signedOut);
                 tokenService.invalidateRefreshToken(refreshToken);
             } catch (AuthenticationException ex) {
                 log.error("Failed to invalidate tokens during logout for user {}: {}", username, ex.getMessage());
@@ -89,7 +97,7 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
         String accessToken = tokenService.resolveAccessToken(request);
         if (accessToken != null) {
             try {
-                endAuthorizationOf(accessToken, signedOut);
+                endAuthorizationOf(request, accessToken, signedOut);
             } catch (Exception ex) {
                 log.error("Unexpected error ending the sign-in of the access token for user {}: {}", username,
                         ex.getMessage(), ex);
@@ -107,7 +115,7 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
     }
 
     /** Notes the person whose live sign-in the refresh token is. */
-    private void personOfRefreshToken(String refreshToken, Set<String> signedOut) {
+    private void personOfRefreshToken(HttpServletRequest request, String refreshToken, Set<String> signedOut) {
         OAuth2Authorization authorization = authorizationService.findByToken(refreshToken, OAuth2TokenType.REFRESH_TOKEN);
         if (authorization == null) {
             return;
@@ -116,11 +124,12 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
         if (token != null && refreshToken.equals(token.getToken().getTokenValue()) && token.isActive()
                 && isPersonsSignIn(authorization)) {
             signedOut.add(authorization.getPrincipalName());
+            recordLogoutContext(request, authorization);
         }
     }
 
     /** Ends the authorization the access token belongs to, when the token is a live one of it. */
-    private void endAuthorizationOf(String accessToken, Set<String> signedOut) {
+    private void endAuthorizationOf(HttpServletRequest request, String accessToken, Set<String> signedOut) {
         OAuth2Authorization authorization = authorizationService.findByToken(accessToken, OAuth2TokenType.ACCESS_TOKEN);
         if (authorization == null) {
             return;
@@ -132,6 +141,24 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
         authorizationService.invalidateAuthorization(authorization);
         if (isPersonsSignIn(authorization)) {
             signedOut.add(authorization.getPrincipalName());
+            recordLogoutContext(request, authorization);
+        }
+    }
+
+    private static void recordLogoutContext(HttpServletRequest request, OAuth2Authorization authorization) {
+        if (request == null || authorization == null) {
+            return;
+        }
+        if (request.getAttribute(LOGOUT_PRINCIPAL_ATTRIBUTE) == null && authorization.getPrincipalName() != null) {
+            request.setAttribute(LOGOUT_PRINCIPAL_ATTRIBUTE, authorization.getPrincipalName());
+        }
+        if (request.getAttribute(LOGOUT_SESSION_ID_ATTRIBUTE) == null) {
+            OAuth2Authorization.Token<OAuth2AccessToken> accessToken = authorization.getAccessToken();
+            Map<String, Object> claims = accessToken != null ? accessToken.getClaims() : null;
+            Object sid = claims != null ? claims.get(OAuth2AuthenticationSupport.SESSION_ID_CLAIM) : null;
+            if (sid instanceof String sidText && !sidText.isBlank()) {
+                request.setAttribute(LOGOUT_SESSION_ID_ATTRIBUTE, sidText);
+            }
         }
     }
 

@@ -135,6 +135,12 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
                 boolean console = ConsoleSession.current() || ContexaSignInRealm.isAdminFlowType(context.getFlowTypeName());
                 String decisionKey = console ? ZeroTrustSubject.CONSOLE_KEY + person : person;
                 action = actionRedisRepository.getActionFromHash(decisionKey);
+                if (action != ZeroTrustAction.BLOCK && action != ZeroTrustAction.ESCALATE) {
+                    ZeroTrustAction strict = actionRedisRepository.readStoredActionOrThrow(decisionKey);
+                    if (strict == ZeroTrustAction.BLOCK || strict == ZeroTrustAction.ESCALATE) {
+                        action = strict;
+                    }
+                }
             } catch (Exception e) {
                 log.error("Failed to read action from Redis for user: {}", user.getUsername(), e);
             }

@@ -22,11 +22,15 @@ import io.contexa.contexaidentity.security.handler.login.LoginFactClaims;
 import io.contexa.contexacommon.entity.Users;
 import io.contexa.contexacommon.repository.UserRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -55,12 +59,23 @@ public class AuthenticatedUserGrantAuthenticationProvider implements Authenticat
     private final OAuth2AuthorizationService authorizationService;
     private final UserRepository userRepository;
     private final TransactionTemplate transactionTemplate;
+    @Nullable
+    private final UserDetailsService userDetailsService;
 
     public AuthenticatedUserGrantAuthenticationProvider(
             OAuth2AuthorizationService authorizationService,
             OAuth2TokenGenerator<?> tokenGenerator,
             UserRepository userRepository,
             TransactionTemplate transactionTemplate) {
+        this(authorizationService, tokenGenerator, userRepository, transactionTemplate, null);
+    }
+
+    public AuthenticatedUserGrantAuthenticationProvider(
+            OAuth2AuthorizationService authorizationService,
+            OAuth2TokenGenerator<?> tokenGenerator,
+            UserRepository userRepository,
+            TransactionTemplate transactionTemplate,
+            @Nullable UserDetailsService userDetailsService) {
 
         Assert.notNull(authorizationService, "authorizationService cannot be null");
         Assert.notNull(tokenGenerator, "tokenGenerator cannot be null");
@@ -70,6 +85,7 @@ public class AuthenticatedUserGrantAuthenticationProvider implements Authenticat
         this.tokenGenerator = tokenGenerator;
         this.userRepository = userRepository;
         this.transactionTemplate = transactionTemplate;
+        this.userDetailsService = userDetailsService;
     }
 
     @Override
@@ -89,10 +105,10 @@ public class AuthenticatedUserGrantAuthenticationProvider implements Authenticat
         }
 
         String username = authenticationToken.getUsername();
-        Users user = loadUserFromDatabase(username);
-
         Set<String> authorizedScopes = resolveAuthorizedScopes(authenticationToken, registeredClient);
-        Authentication userAuthentication = createAuthenticatedUser(user, authorizedScopes);
+        Authentication userAuthentication = userDetailsService != null
+                ? createAuthenticatedHostUser(loadHostUser(username), authorizedScopes)
+                : createAuthenticatedUser(loadUserFromDatabase(username), authorizedScopes);
 
         DefaultOAuth2TokenContext.Builder tokenContextBuilder = DefaultOAuth2TokenContext.builder()
                 .registeredClient(registeredClient)
@@ -232,6 +248,39 @@ public class AuthenticatedUserGrantAuthenticationProvider implements Authenticat
             }
         }
         return loginFacts;
+    }
+
+    private UserDetails loadHostUser(String username) {
+        try {
+            UserDetails details = userDetailsService.loadUserByUsername(username);
+            if (details == null || !details.isEnabled() || !details.isAccountNonLocked()
+                    || !details.isAccountNonExpired() || !details.isCredentialsNonExpired()) {
+                throw new OAuth2AuthenticationException(
+                        new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT,
+                                "User account is not active: " + username, ERROR_URI));
+            }
+            return details;
+        } catch (UsernameNotFoundException ex) {
+            log.error("Host user not found in UserDetailsService: {}", username);
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT,
+                            "User not found: " + username, ERROR_URI));
+        }
+    }
+
+    private Authentication createAuthenticatedHostUser(UserDetails userDetails, Set<String> scopes) {
+        List<GrantedAuthority> allAuthorities = new ArrayList<>();
+        if (userDetails.getAuthorities() != null) {
+            userDetails.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .filter(StringUtils::hasText)
+                    .map(MfaGrantedAuthority::new)
+                    .forEach(allAuthorities::add);
+        }
+        if (scopes != null && !scopes.isEmpty()) {
+            scopes.forEach(scope -> allAuthorities.add(new MfaGrantedAuthority("SCOPE_" + scope)));
+        }
+        return new UsernamePasswordAuthenticationToken(userDetails.getUsername(), null, allAuthorities);
     }
 
     private Users loadUserFromDatabase(String username) {

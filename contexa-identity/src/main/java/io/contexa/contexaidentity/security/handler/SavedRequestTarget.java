@@ -57,12 +57,13 @@ public final class SavedRequestTarget {
      */
     @Nullable
     public static String sameSite(@Nullable String address) {
-        if (address == null || address.isBlank()) {
+        if (address == null || address.isBlank() || containsControlChar(address)) {
             return null;
         }
         String target = pathAndQuery(address);
         // "//host" and "/\host" are addresses of another site to a browser
-        if (target == null || !target.startsWith("/") || target.startsWith("//") || target.startsWith("/\\")) {
+        if (target == null || !target.startsWith("/") || target.startsWith("//") || target.startsWith("/\\")
+                || containsControlChar(target)) {
             return null;
         }
         for (String noPage : NO_PAGE) {
@@ -71,6 +72,16 @@ public final class SavedRequestTarget {
             }
         }
         return target;
+    }
+
+    private static boolean containsControlChar(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c <= 0x1F || c == 0x7F) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Nullable

@@ -15,12 +15,15 @@
  */
 package io.contexa.contexaidentity.security.handler.logout;
 
+import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacore.security.session.SessionIdResolver;
 import io.contexa.contexacore.security.zerotrust.ZeroTrustSecurityService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
+import org.springframework.util.StringUtils;
 
 @Slf4j
 public class ZeroTrustLogoutStrategy implements LogoutStrategy {
@@ -37,18 +40,56 @@ public class ZeroTrustLogoutStrategy implements LogoutStrategy {
 
     @Override
     public boolean supports(HttpServletRequest request, Authentication authentication) {
-        return authentication != null && authentication.isAuthenticated();
+        if (authentication != null && authentication.isAuthenticated()) {
+            return true;
+        }
+        return request != null
+                && request.getAttribute(OAuth2LogoutStrategy.LOGOUT_PRINCIPAL_ATTRIBUTE) instanceof String principal
+                && StringUtils.hasText(principal);
     }
 
     @Override
     public void execute(HttpServletRequest request, HttpServletResponse response,
                         Authentication authentication) {
-        String userId = authentication.getName();
-        String sessionId = sessionIdResolver.resolve(request);
+        String userId = resolveUserId(request, authentication);
+        if (!StringUtils.hasText(userId)) {
+            return;
+        }
+        String sessionId = resolveSessionId(request);
         try {
-            zeroTrustSecurityService.cleanupOnLogout(userId, sessionId);
+            if (ConsoleSession.of(request)) {
+                zeroTrustSecurityService.cleanupConsoleOnLogout(userId, sessionId);
+            } else {
+                zeroTrustSecurityService.cleanupOnLogout(userId, sessionId);
+            }
         } catch (Exception e) {
             log.error("[ZeroTrust] Failed to cleanup Redis on logout: userId={}", userId, e);
         }
+    }
+
+    private String resolveUserId(HttpServletRequest request, Authentication authentication) {
+        if (authentication != null && authentication.isAuthenticated()) {
+            String resolved = ContexaIdentity.userId(request, authentication);
+            return StringUtils.hasText(resolved) ? resolved : authentication.getName();
+        }
+        if (request != null
+                && request.getAttribute(OAuth2LogoutStrategy.LOGOUT_PRINCIPAL_ATTRIBUTE) instanceof String principal
+                && StringUtils.hasText(principal)) {
+            return principal;
+        }
+        return null;
+    }
+
+    private String resolveSessionId(HttpServletRequest request) {
+        String sessionId = sessionIdResolver != null ? sessionIdResolver.resolve(request) : null;
+        if (StringUtils.hasText(sessionId)) {
+            return sessionId;
+        }
+        if (request != null
+                && request.getAttribute(OAuth2LogoutStrategy.LOGOUT_SESSION_ID_ATTRIBUTE) instanceof String tokenSid
+                && StringUtils.hasText(tokenSid)) {
+            return tokenSid;
+        }
+        return null;
     }
 }

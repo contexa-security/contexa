@@ -1566,7 +1566,25 @@
             return !!expiresAt && Date.now() >= expiresAt - 5000;
         }
 
-        return { refresh: refresh, renewalCount: renewalCount, isEligible: isEligible, usesHeaderToken: usesHeaderToken,
+        function isSafeRedirectTarget(target) {
+            if (typeof target !== 'string') {
+                return false;
+            }
+            const trimmed = target.trim();
+            if (!trimmed || /^[\x00-\x1f]/.test(trimmed) || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+                return false;
+            }
+            try {
+                const parsed = new URL(trimmed, window.location.href);
+                return (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+                    && parsed.origin === window.location.origin;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        return { refresh: refresh, renewalCount: renewalCount, isEligible: isEligible, isSameOrigin: isSameOrigin,
+            isSafeRedirectTarget: isSafeRedirectTarget, usesHeaderToken: usesHeaderToken,
             withAuthorization: withAuthorization, shouldAttach: shouldAttach, presentedBearer: presentedBearer,
             accessTokenExpired: accessTokenExpired };
     })();
@@ -1766,7 +1784,9 @@
                 return ContexaResponseCut.watch(response);
             }
 
-            if (response.status === 401) {
+            const sameOriginRequest = ContexaTokenRefresh.isSameOrigin(retryArgs[0]);
+
+            if (sameOriginRequest && response.status === 401) {
                 var challengeError = false;
                 try {
                     const clonedResponse = response.clone();
@@ -1775,24 +1795,28 @@
 
                     if (challengeError && (data.challengeNoticeUrl || data.mfaUrl)) {
                         var redirectTarget = data.challengeNoticeUrl || data.mfaUrl;
-                        ContexaMFAUtils.log(
-                            `MFA Challenge detected, redirecting to: ${redirectTarget}`,
-                            'info',
-                            data
-                        );
-                        window.location.href = redirectTarget;
-                        return new Promise(() => {});
+                        if (ContexaTokenRefresh.isSafeRedirectTarget(redirectTarget)) {
+                            ContexaMFAUtils.log(
+                                `MFA Challenge detected, redirecting to: ${redirectTarget}`,
+                                'info',
+                                data
+                            );
+                            window.location.href = redirectTarget;
+                            return new Promise(() => {});
+                        }
                     }
                     if (data.error === 'ZERO_TRUST_CHALLENGE') {
                         challengeError = true;
                         var noStepUpTarget = data.challengeNoticeUrl || '/contexa/zero-trust/challenge-required?stepUp=none';
-                        ContexaMFAUtils.log(
-                            `Zero Trust challenge without MFA flow detected, redirecting to: ${noStepUpTarget}`,
-                            'info',
-                            data
-                        );
-                        window.location.href = noStepUpTarget;
-                        return new Promise(() => {});
+                        if (ContexaTokenRefresh.isSafeRedirectTarget(noStepUpTarget)) {
+                            ContexaMFAUtils.log(
+                                `Zero Trust challenge without MFA flow detected, redirecting to: ${noStepUpTarget}`,
+                                'info',
+                                data
+                            );
+                            window.location.href = noStepUpTarget;
+                            return new Promise(() => {});
+                        }
                     }
                 } catch (e) {
                 }
@@ -1813,12 +1837,13 @@
                 }
             }
 
-            if (response.status === 403) {
+            if (sameOriginRequest && response.status === 403) {
                 try {
                     const clonedResponse = response.clone();
                     const data = await clonedResponse.json();
 
-                    if (data.error === 'ACCOUNT_BLOCKED' && data.redirectUrl) {
+                    if (data.error === 'ACCOUNT_BLOCKED' && data.redirectUrl
+                        && ContexaTokenRefresh.isSafeRedirectTarget(data.redirectUrl)) {
                         ContexaMFAUtils.log(
                             `Account blocked detected, redirecting to: ${data.redirectUrl}`,
                             'info',
@@ -1830,16 +1855,19 @@
 
                     if (data.error === 'ZERO_TRUST_BLOCK') {
                         var blockTarget = data.redirectUrl || '/contexa/zero-trust/blocked';
-                        ContexaMFAUtils.log(
-                            `Zero Trust block detected, redirecting to: ${blockTarget}`,
-                            'info',
-                            data
-                        );
-                        window.location.href = blockTarget;
-                        return new Promise(() => {});
+                        if (ContexaTokenRefresh.isSafeRedirectTarget(blockTarget)) {
+                            ContexaMFAUtils.log(
+                                `Zero Trust block detected, redirecting to: ${blockTarget}`,
+                                'info',
+                                data
+                            );
+                            window.location.href = blockTarget;
+                            return new Promise(() => {});
+                        }
                     }
 
-                    if (data.error === 'BLOCK_MFA_FAILED' && data.redirectUrl) {
+                    if (data.error === 'BLOCK_MFA_FAILED' && data.redirectUrl
+                        && ContexaTokenRefresh.isSafeRedirectTarget(data.redirectUrl)) {
                         ContexaMFAUtils.log(
                             `Block MFA failed (${data.failCount}/${data.maxAttempts}), redirecting to: ${data.redirectUrl}`,
                             'info',
@@ -1852,20 +1880,22 @@
                 }
             }
 
-            if (response.status === 423) {
+            if (sameOriginRequest && response.status === 423) {
                 try {
                     const clonedResponse = response.clone();
                     const data = await clonedResponse.json();
 
                     if ((data.error === 'SECURITY_REVIEW_IN_PROGRESS' || data.error === 'ZERO_TRUST_ESCALATE')) {
                         var escalateTarget = data.redirectUrl || '/contexa/zero-trust/analysis-pending';
-                        ContexaMFAUtils.log(
-                            `Security review in progress, redirecting to: ${escalateTarget}`,
-                            'info',
-                            data
-                        );
-                        window.location.href = escalateTarget;
-                        return new Promise(() => {});
+                        if (ContexaTokenRefresh.isSafeRedirectTarget(escalateTarget)) {
+                            ContexaMFAUtils.log(
+                                `Security review in progress, redirecting to: ${escalateTarget}`,
+                                'info',
+                                data
+                            );
+                            window.location.href = escalateTarget;
+                            return new Promise(() => {});
+                        }
                     }
                 } catch (e) {
                 }
@@ -1984,6 +2014,10 @@
                             }
                         }
 
+                        if (xhr.__contexaUrl == null || !ContexaTokenRefresh.isSameOrigin(xhr.__contexaUrl)) {
+                            return;
+                        }
+
                         const contentType = xhr.getResponseHeader('Content-Type');
                         if (!contentType || contentType.indexOf('application/json') === -1) {
                             return;
@@ -1993,14 +2027,17 @@
 
                         if (status === 401 && (data.error === 'MFA_CHALLENGE_REQUIRED' || data.error === 'BLOCK_MFA_REQUIRED') && (data.challengeNoticeUrl || data.mfaUrl)) {
                             const xhrRedirectTarget = data.challengeNoticeUrl || data.mfaUrl;
-                            ContexaMFAUtils.log(
-                                'XHR: MFA Challenge detected, redirecting to: ' + xhrRedirectTarget,
-                                'info', data);
-                            window.location.href = xhrRedirectTarget;
+                            if (ContexaTokenRefresh.isSafeRedirectTarget(xhrRedirectTarget)) {
+                                ContexaMFAUtils.log(
+                                    'XHR: MFA Challenge detected, redirecting to: ' + xhrRedirectTarget,
+                                    'info', data);
+                                window.location.href = xhrRedirectTarget;
+                            }
                             return;
                         }
 
-                        if (status === 403 && data.error === 'ACCOUNT_BLOCKED' && data.redirectUrl) {
+                        if (status === 403 && data.error === 'ACCOUNT_BLOCKED' && data.redirectUrl
+                                && ContexaTokenRefresh.isSafeRedirectTarget(data.redirectUrl)) {
                             ContexaMFAUtils.log(
                                 'XHR: Account blocked detected, redirecting to: ' + data.redirectUrl,
                                 'info', data);
@@ -2009,7 +2046,7 @@
                         }
 
                         if (status === 423 && data.error === 'SECURITY_REVIEW_IN_PROGRESS'
-                                && data.redirectUrl) {
+                                && data.redirectUrl && ContexaTokenRefresh.isSafeRedirectTarget(data.redirectUrl)) {
                             ContexaMFAUtils.log(
                                 'XHR: Security review in progress, redirecting to: ' + data.redirectUrl,
                                 'info', data);

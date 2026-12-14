@@ -326,6 +326,22 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
     }
 
     @Override
+    public ZeroTrustAction readStoredActionOrThrow(String userId) {
+        userId = ZeroTrustUserKey.of(userId);
+        if (isBlank(userId)) {
+            return ZeroTrustAction.PENDING_ANALYSIS;
+        }
+        if (blockedUsers.contains(userId)) {
+            return ZeroTrustAction.BLOCK;
+        }
+        AnalysisEntry entry = settledAnalysis(userId);
+        if (entry != null) {
+            return ZeroTrustAction.fromString(entry.action);
+        }
+        return unresolvedEscalationOrPending(userId);
+    }
+
+    @Override
     public ZeroTrustAnalysisData getAnalysisData(String userId) {
         userId = ZeroTrustUserKey.of(userId);
         if (isBlank(userId)) {

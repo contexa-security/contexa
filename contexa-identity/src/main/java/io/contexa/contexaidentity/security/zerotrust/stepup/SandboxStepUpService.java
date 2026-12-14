@@ -262,7 +262,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         } else if (action == ZeroTrustAction.BLOCK && (console || actions.isBlockMfaPending(decisionKey))) {
             purpose = Purpose.BLOCK;
         }
-        Users user = console ? consoleAccount(authentication.getName()) : bridgedUser(subject);
+        Users user = console ? consoleAccount(authentication.getName()) : bridgedUser(request, subject);
         // Without a relying party (webauthn4j is not on the class path) a registered passkey cannot be verified, so it
         // is no way to answer: the user is one without a passkey, and the page says so instead of offering a dead button.
         boolean passkey = user != null && relyingParty != null && hasPasskey(user);
@@ -341,7 +341,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
                 log.warn("[StepUp][OTT] Verification code for {} ({}): {}",
                         situation.decisionKey(), situation.user().getEmail(), token.getTokenValue());
             }
-            keepAsIssued(sessionContext(request, situation.decisionKey()), token);
+            keepAsIssued(sessionContext(request, situation.decisionKey()), token, situation.purpose());
             return CodeSending.SENT;
         } catch (RuntimeException e) {
             options.release(interval);
@@ -351,12 +351,14 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         }
     }
 
-    /** The context a code was mailed for answers for it from now on, with all its answers back. */
-    private void keepAsIssued(String context, OneTimeToken token) {
+    /** The context a code was mailed for answers for it from now on, with all its answers back (except BLOCK MFA). */
+    private void keepAsIssued(String context, OneTimeToken token, @Nullable Purpose purpose) {
         String earlier = options.take(CODE_ISSUED + context, String.class);
         String issued = fingerprint(token.getTokenValue());
         options.put(CODE_ISSUED + context, earlier != null ? earlier + "," + issued : issued);
-        options.clearCount(CODE_ANSWERS + context);
+        if (purpose != Purpose.BLOCK) {
+            options.clearCount(CODE_ANSWERS + context);
+        }
     }
 
     /** A one-time code answers a verification that waits, or confirms the user for a first passkey. */
@@ -383,6 +385,14 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
         OneTimeToken token = options.holds(CODE_DISCARDED + fingerprint(code.trim())) ? null
                 : stepUpCodes.consume(new OneTimeTokenAuthenticationToken(code.trim()));
         if (token == null || !codeKey(situation.user()).equals(token.getUsername())) {
+            if (situation.purpose() == Purpose.BLOCK) {
+                long blockFailCount = actions.incrementBlockMfaFailCount(situation.decisionKey());
+                log.warn("[StepUp] BLOCK MFA verification failed: decisionKey={}, failCount={}/{}",
+                        situation.decisionKey(), blockFailCount, maxCodeAnswers);
+                if (blockFailCount >= maxCodeAnswers) {
+                    discardCodes(context, situation);
+                }
+            }
             if (answer == maxCodeAnswers) {
                 discardCodes(context, situation);
                 // The challenge's answers are used up; it failed.
@@ -398,8 +408,8 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
             return false;
         }
         options.clearCount(CODE_ANSWERS + context);
-        if (situation.purpose() != null) {
-            complete(request, situation, null);
+        if (situation.purpose() != null && !complete(request, situation, null)) {
+            return false;
         }
         options.put(userConfirmedKey(request, situation.decisionKey()), Boolean.TRUE);
         offerWaitingAddress(request, situation);
@@ -597,14 +607,22 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
             PublicKeyCredentialUserEntity owner = relyingParty.authenticate(
                     new RelyingPartyAuthenticationRequest(requestOptions, credential));
             if (owner == null || !situation.user().getUsername().equals(owner.getName())) {
+                if (situation.purpose() == Purpose.BLOCK) {
+                    actions.incrementBlockMfaFailCount(situation.decisionKey());
+                }
                 return false;
             }
         } catch (RuntimeException e) {
+            if (situation.purpose() == Purpose.BLOCK) {
+                actions.incrementBlockMfaFailCount(situation.decisionKey());
+            }
             log.warn("[StepUp] A passkey answer was refused: decisionKey={}, reason={}", situation.decisionKey(),
                     e.getMessage());
             return false;
         }
-        complete(request, situation, null);
+        if (!complete(request, situation, null)) {
+            return false;
+        }
         offerWaitingAddress(request, situation);
         return true;
     }
@@ -684,17 +702,23 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
 
     // ----- helpers -----
 
-    private void complete(HttpServletRequest request, Situation situation, @Nullable Instant verifiedAt) {
+    private boolean complete(HttpServletRequest request, Situation situation, @Nullable Instant verifiedAt) {
         if (situation.purpose() == Purpose.BLOCK) {
             resolution.releaseBlockByMfa(situation.decisionKey(), SessionFingerprintUtil.verificationContext(request));
         } else {
-            resolution.releaseChallenge(situation.decisionKey(),
+            boolean released = resolution.releaseChallenge(situation.decisionKey(),
                     SessionFingerprintUtil.generateContextBindingHash(request), request, null);
+            if (!released) {
+                log.warn("[StepUp] Step-up could not release decision: decisionKey={}, purpose={}",
+                        situation.decisionKey(), situation.purpose());
+                return false;
+            }
         }
         Instant observedAt = RequestInfoExtractor.extractObservedAt(request);
         resolution.markMfaVerified(situation.decisionKey(),
                 verifiedAt != null ? verifiedAt : observedAt != null ? observedAt : Instant.now());
         log.info("[StepUp] Step-up passed: decisionKey={}, purpose={}", situation.decisionKey(), situation.purpose());
+        return true;
     }
 
     /**
@@ -736,7 +760,7 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
      * its next synchronisation moves it.
      */
     @Nullable
-    private Users bridgedUser(String principal) {
+    private Users bridgedUser(HttpServletRequest request, String principal) {
         try {
             String decisionKey = ZeroTrustUserKey.of(principal);
             List<Users> bridged = users.findByExternalSubjectIdAndBridgeManagedTrue(decisionKey);
@@ -747,6 +771,15 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
                 return bridged.get(0);
             }
             if (bridged.size() > 1) {
+                String organizationId = resolveOrganizationScope(request);
+                if (organizationId != null) {
+                    List<Users> scoped = bridged.stream()
+                            .filter(candidate -> organizationId.equals(candidate.getOrganizationId()))
+                            .toList();
+                    if (scoped.size() == 1) {
+                        return scoped.get(0);
+                    }
+                }
                 log.warn("[StepUp] More than one bridged user for one principal; no step-up factor is offered: "
                         + "principal={}, count={}", principal, bridged.size());
             }
@@ -755,6 +788,23 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
             log.error("[StepUp] The bridged user could not be read: principal={}", principal, e);
             return null;
         }
+    }
+
+    @Nullable
+    private static String resolveOrganizationScope(HttpServletRequest request) {
+        ContexaIdentity identity = ContexaIdentity.current(request);
+        if (identity != null && identity.isResolved() && identity.getSubject() != null) {
+            String orgId = identity.getSubject().getOrganizationId();
+            if (orgId != null && !orgId.isBlank()) {
+                return orgId.trim();
+            }
+            String tenantId = identity.getSubject().getTenantId();
+            if (tenantId != null && !tenantId.isBlank()) {
+                return tenantId.trim();
+            }
+        }
+        String tenant = RequestInfoExtractor.extractTenantId(request);
+        return tenant != null && !tenant.isBlank() ? tenant.trim() : null;
     }
 
     /** The console signs in with Contexa's own accounts; a bridge's copy is an application's user. */
@@ -829,12 +879,23 @@ public class SandboxStepUpService implements SandboxStepUp, DisposableBean {
     @Nullable
     private Instant challengedAt(String decisionKey) {
         try {
+            ZeroTrustActionRepository.ZeroTrustAnalysisData analysis = actions.getAnalysisData(decisionKey);
+            Instant analysisAt = null;
+            if (analysis != null && analysis.updatedAt() != null
+                    && ZeroTrustAction.fromString(analysis.action()) == ZeroTrustAction.CHALLENGE) {
+                analysisAt = Instant.parse(analysis.updatedAt());
+            }
             // Another session's answer replaced the decision, and this session still has the CHALLENGE to answer.
             Instant heldSince = actions.challengeHeldSince(decisionKey);
+            if (analysisAt != null && heldSince != null) {
+                return analysisAt.isAfter(heldSince) ? analysisAt : heldSince;
+            }
+            if (analysisAt != null) {
+                return analysisAt;
+            }
             if (heldSince != null) {
                 return heldSince;
             }
-            ZeroTrustActionRepository.ZeroTrustAnalysisData analysis = actions.getAnalysisData(decisionKey);
             return analysis != null && analysis.updatedAt() != null ? Instant.parse(analysis.updatedAt()) : null;
         } catch (DateTimeParseException | IllegalArgumentException e) {
             return null;

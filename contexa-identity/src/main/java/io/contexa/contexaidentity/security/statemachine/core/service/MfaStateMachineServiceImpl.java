@@ -25,7 +25,9 @@ import io.contexa.contexaidentity.security.statemachine.support.StateContextHelp
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
+import org.redisson.api.RSet;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
 import org.springframework.lang.Nullable;
 import org.springframework.statemachine.StateMachine;
 import org.springframework.statemachine.config.StateMachineFactory;
@@ -47,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 public class MfaStateMachineServiceImpl extends AbstractMfaStateMachineService {
 
     private static final String LOCK_KEY_PREFIX = "mfa_lock:session:";
-    private static final String REDIS_STATEMACHINE_KEY_PREFIX = "RedisRepositoryStateMachine:";
+    private static final String REDIS_STATEMACHINE_KEYSPACE = "RedisRepositoryStateMachine";
 
     private final RedissonClient redissonClient;
     @Nullable
@@ -132,10 +134,15 @@ public class MfaStateMachineServiceImpl extends AbstractMfaStateMachineService {
     @Override
     protected void onReleaseStateMachine(String sessionId) {
         refuseWhileRedisIsDown();
-        String redisKey = ApplicationNamespace.key(REDIS_STATEMACHINE_KEY_PREFIX + sessionId);
+        String redisKey = ApplicationNamespace.key(REDIS_STATEMACHINE_KEYSPACE + ":" + sessionId);
+        String keyspaceSetKey = ApplicationNamespace.key(REDIS_STATEMACHINE_KEYSPACE);
         long deletedCount;
         try {
             deletedCount = redissonClient.getKeys().delete(redisKey);
+            RSet<String> keyspaceIndex = redissonClient.getSet(keyspaceSetKey, StringCodec.INSTANCE);
+            if (keyspaceIndex != null) {
+                keyspaceIndex.remove(sessionId);
+            }
         } catch (RuntimeException failure) {
             reportToGate(failure);
             throw failure;
@@ -148,7 +155,7 @@ public class MfaStateMachineServiceImpl extends AbstractMfaStateMachineService {
     @Override
     protected void beforeSaveFactorContext(String sessionId) {
         refuseWhileRedisIsDown();
-        String redisKey = ApplicationNamespace.key(REDIS_STATEMACHINE_KEY_PREFIX + sessionId);
+        String redisKey = ApplicationNamespace.key(REDIS_STATEMACHINE_KEYSPACE + ":" + sessionId);
         long keyExists;
         try {
             keyExists = redissonClient.getKeys().countExists(redisKey);

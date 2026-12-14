@@ -19,6 +19,8 @@ import java.util.Locale;
 import io.contexa.contexaidentity.security.core.dsl.common.SafeHttpFormLoginCustomizer;
 import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexacommon.enums.AuthType;
+import io.contexa.contexaidentity.security.handler.StepScopedFailureHandler;
+import io.contexa.contexaidentity.security.handler.StepScopedSuccessHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
 import io.contexa.contexaidentity.security.handler.login.LoginFactsRecorder;
@@ -81,20 +83,22 @@ public final class FormAuthenticationAdapter extends BaseFormAuthenticationAdapt
             configurer.defaultSuccessUrl(opts.getDefaultSuccessUrl(), true);
         }
 
-        if (opts.getSuccessHandler() != null) {
+        if (successHandler != null) {
+            PlatformAuthenticationSuccessHandler effectiveSuccess =
+                    StepScopedSuccessHandler.of(successHandler, opts.getSuccessHandler());
+            configurer.successHandler(effectiveSuccess);
+            effectiveSuccess.setDefaultTargetUrl(opts.getDefaultSuccessUrl());
+            effectiveSuccess.setAlwaysUse(opts.isAlwaysUseDefaultSuccessUrl());
+        } else if (opts.getSuccessHandler() != null) {
             configurer.successHandler(opts.getSuccessHandler());
-
-        } else if (successHandler != null) {
-            configurer.successHandler(successHandler);
-            successHandler.setDefaultTargetUrl(opts.getDefaultSuccessUrl());
-            successHandler.setAlwaysUse(opts.isAlwaysUseDefaultSuccessUrl());
         }
-        if (opts.getFailureHandler() != null) {
+        if (failureHandler != null) {
+            PlatformAuthenticationFailureHandler effectiveFailure =
+                    StepScopedFailureHandler.of(failureHandler, opts.getFailureHandler());
+            configurer.failureHandler(effectiveFailure);
+            effectiveFailure.setDefaultTargetUrl(failureAddress(opts));
+        } else if (opts.getFailureHandler() != null) {
             configurer.failureHandler(opts.getFailureHandler());
-
-        } else if (failureHandler != null) {
-            configurer.failureHandler(failureHandler);
-            failureHandler.setDefaultTargetUrl(failureAddress(opts));
         }
 
         SafeHttpFormLoginCustomizer rawLogin = opts.getRawFormLoginCustomizer();

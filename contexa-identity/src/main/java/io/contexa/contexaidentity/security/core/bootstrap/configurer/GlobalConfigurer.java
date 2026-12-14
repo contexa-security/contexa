@@ -30,17 +30,13 @@ public class GlobalConfigurer implements SecurityConfigurer {
     }
 
     @Override
-    public void configure(FlowContext ctx) {
+    public void configure(FlowContext ctx) throws Exception {
         SafeHttpCustomizer<HttpSecurity> customizer = ctx.config().getGlobalCustomizer();
         // The chain of Contexa's administrators has rules of its own (AdminRealmConfigurer): the application's do not reach it
         if (customizer == null || ContexaSignInRealm.isAdminFlow(ctx.flow())) {
             return;
         }
-        try {
-            customizer.customize(ctx.http());
-        } catch (Exception ex) {
-            log.warn("Platform's global customizer failed for flow: {}", ctx.flow().getTypeName(), ex);
-        }
+        customizer.customize(ctx.http());
     }
 
     @Override

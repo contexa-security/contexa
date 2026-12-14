@@ -24,7 +24,9 @@ import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
 import io.contexa.contexacommon.security.ZeroTrustScreens;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.blocking.BlockableResponseWrapper;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
@@ -204,8 +206,12 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         // An agent acting for the user reads and keeps its own decisions under its own key; the
         // user's own requests keep the user ID.
         String principal = extractUserId(request);
-        ZeroTrustSubject subject = ZeroTrustSubject.of(principal, delegationStamp(request));
-        boolean delegatedAgent = subject != null && subject.delegatedAgent();
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        AuthenticationStamp authStamp = request.getAttribute(BridgeRequestAttributes.AUTHENTICATION_STAMP)
+                instanceof AuthenticationStamp s ? s : null;
+        ZeroTrustSubject subject = ZeroTrustSubject.of(principal, delegationStamp(request), tenantId, authStamp);
+        boolean agentSubject = subject != null
+                && (subject.delegatedAgent() || subject.kind() == SubjectKind.AUTONOMOUS_AGENT);
         String userId = subject != null ? subject.storageKey() : principal;
         String contextBindingHash = SessionFingerprintUtil.generateContextBindingHash(request);
         ZeroTrustAction currentAction = subject != null
@@ -223,7 +229,7 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
 
         switch (currentAction) {
             case BLOCK -> {
-                if (delegatedAgent) {
+                if (agentSubject) {
                     // An agent answers no factor made for people, so its block is not released by MFA.
                     recordStopped(auth, ZeroTrustAction.BLOCK);
                     writeAgentBlocked(request, response);

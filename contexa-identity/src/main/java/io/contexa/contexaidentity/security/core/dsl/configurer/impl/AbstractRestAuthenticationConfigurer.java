@@ -34,9 +34,12 @@ public abstract class AbstractRestAuthenticationConfigurer<T extends AbstractRes
 
     @Override
     protected void beforeFilterCreation(H http, AuthenticationManager authenticationManager, ApplicationContext applicationContext) {
+        boolean contexaAccounts = ContexaSignInRealm.signsInContexaAccounts(http, applicationContext);
         UserDetailsService userDetailsService = ContexaSignInRealm.store(http, applicationContext);
-        // Contexa's own accounts are encoded by Contexa's own encoder (held in a bean of no shared type); the application's is the fallback
-        PasswordEncoder passwordEncoder = applicationContext.containsBean("contexaPasswordEncoder")
+        // Contexa's own accounts are encoded by Contexa's own encoder (held in a bean of no shared type);
+        // host-owned application flows use the application's PasswordEncoder.
+        PasswordEncoder passwordEncoder = contexaAccounts
+                && applicationContext.containsBean("contexaPasswordEncoder")
                 && applicationContext.getBean("contexaPasswordEncoder") instanceof HeldBean<?> held
                 && held.get() instanceof PasswordEncoder contexaOwn
                 ? contexaOwn

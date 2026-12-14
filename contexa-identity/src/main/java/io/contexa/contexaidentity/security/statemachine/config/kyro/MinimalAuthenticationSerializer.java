@@ -79,6 +79,11 @@ public class MinimalAuthenticationSerializer extends Serializer<Authentication> 
         String username = input.readString();
 
         int authorityCount = input.readInt();
+        if (authorityCount < 0 || authorityCount > MfaKryoCompat.MAX_COLLECTION_SIZE) {
+            throw new IllegalArgumentException(
+                    "Deserialized authority count out of bounds: " + authorityCount
+                            + " (max " + MfaKryoCompat.MAX_COLLECTION_SIZE + ")");
+        }
         List<SimpleGrantedAuthority> authorities = new ArrayList<>(authorityCount);
         for (int i = 0; i < authorityCount; i++) {
             String authority = input.readString();

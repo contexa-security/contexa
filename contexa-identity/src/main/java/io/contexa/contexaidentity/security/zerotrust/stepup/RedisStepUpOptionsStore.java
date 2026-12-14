@@ -126,7 +126,12 @@ public class RedisStepUpOptionsStore implements StepUpOptionsStore {
 
     @Override
     public boolean holds(String key) {
-        return Boolean.TRUE.equals(redis.hasKey(prefix() + key));
+        try {
+            return Boolean.TRUE.equals(redis.hasKey(prefix() + key));
+        } catch (RuntimeException unavailable) {
+            report("check a step-up option", unavailable);
+            return false;
+        }
     }
 
     @Override

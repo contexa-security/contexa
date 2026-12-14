@@ -16,9 +16,11 @@
 package io.contexa.contexaidentity.security.core.mfa.policy.evaluator;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
 import lombok.extern.slf4j.Slf4j;
@@ -68,7 +70,13 @@ public class AgentAccountMfaPolicyEvaluator implements MfaPolicyEvaluator {
 
     @Override
     public boolean supports(FactorContext context) {
-        return context != null && agentOf(context.getUsername()).isPresent();
+        if (context == null) {
+            return false;
+        }
+        if (ConsoleSession.current() || ContexaSignInRealm.isAdminFlowType(context.getFlowTypeName())) {
+            return false;
+        }
+        return agentOf(context.getUsername()).isPresent();
     }
 
     @Override
@@ -77,9 +85,15 @@ public class AgentAccountMfaPolicyEvaluator implements MfaPolicyEvaluator {
         String agentId = agentOf(account).orElse(account);
         ZeroTrustAction action;
         try {
-            ZeroTrustActionRepository.ZeroTrustAnalysisData analysis = actionRepository.getAnalysisData(
-                    ZeroTrustUserKey.person(account));
-            action = ZeroTrustAction.fromString(analysis != null ? analysis.action() : null);
+            String accountKey = ZeroTrustUserKey.person(account);
+            action = readActionStrictly(accountKey);
+            String agentKey = StringUtils.hasText(agentId) ? ZeroTrustUserKey.person(agentId) : null;
+            if (agentKey != null && !agentKey.equals(accountKey)) {
+                ZeroTrustAction agentAction = readActionStrictly(agentKey);
+                if (severity(agentAction) > severity(action)) {
+                    action = agentAction;
+                }
+            }
         } catch (RuntimeException readFailed) {
             log.error("The zero trust action of agent account {} could not be read; its sign-in is refused", account,
                     readFailed);
@@ -91,6 +105,28 @@ public class AgentAccountMfaPolicyEvaluator implements MfaPolicyEvaluator {
             case ESCALATE -> decision(MfaDecision.escalated("Zero Trust ESCALATE action - agent sign-in held for review"),
                     agentId, action);
             case CHALLENGE -> decision(MfaDecision.blocked(CONFIRMATION_REQUIRED_REASON), agentId, action);
+        };
+    }
+
+    private ZeroTrustAction readActionStrictly(String key) {
+        ZeroTrustAction strict = actionRepository.readStoredActionOrThrow(key);
+        if (strict != null) {
+            return strict;
+        }
+        ZeroTrustActionRepository.ZeroTrustAnalysisData analysis = actionRepository.getAnalysisData(key);
+        return ZeroTrustAction.fromString(analysis != null ? analysis.action() : null);
+    }
+
+    private static int severity(ZeroTrustAction action) {
+        if (action == null) {
+            return 0;
+        }
+        return switch (action) {
+            case BLOCK -> 4;
+            case ESCALATE -> 3;
+            case CHALLENGE -> 2;
+            case ALLOW -> 1;
+            case PENDING_ANALYSIS -> 0;
         };
     }
 

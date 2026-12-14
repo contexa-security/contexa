@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.identity;
 
+import io.contexa.contexacommon.properties.AuthContextProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
@@ -176,6 +177,17 @@ class ContexaMailSendersTest {
                 .containsEntry("mail.smtp.ssl.checkserveridentity", "true")
                 .containsKey("mail.smtp.ssl.socketFactory")
                 .doesNotContainKey("mail.smtp.ssl.enable"));
+    }
+
+    @Test
+    @DisplayName("B-14: explicit spring.mail.host whose sender failed to construct does not silently enable codeToConsole")
+    void explicitMailHostFailureDoesNotEnableCodeToConsole() {
+        MockEnvironment env = environmentOf("spring.mail.host=smtp.corp.example", "spring.mail.ssl.bundle=missing");
+        assertThat(ContexaMailSenders.fromSettings(env, none())).isNull();
+        assertThat(IdentityServiceAutoConfiguration.codeToConsole(new AuthContextProperties(), env, false)).isFalse();
+
+        MockEnvironment unconfigured = environmentOf();
+        assertThat(IdentityServiceAutoConfiguration.codeToConsole(new AuthContextProperties(), unconfigured, false)).isTrue();
     }
 
     /** An application without bundles of its own. */

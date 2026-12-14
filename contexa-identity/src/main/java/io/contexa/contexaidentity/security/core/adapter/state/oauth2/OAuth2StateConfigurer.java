@@ -14,10 +14,12 @@ import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacore.security.AIOAuth2SecurityContextRepository;
 import io.contexa.contexacore.security.AIOAuth2ZeroTrustFilter;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.AuthenticatedUserGrantAuthenticationConverter;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.AuthenticatedUserGrantAuthenticationProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -262,11 +264,15 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
                 if (userRepository == null) {
                     throw new IllegalStateException("UserRepository is required for the authenticated-user grant");
                 }
+                UserDetailsService hostStore = appContext != null
+                        && !ContexaSignInRealm.signsInContexaAccounts(http, appContext)
+                        ? ContexaSignInRealm.store(http, appContext)
+                        : null;
                 configurer.tokenEndpoint(endpoint -> endpoint
                         .accessTokenRequestConverter(new AuthenticatedUserGrantAuthenticationConverter())
                         .authenticationProvider(new AuthenticatedUserGrantAuthenticationProvider(
                                 authorizationService, chainTokenGenerator(http, tokenGenerator), userRepository,
-                                transactionTemplate)));
+                                transactionTemplate, hostStore)));
             }
 
             if (!tokenExchangeEnabled(appContext)) {

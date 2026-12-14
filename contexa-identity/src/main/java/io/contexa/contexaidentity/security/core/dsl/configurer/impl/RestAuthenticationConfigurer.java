@@ -34,7 +34,7 @@ public final class RestAuthenticationConfigurer<H extends HttpSecurityBuilder<H>
             ApplicationContext applicationContext,
             AuthContextProperties properties) {
 
-        TokenService tokenService = applicationContext.getBean(TokenService.class);
+        TokenService tokenService = applicationContext.getBeanProvider(TokenService.class).getIfAvailable();
         AuthResponseWriter responseWriter = applicationContext.getBean(AuthResponseWriter.class);
 
         return new RestAuthenticationFilter(

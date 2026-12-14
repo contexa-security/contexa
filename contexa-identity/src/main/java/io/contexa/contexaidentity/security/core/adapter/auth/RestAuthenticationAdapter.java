@@ -25,6 +25,8 @@ import io.contexa.contexaidentity.security.filter.DefaultRestLoginPageGenerating
 import io.contexa.contexaidentity.security.filter.RestAuthenticationFilter;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
+import io.contexa.contexaidentity.security.handler.StepScopedFailureHandler;
+import io.contexa.contexaidentity.security.handler.StepScopedSuccessHandler;
 import java.util.Objects;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -50,20 +52,22 @@ public final class RestAuthenticationAdapter extends BaseRestAuthenticationAdapt
 
         configurer.loginProcessingUrl(opts.getLoginProcessingUrl());
 
-        if (opts.getSuccessHandler() != null) {
+        if (successHandler != null) {
+            PlatformAuthenticationSuccessHandler effectiveSuccess =
+                    StepScopedSuccessHandler.of(successHandler, opts.getSuccessHandler());
+            configurer.successHandler(effectiveSuccess);
+            effectiveSuccess.setDefaultTargetUrl(opts.getDefaultSuccessUrl());
+            effectiveSuccess.setAlwaysUse(opts.isAlwaysUseDefaultSuccessUrl());
+        } else if (opts.getSuccessHandler() != null) {
             configurer.successHandler(opts.getSuccessHandler());
-
-        } else if (successHandler != null) {
-            configurer.successHandler(successHandler);
-            successHandler.setDefaultTargetUrl(opts.getDefaultSuccessUrl());
-            successHandler.setAlwaysUse(opts.isAlwaysUseDefaultSuccessUrl());
         }
-        if (opts.getFailureHandler() != null) {
+        if (failureHandler != null) {
+            PlatformAuthenticationFailureHandler effectiveFailure =
+                    StepScopedFailureHandler.of(failureHandler, opts.getFailureHandler());
+            configurer.failureHandler(effectiveFailure);
+            effectiveFailure.setDefaultTargetUrl(Objects.requireNonNullElse(opts.getFailureUrl(), "/login?error"));
+        } else if (opts.getFailureHandler() != null) {
             configurer.failureHandler(opts.getFailureHandler());
-
-        } else if (failureHandler != null) {
-            configurer.failureHandler(failureHandler);
-            failureHandler.setDefaultTargetUrl(Objects.requireNonNullElse(opts.getFailureUrl(), "/login?error"));
         }
     }
 

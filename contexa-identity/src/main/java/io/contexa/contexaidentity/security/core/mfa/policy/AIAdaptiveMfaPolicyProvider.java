@@ -133,6 +133,8 @@ public class AIAdaptiveMfaPolicyProvider extends DefaultMfaPolicyProvider {
                     .reason("AI decision type override: NO_MFA_REQUIRED")
                     .build();
             case CHALLENGED -> original.toBuilder()
+                    .required(true)
+                    .factorCount(Math.max(1, original.getFactorCount()))
                     .type(MfaDecision.DecisionType.CHALLENGED)
                     .reason("AI decision type override: CHALLENGED")
                     .build();

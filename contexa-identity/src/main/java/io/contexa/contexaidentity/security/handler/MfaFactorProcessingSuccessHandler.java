@@ -50,6 +50,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 
 @Slf4j
 public final class MfaFactorProcessingSuccessHandler extends AbstractMfaAuthenticationSuccessHandler {
@@ -382,7 +383,9 @@ public final class MfaFactorProcessingSuccessHandler extends AbstractMfaAuthenti
             return userDto.getUsername();
 
         } else {
-            return principal.toString();
+            return principal instanceof UserDetails userDetails
+                    ? userDetails.getUsername()
+                    : (authentication.getName() != null ? authentication.getName() : String.valueOf(principal));
         }
     }
 

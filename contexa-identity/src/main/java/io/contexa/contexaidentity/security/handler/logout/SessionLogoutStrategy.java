@@ -17,6 +17,8 @@ package io.contexa.contexaidentity.security.handler.logout;
 
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaAdminRealm;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -48,6 +50,15 @@ public class SessionLogoutStrategy implements LogoutStrategy {
     @Override
     public void execute(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
         HttpSession session = request.getSession(false);
+        if (ConsoleSession.of(request)) {
+            if (session != null) {
+                session.removeAttribute(ContexaAdminRealm.CONTEXT_KEY);
+                session.removeAttribute(ContexaAdminRealm.CSRF_KEY);
+                session.removeAttribute(ContexaAdminRealm.SAVED_REQUEST_KEY);
+            }
+            SecurityContextHolder.clearContext();
+            return;
+        }
         if (session != null) {
             session.invalidate();
         }

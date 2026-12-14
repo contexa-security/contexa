@@ -311,6 +311,10 @@ public class OAuth2TokenService implements TokenService {
      */
     private OAuth2AccessToken heldAccessToken(OAuth2Authorization.Token<OAuth2AccessToken> held, String principalName) {
         OAuth2AccessToken token = held.getToken();
+        if (held.isInvalidated()) {
+            return new OAuth2AccessToken(token.getTokenType(), token.getTokenValue(), Instant.EPOCH,
+                    Instant.EPOCH.plusSeconds(1), token.getScopes());
+        }
         AccountTokenGuard guard = this.accountGuard;
         if (guard == null) {
             return token;

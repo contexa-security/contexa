@@ -202,13 +202,32 @@ public final class InProcessOAuth2TokenEndpoint {
             throw new OAuth2AuthorizationException(new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR,
                     "FilterChainProxy is not available for the internal token engine", null));
         }
+        Filter fallback = null;
         for (SecurityFilterChain chain : filterChainProxy.getFilterChains()) {
+            Filter endpointInChain = null;
+            boolean hasContexaFilter = false;
             for (Filter candidate : chain.getFilters()) {
-                if (candidate.getClass().getName().contains(TOKEN_ENDPOINT_FILTER_NAME)) {
-                    tokenEndpointFilter = candidate;
-                    return candidate;
+                String name = candidate.getClass().getName();
+                if (name.contains(TOKEN_ENDPOINT_FILTER_NAME)) {
+                    endpointInChain = candidate;
+                }
+                if (name.startsWith("io.contexa.")) {
+                    hasContexaFilter = true;
                 }
             }
+            if (endpointInChain != null) {
+                if (hasContexaFilter) {
+                    tokenEndpointFilter = endpointInChain;
+                    return endpointInChain;
+                }
+                if (fallback == null) {
+                    fallback = endpointInChain;
+                }
+            }
+        }
+        if (fallback != null) {
+            tokenEndpointFilter = fallback;
+            return fallback;
         }
         throw new IllegalStateException(
                 "OAuth2TokenEndpointFilter not found in FilterChainProxy. "

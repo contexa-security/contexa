@@ -15,11 +15,17 @@
  */
 package io.contexa.contexaidentity.security.core.bootstrap.configurer;
 
+import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
+import io.contexa.contexaidentity.security.core.config.StateConfig;
 import io.contexa.contexaidentity.security.core.context.FlowContext;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
 import io.contexa.contexaidentity.security.filter.MfaPendingAccessControlFilter;
+import org.springframework.context.ApplicationContext;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Registers {@link MfaPendingAccessControlFilter} in every flow chain, not only in MFA flow chains,
@@ -53,6 +59,28 @@ public class MfaPendingAccessControlConfigurer implements SecurityConfigurer {
         }
 
         fc.http().addFilterAfter(mfaPendingAccessControlFilter, LogoutFilter.class);
+        if (isTokenState(fc)) {
+            OncePerRequestFilter postAuthGate = mfaPendingAccessControlFilter.postAuthenticationPasskeyGateFilter();
+            if (postAuthGate != null) {
+                fc.http().addFilterAfter(postAuthGate, BearerTokenAuthenticationFilter.class);
+            }
+        }
+    }
+
+    private static boolean isTokenState(FlowContext fc) {
+        StateConfig stateConfig = fc.flow() != null ? fc.flow().getStateConfig() : null;
+        if (stateConfig != null && stateConfig.stateType() != null) {
+            return stateConfig.stateType() != StateType.SESSION;
+        }
+        ApplicationContext applicationContext = fc.http().getSharedObject(ApplicationContext.class);
+        if (applicationContext == null && fc.context() != null) {
+            applicationContext = fc.context().applicationContext();
+        }
+        if (applicationContext == null) {
+            return false;
+        }
+        AuthContextProperties properties = applicationContext.getBeanProvider(AuthContextProperties.class).getIfAvailable();
+        return properties != null && properties.getStateType() != StateType.SESSION;
     }
 
     @Override

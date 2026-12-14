@@ -202,8 +202,16 @@ public class ZeroTrustPolicyEvaluator extends AbstractMfaPolicyEvaluator {
         }
 
         try {
-            ZeroTrustAnalysisData data = actionRedisRepository.getAnalysisData(decisionKey(context, userId));
-            if (data.action() == null) {
+            String key = decisionKey(context, userId);
+            ZeroTrustAnalysisData data = actionRedisRepository.getAnalysisData(key);
+            ZeroTrustAction action = data != null ? ZeroTrustAction.fromString(data.action()) : null;
+            if (action != ZeroTrustAction.BLOCK && action != ZeroTrustAction.ESCALATE) {
+                ZeroTrustAction strict = actionRedisRepository.readStoredActionOrThrow(key);
+                if (strict == ZeroTrustAction.BLOCK || strict == ZeroTrustAction.ESCALATE) {
+                    return new ZeroTrustAnalysisData(strict.name(), null, null, null, null, Instant.now().toString());
+                }
+            }
+            if (data == null || data.action() == null) {
                 return challengeAnalysis(data, "Zero Trust analysis unavailable - action missing");
             }
 

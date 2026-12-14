@@ -65,11 +65,17 @@ class FactorContextAttributesSerializer extends Serializer<Map<String, Object>> 
 
     @Override
     public Map<String, Object> read(Kryo kryo, Input input, Class<? extends Map<String, Object>> type) {
-        int size = input.readInt(true);
+        int size = MfaKryoCompat.readBoundedCollectionSize(input);
         Map<String, Object> attributes = new ConcurrentHashMap<>();
         for (int i = 0; i < size; i++) {
             String name = input.readString();
-            byte[] value = input.readBytes(input.readInt(true));
+            int valueLength = input.readInt(true);
+            if (valueLength < 0 || valueLength > MfaKryoCompat.MAX_ATTRIBUTE_BYTES) {
+                throw new IllegalArgumentException(
+                        "Deserialized attribute byte length out of bounds: " + valueLength
+                                + " (max " + MfaKryoCompat.MAX_ATTRIBUTE_BYTES + ")");
+            }
+            byte[] value = input.readBytes(valueLength);
             try {
                 attributes.put(name, decode(value));
             } catch (RuntimeException | LinkageError | StackOverflowError e) {

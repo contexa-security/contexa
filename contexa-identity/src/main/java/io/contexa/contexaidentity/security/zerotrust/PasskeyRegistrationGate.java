@@ -16,13 +16,18 @@
 package io.contexa.contexaidentity.security.zerotrust;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexaidentity.security.handler.login.LoginFactsDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -71,7 +76,7 @@ public class PasskeyRegistrationGate {
     public Verdict verdict(HttpServletRequest request, Authentication authentication) {
         boolean canVerify = verificationAvailable.test(request);
         if (enforcing.getAsBoolean()) {
-            ZeroTrustAction action = actions.getCurrentAction(ZeroTrustUserKey.person(authentication.getName()),
+            ZeroTrustAction action = actions.getCurrentAction(storageKey(request, authentication),
                     SessionFingerprintUtil.generateContextBindingHash(request));
             if (action == ZeroTrustAction.BLOCK || action == ZeroTrustAction.ESCALATE) {
                 return Verdict.REFUSED;
@@ -83,8 +88,28 @@ public class PasskeyRegistrationGate {
         return !canVerify || mfaCompleted(authentication) ? Verdict.OPEN : Verdict.VERIFY;
     }
 
+    private static String storageKey(HttpServletRequest request, Authentication authentication) {
+        ContexaIdentity resolved = ContexaIdentity.current(request);
+        String name = resolved != null && resolved.isResolved() && resolved.getUserId() != null
+                ? resolved.getUserId()
+                : authentication.getName();
+        String personKey = ZeroTrustUserKey.person(name);
+        return ConsoleSession.of(request) ? ZeroTrustSubject.CONSOLE_KEY + personKey : personKey;
+    }
+
     private static boolean mfaCompleted(Authentication authentication) {
-        return authentication.getDetails() instanceof LoginFactsDetails facts
-                && Boolean.TRUE.equals(facts.getMfaCompleted());
+        if (authentication.getDetails() instanceof LoginFactsDetails facts
+                && Boolean.TRUE.equals(facts.getMfaCompleted())) {
+            return true;
+        }
+        Map<String, Object> claims = OAuth2AuthenticationSupport.tokenClaims(authentication);
+        if (claims != null) {
+            Object completed = claims.get("mfaCompleted");
+            if (Boolean.TRUE.equals(completed)
+                    || (completed instanceof String text && Boolean.parseBoolean(text))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

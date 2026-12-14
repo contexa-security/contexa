@@ -264,21 +264,33 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
         if (userId == null) {
             return;
         }
+        cleanupLogoutForKey(ZeroTrustUserKey.person(userId), userId, sessionId);
+    }
 
+    @Override
+    public void cleanupConsoleOnLogout(String userId, String sessionId) {
+        if (userId == null) {
+            return;
+        }
+        String consoleKey = ZeroTrustSubject.CONSOLE_KEY + ZeroTrustUserKey.person(userId);
+        cleanupLogoutForKey(consoleKey, consoleKey, sessionId);
+    }
+
+    private void cleanupLogoutForKey(String storageKey, String sessionUserKey, String sessionId) {
         try {
-            actionRepository.removeLogoutData(ZeroTrustUserKey.person(userId));
+            actionRepository.removeLogoutData(storageKey);
         } catch (Exception e) {
-            log.error("[ZeroTrust] Failed to cleanup logout action data: userId={}", userId, e);
+            log.error("[ZeroTrust] Failed to cleanup logout action data: userId={}", storageKey, e);
         }
 
         try {
-            decisionCache.invalidate(ZeroTrustUserKey.of(ZeroTrustUserKey.person(userId)));
+            decisionCache.invalidate(ZeroTrustUserKey.of(storageKey));
             if (sessionId != null) {
                 registeredSessions.remove(sessionId);
             }
-            doCleanupSessionData(userId, sessionId);
+            doCleanupSessionData(sessionUserKey, sessionId);
         } catch (Exception e) {
-            log.error("[ZeroTrust] Failed to cleanup on logout: userId={}", userId, e);
+            log.error("[ZeroTrust] Failed to cleanup on logout: userId={}", storageKey, e);
         }
     }
 

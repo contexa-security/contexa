@@ -21,6 +21,7 @@ import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaidentity.security.service.PasskeyUserCopyMergeContributor;
 import io.contexa.contexaidentity.security.service.PasskeyUserStatePurgeContributor;
 import io.contexa.contexaidentity.security.zerotrust.stepup.ContexaPasskeyStores;
+import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
 import io.contexa.contexaidentity.security.webauthn.codec.DefaultPasskeyCreationOptionsCodec;
 import io.contexa.contexaidentity.security.webauthn.codec.PasskeyCreationOptionsCodec;
 import io.contexa.contexaidentity.security.webauthn.repository.SerializablePasskeyCreationOptionsRepository;
@@ -124,8 +125,9 @@ public class IdentityWebAuthnAutoConfiguration {
     @ConditionalOnMissingBean(PublicKeyCredentialCreationOptionsRepository.class)
     @ConditionalOnProperty(name = "contexa.infrastructure.mode", havingValue = "distributed")
     public PublicKeyCredentialCreationOptionsRepository publicKeyCredentialCreationOptionsRepository(
-            PasskeyCreationOptionsCodec codec) {
-        return new SerializablePasskeyCreationOptionsRepository(codec);
+            PasskeyCreationOptionsCodec codec,
+            ObjectProvider<StepUpOptionsStore> stepUpOptionsStore) {
+        return new SerializablePasskeyCreationOptionsRepository(codec, stepUpOptionsStore.getIfAvailable());
     }
 
     public IdentityWebAuthnAutoConfiguration() {

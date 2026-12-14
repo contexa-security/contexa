@@ -32,6 +32,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.Ordered;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.FormLoginConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HttpBasicConfigurer;
 import org.springframework.security.config.annotation.web.configurers.WebAuthnConfigurer;
 import org.springframework.security.config.annotation.web.configurers.ott.OneTimeTokenLoginConfigurer;
 import org.springframework.security.web.DefaultSecurityFilterChain;
@@ -132,6 +133,12 @@ public class SecurityFilterChainRegistrar {
             return;
         }
         keepThePasskeyAndCodeSignInOfAnMfaFlowItsOwn(http, flowConfig);
+        if (http.getConfigurer(HttpBasicConfigurer.class) != null) {
+            http.removeConfigurer((Class) HttpBasicConfigurer.class);
+            log.warn("Flow '{}': HTTP Basic authentication written for this chain (http.httpBasic(...)) is not used. "
+                            + "It would sign a user in with password credentials alone, bypassing the factors of this MFA flow.",
+                    flowConfig.getTypeName());
+        }
         if (http.getConfigurer(FormLoginConfigurer.class) == null) {
             return;
         }
@@ -225,9 +232,10 @@ public class SecurityFilterChainRegistrar {
 
             // A flow that takes every request stands last: the chains narrowed to their own paths, the application's
             // and Contexa's, come before it. Spring Security runs no chain after one that takes every request.
+            int flowOrder = Math.max(0, flowConfig.getOrder());
             int order = builtChain.getRequestMatcher() instanceof AnyRequestMatcher
                     ? Ordered.LOWEST_PRECEDENCE
-                    : Ordered.HIGHEST_PRECEDENCE + flowConfig.getOrder();
+                    : Ordered.HIGHEST_PRECEDENCE + flowOrder;
             return new OrderedSecurityFilterChain(
                     order,
                     builtChain.getRequestMatcher(),

@@ -912,6 +912,22 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
         }
     }
 
+    @Override
+    public ZeroTrustAction readStoredActionOrThrow(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return ZeroTrustAction.PENDING_ANALYSIS;
+        }
+        if (blockedFlagStands(userId)) {
+            return ZeroTrustAction.BLOCK;
+        }
+        Map<Object, Object> analysis = settledAnalysis(userId);
+        Object actionValue = analysis.get("action");
+        if (actionValue != null) {
+            return ZeroTrustAction.fromString(actionValue.toString());
+        }
+        return unresolvedEscalationOrPending(userId);
+    }
+
     public ZeroTrustAnalysisData getAnalysisData(String userId) {
         if (userId == null || userId.isBlank()) {
             return ZeroTrustAnalysisData.pending();

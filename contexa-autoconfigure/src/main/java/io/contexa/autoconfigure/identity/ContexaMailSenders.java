@@ -54,6 +54,11 @@ final class ContexaMailSenders {
     private ContexaMailSenders() {
     }
 
+    /** Whether {@code spring.mail.host} is explicitly configured (even if sender creation later fails). */
+    static boolean isHostConfigured(Environment environment) {
+        return environment != null && StringUtils.hasText(environment.getProperty(HOST));
+    }
+
     /**
      * The sender {@code spring.mail.*} describes, or null: without {@code spring.mail.host} there is nothing to send with, and
      * settings that cannot be used leave no sender (a start that stops for the mail setting of an application whose own
@@ -61,7 +66,7 @@ final class ContexaMailSenders {
      */
     @Nullable
     static JavaMailSender fromSettings(Environment environment, ObjectProvider<SslBundles> sslBundles) {
-        if (!StringUtils.hasText(environment.getProperty(HOST))) {
+        if (!isHostConfigured(environment)) {
             return null;
         }
         try {

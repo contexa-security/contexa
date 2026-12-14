@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.zerotrust;
 
+import io.contexa.contexacommon.security.ConsoleSession;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 
@@ -38,7 +39,8 @@ public interface SandboxStepUp {
 
     /** The step-up page for this request, context path included. */
     default String stepUpUrl(HttpServletRequest request) {
-        return request.getContextPath() + STEP_UP_PATH;
+        String path = ConsoleSession.of(request) ? CONSOLE_STEP_UP_PATH : STEP_UP_PATH;
+        return request.getContextPath() + path;
     }
 
     /**

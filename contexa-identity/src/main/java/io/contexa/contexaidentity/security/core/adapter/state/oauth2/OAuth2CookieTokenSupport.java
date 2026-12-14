@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexaidentity.security.token.service.TokenService;
 import io.contexa.contexaidentity.security.token.transport.TokenTransportResult;
 import io.contexa.contexaidentity.security.utils.WebUtil;
@@ -32,7 +34,10 @@ import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Shared handling of the token cookies of the cookie transport: renewing them through the token service,
@@ -42,7 +47,15 @@ import java.util.List;
 @Slf4j
 public final class OAuth2CookieTokenSupport {
 
+    private static final Duration CONCURRENT_REFRESH_GRACE = Duration.ofSeconds(3);
+
     private final TokenService tokenService;
+    private final ConcurrentHashMap<String, CompletableFuture<TokenService.RefreshResult>> inFlightRefreshes =
+            new ConcurrentHashMap<>();
+    private final Cache<String, TokenService.RefreshResult> recentRefreshes = ContexaCaffeine.newBuilder()
+            .expireAfterWrite(CONCURRENT_REFRESH_GRACE)
+            .maximumSize(1024)
+            .build();
 
     public OAuth2CookieTokenSupport(TokenService tokenService) {
         Assert.notNull(tokenService, "tokenService cannot be null");
@@ -52,7 +65,8 @@ public final class OAuth2CookieTokenSupport {
     /**
      * Renews the token cookies with the refresh token cookie of the request. A renewal that yields the
      * access token that has just failed is treated as no renewal, so a browser is never sent around in
-     * a loop with a token the server rejects.
+     * a loop with a token the server rejects. Concurrent page navigations carrying the same refresh token
+     * coalesce onto a single rotation so sibling tabs are not signed out by a rotated token race.
      *
      * @return {@code true} when new token cookies were written to the response
      */
@@ -62,22 +76,48 @@ public final class OAuth2CookieTokenSupport {
         if (!StringUtils.hasText(refreshToken)) {
             return false;
         }
-        TokenService.RefreshResult result;
-        try {
-            result = tokenService.refresh(refreshToken);
-        } catch (OAuth2AuthenticationException | OAuth2AuthorizationException ex) {
-            // An expired, rotated or revoked refresh token is an ordinary end of the login.
-            return false;
-        } catch (RuntimeException ex) {
-            log.error("Token cookie refresh failed unexpectedly", ex);
-            return false;
-        }
+        TokenService.RefreshResult result = refreshCoalesced(refreshToken);
         if (result == null || !StringUtils.hasText(result.accessToken())
                 || result.accessToken().equals(failedAccessToken)) {
             return false;
         }
         writeCookies(response, tokenService.prepareTokensForTransport(result.accessToken(), result.refreshToken()));
         return true;
+    }
+
+    @Nullable
+    private TokenService.RefreshResult refreshCoalesced(String refreshToken) {
+        TokenService.RefreshResult cached = recentRefreshes.getIfPresent(refreshToken);
+        if (cached != null) {
+            return cached;
+        }
+        CompletableFuture<TokenService.RefreshResult> mine = new CompletableFuture<>();
+        CompletableFuture<TokenService.RefreshResult> existing = inFlightRefreshes.putIfAbsent(refreshToken, mine);
+        if (existing != null) {
+            try {
+                return existing.join();
+            } catch (RuntimeException ex) {
+                return null;
+            }
+        }
+        try {
+            TokenService.RefreshResult result = tokenService.refresh(refreshToken);
+            if (result != null && StringUtils.hasText(result.accessToken())) {
+                recentRefreshes.put(refreshToken, result);
+            }
+            mine.complete(result);
+            return result;
+        } catch (OAuth2AuthenticationException | OAuth2AuthorizationException ex) {
+            // An expired, rotated or revoked refresh token is an ordinary end of the login.
+            mine.complete(null);
+            return null;
+        } catch (RuntimeException ex) {
+            log.error("Token cookie refresh failed unexpectedly", ex);
+            mine.complete(null);
+            return null;
+        } finally {
+            inFlightRefreshes.remove(refreshToken, mine);
+        }
     }
 
     public void clearCookies(HttpServletResponse response) {

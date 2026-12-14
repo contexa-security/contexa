@@ -108,7 +108,11 @@ public class ChallengeResolution {
         }
         try {
             ZeroTrustAction currentAction = actionRepository.getActionFromHash(userId);
-            if (currentAction == ZeroTrustAction.ESCALATE) {
+            if (currentAction == ZeroTrustAction.ESCALATE || currentAction == ZeroTrustAction.BLOCK) {
+                return false;
+            }
+            ZeroTrustAction effectiveAction = actionRepository.getCurrentAction(userId, contextBindingHash);
+            if (effectiveAction == ZeroTrustAction.BLOCK || effectiveAction == ZeroTrustAction.ESCALATE) {
                 return false;
             }
             if (currentAction == ZeroTrustAction.CHALLENGE) {
@@ -123,7 +127,7 @@ public class ChallengeResolution {
                     decisionOutcomes.record(challengedRequestId, userId, null,
                             ZeroTrustDecisionOutcomes.Kind.CHALLENGE_PASSED, userId, null);
                 }
-            } else if (actionRepository.getCurrentAction(userId, contextBindingHash) == ZeroTrustAction.CHALLENGE) {
+            } else if (effectiveAction == ZeroTrustAction.CHALLENGE) {
                 actionRepository.holdChallengeForOtherSessions(userId, contextBindingHash);
                 actionRepository.saveActionWithPrevious(userId, ZeroTrustAction.ALLOW, contextBindingHash);
             }

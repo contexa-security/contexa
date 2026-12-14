@@ -148,7 +148,8 @@ public class IdentityServiceAutoConfiguration {
 
     /** Whether one-time codes go to the log too, by the rule the sign-in pages follow as well. */
     static boolean codeToConsole(AuthContextProperties properties, Environment environment, boolean mailConfigured) {
-        return properties.getOtt().writesCodesToConsole(environment.getActiveProfiles(), mailConfigured);
+        boolean effectiveMailConfigured = mailConfigured || ContexaMailSenders.isHostConfigured(environment);
+        return properties.getOtt().writesCodesToConsole(environment.getActiveProfiles(), effectiveMailConfigured);
     }
 
 }

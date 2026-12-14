@@ -14,6 +14,7 @@ import io.contexa.contexaidentity.security.core.adapter.AuthenticationAdapter;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaidentity.security.core.validator.DslValidator;
+import io.contexa.contexaidentity.security.core.validator.ValidationResult;
 import io.contexa.contexaidentity.security.exception.DslConfigurationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
@@ -47,7 +48,11 @@ public class PlatformBootstrap implements InitializingBean {
     @Override
     public void afterPropertiesSet() throws Exception {
         try {
-            dslValidator.validate(config);
+            ValidationResult result = dslValidator.validate(config);
+            if (result != null && result.hasErrors()) {
+                throw new DslConfigurationException(
+                        "DSL validation failed: " + String.join("; ", result.getErrors()));
+            }
         } catch (DslConfigurationException e) {
             log.error("Server startup aborted due to DSL validation failure.", e);
             throw e;

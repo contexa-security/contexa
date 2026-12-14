@@ -133,7 +133,7 @@ public abstract class BaseAuthenticationFilter extends OncePerRequestFilter {
     }
 
     protected void validateLoginRequest(LoginRequest login) {
-        if (!StringUtils.hasText(login.username()) || !StringUtils.hasText(login.password())) {
+        if (login == null || !StringUtils.hasText(login.username()) || !StringUtils.hasText(login.password())) {
             throw new IllegalArgumentException("Username and password must not be empty");
         }
         if (login.username().length() > 100) {

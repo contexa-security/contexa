@@ -80,6 +80,15 @@ public class MfaPageGeneratingConfigurer implements SecurityConfigurer {
             MfaFlowUrlRegistry flowUrlRegistry =
                     applicationContext.getBean(MfaFlowUrlRegistry.class);
             AuthUrlProvider authUrlProvider = flowUrlRegistry.getProvider(flowConfig.getTypeName());
+            if (authUrlProvider == null && (StringUtils.hasText(flowConfig.getUrlPrefix())
+                    || flowConfig.getPrimaryAuthenticationOptions() != null)) {
+                authUrlProvider = flowUrlRegistry.createAndRegister(
+                        flowConfig.getTypeName(),
+                        flowConfig.getPrimaryAuthenticationOptions(),
+                        flowConfig.getRegisteredFactorOptions(),
+                        flowConfig.getMfaPageConfig(),
+                        flowConfig.getUrlPrefix());
+            }
             if (authUrlProvider == null) {
                 authUrlProvider = applicationContext.getBean(AuthUrlProvider.class);
             }
@@ -114,8 +123,10 @@ public class MfaPageGeneratingConfigurer implements SecurityConfigurer {
                 mfaPageFilter.setMessageSource(applicationContext);
                 mfaPageFilter.setLocaleSource(applicationContext);
                 // the same rule as the code service: in development the pages say where the code is
+                boolean effectiveMailConfigured = mailConfigured
+                        || StringUtils.hasText(applicationContext.getEnvironment().getProperty("spring.mail.host"));
                 mfaPageFilter.setCodeToConsole(authContextProperties.getOtt().writesCodesToConsole(
-                        applicationContext.getEnvironment().getActiveProfiles(), mailConfigured));
+                        applicationContext.getEnvironment().getActiveProfiles(), effectiveMailConfigured));
             }
             try {
                 mfaPageFilter.setJdbcTemplate(accountStore(applicationContext));

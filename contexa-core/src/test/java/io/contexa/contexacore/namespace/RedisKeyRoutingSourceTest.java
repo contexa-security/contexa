@@ -85,7 +85,9 @@ class RedisKeyRoutingSourceTest {
             Map.entry("WatchedStringRedisTemplate", "a template that watches its waits"),
             Map.entry("RedissonConfiguration", "builds the Redisson client"),
             Map.entry("ZeroTrustRedisConfig", "builds the connection and a template"),
-            Map.entry("RedisSessionIdResolver", "reads the Spring Session key of the host application, which is the host's own"));
+            Map.entry("RedisSessionIdResolver", "reads the Spring Session key of the host application, which is the host's own"),
+            Map.entry("HostHealthWithoutContexaRedis", "inspects Redis bean definitions to drop Spring Boot's redis health contributor when only Contexa uses Redis"),
+            Map.entry("HostRedisHealthConfiguration", "wires the host redis health exclusion slot"));
 
     /**
      * The sources whose key-like literals are not keys Contexa writes: defaults of properties that nothing reads, the

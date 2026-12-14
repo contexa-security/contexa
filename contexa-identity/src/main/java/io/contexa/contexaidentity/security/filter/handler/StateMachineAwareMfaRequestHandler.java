@@ -467,6 +467,8 @@ public class StateMachineAwareMfaRequestHandler implements MfaRequestHandler {
         }
     }
 
+    private static final int MAX_JSON_BODY_BYTES = 16 * 1024;
+
     @Nullable
     private JsonNode readJsonBody(HttpServletRequest request) {
         String contentType = request.getContentType();
@@ -474,7 +476,12 @@ public class StateMachineAwareMfaRequestHandler implements MfaRequestHandler {
             return null;
         }
         try {
-            String body = new String(request.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            byte[] raw = request.getInputStream().readNBytes(MAX_JSON_BODY_BYTES + 1);
+            if (raw.length > MAX_JSON_BODY_BYTES) {
+                log.warn("Rejected oversized JSON body for factor selection (> {} bytes)", MAX_JSON_BODY_BYTES);
+                return null;
+            }
+            String body = new String(raw, StandardCharsets.UTF_8);
             return body.isBlank() ? null : ContexaJsonMappers.mapper().readTree(body);
         } catch (Exception e) {
             log.error("Failed to parse JSON body for factor selection", e);

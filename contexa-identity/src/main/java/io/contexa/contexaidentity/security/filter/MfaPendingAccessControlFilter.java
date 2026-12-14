@@ -85,6 +85,8 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
     /** A session a decision keeps from registering a passkey. */
     public static final String PASSKEY_REFUSED_ERROR_CODE = "PASSKEY_REGISTRATION_REFUSED";
 
+    private static final String PASSKEY_GATE_EVALUATED_ATTRIBUTE =
+            MfaPendingAccessControlFilter.class.getName() + ".PASSKEY_GATE_EVALUATED";
     private static final String ERROR_MESSAGE = "Multi-factor authentication must be completed to access this resource";
     private static final String PASSKEY_REGISTRATION_ERROR_MESSAGE =
             "A passkey can be registered only after multi-factor authentication is completed. "
@@ -141,6 +143,30 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
         this.verificationStarter = verificationStarter != null ? verificationStarter : () -> null;
     }
 
+    /**
+     * Evaluates the passkey registration gate after stateless token authentication (e.g.
+     * {@code BearerTokenAuthenticationFilter}), where the principal was not yet populated when this filter ran after
+     * {@code LogoutFilter}. Requests already evaluated by this filter are passed through untouched.
+     */
+    public OncePerRequestFilter postAuthenticationPasskeyGateFilter() {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request,
+                                            HttpServletResponse response,
+                                            FilterChain filterChain) throws ServletException, IOException {
+                if (Boolean.TRUE.equals(request.getAttribute(PASSKEY_GATE_EVALUATED_ATTRIBUTE))) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+                String pendingFlowTypeName = MfaPendingSessionMarker.getPendingFlowTypeName(request);
+                if (pendingFlowTypeName == null && stopsPasskeyRegistration(request, response)) {
+                    return;
+                }
+                filterChain.doFilter(request, response);
+            }
+        };
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -178,6 +204,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
         if (authentication == null || !authentication.isAuthenticated() || trustResolver.isAnonymous(authentication)) {
             return false;
         }
+        request.setAttribute(PASSKEY_GATE_EVALUATED_ATTRIBUTE, Boolean.TRUE);
         PasskeyRegistrationGate.Verdict verdict = passkeyRegistrationGate.verdict(request, authentication);
         if (verdict == PasskeyRegistrationGate.Verdict.OPEN) {
             return false;
@@ -327,17 +354,53 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
     }
 
     private boolean isPasskeyRegistrationRequest(HttpServletRequest request) {
-        String path = resolvePath(request);
-        return authUrlProvider.getPasskeyRegistrationUrls().contains(path)
-                || mfaFlowUrlRegistry.getAllPasskeyRegistrationUrls().contains(path);
+        String path = routedPath(request);
+        if (path == null) {
+            return false;
+        }
+        return Stream.concat(authUrlProvider.getPasskeyRegistrationUrls().stream(),
+                        mfaFlowUrlRegistry.getAllPasskeyRegistrationUrls().stream())
+                .anyMatch(url -> matchesRoutedExactly(path, url));
     }
 
     /** The registration paths and what lies under them: a passkey is removed at its own path below them. */
     private boolean isPasskeyManagementRequest(HttpServletRequest request) {
-        String path = resolvePath(request);
+        String path = routedPath(request);
+        if (path == null) {
+            return false;
+        }
         return Stream.concat(authUrlProvider.getPasskeyRegistrationUrls().stream(),
                         mfaFlowUrlRegistry.getAllPasskeyRegistrationUrls().stream())
-                .anyMatch(url -> RequestPaths.isWithin(path, url));
+                .anyMatch(url -> matchesRoutedWithin(path, url));
+    }
+
+    private String routedPath(HttpServletRequest request) {
+        String routed = RequestPaths.routed(resolvePath(request));
+        if (routed == null) {
+            return null;
+        }
+        while (routed.contains("//")) {
+            routed = routed.replace("//", "/");
+        }
+        return routed;
+    }
+
+    private static boolean matchesRoutedExactly(String routedPath, String target) {
+        if (!StringUtils.hasText(target)) {
+            return false;
+        }
+        String normalized = target.endsWith("/") && target.length() > 1
+                ? target.substring(0, target.length() - 1) : target;
+        return routedPath.equals(normalized) || routedPath.equals(normalized + "/");
+    }
+
+    private static boolean matchesRoutedWithin(String routedPath, String folder) {
+        if (!StringUtils.hasText(folder)) {
+            return false;
+        }
+        String normalized = folder.endsWith("/") && folder.length() > 1
+                ? folder.substring(0, folder.length() - 1) : folder;
+        return routedPath.equals(normalized) || routedPath.startsWith(normalized + "/");
     }
 
     private boolean isMfaSessionActive(HttpServletRequest request) {

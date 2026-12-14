@@ -34,6 +34,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpMethod;
 import org.springframework.lang.Nullable;
 import io.contexa.contexaidentity.security.handler.login.LoginFactsSuccessHandler;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter;
 import org.springframework.security.web.authentication.HttpMessageConverterAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
@@ -184,8 +185,11 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                         // Spring Security's passkey configurer builds its filter without the session strategy its other
                         // sign-in filters get: a passkey sign-in kept the session id the browser came with, and the
                         // limit of sessions did not count it.
+                        UserDetailsService realmStore = ContexaSignInRealm.signsInContexaAccounts(flowConfig, appContext)
+                                ? ContexaUserStore.forSignIn(appContext)
+                                : ContexaUserStore.of(appContext);
                         authFilter.setSessionAuthenticationStrategy(
-                                new PasskeySessionAuthenticationStrategy(sessionStrategy, ContexaUserStore.of(appContext)));
+                                new PasskeySessionAuthenticationStrategy(sessionStrategy, realmStore));
                     }
                     if (isMfaFlow) {
                         authFilter.setAuthenticationSuccessHandler(successHandler);
@@ -203,7 +207,8 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                     return;
 
                 } catch (Exception e) {
-                    log.error("Failed to replace WebAuthn handlers for flow: {}", flowConfig.getTypeName(), e);
+                    throw new IllegalStateException(
+                            "Failed to replace WebAuthn handlers for flow: " + flowConfig.getTypeName(), e);
                 }
             }
         }

@@ -370,7 +370,9 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
 
         setCookies(response, result);
         if (stateType == StateType.SESSION && !isApiRequest(request)) {
-            String targetUrl = targetUrlOverride != null ? targetUrlOverride : determineTargetUrl(request, response);
+            Object redirectUrl = result.getBody() != null ? result.getBody().get("redirectUrl") : null;
+            String targetUrl = redirectUrl != null ? redirectUrl.toString()
+                    : (targetUrlOverride != null ? targetUrlOverride : determineTargetUrl(request, response));
             response.sendRedirect(targetUrl);
         } else if (stateType == StateType.OAUTH2 && !isApiRequest(request)) {
             // A plain form submission of a browser follows a redirect, as the single-factor OAuth2 login does.
@@ -411,7 +413,10 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
             return request.getContextPath() + dslDefaultSuccessUrl;
         }
 
-        RequestCache requestCache = new HttpSessionRequestCache();
+        HttpSessionRequestCache requestCache = new HttpSessionRequestCache();
+        if (ConsoleSession.of(request)) {
+            requestCache.setSessionAttrName(ContexaAdminRealm.SAVED_REQUEST_KEY);
+        }
         SavedRequest savedRequest = requestCache.getRequest(request, response);
         if (savedRequest != null) {
             requestCache.removeRequest(request, response);

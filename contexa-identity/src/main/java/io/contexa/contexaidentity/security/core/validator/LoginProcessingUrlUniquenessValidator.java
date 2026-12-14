@@ -18,6 +18,7 @@ package io.contexa.contexaidentity.security.core.validator;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.dsl.option.AuthenticationProcessingOptions;
+import io.contexa.contexaidentity.security.utils.UrlPrefixes;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpMethod;
 
@@ -78,9 +79,10 @@ public class LoginProcessingUrlUniquenessValidator implements Validator<List<Aut
             for (AuthenticationStepConfig step : flow.getStepConfigs()) {
                 Object optionsObject = step.getOptions().get(AuthenticationStepConfig.OPTIONS_KEY);
                 if (optionsObject instanceof AuthenticationProcessingOptions processingOptions) {
-                    String loginProcessingUrl = processingOptions.getLoginProcessingUrl();
+                    String rawUrl = processingOptions.getLoginProcessingUrl();
 
-                    if (loginProcessingUrl != null) {
+                    if (rawUrl != null) {
+                        String loginProcessingUrl = UrlPrefixes.apply(flow.getUrlPrefix(), rawUrl);
 
                         HttpMethod httpMethod = HttpMethod.POST;
 

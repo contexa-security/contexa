@@ -67,6 +67,19 @@ public interface ZeroTrustActionRepository {
 
     ZeroTrustAnalysisData getAnalysisData(String userId);
 
+    /**
+     * Reads the effective stored action for sign-in enforcement (BLOCK flag, active analysis, and unresolved
+     * ESCALATE), propagating store failures to the caller so an outage cannot fail open.
+     *
+     * <p>Returns {@code null} by default for custom repositories that have not implemented this method, signalling
+     * callers to fall back to {@link #getAnalysisData(String)}. Built-in repositories always return a non-null
+     * {@link ZeroTrustAction} or throw on store failure.
+     */
+    @Nullable
+    default ZeroTrustAction readStoredActionOrThrow(String userId) {
+        return null;
+    }
+
     ZeroTrustAction getActionFromHash(String userId);
 
     ZeroTrustAction getPreviousActionFromHash(String userId);

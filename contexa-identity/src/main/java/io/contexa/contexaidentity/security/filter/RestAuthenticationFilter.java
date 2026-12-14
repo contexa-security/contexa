@@ -16,6 +16,8 @@
 package io.contexa.contexaidentity.security.filter;
 
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.security.bridge.AuthenticationMethodReferences;
+import io.contexa.contexaidentity.security.handler.login.LoginFactsRecorder;
 import io.contexa.contexaidentity.security.token.service.TokenService;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import jakarta.servlet.FilterChain;
@@ -23,6 +25,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.lang.Nullable;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -38,13 +42,12 @@ public class RestAuthenticationFilter extends BaseAuthenticationFilter {
     public RestAuthenticationFilter(RequestMatcher requestMatcher,
                                     AuthenticationManager authenticationManager,
                                     AuthContextProperties properties,
-                                    TokenService tokenService,
+                                    @Nullable TokenService tokenService,
                                     AuthResponseWriter responseWriter) {
         super(requestMatcher, authenticationManager, properties);
 
         Assert.notNull(authenticationManager, "authenticationManager cannot be null");
         Assert.notNull(properties, "properties cannot be null");
-        Assert.notNull(tokenService, "tokenService cannot be null");
         Assert.notNull(responseWriter, "responseWriter cannot be null");
 
     }
@@ -52,6 +55,10 @@ public class RestAuthenticationFilter extends BaseAuthenticationFilter {
     @Override
     public void successfulAuthentication(HttpServletRequest request, HttpServletResponse response, FilterChain chain,
                                          Authentication authentication) throws IOException, ServletException {
+        if (authentication instanceof AbstractAuthenticationToken token && token.getDetails() == null) {
+            token.setDetails(LoginFactsRecorder.detailsSource(AuthenticationMethodReferences.PASSWORD)
+                    .buildDetails(request));
+        }
 
         // Before the sign-in is kept: with the session state the session gets a new id here, as a sign-in through
         // Spring Security's own filters does. Kept under the id the browser came with, the session an attacker had

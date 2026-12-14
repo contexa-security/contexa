@@ -28,6 +28,14 @@ public interface ZeroTrustSecurityService {
 
     void cleanupOnLogout(String userId, String sessionId);
 
+    /**
+     * Cleans up console-realm Zero Trust logout state under {@code console::} without disturbing any host
+     * application user that shares the same username.
+     */
+    default void cleanupConsoleOnLogout(String userId, String sessionId) {
+        cleanupOnLogout(userId, sessionId);
+    }
+
     void invalidateAllUserSessions(String userId, String reason);
 
     default void invalidateDecisionCache(String userId) {}
