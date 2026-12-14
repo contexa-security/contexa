@@ -23,7 +23,7 @@ import io.contexa.contexacommon.store.ApplicationNamespace;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaidentity.security.core.mfa.policy.MfaPolicyProvider;
-import io.contexa.contexaidentity.security.statemachine.config.kyro.MfaKryoStateMachineSerialisationService;
+import io.contexa.contexaidentity.security.statemachine.config.kryo.MfaKryoStateMachineSerialisationService;
 import io.contexa.contexaidentity.security.statemachine.core.persist.ApplicationStateMachineKeyspaces;
 import io.contexa.contexaidentity.security.statemachine.core.persist.ExpiringRedisRepositoryStateMachinePersist;
 import io.contexa.contexaidentity.security.statemachine.core.service.MfaStateMachineServiceImpl;

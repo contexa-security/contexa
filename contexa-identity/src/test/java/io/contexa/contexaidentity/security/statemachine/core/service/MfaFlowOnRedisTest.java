@@ -46,8 +46,8 @@ import io.contexa.contexaidentity.security.statemachine.action.SelectFactorActio
 import io.contexa.contexaidentity.security.statemachine.action.VerifyFactorAction;
 import io.contexa.contexaidentity.security.statemachine.config.MfaStateMachineConfiguration;
 import io.contexa.contexaidentity.security.statemachine.config.StateMachineProperties;
-import io.contexa.contexaidentity.security.statemachine.config.kyro.MfaKryoFactorContextRoundTripTest;
-import io.contexa.contexaidentity.security.statemachine.config.kyro.MfaKryoStateMachineSerialisationService;
+import io.contexa.contexaidentity.security.statemachine.config.kryo.MfaKryoFactorContextRoundTripTest;
+import io.contexa.contexaidentity.security.statemachine.config.kryo.MfaKryoStateMachineSerialisationService;
 import io.contexa.contexaidentity.security.statemachine.core.persist.ExpiringRedisRepositoryStateMachinePersist;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;

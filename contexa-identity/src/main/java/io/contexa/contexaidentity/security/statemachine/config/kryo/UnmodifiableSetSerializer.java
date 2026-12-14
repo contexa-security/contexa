@@ -13,7 +13,7 @@
  * License for the specific language governing permissions and limitations
  * under the License.
  */
-package io.contexa.contexaidentity.security.statemachine.config.kyro;
+package io.contexa.contexaidentity.security.statemachine.config.kryo;
 
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Serializer;
@@ -21,32 +21,30 @@ import com.esotericsoftware.kryo.io.Input;
 import com.esotericsoftware.kryo.io.Output;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
- * The read-only views of {@link Collections} over a map, sorted ones included: the entries are kept in their order and
- * the view is made again, as a plain map view.
+ * The read-only views of {@link Collections} over a set, sorted ones included: the elements are kept in their order
+ * and the view is made again, as a plain set view.
  */
-public class UnmodifiableMapSerializer extends Serializer<Map<?, ?>> {
+public class UnmodifiableSetSerializer extends Serializer<Set<?>> {
 
     @Override
-    public void write(Kryo kryo, Output output, Map<?, ?> object) {
+    public void write(Kryo kryo, Output output, Set<?> object) {
         output.writeInt(object.size(), true);
-        for (Map.Entry<?, ?> entry : object.entrySet()) {
-            kryo.writeClassAndObject(output, entry.getKey());
-            kryo.writeClassAndObject(output, entry.getValue());
+        for (Object element : object) {
+            kryo.writeClassAndObject(output, element);
         }
     }
 
     @Override
-    public Map<?, ?> read(Kryo kryo, Input input, Class<? extends Map<?, ?>> type) {
+    public Set<?> read(Kryo kryo, Input input, Class<? extends Set<?>> type) {
         int size = MfaKryoCompat.readBoundedCollectionSize(input);
-        Map<Object, Object> map = new LinkedHashMap<>();
+        Set<Object> set = new LinkedHashSet<>();
         for (int i = 0; i < size; i++) {
-            Object key = kryo.readClassAndObject(input);
-            map.put(key, kryo.readClassAndObject(input));
+            set.add(kryo.readClassAndObject(input));
         }
-        return Collections.unmodifiableMap(map);
+        return Collections.unmodifiableSet(set);
     }
 }

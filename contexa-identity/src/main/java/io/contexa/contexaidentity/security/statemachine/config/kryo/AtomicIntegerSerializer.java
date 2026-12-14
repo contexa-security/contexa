@@ -13,7 +13,7 @@
  * License for the specific language governing permissions and limitations
  * under the License.
  */
-package io.contexa.contexaidentity.security.statemachine.config.kyro;
+package io.contexa.contexaidentity.security.statemachine.config.kryo;
 
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Serializer;
@@ -25,12 +25,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class AtomicIntegerSerializer extends Serializer<AtomicInteger> {
     @Override
     public void write(Kryo kryo, Output output, AtomicInteger value) {
-        kryo.writeClassAndObject(output, value.get()); 
+        kryo.writeClassAndObject(output, value.get());
     }
 
     @Override
     public AtomicInteger read(Kryo kryo, Input input, Class<? extends AtomicInteger> type) {
-        int value = (int)kryo.readClassAndObject(input); 
+        int value = (int)kryo.readClassAndObject(input);
         return new AtomicInteger(value);
     }
 }

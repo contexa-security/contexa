@@ -16,7 +16,7 @@
 package io.contexa.contexaidentity.security.statemachine.core.persist;
 
 import io.contexa.contexacore.testsupport.TestStores;
-import io.contexa.contexaidentity.security.statemachine.config.kyro.MfaKryoStateMachineSerialisationService;
+import io.contexa.contexaidentity.security.statemachine.config.kryo.MfaKryoStateMachineSerialisationService;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
 import org.junit.jupiter.api.AfterAll;

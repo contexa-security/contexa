@@ -42,7 +42,7 @@ import io.contexa.contexaidentity.security.statemachine.action.SelectFactorActio
 import io.contexa.contexaidentity.security.statemachine.action.VerifyFactorAction;
 import io.contexa.contexaidentity.security.statemachine.config.MfaStateMachineConfiguration;
 import io.contexa.contexaidentity.security.statemachine.config.StateMachineProperties;
-import io.contexa.contexaidentity.security.statemachine.config.kyro.MfaKryoStateMachineSerialisationService;
+import io.contexa.contexaidentity.security.statemachine.config.kryo.MfaKryoStateMachineSerialisationService;
 import io.contexa.contexaidentity.security.statemachine.core.persist.ExpiringRedisRepositoryStateMachinePersist;
 import io.contexa.contexaidentity.security.statemachine.core.persist.InMemoryStateMachinePersist;
 import io.contexa.contexaidentity.security.statemachine.enums.MfaEvent;
@@ -51,7 +51,6 @@ import io.contexa.contexaidentity.security.statemachine.guard.AllFactorsComplete
 import io.contexa.contexaidentity.security.statemachine.guard.RetryLimitGuard;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import jakarta.servlet.Filter;
-import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterAll;
