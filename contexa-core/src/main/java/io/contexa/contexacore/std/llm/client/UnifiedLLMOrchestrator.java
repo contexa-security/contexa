@@ -17,8 +17,8 @@ package io.contexa.contexacore.std.llm.client;
 
 import io.contexa.contexacore.infra.ContexaBackgroundExecution;
 import io.contexa.contexacore.infra.ContexaVirtualThreads;
-import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
-import io.contexa.contexacore.util.SensitiveValueSanitizer;
+import io.contexa.contexacore.utils.InfrastructureErrorDiagnostics;
+import io.contexa.contexacore.utils.SensitiveValueSanitizer;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;

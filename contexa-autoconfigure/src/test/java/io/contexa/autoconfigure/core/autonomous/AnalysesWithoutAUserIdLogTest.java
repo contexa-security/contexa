@@ -53,7 +53,7 @@ import io.contexa.contexacore.std.pipeline.PipelineOrchestrator;
 import io.contexa.contexacore.std.rag.service.UnifiedVectorService;
 import io.contexa.contexacore.std.security.AuthorizedPromptContext;
 import io.contexa.contexacore.std.security.PromptContextAuthorizationService;
-import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

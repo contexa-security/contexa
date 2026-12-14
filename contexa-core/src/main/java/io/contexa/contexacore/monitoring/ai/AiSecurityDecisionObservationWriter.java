@@ -16,7 +16,7 @@
 package io.contexa.contexacore.monitoring.ai;
 
 import java.util.Locale;
-import io.contexa.contexacore.util.SensitiveValueSanitizer;
+import io.contexa.contexacore.utils.SensitiveValueSanitizer;
 import io.contexa.contexacommon.json.JsonNodeValues;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;

@@ -29,7 +29,7 @@ import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputCon
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionOutputContractV4;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionPromptSections;
 import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
-import io.contexa.contexacore.util.SensitiveValueSanitizer;
+import io.contexa.contexacore.utils.SensitiveValueSanitizer;
 
 import java.time.DayOfWeek;
 import java.time.Instant;

@@ -23,7 +23,7 @@ import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityKafkaProperties;
-import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
 import lombok.Builder;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;

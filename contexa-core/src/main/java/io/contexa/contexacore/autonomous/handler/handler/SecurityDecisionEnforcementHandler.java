@@ -38,7 +38,7 @@ import io.contexa.contexacore.autonomous.tiered.SecurityDecision;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
-import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
 import io.contexa.contexacore.autonomous.signal.RiskSignal;

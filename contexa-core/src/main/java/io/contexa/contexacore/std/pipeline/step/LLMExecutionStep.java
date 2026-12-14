@@ -16,7 +16,7 @@
 package io.contexa.contexacore.std.pipeline.step;
 
 import io.contexa.contexacore.std.llm.gate.ModelServerSignals;
-import io.contexa.contexacore.util.SensitiveValueSanitizer;
+import io.contexa.contexacore.utils.SensitiveValueSanitizer;
 import io.contexa.contexacommon.domain.context.DomainContext;
 import io.contexa.contexacommon.domain.request.AIRequest;
 import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;

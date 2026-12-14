@@ -28,8 +28,8 @@ import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacore.properties.TieredStrategyProperties;
 import io.contexa.contexacore.std.rag.service.PgVectorSearchSettings;
 import io.contexa.contexacore.std.rag.service.VectorSearchScope;
-import io.contexa.contexacore.util.ErrorLogThrottle;
-import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
+import io.contexa.contexacore.utils.InfrastructureErrorDiagnostics;
 
 import java.time.Duration;
 import java.util.Collection;

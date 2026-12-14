@@ -15,7 +15,7 @@
  */
 package io.contexa.contexacore.verification.evidence;
 
-import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
