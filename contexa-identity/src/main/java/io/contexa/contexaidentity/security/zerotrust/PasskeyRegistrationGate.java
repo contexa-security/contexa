@@ -17,6 +17,7 @@ package io.contexa.contexaidentity.security.zerotrust;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacommon.security.bridge.AuthenticationMethodReferences;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
@@ -27,6 +28,7 @@ import io.contexa.contexaidentity.security.handler.login.LoginFactsDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -108,6 +110,21 @@ public class PasskeyRegistrationGate {
             if (Boolean.TRUE.equals(completed)
                     || (completed instanceof String text && Boolean.parseBoolean(text))) {
                 return true;
+            }
+            Object amr = claims.get("amr");
+            if (amr instanceof Collection<?> refs) {
+                for (Object ref : refs) {
+                    if (ref != null && AuthenticationMethodReferences.MULTIPLE_FACTOR_REFERENCE
+                            .equalsIgnoreCase(ref.toString().trim())) {
+                        return true;
+                    }
+                }
+            } else if (amr instanceof String text) {
+                for (String token : text.trim().split("\\s+")) {
+                    if (AuthenticationMethodReferences.MULTIPLE_FACTOR_REFERENCE.equalsIgnoreCase(token)) {
+                        return true;
+                    }
+                }
             }
         }
         return false;

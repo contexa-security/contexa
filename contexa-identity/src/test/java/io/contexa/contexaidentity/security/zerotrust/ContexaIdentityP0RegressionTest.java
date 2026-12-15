@@ -214,6 +214,17 @@ class ContexaIdentityP0RegressionTest {
         postAuthGate.doFilter(verifiedReq, new MockHttpServletResponse(), verifiedChain);
         assertThat(verifiedChain.getRequest()).isNotNull();
 
+        // 2b. With standard MFA login JWT carrying RFC 8176 amr=["pwd","otp","mfa"] (no challengeVerifiedAt/mfaCompleted claim), post-auth gate allows
+        MockHttpServletRequest amrVerifiedReq = new MockHttpServletRequest("GET", "/webauthn/register");
+        amrVerifiedReq.addHeader("Accept", "text/html");
+        Jwt amrMfaJwt = Jwt.withTokenValue("tok-2b").header("alg", "RS256")
+                .subject("alice").claim("amr", List.of("pwd", "otp", "mfa")).claim("acr", "AAL2").build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new JwtAuthenticationToken(amrMfaJwt, AuthorityUtils.createAuthorityList("ROLE_USER")));
+        MockFilterChain amrVerifiedChain = new MockFilterChain();
+        postAuthGate.doFilter(amrVerifiedReq, new MockHttpServletResponse(), amrVerifiedChain);
+        assertThat(amrVerifiedChain.getRequest()).isNotNull();
+
         // 3. With mfaCompleted=true JWT under BLOCK, post-auth gate refuses (403)
         actions.setBlockedFlag("alice");
         MockHttpServletRequest blockedReq = new MockHttpServletRequest("POST", "/webauthn/register/options");
