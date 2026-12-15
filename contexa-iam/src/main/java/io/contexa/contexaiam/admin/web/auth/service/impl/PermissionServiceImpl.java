@@ -143,7 +143,6 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
     }
 
     @Override
-    @Protectable(verificationRequired = false)
     public Page<Permission> searchPermissions(String keyword, Pageable pageable) {
         if (StringUtils.hasText(keyword)) {
             String trimmedKeyword = keyword.trim();

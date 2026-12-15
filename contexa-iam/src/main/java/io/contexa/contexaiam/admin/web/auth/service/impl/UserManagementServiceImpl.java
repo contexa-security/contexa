@@ -352,7 +352,6 @@ public class UserManagementServiceImpl implements UserManagementService {
     }
 
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
-    @Protectable(verificationRequired = false)
     public List<UserListDto> getUsers() {
         return userRepository.findAllWithDetails().stream()
                 .map(this::toUserListDto)
@@ -361,7 +360,6 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
-    @Protectable(verificationRequired = false)
     public Page<UserListDto> getUsers(String keyword, Pageable pageable) {
         Page<Users> users = StringUtils.hasText(keyword)
                 ? userRepository.findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCase(
@@ -372,7 +370,6 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
-    @Protectable(verificationRequired = false)
     public Page<UserListDto> getUsers(Page<Long> ids) {
         Map<Long, Users> found = new HashMap<>();
         userRepository.findAllById(ids.getContent()).forEach(user -> found.put(user.getId(), user));
@@ -383,7 +380,6 @@ public class UserManagementServiceImpl implements UserManagementService {
 
     @Override
     @Transactional(transactionManager = "contexaTransactionManager")
-    @Protectable(verificationRequired = false)
     public boolean unlockUser(Long id) {
         Users user = userRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException(msg("msg.user.not.found.id", String.valueOf(id))));
@@ -422,7 +418,6 @@ public class UserManagementServiceImpl implements UserManagementService {
     }
     @Override
     @Transactional(transactionManager = "contexaTransactionManager")
-    @Protectable(verificationRequired = false)
     public void deleteUser(Long id) {
         lastAdministratorGuard.serializeChanges();
         Optional<Users> target = userRepository.findById(id);

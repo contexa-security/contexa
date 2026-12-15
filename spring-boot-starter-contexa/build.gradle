@@ -44,7 +44,6 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
     // the passkey scenario reads the stores Spring Security 7 keeps in its own WebAuthn module
     testImplementation 'org.springframework.security:spring-security-webauthn'
-    testImplementation 'org.springframework.boot:spring-boot-starter-webflux'
     testImplementation 'org.awaitility:awaitility'
     // the clients of the distributed mode, for the test that reads the threads Contexa starts in it
     testImplementation 'org.redisson:redisson:4.8.0'
@@ -178,6 +177,31 @@ tasks.register('verifyStarterLeavesSecurityToTheApplication') {
     }
 }
 
+// Contexa runs on the servlet stack: the starter keeps only the reactive client libraries (spring-webflux and
+// reactor-netty-http) and must not pull Spring Boot's WebFlux server, Netty server, or WebClient auto-configurations
+// into a host application.
+tasks.register('verifyStarterLeavesWebFluxServerToTheApplication') {
+    group = 'verification'
+    description = 'Fails when the starter brings Spring Boot WebFlux/Netty web server or WebClient auto-configurations.'
+    doLast {
+        def forbiddenNames = [
+                'spring-boot-starter-webflux',
+                'spring-boot-webflux',
+                'spring-boot-starter-reactor-netty',
+                'spring-boot-reactor-netty',
+                'spring-boot-starter-webclient',
+                'spring-boot-webclient'
+        ] as Set
+        def forbidden = configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts.findAll { artifact ->
+            def id = artifact.moduleVersion.id
+            id.group == 'org.springframework.boot' && forbiddenNames.contains(id.name)
+        }
+        if (!forbidden.isEmpty()) {
+            throw new GradleException("The starter brings WebFlux/WebClient Boot modules to the application: ${forbidden*.name.sort().join(', ')}")
+        }
+    }
+}
+
 // An application may leave passkeys out (exclude group: 'com.webauthn4j'), which also takes the CBOR codec out of Spring MVC.
 // The tests that run Contexa on such a class path run in a task of their own, on the class path of the tests without
 // webauthn4j; their names end in PasskeyLibraryClasspathTest, and `check` runs them after the others.
@@ -216,5 +240,6 @@ tasks.named('test') {
 
 tasks.named('check') {
     dependsOn tasks.named('verifyStarterLeavesSecurityToTheApplication')
+    dependsOn tasks.named('verifyStarterLeavesWebFluxServerToTheApplication')
     dependsOn withoutPasskeyLibraryClasspathTest
 }

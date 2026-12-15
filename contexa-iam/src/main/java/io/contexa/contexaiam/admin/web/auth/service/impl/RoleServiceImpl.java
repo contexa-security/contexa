@@ -113,7 +113,6 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
 
     @Override
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
-    @Protectable(verificationRequired = false)
     public Page<Role> searchRoles(String keyword, Pageable pageable) {
         String effectiveKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
         Pageable effectivePageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
