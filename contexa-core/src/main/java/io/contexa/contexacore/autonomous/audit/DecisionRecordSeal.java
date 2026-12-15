@@ -46,8 +46,10 @@ import java.util.function.Predicate;
  */
 public final class DecisionRecordSeal {
 
-    /** The version of the record fields the hash covers. */
-    static final String RECORD_VERSION = "ctxa.decision-record.v1";
+    /** The legacy format kept for verifying records sealed before network and request metadata was covered. */
+    static final String LEGACY_RECORD_VERSION_V1 = "ctxa.decision-record.v1";
+    /** The current version of the record fields the hash covers. */
+    static final String RECORD_VERSION = "ctxa.decision-record.v2";
 
     private static final ObjectMapper JSON = ContexaJsonMappers.mapper();
 
@@ -109,7 +111,9 @@ public final class DecisionRecordSeal {
         if (!StringUtils.hasText(record.getRecordHash())) {
             return unsealed(record, signer, olderSealedKept);
         }
-        if (!record.getRecordHash().equals(recordHash(record))) {
+        boolean matchesCurrent = record.getRecordHash().equals(recordHash(record));
+        boolean matchesLegacyV1 = !matchesCurrent && record.getRecordHash().equals(recordHashV1(record));
+        if (!matchesCurrent && !matchesLegacyV1) {
             return Status.MISMATCH;
         }
         if (StringUtils.hasText(record.getPreviousRecordHash()) && recordExists != null
@@ -136,10 +140,47 @@ public final class DecisionRecordSeal {
                 ? Status.MISMATCH : Status.UNVERIFIABLE;
     }
 
-    /** The SHA-256 (hex) of the record's fields and of the previous record's hash. */
+    /** The SHA-256 (hex) of every persisted data field of the record and of the previous record's hash (v2). */
     public static String recordHash(AuditLog record) {
         String[] fields = {
                 RECORD_VERSION,
+                record.getTenantId(),
+                record.getPrincipalName(),
+                record.getTimestamp() != null ? record.getTimestamp().toString() : null,
+                record.getEventCategory(),
+                record.getEventSource(),
+                record.getAction(),
+                record.getDecision(),
+                record.getReason(),
+                record.getOutcome(),
+                record.getRiskScore() != null ? record.getRiskScore().toString() : null,
+                record.getClientIp(),
+                record.getSessionId(),
+                record.getUserAgent(),
+                record.getHttpMethod(),
+                record.getRequestUri(),
+                record.getResourceIdentifier(),
+                record.getResourceUri(),
+                record.getDetails(),
+                record.getCorrelationId(),
+                record.getSubjectKind(),
+                record.getAgentId(),
+                record.getDelegatorId(),
+                record.getDelegationId(),
+                record.getTargetAction(),
+                record.getRiskState(),
+                record.getEnforcementAction(),
+                record.getEnforcementCause(),
+                record.getRequestContextHash(),
+                record.getPreviousRecordHash()
+        };
+        return sha256(fields);
+    }
+
+    /** Legacy v1 SHA-256 (hex) preserved strictly for verifying already-signed v1 decision records. */
+    static String recordHashV1(AuditLog record) {
+        String[] fields = {
+                LEGACY_RECORD_VERSION_V1,
                 record.getTenantId(),
                 record.getPrincipalName(),
                 record.getTimestamp() != null ? record.getTimestamp().toString() : null,
@@ -164,6 +205,10 @@ public final class DecisionRecordSeal {
                 record.getRequestContextHash(),
                 record.getPreviousRecordHash()
         };
+        return sha256(fields);
+    }
+
+    private static String sha256(String[] fields) {
         try {
             byte[] canonical = JSON.writeValueAsString(Arrays.asList(fields)).getBytes(StandardCharsets.UTF_8);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical));
