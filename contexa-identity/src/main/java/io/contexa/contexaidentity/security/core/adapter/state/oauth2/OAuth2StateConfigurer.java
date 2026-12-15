@@ -55,6 +55,7 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthen
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import io.contexa.contexaidentity.security.utils.JsonAuthResponseWriter;
 import io.contexa.contexaidentity.security.utils.UrlPrefixes;
+import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
 import org.springframework.lang.Nullable;
 
 @Slf4j
@@ -235,7 +236,8 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
         if (properties.getTokenTransportType() != TokenTransportType.COOKIE || tokenService == null) {
             return null;
         }
-        return new OAuth2CookieTokenSupport(tokenService);
+        StepUpOptionsStore sharedStore = appContext.getBeanProvider(StepUpOptionsStore.class).getIfAvailable();
+        return new OAuth2CookieTokenSupport(tokenService, sharedStore);
     }
 
     private void configureAuthorizationServer(HttpSecurity http) {

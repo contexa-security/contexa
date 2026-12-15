@@ -20,6 +20,7 @@ import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexaidentity.security.token.service.TokenService;
 import io.contexa.contexaidentity.security.token.transport.TokenTransportResult;
 import io.contexa.contexaidentity.security.utils.WebUtil;
+import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +35,11 @@ import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -48,8 +53,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class OAuth2CookieTokenSupport {
 
     private static final Duration CONCURRENT_REFRESH_GRACE = Duration.ofSeconds(3);
+    private static final long SHARED_WAIT_TIMEOUT_MS = 2500L;
+    private static final long SHARED_WAIT_POLL_MS = 25L;
+    private static final String SHARED_KEY_PREFIX = "oauth2:cookie-refresh:";
+    private static final String FAILED_MARKER = "__FAILED__";
 
     private final TokenService tokenService;
+    @Nullable
+    private final StepUpOptionsStore sharedStore;
     private final ConcurrentHashMap<String, CompletableFuture<TokenService.RefreshResult>> inFlightRefreshes =
             new ConcurrentHashMap<>();
     private final Cache<String, TokenService.RefreshResult> recentRefreshes = ContexaCaffeine.newBuilder()
@@ -58,8 +69,13 @@ public final class OAuth2CookieTokenSupport {
             .build();
 
     public OAuth2CookieTokenSupport(TokenService tokenService) {
+        this(tokenService, null);
+    }
+
+    public OAuth2CookieTokenSupport(TokenService tokenService, @Nullable StepUpOptionsStore sharedStore) {
         Assert.notNull(tokenService, "tokenService cannot be null");
         this.tokenService = tokenService;
+        this.sharedStore = sharedStore;
     }
 
     /**
@@ -91,6 +107,16 @@ public final class OAuth2CookieTokenSupport {
         if (cached != null) {
             return cached;
         }
+        String sharedKey = sharedStore != null ? sharedRefreshKey(refreshToken) : null;
+        if (sharedKey != null) {
+            SharedLookup shared = lookupShared(sharedKey);
+            if (shared.resolved()) {
+                if (shared.result() != null) {
+                    recentRefreshes.put(refreshToken, shared.result());
+                }
+                return shared.result();
+            }
+        }
         CompletableFuture<TokenService.RefreshResult> mine = new CompletableFuture<>();
         CompletableFuture<TokenService.RefreshResult> existing = inFlightRefreshes.putIfAbsent(refreshToken, mine);
         if (existing != null) {
@@ -101,16 +127,12 @@ public final class OAuth2CookieTokenSupport {
             }
         }
         try {
-            TokenService.RefreshResult result = tokenService.refresh(refreshToken);
+            TokenService.RefreshResult result = refreshAcrossNodes(refreshToken, sharedKey);
             if (result != null && StringUtils.hasText(result.accessToken())) {
                 recentRefreshes.put(refreshToken, result);
             }
             mine.complete(result);
             return result;
-        } catch (OAuth2AuthenticationException | OAuth2AuthorizationException ex) {
-            // An expired, rotated or revoked refresh token is an ordinary end of the login.
-            mine.complete(null);
-            return null;
         } catch (RuntimeException ex) {
             log.error("Token cookie refresh failed unexpectedly", ex);
             mine.complete(null);
@@ -118,6 +140,101 @@ public final class OAuth2CookieTokenSupport {
         } finally {
             inFlightRefreshes.remove(refreshToken, mine);
         }
+    }
+
+    @Nullable
+    private TokenService.RefreshResult refreshAcrossNodes(String refreshToken, @Nullable String sharedKey) {
+        if (sharedStore == null || sharedKey == null) {
+            return executeTokenRefresh(refreshToken);
+        }
+        boolean claimed = sharedStore.claim(sharedKey, CONCURRENT_REFRESH_GRACE);
+        if (claimed) {
+            try {
+                SharedLookup recheck = lookupShared(sharedKey);
+                if (recheck.resolved()) {
+                    return recheck.result();
+                }
+                TokenService.RefreshResult result = executeTokenRefresh(refreshToken);
+                if (result != null && StringUtils.hasText(result.accessToken())) {
+                    sharedStore.put(sharedKey, encodeResult(result), CONCURRENT_REFRESH_GRACE);
+                } else {
+                    sharedStore.put(sharedKey, FAILED_MARKER, CONCURRENT_REFRESH_GRACE);
+                }
+                return result;
+            } finally {
+                sharedStore.release(sharedKey);
+            }
+        }
+        // Another node is currently rotating this refresh token (or Redis is temporarily unavailable).
+        long deadline = System.currentTimeMillis() + SHARED_WAIT_TIMEOUT_MS;
+        while (System.currentTimeMillis() < deadline) {
+            SharedLookup peer = lookupShared(sharedKey);
+            if (peer.resolved()) {
+                return peer.result();
+            }
+            try {
+                Thread.sleep(SHARED_WAIT_POLL_MS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+        // If no peer wrote a result (e.g. shared Redis outage where claim failed), try locally once.
+        return executeTokenRefresh(refreshToken);
+    }
+
+    @Nullable
+    private TokenService.RefreshResult executeTokenRefresh(String refreshToken) {
+        try {
+            return tokenService.refresh(refreshToken);
+        } catch (OAuth2AuthenticationException | OAuth2AuthorizationException ex) {
+            // An expired, rotated or revoked refresh token is an ordinary end of the login.
+            return null;
+        } catch (RuntimeException ex) {
+            log.error("Token cookie refresh failed unexpectedly", ex);
+            return null;
+        }
+    }
+
+    private SharedLookup lookupShared(String sharedKey) {
+        if (sharedStore == null) {
+            return SharedLookup.MISSING;
+        }
+        String raw = sharedStore.peek(sharedKey, String.class);
+        if (raw == null) {
+            return SharedLookup.MISSING;
+        }
+        if (FAILED_MARKER.equals(raw)) {
+            return SharedLookup.FAILED;
+        }
+        int sep = raw.indexOf('\n');
+        String access = sep >= 0 ? raw.substring(0, sep) : raw;
+        String refresh = sep >= 0 && sep + 1 < raw.length() ? raw.substring(sep + 1) : null;
+        if (!StringUtils.hasText(access)) {
+            return SharedLookup.MISSING;
+        }
+        return new SharedLookup(true, new TokenService.RefreshResult(access, refresh));
+    }
+
+    private static String encodeResult(TokenService.RefreshResult result) {
+        String access = result.accessToken() != null ? result.accessToken() : "";
+        String refresh = result.refreshToken() != null ? result.refreshToken() : "";
+        return access + "\n" + refresh;
+    }
+
+    private static String sharedRefreshKey(String refreshToken) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(refreshToken.getBytes(StandardCharsets.UTF_8));
+            return SHARED_KEY_PREFIX + HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 unavailable", impossible);
+        }
+    }
+
+    private record SharedLookup(boolean resolved, @Nullable TokenService.RefreshResult result) {
+        private static final SharedLookup MISSING = new SharedLookup(false, null);
+        private static final SharedLookup FAILED = new SharedLookup(true, null);
     }
 
     public void clearCookies(HttpServletResponse response) {

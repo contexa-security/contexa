@@ -76,9 +76,14 @@ public class RedisStepUpOptionsStore implements StepUpOptionsStore {
     /** An option Redis does not take is an option the answer will not find, and the step-up starts again. */
     @Override
     public void put(String key, Serializable value) {
+        put(key, value, TIME_TO_LIVE);
+    }
+
+    @Override
+    public void put(String key, Serializable value, Duration holdFor) {
         String encoded = encode(value);
         try {
-            redis.opsForValue().set(prefix() + key, encoded, TIME_TO_LIVE);
+            redis.opsForValue().set(prefix() + key, encoded, holdFor != null ? holdFor : TIME_TO_LIVE);
         } catch (RuntimeException unavailable) {
             report("keep a step-up option", unavailable);
         }
@@ -132,6 +137,23 @@ public class RedisStepUpOptionsStore implements StepUpOptionsStore {
             report("check a step-up option", unavailable);
             return false;
         }
+    }
+
+    @Override
+    @Nullable
+    public <T extends Serializable> T peek(String key, Class<T> type) {
+        String stored;
+        try {
+            stored = redis.opsForValue().get(prefix() + key);
+        } catch (RuntimeException unavailable) {
+            report("peek a step-up option", unavailable);
+            return null;
+        }
+        if (stored == null) {
+            return null;
+        }
+        Object value = decode(stored);
+        return type.isInstance(value) ? type.cast(value) : null;
     }
 
     @Override

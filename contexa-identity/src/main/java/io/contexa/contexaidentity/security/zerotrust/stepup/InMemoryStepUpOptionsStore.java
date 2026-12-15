@@ -57,8 +57,14 @@ public class InMemoryStepUpOptionsStore implements StepUpOptionsStore, ExpiringS
 
     @Override
     public void put(String key, Serializable value) {
+        put(key, value, TIME_TO_LIVE);
+    }
+
+    @Override
+    public void put(String key, Serializable value, Duration holdFor) {
         removeExpiredEntries();
-        entries.put(key, new Entry(value, clock.instant().plus(TIME_TO_LIVE)));
+        Duration ttl = holdFor != null ? holdFor : TIME_TO_LIVE;
+        entries.put(key, new Entry(value, clock.instant().plus(ttl)));
     }
 
     @Override
@@ -103,6 +109,16 @@ public class InMemoryStepUpOptionsStore implements StepUpOptionsStore, ExpiringS
     public boolean holds(String key) {
         Entry entry = entries.get(key);
         return entry != null && entry.expiresAt().isAfter(clock.instant());
+    }
+
+    @Override
+    @Nullable
+    public <T extends Serializable> T peek(String key, Class<T> type) {
+        Entry entry = entries.get(key);
+        if (entry == null || !entry.expiresAt().isAfter(clock.instant()) || !type.isInstance(entry.value())) {
+            return null;
+        }
+        return type.cast(entry.value());
     }
 
     @Override

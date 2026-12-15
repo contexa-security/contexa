@@ -41,6 +41,8 @@ import io.contexa.contexaidentity.security.token.service.TokenService;
 import io.contexa.contexaidentity.security.token.transport.TokenTransportResult;
 import io.contexa.contexaidentity.security.token.wrapper.CapturedTokenEndpointResponse;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
+import io.contexa.contexaidentity.security.zerotrust.stepup.InMemoryStepUpOptionsStore;
+import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -307,6 +309,49 @@ class ContexaIdentityB1RegressionTest {
             assertThat(tab2.get(5, TimeUnit.SECONDS)).isTrue();
             verify(tokenService, times(1)).refresh("shared-refresh-tok");
             assertThat(calls.get()).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("B-07 distributed: two separate nodes sharing StepUpOptionsStore coalesce simultaneous multi-tab cookie refresh to 1 rotation")
+    void distributedCookieRefreshCoalescesAcrossSeparateNodes() throws Exception {
+        StepUpOptionsStore sharedStore = new InMemoryStepUpOptionsStore();
+        TokenService tokenService = mock(TokenService.class);
+        AtomicInteger calls = new AtomicInteger();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch proceed = new CountDownLatch(1);
+        when(tokenService.resolveRefreshToken(any())).thenReturn("dist-refresh-tok");
+        when(tokenService.refresh("dist-refresh-tok")).thenAnswer(inv -> {
+            calls.incrementAndGet();
+            entered.countDown();
+            proceed.await(5, TimeUnit.SECONDS);
+            return new TokenService.RefreshResult("dist-new-access", "dist-new-refresh");
+        });
+        when(tokenService.prepareTokensForTransport("dist-new-access", "dist-new-refresh"))
+                .thenReturn(TokenTransportResult.builder().cookiesToSet(List.of(
+                        ResponseCookie.from("accessToken", "dist-new-access").path("/").build(),
+                        ResponseCookie.from("refreshToken", "dist-new-refresh").path("/").build())).build());
+
+        // Two completely separate node instances (distinct JVM local caches), sharing only StepUpOptionsStore
+        OAuth2CookieTokenSupport node1 = new OAuth2CookieTokenSupport(tokenService, sharedStore);
+        OAuth2CookieTokenSupport node2 = new OAuth2CookieTokenSupport(tokenService, sharedStore);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            MockHttpServletResponse resp1 = new MockHttpServletResponse();
+            MockHttpServletResponse resp2 = new MockHttpServletResponse();
+            Future<Boolean> tabOnNode1 = pool.submit(() -> node1.refreshCookies(new MockHttpServletRequest(), resp1, null));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<Boolean> tabOnNode2 = pool.submit(() -> node2.refreshCookies(new MockHttpServletRequest(), resp2, null));
+            Thread.sleep(60);
+            proceed.countDown();
+
+            assertThat(tabOnNode1.get(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(tabOnNode2.get(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(calls.get()).isEqualTo(1);
+            assertThat(resp1.getHeaders("Set-Cookie")).anyMatch(h -> h.contains("dist-new-access"));
+            assertThat(resp2.getHeaders("Set-Cookie")).anyMatch(h -> h.contains("dist-new-access"));
         } finally {
             pool.shutdownNow();
         }

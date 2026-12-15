@@ -33,6 +33,19 @@ public interface StepUpOptionsStore {
 
     void put(String key, Serializable value);
 
+    /** Stores an entry with an explicit time to live (defaults to {@link #put(String, Serializable)}). */
+    default void put(String key, Serializable value, Duration holdFor) {
+        put(key, value);
+    }
+
+    /**
+     * Reads the entry under the key without removing it; null when there is none, it expired, or it is of another type.
+     */
+    @Nullable
+    default <T extends Serializable> T peek(String key, Class<T> type) {
+        return null;
+    }
+
     /**
      * Claims the key for the time given: true for the first caller, false while someone holds it. One claim at a
      * time, across nodes when the store is shared. For what may happen once in a while (the mail of a code) or once
