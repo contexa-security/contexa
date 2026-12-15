@@ -22,32 +22,46 @@ import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexaidentity.security.core.asep.configurer.AsepConfigurer;
 import io.contexa.contexaidentity.security.core.asep.dsl.FormAsepAttributes;
 import io.contexa.contexaidentity.security.core.asep.filter.ASEPFilter;
+import io.contexa.contexaidentity.security.core.asep.handler.SecurityExceptionHandlerInvoker;
 import io.contexa.contexaidentity.security.core.asep.handler.SecurityExceptionHandlerMethodRegistry;
 import io.contexa.contexaidentity.security.core.asep.handler.argumentresolver.SecurityHandlerMethodArgumentResolver;
+import io.contexa.contexaidentity.security.core.asep.handler.model.HandlerMethod;
+import io.contexa.contexaidentity.security.core.asep.handler.returnvaluehandler.SecurityHandlerMethodReturnValueHandler;
 import io.contexa.contexaidentity.security.core.bootstrap.customizer.PasskeyFilterCustomizer;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.context.FlowContext;
 import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
+import io.contexa.contexaidentity.security.filter.DefaultPasskeyLoginPageGeneratingFilter;
 import io.contexa.contexaidentity.security.handler.logout.SessionLogoutStrategy;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.MediaType;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
+import org.springframework.security.web.csrf.DefaultCsrfToken;
 import org.springframework.security.web.webauthn.authentication.PublicKeyCredentialRequestOptionsFilter;
 
+import java.lang.reflect.Method;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -149,5 +163,83 @@ class ContexaIdentityDslFixesRegressionTest {
                 .build();
         JwtAuthenticationToken jwtAuth = new JwtAuthenticationToken(jwt);
         assertThat(strategy.supports(hybridSessionReq, jwtAuth)).isFalse();
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #7: DefaultPasskeyLoginPageGeneratingFilter serves GET page with custom URLs and passes POST through")
+    void defaultPasskeyLoginPageFilterServesGetAndPassesPost() throws Exception {
+        DefaultPasskeyLoginPageGeneratingFilter filter =
+                new DefaultPasskeyLoginPageGeneratingFilter("/custom-pk/login", "/custom-pk/options", "/custom-pk/login");
+
+        MockHttpServletRequest getReq = new MockHttpServletRequest("GET", "/custom-pk/login");
+        getReq.setAttribute("_csrf", new DefaultCsrfToken("X-XSRF-TOKEN", "_csrf", "tok-123"));
+        MockHttpServletResponse getRes = new MockHttpServletResponse();
+        AtomicBoolean getPassed = new AtomicBoolean();
+        filter.doFilter(getReq, getRes, (req, res) -> getPassed.set(true));
+
+        assertThat(getPassed).isFalse();
+        assertThat(getRes.getStatus()).isEqualTo(200);
+        assertThat(getRes.getContentAsString())
+                .contains("id=\"passkey-signin\"")
+                .contains("\\/custom-pk\\/options")
+                .contains("\\/custom-pk\\/login")
+                .contains("tok-123")
+                .contains("navigator.credentials.get");
+
+        MockHttpServletRequest postReq = new MockHttpServletRequest("POST", "/custom-pk/login");
+        MockHttpServletResponse postRes = new MockHttpServletResponse();
+        AtomicBoolean postPassed = new AtomicBoolean();
+        filter.doFilter(postReq, postRes, (req, res) -> postPassed.set(true));
+        assertThat(postPassed).isTrue();
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #8: PasskeyOptions trims whitespace around configured allowedOrigins")
+    void passkeyOptionsTrimsAllowedOrigins() {
+        AuthContextProperties props = new AuthContextProperties();
+        props.getUrls().getFactors().getPasskey().setAllowedOrigins(" http://localhost:59600 , http://localhost:59610 , ");
+        ApplicationContext appContext = mock(ApplicationContext.class);
+        when(appContext.getEnvironment()).thenReturn(new MockEnvironment());
+        when(appContext.getBean(AuthContextProperties.class)).thenReturn(props);
+        when(appContext.getBean(AuthUrlProvider.class)).thenReturn(new AuthUrlProvider(props));
+
+        PasskeyOptions opts = PasskeyOptions.builder(appContext)
+                .rpId("localhost")
+                .rpName("Test RP")
+                .build();
+        assertThat(opts.getAllowedOrigins()).containsExactlyInAnyOrder("http://localhost:59600", "http://localhost:59610");
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #9: SecurityExceptionHandlerInvoker invokes package-private advice handler methods")
+    void securityExceptionHandlerInvokerInvokesPackagePrivateAdvice() throws Exception {
+        PackagePrivateAdvice advice = new PackagePrivateAdvice();
+        Method method = PackagePrivateAdvice.class.getDeclaredMethod("handle", IllegalArgumentException.class);
+        HandlerMethod handlerMethod = new HandlerMethod(advice, method, null, 0, null);
+        AtomicReference<Object> captured = new AtomicReference<>();
+        SecurityHandlerMethodReturnValueHandler rvHandler = new SecurityHandlerMethodReturnValueHandler() {
+            @Override
+            public boolean supportsReturnType(MethodParameter returnType) {
+                return returnType.getParameterType().equals(String.class);
+            }
+
+            @Override
+            public void handleReturnValue(Object returnValue, MethodParameter returnType,
+                                          HttpServletRequest request, HttpServletResponse response,
+                                          Authentication authentication, HandlerMethod hm,
+                                          MediaType resolvedMediaType) {
+                captured.set(returnValue);
+            }
+        };
+        SecurityExceptionHandlerInvoker invoker = new SecurityExceptionHandlerInvoker(List.of(), List.of(rvHandler));
+        invoker.invokeHandlerMethod(new MockHttpServletRequest(), new MockHttpServletResponse(), null,
+                new IllegalArgumentException("boom"), handlerMethod, MediaType.APPLICATION_JSON);
+        assertThat(captured.get()).isEqualTo("handled:boom");
+    }
+
+    static class PackagePrivateAdvice {
+        String handle(IllegalArgumentException ex) {
+            return "handled:" + ex.getMessage();
+        }
     }
 }

@@ -16,6 +16,13 @@
 package io.contexa.contexaidentity.security.core.adapter.auth;
 
 import java.util.Locale;
+import java.util.Set;
+import org.springframework.http.MediaType;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestHeaderRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import io.contexa.contexaidentity.security.core.dsl.common.SafeHttpFormLoginCustomizer;
 import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexacommon.enums.AuthType;
@@ -121,9 +128,17 @@ public final class FormAuthenticationAdapter extends BaseFormAuthenticationAdapt
         super.configureHttpSecurity(http, opts, currentFlow, successHandler, failureHandler);
         if (!opts.hasExplicitCustomLoginPage() && opts.getDefaultLoginUrl() != null) {
             String defaultUrl = opts.getDefaultLoginUrl();
+            String authUrl = opts.getLoginProcessingUrl() != null ? opts.getLoginProcessingUrl() : defaultUrl;
             String failureUrl = opts.getFailureUrl() != null ? opts.getFailureUrl() : defaultUrl + "?error";
-            LoginPageErrorAddress.registerWithLoginUrl(http, defaultUrl, failureUrl);
-            http.exceptionHandling(eh -> eh.authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint(defaultUrl)));
+            LoginPageErrorAddress.registerWithLoginUrl(http, defaultUrl, authUrl, failureUrl);
+            // Register via defaultAuthenticationEntryPointFor so ExceptionHandlingConfigurer#getAuthenticationEntryPoint()
+            // stays null and DefaultLoginPageConfigurer still installs DefaultLoginPageGeneratingFilter.
+            MediaTypeRequestMatcher htmlMatcher = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
+            htmlMatcher.setIgnoredMediaTypes(Set.of(MediaType.ALL));
+            RequestMatcher notXhr = new NegatedRequestMatcher(
+                    new RequestHeaderRequestMatcher("X-Requested-With", "XMLHttpRequest"));
+            http.exceptionHandling(eh -> eh.defaultAuthenticationEntryPointFor(
+                    new LoginUrlAuthenticationEntryPoint(defaultUrl), new AndRequestMatcher(notXhr, htmlMatcher)));
         } else if (opts.getFailureHandler() == null && failureHandler != null && opts.getLoginPage() == null) {
             // Contexa answers the failures (the token state) and sends a page to the generated login page's error
             // address, which that page knows only when it is told.

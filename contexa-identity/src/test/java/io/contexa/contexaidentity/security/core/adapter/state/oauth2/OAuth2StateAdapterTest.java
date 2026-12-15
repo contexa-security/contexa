@@ -21,7 +21,15 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import io.contexa.contexacommon.enums.AuthType;
+import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
+import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
+import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
+import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
+import io.contexa.contexaidentity.security.core.dsl.option.RestOptions;
+import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.token.service.OAuth2TokenService;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexaidentity.security.utils.JsonAuthResponseWriter;
@@ -38,6 +46,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
@@ -48,6 +57,8 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -280,6 +291,42 @@ class OAuth2StateAdapterTest {
     private void contexaBean(String name, Object bean) {
         when(applicationContext.containsBean(name)).thenReturn(true);
         when(applicationContext.getBean(name)).thenReturn(bean);
+    }
+
+    @Test
+    @DisplayName("resolveSignInPage returns each single flow's own sign-in URL instead of /mfa/login")
+    void resolveSignInPageUsesSingleFlowSignInUrl() {
+        AuthContextProperties props = new AuthContextProperties();
+        when(applicationContext.getBean(AuthContextProperties.class)).thenReturn(props);
+        when(applicationContext.getBean(AuthUrlProvider.class)).thenReturn(new AuthUrlProvider(props));
+        when(applicationContext.getEnvironment()).thenReturn(new MockEnvironment());
+
+        AuthenticationStepConfig formStep = new AuthenticationStepConfig(AuthType.FORM.name().toLowerCase(), 1);
+        formStep.addOption(AuthenticationStepConfig.OPTIONS_KEY, FormOptions.builder(applicationContext).build());
+        AuthenticationFlowConfig formFlow = new AuthenticationFlowConfig.Builder("form").stepConfigs(List.of(formStep)).build();
+        assertThat(adapter.resolveSignInPage(httpSecurity, applicationContext, formFlow)).isEqualTo("/login");
+
+        AuthenticationStepConfig defaultUrlFormStep = new AuthenticationStepConfig(AuthType.FORM.name().toLowerCase(), 1);
+        defaultUrlFormStep.addOption(AuthenticationStepConfig.OPTIONS_KEY,
+                FormOptions.builder(applicationContext).defaultLoginUrl("/signin").build());
+        AuthenticationFlowConfig defaultUrlFormFlow = new AuthenticationFlowConfig.Builder("form")
+                .stepConfigs(List.of(defaultUrlFormStep)).build();
+        assertThat(adapter.resolveSignInPage(httpSecurity, applicationContext, defaultUrlFormFlow)).isEqualTo("/signin");
+
+        AuthenticationStepConfig restStep = new AuthenticationStepConfig(AuthType.REST.name().toLowerCase(), 1);
+        restStep.addOption(AuthenticationStepConfig.OPTIONS_KEY, RestOptions.builder(applicationContext).build());
+        AuthenticationFlowConfig restFlow = new AuthenticationFlowConfig.Builder("rest").stepConfigs(List.of(restStep)).build();
+        assertThat(adapter.resolveSignInPage(httpSecurity, applicationContext, restFlow)).isEqualTo("/api/login");
+
+        AuthenticationStepConfig pkStep = new AuthenticationStepConfig(AuthType.PASSKEY.name().toLowerCase(), 1);
+        pkStep.addOption(AuthenticationStepConfig.OPTIONS_KEY,
+                PasskeyOptions.builder(applicationContext).rpId("localhost").rpName("RP").loginProcessingUrl("/custom-pk/login").build());
+        AuthenticationFlowConfig pkFlow = new AuthenticationFlowConfig.Builder("passkey").stepConfigs(List.of(pkStep)).build();
+        assertThat(adapter.resolveSignInPage(httpSecurity, applicationContext, pkFlow)).isEqualTo("/custom-pk/login");
+
+        AuthenticationStepConfig ottStep = new AuthenticationStepConfig(AuthType.OTT.name().toLowerCase(), 1);
+        AuthenticationFlowConfig ottFlow = new AuthenticationFlowConfig.Builder("ott").stepConfigs(List.of(ottStep)).build();
+        assertThat(adapter.resolveSignInPage(httpSecurity, applicationContext, ottFlow)).isEqualTo("/login");
     }
 
     /** What an authorization server chain needs from the application context, with the application's own token generator. */

@@ -31,14 +31,17 @@ final class LoginPageErrorAddress extends AbstractHttpConfigurer<LoginPageErrorA
 
     @Nullable
     private final String loginPageUrl;
+    @Nullable
+    private final String authenticationUrl;
     private final String errorAddress;
 
     LoginPageErrorAddress(String errorAddress) {
-        this(null, errorAddress);
+        this(null, null, errorAddress);
     }
 
-    LoginPageErrorAddress(@Nullable String loginPageUrl, String errorAddress) {
+    LoginPageErrorAddress(@Nullable String loginPageUrl, @Nullable String authenticationUrl, String errorAddress) {
         this.loginPageUrl = loginPageUrl;
+        this.authenticationUrl = authenticationUrl;
         this.errorAddress = errorAddress;
     }
 
@@ -53,8 +56,8 @@ final class LoginPageErrorAddress extends AbstractHttpConfigurer<LoginPageErrorA
     /**
      * Moves Spring's generated default login page to {@code loginPageUrl} while keeping it enabled.
      */
-    static void registerWithLoginUrl(HttpSecurity http, String loginPageUrl, String errorAddress) {
-        http.with(new LoginPageErrorAddress(loginPageUrl, errorAddress), Customizer.withDefaults());
+    static void registerWithLoginUrl(HttpSecurity http, String loginPageUrl, String authenticationUrl, String errorAddress) {
+        http.with(new LoginPageErrorAddress(loginPageUrl, authenticationUrl, errorAddress), Customizer.withDefaults());
     }
 
     @Override
@@ -63,7 +66,7 @@ final class LoginPageErrorAddress extends AbstractHttpConfigurer<LoginPageErrorA
         if (page != null) {
             if (loginPageUrl != null) {
                 page.setLoginPageUrl(loginPageUrl);
-                page.setAuthenticationUrl(loginPageUrl);
+                page.setAuthenticationUrl(authenticationUrl != null ? authenticationUrl : loginPageUrl);
                 page.setLogoutSuccessUrl(loginPageUrl + "?logout");
             }
             page.setFailureUrl(errorAddress);

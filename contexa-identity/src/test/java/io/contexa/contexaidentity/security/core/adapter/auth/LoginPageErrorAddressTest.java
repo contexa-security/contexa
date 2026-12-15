@@ -59,6 +59,25 @@ class LoginPageErrorAddressTest {
         new LoginPageErrorAddress("/login?error").configure(http);
     }
 
+    @Test
+    void movesDefaultLoginPageUrlWhileKeepingAuthenticationAndErrorUrls() throws Exception {
+        DefaultLoginPageGeneratingFilter page = new DefaultLoginPageGeneratingFilter();
+        page.setFormLoginEnabled(true);
+        page.setLoginPageUrl("/login");
+        page.setAuthenticationUrl("/login");
+        page.setUsernameParameter("username");
+        page.setPasswordParameter("password");
+        HttpSecurity http = mock(HttpSecurity.class);
+        when(http.getSharedObject(DefaultLoginPageGeneratingFilter.class)).thenReturn(page);
+
+        new LoginPageErrorAddress("/signin", "/signin-post", "/signin?error").configure(http);
+
+        assertThat(rendered(page, "/login", null)).isNull();
+        assertThat(rendered(page, "/signin", null)).contains("action=\"/signin-post\"");
+        assertThat(rendered(page, "/signin", "error")).contains("Invalid credentials");
+        assertThat(rendered(page, "/signin", "logout")).contains("signed out");
+    }
+
     /** The page the filter rendered, or null when it passed the request on. */
     private static String rendered(DefaultLoginPageGeneratingFilter page, String path, String query) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);

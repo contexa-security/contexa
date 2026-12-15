@@ -49,10 +49,16 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
+import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
+import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
+import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
+import io.contexa.contexaidentity.security.core.dsl.option.RestOptions;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaFlowTypeUtils;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
+import io.contexa.contexaidentity.security.utils.UrlPrefixes;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.util.StringUtils;
 
 @Slf4j
 public final class OAuth2StateAdapter implements StateAdapter {
@@ -108,7 +114,7 @@ public final class OAuth2StateAdapter implements StateAdapter {
         }
         if (mode.includesAuthorizationServer()) {
             configureAuthorizationServer(http, appContext);
-            configureLogout(http, appContext);
+            configureLogout(http, appContext, flowConfig);
         }
         configureOptionalTokenService(http, appContext);
         // Runs after every authentication adapter and global configurer, so the chain neither reads nor
@@ -298,7 +304,8 @@ public final class OAuth2StateAdapter implements StateAdapter {
      * Uses the logout success handler bean. The default handler additionally sends plain browser
      * submissions to the sign-in page of the flow; a handler defined by the application is used as is.
      */
-    private LogoutSuccessHandler resolveLogoutSuccessHandler(HttpSecurity http, ApplicationContext appContext) {
+    private LogoutSuccessHandler resolveLogoutSuccessHandler(HttpSecurity http, ApplicationContext appContext,
+                                                             @Nullable AuthenticationFlowConfig flowConfig) {
         LogoutSuccessHandler handler;
         try {
             handler = appContext.getBean(OAUTH2_LOGOUT_SUCCESS_HANDLER, LogoutSuccessHandler.class);
@@ -306,34 +313,68 @@ public final class OAuth2StateAdapter implements StateAdapter {
             handler = new OAuth2LogoutSuccessHandler(appContext.getBean(AuthResponseWriter.class));
         }
         if (handler instanceof OAuth2LogoutSuccessHandler defaultHandler) {
-            return defaultHandler.withLogoutSuccessUrl(resolveSignInPage(http, appContext));
+            return defaultHandler.withLogoutSuccessUrl(resolveSignInPage(http, appContext, flowConfig));
         }
         return handler;
     }
 
-    private String resolveSignInPage(HttpSecurity http, ApplicationContext appContext) {
-        AuthenticationFlowConfig flowConfig = http.getSharedObject(AuthenticationFlowConfig.class);
-        if (flowConfig != null && MfaFlowTypeUtils.isMfaFlow(flowConfig.getTypeName())) {
-            try {
-                AuthUrlProvider provider = appContext.getBean(MfaFlowUrlRegistry.class).getProvider(flowConfig.getTypeName());
-                if (provider != null) {
-                    return provider.getPrimaryLoginPage();
+    String resolveSignInPage(HttpSecurity http, ApplicationContext appContext,
+                             @Nullable AuthenticationFlowConfig flowConfig) {
+        AuthenticationFlowConfig effectiveFlow = flowConfig != null
+                ? flowConfig : http.getSharedObject(AuthenticationFlowConfig.class);
+        if (effectiveFlow != null) {
+            if (MfaFlowTypeUtils.isMfaFlow(effectiveFlow.getTypeName())) {
+                try {
+                    AuthUrlProvider provider = appContext.getBean(MfaFlowUrlRegistry.class).getProvider(effectiveFlow.getTypeName());
+                    if (provider != null) {
+                        return provider.getPrimaryLoginPage();
+                    }
+                } catch (NoSuchBeanDefinitionException ignored) {
                 }
-            } catch (NoSuchBeanDefinitionException ignored) {
+                return appContext.getBean(AuthContextProperties.class).getUrls().getPrimary().getFormLoginPage();
             }
+            return resolveSingleSignInPage(effectiveFlow, appContext);
         }
         return appContext.getBean(AuthContextProperties.class).getUrls().getPrimary().getFormLoginPage();
     }
 
-    private void configureLogout(HttpSecurity http, ApplicationContext appContext) {
+    private String resolveSingleSignInPage(AuthenticationFlowConfig flowConfig, ApplicationContext appContext) {
+        AuthContextProperties authProps = appContext.getBean(AuthContextProperties.class);
+        String prefix = flowConfig.getUrlPrefix();
+        for (AuthenticationStepConfig step : flowConfig.getStepConfigs()) {
+            Object options = step.getOption(AuthenticationStepConfig.OPTIONS_KEY);
+            if (options instanceof FormOptions formOptions) {
+                String page = formOptions.getEffectiveLoginPage();
+                return UrlPrefixes.apply(prefix, StringUtils.hasText(page)
+                        ? page : authProps.getUrls().getSingle().getFormLoginPage());
+            }
+            if (options instanceof RestOptions restOptions) {
+                String page = restOptions.getLoginProcessingUrl();
+                return UrlPrefixes.apply(prefix, StringUtils.hasText(page)
+                        ? page : authProps.getUrls().getSingle().getRestLoginProcessing());
+            }
+            if (options instanceof PasskeyOptions passkeyOptions) {
+                String page = passkeyOptions.getLoginProcessingUrl();
+                return UrlPrefixes.apply(prefix, StringUtils.hasText(page)
+                        ? page : authProps.getUrls().getSingle().getPasskey().getLoginPage());
+            }
+        }
+        return UrlPrefixes.apply(prefix, authProps.getUrls().getSingle().getFormLoginPage());
+    }
+
+    private void configureLogout(HttpSecurity http, ApplicationContext appContext,
+                                 @Nullable AuthenticationFlowConfig flowConfig) {
         try {
             LogoutHandler logoutHandler = appContext.getBean("contexaCompositeLogoutHandler", LogoutHandler.class);
-            LogoutSuccessHandler logoutSuccessHandler = resolveLogoutSuccessHandler(http, appContext);
+            LogoutSuccessHandler logoutSuccessHandler = resolveLogoutSuccessHandler(http, appContext, flowConfig);
+            AuthenticationFlowConfig effectiveFlow = flowConfig != null
+                    ? flowConfig : http.getSharedObject(AuthenticationFlowConfig.class);
+            String logoutUrl = UrlPrefixes.apply(effectiveFlow != null ? effectiveFlow.getUrlPrefix() : null, "/logout");
             http.setSharedObject(LogoutHandler.class, logoutHandler);
             // The session only carries MFA progress, CSRF and passkey registration state of the login;
             // ending the login ends it as well.
             http.logout(logout -> logout
-                    .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/logout"))
+                    .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, logoutUrl))
                     .addLogoutHandler(logoutHandler)
                     .logoutSuccessHandler(logoutSuccessHandler)
                     .invalidateHttpSession(true)

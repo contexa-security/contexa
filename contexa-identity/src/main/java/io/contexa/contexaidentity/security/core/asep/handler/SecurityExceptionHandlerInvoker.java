@@ -30,6 +30,7 @@ import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.util.Assert;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.ReflectionUtils;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -81,6 +82,7 @@ public final class SecurityExceptionHandlerInvoker {
         if (log.isDebugEnabled()) {
                     }
         try {
+            ReflectionUtils.makeAccessible(methodToInvoke);
             returnValue = methodToInvoke.invoke(beanToInvoke, args);
         } catch (InvocationTargetException ex) {
             Throwable targetException = ex.getTargetException();

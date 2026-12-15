@@ -69,8 +69,17 @@ public final class PasskeyOptions extends AuthenticationProcessingOptions {
             this.rpName = passkeyUrls.getRpName();
 
             String configuredOrigins = passkeyUrls.getAllowedOrigins();
+            Set<String> parsedOrigins = new LinkedHashSet<>();
             if (configuredOrigins != null && !configuredOrigins.isBlank()) {
-                this.allowedOrigins = Set.of(configuredOrigins.split(","));
+                for (String origin : configuredOrigins.split(",")) {
+                    String trimmed = origin.trim();
+                    if (!trimmed.isEmpty()) {
+                        parsedOrigins.add(trimmed);
+                    }
+                }
+            }
+            if (!parsedOrigins.isEmpty()) {
+                this.allowedOrigins = Collections.unmodifiableSet(parsedOrigins);
             } else {
                 String serverPort = applicationContext.getEnvironment().getProperty("server.port", "8080");
                 this.allowedOrigins = Set.of("http://localhost:" + serverPort);
