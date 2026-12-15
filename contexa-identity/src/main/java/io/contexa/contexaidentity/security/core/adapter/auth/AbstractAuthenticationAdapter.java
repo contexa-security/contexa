@@ -34,6 +34,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.context.ApplicationContext;
 import org.springframework.lang.Nullable;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.ExceptionHandlingConfigurer;
 import org.springframework.security.config.annotation.web.configurers.WebAuthnConfigurer;
 import org.springframework.security.config.annotation.web.configurers.ott.OneTimeTokenLoginConfigurer;
 import org.springframework.security.web.authentication.ott.OneTimeTokenGenerationSuccessHandler;
@@ -161,11 +162,17 @@ public abstract class AbstractAuthenticationAdapter<O extends AuthenticationProc
         }
         boolean passkeySignInBefore = http.getConfigurer(WebAuthnConfigurer.class) != null;
         boolean codeSignInBefore = http.getConfigurer(OneTimeTokenLoginConfigurer.class) != null;
+        boolean exceptionHandlingBefore = http.getConfigurer(ExceptionHandlingConfigurer.class) != null;
         options.applyCommonSecurityConfigs(http);
         if (currentFlow != null && MfaFlowTypeUtils.isMfaFlow(currentFlow.getTypeName())) {
             refuseASignInOfItsOwnInAnMfaStep(currentFlow,
                     !passkeySignInBefore && http.getConfigurer(WebAuthnConfigurer.class) != null,
                     !codeSignInBefore && http.getConfigurer(OneTimeTokenLoginConfigurer.class) != null);
+            if (exceptionHandlingBefore && http.getConfigurer(ExceptionHandlingConfigurer.class) == null) {
+                throw new IllegalStateException("rawHttp(...) of a step of MFA flow '" + currentFlow.getTypeName()
+                        + "' cannot disable http.exceptionHandling(...): MFA flows require ExceptionHandlingConfigurer "
+                        + "for entry points and access-denied routing.");
+            }
         }
 
     }

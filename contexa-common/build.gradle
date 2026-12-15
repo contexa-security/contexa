@@ -12,6 +12,7 @@ jar {
 dependencies {
     api 'org.springframework.ai:spring-ai-model'
     compileOnly 'org.springframework.boot:spring-boot-starter-security'
+    compileOnly 'org.springframework.security:spring-security-webauthn'
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     compileOnly 'org.springframework.security:spring-security-oauth2-authorization-server'
     compileOnly 'org.springframework.boot:spring-boot-starter-data-redis'
@@ -24,6 +25,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-security'
+    testImplementation 'org.springframework.security:spring-security-webauthn'
     testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-client'
     testImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'

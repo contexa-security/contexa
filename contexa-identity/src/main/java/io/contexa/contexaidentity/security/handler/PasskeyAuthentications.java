@@ -25,7 +25,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
-import org.springframework.security.web.webauthn.api.ImmutablePublicKeyCredentialUserEntity;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -44,7 +44,7 @@ public final class PasskeyAuthentications {
 
     /** The sign-in with the Contexa account as its principal, or the sign-in as it is when it is no passkey's. */
     public static Authentication asContexaAccount(Authentication authentication) {
-        if (authentication != null && authentication.getPrincipal() instanceof ImmutablePublicKeyCredentialUserEntity entity) {
+        if (authentication != null && authentication.getPrincipal() instanceof PublicKeyCredentialUserEntity entity) {
             try {
                 UserDto account = UserDto.builder().username(entity.getName()).build();
                 Set<GrantedAuthority> authorities = new HashSet<>((Collection<? extends GrantedAuthority>) authentication.getAuthorities());

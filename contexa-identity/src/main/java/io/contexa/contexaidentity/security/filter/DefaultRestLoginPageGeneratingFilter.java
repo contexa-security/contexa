@@ -243,8 +243,14 @@ public class DefaultRestLoginPageGeneratingFilter extends OncePerRequestFilter {
                                             return;
                                         }
                                         // the page says it in its own language: the answer carries its code, and its text is the server's
-                                        const refusedHere = errorData.error === 'PRIMARY_AUTH_FAILED' || errorData.errorCode === 'PRIMARY_AUTH_FAILED';
-                                        throw new Error(refusedHere ? msgErrorFailed : (errorData.message || msgErrorGeneric));
+                                        const refusedHere = errorData.error === 'PRIMARY_AUTH_FAILED'
+                                                || errorData.errorCode === 'PRIMARY_AUTH_FAILED'
+                                                || errorData.error === 'AUTHENTICATION_FAILED'
+                                                || errorData.errorCode === 'AUTHENTICATION_FAILED';
+                                        showMessage('error', refusedHere ? msgErrorFailed : (errorData.message || msgErrorGeneric));
+                                        loginButton.disabled = false;
+                                        spinner.classList.remove('active');
+                                        return;
                                     }
 
                                     const result = await response.json();

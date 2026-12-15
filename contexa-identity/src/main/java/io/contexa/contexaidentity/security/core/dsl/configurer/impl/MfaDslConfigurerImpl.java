@@ -192,10 +192,6 @@ public final class MfaDslConfigurerImpl<H extends HttpSecurityBuilder<H>>
 
     @Override
     public MfaDslConfigurerImpl<H> defaultDeviceTrustEnabled(boolean enable) {
-        if (enable) {
-            log.warn("MFA flow [{}]: defaultDeviceTrustEnabled(true) is accepted for API compatibility, "
-                    + "but trusted-device MFA bypass is not implemented in this release.", getUserDefinedFlowName());
-        }
         this.defaultDeviceTrustEnabled = enable;
         return this;
     }
@@ -230,6 +226,10 @@ public final class MfaDslConfigurerImpl<H extends HttpSecurityBuilder<H>>
     public AuthenticationFlowConfig build() {
         if (StringUtils.hasText(this.userDefinedFlowName)) {
             this.mfaFlowTypeName = MfaFlowTypeUtils.generateTypeName(this.userDefinedFlowName);
+        }
+        if (this.defaultDeviceTrustEnabled) {
+            log.warn("MFA flow [{}]: defaultDeviceTrustEnabled(true) is accepted for API compatibility, "
+                    + "but trusted-device MFA bypass is not implemented in this release.", this.mfaFlowTypeName);
         }
 
         PrimaryAuthenticationOptions primaryAuthOptionsForFlow = null;

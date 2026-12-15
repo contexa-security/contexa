@@ -46,8 +46,10 @@ import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
 import io.contexa.contexaidentity.security.core.mfa.policy.evaluator.DefaultMfaPolicyEvaluator;
 import io.contexa.contexaidentity.security.core.mfa.policy.evaluator.ZeroTrustPolicyEvaluator;
 import io.contexa.contexaidentity.security.filter.DefaultPasskeyLoginPageGeneratingFilter;
+import io.contexa.contexaidentity.security.filter.DefaultRestLoginPageGeneratingFilter;
 import io.contexa.contexaidentity.security.filter.MfaContinuationFilter;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
+import io.contexa.contexaidentity.security.handler.PasskeyAuthentications;
 import io.contexa.contexaidentity.security.handler.logout.SessionLogoutStrategy;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
@@ -66,8 +68,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.webauthn.api.Bytes;
+import org.springframework.security.web.webauthn.api.ImmutablePublicKeyCredentialUserEntity;
+import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
+import org.springframework.security.web.webauthn.authentication.WebAuthnAuthentication;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.access.ExceptionTranslationFilter;
 import org.springframework.security.web.csrf.DefaultCsrfToken;
@@ -396,5 +403,44 @@ class ContexaIdentityDslFixesRegressionTest {
         when(actionRepo.readStoredActionOrThrow(any())).thenReturn(ZeroTrustAction.BLOCK);
         assertThat(ztHost.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
         assertThat(defHost.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #12: DefaultRestLoginPage maps AUTHENTICATION_FAILED without console.error on HTTP refusal and PasskeyAuthentications accepts interface")
+    void restLoginPageAndPasskeyInterfaceRegression() throws Exception {
+        DefaultRestLoginPageGeneratingFilter filter = new DefaultRestLoginPageGeneratingFilter("/api/login");
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/login");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        filter.doFilter(req, res, (r, s) -> { });
+        String html = res.getContentAsString();
+        assertThat(html).contains("AUTHENTICATION_FAILED");
+        assertThat(html).contains("error.message");
+        assertThat(html).doesNotContain("throw new Error(refusedHere");
+
+        PublicKeyCredentialUserEntity customEntity = new PublicKeyCredentialUserEntity() {
+            private final PublicKeyCredentialUserEntity delegate = ImmutablePublicKeyCredentialUserEntity.builder()
+                    .id(new Bytes(new byte[] {1, 2, 3}))
+                    .name("alice")
+                    .displayName("Alice")
+                    .build();
+
+            @Override
+            public String getName() {
+                return delegate.getName();
+            }
+
+            @Override
+            public Bytes getId() {
+                return delegate.getId();
+            }
+
+            @Override
+            public String getDisplayName() {
+                return delegate.getDisplayName();
+            }
+        };
+        Authentication converted = PasskeyAuthentications.asContexaAccount(
+                new WebAuthnAuthentication(customEntity, AuthorityUtils.createAuthorityList("ROLE_USER")));
+        assertThat(converted.getName()).isEqualTo("alice");
     }
 }

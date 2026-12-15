@@ -294,6 +294,11 @@ public final class ContexaIdentity {
         }
         String name = authentication.getName();
         Object principal = authentication.getPrincipal();
+        String webAuthnName = WebAuthnAuthenticationSupport.userName(principal);
+        if (webAuthnName != null) {
+            String trimmed = webAuthnName.strip();
+            return trimmed.isEmpty() ? null : trimmed;
+        }
         if (namedByItsText(principal, name)) {
             if (UNNAMED_PRINCIPALS_REPORTED.add(principal.getClass())) {
                 log.error("[Contexa] The signed-in principal of type {} is none of the kinds Spring Security names a user"

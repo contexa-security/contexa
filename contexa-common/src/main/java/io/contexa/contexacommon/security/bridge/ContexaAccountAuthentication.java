@@ -60,6 +60,10 @@ public final class ContexaAccountAuthentication {
         if (principal instanceof UnifiedCustomUserDetails userDetails) {
             return text(userDetails.getUsername());
         }
+        if (WebAuthnAuthenticationSupport.isWebAuthnAuthentication(authentication)
+                && contexaAccountsSignIn != null && contexaAccountsSignIn.getAsBoolean()) {
+            return text(WebAuthnAuthenticationSupport.userName(principal));
+        }
         if (!JOSE_PRESENT || contexaAccountsSignIn == null) {
             return null;
         }

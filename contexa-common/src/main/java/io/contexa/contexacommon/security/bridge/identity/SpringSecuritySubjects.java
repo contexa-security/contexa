@@ -21,6 +21,7 @@ import io.contexa.contexacommon.security.bridge.AuthenticationMethodReferences;
 import io.contexa.contexacommon.security.bridge.BridgeInstants;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
+import io.contexa.contexacommon.security.bridge.WebAuthnAuthenticationSupport;
 import io.contexa.contexacommon.security.bridge.authentication.BridgeAuthenticationToken;
 import io.contexa.contexacommon.security.bridge.subject.ContexaAuthentication;
 import io.contexa.contexacommon.security.bridge.subject.ContexaSubject;
@@ -67,7 +68,9 @@ final class SpringSecuritySubjects {
                 || principal instanceof Principal
                 || principal instanceof CharSequence
                 || authentication instanceof BridgeAuthenticationToken
-                || OAuth2AuthenticationSupport.isOAuth2Authentication(authentication);
+                || OAuth2AuthenticationSupport.isOAuth2Authentication(authentication)
+                || WebAuthnAuthenticationSupport.isWebAuthnAuthentication(authentication)
+                || WebAuthnAuthenticationSupport.isWebAuthnPrincipal(principal);
     }
 
     /** The subject of a signed-in authentication of a standard kind. */
@@ -78,13 +81,18 @@ final class SpringSecuritySubjects {
         Map<String, Object> claims = !tokenClaims.isEmpty()
                 ? tokenClaims
                 : OAuth2AuthenticationSupport.userClaims(authentication);
-        String userId = authentication.getName();
+        String webAuthnName = WebAuthnAuthenticationSupport.userName(authentication.getPrincipal());
+        String userId = webAuthnName != null ? webAuthnName : authentication.getName();
         ContexaSubject.Builder builder = clientOwnSubjectBuilder(tokenClaims, userId, tokenConfig);
         if (builder == null) {
             builder = ContexaSubject.of(userId, email(userId, claims, emailSources, emailProvider, problems));
         }
+        String display = text(claims.get("name"));
+        if (display == null) {
+            display = text(WebAuthnAuthenticationSupport.displayName(authentication.getPrincipal()));
+        }
         return builder
-                .displayName(text(claims.get("name")))
+                .displayName(display)
                 .authorities(authorities(authentication))
                 .authentication(facts(authentication, claims, request))
                 .sessionKey(OAuth2AuthenticationSupport.tokenAttribute(authentication, OAuth2AuthenticationSupport.SESSION_ID_CLAIM))
