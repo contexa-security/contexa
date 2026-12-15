@@ -31,6 +31,14 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
 @Slf4j
 public class SessionLogoutStrategy implements LogoutStrategy {
 
+    /**
+     * Request attribute set by {@code SessionStateAdapter} when a request is logged out through a
+     * session-backed flow, so hybrid apps whose global {@code contexa.auth.state-type} is {@code OAUTH2}
+     * still execute session cleanup on their session flows.
+     */
+    public static final String SESSION_FLOW_LOGOUT_ATTRIBUTE =
+            SessionLogoutStrategy.class.getName() + ".SESSION_FLOW";
+
     private final CsrfTokenRepository csrfTokenRepository;
     private final AuthContextProperties properties;
 
@@ -43,6 +51,10 @@ public class SessionLogoutStrategy implements LogoutStrategy {
     public boolean supports(HttpServletRequest request, Authentication authentication) {
         if (authentication instanceof JwtAuthenticationToken) {
             return false;
+        }
+        if (ConsoleSession.of(request)
+                || Boolean.TRUE.equals(request.getAttribute(SESSION_FLOW_LOGOUT_ATTRIBUTE))) {
+            return true;
         }
         return properties.getStateType() == StateType.SESSION;
     }

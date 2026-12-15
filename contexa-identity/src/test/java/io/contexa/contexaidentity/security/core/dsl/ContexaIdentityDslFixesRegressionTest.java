@@ -1,0 +1,142 @@
+/*
+ * Copyright 2026 The Contexa Project
+ *
+ * The Contexa Project licenses this file to you under the Apache License,
+ * version 2.0 (the "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at:
+ *
+ *   https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ */
+package io.contexa.contexaidentity.security.core.dsl;
+
+import io.contexa.contexacommon.enums.AuthType;
+import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexaidentity.security.core.asep.configurer.AsepConfigurer;
+import io.contexa.contexaidentity.security.core.asep.filter.ASEPFilter;
+import io.contexa.contexaidentity.security.core.asep.handler.SecurityExceptionHandlerMethodRegistry;
+import io.contexa.contexaidentity.security.core.bootstrap.customizer.PasskeyFilterCustomizer;
+import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
+import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
+import io.contexa.contexaidentity.security.core.context.FlowContext;
+import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
+import io.contexa.contexaidentity.security.handler.logout.SessionLogoutStrategy;
+import io.contexa.contexaidentity.security.service.AuthUrlProvider;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationContext;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.DefaultSecurityFilterChain;
+import org.springframework.security.web.access.ExceptionTranslationFilter;
+import org.springframework.security.web.webauthn.authentication.PublicKeyCredentialRequestOptionsFilter;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class ContexaIdentityDslFixesRegressionTest {
+
+    @Test
+    @DisplayName("DSL-Fix #1: AsepConfigurer registers ASEPFilter only when mappings or custom ASEP resolvers exist")
+    void asepConfigurerRegistersFilterOnlyWhenConfigured() throws Exception {
+        SecurityExceptionHandlerMethodRegistry emptyRegistry = mock(SecurityExceptionHandlerMethodRegistry.class);
+        when(emptyRegistry.hasAnyMappings()).thenReturn(false);
+
+        AsepConfigurer emptyConfigurer = new AsepConfigurer(emptyRegistry, List.of(), List.of(), List.of(), Map.of());
+        HttpSecurity httpEmpty = mock(HttpSecurity.class);
+        AuthenticationFlowConfig flow = new AuthenticationFlowConfig.Builder("form_flow")
+                .stepConfigs(List.of(new AuthenticationStepConfig(AuthType.FORM.name().toLowerCase(), 1)))
+                .build();
+        FlowContext ctxEmpty = mock(FlowContext.class);
+        when(ctxEmpty.http()).thenReturn(httpEmpty);
+        when(ctxEmpty.flow()).thenReturn(flow);
+
+        emptyConfigurer.configure(ctxEmpty);
+        verify(httpEmpty, never()).addFilterAfter(any(), any());
+
+        SecurityExceptionHandlerMethodRegistry mappedRegistry = mock(SecurityExceptionHandlerMethodRegistry.class);
+        when(mappedRegistry.hasAnyMappings()).thenReturn(true);
+        AsepConfigurer mappedConfigurer = new AsepConfigurer(mappedRegistry, List.of(), List.of(), List.of(), Map.of());
+        HttpSecurity httpMapped = mock(HttpSecurity.class);
+        FlowContext ctxMapped = mock(FlowContext.class);
+        when(ctxMapped.http()).thenReturn(httpMapped);
+        when(ctxMapped.flow()).thenReturn(flow);
+
+        mappedConfigurer.configure(ctxMapped);
+        verify(httpMapped).addFilterAfter(any(ASEPFilter.class), eq(ExceptionTranslationFilter.class));
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #3: PasskeyFilterCustomizer.customizeSingle applies custom assertion options URL")
+    void passkeyCustomizeSingleAppliesCustomAssertionUrl() {
+        AuthContextProperties props = new AuthContextProperties();
+        ApplicationContext appContext = mock(ApplicationContext.class);
+        when(appContext.getEnvironment()).thenReturn(new MockEnvironment());
+        when(appContext.getBean(AuthContextProperties.class)).thenReturn(props);
+        when(appContext.getBean(AuthUrlProvider.class)).thenReturn(new AuthUrlProvider(props));
+
+        PasskeyOptions opts = PasskeyOptions.builder(appContext)
+                .rpId("localhost")
+                .rpName("Test RP")
+                .allowedOrigins("http://localhost:8080")
+                .loginProcessingUrl("/custom/pk/login")
+                .assertionOptionsEndpoint("/custom/pk/options")
+                .build();
+
+        PublicKeyCredentialRequestOptionsFilter optionsFilter = mock(PublicKeyCredentialRequestOptionsFilter.class);
+        DefaultSecurityFilterChain chain = new DefaultSecurityFilterChain(req -> true, List.of(optionsFilter));
+
+        new PasskeyFilterCustomizer().customizeSingle(chain, opts, props);
+
+        verify(optionsFilter).setRequestMatcher(any());
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #6: SessionLogoutStrategy supports hybrid session flow and console logout even when global stateType is OAUTH2")
+    void sessionLogoutStrategySupportsHybridAndConsoleWhenGlobalOauth2() {
+        AuthContextProperties props = new AuthContextProperties();
+        props.setStateType(StateType.OAUTH2);
+        SessionLogoutStrategy strategy = new SessionLogoutStrategy(null, props);
+        TestingAuthenticationToken sessionAuth = new TestingAuthenticationToken("alice", null, "ROLE_USER");
+
+        MockHttpServletRequest plainOauth2Req = new MockHttpServletRequest("POST", "/logout");
+        assertThat(strategy.supports(plainOauth2Req, sessionAuth)).isFalse();
+
+        MockHttpServletRequest hybridSessionReq = new MockHttpServletRequest("POST", "/logout");
+        hybridSessionReq.setAttribute(SessionLogoutStrategy.SESSION_FLOW_LOGOUT_ATTRIBUTE, Boolean.TRUE);
+        assertThat(strategy.supports(hybridSessionReq, sessionAuth)).isTrue();
+
+        MockHttpServletRequest consoleReq = new MockHttpServletRequest("POST", "/contexa/admin/logout");
+        ConsoleSession.mark(consoleReq);
+        assertThat(strategy.supports(consoleReq, sessionAuth)).isTrue();
+
+        Jwt jwt = Jwt.withTokenValue("tok")
+                .header("alg", "none")
+                .subject("alice")
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
+        JwtAuthenticationToken jwtAuth = new JwtAuthenticationToken(jwt);
+        assertThat(strategy.supports(hybridSessionReq, jwtAuth)).isFalse();
+    }
+}

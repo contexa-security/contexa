@@ -15,22 +15,30 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.auth;
 
+import org.springframework.lang.Nullable;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.authentication.ui.DefaultLoginPageGeneratingFilter;
 
 /**
- * Tells the login page Spring generates which address is its error page. A flow that answers its failures with a
+ * Tells the login page Spring generates which address is its login/error page. A flow that answers its failures with a
  * Contexa handler (the token state) leaves Spring's login settings without a failure address, so the generated page
- * did not answer {@code /login?error} and a failed page sign-in ended on a 404. Spring sets that address on the page
- * while its configurers initialize; this one sets it afterwards, while the configurers configure.
+ * did not answer {@code /login?error} and a failed page sign-in ended on a 404. Spring sets those addresses on the page
+ * while its configurers initialize; this one sets them afterwards, while the configurers configure.
  */
 final class LoginPageErrorAddress extends AbstractHttpConfigurer<LoginPageErrorAddress, HttpSecurity> {
 
+    @Nullable
+    private final String loginPageUrl;
     private final String errorAddress;
 
     LoginPageErrorAddress(String errorAddress) {
+        this(null, errorAddress);
+    }
+
+    LoginPageErrorAddress(@Nullable String loginPageUrl, String errorAddress) {
+        this.loginPageUrl = loginPageUrl;
         this.errorAddress = errorAddress;
     }
 
@@ -42,10 +50,22 @@ final class LoginPageErrorAddress extends AbstractHttpConfigurer<LoginPageErrorA
         http.with(new LoginPageErrorAddress(errorAddress), Customizer.withDefaults());
     }
 
+    /**
+     * Moves Spring's generated default login page to {@code loginPageUrl} while keeping it enabled.
+     */
+    static void registerWithLoginUrl(HttpSecurity http, String loginPageUrl, String errorAddress) {
+        http.with(new LoginPageErrorAddress(loginPageUrl, errorAddress), Customizer.withDefaults());
+    }
+
     @Override
     public void configure(HttpSecurity http) {
         DefaultLoginPageGeneratingFilter page = http.getSharedObject(DefaultLoginPageGeneratingFilter.class);
         if (page != null) {
+            if (loginPageUrl != null) {
+                page.setLoginPageUrl(loginPageUrl);
+                page.setAuthenticationUrl(loginPageUrl);
+                page.setLogoutSuccessUrl(loginPageUrl + "?logout");
+            }
             page.setFailureUrl(errorAddress);
         }
     }

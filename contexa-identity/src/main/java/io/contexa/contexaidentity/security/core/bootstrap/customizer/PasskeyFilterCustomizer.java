@@ -129,6 +129,29 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
     }
 
     /**
+     * Apply per-flow authentication and assertion options URLs for a standalone (non-MFA) passkey flow.
+     */
+    public void customizeSingle(DefaultSecurityFilterChain builtChain,
+                                @Nullable PasskeyOptions passkeyOpts,
+                                AuthContextProperties authProps) {
+        String loginUrl = (passkeyOpts != null && StringUtils.hasText(passkeyOpts.getLoginProcessingUrl()))
+                ? passkeyOpts.getLoginProcessingUrl()
+                : authProps.getUrls().getSingle().getPasskey().getLoginProcessing();
+        String assertionUrl = (passkeyOpts != null && StringUtils.hasText(passkeyOpts.getAssertionOptionsEndpoint()))
+                ? passkeyOpts.getAssertionOptionsEndpoint()
+                : authProps.getUrls().getSingle().getPasskey().getAssertionOptions();
+
+        for (Filter filter : getFilters(builtChain)) {
+            if (filter instanceof AbstractAuthenticationProcessingFilter authFilter && isWebAuthnAuth(filter)) {
+                setMatcherIfPresent(authFilter, loginUrl);
+            }
+            if (filter instanceof PublicKeyCredentialRequestOptionsFilter optionsFilter && StringUtils.hasText(assertionUrl)) {
+                optionsFilter.setRequestMatcher(createPostMatcher(assertionUrl));
+            }
+        }
+    }
+
+    /**
      * Replace WebAuthn authentication handlers (success/failure).
      */
     public void replaceHandlers(DefaultSecurityFilterChain builtChain,
@@ -174,10 +197,16 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                     }
                     // The passkey step's own handlers of the application, for its requests only (as the other steps).
                     PasskeyOptions passkeyOptions = passkeyOptionsOf(flowConfig);
+                    PlatformAuthenticationFailureHandler failureDelegate =
+                            passkeyOptions != null ? passkeyOptions.getFailureHandler() : null;
+                    if (failureDelegate == null
+                            && isMfaFlow
+                            && flowConfig.getMfaFailureHandler() instanceof PlatformAuthenticationFailureHandler flowFailure) {
+                        failureDelegate = flowFailure;
+                    }
                     successHandler = StepScopedSuccessHandler.of(successHandler,
                             passkeyOptions != null ? passkeyOptions.getSuccessHandler() : null);
-                    failureHandler = StepScopedFailureHandler.of(failureHandler,
-                            passkeyOptions != null ? passkeyOptions.getFailureHandler() : null);
+                    failureHandler = StepScopedFailureHandler.of(failureHandler, failureDelegate);
 
                     if (stateType != StateType.SESSION) {
                         authFilter.setSecurityContextRepository(new RequestAttributeSecurityContextRepository());

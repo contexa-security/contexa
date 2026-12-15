@@ -85,7 +85,9 @@ public abstract class BaseOttAuthenticationAdapter extends AbstractAuthenticatio
         PlatformContext platformContext = http.getSharedObject(PlatformContext.class);
         ApplicationContext appContext = platformContext.applicationContext();
         UserDetailsService userDetailsService = ContexaSignInRealm.store(http, appContext);
-        OneTimeTokenService oneTimeTokenService = appContext.getBean(ContexaOneTimeTokens.BEAN_NAME, ContexaOneTimeTokens.class).service();
+        OneTimeTokenService oneTimeTokenService = opts.getOneTimeTokenService() != null
+                ? opts.getOneTimeTokenService()
+                : appContext.getBean(ContexaOneTimeTokens.BEAN_NAME, ContexaOneTimeTokens.class).service();
 
         http.addFilterBefore(new OneTimeTokenAddressRefusalFilter(appContext.getBean(AuthResponseWriter.class),
                 codeRequestPage(appContext.getBean(AuthUrlProvider.class))), GenerateOneTimeTokenFilter.class);

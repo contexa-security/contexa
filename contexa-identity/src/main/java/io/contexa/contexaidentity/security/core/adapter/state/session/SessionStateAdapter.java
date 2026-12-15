@@ -20,6 +20,7 @@ import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaFlowTypeUtils;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexaidentity.security.handler.logout.SessionLogoutStrategy;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -74,7 +75,9 @@ public class SessionStateAdapter implements StateAdapter {
             if (logoutSuccessUrl != null) {
                 logout.logoutSuccessUrl(logoutSuccessUrl);
             }
-            logout.addLogoutHandler(logoutHandler)
+            logout.addLogoutHandler((req, res, auth) ->
+                            req.setAttribute(SessionLogoutStrategy.SESSION_FLOW_LOGOUT_ATTRIBUTE, Boolean.TRUE))
+                    .addLogoutHandler(logoutHandler)
                     .invalidateHttpSession(true)
                     .clearAuthentication(true);
         });

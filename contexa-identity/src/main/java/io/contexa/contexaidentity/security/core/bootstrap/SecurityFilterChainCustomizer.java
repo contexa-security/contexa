@@ -71,6 +71,11 @@ public class SecurityFilterChainCustomizer {
         if (passkeyStep != null) {
             passkeyCustomizer.replaceHandlers(builtChain, flowConfig, appContext, isMfaFlow, sessionStrategy);
             passkeyCustomizer.replaceRegistrationPage(builtChain, flowConfig, appContext);
+            if (!isMfaFlow) {
+                AuthContextProperties authProps = appContext.getBean(AuthContextProperties.class);
+                PasskeyOptions passkeyOpts = extractPasskeyOptions(passkeyStep);
+                passkeyCustomizer.customizeSingle(builtChain, passkeyOpts, authProps);
+            }
         }
 
         if (isMfaFlow && flowUrlProvider != null) {

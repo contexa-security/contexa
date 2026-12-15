@@ -134,8 +134,15 @@ public abstract class AbstractAuthenticationAdapter<O extends AuthenticationProc
         // The shared handlers serve every flow and every step: what this step sets on them (the application's
         // handlers, the default addresses) goes on a step scope around them, not on the shared beans, where the
         // step configured last decided for all.
+        PlatformAuthenticationFailureHandler failureDelegate = options.getFailureHandler();
+        if (failureDelegate == null
+                && currentFlow != null
+                && MfaFlowTypeUtils.isMfaFlow(currentFlow.getTypeName())
+                && currentFlow.getMfaFailureHandler() instanceof PlatformAuthenticationFailureHandler flowFailure) {
+            failureDelegate = flowFailure;
+        }
         successHandler = StepScopedSuccessHandler.of(successHandler, options.getSuccessHandler());
-        failureHandler = StepScopedFailureHandler.of(failureHandler, options.getFailureHandler());
+        failureHandler = StepScopedFailureHandler.of(failureHandler, failureDelegate);
 
         OneTimeTokenGenerationSuccessHandler generationSuccessHandler;
 

@@ -37,6 +37,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.access.ExceptionTranslationFilter;
 
 import java.util.*;
 
@@ -133,8 +134,15 @@ public final class AsepConfigurer implements SecurityConfigurer {
         });
         AnnotationAwareOrderComparator.sort(finalReturnValueHandlers);
 
+        boolean hasCustomAsep = !collectedCustomArgumentResolvers.isEmpty() || !collectedCustomReturnValueHandlers.isEmpty();
+        boolean hasMappings = this.methodRegistry.hasAnyMappings();
+        if (!hasCustomAsep && !hasMappings) {
+            return;
+        }
+
         SecurityExceptionHandlerInvoker handlerInvoker = new SecurityExceptionHandlerInvoker(finalArgumentResolvers, finalReturnValueHandlers);
         ASEPFilter asepFilter = new ASEPFilter(this.methodRegistry, handlerInvoker, this.messageConverters);
+        http.addFilterAfter(asepFilter, ExceptionTranslationFilter.class);
 
     }
 

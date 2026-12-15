@@ -30,6 +30,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.FormLoginConfigurer;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 
@@ -68,7 +69,9 @@ public final class FormAuthenticationAdapter extends BaseFormAuthenticationAdapt
         if (opts.isPermitAll()) {
             configurer.permitAll();
         }
-        if (opts.getLoginPage() != null) {
+        if (opts.hasExplicitCustomLoginPage() && opts.getLoginPage() != null) {
+            configurer.loginPage(opts.getLoginPage());
+        } else if (opts.getLoginPage() != null && opts.getDefaultLoginUrl() == null) {
             configurer.loginPage(opts.getLoginPage());
         }
         if (opts.getFailureUrl() != null) {
@@ -116,7 +119,12 @@ public final class FormAuthenticationAdapter extends BaseFormAuthenticationAdapt
                                          PlatformAuthenticationSuccessHandler successHandler,
                                          PlatformAuthenticationFailureHandler failureHandler) throws Exception {
         super.configureHttpSecurity(http, opts, currentFlow, successHandler, failureHandler);
-        if (opts.getFailureHandler() == null && failureHandler != null && opts.getLoginPage() == null) {
+        if (!opts.hasExplicitCustomLoginPage() && opts.getDefaultLoginUrl() != null) {
+            String defaultUrl = opts.getDefaultLoginUrl();
+            String failureUrl = opts.getFailureUrl() != null ? opts.getFailureUrl() : defaultUrl + "?error";
+            LoginPageErrorAddress.registerWithLoginUrl(http, defaultUrl, failureUrl);
+            http.exceptionHandling(eh -> eh.authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint(defaultUrl)));
+        } else if (opts.getFailureHandler() == null && failureHandler != null && opts.getLoginPage() == null) {
             // Contexa answers the failures (the token state) and sends a page to the generated login page's error
             // address, which that page knows only when it is told.
             LoginPageErrorAddress.register(http, failureAddress(opts));
@@ -128,7 +136,8 @@ public final class FormAuthenticationAdapter extends BaseFormAuthenticationAdapt
         if (opts.getFailureUrl() != null) {
             return opts.getFailureUrl();
         }
-        return (opts.getLoginPage() != null ? opts.getLoginPage() : DEFAULT_LOGIN_PAGE) + "?error";
+        String effective = opts.getEffectiveLoginPage();
+        return (effective != null ? effective : DEFAULT_LOGIN_PAGE) + "?error";
     }
 
     @Override

@@ -67,6 +67,7 @@ import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexaidentity.security.zerotrust.ChallengeResolution;
 import io.contexa.contexaidentity.security.zerotrust.SignInDecision;
 import io.contexa.contexaidentity.security.zerotrust.ZeroTrustAccessControlFilter;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -233,7 +234,10 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
                     .build();
 
             successStage = "executeDelegateHandler";
-            executeDelegateHandler(request, response, finalAuthentication, finalResult);
+            boolean delegateHandled = executeDelegateHandler(request, response, finalAuthentication, finalResult);
+            if (!delegateHandled && !response.isCommitted()) {
+                invokeFlowFinalSuccessHandler(request, response, finalAuthentication, finalResult);
+            }
 
             successStage = "onFinalAuthenticationSuccess";
             if (!response.isCommitted()) {
@@ -431,6 +435,37 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
             return request.getContextPath() + dslDefaultSuccessUrl;
         }
         return request.getContextPath() + resolveProvider(request).getMfaSuccess();
+    }
+
+    private void invokeFlowFinalSuccessHandler(HttpServletRequest request,
+                                               HttpServletResponse response,
+                                               Authentication finalAuthentication,
+                                               TokenTransportResult finalResult) throws IOException, ServletException {
+        if (applicationContext == null) {
+            return;
+        }
+        var provider = applicationContext.getBeanProvider(PlatformConfig.class);
+        PlatformConfig platformConfig = provider != null ? provider.getIfAvailable() : null;
+        if (platformConfig == null) {
+            try {
+                platformConfig = applicationContext.getBean(PlatformConfig.class);
+            } catch (Exception ignored) {
+                return;
+            }
+        }
+        if (platformConfig == null) {
+            return;
+        }
+        AuthenticationFlowConfig mfaFlow = findCurrentMfaFlow(platformConfig, request);
+        if (mfaFlow == null || mfaFlow.getFinalSuccessHandler() == null) {
+            return;
+        }
+        var flowHandler = mfaFlow.getFinalSuccessHandler();
+        if (flowHandler instanceof PlatformAuthenticationSuccessHandler platformHandler) {
+            platformHandler.onAuthenticationSuccess(request, response, finalAuthentication, finalResult);
+        } else {
+            flowHandler.onAuthenticationSuccess(request, response, finalAuthentication);
+        }
     }
 
     private String getDslDefaultSuccessUrl(HttpServletRequest request) {
