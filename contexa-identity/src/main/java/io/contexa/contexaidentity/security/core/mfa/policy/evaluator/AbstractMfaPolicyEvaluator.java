@@ -139,6 +139,20 @@ public abstract class AbstractMfaPolicyEvaluator implements MfaPolicyEvaluator {
         return MfaFlowTypeUtils.isMfaFlow(flowType);
     }
 
+    /**
+     * Whether the MFA flow signs in application-owned ({@code HOST_OWNED}) users rather than Contexa's own
+     * accounts. Console sessions and Contexa's own administrator flow remain Contexa-owned so missing user
+     * records stay fail-closed.
+     */
+    protected boolean isHostOwnedFlow(@Nullable FactorContext context) {
+        if (context == null || applicationContext == null || ConsoleSession.current()
+                || ContexaSignInRealm.isAdminFlowType(context.getFlowTypeName())) {
+            return false;
+        }
+        AuthenticationFlowConfig flow = findMfaFlowConfigFromContext(context.getFlowTypeName());
+        return flow != null && !ContexaSignInRealm.signsInContexaAccounts(flow, applicationContext);
+    }
+
     protected boolean isAdminUser(@Nullable Users user) {
         if (user == null) {
             return false;

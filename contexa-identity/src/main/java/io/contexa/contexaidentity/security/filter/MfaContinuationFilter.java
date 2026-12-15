@@ -15,7 +15,9 @@
  */
 package io.contexa.contexaidentity.security.filter;
 
+import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
+import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.validator.MfaContextValidator;
 import io.contexa.contexaidentity.security.core.validator.ValidationResult;
@@ -27,6 +29,7 @@ import io.contexa.contexaidentity.security.filter.matcher.MfaUrlMatcher;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
+import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,16 +37,21 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpMethod;
 import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -70,6 +78,8 @@ public class MfaContinuationFilter extends OncePerRequestFilter {
     private static final RequestAttributeSecurityContextRepository REQUEST_CONTEXT_REPOSITORY =
             new RequestAttributeSecurityContextRepository();
     private volatile Set<String> primaryProofPaths = Set.of();
+    @Nullable
+    private volatile RequestMatcher statusMatcher;
 
     public MfaContinuationFilter(AuthContextProperties authContextProperties,
                                  AuthResponseWriter responseWriter,
@@ -108,6 +118,12 @@ public class MfaContinuationFilter extends OncePerRequestFilter {
 
         if (restorePrimaryProof) {
             restorePrimaryProofForMfaRequest(request, response);
+        }
+
+        RequestMatcher currentStatusMatcher = this.statusMatcher;
+        if (currentStatusMatcher != null && currentStatusMatcher.matches(request)) {
+            handleMfaStatusRequest(request, response);
+            return;
         }
 
         if (!urlMatcher.isMfaRequest(request)) {
@@ -211,6 +227,7 @@ public class MfaContinuationFilter extends OncePerRequestFilter {
     public void initializeUrlMatchers() {
         this.flowUrlProvider = authUrlProvider;
         this.primaryProofPaths = resolvePrimaryProofPaths(authUrlProvider);
+        this.statusMatcher = buildStatusMatcher(authUrlProvider);
         urlMatcher.initializeMatchers();
         initialized = true;
     }
@@ -218,8 +235,67 @@ public class MfaContinuationFilter extends OncePerRequestFilter {
     public void initializeUrlMatchers(AuthUrlProvider flowUrlProvider) {
         this.flowUrlProvider = flowUrlProvider;
         this.primaryProofPaths = resolvePrimaryProofPaths(flowUrlProvider);
+        this.statusMatcher = buildStatusMatcher(flowUrlProvider);
         this.urlMatcher.initializeMatchers(flowUrlProvider);
         initialized = true;
+    }
+
+    @Nullable
+    private static RequestMatcher buildStatusMatcher(@Nullable AuthUrlProvider provider) {
+        if (provider == null) {
+            return null;
+        }
+        String statusUrl = provider.getMfaStatus();
+        if (statusUrl == null || statusUrl.isBlank()) {
+            return null;
+        }
+        return PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, statusUrl);
+    }
+
+    private void handleMfaStatusRequest(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Pragma", "no-cache");
+
+        FactorContext ctx = stateMachineIntegrator.loadFactorContextFromRequest(request);
+        if (this.flowTypeName != null && ctx != null
+                && ctx.getFlowTypeName() != null
+                && !this.flowTypeName.equalsIgnoreCase(ctx.getFlowTypeName())) {
+            MfaStepFilterWrapper.writeAnotherFlowRefusal(request, response, responseWriter,
+                    ctx.getFlowTypeName(), this.flowTypeName);
+            return;
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        if (ctx == null) {
+            body.put("active", false);
+            body.put("mfaSessionActive", false);
+            body.put("status", "NONE");
+            responseWriter.writeSuccessResponse(response, body, HttpServletResponse.SC_OK);
+            return;
+        }
+
+        MfaState state = ctx.getCurrentState();
+        boolean valid = isVerificationRunning(ctx)
+                || !MfaContextValidator.validateFactorSelectionContext(ctx).hasErrors();
+        boolean active = state != null && !state.isTerminal() && valid;
+        Set<AuthType> available = ctx.getAvailableFactors();
+        Set<AuthType> remaining = ctx.getRemainingFactors();
+        List<AuthenticationStepConfig> completed = ctx.getCompletedFactors();
+
+        body.put("active", active);
+        body.put("mfaSessionActive", active);
+        body.put("status", state != null ? state.name() : "UNKNOWN");
+        if (ctx.getFlowTypeName() != null) {
+            body.put("flowType", ctx.getFlowTypeName());
+        }
+        body.put("completedFactorCount", completed != null ? completed.size() : 0);
+        body.put("availableFactors", available != null
+                ? available.stream().map(AuthType::name).sorted().toList()
+                : List.of());
+        body.put("remainingFactors", remaining != null
+                ? remaining.stream().map(AuthType::name).sorted().toList()
+                : List.of());
+        responseWriter.writeSuccessResponse(response, body, HttpServletResponse.SC_OK);
     }
 
     /**

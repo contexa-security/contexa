@@ -17,8 +17,14 @@ package io.contexa.contexaidentity.security.core.dsl;
 
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.infra.session.MfaSessionRepository;
+import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.asep.configurer.AsepConfigurer;
 import io.contexa.contexaidentity.security.core.asep.dsl.FormAsepAttributes;
 import io.contexa.contexaidentity.security.core.asep.filter.ASEPFilter;
@@ -30,12 +36,23 @@ import io.contexa.contexaidentity.security.core.asep.handler.returnvaluehandler.
 import io.contexa.contexaidentity.security.core.bootstrap.customizer.PasskeyFilterCustomizer;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
+import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaidentity.security.core.context.FlowContext;
+import io.contexa.contexaidentity.security.core.dsl.option.AuthenticationProcessingOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
+import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
+import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
+import io.contexa.contexaidentity.security.core.mfa.policy.evaluator.DefaultMfaPolicyEvaluator;
+import io.contexa.contexaidentity.security.core.mfa.policy.evaluator.ZeroTrustPolicyEvaluator;
 import io.contexa.contexaidentity.security.filter.DefaultPasskeyLoginPageGeneratingFilter;
+import io.contexa.contexaidentity.security.filter.MfaContinuationFilter;
+import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
 import io.contexa.contexaidentity.security.handler.logout.SessionLogoutStrategy;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
+import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
+import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
+import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.DisplayName;
@@ -60,6 +77,8 @@ import java.lang.reflect.Method;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -241,5 +260,141 @@ class ContexaIdentityDslFixesRegressionTest {
         String handle(IllegalArgumentException ex) {
             return "handled:" + ex.getMessage();
         }
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #10: MfaContinuationFilter serves GET {prefix}/mfa/status for inactive, active, and mismatched flows")
+    void mfaContinuationFilterServesMfaStatusEndpoint() throws Exception {
+        AuthContextProperties props = new AuthContextProperties();
+        AuthUrlProvider sharedUrls = new AuthUrlProvider(props);
+        AuthUrlProvider prefixedUrls = mock(AuthUrlProvider.class);
+        when(prefixedUrls.getMfaStatus()).thenReturn("/admin/mfa/status");
+        when(prefixedUrls.getMfaInProgressUrls()).thenReturn(Set.of("/admin/mfa/status"));
+        MfaStateMachineIntegrator integrator = mock(MfaStateMachineIntegrator.class);
+        MfaSessionRepository sessionRepo = mock(MfaSessionRepository.class);
+        MfaFlowUrlRegistry registry = mock(MfaFlowUrlRegistry.class);
+        ApplicationContext appContext = mock(ApplicationContext.class);
+        when(appContext.getBean(AuthUrlProvider.class)).thenReturn(sharedUrls);
+        when(appContext.getBean(MfaStateMachineIntegrator.class)).thenReturn(integrator);
+        when(appContext.getBean(MfaSessionRepository.class)).thenReturn(sessionRepo);
+        when(appContext.getBean(MfaFlowUrlRegistry.class)).thenReturn(registry);
+
+        AtomicReference<Object> writtenBody = new AtomicReference<>();
+        AuthResponseWriter writer = mock(AuthResponseWriter.class);
+        MfaContinuationFilter filter = new MfaContinuationFilter(props, writer, appContext);
+        filter.setFlowTypeName("mfa_admin");
+        filter.initializeUrlMatchers(prefixedUrls);
+
+        MockHttpServletRequest inactiveReq = new MockHttpServletRequest("GET", "/admin/mfa/status");
+        MockHttpServletResponse inactiveRes = new MockHttpServletResponse();
+        filter.doFilter(inactiveReq, inactiveRes, (req, res) -> {
+            throw new AssertionError("status endpoint must not delegate to filter chain");
+        });
+        assertThat(inactiveRes.getHeader("Cache-Control")).isEqualTo("no-store");
+        verify(writer).writeSuccessResponse(eq(inactiveRes), eq(Map.of(
+                "active", false, "mfaSessionActive", false, "status", "NONE")), eq(200));
+
+        TestingAuthenticationToken primary = new TestingAuthenticationToken("secret_user", null, "ROLE_USER");
+        primary.setAuthenticated(true);
+        FactorContext activeCtx = new FactorContext("sid-status-1", primary, MfaState.AWAITING_FACTOR_SELECTION, "mfa_admin");
+        when(integrator.loadFactorContextFromRequest(any())).thenReturn(activeCtx);
+
+        MockHttpServletRequest activeReq = new MockHttpServletRequest("GET", "/admin/mfa/status");
+        MockHttpServletResponse activeRes = new MockHttpServletResponse();
+        AuthResponseWriter capturingWriter = new AuthResponseWriter() {
+            @Override
+            public void writeSuccessResponse(HttpServletResponse response, Object data, int status) {
+                response.setStatus(status);
+                writtenBody.set(data);
+            }
+
+            @Override
+            public void writeErrorResponse(HttpServletResponse response, int status, String code, String msg, String path) {
+                response.setStatus(status);
+            }
+
+            @Override
+            public void writeErrorResponse(HttpServletResponse response, int status, String code, String msg, String path,
+                                           Map<String, Object> details) {
+                response.setStatus(status);
+            }
+        };
+        MfaContinuationFilter activeFilter = new MfaContinuationFilter(props, capturingWriter, appContext);
+        activeFilter.setFlowTypeName("mfa_admin");
+        activeFilter.initializeUrlMatchers(prefixedUrls);
+        activeFilter.doFilter(activeReq, activeRes, (req, res) -> {
+            throw new AssertionError("status endpoint must not delegate to filter chain");
+        });
+        assertThat(activeRes.getStatus()).isEqualTo(200);
+        assertThat(writtenBody.get().toString())
+                .contains("active=true")
+                .contains("status=AWAITING_FACTOR_SELECTION")
+                .doesNotContain("secret_user")
+                .doesNotContain("sid-status-1");
+
+        FactorContext otherFlowCtx = new FactorContext("sid-other", primary, MfaState.AWAITING_FACTOR_SELECTION, "mfa_user");
+        when(integrator.loadFactorContextFromRequest(any())).thenReturn(otherFlowCtx);
+        MockHttpServletResponse mismatchRes = new MockHttpServletResponse();
+        activeFilter.doFilter(new MockHttpServletRequest("GET", "/admin/mfa/status"), mismatchRes, (req, res) -> { });
+        assertThat(mismatchRes.getStatus()).isGreaterThanOrEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #11: HOST_OWNED MFA policy evaluators allow missing Contexa user while keeping CONTEXA_OWNED, admin, and BLOCK fail-closed")
+    void hostOwnedMfaPolicyEvaluatorsAllowHostUserWithoutContexaRow() {
+        UserRepository userRepo = mock(UserRepository.class);
+        when(userRepo.findByUsernameWithGroupsRolesAndPermissions(any())).thenReturn(Optional.empty());
+        ZeroTrustActionRepository actionRepo = mock(ZeroTrustActionRepository.class);
+
+        AuthenticationFlowConfig userMfaFlow = mock(AuthenticationFlowConfig.class);
+        when(userMfaFlow.getTypeName()).thenReturn("mfa");
+        when(userMfaFlow.getRegisteredFactorOptions()).thenReturn(Map.of(AuthType.OTT, mock(AuthenticationProcessingOptions.class)));
+        when(userMfaFlow.getRequiredFactorCount()).thenReturn(1);
+
+        AuthenticationFlowConfig adminMfaFlow = mock(AuthenticationFlowConfig.class);
+        when(adminMfaFlow.getTypeName()).thenReturn(ContexaSignInRealm.adminFlowTypeName());
+        when(adminMfaFlow.getRegisteredFactorOptions()).thenReturn(Map.of(AuthType.OTT, mock(AuthenticationProcessingOptions.class)));
+        when(adminMfaFlow.getRequiredFactorCount()).thenReturn(1);
+
+        PlatformConfig platformConfig = mock(PlatformConfig.class);
+        when(platformConfig.getFlows()).thenReturn(List.of(userMfaFlow, adminMfaFlow));
+
+        ApplicationContext hostOwnedCtx = mock(ApplicationContext.class);
+        when(hostOwnedCtx.getEnvironment()).thenReturn(new MockEnvironment()
+                .withProperty("contexa.bridge.ownership", "HOST_OWNED"));
+        when(hostOwnedCtx.getBean(PlatformConfig.class)).thenReturn(platformConfig);
+
+        ApplicationContext contexaOwnedCtx = mock(ApplicationContext.class);
+        when(contexaOwnedCtx.getEnvironment()).thenReturn(new MockEnvironment()
+                .withProperty("contexa.bridge.ownership", "CONTEXA_OWNED"));
+        when(contexaOwnedCtx.getBean(PlatformConfig.class)).thenReturn(platformConfig);
+
+        TestingAuthenticationToken hostAuth = new TestingAuthenticationToken("host_alice@localhost", null, "ROLE_USER");
+        hostAuth.setAuthenticated(true);
+        FactorContext hostUserFactor = new FactorContext("sid-host", hostAuth, MfaState.AWAITING_FACTOR_SELECTION, "mfa");
+        FactorContext adminFactor = new FactorContext("sid-admin", hostAuth, MfaState.AWAITING_FACTOR_SELECTION,
+                ContexaSignInRealm.adminFlowTypeName());
+
+        ZeroTrustPolicyEvaluator ztHost = new ZeroTrustPolicyEvaluator(userRepo, hostOwnedCtx, actionRepo, new SecurityZeroTrustProperties());
+        MfaDecision ztHostDecision = ztHost.evaluatePolicy(hostUserFactor);
+        assertThat(ztHostDecision.getType()).isEqualTo(MfaDecision.DecisionType.CHALLENGED);
+        assertThat(ztHostDecision.isRequired()).isTrue();
+        assertThat(ztHostDecision.getRequiredFactors()).containsExactly(AuthType.OTT);
+
+        assertThat(ztHost.evaluatePolicy(adminFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
+
+        ZeroTrustPolicyEvaluator ztContexa = new ZeroTrustPolicyEvaluator(userRepo, contexaOwnedCtx, actionRepo, new SecurityZeroTrustProperties());
+        assertThat(ztContexa.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
+
+        DefaultMfaPolicyEvaluator defHost = new DefaultMfaPolicyEvaluator(userRepo, hostOwnedCtx, actionRepo);
+        assertThat(defHost.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.CHALLENGED);
+        assertThat(defHost.evaluatePolicy(adminFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
+
+        DefaultMfaPolicyEvaluator defContexa = new DefaultMfaPolicyEvaluator(userRepo, contexaOwnedCtx, actionRepo);
+        assertThat(defContexa.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
+
+        when(actionRepo.readStoredActionOrThrow(any())).thenReturn(ZeroTrustAction.BLOCK);
+        assertThat(ztHost.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
+        assertThat(defHost.evaluatePolicy(hostUserFactor).getType()).isEqualTo(MfaDecision.DecisionType.BLOCKED);
     }
 }

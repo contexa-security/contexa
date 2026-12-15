@@ -92,20 +92,27 @@ public class ZeroTrustPolicyEvaluator extends AbstractMfaPolicyEvaluator {
     private MfaDecision createChallengeDecision(FactorContext context, ZeroTrustAnalysisData analysis) {
         Map<String, Object> metadata = buildAuditMetadata(analysis.action(), analysis);
 
+        boolean hostOwned = isHostOwnedFlow(context);
+        Users user = null;
         if (userRepository == null) {
-            log.error("UserRepository is not available for Zero Trust CHALLENGE");
-            return MfaDecision.blocked("Zero Trust CHALLENGE cannot verify user repository");
+            if (!hostOwned) {
+                log.error("UserRepository is not available for Zero Trust CHALLENGE");
+                return MfaDecision.blocked("Zero Trust CHALLENGE cannot verify user repository");
+            }
+        } else {
+            Optional<Users> userOptional = userRepository
+                    .findByUsernameWithGroupsRolesAndPermissions(context.getUsername());
+            if (userOptional.isEmpty()) {
+                if (!hostOwned) {
+                    log.error("User not found for Zero Trust CHALLENGE: {}", context.getUsername());
+                    return MfaDecision.blocked("Zero Trust CHALLENGE cannot verify user");
+                }
+                log.debug("Host-owned user '{}' is not in Contexa user repository; proceeding with MFA challenge",
+                        context.getUsername());
+            } else {
+                user = userOptional.get();
+            }
         }
-
-        Optional<Users> userOptional = userRepository
-                .findByUsernameWithGroupsRolesAndPermissions(context.getUsername());
-
-        if (userOptional.isEmpty()) {
-            log.error("User not found for Zero Trust CHALLENGE: {}", context.getUsername());
-            return MfaDecision.blocked("Zero Trust CHALLENGE cannot verify user");
-        }
-
-        Users user = userOptional.get();
 
         Set<AuthType> availableFactors = getAvailableFactorsFromDsl(context);
         if (CollectionUtils.isEmpty(availableFactors)) {

@@ -60,13 +60,19 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
 
         String username = context.getUsername();
 
+        boolean hostOwned = isHostOwnedFlow(context);
         log.debug("[DefaultMfaPolicyEvaluator] findByUsernameWithGroupsRolesAndPermissions username={}", username);
-        Optional<Users> userOptional = userRepository.findByUsernameWithGroupsRolesAndPermissions(username);
-        if (userOptional.isEmpty()) {
+        Optional<Users> userOptional = userRepository != null
+                ? userRepository.findByUsernameWithGroupsRolesAndPermissions(username)
+                : Optional.empty();
+        if (userOptional.isEmpty() && !hostOwned) {
             log.error("User not found for MFA evaluation: {}", username);
             return MfaDecision.blocked("MFA policy could not verify user");
         }
-        Users user = userOptional.get();
+        if (userOptional.isEmpty()) {
+            log.debug("Host-owned user '{}' is not in Contexa user repository; evaluating MFA flow policy", username);
+        }
+        Users user = userOptional.orElse(null);
         boolean mfaRequired = evaluateMfaRequirement(user, context);
 
         if (!mfaRequired) {
@@ -110,10 +116,13 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
                 .build();
     }
 
-    private boolean evaluateMfaRequirement(Users user, FactorContext context) {
+    private boolean evaluateMfaRequirement(@Nullable Users user, FactorContext context) {
         String flowType = context.getFlowTypeName();
         boolean isMfaFlow = isMfaFlowType(flowType);
 
+        if (user == null) {
+            return isMfaFlow;
+        }
         if (!user.isMfaEnabled()) {
             if (!isMfaFlow) {
                 return false;
@@ -123,15 +132,16 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
         return isAdminUser(user);
     }
 
-    private MfaDecision.DecisionType determineDecisionType(Users user, FactorContext context) {
+    private MfaDecision.DecisionType determineDecisionType(@Nullable Users user, FactorContext context) {
         String actionStr = (String) context.getAttribute(FactorContextAttributes.Policy.ZERO_TRUST_ACTION);
         ZeroTrustAction action = null;
+        String subjectName = user != null ? user.getUsername() : context.getUsername();
 
         if (actionStr != null) {
             action = ZeroTrustAction.fromString(actionStr);
-        } else if (actionRedisRepository != null) {
+        } else if (actionRedisRepository != null && subjectName != null && !subjectName.isBlank()) {
             try {
-                String person = ZeroTrustUserKey.person(user.getUsername());
+                String person = ZeroTrustUserKey.person(subjectName);
                 boolean console = ConsoleSession.current() || ContexaSignInRealm.isAdminFlowType(context.getFlowTypeName());
                 String decisionKey = console ? ZeroTrustSubject.CONSOLE_KEY + person : person;
                 action = actionRedisRepository.getActionFromHash(decisionKey);
@@ -142,7 +152,7 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
                     }
                 }
             } catch (Exception e) {
-                log.error("Failed to read action from Redis for user: {}", user.getUsername(), e);
+                log.error("Failed to read action from Redis for user: {}", subjectName, e);
             }
         }
 
@@ -153,7 +163,7 @@ public class DefaultMfaPolicyEvaluator extends AbstractMfaPolicyEvaluator {
         return MfaDecision.DecisionType.CHALLENGED;
     }
 
-    private String buildReason(Users user, FactorContext context, MfaDecision.DecisionType decisionType) {
+    private String buildReason(@Nullable Users user, FactorContext context, MfaDecision.DecisionType decisionType) {
         StringBuilder reason = new StringBuilder();
 
         switch (decisionType) {
