@@ -23,7 +23,7 @@ import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionPrecedence;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustRedisKeys;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
-import io.contexa.contexacore.util.ErrorLogThrottle;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.Cursor;

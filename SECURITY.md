@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| 0.1.x | Yes |
+| 0.3.x | Yes |
 
 ## Reporting a Vulnerability
 
@@ -14,7 +14,7 @@ If you discover a security vulnerability in CONTEXA, report it responsibly.
 
 ### How to Report
 
-1. Email `contex73@gmail.com`
+1. Email `support@ctxa.ai`
 2. Include:
    - a clear description of the issue
    - reproduction steps

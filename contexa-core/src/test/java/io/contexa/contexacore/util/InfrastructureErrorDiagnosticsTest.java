@@ -18,6 +18,8 @@ package io.contexa.contexacore.util;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.ConnectException;
+
+import io.contexa.contexacore.utils.InfrastructureErrorDiagnostics;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.web.client.ResourceAccessException;

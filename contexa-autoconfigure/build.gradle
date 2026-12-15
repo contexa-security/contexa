@@ -19,7 +19,8 @@ dependencies {
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-client'
     compileOnly 'org.springframework.security:spring-security-oauth2-authorization-server'
 
-    compileOnly 'org.springframework.boot:spring-boot-starter-webflux'
+    compileOnly 'org.springframework:spring-webflux'
+    compileOnly 'io.projectreactor.netty:reactor-netty-http'
     compileOnly 'org.springframework.boot:spring-boot-actuator'
     // Spring Boot 4 split spring-boot-autoconfigure into a module per technology: the classes Contexa compiled against in
     // that one jar now come from these modules, on the same terms as the libraries around them.

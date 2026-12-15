@@ -509,7 +509,6 @@ public class BlockedUserService implements IBlockedUserRecorder {
                 && (stored == ZeroTrustAction.CHALLENGE || actionRedisRepository.challengeHeldSince(key) != null);
     }
 
-    @Protectable(verificationRequired = false)
     public List<BlockedUser> findBlockedUsers(String filter, String keyword) {
         String safeFilter = filter != null ? filter : "all";
         if (StringUtils.hasText(keyword)) {

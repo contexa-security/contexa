@@ -23,8 +23,8 @@ import io.contexa.contexacore.autonomous.tiered.cache.VectorStoreCacheLayer;
 import io.contexa.contexacore.std.rag.constants.VectorDocumentMetadata;
 import io.contexa.contexacore.std.rag.properties.PgVectorStoreProperties;
 import io.contexa.contexacore.std.rag.properties.VectorStoreRetryProperties;
-import io.contexa.contexacore.util.ErrorLogThrottle;
-import io.contexa.contexacore.util.InfrastructureErrorDiagnostics;
+import io.contexa.contexacore.utils.ErrorLogThrottle;
+import io.contexa.contexacore.utils.InfrastructureErrorDiagnostics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.ContentFormatter;
 import org.springframework.ai.document.DefaultContentFormatter;
@@ -33,7 +33,6 @@ import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 
 import io.contexa.contexacore.domain.VectorDocumentType;
-import io.contexa.contexacore.std.rag.service.VectorOperations.VectorStoreException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;

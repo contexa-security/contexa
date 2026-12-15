@@ -27,7 +27,7 @@ import io.contexa.contexacore.autonomous.context.support.ArgumentOriginLines;
 import io.contexa.contexacore.autonomous.event.support.InvocationArguments;
 import io.contexa.contexacore.autonomous.repository.InMemoryZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
-import io.contexa.contexacore.util.SensitiveValueSanitizer;
+import io.contexa.contexacore.utils.SensitiveValueSanitizer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -38,7 +38,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 

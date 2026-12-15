@@ -13,7 +13,7 @@
  * License for the specific language governing permissions and limitations
  * under the License.
  */
-package io.contexa.contexaidentity.security.statemachine.config.kyro;
+package io.contexa.contexaidentity.security.statemachine.config.kryo;
 
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.Serializer;
@@ -32,7 +32,7 @@ public class UnmodifiableListSerializer extends Serializer<Collection<?>> {
 
     @Override
     public void write(Kryo kryo, Output output, Collection<?> object) {
-        
+
         output.writeInt(object.size(), true);
         for (Object element : object) {
             kryo.writeClassAndObject(output, element);
@@ -42,7 +42,7 @@ public class UnmodifiableListSerializer extends Serializer<Collection<?>> {
     @Override
     public Collection<?> read(Kryo kryo, Input input, Class<? extends Collection<?>> type) {
         int size = MfaKryoCompat.readBoundedCollectionSize(input);
-        ArrayList<Object> list = new ArrayList<>(size); 
+        ArrayList<Object> list = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             list.add(kryo.readClassAndObject(input));
         }

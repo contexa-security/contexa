@@ -26,7 +26,7 @@ import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegra
 import io.contexa.contexaidentity.security.statemachine.action.*;
 import io.contexa.contexaidentity.security.statemachine.config.MfaStateMachineConfiguration;
 import io.contexa.contexaidentity.security.statemachine.config.StateMachineProperties;
-import io.contexa.contexaidentity.security.statemachine.config.kyro.MfaKryoStateMachineSerialisationService;
+import io.contexa.contexaidentity.security.statemachine.config.kryo.MfaKryoStateMachineSerialisationService;
 import io.contexa.contexaidentity.security.statemachine.core.persist.ApplicationStateMachineKeyspaces;
 import io.contexa.contexaidentity.security.statemachine.core.persist.ExpiringRedisRepositoryStateMachinePersist;
 import io.contexa.contexaidentity.security.statemachine.core.persist.InMemoryStateMachinePersist;

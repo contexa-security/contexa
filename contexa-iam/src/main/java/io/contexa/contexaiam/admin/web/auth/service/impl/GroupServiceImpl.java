@@ -86,7 +86,6 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
     // The console's own administration of its groups, behind ROLE_ADMIN like the users and roles beside it: not a
     // resource of the business whose prompts are certified, so the certificate gate is not asked (verificationRequired).
     @CacheEvict(value = "usersWithAuthorities", allEntries = true)
-    @Protectable(verificationRequired = false)
     public Group createGroup(Group group, List<Long> selectedRoleIds) {
         // First in the transaction: the console's lock (LastAdministratorGuard.serializeChanges). A creation of the same
         // name that came a moment before is committed by the time this one has the lock, and is found below; the unique
@@ -130,7 +129,6 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
         return groupRepository.findAllWithRolesAndUsers();
     }
     @Override
-    @Protectable(verificationRequired = false)
     public Page<Group> searchGroups(String keyword, Pageable pageable) {
         if (StringUtils.hasText(keyword)) {
             String trimmedKeyword = keyword.trim();
@@ -147,7 +145,6 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
     // The console's own administration of its groups, behind ROLE_ADMIN like the users and roles beside it: not a
     // resource of the business whose prompts are certified, so the certificate gate is not asked (verificationRequired).
     @CacheEvict(value = "usersWithAuthorities", allEntries = true)
-    @Protectable(verificationRequired = false)
     public void deleteGroup(Long id) {
         // First in the transaction: a change of who administers the console waits for the one before it.
         lastAdministratorGuard.serializeChanges();
@@ -172,7 +169,6 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
     // The console's own administration of its groups, behind ROLE_ADMIN like the users and roles beside it: not a
     // resource of the business whose prompts are certified, so the certificate gate is not asked (verificationRequired).
     @CacheEvict(value = "usersWithAuthorities", allEntries = true)
-    @Protectable(verificationRequired = false)
     public Group updateGroup(Group group, List<Long> selectedRoleIds) {
         lastAdministratorGuard.serializeChanges();
         List<String> administrators = lastAdministratorGuard.administrators();

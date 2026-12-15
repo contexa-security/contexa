@@ -44,7 +44,6 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
     // the passkey scenario reads the stores Spring Security 7 keeps in its own WebAuthn module
     testImplementation 'org.springframework.security:spring-security-webauthn'
-    testImplementation 'org.springframework.boot:spring-boot-starter-webflux'
     testImplementation 'org.awaitility:awaitility'
     // the clients of the distributed mode, for the test that reads the threads Contexa starts in it
     testImplementation 'org.redisson:redisson:4.8.0'
@@ -108,60 +107,6 @@ tasks.named('bootJar') {
     classpath = files(sourceSets.main.output, configurations.standaloneImageRuntimeClasspath)
 }
 
-tasks.named('test') {
-    useJUnitPlatform()
-    def benchmarkSamples = System.getProperty('sandbox.prompt.benchmark.samples') ?: System.getenv('SANDBOX_PROMPT_BENCHMARK_SAMPLES')
-    if (benchmarkSamples) {
-        systemProperty 'sandbox.prompt.benchmark.samples', benchmarkSamples
-    }
-    def benchmarkRounds = System.getProperty('sandbox.prompt.benchmark.rounds') ?: System.getenv('SANDBOX_PROMPT_BENCHMARK_ROUNDS')
-    if (benchmarkRounds) {
-        systemProperty 'sandbox.prompt.benchmark.rounds', benchmarkRounds
-    }
-    def benchmarkScenarios = System.getProperty('sandbox.prompt.benchmark.scenarios') ?: System.getenv('SANDBOX_PROMPT_BENCHMARK_SCENARIOS')
-    if (benchmarkScenarios) {
-        systemProperty 'sandbox.prompt.benchmark.scenarios', benchmarkScenarios
-    }
-    def decisionRealLlm = System.getProperty('sandbox.decision.real-llm') ?: System.getenv('SANDBOX_DECISION_REAL_LLM')
-    if (decisionRealLlm) {
-        systemProperty 'sandbox.decision.real-llm', decisionRealLlm
-    }
-    def decisionModelId = System.getProperty('sandbox.decision.model-id') ?: System.getenv('SANDBOX_DECISION_MODEL_ID')
-    if (decisionModelId) {
-        systemProperty 'sandbox.decision.model-id', decisionModelId
-    }
-    def decisionSamples = System.getProperty('sandbox.decision.samples') ?: System.getenv('SANDBOX_DECISION_SAMPLES')
-    if (decisionSamples) {
-        systemProperty 'sandbox.decision.samples', decisionSamples
-    }
-    def decisionRounds = System.getProperty('sandbox.decision.rounds') ?: System.getenv('SANDBOX_DECISION_ROUNDS')
-    if (decisionRounds) {
-        systemProperty 'sandbox.decision.rounds', decisionRounds
-    }
-    def decisionScenarios = System.getProperty('sandbox.decision.scenarios') ?: System.getenv('SANDBOX_DECISION_SCENARIOS')
-    if (decisionScenarios) {
-        systemProperty 'sandbox.decision.scenarios', decisionScenarios
-    }
-    def decisionTemperature = System.getProperty('sandbox.decision.temperature') ?: System.getenv('SANDBOX_DECISION_TEMPERATURE')
-    if (decisionTemperature) {
-        systemProperty 'sandbox.decision.temperature', decisionTemperature
-    }
-    def decisionSingleMetric = System.getProperty('sandbox.decision.single-metric') ?: System.getenv('SANDBOX_DECISION_SINGLE_METRIC')
-    if (decisionSingleMetric) {
-        systemProperty 'sandbox.decision.single-metric', decisionSingleMetric
-    }
-    def officialSubmissionRefresh = System.getProperty('sandbox.official.submission.refresh') ?: System.getenv('SANDBOX_OFFICIAL_SUBMISSION_REFRESH')
-    if (officialSubmissionRefresh) {
-        systemProperty 'sandbox.official.submission.refresh', officialSubmissionRefresh
-    }
-}
-
-tasks.named('processResources') {
-    exclude 'templates/test/token-test.html'
-    exclude 'static/js/token-test.js'
-    exclude 'static/css/token-test.css'
-}
-
 // Spring Boot secures an application when this is on its class path: adding the starter alone must change nothing.
 tasks.register('verifyStarterLeavesSecurityToTheApplication') {
     group = 'verification'
@@ -174,6 +119,31 @@ tasks.register('verifyStarterLeavesSecurityToTheApplication') {
         }
         if (!forbidden.isEmpty()) {
             throw new GradleException("The starter brings Spring Security to the application: ${forbidden*.name.sort().join(', ')}")
+        }
+    }
+}
+
+// Contexa runs on the servlet stack: the starter keeps only the reactive client libraries (spring-webflux and
+// reactor-netty-http) and must not pull Spring Boot's WebFlux server, Netty server, or WebClient auto-configurations
+// into a host application.
+tasks.register('verifyStarterLeavesWebFluxServerToTheApplication') {
+    group = 'verification'
+    description = 'Fails when the starter brings Spring Boot WebFlux/Netty web server or WebClient auto-configurations.'
+    doLast {
+        def forbiddenNames = [
+                'spring-boot-starter-webflux',
+                'spring-boot-webflux',
+                'spring-boot-starter-reactor-netty',
+                'spring-boot-reactor-netty',
+                'spring-boot-starter-webclient',
+                'spring-boot-webclient'
+        ] as Set
+        def forbidden = configurations.runtimeClasspath.resolvedConfiguration.resolvedArtifacts.findAll { artifact ->
+            def id = artifact.moduleVersion.id
+            id.group == 'org.springframework.boot' && forbiddenNames.contains(id.name)
+        }
+        if (!forbidden.isEmpty()) {
+            throw new GradleException("The starter brings WebFlux/WebClient Boot modules to the application: ${forbidden*.name.sort().join(', ')}")
         }
     }
 }
@@ -211,10 +181,12 @@ def withoutPasskeyLibraryClasspathTest = tasks.register('withoutPasskeyLibraryCl
 }
 
 tasks.named('test') {
+    useJUnitPlatform()
     exclude withoutPasskeyLibraryTests
 }
 
 tasks.named('check') {
     dependsOn tasks.named('verifyStarterLeavesSecurityToTheApplication')
+    dependsOn tasks.named('verifyStarterLeavesWebFluxServerToTheApplication')
     dependsOn withoutPasskeyLibraryClasspathTest
 }

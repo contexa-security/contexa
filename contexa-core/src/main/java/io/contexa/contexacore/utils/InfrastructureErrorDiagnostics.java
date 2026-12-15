@@ -13,7 +13,7 @@
  * License for the specific language governing permissions and limitations
  * under the License.
  */
-package io.contexa.contexacore.util;
+package io.contexa.contexacore.utils;
 
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;

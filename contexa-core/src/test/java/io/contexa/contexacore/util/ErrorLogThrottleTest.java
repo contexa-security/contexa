@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.util;
 
+import io.contexa.contexacore.utils.ErrorLogThrottle;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

@@ -15,7 +15,11 @@ dependencies {
     api project(':contexa-common')
     compileOnly 'org.springframework.boot:spring-boot-starter-security'
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-client'
-    api 'org.springframework.boot:spring-boot-starter-webflux'
+    // Client-only reactive libraries: WebClient/RouterFunction (spring-webflux) and Reactor Netty HTTP client
+    // (reactor-netty-http, required for immediate TCP close on model-call timeout and isolated event loops),
+    // without pulling Spring Boot's WebFlux or Reactor Netty web server auto-configurations onto the servlet stack.
+    api 'org.springframework:spring-webflux'
+    api 'io.projectreactor.netty:reactor-netty-http'
     compileOnly 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 
@@ -85,8 +89,4 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
-}
-
-tasks.named('processResources') {
-    exclude 'static/soar-approval.html'
 }
