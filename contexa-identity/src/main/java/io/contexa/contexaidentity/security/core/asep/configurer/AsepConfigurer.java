@@ -135,14 +135,13 @@ public final class AsepConfigurer implements SecurityConfigurer {
         AnnotationAwareOrderComparator.sort(finalReturnValueHandlers);
 
         boolean hasCustomAsep = !collectedCustomArgumentResolvers.isEmpty() || !collectedCustomReturnValueHandlers.isEmpty();
-        boolean hasMappings = this.methodRegistry.hasAnyMappings();
-        if (!hasCustomAsep && !hasMappings) {
+        if (!hasCustomAsep) {
             return;
         }
 
         SecurityExceptionHandlerInvoker handlerInvoker = new SecurityExceptionHandlerInvoker(finalArgumentResolvers, finalReturnValueHandlers);
         ASEPFilter asepFilter = new ASEPFilter(this.methodRegistry, handlerInvoker, this.messageConverters);
-        http.addFilterAfter(asepFilter, ExceptionTranslationFilter.class);
+        http.addFilterBefore(asepFilter, ExceptionTranslationFilter.class);
 
     }
 

@@ -20,12 +20,15 @@ import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexaidentity.security.core.asep.configurer.AsepConfigurer;
+import io.contexa.contexaidentity.security.core.asep.dsl.FormAsepAttributes;
 import io.contexa.contexaidentity.security.core.asep.filter.ASEPFilter;
 import io.contexa.contexaidentity.security.core.asep.handler.SecurityExceptionHandlerMethodRegistry;
+import io.contexa.contexaidentity.security.core.asep.handler.argumentresolver.SecurityHandlerMethodArgumentResolver;
 import io.contexa.contexaidentity.security.core.bootstrap.customizer.PasskeyFilterCustomizer;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.context.FlowContext;
+import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
 import io.contexa.contexaidentity.security.handler.logout.SessionLogoutStrategy;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
@@ -57,33 +60,41 @@ import static org.mockito.Mockito.when;
 class ContexaIdentityDslFixesRegressionTest {
 
     @Test
-    @DisplayName("DSL-Fix #1: AsepConfigurer registers ASEPFilter only when mappings or custom ASEP resolvers exist")
+    @DisplayName("DSL-Fix #1: AsepConfigurer registers ASEPFilter before ExceptionTranslationFilter only when custom ASEP is configured on the flow")
     void asepConfigurerRegistersFilterOnlyWhenConfigured() throws Exception {
-        SecurityExceptionHandlerMethodRegistry emptyRegistry = mock(SecurityExceptionHandlerMethodRegistry.class);
-        when(emptyRegistry.hasAnyMappings()).thenReturn(false);
+        SecurityExceptionHandlerMethodRegistry registry = mock(SecurityExceptionHandlerMethodRegistry.class);
+        when(registry.hasAnyMappings()).thenReturn(true);
 
-        AsepConfigurer emptyConfigurer = new AsepConfigurer(emptyRegistry, List.of(), List.of(), List.of(), Map.of());
-        HttpSecurity httpEmpty = mock(HttpSecurity.class);
-        AuthenticationFlowConfig flow = new AuthenticationFlowConfig.Builder("form_flow")
+        AsepConfigurer configurer = new AsepConfigurer(registry, List.of(), List.of(), List.of(), Map.of());
+        HttpSecurity httpDefault = mock(HttpSecurity.class);
+        AuthenticationFlowConfig defaultFlow = new AuthenticationFlowConfig.Builder("form_flow")
                 .stepConfigs(List.of(new AuthenticationStepConfig(AuthType.FORM.name().toLowerCase(), 1)))
                 .build();
-        FlowContext ctxEmpty = mock(FlowContext.class);
-        when(ctxEmpty.http()).thenReturn(httpEmpty);
-        when(ctxEmpty.flow()).thenReturn(flow);
+        FlowContext ctxDefault = mock(FlowContext.class);
+        when(ctxDefault.http()).thenReturn(httpDefault);
+        when(ctxDefault.flow()).thenReturn(defaultFlow);
 
-        emptyConfigurer.configure(ctxEmpty);
-        verify(httpEmpty, never()).addFilterAfter(any(), any());
+        configurer.configure(ctxDefault);
+        verify(httpDefault, never()).addFilterBefore(any(), any());
+        verify(httpDefault, never()).addFilterAfter(any(), any());
 
-        SecurityExceptionHandlerMethodRegistry mappedRegistry = mock(SecurityExceptionHandlerMethodRegistry.class);
-        when(mappedRegistry.hasAnyMappings()).thenReturn(true);
-        AsepConfigurer mappedConfigurer = new AsepConfigurer(mappedRegistry, List.of(), List.of(), List.of(), Map.of());
-        HttpSecurity httpMapped = mock(HttpSecurity.class);
-        FlowContext ctxMapped = mock(FlowContext.class);
-        when(ctxMapped.http()).thenReturn(httpMapped);
-        when(ctxMapped.flow()).thenReturn(flow);
+        FormAsepAttributes attrs = mock(FormAsepAttributes.class);
+        when(attrs.getCustomArgumentResolvers()).thenReturn(List.of(mock(SecurityHandlerMethodArgumentResolver.class)));
+        when(attrs.getCustomReturnValueHandlers()).thenReturn(List.of());
+        FormOptions formOpts = mock(FormOptions.class);
+        when(formOpts.getAsepAttributes()).thenReturn(attrs);
+        AuthenticationStepConfig customStep = new AuthenticationStepConfig(AuthType.FORM.name().toLowerCase(), 1);
+        customStep.addOption(AuthenticationStepConfig.OPTIONS_KEY, formOpts);
+        AuthenticationFlowConfig customFlow = new AuthenticationFlowConfig.Builder("form_custom")
+                .stepConfigs(List.of(customStep))
+                .build();
+        HttpSecurity httpCustom = mock(HttpSecurity.class);
+        FlowContext ctxCustom = mock(FlowContext.class);
+        when(ctxCustom.http()).thenReturn(httpCustom);
+        when(ctxCustom.flow()).thenReturn(customFlow);
 
-        mappedConfigurer.configure(ctxMapped);
-        verify(httpMapped).addFilterAfter(any(ASEPFilter.class), eq(ExceptionTranslationFilter.class));
+        configurer.configure(ctxCustom);
+        verify(httpCustom).addFilterBefore(any(ASEPFilter.class), eq(ExceptionTranslationFilter.class));
     }
 
     @Test
