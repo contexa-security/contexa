@@ -25,7 +25,7 @@ This repository contains the open-source core platform. Commercial and enterpris
 2. Create a branch from `main`
 3. Keep the change focused
 4. Add or update tests when needed
-5. Run `./gradlew clean compileJava` and `./gradlew test` before submitting
+5. Run `./gradlew clean compileJava` and `./gradlew check` before submitting
 6. Open the pull request against `main`
 
 ## Development Setup
@@ -47,10 +47,10 @@ cd contexa
 
 ### Test
 
-Run the full test suite before opening a pull request:
+Run the full verification suite (tests, starter classpath guards, and variant classpath tests) before opening a pull request:
 
 ```bash
-./gradlew test
+./gradlew check
 ```
 
 Run the tests for a single module to iterate faster:

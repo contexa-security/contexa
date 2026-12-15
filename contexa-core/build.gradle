@@ -90,7 +90,3 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
-
-tasks.named('processResources') {
-    exclude 'static/soar-approval.html'
-}
