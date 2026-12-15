@@ -15,9 +15,10 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.auth;
 
+import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexacore.security.AISessionSecurityContextRepository;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.dsl.option.RestOptions;
-import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexaidentity.security.handler.OAuth2SingleAuthFailureHandler;
 import io.contexa.contexaidentity.security.handler.OAuth2SingleAuthSuccessHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
@@ -28,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.web.context.SecurityContextRepository;
 
 @Slf4j
 public abstract class BaseRestAuthenticationAdapter<T extends AbstractHttpConfigurer<T, HttpSecurity>>
@@ -45,14 +47,39 @@ public abstract class BaseRestAuthenticationAdapter<T extends AbstractHttpConfig
                                          PlatformAuthenticationFailureHandler failureHandler) throws Exception {
 
         T configurer = createConfigurer();
+        StateType stateType = resolveStateType(http, currentFlow);
 
         http.with(configurer, config -> {
             configureRestAuthentication(config, opts, successHandler, failureHandler);
-
-            if (opts.getSecurityContextRepository() != null) {
-                configureSecurityContext(config, opts);
-            }
+            configureSecurityContext(config, opts, http, stateType, currentFlow);
         });
+    }
+
+    /**
+     * Common security context configuration for all REST-based adapters.
+     * Mirrors {@link BaseFormAuthenticationAdapter} so an active {@link AISessionSecurityContextRepository}
+     * cannot be bypassed in {@link StateType#SESSION} state.
+     */
+    protected void configureSecurityContext(T configurer, RestOptions opts, HttpSecurity http,
+                                            StateType stateType, AuthenticationFlowConfig currentFlow) {
+        if (stateType == StateType.SESSION) {
+            SecurityContextRepository existing = http.getSharedObject(SecurityContextRepository.class);
+            if (existing instanceof AISessionSecurityContextRepository) {
+                SecurityContextRepository requested = opts.getSecurityContextRepository();
+                if (requested != null && requested != existing) {
+                    log.warn("Flow '{}': custom securityContextRepository ({}) configured on adapter '{}' is ignored in "
+                                    + "SESSION state because AISessionSecurityContextRepository is active and must remain in place.",
+                            currentFlow != null ? currentFlow.getTypeName() : "?",
+                            requested.getClass().getName(),
+                            getId());
+                }
+                applySecurityContextRepository(configurer, existing);
+                return;
+            }
+        }
+        if (opts.getSecurityContextRepository() != null) {
+            applySecurityContextRepository(configurer, opts.getSecurityContextRepository());
+        }
     }
 
     @Override
@@ -77,5 +104,5 @@ public abstract class BaseRestAuthenticationAdapter<T extends AbstractHttpConfig
                                                         PlatformAuthenticationSuccessHandler successHandler,
                                                         PlatformAuthenticationFailureHandler failureHandler);
 
-    protected abstract void configureSecurityContext(T configurer, RestOptions opts);
+    protected abstract void applySecurityContextRepository(T configurer, SecurityContextRepository repository);
 }

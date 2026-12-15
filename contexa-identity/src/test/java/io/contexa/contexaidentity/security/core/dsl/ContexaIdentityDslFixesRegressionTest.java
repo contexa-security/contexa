@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.core.dsl;
 
+import io.contexa.contexacommon.entity.Users;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
@@ -442,5 +443,87 @@ class ContexaIdentityDslFixesRegressionTest {
         Authentication converted = PasskeyAuthentications.asContexaAccount(
                 new WebAuthnAuthentication(customEntity, AuthorityUtils.createAuthorityList("ROLE_USER")));
         assertThat(converted.getName()).isEqualTo("alice");
+    }
+
+    @Test
+    @DisplayName("DSL-Fix #13: explicit requiredFactors(1) is honored for admin users while unspecified preserves admin minimum of 2")
+    void explicitRequiredFactorsHonoredForAdminWhileUnspecifiedKeepsMinimumTwo() {
+        Users admin = mock(Users.class);
+        when(admin.getUsername()).thenReturn("admin");
+        when(admin.getRoleNames()).thenReturn(List.of("ROLE_ADMIN"));
+        when(admin.isMfaEnabled()).thenReturn(true);
+
+        Users member = mock(Users.class);
+        when(member.getUsername()).thenReturn("member");
+        when(member.getRoleNames()).thenReturn(List.of("ROLE_USER"));
+        when(member.isMfaEnabled()).thenReturn(true);
+
+        UserRepository userRepo = mock(UserRepository.class);
+        when(userRepo.findByUsernameWithGroupsRolesAndPermissions("admin")).thenReturn(Optional.of(admin));
+        when(userRepo.findByUsernameWithGroupsRolesAndPermissions("member")).thenReturn(Optional.of(member));
+        ZeroTrustActionRepository actionRepo = mock(ZeroTrustActionRepository.class);
+
+        AuthenticationStepConfig primaryStep = new AuthenticationStepConfig();
+        primaryStep.setType("form");
+        primaryStep.setPrimary(true);
+        AuthenticationStepConfig ottStep = new AuthenticationStepConfig();
+        ottStep.setType("ott");
+        ottStep.setPrimary(false);
+        AuthenticationStepConfig passkeyStep = new AuthenticationStepConfig();
+        passkeyStep.setType("passkey");
+        passkeyStep.setPrimary(false);
+
+        AuthenticationFlowConfig explicitOne = mock(AuthenticationFlowConfig.class);
+        when(explicitOne.getTypeName()).thenReturn("mfa_explicit_one");
+        when(explicitOne.getRequiredFactorCount()).thenReturn(1);
+        when(explicitOne.getStepConfigs()).thenReturn(List.of(primaryStep, ottStep, passkeyStep));
+        when(explicitOne.getRegisteredFactorOptions()).thenReturn(Map.of(
+                AuthType.OTT, mock(AuthenticationProcessingOptions.class),
+                AuthType.PASSKEY, mock(AuthenticationProcessingOptions.class)));
+
+        AuthenticationFlowConfig unspecified = mock(AuthenticationFlowConfig.class);
+        when(unspecified.getTypeName()).thenReturn("mfa_unspecified");
+        when(unspecified.getRequiredFactorCount()).thenReturn(-1);
+        when(unspecified.getStepConfigs()).thenReturn(List.of(primaryStep, ottStep));
+        when(unspecified.getRegisteredFactorOptions()).thenReturn(Map.of(
+                AuthType.OTT, mock(AuthenticationProcessingOptions.class),
+                AuthType.PASSKEY, mock(AuthenticationProcessingOptions.class)));
+
+        PlatformConfig platformConfig = mock(PlatformConfig.class);
+        when(platformConfig.getFlows()).thenReturn(List.of(explicitOne, unspecified));
+
+        ApplicationContext ctx = mock(ApplicationContext.class);
+        when(ctx.getEnvironment()).thenReturn(new MockEnvironment()
+                .withProperty("contexa.bridge.ownership", "CONTEXA_OWNED"));
+        when(ctx.getBean(PlatformConfig.class)).thenReturn(platformConfig);
+
+        DefaultMfaPolicyEvaluator defEval = new DefaultMfaPolicyEvaluator(userRepo, ctx, actionRepo);
+        ZeroTrustPolicyEvaluator ztEval = new ZeroTrustPolicyEvaluator(userRepo, ctx, actionRepo, new SecurityZeroTrustProperties());
+
+        TestingAuthenticationToken adminAuth = new TestingAuthenticationToken("admin", null, "ROLE_ADMIN");
+        adminAuth.setAuthenticated(true);
+        TestingAuthenticationToken memberAuth = new TestingAuthenticationToken("member", null, "ROLE_USER");
+        memberAuth.setAuthenticated(true);
+
+        FactorContext adminExplicitDefCtx = new FactorContext("sid-ae-d", adminAuth, MfaState.AWAITING_FACTOR_SELECTION, "mfa_explicit_one");
+        FactorContext adminExplicitZtCtx = new FactorContext("sid-ae-z", adminAuth, MfaState.AWAITING_FACTOR_SELECTION, "mfa_explicit_one");
+        MfaDecision defAdminExplicit = defEval.evaluatePolicy(adminExplicitDefCtx);
+        MfaDecision ztAdminExplicit = ztEval.evaluatePolicy(adminExplicitZtCtx);
+        assertThat(defAdminExplicit.getFactorCount()).isEqualTo(1);
+        assertThat(defAdminExplicit.getRequiredFactors()).hasSize(1);
+        assertThat(ztAdminExplicit.getFactorCount()).isEqualTo(1);
+        assertThat(ztAdminExplicit.getRequiredFactors()).hasSize(1);
+
+        FactorContext adminUnspecifiedDefCtx = new FactorContext("sid-au-d", adminAuth, MfaState.AWAITING_FACTOR_SELECTION, "mfa_unspecified");
+        FactorContext adminUnspecifiedZtCtx = new FactorContext("sid-au-z", adminAuth, MfaState.AWAITING_FACTOR_SELECTION, "mfa_unspecified");
+        MfaDecision defAdminUnspecified = defEval.evaluatePolicy(adminUnspecifiedDefCtx);
+        MfaDecision ztAdminUnspecified = ztEval.evaluatePolicy(adminUnspecifiedZtCtx);
+        assertThat(defAdminUnspecified.getFactorCount()).isEqualTo(2);
+        assertThat(defAdminUnspecified.getRequiredFactors()).hasSize(2);
+        assertThat(ztAdminUnspecified.getFactorCount()).isEqualTo(2);
+        assertThat(ztAdminUnspecified.getRequiredFactors()).hasSize(2);
+
+        FactorContext memberUnspecifiedCtx = new FactorContext("sid-mu", memberAuth, MfaState.AWAITING_FACTOR_SELECTION, "mfa_unspecified");
+        assertThat(defEval.evaluatePolicy(memberUnspecifiedCtx).getFactorCount()).isEqualTo(1);
     }
 }

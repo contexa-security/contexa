@@ -192,7 +192,12 @@ public abstract class AbstractMfaPolicyEvaluator implements MfaPolicyEvaluator {
     }
 
     protected int determineFactorCount(@Nullable Users user, FactorContext context) {
-        int baseCount = getBaseFactorCountFromConfig(context.getFlowTypeName());
+        AuthenticationFlowConfig mfaFlowConfig = findMfaFlowConfigFromContext(context.getFlowTypeName());
+        if (mfaFlowConfig != null && mfaFlowConfig.getRequiredFactorCount() > 0) {
+            return mfaFlowConfig.getRequiredFactorCount();
+        }
+
+        int baseCount = getBaseFactorCountFromConfig(mfaFlowConfig);
 
         if (user != null && isAdminUser(user)) {
             baseCount = Math.max(baseCount, 2);
@@ -201,14 +206,9 @@ public abstract class AbstractMfaPolicyEvaluator implements MfaPolicyEvaluator {
         return baseCount;
     }
 
-    private int getBaseFactorCountFromConfig(@Nullable String flowTypeName) {
-        AuthenticationFlowConfig mfaFlowConfig = findMfaFlowConfigFromContext(flowTypeName);
+    private int getBaseFactorCountFromConfig(@Nullable AuthenticationFlowConfig mfaFlowConfig) {
         if (mfaFlowConfig == null) {
             return 1;
-        }
-
-        if (mfaFlowConfig.getRequiredFactorCount() > 0) {
-            return mfaFlowConfig.getRequiredFactorCount();
         }
 
         long mfaStepCount = mfaFlowConfig.getStepConfigs().stream()

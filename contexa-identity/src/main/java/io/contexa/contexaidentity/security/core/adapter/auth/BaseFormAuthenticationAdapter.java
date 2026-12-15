@@ -94,6 +94,15 @@ public abstract class BaseFormAuthenticationAdapter<T extends AbstractHttpConfig
         }
         SecurityContextRepository existing = http.getSharedObject(SecurityContextRepository.class);
         if (existing instanceof AISessionSecurityContextRepository) {
+            SecurityContextRepository requested = opts.getSecurityContextRepository();
+            if (requested != null && requested != existing) {
+                AuthenticationFlowConfig flow = http.getSharedObject(AuthenticationFlowConfig.class);
+                log.warn("Flow '{}': custom securityContextRepository ({}) configured on adapter '{}' is ignored in "
+                                + "SESSION state because AISessionSecurityContextRepository is active and must remain in place.",
+                        flow != null ? flow.getTypeName() : "?",
+                        requested.getClass().getName(),
+                        getId());
+            }
             applySecurityContextRepository(configurer, existing);
         } else if (opts.getSecurityContextRepository() != null) {
             applySecurityContextRepository(configurer, opts.getSecurityContextRepository());

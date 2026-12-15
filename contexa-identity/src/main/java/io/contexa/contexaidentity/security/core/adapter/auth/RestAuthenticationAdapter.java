@@ -31,6 +31,7 @@ import java.util.Objects;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextRepository;
 
 public final class RestAuthenticationAdapter extends BaseRestAuthenticationAdapter<RestAuthenticationConfigurer<HttpSecurity>> {
 
@@ -72,9 +73,9 @@ public final class RestAuthenticationAdapter extends BaseRestAuthenticationAdapt
     }
 
     @Override
-    protected void configureSecurityContext(RestAuthenticationConfigurer configurer,
-                                            RestOptions opts) {
-        configurer.securityContextRepository(opts.getSecurityContextRepository());
+    protected void applySecurityContextRepository(RestAuthenticationConfigurer configurer,
+                                                  SecurityContextRepository repository) {
+        configurer.securityContextRepository(repository);
     }
 
     @Override

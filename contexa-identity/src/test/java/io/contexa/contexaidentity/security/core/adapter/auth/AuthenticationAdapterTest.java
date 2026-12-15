@@ -17,10 +17,12 @@ package io.contexa.contexaidentity.security.core.adapter.auth;
 
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacore.security.AISessionSecurityContextRepository;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.config.StateConfig;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
+import io.contexa.contexaidentity.security.core.dsl.configurer.impl.MfaRestAuthenticationConfigurer;
 import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.OttOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
@@ -208,6 +210,53 @@ class AuthenticationAdapterTest {
                 logger.detachAppender(said);
             }
         }
+        @Test
+        @DisplayName("retains AISessionSecurityContextRepository and logs WARN when custom repository is supplied in SESSION state")
+        @SuppressWarnings("unchecked")
+        void retainsAiSessionRepositoryAndWarnsOnCustomRepository() throws Exception {
+            AISessionSecurityContextRepository aiRepo = mock(AISessionSecurityContextRepository.class);
+            SecurityContextRepository customRepo = mock(SecurityContextRepository.class);
+            when(httpSecurity.getSharedObject(SecurityContextRepository.class)).thenReturn(aiRepo);
+            when(currentFlow.getTypeName()).thenReturn("form");
+
+            FormOptions options = mock(FormOptions.class);
+            when(options.getSecurityContextRepository()).thenReturn(customRepo);
+            AuthenticationStepConfig step = new AuthenticationStepConfig();
+            step.setType("form");
+            step.getOptions().put(AuthenticationStepConfig.OPTIONS_KEY, options);
+
+            FormLoginConfigurer<HttpSecurity> mockConfigurer = mock(FormLoginConfigurer.class);
+            when(mockConfigurer.loginProcessingUrl(any())).thenReturn(mockConfigurer);
+            when(mockConfigurer.usernameParameter(any())).thenReturn(mockConfigurer);
+            when(mockConfigurer.passwordParameter(any())).thenReturn(mockConfigurer);
+            when(mockConfigurer.permitAll()).thenReturn(mockConfigurer);
+            when(mockConfigurer.loginPage(any())).thenReturn(mockConfigurer);
+            when(mockConfigurer.securityContextRepository(any())).thenReturn(mockConfigurer);
+            doAnswer(invocation -> {
+                Customizer<FormLoginConfigurer<HttpSecurity>> customizer = invocation.getArgument(1);
+                customizer.customize(mockConfigurer);
+                return httpSecurity;
+            }).when(httpSecurity).with(any(FormLoginConfigurer.class), any(Customizer.class));
+
+            Logger logger = (Logger) LoggerFactory.getLogger(BaseFormAuthenticationAdapter.class);
+            ListAppender<ILoggingEvent> said = new ListAppender<>();
+            said.start();
+            logger.addAppender(said);
+            try {
+                adapter.apply(httpSecurity, List.of(step), stateConfig);
+                verify(mockConfigurer).securityContextRepository(aiRepo);
+                verify(mockConfigurer, never()).securityContextRepository(customRepo);
+                assertThat(said.list).singleElement().satisfies(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(event.getFormattedMessage())
+                            .contains("Flow 'form'")
+                            .contains("adapter 'form'")
+                            .contains("AISessionSecurityContextRepository");
+                });
+            } finally {
+                logger.detachAppender(said);
+            }
+        }
     }
 
     @Nested
@@ -284,6 +333,127 @@ class AuthenticationAdapterTest {
             MockHttpServletResponse atTheOldAddress = new MockHttpServletResponse();
             page.doFilter(theOldAddress, atTheOldAddress, rest);
             verify(rest).doFilter(theOldAddress, atTheOldAddress);
+        }
+
+        @Test
+        @DisplayName("retains AISessionSecurityContextRepository and logs WARN when custom repository is supplied in SESSION state")
+        @SuppressWarnings("unchecked")
+        void retainsAiSessionRepositoryAndWarnsOnCustomRepository() throws Exception {
+            AISessionSecurityContextRepository aiRepo = mock(AISessionSecurityContextRepository.class);
+            SecurityContextRepository customRepo = mock(SecurityContextRepository.class);
+            when(httpSecurity.getSharedObject(SecurityContextRepository.class)).thenReturn(aiRepo);
+            when(currentFlow.getTypeName()).thenReturn("rest");
+            when(applicationContext.getBean(MessageSource.class)).thenReturn(mock(MessageSource.class));
+            when(httpSecurity.getSharedObject(ApplicationContext.class)).thenReturn(applicationContext);
+
+            RestOptions options = mock(RestOptions.class);
+            when(options.getLoginProcessingUrl()).thenReturn("/api/login");
+            when(options.getSecurityContextRepository()).thenReturn(customRepo);
+            AuthenticationStepConfig step = new AuthenticationStepConfig();
+            step.setType("rest");
+            step.getOptions().put(AuthenticationStepConfig.OPTIONS_KEY, options);
+
+            RestAuthenticationConfigurer<HttpSecurity> mockConfigurer = mock(RestAuthenticationConfigurer.class);
+            when(mockConfigurer.loginProcessingUrl(any())).thenReturn(mockConfigurer);
+            doAnswer(invocation -> {
+                Customizer<RestAuthenticationConfigurer<HttpSecurity>> customizer = invocation.getArgument(1);
+                customizer.customize(mockConfigurer);
+                return httpSecurity;
+            }).when(httpSecurity).with(any(RestAuthenticationConfigurer.class), any(Customizer.class));
+
+            Logger logger = (Logger) LoggerFactory.getLogger(BaseRestAuthenticationAdapter.class);
+            ListAppender<ILoggingEvent> said = new ListAppender<>();
+            said.start();
+            logger.addAppender(said);
+            try {
+                adapter.apply(httpSecurity, List.of(step), stateConfig);
+                verify(mockConfigurer).securityContextRepository(aiRepo);
+                verify(mockConfigurer, never()).securityContextRepository(customRepo);
+                assertThat(said.list).singleElement().satisfies(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(event.getFormattedMessage())
+                            .contains("Flow 'rest'")
+                            .contains("adapter 'rest'")
+                            .contains("AISessionSecurityContextRepository");
+                });
+            } finally {
+                logger.detachAppender(said);
+            }
+        }
+
+        @Test
+        @DisplayName("applies custom repository without WARN when REST flow uses OAUTH2 state")
+        @SuppressWarnings("unchecked")
+        void appliesCustomRepositoryInOauth2State() throws Exception {
+            AISessionSecurityContextRepository aiRepo = mock(AISessionSecurityContextRepository.class);
+            SecurityContextRepository customRepo = mock(SecurityContextRepository.class);
+            when(httpSecurity.getSharedObject(SecurityContextRepository.class)).thenReturn(aiRepo);
+            when(stateConfig.stateType()).thenReturn(StateType.OAUTH2);
+            when(currentFlow.getTypeName()).thenReturn("rest");
+            when(applicationContext.getBean(MessageSource.class)).thenReturn(mock(MessageSource.class));
+            when(httpSecurity.getSharedObject(ApplicationContext.class)).thenReturn(applicationContext);
+
+            RestOptions options = mock(RestOptions.class);
+            when(options.getLoginProcessingUrl()).thenReturn("/api/login");
+            when(options.getSecurityContextRepository()).thenReturn(customRepo);
+            AuthenticationStepConfig step = new AuthenticationStepConfig();
+            step.setType("rest");
+            step.getOptions().put(AuthenticationStepConfig.OPTIONS_KEY, options);
+
+            RestAuthenticationConfigurer<HttpSecurity> mockConfigurer = mock(RestAuthenticationConfigurer.class);
+            when(mockConfigurer.loginProcessingUrl(any())).thenReturn(mockConfigurer);
+            doAnswer(invocation -> {
+                Customizer<RestAuthenticationConfigurer<HttpSecurity>> customizer = invocation.getArgument(1);
+                customizer.customize(mockConfigurer);
+                return httpSecurity;
+            }).when(httpSecurity).with(any(RestAuthenticationConfigurer.class), any(Customizer.class));
+
+            Logger logger = (Logger) LoggerFactory.getLogger(BaseRestAuthenticationAdapter.class);
+            ListAppender<ILoggingEvent> said = new ListAppender<>();
+            said.start();
+            logger.addAppender(said);
+            try {
+                adapter.apply(httpSecurity, List.of(step), stateConfig);
+                verify(mockConfigurer).securityContextRepository(customRepo);
+                verify(mockConfigurer, never()).securityContextRepository(aiRepo);
+                assertThat(said.list).isEmpty();
+            } finally {
+                logger.detachAppender(said);
+            }
+        }
+
+        @Test
+        @DisplayName("MfaRestAuthenticationAdapter also retains AISessionSecurityContextRepository and logs WARN in SESSION state")
+        @SuppressWarnings("unchecked")
+        void mfaRestAdapterRetainsAiSessionRepositoryAndWarns() {
+            MfaRestAuthenticationAdapter mfaRestAdapter = new MfaRestAuthenticationAdapter();
+            AISessionSecurityContextRepository aiRepo = mock(AISessionSecurityContextRepository.class);
+            SecurityContextRepository customRepo = mock(SecurityContextRepository.class);
+            when(httpSecurity.getSharedObject(SecurityContextRepository.class)).thenReturn(aiRepo);
+            when(currentFlow.getTypeName()).thenReturn("mfa");
+
+            RestOptions options = mock(RestOptions.class);
+            when(options.getSecurityContextRepository()).thenReturn(customRepo);
+            MfaRestAuthenticationConfigurer<HttpSecurity> mockConfigurer = mock(MfaRestAuthenticationConfigurer.class);
+
+            Logger logger = (Logger) LoggerFactory.getLogger(BaseRestAuthenticationAdapter.class);
+            ListAppender<ILoggingEvent> said = new ListAppender<>();
+            said.start();
+            logger.addAppender(said);
+            try {
+                mfaRestAdapter.configureSecurityContext(mockConfigurer, options, httpSecurity, StateType.SESSION, currentFlow);
+                verify(mockConfigurer).securityContextRepository(aiRepo);
+                verify(mockConfigurer, never()).securityContextRepository(customRepo);
+                assertThat(said.list).singleElement().satisfies(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(event.getFormattedMessage())
+                            .contains("Flow 'mfa'")
+                            .contains("adapter 'mfa_rest'")
+                            .contains("AISessionSecurityContextRepository");
+                });
+            } finally {
+                logger.detachAppender(said);
+            }
         }
     }
 

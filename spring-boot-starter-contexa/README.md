@@ -68,8 +68,10 @@ When using this starter in cloud microservices with OIDC/JWT behind an API Gatew
 - Forward `User-Agent` and trusted `X-Forwarded-For` consistently across every gateway/BFF hop (with `server.forward-headers-strategy=framework` on downstream services) so `contextBindingHash` stays consistent for `ALLOW` reuse and `challenge-hold` step-up verification.
 - Set gateway/BFF response timeouts to at least `15–30 s` on routes backed by `@Protectable(sync = true)` to accommodate cold multi-layer LLM decisions and upstream provider retries.
 - Set a unique `spring.application.name` per microservice for `ctxa:<app>:*` Redis key isolation in `distributed` mode. When only Contexa uses Redis, Contexa automatically excludes Spring Boot's auto-configured `redis` Actuator health indicator so a Redis outage does not fail host `/actuator/health` probes (set `management.health.redis.enabled=true` to keep it).
+- Behind Spring Cloud Gateway 5.1.0, configure `trusted-proxies` and disable `forwarded.enabled=false` when using `X-Forwarded-*`. On Spring Boot 4.2.0 routes using `StripPrefix`, set `server.request.header.forwarded.use-prefix=true` on the downstream service (only behind a trusted proxy) so generated MFA pages include the stripped prefix when loading `/js/contexa-mfa-sdk.js`.
+- Use Linux JDK `21.0.13+` (avoid Windows Oracle JDK `21.0.7` with virtual threads), configure sticky sessions for `distributed` `SESSION`/MFA flows without an external session store, and handle `503` (`Retry-After`) during concurrent `CHALLENGE` initialization (`contexa.security.zerotrust.challenge.lock-wait-time=PT0S` by default).
 
-See [Deploying behind an API Gateway or BFF](../README.md#deploying-behind-an-api-gateway-or-bff-cloud--microservices) in the root README for full details.
+See [Deploying behind an API Gateway or BFF](../README.md#deploying-behind-an-api-gateway-or-bff-cloud--microservices) and [Operational & Identity DSL Notes (`0.3.0`)](../README.md#operational--identity-dsl-notes-030) in the root README for full details (including `requiredFactors`, `securityContextRepository` precedence, `MfaPasskeyRegistrationPathValidator` startup log, and unwired `0.3.0` properties).
 
 ## What this starter does not claim
 

@@ -22,6 +22,7 @@ import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationFailureHandler;
 import io.contexa.contexaidentity.security.handler.PlatformAuthenticationSuccessHandler;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.context.SecurityContextRepository;
 
 public final class MfaRestAuthenticationAdapter extends BaseRestAuthenticationAdapter<MfaRestAuthenticationConfigurer<HttpSecurity>> {
 
@@ -46,7 +47,8 @@ public final class MfaRestAuthenticationAdapter extends BaseRestAuthenticationAd
     }
 
     @Override
-    protected void configureSecurityContext(MfaRestAuthenticationConfigurer configurer, RestOptions opts) {
-        configurer.securityContextRepository(opts.getSecurityContextRepository());
+    protected void applySecurityContextRepository(MfaRestAuthenticationConfigurer configurer,
+                                                  SecurityContextRepository repository) {
+        configurer.securityContextRepository(repository);
     }
 }
