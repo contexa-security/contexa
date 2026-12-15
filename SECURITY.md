@@ -60,7 +60,10 @@ outside the database:
 
 Decision records follow the same rule: once older sealed records are kept, a record without its hash or signature reads
 as changed, and once older records are signed with the active key, so does one that names a key never held. They share
-the limits above, and a record taken off the end of the chain does not show.
+the limits above, and a record taken off the end of the chain does not show. Records sealed under `ctxa.decision-record.v2`
+cover all persisted `ctxa_audit_log` data columns (including `client_ip`, redacted `session_id`, `user_agent`, `http_method`,
+`request_uri`, and `event_source`); already-signed `ctxa.decision-record.v1` records remain verifiable for backward
+compatibility, though their `v1` signature does not cover those six columns.
 
 Configure a persistent signing key: with the ephemeral key a start generates, packages read as not verifiable after a
 restart.

@@ -43,6 +43,8 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,7 +52,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -163,5 +167,111 @@ class DecisionRecordSealPersistPostgresTest {
                 .build()));
 
         assertThat(saved.getTimestamp()).isAfter(before);
+    }
+
+    @Test
+    void v2RoundTripCoversNetworkFieldsAcrossOversizedInputsAndDetectsSqlTampering() {
+        jdbc.update("truncate table ctxa_audit_log, ctxa_dashboard_seal_hourly, ctxa_dashboard_seal_mismatch restart identity cascade");
+        HmacEvidenceSigner signer = new HmacEvidenceSigner(Map.of("k1", "0123456789abcdef0123456789abcdef"
+                .getBytes(StandardCharsets.UTF_8)), "k1");
+        CentralAuditFacade facade = new CentralAuditFacade(auditLog, event -> {
+        }, ContexaJsonMappers.mapper());
+        facade.setEvidenceSigner(signer);
+        LocalDateTime decided = LocalDateTime.now().minusSeconds(5).truncatedTo(ChronoUnit.MICROS);
+
+        AuditRecord record = AuditRecord.builder()
+                .timestamp(decided)
+                .tenantId("tenant-a")
+                .principalName("alice")
+                .resourceIdentifier("/api/orders/42")
+                .eventCategory(AuditEventCategory.SECURITY_DECISION)
+                .eventSource("CORE-" + "x".repeat(60))
+                .action("SECURITY_DECISION")
+                .decision("ALLOW")
+                .reason("fits baseline")
+                .clientIp("2001:0db8:85a3:0000:0000:8a2e:0370:7334, 198.51.100.1")
+                .sessionId("RAW-SESSION-ID-999")
+                .userAgent("Mozilla/5.0 " + "a".repeat(600))
+                .httpMethod("POST")
+                .requestUri("/api/orders/42")
+                .build();
+        transactions.executeWithoutResult(status -> facade.recordSync(record));
+
+        AuditLog stored = transactions.execute(status -> auditLog.findAll()).get(0);
+        assertThat(stored.getClientIp()).hasSize(45);
+        assertThat(stored.getUserAgent()).hasSize(512);
+        assertThat(stored.getEventSource()).hasSize(50);
+        assertThat(stored.getSessionId()).startsWith("sid-");
+        assertThat(DecisionRecordSeal.evaluate(stored, signer, hash -> hash.equals(stored.getRecordHash())))
+                .isEqualTo(Status.VERIFIED);
+
+        jdbc.update("update ctxa_audit_log set client_ip = '198.51.100.99' where id = ?", stored.getId());
+        AuditLog tamperedIp = transactions.execute(status -> auditLog.findById(stored.getId()).orElseThrow());
+        assertThat(DecisionRecordSeal.evaluate(tamperedIp, signer, hash -> hash.equals(stored.getRecordHash())))
+                .isEqualTo(Status.MISMATCH);
+
+        Instant afterTheHour = decided.atZone(ZoneId.systemDefault()).toInstant()
+                .truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(2));
+        new DashboardHourlyStats(() -> jdbc, auditLog, new DecisionRecordSealCheck(auditLog, () -> signer), null,
+                Clock.fixed(afterTheHour, ZoneOffset.UTC)).rebuildOnce();
+        assertThat(new DashboardQueries(() -> jdbc).sealMismatches(afterTheHour.minus(Duration.ofDays(1)),
+                afterTheHour)).isEqualTo(1L);
+    }
+
+    @Test
+    void legacyV1RowPersistedInPostgresVerifiesAlongsideSubsequentV2Row() throws Exception {
+        jdbc.update("truncate table ctxa_audit_log, ctxa_dashboard_seal_hourly, ctxa_dashboard_seal_mismatch restart identity cascade");
+        HmacEvidenceSigner signer = new HmacEvidenceSigner(Map.of("k1", "0123456789abcdef0123456789abcdef"
+                .getBytes(StandardCharsets.UTF_8)), "k1");
+        LocalDateTime v1Time = LocalDateTime.now().minusSeconds(10).truncatedTo(ChronoUnit.MICROS);
+        String[] v1Fields = {
+                "ctxa.decision-record.v1",
+                "tenant-a", "alice", v1Time.toString(), "SECURITY_DECISION",
+                "DECIDE", "ALLOW", "legacy", null, null,
+                "/api/legacy", null, null, null,
+                null, null, null, null,
+                null, null, null, null,
+                null, null
+        };
+        String v1Hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(ContexaJsonMappers.mapper().writeValueAsString(Arrays.asList(v1Fields))
+                        .getBytes(StandardCharsets.UTF_8)));
+        String v1Sig = signer.sign(v1Hash);
+        jdbc.update("insert into ctxa_audit_log (timestamp, tenant_id, principal_name, resource_identifier, "
+                        + "event_category, action, decision, reason, client_ip, session_id, user_agent, "
+                        + "record_hash, previous_record_hash, signature_key_id, record_signature) "
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                Timestamp.valueOf(v1Time), "tenant-a", "alice", "/api/legacy",
+                "SECURITY_DECISION", "DECIDE", "ALLOW", "legacy", "192.0.2.1", "sid-0123456789abcdef01234567", "LegacyUA",
+                v1Hash, null, "k1", v1Sig);
+
+        CentralAuditFacade facade = new CentralAuditFacade(auditLog, event -> {
+        }, ContexaJsonMappers.mapper());
+        facade.setEvidenceSigner(signer);
+        transactions.executeWithoutResult(status -> facade.recordSync(AuditRecord.builder()
+                .timestamp(v1Time.plusSeconds(1))
+                .tenantId("tenant-a")
+                .principalName("alice")
+                .resourceIdentifier("/api/new")
+                .eventCategory(AuditEventCategory.SECURITY_DECISION)
+                .action("DECIDE")
+                .decision("BLOCK")
+                .reason("v2")
+                .clientIp("192.0.2.2")
+                .sessionId("RAW-SESSION-2")
+                .userAgent("ModernUA")
+                .build()));
+
+        List<AuditLog> stored = transactions.execute(status -> auditLog.findAll().stream()
+                .sorted(Comparator.comparing(AuditLog::getId)).toList());
+        assertThat(stored).hasSize(2);
+        assertThat(stored.get(0).getRecordHash()).isEqualTo(v1Hash);
+        assertThat(stored.get(1).getPreviousRecordHash()).isEqualTo(v1Hash);
+        List<String> hashes = stored.stream().map(AuditLog::getRecordHash).toList();
+        DecisionRecordSealCheck check = new DecisionRecordSealCheck(auditLog, () -> signer);
+        List<Status> checked = transactions.execute(status -> stored.stream().map(check::check).toList());
+        assertThat(checked).containsExactly(Status.VERIFIED, Status.VERIFIED);
+        assertThat(DecisionRecordSeal.evaluate(stored.get(0), signer, hashes::contains)).isEqualTo(Status.VERIFIED);
+        assertThat(DecisionRecordSeal.evaluate(stored.get(1), signer, hashes::contains)).isEqualTo(Status.VERIFIED);
     }
 }
