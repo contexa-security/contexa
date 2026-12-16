@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.handler.logout;
 
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.DeviceAwareOAuth2AuthorizationService;
 import io.contexa.contexaidentity.security.token.service.TokenService;
@@ -26,6 +27,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.server.authorization.OAuth2Authorization;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -54,6 +56,9 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
     /** Request attribute storing the token session id ({@code sid}) resolved from the OAuth2 token being signed out. */
     public static final String LOGOUT_SESSION_ID_ATTRIBUTE = OAuth2LogoutStrategy.class.getName() + ".SESSION_ID";
 
+    /** Request attribute storing the access token identifier ({@code jti}) resolved from the token being signed out. */
+    public static final String LOGOUT_TOKEN_ID_ATTRIBUTE = OAuth2LogoutStrategy.class.getName() + ".TOKEN_ID";
+
     private final TokenService tokenService;
     private final DeviceAwareOAuth2AuthorizationService authorizationService;
     private final ExchangedTokensOfASignOut exchangedTokens;
@@ -70,6 +75,9 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
 
     @Override
     public boolean supports(HttpServletRequest request, Authentication authentication) {
+        if (ConsoleSession.of(request)) {
+            return false;
+        }
         if (authentication instanceof JwtAuthenticationToken) {
             return true;
         }
@@ -152,12 +160,18 @@ public class OAuth2LogoutStrategy implements LogoutStrategy {
         if (request.getAttribute(LOGOUT_PRINCIPAL_ATTRIBUTE) == null && authorization.getPrincipalName() != null) {
             request.setAttribute(LOGOUT_PRINCIPAL_ATTRIBUTE, authorization.getPrincipalName());
         }
+        OAuth2Authorization.Token<OAuth2AccessToken> accessToken = authorization.getAccessToken();
+        Map<String, Object> claims = accessToken != null ? accessToken.getClaims() : null;
         if (request.getAttribute(LOGOUT_SESSION_ID_ATTRIBUTE) == null) {
-            OAuth2Authorization.Token<OAuth2AccessToken> accessToken = authorization.getAccessToken();
-            Map<String, Object> claims = accessToken != null ? accessToken.getClaims() : null;
             Object sid = claims != null ? claims.get(OAuth2AuthenticationSupport.SESSION_ID_CLAIM) : null;
             if (sid instanceof String sidText && !sidText.isBlank()) {
                 request.setAttribute(LOGOUT_SESSION_ID_ATTRIBUTE, sidText);
+            }
+        }
+        if (request.getAttribute(LOGOUT_TOKEN_ID_ATTRIBUTE) == null) {
+            Object jti = claims != null ? claims.get(JwtClaimNames.JTI) : null;
+            if (jti instanceof String jtiText && !jtiText.isBlank()) {
+                request.setAttribute(LOGOUT_TOKEN_ID_ATTRIBUTE, jtiText);
             }
         }
     }

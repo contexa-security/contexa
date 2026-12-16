@@ -173,6 +173,7 @@ class MfaFormAuthenticationFilterTest {
             filter.successfulAuthentication(request, response, filterChain, createSuccessfulAuthentication());
 
             assertThat(session.getAttribute(MfaPendingSessionMarker.SESSION_ATTRIBUTE)).isEqualTo("mfa");
+            verify(securityContextRepository, times(2)).saveContext(any(), eq(request), eq(response));
             verify(failureHandler).onAuthenticationFailure(eq(request), eq(response), any());
         }
     }

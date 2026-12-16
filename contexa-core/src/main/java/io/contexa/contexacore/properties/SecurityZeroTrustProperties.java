@@ -198,6 +198,11 @@ public class SecurityZeroTrustProperties {
 
     @Data
     public static class SessionSettings {
+        /**
+         * Whether {@code AISessionSecurityContextRepository.saveContext} records sessions into
+         * {@code SecurityContextDataStore.trackUserSession}. Active identifier tracking for forced logout inside
+         * {@code ZeroTrustSecurityService} stays enabled regardless so forced logout remains enforceable.
+         */
         private boolean trackingEnabled = true;
     }
 

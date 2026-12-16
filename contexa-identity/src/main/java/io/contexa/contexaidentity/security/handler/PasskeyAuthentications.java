@@ -20,11 +20,14 @@ import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
 import io.contexa.contexaidentity.security.filter.RestAuthenticationToken;
 import lombok.extern.slf4j.Slf4j;
 import io.contexa.contexaidentity.security.handler.login.LoginFactsRecorder;
+import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.webauthn.api.PublicKeyCredentialUserEntity;
 
 import java.util.Collection;
@@ -62,16 +65,33 @@ public final class PasskeyAuthentications {
      * filter saved) becomes the account's before the handler answers.
      */
     public static AuthenticationSuccessHandler asContexaAccountFirst(AuthenticationSuccessHandler handler) {
+        return asContexaAccountFirst(handler, true, null);
+    }
+
+    /**
+     * Wraps a standalone passkey success handler: records passkey login facts, converts the principal to
+     * {@link UnifiedCustomUserDetails} only when {@code convertToContexaAccount} is {@code true} (so {@code HOST_OWNED}
+     * users are never mistaken for Contexa accounts by {@code SessionAccountRefresher}), and persists the converted
+     * context through {@code repository} when supplied so serializing session stores (e.g. Spring Session) save it.
+     */
+    public static AuthenticationSuccessHandler asContexaAccountFirst(AuthenticationSuccessHandler handler,
+                                                                     boolean convertToContexaAccount,
+                                                                     @Nullable SecurityContextRepository repository) {
         return (request, response, authentication) -> {
             // The login's facts are a passkey's: recorded before the sign-in becomes the account's, whose class would
             // read as a password, and carried over to it.
             LoginFactsRecorder.recordSingleFactor(authentication, request);
-            Authentication account = asContexaAccount(authentication);
+            Authentication account = convertToContexaAccount ? asContexaAccount(authentication) : authentication;
             if (account != authentication) {
                 if (account instanceof AbstractAuthenticationToken token) {
                     token.setDetails(authentication.getDetails());
                 }
-                SecurityContextHolder.getContext().setAuthentication(account);
+                SecurityContext context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(account);
+                SecurityContextHolder.setContext(context);
+                if (repository != null) {
+                    repository.saveContext(context, request, response);
+                }
             }
             handler.onAuthenticationSuccess(request, response, account);
         };

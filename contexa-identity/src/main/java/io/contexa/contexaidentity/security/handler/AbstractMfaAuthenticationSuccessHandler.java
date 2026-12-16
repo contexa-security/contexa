@@ -72,6 +72,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.helpers.MessageFormatter;
+import io.contexa.contexacommon.security.MfaPendingSession;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.lang.Nullable;
@@ -310,6 +311,10 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
                 throwable.getMessage());
     }
 
+    protected final ApplicationContext getApplicationContext() {
+        return applicationContext;
+    }
+
     private void persistSessionAuthentication(Authentication finalAuthentication,
                                               HttpServletRequest request,
                                               HttpServletResponse response,
@@ -331,10 +336,18 @@ public abstract class AbstractMfaAuthenticationSuccessHandler extends AbstractTo
                     SecurityContextRepository.class);
 
             if (repository != null) {
-                repository.saveContext(context, request, response);
+                request.setAttribute(MfaPendingSession.FINALIZING_ATTRIBUTE, Boolean.TRUE);
+                try {
+                    repository.saveContext(context, request, response);
+                } finally {
+                    request.removeAttribute(MfaPendingSession.FINALIZING_ATTRIBUTE);
+                }
                 return;
             }
 
+            log.warn("No SecurityContextRepository bean ('{}') found when persisting MFA session authentication "
+                            + "for user '{}'; falling back to HttpSessionSecurityContextRepository.",
+                    AISessionSecurityContextRepository.BEAN_NAME, finalAuthentication.getName());
             HttpSessionSecurityContextRepository fallbackRepository = new HttpSessionSecurityContextRepository();
             fallbackRepository.saveContext(context, request, response);
         } catch (Exception e) {

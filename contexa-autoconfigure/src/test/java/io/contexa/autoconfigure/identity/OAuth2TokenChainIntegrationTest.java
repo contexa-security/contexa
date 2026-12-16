@@ -38,6 +38,7 @@ import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.security.HeldBean;
 import io.contexa.contexacommon.security.bridge.AgentTokenClaims;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
@@ -47,6 +48,9 @@ import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacommon.security.subject.AgentClientStatusUnavailableException;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.agent.InMemoryDelegationRegistry;
+import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexacore.security.AIOAuth2SecurityContextRepository;
+import io.contexa.contexacore.security.AISecurityContextSupport;
 import io.contexa.contexaiam.admin.web.agent.controller.AgentDelegationApiController;
 import io.contexa.contexaiam.admin.web.agent.controller.AgentDelegationViews.DelegationBody;
 import io.contexa.contexaiam.admin.web.agent.service.AgentDelegationService;
@@ -721,6 +725,12 @@ class OAuth2TokenChainIntegrationTest {
         @Bean(name = "contexaJwtDecoder", defaultCandidate = false)
         JwtDecoder contexaJwtDecoder(IdentityOAuth2AutoConfiguration contexaOAuth2, JWKSource<SecurityContext> keys) {
             return contexaOAuth2.jwtDecoder(keys);
+        }
+
+        @Bean(name = AIOAuth2SecurityContextRepository.BEAN_NAME)
+        HeldBean<AIOAuth2SecurityContextRepository> aiOAuth2SecurityContextRepository() {
+            return new HeldBean<>(new AIOAuth2SecurityContextRepository(
+                    new AISecurityContextSupport(new SecurityZeroTrustProperties(), null, null)));
         }
 
         /** Decoders of the application for purposes of its own, which neither check Contexa's tokens nor stop the chain. */

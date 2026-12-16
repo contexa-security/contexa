@@ -29,6 +29,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.lang.Nullable;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.SecurityContextRepository;
 
 /**
  * Orchestrates post-build customization of SecurityFilterChain filters.
@@ -63,13 +64,25 @@ public class SecurityFilterChainCustomizer {
                           AuthenticationFlowConfig flowConfig,
                           ApplicationContext appContext,
                           @Nullable SessionAuthenticationStrategy sessionStrategy) {
+        customize(builtChain, flowConfig, appContext, sessionStrategy, null);
+    }
+
+    /**
+     * @param sessionStrategy the session strategy of the chain as its {@code HttpSecurity} shares it
+     * @param chainRepository the {@link SecurityContextRepository} of the chain as its {@code HttpSecurity} shares it
+     */
+    public void customize(DefaultSecurityFilterChain builtChain,
+                          AuthenticationFlowConfig flowConfig,
+                          ApplicationContext appContext,
+                          @Nullable SessionAuthenticationStrategy sessionStrategy,
+                          @Nullable SecurityContextRepository chainRepository) {
 
         boolean isMfaFlow = MfaFlowTypeUtils.isMfaFlow(flowConfig.getTypeName());
         AuthUrlProvider flowUrlProvider = resolveFlowUrlProvider(flowConfig, appContext);
 
         AuthenticationStepConfig passkeyStep = findStep(flowConfig, AuthType.PASSKEY, AuthType.MFA_PASSKEY);
         if (passkeyStep != null) {
-            passkeyCustomizer.replaceHandlers(builtChain, flowConfig, appContext, isMfaFlow, sessionStrategy);
+            passkeyCustomizer.replaceHandlers(builtChain, flowConfig, appContext, isMfaFlow, sessionStrategy, chainRepository);
             passkeyCustomizer.replaceRegistrationPage(builtChain, flowConfig, appContext);
             if (!isMfaFlow) {
                 AuthContextProperties authProps = appContext.getBean(AuthContextProperties.class);

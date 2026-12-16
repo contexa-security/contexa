@@ -15,7 +15,10 @@
  */
 package io.contexa.contexaidentity.security.handler.logout;
 
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
+import io.contexa.contexaidentity.security.core.mfa.util.MfaPendingSessionMarker;
 import io.contexa.contexaidentity.security.statemachine.core.service.MfaStateMachineService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -49,6 +52,10 @@ public class MfaFlowLogoutStrategy implements LogoutStrategy {
     public void execute(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
         MfaSessionRepository repository = sessionRepository.getIfAvailable();
         if (repository == null) {
+            return;
+        }
+        String pendingFlow = MfaPendingSessionMarker.getPendingFlowTypeName(request);
+        if (pendingFlow != null && ContexaSignInRealm.isAdminFlowType(pendingFlow) != ConsoleSession.of(request)) {
             return;
         }
         try {

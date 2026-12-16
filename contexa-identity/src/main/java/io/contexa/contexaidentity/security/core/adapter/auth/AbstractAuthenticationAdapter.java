@@ -163,7 +163,21 @@ public abstract class AbstractAuthenticationAdapter<O extends AuthenticationProc
         boolean passkeySignInBefore = http.getConfigurer(WebAuthnConfigurer.class) != null;
         boolean codeSignInBefore = http.getConfigurer(OneTimeTokenLoginConfigurer.class) != null;
         boolean exceptionHandlingBefore = http.getConfigurer(ExceptionHandlingConfigurer.class) != null;
+        SecurityContextRepository repoBefore = stateType == StateType.SESSION
+                ? http.getSharedObject(SecurityContextRepository.class) : null;
         options.applyCommonSecurityConfigs(http);
+        if (repoBefore instanceof AISessionSecurityContextRepository aiRepo) {
+            SecurityContextRepository repoAfter = http.getSharedObject(SecurityContextRepository.class);
+            if (repoAfter != aiRepo) {
+                log.warn("Flow '{}': rawHttp(...) on adapter '{}' attempted to replace AISessionSecurityContextRepository "
+                                + "with {}; restoring AISessionSecurityContextRepository.",
+                        currentFlow != null ? currentFlow.getTypeName() : "?",
+                        getId(),
+                        repoAfter != null ? repoAfter.getClass().getName() : "null");
+                http.securityContext(sc -> sc.securityContextRepository(aiRepo));
+                http.setSharedObject(SecurityContextRepository.class, aiRepo);
+            }
+        }
         if (currentFlow != null && MfaFlowTypeUtils.isMfaFlow(currentFlow.getTypeName())) {
             refuseASignInOfItsOwnInAnMfaStep(currentFlow,
                     !passkeySignInBefore && http.getConfigurer(WebAuthnConfigurer.class) != null,

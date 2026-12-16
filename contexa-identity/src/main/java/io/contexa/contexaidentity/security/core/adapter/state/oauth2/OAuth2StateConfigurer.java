@@ -14,6 +14,7 @@ import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacore.security.AIOAuth2SecurityContextRepository;
 import io.contexa.contexacore.security.AIOAuth2ZeroTrustFilter;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaOwnObjects;
 import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.AuthenticatedUserGrantAuthenticationConverter;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.grant.AuthenticatedUserGrantAuthenticationProvider;
@@ -33,6 +34,7 @@ import org.springframework.security.oauth2.server.authorization.settings.Authori
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2TokenExchangeAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.authentication.AuthenticationEntryPointFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -51,7 +53,6 @@ import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import io.contexa.contexaidentity.security.token.service.TokenService;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import io.contexa.contexaidentity.security.utils.JsonAuthResponseWriter;
 import io.contexa.contexaidentity.security.utils.UrlPrefixes;
@@ -198,18 +199,16 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
         }
 
         if (appContext == null) {
-            return;
+            throw new IllegalStateException(
+                    "OAuth2StateConfigurer: ApplicationContext is missing; cannot register AIOAuth2ZeroTrustFilter.");
         }
-        try {
-            AIOAuth2SecurityContextRepository repository = appContext.getBean(AIOAuth2SecurityContextRepository.class);
-            AIOAuth2ZeroTrustFilter zeroTrustFilter = cookieTokenSupport != null
-                    ? new AIOAuth2ZeroTrustFilter(repository,
-                    new OAuth2CookieTokenFailureHandler(cookieTokenSupport, new BearerTokenAuthenticationEntryPoint()))
-                    : new AIOAuth2ZeroTrustFilter(repository);
-            http.addFilterAfter(zeroTrustFilter, BearerTokenAuthenticationFilter.class);
-        } catch (Exception e) {
-            log.error("OAuth2StateConfigurer: Contexa OAuth2 zero-trust filter is unavailable", e);
-        }
+        AIOAuth2SecurityContextRepository repository = ContexaOwnObjects.own(
+                appContext, AIOAuth2SecurityContextRepository.BEAN_NAME, AIOAuth2SecurityContextRepository.class);
+        AIOAuth2ZeroTrustFilter zeroTrustFilter = cookieTokenSupport != null
+                ? new AIOAuth2ZeroTrustFilter(repository,
+                new OAuth2CookieTokenFailureHandler(cookieTokenSupport, entryPoint))
+                : new AIOAuth2ZeroTrustFilter(repository, new AuthenticationEntryPointFailureHandler(entryPoint));
+        http.addFilterAfter(zeroTrustFilter, BearerTokenAuthenticationFilter.class);
     }
 
     /** The resolver the bearer token filter of this chain reads tokens with. */

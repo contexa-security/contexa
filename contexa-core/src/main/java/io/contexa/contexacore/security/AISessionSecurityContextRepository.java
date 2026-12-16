@@ -17,7 +17,11 @@ package io.contexa.contexacore.security;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import io.contexa.contexacommon.cache.ContexaCaffeine;
+import io.contexa.contexacommon.security.MfaPendingSession;
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
+import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.security.async.AsyncSecurityContextProvider;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,7 +33,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.DeferredSecurityContext;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpRequestResponseHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
@@ -48,6 +54,9 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
 
     /** The bean of the repository of the application's users' flows; Contexa's code takes it by this name. */
     public static final String BEAN_NAME = "contexaAiSessionSecurityContextRepository";
+
+    /** The bean of the repository of Contexa's administrators' flow, stored under its own session attribute. */
+    public static final String ADMIN_BEAN_NAME = "contexaAdminSessionSecurityContextRepository";
 
     private static final String CONTEXT_KEY = "SPRING_SECURITY_CONTEXT";
 
@@ -80,9 +89,10 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
                 .expireAfterWrite(properties.getCache().getInvalidatedTtlMinutes(), TimeUnit.MINUTES)
                 .build();
 
+        long updateCacheTtlSeconds = Math.max(300L, properties.getRedis().getUpdateIntervalSeconds());
         this.lastRedisUpdateCache = ContexaCaffeine.newBuilder()
                 .maximumSize(10000)
-                .expireAfterWrite(5, TimeUnit.MINUTES)
+                .expireAfterWrite(updateCacheTtlSeconds, TimeUnit.SECONDS)
                 .build();
 
         this.previousAuthCache = ContexaCaffeine.newBuilder()
@@ -104,6 +114,16 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public SecurityContext loadContext(HttpRequestResponseHolder requestResponseHolder) {
+        SecurityContext context = super.loadContext(requestResponseHolder);
+        if (!support.isEnabled()) {
+            return context;
+        }
+        return evaluateLoadedContext(context, requestResponseHolder.getRequest()).context();
+    }
+
+    @Override
     public DeferredSecurityContext loadDeferredContext(HttpServletRequest request) {
         DeferredSecurityContext parentContext = super.loadDeferredContext(request);
         if (!support.isEnabled()) {
@@ -114,47 +134,46 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
 
     @Override
     public void saveContext(SecurityContext context, HttpServletRequest request, HttpServletResponse response) {
-        String sessionId = support.resolveIdentifier(request, context.getAuthentication());
-        if (support.isEnabled() && sessionId != null) {
-            Boolean isInvalidated = invalidatedSessionsCache.getIfPresent(sessionId);
-            if (isInvalidated != null && isInvalidated) {
-                return;
-            }
-
-            if (isInvalidated == null && support.isSessionInvalidated(sessionId)) {
-                invalidatedSessionsCache.put(sessionId, true);
+        String existingSessionId = currentSessionId(request);
+        Authentication incomingAuth = context.getAuthentication();
+        if (support.isEnabled() && existingSessionId != null && isInvalidated(existingSessionId)) {
+            if (!isSeparateContext() || !support.isActuallyAuthenticated(incomingAuth) || !rotateSharedSessionId(request)) {
                 return;
             }
         }
 
         super.saveContext(context, request, response);
 
-        if (sessionId == null) {
-            sessionId = support.resolveIdentifier(request, context.getAuthentication());
-        }
-
+        String sessionId = currentSessionId(request);
         if (support.isEnabled() && sessionId != null) {
             Authentication auth = context.getAuthentication();
 
             try {
                 if (support.isActuallyAuthenticated(auth)) {
-                    if (accountRefresher != null) {
-                        accountRefresher.signedIn(request);
+                    if (MfaPendingSession.isAwaitingCompletion(request)) {
+                        return;
                     }
-                    String userId = auth.getName();
-                    previousAuthCache.put(sessionId, userId);
-                    saveAsyncAuthenticationContext(auth, sessionId);
+                    if (accountRefresher != null) {
+                        accountRefresher.signedIn(request, contextKey);
+                    }
+                    String userId = resolveUserId(request, auth);
+                    String scopedKey = invalidationKey(sessionId);
+                    previousAuthCache.put(scopedKey, userId);
+                    if (!isSeparateContext()) {
+                        saveAsyncAuthenticationContext(auth, sessionId);
+                    }
 
-                    if (support.getProperties().getSession().isTrackingEnabled() && shouldUpdateRedis(sessionId)) {
-                        trackSessionInRedis(userId, sessionId);
-                        lastRedisUpdateCache.put(sessionId, Instant.now());
+                    if (support.getProperties().getSession().isTrackingEnabled() && shouldUpdateRedis(scopedKey)) {
+                        trackSessionInRedis(scopedUserKey(userId), sessionId);
+                        lastRedisUpdateCache.put(scopedKey, Instant.now());
                     }
 
                 } else if (isLogoutDetected(auth, sessionId)) {
-                    String previousUserId = previousAuthCache.getIfPresent(sessionId);
+                    String scopedKey = invalidationKey(sessionId);
+                    String previousUserId = previousAuthCache.getIfPresent(scopedKey);
                     if (previousUserId != null) {
-                        handleLogout(previousUserId, sessionId);
-                        previousAuthCache.invalidate(sessionId);
+                        handleLogout(previousUserId, sessionId, request);
+                        previousAuthCache.invalidate(scopedKey);
                     }
                 }
 
@@ -170,16 +189,73 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
         support.invalidateAllUserSessions(userId, reason);
     }
 
+    private boolean isSeparateContext() {
+        return !CONTEXT_KEY.equals(this.contextKey);
+    }
+
+    private String invalidationKey(String sessionId) {
+        return isSeparateContext() ? this.contextKey + ":" + sessionId : sessionId;
+    }
+
+    private String scopedUserKey(String userId) {
+        return isSeparateContext() ? ZeroTrustSubject.CONSOLE_KEY + ZeroTrustUserKey.person(userId) : userId;
+    }
+
+    @Nullable
+    private static String currentSessionId(@Nullable HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
+        try {
+            HttpSession session = request.getSession(false);
+            return session != null ? session.getId() : null;
+        } catch (IllegalStateException invalidated) {
+            return null;
+        }
+    }
+
+    private static String resolveUserId(@Nullable HttpServletRequest request, Authentication auth) {
+        String resolved = ContexaIdentity.userId(request, auth);
+        return StringUtils.hasText(resolved) ? resolved : auth.getName();
+    }
+
+    private boolean isInvalidated(String sessionId) {
+        String key = invalidationKey(sessionId);
+        if (Boolean.TRUE.equals(invalidatedSessionsCache.getIfPresent(key))) {
+            return true;
+        }
+        if (support.isSessionInvalidated(key)) {
+            invalidatedSessionsCache.put(key, true);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean rotateSharedSessionId(@Nullable HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        try {
+            if (request.getSession(false) == null) {
+                return false;
+            }
+            request.changeSessionId();
+            return true;
+        } catch (IllegalStateException ignored) {
+            return false;
+        }
+    }
+
     private boolean isLogoutDetected(Authentication auth, String sessionId) {
-        String previousUserId = previousAuthCache.getIfPresent(sessionId);
+        String previousUserId = previousAuthCache.getIfPresent(invalidationKey(sessionId));
         if (previousUserId == null) {
             return false;
         }
         return !support.isActuallyAuthenticated(auth);
     }
 
-    private boolean shouldUpdateRedis(String sessionId) {
-        Instant lastUpdate = lastRedisUpdateCache.getIfPresent(sessionId);
+    private boolean shouldUpdateRedis(String cacheKey) {
+        Instant lastUpdate = lastRedisUpdateCache.getIfPresent(cacheKey);
         if (lastUpdate == null) {
             return true;
         }
@@ -193,12 +269,18 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
         securityContextDataStore.trackUserSession(userId, sessionId);
     }
 
-    private void handleLogout(String userId, String sessionId) {
+    private void handleLogout(String userId, String sessionId, HttpServletRequest request) {
         try {
-            invalidatedSessionsCache.put(sessionId, true);
-            lastRedisUpdateCache.invalidate(sessionId);
-            removeAsyncAuthenticationContext(userId, sessionId);
-            support.invalidateSession(sessionId, userId, "User logout");
+            String key = invalidationKey(sessionId);
+            lastRedisUpdateCache.invalidate(key);
+            if (!isSeparateContext()) {
+                invalidatedSessionsCache.put(key, true);
+                removeAsyncAuthenticationContext(userId, sessionId);
+                support.invalidateSession(key, userId, "User logout");
+            } else if (rotateSharedSessionId(request)) {
+                invalidatedSessionsCache.put(key, true);
+                support.invalidateSession(key, scopedUserKey(userId), "User logout");
+            }
         } catch (Exception e) {
             log.error("[ZeroTrust] Error handling logout for user: {}", userId, e);
         }
@@ -224,46 +306,62 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
         }
     }
 
-    private class ZeroTrustDeferredSecurityContext implements DeferredSecurityContext {
-        private final DeferredSecurityContext parentContext;
-        private final HttpServletRequest request;
-        private SecurityContext cachedContext;
-        private boolean loaded = false;
-        private boolean generated = false;
+    private record EvaluatedContext(SecurityContext context, boolean generated) {
+    }
 
-        public ZeroTrustDeferredSecurityContext(DeferredSecurityContext parentContext, HttpServletRequest request) {
-            this.parentContext = parentContext;
-            this.request = request;
+    private EvaluatedContext evaluateLoadedContext(SecurityContext context, HttpServletRequest request) {
+        Authentication auth = context.getAuthentication();
+        String existingSessionId = currentSessionId(request);
+        if (existingSessionId == null && auth == null) {
+            return new EvaluatedContext(context, false);
+        }
+        String identifier = existingSessionId != null ? existingSessionId : support.resolveIdentifier(request, auth);
+
+        if (identifier != null && isInvalidated(identifier)) {
+            return new EvaluatedContext(endSession(identifier, auth, request), true);
         }
 
-        @Override
-        public SecurityContext get() {
-            if (!loaded) {
-                SecurityContext context = parentContext.get();
-                Authentication auth = context.getAuthentication();
-                String identifier = support.resolveIdentifier(request, auth);
-
-                if (identifier != null && (Boolean.TRUE.equals(invalidatedSessionsCache.getIfPresent(identifier))
-                        || support.isSessionInvalidated(identifier))) {
-                    return endedSession(identifier, auth);
-                }
-
-                if (auth != null && support.getTrustResolver().isAuthenticated(auth)) {
-                    if (accountRefresher != null && accountRefresher.refresh(context, request, contextKey)
-                            == SessionAccountRefresher.Outcome.ACCOUNT_ENDED) {
-                        return endedSession(identifier, auth);
-                    }
-                    String userId = auth.getName();
-                    support.applyZeroTrust(context, userId, identifier, request);
-                }
-
-                cachedContext = context;
-                loaded = true;
+        if (auth != null && support.getTrustResolver().isAuthenticated(auth)) {
+            if (accountRefresher != null && accountRefresher.refresh(context, request, contextKey)
+                    == SessionAccountRefresher.Outcome.ACCOUNT_ENDED) {
+                return new EvaluatedContext(endSession(identifier, auth, request), true);
             }
-            return cachedContext;
+            Authentication currentAuth = context.getAuthentication();
+            // Apply Zero Trust adjustments to a request-scoped copy so the SecurityContext kept in HttpSession
+            // retains its original Authentication and authorities across restriction/release transitions.
+            SecurityContext requestContext = SecurityContextHolder.createEmptyContext();
+            requestContext.setAuthentication(currentAuth);
+            if (currentAuth != null) {
+                String userId = resolveUserId(request, currentAuth);
+                support.applyZeroTrust(requestContext, userId, identifier, request);
+            }
+            return new EvaluatedContext(requestContext, false);
         }
 
-        private SecurityContext endedSession(String identifier, Authentication auth) {
+        return new EvaluatedContext(context, false);
+    }
+
+    private SecurityContext endSession(@Nullable String identifier, @Nullable Authentication auth,
+                                       HttpServletRequest request) {
+        if (isSeparateContext()) {
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                try {
+                    session.removeAttribute(contextKey);
+                    session.removeAttribute(SessionAccountRefresher.versionAttribute(contextKey));
+                } catch (IllegalStateException ignored) {
+                    // Another request may have already invalidated this session.
+                }
+            }
+            if (identifier != null) {
+                String key = invalidationKey(identifier);
+                lastRedisUpdateCache.invalidate(key);
+                previousAuthCache.invalidate(key);
+                if (rotateSharedSessionId(request)) {
+                    invalidatedSessionsCache.put(key, true);
+                }
+            }
+        } else {
             if (identifier != null) {
                 invalidatedSessionsCache.put(identifier, true);
                 lastRedisUpdateCache.invalidate(identifier);
@@ -280,9 +378,30 @@ public class AISessionSecurityContextRepository extends HttpSessionSecurityConte
                     // Another request may have already invalidated this session.
                 }
             }
-            cachedContext = SecurityContextHolder.createEmptyContext();
-            generated = true;
-            loaded = true;
+        }
+        return SecurityContextHolder.createEmptyContext();
+    }
+
+    private class ZeroTrustDeferredSecurityContext implements DeferredSecurityContext {
+        private final DeferredSecurityContext parentContext;
+        private final HttpServletRequest request;
+        private SecurityContext cachedContext;
+        private boolean loaded = false;
+        private boolean generated = false;
+
+        public ZeroTrustDeferredSecurityContext(DeferredSecurityContext parentContext, HttpServletRequest request) {
+            this.parentContext = parentContext;
+            this.request = request;
+        }
+
+        @Override
+        public SecurityContext get() {
+            if (!loaded) {
+                EvaluatedContext evaluated = evaluateLoadedContext(parentContext.get(), request);
+                cachedContext = evaluated.context();
+                generated = evaluated.generated();
+                loaded = true;
+            }
             return cachedContext;
         }
 

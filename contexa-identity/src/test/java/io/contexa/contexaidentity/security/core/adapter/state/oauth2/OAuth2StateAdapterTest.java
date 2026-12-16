@@ -23,6 +23,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaAdminRealm;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -47,6 +49,9 @@ import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
@@ -65,8 +70,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -236,7 +243,28 @@ class OAuth2StateAdapterTest {
                 isA(RequestAttributeSecurityContextRepository.class));
 
         verify(httpSecurity).with(any(OAuth2StateConfigurer.class), any(Customizer.class));
-        verify(mockLogoutConfigurer).invalidateHttpSession(true);
+        verify(mockLogoutConfigurer).invalidateHttpSession(false);
+
+        ArgumentCaptor<LogoutHandler> handlers = ArgumentCaptor.forClass(LogoutHandler.class);
+        verify(mockLogoutConfigurer, times(2)).addLogoutHandler(handlers.capture());
+        LogoutHandler sessionCleaner = handlers.getAllValues().get(1);
+
+        MockHttpSession shared = new MockHttpSession();
+        shared.setAttribute(ContexaAdminRealm.CONTEXT_KEY, "admin-ctx");
+        shared.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, "app-ctx");
+        MockHttpServletRequest sharedReq = new MockHttpServletRequest();
+        sharedReq.setSession(shared);
+        sessionCleaner.logout(sharedReq, new MockHttpServletResponse(), null);
+        assertThat(shared.isInvalid()).isFalse();
+        assertThat(shared.getAttribute(ContexaAdminRealm.CONTEXT_KEY)).isEqualTo("admin-ctx");
+        assertThat(shared.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
+
+        MockHttpSession unshared = new MockHttpSession();
+        unshared.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, "app-ctx");
+        MockHttpServletRequest unsharedReq = new MockHttpServletRequest();
+        unsharedReq.setSession(unshared);
+        sessionCleaner.logout(unsharedReq, new MockHttpServletResponse(), null);
+        assertThat(unshared.isInvalid()).isTrue();
     }
 
     /**

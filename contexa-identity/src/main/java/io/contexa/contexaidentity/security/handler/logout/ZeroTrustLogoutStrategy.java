@@ -56,11 +56,22 @@ public class ZeroTrustLogoutStrategy implements LogoutStrategy {
             return;
         }
         String sessionId = resolveSessionId(request);
+        String tokenId = resolveTokenId(request);
+        String invalidatedSessionId = resolveInvalidatedSessionId(request);
         try {
             if (ConsoleSession.of(request)) {
                 zeroTrustSecurityService.cleanupConsoleOnLogout(userId, sessionId);
             } else {
                 zeroTrustSecurityService.cleanupOnLogout(userId, sessionId);
+                if (tokenId != null) {
+                    if (!tokenId.equals(sessionId)) {
+                        zeroTrustSecurityService.cleanupOnLogout(userId, tokenId);
+                    }
+                    zeroTrustSecurityService.invalidateSession(tokenId, userId, "User logout");
+                }
+                if (invalidatedSessionId != null && !invalidatedSessionId.equals(tokenId)) {
+                    zeroTrustSecurityService.invalidateSession(invalidatedSessionId, userId, "User logout");
+                }
             }
         } catch (Exception e) {
             log.error("[ZeroTrust] Failed to cleanup Redis on logout: userId={}", userId, e);
@@ -85,10 +96,32 @@ public class ZeroTrustLogoutStrategy implements LogoutStrategy {
         if (StringUtils.hasText(sessionId)) {
             return sessionId;
         }
+        String tokenId = resolveTokenId(request);
+        if (tokenId != null) {
+            return tokenId;
+        }
         if (request != null
                 && request.getAttribute(OAuth2LogoutStrategy.LOGOUT_SESSION_ID_ATTRIBUTE) instanceof String tokenSid
                 && StringUtils.hasText(tokenSid)) {
             return tokenSid;
+        }
+        return null;
+    }
+
+    private static String resolveTokenId(HttpServletRequest request) {
+        if (request != null
+                && request.getAttribute(OAuth2LogoutStrategy.LOGOUT_TOKEN_ID_ATTRIBUTE) instanceof String jti
+                && StringUtils.hasText(jti)) {
+            return jti;
+        }
+        return null;
+    }
+
+    private static String resolveInvalidatedSessionId(HttpServletRequest request) {
+        if (request != null
+                && request.getAttribute(SessionLogoutStrategy.INVALIDATED_SESSION_ID_ATTRIBUTE) instanceof String sid
+                && StringUtils.hasText(sid)) {
+            return sid;
         }
         return null;
     }

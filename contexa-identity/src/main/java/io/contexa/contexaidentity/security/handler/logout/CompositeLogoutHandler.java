@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.handler.logout;
 
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacore.autonomous.service.IForceLogoutService;
 import io.contexa.contexacore.security.zerotrust.ZeroTrustSecurityService;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.DeviceAwareOAuth2AuthorizationService;
@@ -73,7 +74,9 @@ public class CompositeLogoutHandler implements LogoutHandler, IForceLogoutServic
             log.error("Error during logout: {}", ex.getMessage(), ex);
         } finally {
             SecurityContextHolder.clearContext();
-            clearTokenCookies(response);
+            if (!ConsoleSession.of(request)) {
+                clearTokenCookies(response);
+            }
         }
     }
 

@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.security;
 
+import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -22,6 +23,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.util.StringUtils;
 
 /**
  * OAuth2 token-based Zero Trust repository.
@@ -29,7 +31,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * to apply Zero Trust verification to JWT-authenticated requests.
  *
  * <p>This is NOT registered as a SecurityContextRepository in the filter chain.
- * OAuth2 Resource Server uses NullSecurityContextRepository (stateless).
+ * OAuth2 Resource Server chains use {@code RequestAttributeSecurityContextRepository} (stateless per request).
  * Zero Trust is applied via the dedicated filter instead.
  *
  * @see AIOAuth2ZeroTrustFilter
@@ -37,6 +39,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  */
 @Slf4j
 public class AIOAuth2SecurityContextRepository implements AISecurityContextRepository {
+
+    /** The bean name under which Contexa holds this repository; OAuth2 configurers resolve it by name. */
+    public static final String BEAN_NAME = "contexaAiOAuth2SecurityContextRepository";
 
     private final AISecurityContextSupport support;
 
@@ -59,7 +64,8 @@ public class AIOAuth2SecurityContextRepository implements AISecurityContextRepos
             return;
         }
 
-        String userId = auth.getName();
+        String resolved = ContexaIdentity.userId(request, auth);
+        String userId = StringUtils.hasText(resolved) ? resolved : auth.getName();
         String identifier = support.resolveIdentifier(request, auth);
 
         if (identifier != null && support.isSessionInvalidated(identifier)) {

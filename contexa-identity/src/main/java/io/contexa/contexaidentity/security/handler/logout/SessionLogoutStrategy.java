@@ -18,7 +18,10 @@ package io.contexa.contexaidentity.security.handler.logout;
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.security.ConsoleSession;
+import io.contexa.contexacore.security.SessionAccountRefresher;
 import io.contexa.contexaidentity.security.core.adapter.auth.ContexaAdminRealm;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
+import io.contexa.contexaidentity.security.core.mfa.util.MfaPendingSessionMarker;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -26,6 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
 @Slf4j
@@ -38,6 +42,13 @@ public class SessionLogoutStrategy implements LogoutStrategy {
      */
     public static final String SESSION_FLOW_LOGOUT_ATTRIBUTE =
             SessionLogoutStrategy.class.getName() + ".SESSION_FLOW";
+
+    /**
+     * Request attribute storing the session id ended (invalidated or rotated) during a non-console session logout
+     * so {@link ZeroTrustLogoutStrategy} can record it across nodes even when the local {@code previousAuthCache} misses.
+     */
+    public static final String INVALIDATED_SESSION_ID_ATTRIBUTE =
+            SessionLogoutStrategy.class.getName() + ".INVALIDATED_SESSION_ID";
 
     private final CsrfTokenRepository csrfTokenRepository;
     private final AuthContextProperties properties;
@@ -67,15 +78,41 @@ public class SessionLogoutStrategy implements LogoutStrategy {
                 session.removeAttribute(ContexaAdminRealm.CONTEXT_KEY);
                 session.removeAttribute(ContexaAdminRealm.CSRF_KEY);
                 session.removeAttribute(ContexaAdminRealm.SAVED_REQUEST_KEY);
+                session.removeAttribute(SessionAccountRefresher.versionAttribute(ContexaAdminRealm.CONTEXT_KEY));
+            }
+            if (ContexaSignInRealm.isAdminFlowType(MfaPendingSessionMarker.getPendingFlowTypeName(request))) {
+                MfaPendingSessionMarker.clear(request);
             }
             SecurityContextHolder.clearContext();
             return;
         }
         if (session != null) {
-            session.invalidate();
-        }
-
-        if (csrfTokenRepository != null) {
+            String previousSessionId = session.getId();
+            if (session.getAttribute(ContexaAdminRealm.CONTEXT_KEY) != null) {
+                // Keep the shared HTTP session alive for the administrator signed in under CONTEXA_ADMIN_SECURITY_CONTEXT.
+                session.removeAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+                session.removeAttribute(SessionAccountRefresher.versionAttribute(
+                        HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY));
+                if (!ContexaSignInRealm.isAdminFlowType(MfaPendingSessionMarker.getPendingFlowTypeName(request))) {
+                    MfaPendingSessionMarker.clear(request);
+                }
+                if (csrfTokenRepository != null) {
+                    csrfTokenRepository.saveToken(null, request, response);
+                }
+                try {
+                    request.changeSessionId();
+                    request.setAttribute(INVALIDATED_SESSION_ID_ATTRIBUTE, previousSessionId);
+                } catch (IllegalStateException ignored) {
+                    // Response already committed; attributes are already removed.
+                }
+            } else {
+                session.invalidate();
+                request.setAttribute(INVALIDATED_SESSION_ID_ATTRIBUTE, previousSessionId);
+                if (csrfTokenRepository != null) {
+                    csrfTokenRepository.saveToken(null, request, response);
+                }
+            }
+        } else if (csrfTokenRepository != null) {
             csrfTokenRepository.saveToken(null, request, response);
         }
 

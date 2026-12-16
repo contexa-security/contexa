@@ -15,10 +15,12 @@
  */
 package io.contexa.contexaidentity.security.filter;
 
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.RequestPaths;
 import io.contexa.contexacommon.security.ZeroTrustScreens;
 import io.contexa.contexacore.autonomous.execution.ZeroTrustChallengeFlowStarter;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaPasskeyRegistrationIntent;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaPendingSessionMarker;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
@@ -159,7 +161,9 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
                     return;
                 }
                 String pendingFlowTypeName = MfaPendingSessionMarker.getPendingFlowTypeName(request);
-                if (pendingFlowTypeName == null && stopsPasskeyRegistration(request, response)) {
+                boolean sameRealmPending = pendingFlowTypeName != null
+                        && ContexaSignInRealm.isAdminFlowType(pendingFlowTypeName) == ConsoleSession.of(request);
+                if (!sameRealmPending && stopsPasskeyRegistration(request, response)) {
                     return;
                 }
                 filterChain.doFilter(request, response);
@@ -173,10 +177,12 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
 
         String pendingFlowTypeName = MfaPendingSessionMarker.getPendingFlowTypeName(request);
-        if (pendingFlowTypeName == null && stopsPasskeyRegistration(request, response)) {
+        boolean sameRealmPending = pendingFlowTypeName != null
+                && ContexaSignInRealm.isAdminFlowType(pendingFlowTypeName) == ConsoleSession.of(request);
+        if (!sameRealmPending && stopsPasskeyRegistration(request, response)) {
             return;
         }
-        if (pendingFlowTypeName == null || isMfaProgressRequest(request)) {
+        if (!sameRealmPending || isMfaProgressRequest(request)) {
             filterChain.doFilter(request, response);
             return;
         }

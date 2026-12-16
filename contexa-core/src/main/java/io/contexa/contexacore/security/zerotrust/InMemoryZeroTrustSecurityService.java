@@ -20,6 +20,7 @@ import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.store.ExpiringKeySpace;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.utils.ThreatScoreUtil;
+import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 
 import java.time.Clock;
@@ -161,10 +162,11 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
      */
     @Override
     protected void doRegisterSession(String userId, String sessionId, Instant deadline) {
+        String key = ZeroTrustUserKey.of(userId);
         int limit = maxUntimedSessionsPerUser();
         List<String> released = new ArrayList<>();
         // Changed inside compute so the sweep cannot drop the user's entry between its creation and this add.
-        userSessions.compute(userId, (user, sessions) -> {
+        userSessions.compute(key, (user, sessions) -> {
             Set<String> tracked = sessions != null ? sessions : ConcurrentHashMap.newKeySet();
             tracked.add(sessionId);
             if (deadline != null) {
@@ -228,7 +230,8 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
     @Override
     protected void doCleanupSessionData(String userId, String sessionId) {
         if (sessionId != null) {
-            userSessions.computeIfPresent(userId, (user, sessions) -> {
+            String key = ZeroTrustUserKey.of(userId);
+            userSessions.computeIfPresent(key, (user, sessions) -> {
                 sessions.remove(sessionId);
                 forgetUntimed(user, sessionId);
                 return sessions;
@@ -246,16 +249,24 @@ public class InMemoryZeroTrustSecurityService extends AbstractZeroTrustSecurityS
             return;
         }
 
+        String personKey = ZeroTrustUserKey.person(userId);
+        String normalizedKey = ZeroTrustUserKey.of(personKey);
         Set<String> sessions = new LinkedHashSet<>();
-        userSessions.computeIfPresent(userId, (user, tracked) -> {
+        userSessions.computeIfPresent(normalizedKey, (user, tracked) -> {
             sessions.addAll(tracked);
             untimedSessions.remove(user);
             return null;
         });
         if (securityContextDataStore != null) {
-            Set<String> listed = securityContextDataStore.getUserSessions(userId);
+            Set<String> listed = securityContextDataStore.getUserSessions(personKey);
             if (listed != null) {
                 sessions.addAll(listed);
+            }
+            if (!Objects.equals(personKey, normalizedKey)) {
+                Set<String> normalizedListed = securityContextDataStore.getUserSessions(normalizedKey);
+                if (normalizedListed != null) {
+                    sessions.addAll(normalizedListed);
+                }
             }
         }
         for (String sessionId : sessions) {

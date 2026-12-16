@@ -18,6 +18,7 @@ package io.contexa.contexaidentity.security.handler;
 import io.contexa.contexacommon.domain.UserDto;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
@@ -27,6 +28,8 @@ import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.service.SecurityLearningService;
 import io.contexa.contexacore.autonomous.store.BlockMfaStateStore;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
+import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContextAttributes;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
@@ -94,7 +97,7 @@ public final class MfaFactorProcessingSuccessHandler extends AbstractMfaAuthenti
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
 
-        Authentication converterAuthentication = replaceWithSerializableAuthentication(authentication);
+        Authentication converterAuthentication = replaceWithSerializableAuthentication(authentication, request);
         if (converterAuthentication == null) {
             log.error("Failed to convert authentication to serializable form, using original");
             converterAuthentication = authentication;
@@ -389,7 +392,14 @@ public final class MfaFactorProcessingSuccessHandler extends AbstractMfaAuthenti
         }
     }
 
-    private Authentication replaceWithSerializableAuthentication(Authentication authentication) {
-        return PasskeyAuthentications.asContexaAccount(authentication);
+    private Authentication replaceWithSerializableAuthentication(Authentication authentication,
+                                                                 HttpServletRequest request) {
+        ApplicationContext context = getApplicationContext();
+        if (ConsoleSession.of(request)
+                || context == null
+                || ContexaSignInRealm.signsInContexaAccounts((AuthenticationFlowConfig) null, context)) {
+            return PasskeyAuthentications.asContexaAccount(authentication);
+        }
+        return authentication;
     }
 }

@@ -63,7 +63,7 @@ public class ZeroTrustRedisKeys {
      */
     public static String userSessionDeadlines(String userId) {
         validateUserId(userId);
-        return qualified(String.format("%s:user:session-deadlines:%s", NAMESPACE, userId));
+        return qualified(String.format("%s:user:session-deadlines:%s", NAMESPACE, ZeroTrustUserKey.of(userId)));
     }
 
     /**
@@ -72,7 +72,7 @@ public class ZeroTrustRedisKeys {
      */
     public static String userUntimedSessions(String userId) {
         validateUserId(userId);
-        return qualified(String.format("%s:user:session-untimed:%s", NAMESPACE, userId));
+        return qualified(String.format("%s:user:session-untimed:%s", NAMESPACE, ZeroTrustUserKey.of(userId)));
     }
 
     public static String userDevices(String userId) {

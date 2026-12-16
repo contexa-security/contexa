@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthen
 
 import java.io.IOException;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.util.Assert;
 
 /**
@@ -45,6 +46,9 @@ import org.springframework.util.Assert;
  */
 public class AIOAuth2ZeroTrustFilter extends OncePerRequestFilter {
 
+    private static final BearerTokenAuthenticationEntryPoint DEFAULT_ENTRY_POINT =
+            new BearerTokenAuthenticationEntryPoint();
+
     private final AIOAuth2SecurityContextRepository oAuth2SecurityContextRepository;
     private AuthenticationFailureHandler failureHandler;
 
@@ -56,6 +60,7 @@ public class AIOAuth2ZeroTrustFilter extends OncePerRequestFilter {
     }
 
     public AIOAuth2ZeroTrustFilter(AIOAuth2SecurityContextRepository oAuth2SecurityContextRepository) {
+        Assert.notNull(oAuth2SecurityContextRepository, "oAuth2SecurityContextRepository cannot be null");
         this.oAuth2SecurityContextRepository = oAuth2SecurityContextRepository;
     }
 
@@ -66,10 +71,11 @@ public class AIOAuth2ZeroTrustFilter extends OncePerRequestFilter {
             oAuth2SecurityContextRepository.applyZeroTrustToCurrentContext(request);
         } catch (AuthenticationException exception) {
             SecurityContextHolder.clearContext();
+            request.removeAttribute(RequestAttributeSecurityContextRepository.DEFAULT_REQUEST_ATTR_NAME);
             if (failureHandler != null) {
                 failureHandler.onAuthenticationFailure(request, response, exception);
             } else {
-                new BearerTokenAuthenticationEntryPoint().commence(request, response, exception);
+                DEFAULT_ENTRY_POINT.commence(request, response, exception);
             }
             return;
         }

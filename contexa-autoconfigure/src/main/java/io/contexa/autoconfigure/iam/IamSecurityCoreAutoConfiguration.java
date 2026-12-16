@@ -19,7 +19,6 @@ import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.utils.ThreatScoreUtil;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
-import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.security.AISecurityContextSupport;
 import io.contexa.contexacore.security.AISessionSecurityContextRepository;
 import io.contexa.contexacore.security.AIOAuth2SecurityContextRepository;
@@ -81,6 +80,9 @@ public class IamSecurityCoreAutoConfiguration {
 
     /** The repository of the flow of Contexa's administrators, under a session key of its own (ContexaAdminRealm). */
     public static final String ADMIN_SESSION_CONTEXT_REPOSITORY = "contexaAdminSessionSecurityContextRepository";
+
+    /** The stateless OAuth2 Zero Trust repository; held so applications never pick it up by type. */
+    public static final String OAUTH2_CONTEXT_REPOSITORY = "contexaAiOAuth2SecurityContextRepository";
 
     @Bean(name = "contexaLoginAttemptIpUpserter")
     @ConditionalOnMissingBean
@@ -149,11 +151,12 @@ public class IamSecurityCoreAutoConfiguration {
         return new HeldBean<>(repository);
     }
 
-    @Bean(name = "contexaAiOAuth2SecurityContextRepository")
-    @ConditionalOnMissingBean
-    public AIOAuth2SecurityContextRepository aiOAuth2SecurityContextRepository(
+    @Bean(name = OAUTH2_CONTEXT_REPOSITORY)
+    @ConditionalOnClass(name = "org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken")
+    @ConditionalOnMissingBean(name = OAUTH2_CONTEXT_REPOSITORY)
+    public HeldBean<AIOAuth2SecurityContextRepository> aiOAuth2SecurityContextRepository(
             AISecurityContextSupport contexaAiSecurityContextSupport) {
-        return new AIOAuth2SecurityContextRepository(contexaAiSecurityContextSupport);
+        return new HeldBean<>(new AIOAuth2SecurityContextRepository(contexaAiSecurityContextSupport));
     }
 
     @Configuration

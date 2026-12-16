@@ -15,7 +15,9 @@ import io.contexa.contexacommon.enums.TokenTransportType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexaidentity.security.core.adapter.StateAdapter;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaAdminRealm;
 import io.contexa.contexaidentity.security.core.adapter.auth.ContexaOwnObjects;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.context.PlatformContext;
 import io.contexa.contexaidentity.security.handler.logout.OAuth2LogoutSuccessHandler;
 import io.contexa.contexaidentity.security.token.service.OAuth2TokenService;
@@ -25,6 +27,9 @@ import io.contexa.contexaidentity.security.utils.JsonAuthResponseWriter;
 import lombok.extern.slf4j.Slf4j;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -42,8 +47,10 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import java.util.Objects;
@@ -54,6 +61,7 @@ import io.contexa.contexaidentity.security.core.dsl.option.FormOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
 import io.contexa.contexaidentity.security.core.dsl.option.RestOptions;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaFlowTypeUtils;
+import io.contexa.contexaidentity.security.core.mfa.util.MfaPendingSessionMarker;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
 import io.contexa.contexaidentity.security.utils.UrlPrefixes;
@@ -371,15 +379,41 @@ public final class OAuth2StateAdapter implements StateAdapter {
                     ? flowConfig : http.getSharedObject(AuthenticationFlowConfig.class);
             String logoutUrl = UrlPrefixes.apply(effectiveFlow != null ? effectiveFlow.getUrlPrefix() : null, "/logout");
             http.setSharedObject(LogoutHandler.class, logoutHandler);
-            // The session only carries MFA progress, CSRF and passkey registration state of the login;
-            // ending the login ends it as well.
+            // End the HTTP session unless Contexa's admin console shares it, in which case only non-admin attributes
+            // are removed so an application sign-out never logs out the administrator in the same browser.
+            HttpSessionCsrfTokenRepository csrfRepository = new HttpSessionCsrfTokenRepository();
             http.logout(logout -> logout
                     .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, logoutUrl))
                     .addLogoutHandler(logoutHandler)
+                    .addLogoutHandler((req, res, auth) -> clearOrInvalidateSession(req, res, csrfRepository))
                     .logoutSuccessHandler(logoutSuccessHandler)
-                    .invalidateHttpSession(true)
+                    .invalidateHttpSession(false)
                     .clearAuthentication(true));
         } catch (NoSuchBeanDefinitionException e) {
+            log.warn("OAuth2StateAdapter: skipping logout configuration for flow '{}' because a required bean is missing: {}",
+                    flowConfig != null ? flowConfig.getTypeName() : "?", e.getMessage());
+        }
+    }
+
+    private static void clearOrInvalidateSession(HttpServletRequest request,
+                                                 HttpServletResponse response,
+                                                 HttpSessionCsrfTokenRepository csrfRepository) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return;
+        }
+        try {
+            if (session.getAttribute(ContexaAdminRealm.CONTEXT_KEY) != null) {
+                session.removeAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+                csrfRepository.saveToken(null, request, response);
+                if (!ContexaSignInRealm.isAdminFlowType(MfaPendingSessionMarker.getPendingFlowTypeName(request))) {
+                    MfaPendingSessionMarker.clear(request);
+                }
+                return;
+            }
+            session.invalidate();
+        } catch (IllegalStateException ignored) {
+            // Already invalidated by an earlier handler.
         }
     }
 }

@@ -220,6 +220,12 @@ public class MfaFormAuthenticationFilter extends BaseAuthenticationFilter {
 
     private void cleanupFailedSession(String mfaSessionId, HttpServletRequest request, HttpServletResponse response) {
         try {
+            // Remove the primary-only authentication persisted before initialization; keep MfaPendingSessionMarker intact.
+            securityContextRepository.saveContext(securityContextHolderStrategy.createEmptyContext(), request, response);
+        } catch (Exception e) {
+            log.error("Failed to clear security context for failed session: {}", mfaSessionId, e);
+        }
+        try {
             if (sessionRepository.existsSession(mfaSessionId)) {
                 sessionRepository.removeSession(mfaSessionId, request, response);
             }

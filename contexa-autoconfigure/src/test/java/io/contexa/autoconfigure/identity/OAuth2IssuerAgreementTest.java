@@ -26,8 +26,12 @@ import io.contexa.contexacommon.json.ContexaJsonMappers;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.properties.OAuth2TokenSettings;
 import io.contexa.contexacommon.repository.UserRepository;
+import io.contexa.contexacommon.security.HeldBean;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
+import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
+import io.contexa.contexacore.security.AIOAuth2SecurityContextRepository;
+import io.contexa.contexacore.security.AISecurityContextSupport;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.AuthorizationServerIssuer;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.OAuth2StateAdapter;
 import io.contexa.contexaidentity.security.core.adapter.state.oauth2.client.InProcessOAuth2TokenEndpoint;
@@ -320,6 +324,12 @@ class OAuth2IssuerAgreementTest {
                                      @Qualifier(OAuth2StateAdapter.CONTEXA_SERVER_SETTINGS)
                                      ObjectProvider<AuthorizationServerSettings> settings) {
             return contexaOAuth2.jwtDecoder(keys, settings);
+        }
+
+        @Bean(name = AIOAuth2SecurityContextRepository.BEAN_NAME)
+        HeldBean<AIOAuth2SecurityContextRepository> aiOAuth2SecurityContextRepository() {
+            return new HeldBean<>(new AIOAuth2SecurityContextRepository(
+                    new AISecurityContextSupport(new SecurityZeroTrustProperties(), null, null)));
         }
 
         @Bean

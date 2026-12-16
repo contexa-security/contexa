@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.enums.OAuth2ServerMode;
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacore.security.AIOAuth2SecurityContextRepository;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
 import io.contexa.contexaidentity.security.core.config.StateConfig;
@@ -80,6 +81,9 @@ class OAuth2StateRequestScopeTest {
         when(applicationContext.getBean(AuthContextProperties.class)).thenReturn(properties);
         when(applicationContext.getBeanNamesForType(BearerTokenResolver.class)).thenReturn(new String[0]);
         when(applicationContext.getBeanProvider(BearerTokenResolver.class)).thenReturn(resolverProvider);
+        when(applicationContext.containsBean(AIOAuth2SecurityContextRepository.BEAN_NAME)).thenReturn(true);
+        when(applicationContext.getBean(AIOAuth2SecurityContextRepository.BEAN_NAME))
+                .thenReturn(mock(AIOAuth2SecurityContextRepository.class));
         when(http.oauth2ResourceServer(any())).thenReturn(http);
     }
 

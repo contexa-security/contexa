@@ -29,6 +29,12 @@ public final class MfaPendingSession {
     /** Starts with SPRING_SECURITY_ so that session fixation strategies keep it with the security context. */
     public static final String ATTRIBUTE = "SPRING_SECURITY_CONTEXA_MFA_PENDING_FLOW";
 
+    /**
+     * Request attribute set around the final {@code SecurityContextRepository.saveContext} call of a completed MFA flow,
+     * while the session marker is still held until persistence returns.
+     */
+    public static final String FINALIZING_ATTRIBUTE = MfaPendingSession.class.getName() + ".FINALIZING";
+
     private MfaPendingSession() {
     }
 
@@ -43,5 +49,15 @@ public final class MfaPendingSession {
         } catch (IllegalStateException invalidated) {
             return false;
         }
+    }
+
+    /** Whether this request is currently persisting the final authentication that ends the pending MFA marker. */
+    public static boolean isFinalizing(@Nullable HttpServletRequest request) {
+        return request != null && Boolean.TRUE.equals(request.getAttribute(FINALIZING_ATTRIBUTE));
+    }
+
+    /** Whether the session holds an incomplete primary authentication whose post-login tracking must stay deferred. */
+    public static boolean isAwaitingCompletion(@Nullable HttpServletRequest request) {
+        return of(request) && !isFinalizing(request);
     }
 }

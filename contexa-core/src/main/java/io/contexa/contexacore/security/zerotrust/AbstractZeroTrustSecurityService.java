@@ -26,9 +26,11 @@ import io.contexa.contexacore.autonomous.utils.ThreatScoreUtil;
 import io.contexa.contexacore.autonomous.store.ExpiringStateStore;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.security.AISecurityContextSupport;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.UnifiedCustomUserDetails;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -99,38 +101,47 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
             // An agent acting for the user reads its own decision. On a token chain the bridge has
             // stamped the request by now; a session's context loads before the bridge runs, so it reads the user's.
             ZeroTrustSubject subject = ZeroTrustSubject.of(userId, delegationStamp(request));
+            if (subject != null && !subject.console() && ConsoleSession.of(request)) {
+                subject = new ZeroTrustSubject(null, userId, SubjectKind.CONSOLE_ADMIN, null, null);
+            }
+            String sessionUserKey = subject != null && subject.console()
+                    ? subject.storageKey() : ZeroTrustUserKey.person(userId);
             String decisionKey = ZeroTrustUserKey.of(subject != null ? subject.storageKey() : userId);
-            CachedZeroTrustDecision cached = decisionCache.getIfPresent(decisionKey);
-            if (cached != null && Objects.equals(cached.contextBindingHash, contextBindingHash)) {
-                action = cached.action;
-                threatScore = cached.threatScore;
-            } else {
-                action = subject != null ? subject.currentAction(actionRepository, contextBindingHash)
-                        : actionRepository.getCurrentAction(userId, contextBindingHash);
-                threatScore = threatScoreUtil.getThreatScore(userId);
-                // Only an ALLOW is remembered: a pending analysis or a restriction may end at any moment, and a request
-                // held to it after that would be refused for a decision that no longer stands.
-                if (action == ZeroTrustAction.ALLOW) {
-                    decisionCache.put(decisionKey, new CachedZeroTrustDecision(action, threatScore, contextBindingHash));
+            boolean enforcing = securityZeroTrustProperties.isEnforcementEnabled();
+            if (enforcing) {
+                CachedZeroTrustDecision cached = decisionCache.getIfPresent(decisionKey);
+                if (cached != null && Objects.equals(cached.contextBindingHash, contextBindingHash)) {
+                    action = cached.action;
+                    threatScore = cached.threatScore;
+                } else {
+                    action = subject != null ? subject.currentAction(actionRepository, contextBindingHash)
+                            : actionRepository.getCurrentAction(userId, contextBindingHash);
+                    threatScore = threatScoreUtil.getThreatScore(sessionUserKey);
+                    // Only an ALLOW is remembered: a pending analysis or a restriction may end at any moment, and a request
+                    // held to it after that would be refused for a decision that no longer stands.
+                    if (action == ZeroTrustAction.ALLOW) {
+                        decisionCache.put(decisionKey, new CachedZeroTrustDecision(action, threatScore, contextBindingHash));
+                    }
+                }
+
+                double trustScore = 1.0 - threatScore;
+                // An agent's request the accountable person confirms runs with its own authorities
+                // again; keep them before the CHALLENGE narrows them.
+                if (action == ZeroTrustAction.CHALLENGE && subject != null && subject.agentId() != null) {
+                    ConfirmedAgentAuthentication.keep(request, context.getAuthentication());
+                }
+                adjustAuthoritiesByAction(context, action, userId, trustScore, threatScore);
+
+                if (request != null) {
+                    request.setAttribute(ZERO_TRUST_ACTION_ATTR, action);
                 }
             }
-
-            double trustScore = 1.0 - threatScore;
-            // An agent's request the accountable person confirms runs with its own authorities
-            // again; keep them before the CHALLENGE narrows them.
-            if (action == ZeroTrustAction.CHALLENGE && subject != null && subject.agentId() != null) {
-                ConfirmedAgentAuthentication.keep(request, context.getAuthentication());
-            }
-            adjustAuthoritiesByAction(context, action, userId, trustScore, threatScore);
 
             if (sessionId != null) {
                 // The authentication the request came with, not the one the action may have replaced it with
                 // (a Zero Trust token no longer carries the access token, so its expiry would be lost).
-                trackSession(userId, sessionId, authentication, request);
-            }
-
-            if (request != null) {
-                request.setAttribute(ZERO_TRUST_ACTION_ATTR, action);
+                // Keep tracking even in SHADOW/DISABLED so a forced logout or switch back to ENFORCE sees live sessions.
+                trackSession(sessionUserKey, sessionId, authentication, request);
             }
 
         } catch (Exception e) {
@@ -264,7 +275,8 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
         if (userId == null) {
             return;
         }
-        cleanupLogoutForKey(ZeroTrustUserKey.person(userId), userId, sessionId);
+        String personKey = ZeroTrustUserKey.person(userId);
+        cleanupLogoutForKey(personKey, personKey, sessionId);
     }
 
     @Override
@@ -297,7 +309,9 @@ public abstract class AbstractZeroTrustSecurityService implements ZeroTrustSecur
     @Override
     public void invalidateDecisionCache(String userId) {
         if (userId != null) {
-            decisionCache.invalidate(ZeroTrustUserKey.of(ZeroTrustUserKey.person(userId)));
+            String person = ZeroTrustUserKey.person(userId);
+            decisionCache.invalidate(ZeroTrustUserKey.of(person));
+            decisionCache.invalidate(ZeroTrustUserKey.of(ZeroTrustSubject.CONSOLE_KEY + person));
         }
     }
 

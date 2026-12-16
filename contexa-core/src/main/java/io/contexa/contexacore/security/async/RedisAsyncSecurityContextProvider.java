@@ -71,13 +71,22 @@ public class RedisAsyncSecurityContextProvider extends AbstractAsyncSecurityCont
             return cached;
         }
         // Keep Redis I/O outside Caffeine's synchronized compute bin to avoid JDK 21 virtual-thread carrier pinning.
-        Optional<AsyncAuthenticationData> loaded = getAuthenticationByUserId(userId);
+        // Do not negative-cache transient Redis failures as Optional.empty().
+        Optional<AsyncAuthenticationData> loaded = loadAuthenticationByUserId(userId);
+        if (loaded == null) {
+            return Optional.empty();
+        }
         authCache.put(userId, loaded);
         return loaded;
     }
 
     @Override
     public Optional<AsyncAuthenticationData> getAuthenticationByUserId(String userId) {
+        Optional<AsyncAuthenticationData> loaded = loadAuthenticationByUserId(userId);
+        return loaded != null ? loaded : Optional.empty();
+    }
+
+    private Optional<AsyncAuthenticationData> loadAuthenticationByUserId(String userId) {
         if (userId == null || userId.isEmpty()) {
             return Optional.empty();
         }
@@ -91,11 +100,11 @@ public class RedisAsyncSecurityContextProvider extends AbstractAsyncSecurityCont
                     return Optional.of(authData);
                 }
             }
+            return Optional.empty();
         } catch (Exception e) {
             log.error("Failed to get authentication by userId: {}", userId, e);
+            return null;
         }
-
-        return Optional.empty();
     }
 
     @Override

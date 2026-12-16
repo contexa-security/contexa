@@ -47,6 +47,7 @@ import org.springframework.security.web.webauthn.management.UserCredentialReposi
 import org.springframework.security.web.webauthn.registration.PublicKeyCredentialCreationOptionsFilter;
 import org.springframework.security.web.webauthn.registration.WebAuthnRegistrationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.util.StringUtils;
 
 /**
@@ -172,6 +173,20 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                                  ApplicationContext appContext,
                                  boolean isMfaFlow,
                                  @Nullable SessionAuthenticationStrategy sessionStrategy) {
+        replaceHandlers(builtChain, flowConfig, appContext, isMfaFlow, sessionStrategy, null);
+    }
+
+    /**
+     * Replace WebAuthn authentication handlers (success/failure), and bind the chain's session strategy and
+     * {@link SecurityContextRepository} for {@link StateType#SESSION} flows so {@code WebAuthnAuthenticationFilter}
+     * never falls back to a default {@code HttpSessionSecurityContextRepository} writing {@code SPRING_SECURITY_CONTEXT}.
+     */
+    public void replaceHandlers(DefaultSecurityFilterChain builtChain,
+                                 AuthenticationFlowConfig flowConfig,
+                                 ApplicationContext appContext,
+                                 boolean isMfaFlow,
+                                 @Nullable SessionAuthenticationStrategy sessionStrategy,
+                                 @Nullable SecurityContextRepository chainRepository) {
 
         for (Filter filter : getFilters(builtChain)) {
             if (filter instanceof AbstractAuthenticationProcessingFilter authFilter && isWebAuthnAuth(filter)) {
@@ -208,27 +223,36 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                             passkeyOptions != null ? passkeyOptions.getSuccessHandler() : null);
                     failureHandler = StepScopedFailureHandler.of(failureHandler, failureDelegate);
 
+                    boolean contexaAccounts = ContexaSignInRealm.signsInContexaAccounts(flowConfig, appContext);
                     if (stateType != StateType.SESSION) {
                         authFilter.setSecurityContextRepository(new RequestAttributeSecurityContextRepository());
-                    } else if (sessionStrategy != null) {
-                        // Spring Security's passkey configurer builds its filter without the session strategy its other
-                        // sign-in filters get: a passkey sign-in kept the session id the browser came with, and the
-                        // limit of sessions did not count it.
-                        UserDetailsService realmStore = ContexaSignInRealm.signsInContexaAccounts(flowConfig, appContext)
-                                ? ContexaUserStore.forSignIn(appContext)
-                                : ContexaUserStore.of(appContext);
-                        authFilter.setSessionAuthenticationStrategy(
-                                new PasskeySessionAuthenticationStrategy(sessionStrategy, realmStore));
+                    } else {
+                        if (chainRepository != null) {
+                            authFilter.setSecurityContextRepository(chainRepository);
+                        }
+                        if (sessionStrategy != null) {
+                            // Spring Security's passkey configurer builds its filter without the session strategy its other
+                            // sign-in filters get: a passkey sign-in kept the session id the browser came with, and the
+                            // limit of sessions did not count it.
+                            UserDetailsService realmStore = contexaAccounts
+                                    ? ContexaUserStore.forSignIn(appContext)
+                                    : ContexaUserStore.of(appContext);
+                            authFilter.setSessionAuthenticationStrategy(
+                                    new PasskeySessionAuthenticationStrategy(sessionStrategy, realmStore));
+                        }
                     }
                     if (isMfaFlow) {
                         authFilter.setAuthenticationSuccessHandler(successHandler);
                     } else {
                         // Single-factor session passkey login keeps Spring's default response; the passkey filter
-                        // builds its own provider, so the login facts are recorded in front of that handler. A passkey
-                        // sign-in alone becomes the Contexa account's first, as the MFA passkey factor does.
+                        // builds its own provider, so the login facts are recorded in front of that handler. Only flows
+                        // signing in Contexa's own accounts convert the principal to UnifiedCustomUserDetails.
+                        SecurityContextRepository persistRepository = stateType == StateType.SESSION ? chainRepository : null;
                         authFilter.setAuthenticationSuccessHandler(PasskeyAuthentications.asContexaAccountFirst(
                                 successHandler != null ? successHandler
-                                        : new LoginFactsSuccessHandler(new HttpMessageConverterAuthenticationSuccessHandler())));
+                                        : new LoginFactsSuccessHandler(new HttpMessageConverterAuthenticationSuccessHandler()),
+                                contexaAccounts,
+                                persistRepository));
                     }
                     if (failureHandler != null) {
                         authFilter.setAuthenticationFailureHandler(failureHandler);

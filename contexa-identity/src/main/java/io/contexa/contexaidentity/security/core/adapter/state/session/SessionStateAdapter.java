@@ -78,7 +78,8 @@ public class SessionStateAdapter implements StateAdapter {
             logout.addLogoutHandler((req, res, auth) ->
                             req.setAttribute(SessionLogoutStrategy.SESSION_FLOW_LOGOUT_ATTRIBUTE, Boolean.TRUE))
                     .addLogoutHandler(logoutHandler)
-                    .invalidateHttpSession(true)
+                    // SessionLogoutStrategy invalidates the HTTP session unless a separate console session shares it.
+                    .invalidateHttpSession(false)
                     .clearAuthentication(true);
         });
 

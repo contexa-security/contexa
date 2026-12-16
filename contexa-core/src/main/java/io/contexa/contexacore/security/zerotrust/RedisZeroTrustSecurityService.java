@@ -35,13 +35,16 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
@@ -104,6 +107,7 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
     private final RedisTemplate<String, Object> redisTemplate;
     private final Clock clock;
     private final DeferredForcedLogouts deferredLogouts = new DeferredForcedLogouts();
+    private final DeferredSessionInvalidations deferredSessionInvalidations = new DeferredSessionInvalidations();
     private volatile ContexaStores contexaStores;
     private volatile Supplier<CentralAuditFacade> audit = () -> null;
 
@@ -141,6 +145,10 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
         return deferredLogouts.size();
     }
 
+    int sessionInvalidationsWaiting() {
+        return deferredSessionInvalidations.size();
+    }
+
     /** What waits in memory does not outlive the node, and an operator has to hear of it. */
     @Override
     public void destroy() {
@@ -148,6 +156,11 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
         if (waiting > 0) {
             log.error("[ZeroTrust] {} forced logouts were still waiting for Redis when this node stopped and will not be "
                     + "applied; the audit log names them as FORCED_LOGOUT_WAITING_FOR_REDIS.", waiting);
+        }
+        int waitingSessions = deferredSessionInvalidations.size();
+        if (waitingSessions > 0) {
+            log.error("[ZeroTrust] {} single-session invalidations were still waiting for Redis when this node stopped "
+                    + "and will not be applied.", waitingSessions);
         }
     }
 
@@ -169,7 +182,13 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
         try {
             writeInvalidation(sessionId, userId, reason);
         } catch (Exception e) {
-            log.error("[ZeroTrust] Failed to invalidate session: {}", sessionId, e);
+            if (StoreFailures.isStoreFailure(e)) {
+                deferredSessionInvalidations.defer(sessionId, userId, reason);
+                log.error("[ZeroTrust] Redis did not take the invalidation of session {}: it will be applied once Redis "
+                        + "is back.", sessionId);
+            } else {
+                log.error("[ZeroTrust] Failed to invalidate session: {}", sessionId, e);
+            }
         }
     }
 
@@ -222,6 +241,7 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
                 }
             }
         } catch (Exception e) {
+            releaseRegistration(sessionId);
             log.error("[ZeroTrust] Failed to register session: userId={}, sessionId={}", userId, sessionId, e);
         }
     }
@@ -259,7 +279,7 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
                 deferredLogouts.defer(userId, reason);
                 log.error("[ZeroTrust] Redis did not take the forced logout of {}: it is applied once Redis is back, and "
                         + "the user's sessions go on until then.", userId);
-                recordForcedLogout(userId, reason, "FORCED_LOGOUT_WAITING_FOR_REDIS", "WAITING");
+                recordForcedLogout(userId, reason, "FORCED_LOGOUT_WAITING_FOR_REDIS", "WAITING", "STORE_UNAVAILABLE");
             } else {
                 log.error("[ZeroTrust] Failed to invalidate all sessions for user: {}", userId, e);
             }
@@ -267,11 +287,15 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
     }
 
     private void endAllSessions(String userId, String reason) {
-        String sessionsKey = ZeroTrustRedisKeys.userSessions(userId);
-        String deadlinesKey = ZeroTrustRedisKeys.userSessionDeadlines(userId);
-        String untimedKey = ZeroTrustRedisKeys.userUntimedSessions(userId);
+        String personKey = ZeroTrustUserKey.person(userId);
+        String normalizedKey = ZeroTrustUserKey.of(personKey);
+        String deadlinesKey = ZeroTrustRedisKeys.userSessionDeadlines(personKey);
+        String untimedKey = ZeroTrustRedisKeys.userUntimedSessions(personKey);
         Set<String> sessions = new LinkedHashSet<>();
-        addAll(sessions, redisTemplate.opsForSet().members(sessionsKey));
+        addAll(sessions, redisTemplate.opsForSet().members(ZeroTrustRedisKeys.userSessions(personKey)));
+        if (!Objects.equals(personKey, normalizedKey)) {
+            addAll(sessions, redisTemplate.opsForSet().members(ZeroTrustRedisKeys.userSessions(normalizedKey)));
+        }
         addAll(sessions, redisTemplate.opsForZSet().rangeByScore(deadlinesKey,
                 now().toEpochMilli(), Double.POSITIVE_INFINITY));
         addAll(sessions, redisTemplate.opsForZSet().range(untimedKey, 0, -1));
@@ -289,25 +313,29 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
      * because its thread would wait for it.
      */
     private void applyDeferredLogouts() {
+        deferredSessionInvalidations.applyAll((sessionId, entry) ->
+                writeInvalidation(sessionId, entry.userId(), entry.reason()));
         deferredLogouts.applyAll((userId, reason) -> {
             endAllSessions(userId, reason);
-            actionRepository.removeLogoutData(ZeroTrustUserKey.person(userId));
-            doCleanupSessionData(userId, null);
+            String personKey = ZeroTrustUserKey.person(userId);
+            actionRepository.removeLogoutData(personKey);
+            doCleanupSessionData(personKey, null);
             invalidateDecisionCache(userId);
             log.warn("[ZeroTrust] A forced logout that waited for Redis was applied: userId={}", userId);
-            recordForcedLogout(userId, reason, "FORCED_LOGOUT_APPLIED_AFTER_OUTAGE", "APPLIED");
+            recordForcedLogout(userId, reason, "FORCED_LOGOUT_APPLIED_AFTER_OUTAGE", "APPLIED", "SUCCESS");
         });
     }
 
     @Override
     protected void doRemoveExpiredSessionData() {
         ContexaStores stores = contexaStores;
-        if (deferredLogouts.size() > 0 && (stores == null || !stores.redis().isDown())) {
+        if ((deferredLogouts.size() > 0 || deferredSessionInvalidations.size() > 0)
+                && (stores == null || !stores.redis().isDown())) {
             applyDeferredLogouts();
         }
     }
 
-    private void recordForcedLogout(String userId, String reason, String action, String decision) {
+    private void recordForcedLogout(String userId, String reason, String action, String decision, String outcome) {
         CentralAuditFacade facade = audit.get();
         if (facade == null) {
             return;
@@ -321,13 +349,76 @@ public class RedisZeroTrustSecurityService extends AbstractZeroTrustSecurityServ
                     .resourceUri("/errors/ZeroTrustSecurityService")
                     .action(action)
                     .decision(decision)
-                    .outcome("STORE_UNAVAILABLE")
+                    .outcome(outcome)
                     .reason(reason)
                     .details(Map.of("userId", userId))
                     .build());
         } catch (RuntimeException failure) {
             log.error("[ZeroTrust] The audit log did not take the record of a forced logout: userId={}, action={}", userId,
                     action, failure);
+        }
+    }
+
+    private record DeferredSession(String userId, String reason) {
+    }
+
+    private interface DeferredSessionConsumer {
+        void accept(String sessionId, DeferredSession entry);
+    }
+
+    private static final class DeferredSessionInvalidations {
+        private final Map<String, DeferredSession> waiting = new LinkedHashMap<>();
+        private final AtomicBoolean applying = new AtomicBoolean();
+
+        void defer(String sessionId, String userId, String reason) {
+            String dropped = null;
+            DeferredSession entry = new DeferredSession(userId, reason);
+            synchronized (this) {
+                waiting.remove(sessionId);
+                waiting.put(sessionId, entry);
+                if (waiting.size() > DeferredForcedLogouts.MAX_WAITING) {
+                    dropped = waiting.keySet().iterator().next();
+                    waiting.remove(dropped);
+                }
+            }
+            if (dropped != null) {
+                log.error("[ZeroTrust] {} session invalidations are waiting for Redis, the most that are kept: session {} "
+                        + "will not be invalidated.", DeferredForcedLogouts.MAX_WAITING, dropped);
+            }
+        }
+
+        synchronized int size() {
+            return waiting.size();
+        }
+
+        void applyAll(DeferredSessionConsumer consumer) {
+            if (!applying.compareAndSet(false, true)) {
+                return;
+            }
+            try {
+                List<Map.Entry<String, DeferredSession>> copy;
+                synchronized (this) {
+                    copy = new ArrayList<>(waiting.entrySet());
+                }
+                for (Map.Entry<String, DeferredSession> next : copy) {
+                    String sessionId = next.getKey();
+                    DeferredSession entry = next.getValue();
+                    try {
+                        consumer.accept(sessionId, entry);
+                    } catch (RuntimeException failure) {
+                        if (StoreFailures.isStoreFailure(failure)) {
+                            return;
+                        }
+                        log.error("[ZeroTrust] A deferred session invalidation could not be applied: sessionId={}",
+                                sessionId, failure);
+                    }
+                    synchronized (this) {
+                        waiting.remove(sessionId, entry);
+                    }
+                }
+            } finally {
+                applying.set(false);
+            }
         }
     }
 

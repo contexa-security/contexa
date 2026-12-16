@@ -16,14 +16,21 @@
 package io.contexa.contexaidentity.security.core.bootstrap;
 
 import java.util.Locale;
+import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacore.security.AISessionSecurityContextRepository;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaOwnObjects;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.AuthenticationStepConfig;
+import io.contexa.contexaidentity.security.core.config.StateConfig;
 import io.contexa.contexaidentity.security.core.context.FlowContext;
 import io.contexa.contexaidentity.security.core.context.OrderedSecurityFilterChain;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorIdentifier;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaFlowTypeUtils;
 import jakarta.servlet.Filter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
@@ -37,6 +44,7 @@ import org.springframework.security.config.annotation.web.configurers.WebAuthnCo
 import org.springframework.security.config.annotation.web.configurers.ott.OneTimeTokenLoginConfigurer;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -178,6 +186,56 @@ public class SecurityFilterChainRegistrar {
         }
     }
 
+    /**
+     * Ensures a {@link StateType#SESSION} chain still carries Contexa's {@link AISessionSecurityContextRepository}
+     * (or the administrators' repository on the admin flow) right before build, restoring it with a warning if
+     * {@code FlowConfigurer} or a step's {@code rawHttp(...)} replaced it.
+     */
+    private static void ensureSessionSecurityContextRepository(HttpSecurity http,
+                                                               AuthenticationFlowConfig flowConfig,
+                                                               ApplicationContext appContext) throws Exception {
+        if (appContext == null || resolveStateType(flowConfig, appContext) != StateType.SESSION) {
+            return;
+        }
+        AISessionSecurityContextRepository expected = resolveExpectedSessionRepository(flowConfig, appContext);
+        if (expected == null) {
+            return;
+        }
+        SecurityContextRepository current = http.getSharedObject(SecurityContextRepository.class);
+        if (current != expected) {
+            log.warn("Flow '{}': securityContextRepository ({}) configured after bootstrap is replaced in SESSION "
+                            + "state because {} is required for Zero Trust evaluation.",
+                    flowConfig.getTypeName(),
+                    current != null ? current.getClass().getName() : "null",
+                    expected.getClass().getSimpleName());
+            http.securityContext(sc -> sc.securityContextRepository(expected));
+            http.setSharedObject(SecurityContextRepository.class, expected);
+        }
+    }
+
+    private static StateType resolveStateType(AuthenticationFlowConfig flowConfig, ApplicationContext appContext) {
+        StateConfig stateConfig = flowConfig.getStateConfig();
+        if (stateConfig != null && stateConfig.stateType() != null) {
+            return stateConfig.stateType();
+        }
+        ObjectProvider<AuthContextProperties> provider = appContext.getBeanProvider(AuthContextProperties.class);
+        AuthContextProperties properties = provider != null ? provider.getIfAvailable() : null;
+        return properties != null ? properties.getStateType() : StateType.SESSION;
+    }
+
+    private static AISessionSecurityContextRepository resolveExpectedSessionRepository(
+            AuthenticationFlowConfig flowConfig, ApplicationContext appContext) {
+        if (ContexaSignInRealm.isAdminFlow(flowConfig)) {
+            AISessionSecurityContextRepository admin = ContexaOwnObjects.find(
+                    appContext, AISessionSecurityContextRepository.ADMIN_BEAN_NAME, AISessionSecurityContextRepository.class);
+            if (admin != null) {
+                return admin;
+            }
+        }
+        return ContexaOwnObjects.find(
+                appContext, AISessionSecurityContextRepository.BEAN_NAME, AISessionSecurityContextRepository.class);
+    }
+
     private static boolean hasFactor(AuthenticationFlowConfig flowConfig, String kind) {
         return flowConfig.getStepConfigs() != null && flowConfig.getStepConfigs().stream()
                 .anyMatch(step -> !step.isPrimary() && step.getType() != null
@@ -188,9 +246,11 @@ public class SecurityFilterChainRegistrar {
         try {
             AuthenticationFlowConfig flowConfig = fc.flow();
             keepThePasswordStepOfAnMfaFlowItsOwn(fc.http(), flowConfig);
+            ensureSessionSecurityContextRepository(fc.http(), flowConfig, appContext);
             DefaultSecurityFilterChain builtChain = fc.http().build();
             securityFilterChainCustomizer.customize(builtChain, flowConfig, appContext,
-                    fc.http().getSharedObject(SessionAuthenticationStrategy.class));
+                    fc.http().getSharedObject(SessionAuthenticationStrategy.class),
+                    fc.http().getSharedObject(SecurityContextRepository.class));
 
             for (AuthenticationStepConfig step : flowConfig.getStepConfigs()) {
                 Objects.requireNonNull(step, "AuthenticationStepConfig in flow cannot be null.");
