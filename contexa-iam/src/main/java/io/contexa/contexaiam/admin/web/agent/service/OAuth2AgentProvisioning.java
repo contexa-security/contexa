@@ -244,6 +244,9 @@ public class OAuth2AgentProvisioning implements AgentProvisioning {
     @Override
     public Credentials rotateSecret(@Nullable String tenantId, String agentId, String administrator) {
         AgentRegistration registration = known(tenantId, agentId);
+        if (registration.status() == AgentStatus.DEREGISTERED) {
+            throw new IllegalStateException("Cannot rotate secret of a deregistered agent: " + registration.agentId());
+        }
         RegisteredClient client = client(registration);
         String secret = secret();
         clients.save(RegisteredClient.from(client).clientSecret(passwordEncoder.encode(secret)).build());

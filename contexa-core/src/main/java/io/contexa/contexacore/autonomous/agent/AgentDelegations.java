@@ -121,16 +121,17 @@ public final class AgentDelegations {
     public static Optional<AgentDelegation> forRequest(DelegationRegistry registry, @Nullable String tenantId,
                                                        String delegatorId, String agentId,
                                                        @Nullable String delegationId, Instant at) {
+        String tenant = text(tenantId);
         String named = text(delegationId);
         if (named != null) {
             Optional<AgentDelegation> found = registry.find(named)
                     .filter(delegation -> delegation.delegatorId().equals(text(delegatorId))
-                            && delegation.agentId().equals(text(agentId)));
+                            && delegation.agentId().equals(text(agentId))
+                            && matchesTenantIfScoped(delegation, tenant));
             if (found.isPresent()) {
                 return found;
             }
         }
-        String tenant = text(tenantId);
         Optional<AgentDelegation> current = registry.current(tenant, delegatorId, agentId, at);
         return current.isEmpty() && tenant != null ? registry.current(null, delegatorId, agentId, at) : current;
     }
@@ -138,6 +139,13 @@ public final class AgentDelegations {
     /** Whether the delegation belongs to the tenant ({@code null}: the single-tenant deployment). */
     public static boolean inTenant(AgentDelegation delegation, @Nullable String tenantId) {
         return AgentRegistrations.tenantKey(delegation.tenantId()).equals(AgentRegistrations.tenantKey(tenantId));
+    }
+
+    /** Matches when either side is unscoped (preserving single-tenant fallback) or both name the same tenant. */
+    public static boolean matchesTenantIfScoped(AgentDelegation delegation, @Nullable String tenantId) {
+        String stored = text(delegation.tenantId());
+        String requested = text(tenantId);
+        return stored == null || requested == null || stored.equals(requested);
     }
 
     private static List<String> normalized(@Nullable List<String> values, boolean upperCase) {
@@ -148,6 +156,9 @@ public final class AgentDelegations {
         for (String value : values) {
             String text = text(value);
             if (text != null) {
+                if (text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0 || text.indexOf('\0') >= 0) {
+                    throw new IllegalArgumentException("Delegation operation or resource must not contain control characters");
+                }
                 kept.add(upperCase ? text.toUpperCase(Locale.ROOT) : text);
             }
         }

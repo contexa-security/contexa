@@ -29,6 +29,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * HMAC-SHA256 signatures over record hashes. The keys come from
@@ -81,7 +82,7 @@ public final class HmacEvidenceSigner implements EvidenceSigner {
         if (base64Keys == null || base64Keys.isEmpty()) {
             byte[] secret = new byte[MIN_KEY_BYTES];
             new SecureRandom().nextBytes(secret);
-            String id = "ephemeral-" + HexFormat.of().formatHex(secret, 0, 4);
+            String id = "ephemeral-" + UUID.randomUUID().toString().substring(0, 8);
             log.warn("[EvidenceSigning] No evidence signing key configured (contexa.security.evidence.signing.keys) - "
                     + "using an ephemeral key {}. Decision records and sealed evidence signed now read as not "
                     + "verifiable after a restart; configure a persistent key.", id);

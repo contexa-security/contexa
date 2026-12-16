@@ -105,7 +105,7 @@ public class ExchangedTokensOfASignOut {
         String tenant = directory.tenantOfClient(clientId).orElse(null);
         Optional<String> agent = directory.activeAgentForClient(tenant, clientId);
         return agent.isPresent()
-                && AgentDelegations.current(registry.list(tenant, person, agent.get(), DELEGATION_CANDIDATES), now)
+                && registry.current(tenant, person, agent.get(), now)
                 .filter(delegation -> delegation.validAt(now))
                 .isPresent();
     }

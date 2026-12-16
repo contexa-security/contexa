@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.security.zerotrust;
 
+import io.contexa.contexacore.autonomous.agent.AgentRequestBinding;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,6 +76,20 @@ final class CachedBodyRequest extends HttpServletRequestWrapper {
             throw new IllegalStateException("The body is larger than the bound size");
         }
         return body.clone();
+    }
+
+    long bodyLength() {
+        if (!bound()) {
+            throw new IllegalStateException("The body is larger than the bound size");
+        }
+        return body.length;
+    }
+
+    String sha256HexOrNull() {
+        if (!bound()) {
+            throw new IllegalStateException("The body is larger than the bound size");
+        }
+        return body.length > 0 ? AgentRequestBinding.sha256Hex(body) : null;
     }
 
     @Override

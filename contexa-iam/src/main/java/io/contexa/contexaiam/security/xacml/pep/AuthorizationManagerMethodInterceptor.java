@@ -115,6 +115,7 @@ public class AuthorizationManagerMethodInterceptor
             + " bridge (a ContexaSubjectResolver bean, or a ContexaSubject in the request attribute ctxa.subject) made one known";
     private static final long WITHOUT_USER_REPORT_INTERVAL_MILLIS = 60_000L;
     private Consumer<HttpServletRequest> identityResolution;
+    private volatile boolean failClosedOnStoreFailureForSensitive;
 
     public AuthorizationManagerMethodInterceptor(
             Pointcut pointcut,
@@ -129,6 +130,10 @@ public class AuthorizationManagerMethodInterceptor
     public AuthorizationManagerMethodInterceptor(Pointcut pointcut, Runnable collaboratorResolver) {
         this.pointcut = pointcut;
         this.collaboratorResolver = collaboratorResolver;
+    }
+
+    public void setFailClosedOnStoreFailureForSensitive(boolean failClosedOnStoreFailureForSensitive) {
+        this.failClosedOnStoreFailureForSensitive = failClosedOnStoreFailureForSensitive;
     }
 
     /** Resolves the collaborators once every singleton exists, so a missing one still fails the start. */
@@ -271,7 +276,11 @@ public class AuthorizationManagerMethodInterceptor
                         if (!StoreFailures.isStoreFailure(syncEvaluationFailure)) {
                             throw syncEvaluationFailure;
                         }
-                        refuseSensitiveCallWithoutItsPolicies(mi, authentication, protectable, checkFailure, publishEvent);
+                        String sensitiveFailure = checkFailure != null ? checkFailure
+                                : (failClosedOnStoreFailureForSensitive
+                                        ? "sync_evaluation_store_failure: " + syncEvaluationFailure.getMessage()
+                                        : null);
+                        refuseSensitiveCallWithoutItsPolicies(mi, authentication, protectable, sensitiveFailure, publishEvent);
                         contexaStores.passedWithoutDecision();
                         granted = true;
                         invoked = true;

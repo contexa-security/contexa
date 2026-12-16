@@ -739,6 +739,10 @@ public class BaselineLearningService {
 
         if (current.length >= 5) {
             int lfuIndex = findLeastFrequentIndex(current, FREQ_PREFIX_IP, frequencies);
+            if (frequencyRank(FREQ_PREFIX_IP + ipRange, frequencies)
+                    < frequencyRank(FREQ_PREFIX_IP + current[lfuIndex], frequencies)) {
+                return current;
+            }
             frequencies.remove(FREQ_PREFIX_IP + current[lfuIndex]);
             String[] updated = Arrays.copyOf(current, current.length);
             updated[lfuIndex] = ipRange;
@@ -811,6 +815,10 @@ public class BaselineLearningService {
 
         if (current.length >= 10) {
             int lfuIndex = findLeastFrequentIndex(current, FREQ_PREFIX_PATH, frequencies);
+            if (frequencyRank(FREQ_PREFIX_PATH + newPath, frequencies)
+                    < frequencyRank(FREQ_PREFIX_PATH + current[lfuIndex], frequencies)) {
+                return current;
+            }
             frequencies.remove(FREQ_PREFIX_PATH + current[lfuIndex]);
             String[] updated = Arrays.copyOf(current, current.length);
             updated[lfuIndex] = newPath;
@@ -846,6 +854,10 @@ public class BaselineLearningService {
 
         if (current.length >= 5) {
             int lfuIndex = findLeastFrequentIndex(current, FREQ_PREFIX_UA, frequencies);
+            if (frequencyRank(FREQ_PREFIX_UA + newUserAgent, frequencies)
+                    < frequencyRank(FREQ_PREFIX_UA + current[lfuIndex], frequencies)) {
+                return current;
+            }
             frequencies.remove(FREQ_PREFIX_UA + current[lfuIndex]);
             String[] updated = Arrays.copyOf(current, current.length);
             updated[lfuIndex] = newUserAgent;
@@ -957,6 +969,10 @@ public class BaselineLearningService {
         }
         if (current.length >= maxSize) {
             int lfuIndex = findLeastFrequentIndex(current, frequencyPrefix, frequencies);
+            if (frequencyRank(frequencyPrefix + newValue, frequencies)
+                    < frequencyRank(frequencyPrefix + current[lfuIndex], frequencies)) {
+                return current;
+            }
             frequencies.remove(frequencyPrefix + current[lfuIndex]);
             String[] updated = Arrays.copyOf(current, current.length);
             updated[lfuIndex] = newValue;
@@ -972,16 +988,20 @@ public class BaselineLearningService {
         int minIndex = 0;
         double minFreq = Double.MAX_VALUE;
         for (int i = 0; i < elements.length; i++) {
-            // A value's frequency counts less with its age.
-            double freq = frequencies instanceof DecayingFrequencies decaying
-                    ? decaying.rank(freqPrefix + elements[i])
-                    : frequencies.getOrDefault(freqPrefix + elements[i], 0L);
+            double freq = frequencyRank(freqPrefix + elements[i], frequencies);
             if (freq < minFreq) {
                 minFreq = freq;
                 minIndex = i;
             }
         }
         return minIndex;
+    }
+
+    private double frequencyRank(String key, Map<String, Long> frequencies) {
+        // A value's frequency counts less with its age.
+        return frequencies instanceof DecayingFrequencies decaying
+                ? decaying.rank(key)
+                : frequencies.getOrDefault(key, 0L);
     }
 
     public BaselineVector getBaseline(String userId) {

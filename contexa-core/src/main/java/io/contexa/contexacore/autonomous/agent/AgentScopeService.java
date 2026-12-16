@@ -153,7 +153,8 @@ public class AgentScopeService {
         ActionFamily byMethod = ActionFamily.of(method);
         ActionFamily stated = byMethod != null ? byMethod : ActionFamily.UNKNOWN;
         boolean lighter = named == ActionFamily.UNKNOWN || named == ActionFamily.READ
-                || (named == ActionFamily.WRITE && stated == ActionFamily.DELETE);
+                || (stated == ActionFamily.DELETE
+                && (named == ActionFamily.WRITE || named == ActionFamily.EXECUTE || named == ActionFamily.ADMIN));
         return lighter ? stated : named;
     }
 

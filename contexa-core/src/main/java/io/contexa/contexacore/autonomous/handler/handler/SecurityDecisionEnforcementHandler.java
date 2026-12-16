@@ -50,6 +50,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -177,6 +178,12 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
                 : () -> null;
         this.securityContextDataStore = securityContextDataStore;
         this.contextObservationRecorder = contextObservationRecorder;
+    }
+
+    private volatile boolean enforceRestrictiveDecisionDuringAuditOutage;
+
+    public void setEnforceRestrictiveDecisionDuringAuditOutage(boolean enforceRestrictiveDecisionDuringAuditOutage) {
+        this.enforceRestrictiveDecisionDuringAuditOutage = enforceRestrictiveDecisionDuringAuditOutage;
     }
 
     /** Holds the request a restriction stops so that it is learned once the user is verified. */
@@ -429,6 +436,19 @@ public class SecurityDecisionEnforcementHandler implements SecurityEventHandler 
         // applied without it.
         if (observationId == null || observationId.isBlank()) {
             retainUnauditedDecision(actionRedisRepository, userId, event, result, ztAction, contextBindingHash);
+            if (enforceRestrictiveDecisionDuringAuditOutage
+                    && (ztAction == ZeroTrustAction.BLOCK
+                    || ztAction == ZeroTrustAction.ESCALATE
+                    || ztAction == ZeroTrustAction.CHALLENGE)) {
+                try {
+                    Map<String, Object> protective = new LinkedHashMap<>(additionalFields);
+                    protective.put("auditPendingProtectiveEnforcement", true);
+                    actionRedisRepository.writeFinalAction(userId, ztAction, protective);
+                } catch (RuntimeException protectiveEx) {
+                    log.error("[SecurityDecisionEnforcementHandler] Protective restrictive write during audit outage failed: userId={}, action={}",
+                            userId, ztAction, protectiveEx);
+                }
+            }
             throw new UnauditedFinalDecisionException();
         }
         additionalFields.put("observationId", observationId);

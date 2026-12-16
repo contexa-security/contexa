@@ -374,6 +374,7 @@ class OAuth2ClientSecretLifecycleTest {
         Users user = mock(Users.class);
         when(user.getUsername()).thenReturn("verified-user");
         when(user.getRoleNames()).thenReturn(List.of("ROLE_USER"));
+        when(user.isEnabled()).thenReturn(true);
         when(users.findByUsernameWithGroupsRolesAndPermissions("verified-user")).thenReturn(Optional.of(user));
         AuthorizationServerContext serverContext = mock(AuthorizationServerContext.class);
         when(serverContext.getIssuer()).thenReturn("https://issuer.example.test");

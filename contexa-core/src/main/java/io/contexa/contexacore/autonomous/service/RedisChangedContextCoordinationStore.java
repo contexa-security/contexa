@@ -19,9 +19,12 @@ import io.contexa.contexacommon.store.StoreFailures;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustRedisKeys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -33,6 +36,46 @@ public class RedisChangedContextCoordinationStore implements ChangedContextCoord
 
     private static final String GRANTED_SUFFIX = "|1";
     private static final String REFUSED_SUFFIX = "|0";
+    private static final String PENDING_PREFIX = "|PENDING|";
+    private static final long PENDING_LEASE_MS = 3_000L;
+    private static final long WAIT_TIMEOUT_MS = 2_000L;
+    private static final long WAIT_POLL_MS = 15L;
+
+    /**
+     * Atomically inspects the existing decision for the marker or claims a short-lived pending lease so only one
+     * node invokes {@code takeSlot} for a given {@code (question, against)} pair.
+     */
+    private static final DefaultRedisScript<String> CLAIM_LIMIT_PLACE_SCRIPT = new DefaultRedisScript<>(
+            "local key = KEYS[1]\n"
+                    + "local granted = ARGV[1]\n"
+                    + "local refused = ARGV[2]\n"
+                    + "local pendingPrefix = ARGV[3]\n"
+                    + "local pendingVal = ARGV[4]\n"
+                    + "local leaseMs = tonumber(ARGV[5])\n"
+                    + "local cur = redis.call('GET', key)\n"
+                    + "if cur == granted then return 'GRANTED' end\n"
+                    + "if cur == refused then return 'REFUSED' end\n"
+                    + "if cur and string.sub(cur, 1, #pendingPrefix) == pendingPrefix then return 'PENDING' end\n"
+                    + "redis.call('SET', key, pendingVal, 'PX', leaseMs)\n"
+                    + "return 'CLAIMED'\n",
+            String.class);
+
+    /** Writes the final verdict only if this caller still owns the pending lease. */
+    private static final DefaultRedisScript<String> COMMIT_LIMIT_PLACE_SCRIPT = new DefaultRedisScript<>(
+            "local key = KEYS[1]\n"
+                    + "local expectedPending = ARGV[1]\n"
+                    + "local finalVal = ARGV[2]\n"
+                    + "local ttlMs = tonumber(ARGV[3])\n"
+                    + "local granted = ARGV[4]\n"
+                    + "local refused = ARGV[5]\n"
+                    + "local cur = redis.call('GET', key)\n"
+                    + "if cur == expectedPending or not cur then\n"
+                    + "  redis.call('SET', key, finalVal, 'PX', ttlMs)\n"
+                    + "  return finalVal\n"
+                    + "end\n"
+                    + "if cur == granted or cur == refused then return cur end\n"
+                    + "return finalVal\n",
+            String.class);
 
     private final StringRedisTemplate stringRedisTemplate;
     private final InMemoryChangedContextCoordinationStore fallback;
@@ -90,18 +133,39 @@ public class RedisChangedContextCoordinationStore implements ChangedContextCoord
         String marker = against != null ? against : "";
         String grantedVal = marker + GRANTED_SUFFIX;
         String refusedVal = marker + REFUSED_SUFFIX;
+        String pendingPrefix = marker + PENDING_PREFIX;
+        String pendingVal = pendingPrefix + UUID.randomUUID();
         Duration effectiveTtl = positiveTtl(ttl, Duration.ofMinutes(5));
+        long deadline = System.currentTimeMillis() + WAIT_TIMEOUT_MS;
         try {
-            String stored = stringRedisTemplate.opsForValue().get(key);
-            if (grantedVal.equals(stored)) {
-                return true;
+            while (true) {
+                String state = stringRedisTemplate.execute(CLAIM_LIMIT_PLACE_SCRIPT, List.of(key),
+                        grantedVal, refusedVal, pendingPrefix, pendingVal, Long.toString(PENDING_LEASE_MS));
+                if ("GRANTED".equals(state)) {
+                    return true;
+                }
+                if ("REFUSED".equals(state)) {
+                    return false;
+                }
+                if ("CLAIMED".equals(state)) {
+                    boolean taken = takeSlot.getAsBoolean();
+                    String finalVal = taken ? grantedVal : refusedVal;
+                    String committed = stringRedisTemplate.execute(COMMIT_LIMIT_PLACE_SCRIPT, List.of(key),
+                            pendingVal, finalVal, Long.toString(effectiveTtl.toMillis()), grantedVal, refusedVal);
+                    return grantedVal.equals(committed != null ? committed : finalVal);
+                }
+                if (System.currentTimeMillis() >= deadline) {
+                    boolean taken = takeSlot.getAsBoolean();
+                    stringRedisTemplate.opsForValue().set(key, taken ? grantedVal : refusedVal, effectiveTtl);
+                    return taken;
+                }
+                try {
+                    Thread.sleep(WAIT_POLL_MS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return fallback.resolveLimitPlace(question, marker, effectiveTtl, takeSlot);
+                }
             }
-            if (refusedVal.equals(stored)) {
-                return false;
-            }
-            boolean taken = takeSlot.getAsBoolean();
-            stringRedisTemplate.opsForValue().set(key, taken ? grantedVal : refusedVal, effectiveTtl);
-            return taken;
         } catch (RuntimeException e) {
             if (!StoreFailures.isReportedOutage(e)) {
                 log.warn("[ChangedContext] Distributed resolveLimitPlace failed; falling back locally: {}", e.getMessage());

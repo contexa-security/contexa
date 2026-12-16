@@ -240,7 +240,41 @@ public final class ClientIpResolver {
         } else if (address.indexOf(':') > 0 && address.indexOf(':') == address.lastIndexOf(':')) {
             address = address.substring(0, address.indexOf(':'));
         }
-        return IPV4_ADDRESS.matcher(address).matches() || IPV6_ADDRESS.matcher(address).matches() ? address : null;
+        return isValidIpv4(address) || IPV6_ADDRESS.matcher(address).matches() ? address : null;
+    }
+
+    private static boolean isValidIpv4(String address) {
+        if (!IPV4_ADDRESS.matcher(address).matches()) {
+            return false;
+        }
+        return parseIpv4Bytes(address) != null;
+    }
+
+    private static byte[] parseIpv4Bytes(String address) {
+        String[] octets = address.split("\\.", -1);
+        if (octets.length != 4) {
+            return null;
+        }
+        byte[] bytes = new byte[4];
+        for (int i = 0; i < 4; i++) {
+            int value = Integer.parseInt(octets[i]);
+            if (value < 0 || value > 255) {
+                return null;
+            }
+            bytes[i] = (byte) value;
+        }
+        return bytes;
+    }
+
+    private static byte[] parseLiteralIpBytes(String raw) throws UnknownHostException {
+        String trimmed = raw.trim();
+        if (IPV4_ADDRESS.matcher(trimmed).matches()) {
+            return parseIpv4Bytes(trimmed);
+        }
+        if (IPV6_ADDRESS.matcher(trimmed).matches()) {
+            return InetAddress.getByName(trimmed).getAddress();
+        }
+        return null;
     }
 
     private static String firstHeaderValue(String value) {
@@ -264,11 +298,9 @@ public final class ClientIpResolver {
             return false;
         }
 
-        InetAddress inetIp = InetAddress.getByName(ip.trim());
-        InetAddress inetNetwork = InetAddress.getByName(parts[0].trim());
-        byte[] ipBytes = inetIp.getAddress();
-        byte[] networkBytes = inetNetwork.getAddress();
-        if (ipBytes.length != networkBytes.length) {
+        byte[] ipBytes = parseLiteralIpBytes(ip);
+        byte[] networkBytes = parseLiteralIpBytes(parts[0]);
+        if (ipBytes == null || networkBytes == null || ipBytes.length != networkBytes.length) {
             return false;
         }
 

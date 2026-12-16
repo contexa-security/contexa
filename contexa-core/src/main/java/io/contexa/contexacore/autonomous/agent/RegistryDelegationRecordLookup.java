@@ -52,20 +52,23 @@ public class RegistryDelegationRecordLookup implements DelegationRecordLookup {
         if (query == null) {
             return Optional.empty();
         }
+        String delegator = AgentDelegations.text(query.delegatorId());
+        String agent = AgentDelegations.text(query.agentId());
+        String tenant = AgentDelegations.text(query.tenantId());
         String delegationId = AgentDelegations.text(query.delegationId());
         if (delegationId != null) {
-            Optional<AgentDelegation> named = registry.find(delegationId);
+            Optional<AgentDelegation> named = registry.find(delegationId)
+                    .filter(delegation -> (delegator == null || delegator.equals(delegation.delegatorId()))
+                            && (agent == null || agent.equals(delegation.agentId()))
+                            && AgentDelegations.matchesTenantIfScoped(delegation, tenant));
             if (named.isPresent()) {
                 return named.map(AgentDelegation::toRecord);
             }
         }
-        String delegator = AgentDelegations.text(query.delegatorId());
-        String agent = AgentDelegations.text(query.agentId());
         if (delegator == null || agent == null) {
             return Optional.empty();
         }
         Instant at = query.requestedAt() != null ? query.requestedAt() : clock.instant();
-        String tenant = AgentDelegations.text(query.tenantId());
         Optional<AgentDelegation> found = registry.current(tenant, delegator, agent, at);
         if (found.isEmpty() && tenant != null) {
             found = registry.current(null, delegator, agent, at);

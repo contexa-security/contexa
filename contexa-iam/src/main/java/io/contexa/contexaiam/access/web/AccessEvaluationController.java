@@ -163,7 +163,7 @@ public class AccessEvaluationController {
             return answer(HttpStatus.UNAUTHORIZED, "An authenticated enforcement point is required", requestId);
         }
         String required = settings.getRequiredAuthority();
-        boolean holds = required == null || required.isBlank() || authentication.getAuthorities().stream()
+        boolean holds = required != null && !required.isBlank() && authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority).anyMatch(required.trim()::equals);
         return holds ? null : answer(HttpStatus.FORBIDDEN, "The caller is not an enforcement point of this decision "
                 + "point", requestId);

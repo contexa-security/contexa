@@ -23,6 +23,8 @@ import io.contexa.contexacore.verification.evidence.SealedEvidencePackageIntegri
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -85,5 +87,57 @@ public class DecisionRecordSealCheck {
             log.error("Integrity check failed for audit log {}", record.getId(), e);
             return Status.UNVERIFIABLE;
         }
+    }
+
+    /**
+     * Checks an ascending batch of sealed decision records for structural chain anomalies that per-row hash existence
+     * cannot detect alone: non-monotonic IDs, mixed non-sealed categories, missing hashes after a sealed ancestor, and
+     * chain forks (two records claiming the same non-blank {@code previousRecordHash}).
+     */
+    public Status checkChain(@Nullable List<AuditLog> records) {
+        if (records == null || records.isEmpty()) {
+            return Status.VERIFIED;
+        }
+        Set<String> seenHashes = new HashSet<>();
+        Set<String> claimedPrevious = new HashSet<>();
+        Long lastId = null;
+        boolean sawSealed = false;
+        boolean olderActiveKey = false;
+        EvidenceSigner evidenceSigner = signer.get();
+        String activeKeyId = evidenceSigner != null ? evidenceSigner.activeKeyId() : null;
+        for (AuditLog record : records) {
+            if (record == null || !sealed(record)) {
+                return Status.MISMATCH;
+            }
+            if (lastId != null && record.getId() <= lastId) {
+                return Status.MISMATCH;
+            }
+            lastId = record.getId();
+            String hash = record.getRecordHash();
+            String prev = record.getPreviousRecordHash();
+            if (sawSealed && (hash == null || hash.isBlank())) {
+                return Status.MISMATCH;
+            }
+            if (prev != null && !prev.isBlank() && !claimedPrevious.add(prev)) {
+                return Status.MISMATCH;
+            }
+            if (sawSealed && prev != null && !prev.isBlank() && !seenHashes.contains(prev)) {
+                if (auditLogRepository == null || !auditLogRepository.existsByRecordHash(prev)) {
+                    return Status.MISMATCH;
+                }
+            }
+            Status rowStatus = checkSequential(record, seenHashes, sawSealed, olderActiveKey);
+            if (rowStatus != Status.VERIFIED) {
+                return rowStatus;
+            }
+            if (hash != null && !hash.isBlank()) {
+                seenHashes.add(hash);
+                sawSealed = true;
+            }
+            if (activeKeyId != null && activeKeyId.equals(record.getSignatureKeyId())) {
+                olderActiveKey = true;
+            }
+        }
+        return Status.VERIFIED;
     }
 }

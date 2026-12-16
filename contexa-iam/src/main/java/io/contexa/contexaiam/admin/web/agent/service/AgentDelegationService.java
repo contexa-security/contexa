@@ -20,6 +20,7 @@ import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 import io.contexa.contexacore.autonomous.agent.AgentDelegationRequest;
+import io.contexa.contexacore.autonomous.agent.AgentDelegations;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
@@ -105,7 +106,8 @@ public class AgentDelegationService {
                                                @Nullable String reason) {
         String delegator = requirePerson(person, tenantId);
         Optional<AgentDelegation> own = registry.find(delegationId)
-                .filter(delegation -> delegator.equals(delegation.delegatorId()));
+                .filter(delegation -> delegator.equals(delegation.delegatorId())
+                        && AgentDelegations.matchesTenantIfScoped(delegation, tenantId));
         if (own.isEmpty()) {
             return Optional.empty();
         }

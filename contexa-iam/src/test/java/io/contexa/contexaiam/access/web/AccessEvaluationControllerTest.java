@@ -51,6 +51,11 @@ class AccessEvaluationControllerTest {
                 "ROLE_USER"), "r-2");
         assertThat(person.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(person.getHeaders().getFirst(AccessEvaluationController.REQUEST_ID_HEADER)).isEqualTo("r-2");
+        settings.setRequiredAuthority("   ");
+        assertThat(controller.evaluate(body(), gateway, "r-blank").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        settings.setRequiredAuthority(null);
+        assertThat(controller.evaluate(body(), gateway, "r-null").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        settings.setRequiredAuthority("SCOPE_contexa.authzen");
         verify(evaluations, never()).evaluate(any(), any(), any());
     }
 

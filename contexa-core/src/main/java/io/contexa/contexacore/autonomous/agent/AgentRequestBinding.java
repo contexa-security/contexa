@@ -37,7 +37,7 @@ import java.util.TreeMap;
 public final class AgentRequestBinding {
 
     /** The version of the bound fields; a change of them takes another version. */
-    public static final String VERSION = "ctxa.agent-request.v1";
+    public static final String VERSION = "ctxa.agent-request.v2";
 
     private AgentRequestBinding() {
     }
@@ -70,7 +70,7 @@ public final class AgentRequestBinding {
         }
     }
 
-    /** The query's parameters, decoded, sorted by name and then by value. */
+    /** The query's parameters, decoded, sorted by name while preserving the order of duplicate values. */
     static String parameters(@Nullable String query) {
         Map<String, List<String>> sorted = new TreeMap<>();
         if (query != null && !query.isBlank()) {
@@ -95,7 +95,7 @@ public final class AgentRequestBinding {
 
     private static String joined(Map<String, List<String>> sorted) {
         StringBuilder joined = new StringBuilder();
-        sorted.forEach((name, values) -> values.stream().sorted().forEach(value -> {
+        sorted.forEach((name, values) -> values.forEach(value -> {
             field(joined, name);
             field(joined, value);
         }));

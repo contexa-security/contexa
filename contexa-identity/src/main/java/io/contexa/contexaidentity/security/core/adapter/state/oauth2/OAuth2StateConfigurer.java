@@ -30,6 +30,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
+import org.springframework.security.config.annotation.web.configurers.oauth2.server.resource.OAuth2ResourceServerConfigurer;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenGenerator;
 import org.springframework.security.oauth2.server.authorization.web.authentication.OAuth2TokenExchangeAuthenticationConverter;
@@ -39,6 +40,8 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -148,6 +151,18 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
      * The refresh address of the flow's chain: the configured one, under the flow's URL prefix when the flow has one.
      * A prefixed MFA chain matches only {@code <prefix>/**}, so the unprefixed address reached no chain of the flow.
      */
+    private static void enableDpopIfSupported(OAuth2ResourceServerConfigurer<HttpSecurity> oauth2) {
+        // Spring Security 7.0.x registers DPoP automatically without a dPoP(...) method; 7.1+ requires opt-in.
+        try {
+            Method dpop = OAuth2ResourceServerConfigurer.class.getMethod("dPoP", Customizer.class);
+            dpop.invoke(oauth2, Customizer.withDefaults());
+        } catch (NoSuchMethodException ignored) {
+            log.debug("OAuth2ResourceServerConfigurer.dPoP(Customizer) unavailable; assuming Spring Security 7.0 auto-registration");
+        } catch (IllegalAccessException | InvocationTargetException ex) {
+            throw new IllegalStateException("Failed to enable DPoP on OAuth2ResourceServerConfigurer", ex);
+        }
+    }
+
     static String flowRefreshUri(AuthContextProperties properties, @Nullable AuthenticationFlowConfig flow) {
         String refreshUri = properties.getInternal().getRefreshUri();
         return flow != null ? UrlPrefixes.apply(flow.getUrlPrefix(), refreshUri) : refreshUri;
@@ -179,8 +194,11 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
                         }
                         jwt.jwtAuthenticationConverter(new OAuth2JwtAuthenticationConverter(http));
                     })
+                    .protectedResourceMetadata(prm -> prm.protectedResourceMetadataCustomizer(
+                            metadata -> metadata.tlsClientCertificateBoundAccessTokens(false)))
                     .authenticationEntryPoint(entryPoint)
                     .accessDeniedHandler(new OAuth2AccessDeniedHandler());
+            enableDpopIfSupported(oauth2);
             if (cookieTokenSupport != null) {
                 OAuth2CookieTokenWindow.install(http, oauth2,
                         new OAuth2AccessTokenResolver(cookieTokenSupport.tokenService()),

@@ -494,10 +494,9 @@ public class AgentConfirmationGate {
         if (!cached.bound() || !confirmable) {
             return new Bound(cached, null, null);
         }
-        byte[] body = cached.body();
         return new Bound(cached, AgentRequestBinding.hash(subject.tenantId(), subject.userId(), subject.agentId(),
                 request.getMethod(), path, request.getQueryString(),
-                body.length > 0 ? AgentRequestBinding.sha256Hex(body) : null, null), (long) body.length);
+                cached.sha256HexOrNull(), null), cached.bodyLength());
     }
 
     /**

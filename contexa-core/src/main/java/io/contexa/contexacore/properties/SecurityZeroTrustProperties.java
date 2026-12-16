@@ -494,7 +494,7 @@ public class SecurityZeroTrustProperties {
         /**
          * What the engine does when one agent's requests come in numbers: the same question is
          * analysed once, the analyses one agent has running at once are limited, and a restriction stored while requests
-         * wait answers them. Off by default. Its {@code wait} applies on or off, and to a person's synchronous request as
+         * wait answers them. On by default. Its {@code wait} applies on or off, and to a person's synchronous request as
          * well: see {@link Flight#wait}.
          */
         private Flight flight = new Flight();
@@ -578,6 +578,16 @@ public class SecurityZeroTrustProperties {
         private boolean enabled = true;
         private int perDelegationPerMinute = 120;
         private int perAgentPerMinute = 600;
+        /**
+         * Optional aggregate calls per minute across every delegated agent acting for the same person (swarm defense).
+         * {@code 0} (the default) disables the delegator-level aggregate cap.
+         */
+        private int perDelegatorPerMinute = 0;
+        /**
+         * Estimated node count used to split the local fallback limit ({@code Math.max(1, limit / estimatedClusterNodes)})
+         * when Redis is unreachable.
+         */
+        private int estimatedClusterNodes = 1;
         private OnExceed onExceed = OnExceed.THROTTLE;
 
         public enum OnExceed {

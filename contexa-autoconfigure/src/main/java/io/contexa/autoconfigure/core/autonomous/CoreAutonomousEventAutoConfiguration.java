@@ -20,6 +20,7 @@ import io.contexa.contexacore.autonomous.context.collector.ContextObservationRec
 import io.contexa.contexacore.autonomous.SecurityEventProcessor;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.store.ContexaWorkCallerRunsPolicy;
+import io.contexa.contexacore.autonomous.baseline.LearningSubject;
 import io.contexa.contexacore.autonomous.blocking.BlockedStateProbe;
 import io.contexa.contexacore.autonomous.blocking.BlockingDecisionRegistry;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
@@ -42,6 +43,7 @@ import io.contexa.contexacore.autonomous.processor.ColdPathEventProcessor;
 import io.contexa.contexacore.autonomous.processor.PromptShadowRunner;
 import io.contexa.contexacore.autonomous.repository.ShadowDecisionMemory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
 import io.contexa.contexacore.autonomous.service.NewContextDecisionLimit;
@@ -200,7 +202,27 @@ public class CoreAutonomousEventAutoConfiguration {
     static BlockedStateProbe decisionInForce(ObjectProvider<ZeroTrustActionRepository> decisions) {
         return userId -> {
             ZeroTrustActionRepository repository = decisions.getIfAvailable();
-            return repository != null && repository.getCurrentAction(userId, null) == ZeroTrustAction.BLOCK;
+            if (repository == null || userId == null) {
+                return false;
+            }
+            repository.invalidateRequestCache();
+            if (repository.getCurrentAction(userId, null) == ZeroTrustAction.BLOCK) {
+                return true;
+            }
+            int sep = userId.indexOf(LearningSubject.AGENT_KEY);
+            if (sep > 0) {
+                String delegator = userId.substring(0, sep);
+                String agentId = userId.substring(sep + LearningSubject.AGENT_KEY.length());
+                if (!delegator.isBlank()
+                        && repository.getCurrentAction(ZeroTrustUserKey.person(delegator), null) == ZeroTrustAction.BLOCK) {
+                    return true;
+                }
+                if (!agentId.isBlank()
+                        && repository.getCurrentAction(ZeroTrustUserKey.person(agentId), null) == ZeroTrustAction.BLOCK) {
+                    return true;
+                }
+            }
+            return false;
         };
     }
 

@@ -245,6 +245,33 @@ class AuthenticatedUserGrantAuthenticationProviderTest {
                         assertThat(oauthEx.getError().getDescription()).contains("User not found");
                     });
         }
+
+        @Test
+        @DisplayName("Disabled, locked, or credentials-expired database user should throw INVALID_GRANT")
+        void inactiveDatabaseUsersThrow() {
+            for (int mode = 0; mode < 3; mode++) {
+                RegisteredClient registeredClient = createValidRegisteredClient();
+                OAuth2ClientAuthenticationToken clientPrincipal = createAuthenticatedClient(registeredClient);
+                Users user = createMockUser("inactive");
+                if (mode == 0) {
+                    when(user.isEnabled()).thenReturn(false);
+                } else if (mode == 1) {
+                    when(user.isAccountLocked()).thenReturn(true);
+                } else {
+                    when(user.isCredentialsExpired()).thenReturn(true);
+                }
+                when(userRepository.findByUsernameWithGroupsRolesAndPermissions("inactive"))
+                        .thenReturn(Optional.of(user));
+
+                AuthenticatedUserGrantAuthenticationToken token = new AuthenticatedUserGrantAuthenticationToken(
+                        clientPrincipal, "inactive", null, Collections.emptyMap());
+
+                assertThatThrownBy(() -> provider.authenticate(token))
+                        .isInstanceOf(OAuth2AuthenticationException.class)
+                        .satisfies(ex -> assertThat(((OAuth2AuthenticationException) ex).getError().getErrorCode())
+                                .isEqualTo("invalid_grant"));
+            }
+        }
     }
 
     @Nested
@@ -536,6 +563,7 @@ class AuthenticatedUserGrantAuthenticationProviderTest {
         Users user = mock(Users.class);
         when(user.getUsername()).thenReturn(username);
         when(user.getRoleNames()).thenReturn(List.of("ROLE_USER"));
+        when(user.isEnabled()).thenReturn(true);
         return user;
     }
 

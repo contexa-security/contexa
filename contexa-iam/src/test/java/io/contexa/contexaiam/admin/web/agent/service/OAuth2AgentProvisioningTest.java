@@ -261,6 +261,8 @@ class OAuth2AgentProvisioningTest {
         assertThat(account.isEnabled()).isFalse();
         verify(userRepository).save(account);
         assertThat(registry.find(null, "agent-1")).isPresent();
+        assertThatThrownBy(() -> provisioning.rotateSecret(null, "agent-1", "admin-1"))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

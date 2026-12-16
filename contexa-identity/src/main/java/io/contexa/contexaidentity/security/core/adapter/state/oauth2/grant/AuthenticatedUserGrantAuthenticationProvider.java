@@ -284,13 +284,19 @@ public class AuthenticatedUserGrantAuthenticationProvider implements Authenticat
     }
 
     private Users loadUserFromDatabase(String username) {
-        return userRepository.findByUsernameWithGroupsRolesAndPermissions(username)
+        Users user = userRepository.findByUsernameWithGroupsRolesAndPermissions(username)
                 .orElseThrow(() -> {
                     log.error("User not found in database: {}", username);
                     return new OAuth2AuthenticationException(
                             new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT,
                                     "User not found: " + username, ERROR_URI));
                 });
+        if (!user.isEnabled() || user.isAccountLocked() || user.isCredentialsExpired()) {
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(OAuth2ErrorCodes.INVALID_GRANT,
+                            "User account is not active: " + username, ERROR_URI));
+        }
+        return user;
     }
 
     private Authentication createAuthenticatedUser(Users user, Set<String> scopes) {

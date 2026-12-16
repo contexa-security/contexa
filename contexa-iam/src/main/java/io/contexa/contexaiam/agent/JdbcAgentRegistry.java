@@ -267,6 +267,10 @@ public class JdbcAgentRegistry implements AgentRegistry {
         jdbc.update(OBSERVE_SQL, AgentRegistrations.tenantKey(sighting.tenantId()), agentId, text(sighting.clientId()),
                 text(sighting.subjectKind()), seenAt, seenAt, Timestamp.from(clock.instant()));
         lookups.invalidate(cacheKey(sighting.tenantId(), agentId));
+        if (sighting.clientId() != null && !sighting.clientId().isBlank()) {
+            clientLookups.invalidateAll();
+            everyTenantClientLookups.invalidateAll();
+        }
         return read(sighting.tenantId(), agentId).orElseThrow();
     }
 

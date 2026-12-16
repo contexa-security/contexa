@@ -153,6 +153,7 @@ import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 import org.springframework.core.io.DefaultResourceLoader;
@@ -528,9 +529,19 @@ public class IdentityOAuth2AutoConfiguration {
 
             RegisteredClient defaultClient = builder.build();
 
-            transactionTemplate.executeWithoutResult(status -> {
-                repository.save(defaultClient);
-            });
+            try {
+                transactionTemplate.executeWithoutResult(status -> {
+                    repository.save(defaultClient);
+                });
+            } catch (DataIntegrityViolationException concurrentInsert) {
+                RegisteredClient concurrent = repository.findByClientId(clientId);
+                if (concurrent == null) {
+                    throw concurrentInsert;
+                }
+                rejectLegacyStoredClientSecret(concurrent.getClientSecret());
+                rejectStoredClientSecretOtherThanConfigured(concurrent, clientSecret);
+                synchronizeTokenSettings(repository, concurrent);
+            }
         }
 
         return repository;
@@ -931,7 +942,7 @@ public class IdentityOAuth2AutoConfiguration {
         }
         agent.ifPresent(agentId -> {
             Instant now = Instant.now();
-            AgentDelegations.current(registry.list(tenant, person, agentId, DELEGATION_CANDIDATES), now)
+            registry.current(tenant, person, agentId, now)
                     .filter(delegation -> !delegation.validAt(now) && delegation.revokedAt() != null
                             && !delegation.revokedAt().isAfter(delegation.expiresAt()))
                     .ifPresent(revoked -> {
@@ -977,7 +988,7 @@ public class IdentityOAuth2AutoConfiguration {
         }
         agent.ifPresent(agentId -> {
             Instant now = Instant.now();
-            AgentDelegations.current(registry.list(tenant, person, agentId, DELEGATION_CANDIDATES), now)
+            registry.current(tenant, person, agentId, now)
                     .filter(delegation -> delegation.validAt(now))
                     .ifPresent(delegation -> context.getClaims().claim(DELEGATION_ID_CLAIM,
                             delegation.delegationId()));

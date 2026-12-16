@@ -581,6 +581,9 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
 
             actionRedisRepository.saveAction(userId, ZeroTrustAction.BLOCK, fields);
             actionRedisRepository.setBlockedFlag(userId);
+            if (blockingDecisionRegistry != null) {
+                blockingDecisionRegistry.registerBlock(userId);
+            }
 
             Authentication auth = ContexaIdentity.of(request);
             String username = ContexaIdentity.userId(request);

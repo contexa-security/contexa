@@ -30,6 +30,7 @@ public class SignedAgentConfirmationAuthorizer implements AgentConfirmationAutho
 
     /** The prefix of the identifiers this authorizer makes. */
     public static final String PREFIX = "ctxa-sig:";
+    private static final String V2_MARKER = "v2:";
 
     private final EvidenceSigner signer;
 
@@ -39,7 +40,7 @@ public class SignedAgentConfirmationAuthorizer implements AgentConfirmationAutho
 
     @Override
     public String authorize(AgentConfirmation approved) {
-        return PREFIX + signer.activeKeyId() + ":" + signer.sign(canonical(approved));
+        return PREFIX + signer.activeKeyId() + ":" + V2_MARKER + signer.sign(canonicalV2(approved));
     }
 
     @Override
@@ -53,8 +54,35 @@ public class SignedAgentConfirmationAuthorizer implements AgentConfirmationAutho
         if (separator <= 0) {
             return false;
         }
-        return Boolean.TRUE.equals(signer.verify(rest.substring(0, separator), canonical(approved),
-                rest.substring(separator + 1)));
+        String keyId = rest.substring(0, separator);
+        String tail = rest.substring(separator + 1);
+        if (tail.startsWith(V2_MARKER)) {
+            return Boolean.TRUE.equals(signer.verify(keyId, canonicalV2(approved), tail.substring(V2_MARKER.length())));
+        }
+        return Boolean.TRUE.equals(signer.verify(keyId, canonical(approved), tail));
+    }
+
+    /** Length-prefixed canonical form (v2) covering expiresAt and immune to delimiter injection. */
+    static String canonicalV2(AgentConfirmation approved) {
+        StringBuilder out = new StringBuilder();
+        appendField(out, "ctxa.agent-confirmation.v2");
+        appendField(out, approved.confirmationId());
+        appendField(out, Objects.toString(approved.tenantId(), ""));
+        appendField(out, approved.subjectKind());
+        appendField(out, approved.userId());
+        appendField(out, approved.agentId());
+        appendField(out, Objects.toString(approved.delegationId(), ""));
+        appendField(out, approved.recipientId());
+        appendField(out, approved.requestHash());
+        appendField(out, Objects.toString(approved.decidedBy(), ""));
+        appendField(out, approved.decidedAt() != null ? approved.decidedAt().truncatedTo(ChronoUnit.MICROS).toString() : "");
+        appendField(out, approved.expiresAt() != null ? approved.expiresAt().truncatedTo(ChronoUnit.MICROS).toString() : "");
+        return out.toString();
+    }
+
+    private static void appendField(StringBuilder out, String value) {
+        String text = value != null ? value : "";
+        out.append(text.length()).append(':').append(text).append('|');
     }
 
     /** The approved facts: which request, whose, by whom and when. */

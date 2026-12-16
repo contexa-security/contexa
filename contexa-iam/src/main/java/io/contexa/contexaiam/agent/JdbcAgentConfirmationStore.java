@@ -148,6 +148,13 @@ public class JdbcAgentConfirmationStore implements AgentConfirmationStore {
 
     @Override
     public boolean transition(AgentConfirmation next, AgentConfirmation.Status expected) {
+        if (next.status() != AgentConfirmation.Status.EXPIRED && next.decidedAt() != null) {
+            return jdbc.update("update ctxa_agent_confirmation set status = ?, expires_at = ?, decided_at = ?, decided_by = ?, "
+                            + "decision_note = ?, authorization_id = ?, used_at = ? where confirmation_id = ? "
+                            + "and status = ? and expires_at > ?", next.status().name(), timestamp(next.expiresAt()),
+                    timestamp(next.decidedAt()), next.decidedBy(), next.decisionNote(), next.authorizationId(),
+                    timestamp(next.usedAt()), next.confirmationId(), expected.name(), timestamp(next.decidedAt())) == 1;
+        }
         return jdbc.update("update ctxa_agent_confirmation set status = ?, expires_at = ?, decided_at = ?, decided_by = ?, "
                         + "decision_note = ?, authorization_id = ?, used_at = ? where confirmation_id = ? "
                         + "and status = ?", next.status().name(), timestamp(next.expiresAt()),
@@ -158,8 +165,9 @@ public class JdbcAgentConfirmationStore implements AgentConfirmationStore {
     @Override
     public boolean markUsed(String confirmationId, String requestHash, Instant usedAt) {
         return jdbc.update("update ctxa_agent_confirmation set status = ?, used_at = ? where confirmation_id = ? "
-                        + "and request_hash = ? and status = ?", AgentConfirmation.Status.USED.name(),
-                timestamp(usedAt), confirmationId, requestHash, AgentConfirmation.Status.APPROVED.name()) == 1;
+                        + "and request_hash = ? and status = ? and expires_at > ?", AgentConfirmation.Status.USED.name(),
+                timestamp(usedAt), confirmationId, requestHash, AgentConfirmation.Status.APPROVED.name(),
+                timestamp(usedAt)) == 1;
     }
 
     @Override

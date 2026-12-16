@@ -70,6 +70,7 @@ public final class OAuth2CookieTokenRefreshFilter extends OncePerRequestFilter {
             request.setAttribute(PAGE_REFRESH_URL_ATTRIBUTE, request.getContextPath() + refreshUri);
         }
         if (OAuth2CookieTokenSupport.isPageNavigation(request)
+                && !"cross-site".equalsIgnoreCase(request.getHeader("Sec-Fetch-Site"))
                 && !cookieTokenSupport.hasAccessToken(request)
                 && cookieTokenSupport.hasRefreshCookie(request)) {
             if (cookieTokenSupport.refreshCookies(request, response, null)) {

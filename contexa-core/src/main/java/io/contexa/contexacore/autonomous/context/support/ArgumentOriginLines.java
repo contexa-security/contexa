@@ -95,11 +95,27 @@ public final class ArgumentOriginLines {
      */
     @Nullable
     public static String line(@Nullable CanonicalSecurityContext context) {
+        return formatLine(context, true);
+    }
+
+    /**
+     * Isolated variant of {@link #line(CanonicalSecurityContext)} (for upcoming prompt bundle revisions): keeps the
+     * raw untrusted excerpt strictly out of {@code DECISION_FACTS} and emits only a 1-based reference to
+     * {@code UNTRUSTED_TEXT} ({@code see UNTRUSTED_TEXT[excerpt#N]}), avoiding inline prompt injection in trusted lines.
+     */
+    @Nullable
+    public static String lineWithoutInlineExcerpt(@Nullable CanonicalSecurityContext context) {
+        return formatLine(context, false);
+    }
+
+    @Nullable
+    private static String formatLine(@Nullable CanonicalSecurityContext context, boolean inlineExcerpt) {
         List<ArgumentOrigins.Origin> values = toolOutputValues(context);
         if (values.isEmpty()) {
             return null;
         }
         List<String> clauses = new ArrayList<>();
+        List<String> excerptRefs = new ArrayList<>();
         for (ArgumentOrigins.Origin origin : values) {
             StringBuilder clause = new StringBuilder();
             if (origin.argument() != null) {
@@ -108,11 +124,34 @@ public final class ArgumentOriginLines {
             clause.append(token(origin.value())).append(NOT_NAMED)
                     .append(origin.toolName() != null ? "the output of " + token(origin.toolName()) : "an earlier tool output");
             if (origin.excerpt() != null) {
-                clause.append(", in the text: ").append(quote(origin.excerpt()));
+                if (inlineExcerpt) {
+                    clause.append(", in the text: ").append(quote(origin.excerpt()));
+                } else {
+                    int refIndex = excerptRefs.indexOf(origin.excerpt());
+                    if (refIndex < 0) {
+                        excerptRefs.add(origin.excerpt());
+                        refIndex = excerptRefs.size() - 1;
+                    }
+                    clause.append(", see UNTRUSTED_TEXT[excerpt#").append(refIndex + 1).append(']');
+                }
             }
             clauses.add(clause.toString());
         }
         return PromptSlotRenderer.encodeValue(String.join(SEPARATOR, clauses));
+    }
+
+    /**
+     * Opt-in deterministic data-flow guard (NCSC/CaMeL style): returns {@code true} when an argument originated from
+     * an untrusted {@code TOOL_OUTPUT} and flows into a high-risk operation ({@code EXPORT}, {@code DELETE},
+     * {@code ADMIN}, or sensitive {@code WRITE}), allowing callers to challenge or block without asking the LLM.
+     */
+    public static boolean requiresDeterministicRestriction(@Nullable CanonicalSecurityContext context,
+                                                           @Nullable ActionFamily action, boolean sensitive) {
+        if (action == null || toolOutputValues(context).isEmpty()) {
+            return false;
+        }
+        return action == ActionFamily.EXPORT || action == ActionFamily.DELETE || action == ActionFamily.ADMIN
+                || (sensitive && action == ActionFamily.WRITE);
     }
 
     /**

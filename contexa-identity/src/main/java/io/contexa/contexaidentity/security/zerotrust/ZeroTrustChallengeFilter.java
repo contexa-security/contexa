@@ -275,6 +275,13 @@ public class ZeroTrustChallengeFilter extends OncePerRequestFilter implements Ze
                 ? subject.currentAction(actionRepository, contextBindingHash)
                 : actionRepository.getCurrentAction(userId, contextBindingHash);
 
+        // An already-BLOCKED agent skips confirmation gate work (call guard, DB, body hashing, consumption)
+        // and proceeds straight to ZeroTrustAccessControlFilter for its enforced 403 response.
+        if (currentAction == ZeroTrustAction.BLOCK && enforcing.getAsBoolean() && isAgentRequest(request)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         // An agent's request meets its accountable person's confirmation, not a person's MFA.
         if (agentConfirmationGate != null && subject != null && isAgentRequest(request)) {
             boolean went = agentConfirmationGate.filter(request, response, filterChain, subject, currentAction);

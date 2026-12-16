@@ -287,7 +287,8 @@ public final class AgentDecisionFlights {
         this.settings = settings != null ? settings : Settings.defaults();
         this.distributedStore = distributedStore;
         this.clock = clock != null ? clock : Clock.systemUTC();
-        this.maxFollowersPerFlight = Math.max(0, maxFollowersPerFlight);
+        this.maxFollowersPerFlight = maxFollowersPerFlight <= 0
+                ? DEFAULT_MAX_FOLLOWERS_PER_FLIGHT : maxFollowersPerFlight;
     }
 
     public int maxFollowersPerFlight() {
@@ -507,7 +508,19 @@ public final class AgentDecisionFlights {
         }
         flight.finished.countDown();
         if (states.size() > IDLE_SUBJECTS_KEPT) {
-            states.entrySet().removeIf(entry -> idle(entry.getValue()));
+            for (String candidateKey : states.keySet()) {
+                states.computeIfPresent(candidateKey, (key, existing) -> {
+                    if (!existing.lock.tryLock()) {
+                        return existing;
+                    }
+                    try {
+                        return existing.flights.isEmpty() && existing.queued == 0 && existing.passes == 0
+                                ? null : existing;
+                    } finally {
+                        existing.lock.unlock();
+                    }
+                });
+            }
         }
     }
 

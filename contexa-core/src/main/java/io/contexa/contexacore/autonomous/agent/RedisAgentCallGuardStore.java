@@ -70,23 +70,24 @@ public class RedisAgentCallGuardStore implements AgentCallGuardStore {
 
     @SuppressWarnings("rawtypes")
     private static final DefaultRedisScript<List> RECORD_OUTCOME_SCRIPT = new DefaultRedisScript<>(
-            "local key = KEYS[1]\n"
+            "local totalKey = KEYS[1]\n"
+                    + "local refusedKey = KEYS[2]\n"
                     + "local nowMs = tonumber(ARGV[1])\n"
                     + "local sinceMs = tonumber(ARGV[2])\n"
                     + "local windowMs = tonumber(ARGV[3])\n"
                     + "local member = ARGV[4]\n"
-                    + "redis.call('ZREMRANGEBYSCORE', key, '-inf', sinceMs)\n"
-                    + "redis.call('ZADD', key, nowMs, member)\n"
-                    + "redis.call('PEXPIRE', key, windowMs)\n"
-                    + "local members = redis.call('ZRANGE', key, 0, -1)\n"
-                    + "local total = #members\n"
-                    + "local refused = 0\n"
-                    + "for i = 1, total do\n"
-                    + "  if string.byte(members[i], 1) == 49 then\n"
-                    + "    refused = refused + 1\n"
-                    + "  end\n"
+                    + "local denied = tonumber(ARGV[5])\n"
+                    + "redis.call('ZREMRANGEBYSCORE', totalKey, '-inf', sinceMs)\n"
+                    + "redis.call('ZADD', totalKey, nowMs, member)\n"
+                    + "redis.call('PEXPIRE', totalKey, windowMs)\n"
+                    + "redis.call('ZREMRANGEBYSCORE', refusedKey, '-inf', sinceMs)\n"
+                    + "if denied == 1 then\n"
+                    + "  redis.call('ZADD', refusedKey, nowMs, member)\n"
                     + "end\n"
-                    + "return {total, refused}\n",
+                    + "if redis.call('ZCARD', refusedKey) > 0 then\n"
+                    + "  redis.call('PEXPIRE', refusedKey, windowMs)\n"
+                    + "end\n"
+                    + "return {redis.call('ZCARD', totalKey), redis.call('ZCARD', refusedKey)}\n",
             List.class);
 
     private static final DefaultRedisScript<Long> REPORT_DUE_SCRIPT = new DefaultRedisScript<>(
@@ -103,11 +104,17 @@ public class RedisAgentCallGuardStore implements AgentCallGuardStore {
 
     private final StringRedisTemplate stringRedisTemplate;
     private final AgentCallGuardStore fallback;
+    private final int estimatedClusterNodes;
     private final String instancePrefix = UUID.randomUUID().toString();
     private final AtomicLong sequence = new AtomicLong();
 
     public RedisAgentCallGuardStore(StringRedisTemplate stringRedisTemplate) {
+        this(stringRedisTemplate, 1);
+    }
+
+    public RedisAgentCallGuardStore(StringRedisTemplate stringRedisTemplate, int estimatedClusterNodes) {
         this.stringRedisTemplate = Objects.requireNonNull(stringRedisTemplate, "stringRedisTemplate");
+        this.estimatedClusterNodes = Math.max(1, estimatedClusterNodes);
         this.fallback = AgentCallGuard.inMemoryStore(Duration.ofMinutes(5));
     }
 
@@ -132,7 +139,8 @@ public class RedisAgentCallGuardStore implements AgentCallGuardStore {
             if (!StoreFailures.isReportedOutage(e)) {
                 log.error("[AgentCallGuard] Distributed call limit failed; falling back locally: key={}", key, e);
             }
-            return fallback.recordCall(key, limit, now);
+            int fallbackLimit = limit <= 0 ? 0 : Math.max(1, limit / estimatedClusterNodes);
+            return fallback.recordCall(key, fallbackLimit, now);
         }
     }
 
@@ -158,9 +166,11 @@ public class RedisAgentCallGuardStore implements AgentCallGuardStore {
         long sinceMs = nowMs - windowMs;
         String member = (denied ? "1:" : "0:") + nowMs + ":" + instancePrefix + ":" + sequence.incrementAndGet();
         String redisKey = ZeroTrustRedisKeys.agentCallGuardOutcomes(key);
+        String refusedKey = ZeroTrustRedisKeys.agentCallGuardRefusedOutcomes(key);
         try {
-            List<?> result = stringRedisTemplate.execute(RECORD_OUTCOME_SCRIPT, List.of(redisKey),
-                    Long.toString(nowMs), Long.toString(sinceMs), Long.toString(windowMs), member);
+            List<?> result = stringRedisTemplate.execute(RECORD_OUTCOME_SCRIPT, List.of(redisKey, refusedKey),
+                    Long.toString(nowMs), Long.toString(sinceMs), Long.toString(windowMs), member,
+                    denied ? "1" : "0");
             if (result != null && result.size() >= 2) {
                 return new OutcomeCounts(((Number) result.get(0)).intValue(), ((Number) result.get(1)).intValue());
             }

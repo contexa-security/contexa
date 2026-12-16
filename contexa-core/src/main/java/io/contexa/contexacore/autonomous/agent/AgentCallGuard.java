@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
+import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
@@ -24,6 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -134,6 +136,16 @@ public class AgentCallGuard {
             if (agent.count() > limits.getPerAgentPerMinute()) {
                 admission = new Admission(false, "AGENT", agent.count(), limits.getPerAgentPerMinute(),
                         Math.max(1, agent.retryAfterSeconds()));
+            } else if (subject.delegatedAgent() && limits.getPerDelegatorPerMinute() > 0
+                    && StringUtils.hasText(subject.userId())) {
+                AgentCallGuardStore.CallCount delegator = store.recordCall("delegator:" + subject.userId(),
+                        limits.getPerDelegatorPerMinute(), now);
+                if (delegator.count() > limits.getPerDelegatorPerMinute()) {
+                    admission = new Admission(false, "DELEGATOR", delegator.count(), limits.getPerDelegatorPerMinute(),
+                            Math.max(1, delegator.retryAfterSeconds()));
+                } else {
+                    return new Admission(true, null, delegation.count(), limits.getPerDelegationPerMinute(), 0);
+                }
             } else {
                 return new Admission(true, null, delegation.count(), limits.getPerDelegationPerMinute(), 0);
             }
@@ -171,19 +183,24 @@ public class AgentCallGuard {
     private void exceeded(ZeroTrustSubject subject, @Nullable String clientId, Admission admission, Instant now,
                           boolean enforced) {
         boolean stop = enforced && limits.getOnExceed() == SecurityZeroTrustProperties.CallLimit.OnExceed.STOP;
-        if (!store.reportDue("limit:" + subject.storageKey(), now, MINUTE)) {
+        boolean stopDue = stop && containment != null
+                && store.reportDue("stop:" + subject.storageKey(), now, MINUTE);
+        boolean auditDue = store.reportDue("limit:" + subject.storageKey(), now, MINUTE);
+        if (!stopDue && !auditDue) {
             return;
         }
         String why = "The agent made " + admission.calls() + " calls in a minute for its " + admission.scope()
                 .toLowerCase(Locale.ROOT) + " (limit " + admission.limit() + ")";
         List<String> steps = List.of();
-        if (stop && containment != null) {
+        if (stopDue) {
             steps = containment.onBlock(subject, clientId, null, why, null);
         }
-        record(AuditEventCategory.AGENT_CALL_LIMIT_EXCEEDED, subject, !enforced ? "OBSERVED"
-                        : stop ? "STOPPED" : "THROTTLED", why,
-                Map.of("scope", admission.scope(), "calls", String.valueOf(admission.calls()),
-                        "limit", String.valueOf(admission.limit()), "steps", String.join(", ", steps)));
+        if (auditDue) {
+            record(AuditEventCategory.AGENT_CALL_LIMIT_EXCEEDED, subject, !enforced ? "OBSERVED"
+                            : stop ? "STOPPED" : "THROTTLED", why,
+                    Map.of("scope", admission.scope(), "calls", String.valueOf(admission.calls()),
+                            "limit", String.valueOf(admission.limit()), "steps", String.join(", ", steps)));
+        }
     }
 
     private void raiseAlarm(ZeroTrustSubject subject, int requests, int refused) {
@@ -267,9 +284,18 @@ public class AgentCallGuard {
         }
 
         private final Duration defaultAlarmWindow;
-        private final Map<String, Deque<Instant>> calls = new ConcurrentHashMap<>();
-        private final Map<String, Deque<Outcome>> outcomes = new ConcurrentHashMap<>();
-        private final Map<String, Instant> lastReported = new ConcurrentHashMap<>();
+        private final Cache<String, Deque<Instant>> callsCache = ContexaCaffeine.newBuilder()
+                .maximumSize(CAPACITY)
+                .build();
+        private final Cache<String, Deque<Outcome>> outcomesCache = ContexaCaffeine.newBuilder()
+                .maximumSize(CAPACITY)
+                .build();
+        private final Cache<String, Instant> lastReportedCache = ContexaCaffeine.newBuilder()
+                .maximumSize(CAPACITY)
+                .build();
+        private final Map<String, Deque<Instant>> calls = callsCache.asMap();
+        private final Map<String, Deque<Outcome>> outcomes = outcomesCache.asMap();
+        private final Map<String, Instant> lastReported = lastReportedCache.asMap();
         /** Where the forgetting of idle counts goes on; used by one call at a time. */
         private final ReentrantLock forgetting = new ReentrantLock();
         private Iterator<String> callKeys = Collections.emptyIterator();
@@ -282,23 +308,25 @@ public class AgentCallGuard {
 
         @Override
         public CallCount recordCall(String key, int limit, Instant now) {
-            trim(now);
             forgetIdle(now, defaultAlarmWindow);
             Instant since = now.minus(MINUTE);
             int[] counted = new int[1];
             long[] retry = new long[1];
-            // Counted within the key's entry, so forgetting an idle key cannot drop this call.
+            // Matches RedisAgentCallGuardStore: rejected excess calls are not appended to the window.
             calls.compute(key, (ignored, recent) -> {
                 Deque<Instant> window = recent != null ? recent : new ArrayDeque<>();
                 synchronized (window) {
                     while (!window.isEmpty() && !window.peekFirst().isAfter(since)) {
                         window.pollFirst();
                     }
-                    window.addLast(now);
-                    counted[0] = window.size();
-                    if (counted[0] > limit) {
+                    int existing = window.size();
+                    if (existing >= limit) {
+                        counted[0] = existing + 1;
                         retry[0] = retryAfter(window, limit, now);
+                        return window;
                     }
+                    window.addLast(now);
+                    counted[0] = existing + 1;
                 }
                 return window;
             });
@@ -319,12 +347,6 @@ public class AgentCallGuard {
 
         @Override
         public OutcomeCounts recordOutcome(String key, boolean denied, Duration window, Instant now) {
-            if (outcomes.size() >= CAPACITY) {
-                Instant old = now.minus(window);
-                for (String idle : outcomes.keySet()) {
-                    forgetIfIdle(outcomes, idle, Outcome::at, old);
-                }
-            }
             forgetIdle(now, window);
             int[] counted = new int[2];
             // Counted within the key's entry, so forgetting an idle key cannot drop this outcome.
@@ -358,7 +380,10 @@ public class AgentCallGuard {
         }
 
         private static long retryAfter(Deque<Instant> recent, int limit, Instant now) {
-            int leaving = recent.size() - limit + 1;
+            if (limit <= 0) {
+                return MINUTE.toSeconds();
+            }
+            int leaving = Math.max(1, recent.size() - limit + 1);
             Instant last = null;
             Iterator<Instant> oldestFirst = recent.iterator();
             for (int left = 0; left < leaving && oldestFirst.hasNext(); left++) {
@@ -368,25 +393,18 @@ public class AgentCallGuard {
         }
 
         int trackedCallKeys() {
+            callsCache.cleanUp();
             return calls.size();
         }
 
         int trackedOutcomeKeys() {
+            outcomesCache.cleanUp();
             return outcomes.size();
         }
 
         int trackedReportKeys() {
+            lastReportedCache.cleanUp();
             return lastReported.size();
-        }
-
-        private void trim(Instant now) {
-            if (calls.size() < CAPACITY) {
-                return;
-            }
-            Instant since = now.minus(MINUTE);
-            for (String idle : calls.keySet()) {
-                forgetIfIdle(calls, idle, Function.identity(), since);
-            }
         }
 
         private void forgetIdle(Instant now, Duration alarmWindow) {

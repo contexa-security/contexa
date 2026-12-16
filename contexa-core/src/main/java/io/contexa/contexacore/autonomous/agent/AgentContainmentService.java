@@ -265,9 +265,14 @@ public class AgentContainmentService {
             }
             registry.resume(agent.tenantId(), agent.agentId(), "RELEASED: " + Objects.toString(reason, ""))
                     .ifPresent(resumed -> {
-                        actions.removeAllUserData(ZeroTrustUserKey.person(resumed.agentId()));
-                        if (StringUtils.hasText(resumed.clientId())) {
-                            actions.removeAllUserData(ZeroTrustUserKey.person(resumed.clientId()));
+                        try {
+                            actions.removeAllUserData(ZeroTrustUserKey.person(resumed.agentId()));
+                            if (StringUtils.hasText(resumed.clientId())) {
+                                actions.removeAllUserData(ZeroTrustUserKey.person(resumed.clientId()));
+                            }
+                        } catch (RuntimeException e) {
+                            log.error("Clearing kill-switch BLOCK failed for agent {}: {}", resumed.agentId(),
+                                    e.getMessage(), e);
                         }
                         released.add(resumed.agentId());
                     });
@@ -281,7 +286,12 @@ public class AgentContainmentService {
         if (registry == null) {
             throw new IllegalStateException("The kill switch needs the agent registry");
         }
-        return registry.list(tenantId, KILL_SWITCH_SCOPE).stream()
+        List<AgentRegistration> all = registry.list(tenantId, KILL_SWITCH_SCOPE);
+        if (all.size() >= KILL_SWITCH_SCOPE) {
+            log.error("Kill switch registry query hit limit {}; agents beyond this limit may not be included (tenantId={})",
+                    KILL_SWITCH_SCOPE, tenantId);
+        }
+        return all.stream()
                 .filter(agent -> !StringUtils.hasText(agentType) || agentType.trim().equals(agent.agentType()))
                 .toList();
     }
@@ -398,23 +408,27 @@ public class AgentContainmentService {
         if (audit == null) {
             return;
         }
-        audit.recordSync(AuditRecord.builder()
-                .eventCategory(category)
-                .principalName(principal)
-                .resourceIdentifier(agentId)
-                .eventSource("CORE")
-                .action(action)
-                .decision(action)
-                .outcome(action)
-                .reason(reason)
-                .subjectKind(subjectKind)
-                .agentId(agentId)
-                .delegatorId(delegatorId)
-                .delegationId(delegationId)
-                .tenantId(tenantId)
-                .correlationId(StringUtils.hasText(details.get("correlationId")) ? details.get("correlationId") : null)
-                .details(new LinkedHashMap<String, Object>(details))
-                .build());
+        try {
+            audit.recordSync(AuditRecord.builder()
+                    .eventCategory(category)
+                    .principalName(principal)
+                    .resourceIdentifier(agentId)
+                    .eventSource("CORE")
+                    .action(action)
+                    .decision(action)
+                    .outcome(action)
+                    .reason(reason)
+                    .subjectKind(subjectKind)
+                    .agentId(agentId)
+                    .delegatorId(delegatorId)
+                    .delegationId(delegationId)
+                    .tenantId(tenantId)
+                    .correlationId(StringUtils.hasText(details.get("correlationId")) ? details.get("correlationId") : null)
+                    .details(new LinkedHashMap<String, Object>(details))
+                    .build());
+        } catch (RuntimeException e) {
+            log.error("Recording agent containment audit {} failed for {}: {}", category, agentId, e.getMessage(), e);
+        }
     }
 
     private static void requireText(String value, String name) {

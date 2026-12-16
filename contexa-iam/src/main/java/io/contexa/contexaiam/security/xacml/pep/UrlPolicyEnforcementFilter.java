@@ -40,6 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The URL policies on the application's requests: those a chain of the
@@ -70,6 +71,8 @@ public class UrlPolicyEnforcementFilter extends OncePerRequestFilter {
     private final RequestMatcher applicationRequests;
     private final ObjectMapper objectMapper;
     private final String anonymousKey = UUID.randomUUID().toString();
+    private final AtomicLong evaluationFailureCount = new AtomicLong();
+    private volatile boolean failClosedOnError;
 
     /**
      * @param authorizationManager the URL policies' manager of Contexa's own chain
@@ -82,6 +85,14 @@ public class UrlPolicyEnforcementFilter extends OncePerRequestFilter {
         this.authorizationManager = Objects.requireNonNull(authorizationManager, "authorizationManager");
         this.applicationRequests = Objects.requireNonNull(applicationRequests, "applicationRequests");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
+    }
+
+    public void setFailClosedOnError(boolean failClosedOnError) {
+        this.failClosedOnError = failClosedOnError;
+    }
+
+    public long evaluationFailureCount() {
+        return evaluationFailureCount.get();
     }
 
     @Override
@@ -97,9 +108,10 @@ public class UrlPolicyEnforcementFilter extends OncePerRequestFilter {
         try {
             decision = authorizationManager.checkNamedPolicies(() -> authentication, request);
         } catch (RuntimeException e) {
-            log.error("[UrlPolicy] The URL policies could not be evaluated; the request keeps the application's decision: uri={}",
-                    request.getRequestURI(), e);
-            decision = null;
+            evaluationFailureCount.incrementAndGet();
+            log.error("[UrlPolicy] The URL policies could not be evaluated; failClosedOnError={}, uri={}",
+                    failClosedOnError, request.getRequestURI(), e);
+            decision = failClosedOnError ? new AuthorizationDecision(false) : null;
         } finally {
             RequestPathScope.leave();
         }

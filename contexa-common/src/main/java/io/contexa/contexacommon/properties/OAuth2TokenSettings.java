@@ -67,6 +67,13 @@ public class OAuth2TokenSettings {
      */
     private List<String> audiences = List.of();
 
+    /**
+     * Optional JWT {@code typ} header values accepted by Contexa's resource server (for example {@code at+jwt} or
+     * {@code application/at+jwt}) to reject JWT type confusion such as {@code id_token} or {@code secevent+jwt}.
+     * Empty, the default, preserves external IdP compatibility without enforcing {@code typ}.
+     */
+    private List<String> allowedTokenTypes = List.of();
+
     private String jwkKeyStorePath;
     private String jwkKeyStorePassword;
     private String jwkKeyAlias;

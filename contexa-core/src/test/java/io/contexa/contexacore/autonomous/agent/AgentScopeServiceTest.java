@@ -143,6 +143,8 @@ class AgentScopeServiceTest {
         assertThat(AgentScopeService.operation("GET", "/api/exports")).isEqualTo(ActionFamily.EXPORT);
         assertThat(AgentScopeService.operation("POST", "/api/exports")).isEqualTo(ActionFamily.EXPORT);
         assertThat(AgentScopeService.operation("POST", "/api/run/job")).isEqualTo(ActionFamily.EXECUTE);
+        assertThat(AgentScopeService.operation("DELETE", "/api/run/job")).isEqualTo(ActionFamily.DELETE);
+        assertThat(AgentScopeService.operation("DELETE", "/api/admin/roles")).isEqualTo(ActionFamily.DELETE);
         assertThat(AgentScopeService.operation("POST", "/api/projects")).isEqualTo(ActionFamily.WRITE);
         assertThat(AgentScopeService.operation(null, "/api/lists")).as("no method named").isEqualTo(ActionFamily.READ);
     }

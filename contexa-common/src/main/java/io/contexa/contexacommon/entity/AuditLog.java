@@ -138,7 +138,7 @@ public class AuditLog {
     private String previousRecordHash;
 
     /** The keyed signature of the record hash. */
-    @Column(length = 128)
+    @Column(length = 1024)
     private String recordSignature;
 
     /** The key the signature was made with. */

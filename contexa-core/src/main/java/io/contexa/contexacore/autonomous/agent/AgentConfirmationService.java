@@ -200,6 +200,11 @@ public class AgentConfirmationService {
         AgentConfirmation approved = decided.decided(AgentConfirmation.Status.APPROVED, at, personId, text(note),
                 authorization, at.plus(timeout));
         if (!store.transition(approved, AgentConfirmation.Status.PENDING)) {
+            try {
+                authorizer.consumed(approved);
+            } catch (RuntimeException ignored) {
+                log.warn("Failed to compensate orphaned confirmation authorization {}", authorization, ignored);
+            }
             throw new IllegalStateException("The confirmation was decided already");
         }
         record(AuditEventCategory.AGENT_CONFIRMATION_APPROVED, personId, approved, null, "APPROVED", text(note),

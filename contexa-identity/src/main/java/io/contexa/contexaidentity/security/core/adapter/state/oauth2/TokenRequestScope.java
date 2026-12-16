@@ -61,13 +61,15 @@ final class TokenRequestScope {
                                   @Nullable RequestMatcher authorizationServerEndpoints,
                                   Collection<String> paths, List<RequestMatcher> additional) {
         List<RequestMatcher> matchers = new ArrayList<>();
+        PathPatternRequestMatcher.Builder pathMatchers = PathPatternRequestMatcher.withDefaults();
         if (tokenResolver != null) {
             matchers.add(new AccessTokenRequestMatcher(tokenResolver));
+            matchers.add(pathMatchers.matcher("/.well-known/oauth-protected-resource"));
+            matchers.add(pathMatchers.matcher("/.well-known/oauth-protected-resource/**"));
         }
         if (authorizationServerEndpoints != null) {
             matchers.add(authorizationServerEndpoints);
         }
-        PathPatternRequestMatcher.Builder pathMatchers = PathPatternRequestMatcher.withDefaults();
         for (String path : paths) {
             matchers.add(pathMatchers.matcher(path));
         }
@@ -168,7 +170,7 @@ final class TokenRequestScope {
 
         @Override
         public boolean matches(HttpServletRequest request) {
-            if (isPreflightForAuthorization(request)) {
+            if (isPreflightForAuthorization(request) || isDpopAuthorization(request)) {
                 return true;
             }
             try {
@@ -176,6 +178,11 @@ final class TokenRequestScope {
             } catch (OAuth2AuthenticationException malformed) {
                 return true;
             }
+        }
+
+        private static boolean isDpopAuthorization(HttpServletRequest request) {
+            String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+            return header != null && header.regionMatches(true, 0, "DPoP ", 0, 5);
         }
 
         private static boolean isPreflightForAuthorization(HttpServletRequest request) {

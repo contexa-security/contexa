@@ -1485,8 +1485,10 @@ alter table ctxa_audit_log
     add column if not exists tenant_id varchar(255),
     add column if not exists record_hash varchar(64),
     add column if not exists previous_record_hash varchar(64),
-    add column if not exists record_signature varchar(128),
+    add column if not exists record_signature varchar(1024),
     add column if not exists signature_key_id varchar(64);
+alter table ctxa_audit_log
+    alter column record_signature type varchar(1024);
 
 
 create table ctxa_learning_artifact_registry

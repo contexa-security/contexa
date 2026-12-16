@@ -361,14 +361,62 @@ public class ObjectiveDriftEvaluator {
         if (!StringUtils.hasText(normalizedConstraint) || !StringUtils.hasText(normalizedCurrent)) {
             return false;
         }
+        boolean isPath = normalizedConstraint.contains("/");
+        if (isPath) {
+            normalizedCurrent = normalizePathSegments(normalizedCurrent);
+            if (normalizedConstraint.endsWith("*")) {
+                String prefix = normalizePathSegments(normalizedConstraint.substring(0, normalizedConstraint.length() - 1));
+                return normalizedCurrent.startsWith(prefix);
+            }
+            normalizedConstraint = normalizePathSegments(normalizedConstraint);
+            if (normalizedCurrent.equals(normalizedConstraint)) {
+                return true;
+            }
+            if (normalizedConstraint.endsWith("/")) {
+                return normalizedCurrent.startsWith(normalizedConstraint);
+            }
+            return normalizedCurrent.startsWith(normalizedConstraint + "/");
+        }
         if (normalizedConstraint.endsWith("*")) {
             String prefix = normalizedConstraint.substring(0, normalizedConstraint.length() - 1);
             return normalizedCurrent.startsWith(prefix);
         }
-        // The request lies within a constraint that its resource starts with; a constraint that starts with the
-        // request's resource names something narrower than what is asked for.
-        return normalizedCurrent.equalsIgnoreCase(normalizedConstraint)
-                || normalizedCurrent.startsWith(normalizedConstraint);
+        // The request lies within a constraint when it matches exactly or starts with it on a delimiter boundary
+        // (so HX-310 matches HX-310-DWG-00002 without matching HX-3100).
+        if (normalizedCurrent.equalsIgnoreCase(normalizedConstraint)) {
+            return true;
+        }
+        if (!normalizedCurrent.startsWith(normalizedConstraint)) {
+            return false;
+        }
+        char boundary = normalizedCurrent.charAt(normalizedConstraint.length());
+        return boundary == '-' || boundary == '_' || boundary == ':' || boundary == '.' || boundary == '/';
+    }
+
+    private static String normalizePathSegments(String path) {
+        if (!path.contains(".")) {
+            return path;
+        }
+        boolean leadingSlash = path.startsWith("/");
+        boolean trailingSlash = path.length() > 1 && path.endsWith("/");
+        List<String> stack = new ArrayList<>();
+        for (String segment : path.split("/")) {
+            if (segment.isEmpty() || ".".equals(segment)) {
+                continue;
+            }
+            if ("..".equals(segment)) {
+                if (!stack.isEmpty()) {
+                    stack.remove(stack.size() - 1);
+                }
+            } else {
+                stack.add(segment);
+            }
+        }
+        String joined = (leadingSlash ? "/" : "") + String.join("/", stack);
+        if (trailingSlash && !joined.endsWith("/")) {
+            joined += "/";
+        }
+        return joined.isEmpty() && leadingSlash ? "/" : joined;
     }
 
     private String resolveComparisonSource(

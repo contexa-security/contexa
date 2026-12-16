@@ -16,17 +16,22 @@
 package io.contexa.autoconfigure.identity;
 
 import io.contexa.contexacommon.properties.OAuth2TokenSettings;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
+import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * What Contexa's resource server checks in an access token besides its signature: its lifetime, its
@@ -51,7 +56,31 @@ final class ResourceServerTokenValidators {
         if (!audiences.isEmpty()) {
             validators.add(new JwtClaimValidator<Object>(JwtClaimNames.AUD, audience -> namesAnyOf(audience, audiences)));
         }
+        List<String> allowedTypes = settings.getAllowedTokenTypes() != null
+                ? settings.getAllowedTokenTypes().stream()
+                .filter(StringUtils::hasText)
+                .map(value -> value.trim().toLowerCase(Locale.ROOT))
+                .toList()
+                : List.of();
+        if (!allowedTypes.isEmpty()) {
+            // Spring Security 7's default validator restricts typ to [JWT]; replace the default typ check with the
+            // caller-configured allowlist while retaining timestamp, issuer, and audience checks.
+            List<OAuth2TokenValidator<Jwt>> explicit = new ArrayList<>();
+            explicit.add(new JwtTimestampValidator());
+            explicit.addAll(validators);
+            explicit.add(jwt -> matchesTokenType(jwt, allowedTypes));
+            return new DelegatingOAuth2TokenValidator<>(explicit);
+        }
         return validators.isEmpty() ? JwtValidators.createDefault() : JwtValidators.createDefaultWithValidators(validators);
+    }
+
+    private static OAuth2TokenValidatorResult matchesTokenType(Jwt jwt, List<String> allowedTypes) {
+        Object typ = jwt.getHeaders() != null ? jwt.getHeaders().get("typ") : null;
+        if (typ instanceof String text && allowedTypes.contains(text.trim().toLowerCase(Locale.ROOT))) {
+            return OAuth2TokenValidatorResult.success();
+        }
+        return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                "invalid_token", "The token typ header is not allowed.", null));
     }
 
     private static boolean namesAnyOf(Object audience, List<String> accepted) {

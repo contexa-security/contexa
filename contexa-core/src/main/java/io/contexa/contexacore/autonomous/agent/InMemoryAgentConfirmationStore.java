@@ -77,6 +77,10 @@ public class InMemoryAgentConfirmationStore implements AgentConfirmationStore {
         if (current == null || current.status() != expected) {
             return false;
         }
+        if (next.status() != AgentConfirmation.Status.EXPIRED && next.decidedAt() != null
+                && current.expiresAt() != null && !current.expiresAt().isAfter(next.decidedAt())) {
+            return false;
+        }
         confirmations.put(next.confirmationId(), next);
         return true;
     }
@@ -85,7 +89,8 @@ public class InMemoryAgentConfirmationStore implements AgentConfirmationStore {
     public synchronized boolean markUsed(String confirmationId, String requestHash, Instant usedAt) {
         AgentConfirmation current = confirmations.get(confirmationId);
         if (current == null || current.status() != AgentConfirmation.Status.APPROVED
-                || !current.requestHash().equals(requestHash)) {
+                || !current.requestHash().equals(requestHash)
+                || (current.expiresAt() != null && !current.expiresAt().isAfter(usedAt))) {
             return false;
         }
         confirmations.put(confirmationId, current.withStatus(AgentConfirmation.Status.USED, usedAt));

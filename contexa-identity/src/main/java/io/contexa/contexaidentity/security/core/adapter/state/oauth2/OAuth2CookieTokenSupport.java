@@ -36,13 +36,19 @@ import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Shared handling of the token cookies of the cookie transport: renewing them through the token service,
@@ -56,6 +62,11 @@ public final class OAuth2CookieTokenSupport {
     private static final long SHARED_WAIT_TIMEOUT_MS = 2500L;
     private static final long SHARED_WAIT_POLL_MS = 25L;
     private static final String SHARED_KEY_PREFIX = "oauth2:cookie-refresh:";
+    private static final String SHARED_CIPHER_PREFIX = "enc:v1:";
+    private static final String SHARED_KEY_DOMAIN = "ctxa-cookie-refresh-aes-gcm-v1:";
+    private static final int GCM_IV_BYTES = 12;
+    private static final int GCM_TAG_BITS = 128;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final String FAILED_MARKER = "__FAILED__";
 
     private final TokenService tokenService;
@@ -109,7 +120,7 @@ public final class OAuth2CookieTokenSupport {
         }
         String sharedKey = sharedStore != null ? sharedRefreshKey(refreshToken) : null;
         if (sharedKey != null) {
-            SharedLookup shared = lookupShared(sharedKey);
+            SharedLookup shared = lookupShared(sharedKey, refreshToken);
             if (shared.resolved()) {
                 if (shared.result() != null) {
                     recentRefreshes.put(refreshToken, shared.result());
@@ -150,13 +161,13 @@ public final class OAuth2CookieTokenSupport {
         boolean claimed = sharedStore.claim(sharedKey, CONCURRENT_REFRESH_GRACE);
         if (claimed) {
             try {
-                SharedLookup recheck = lookupShared(sharedKey);
+                SharedLookup recheck = lookupShared(sharedKey, refreshToken);
                 if (recheck.resolved()) {
                     return recheck.result();
                 }
                 TokenService.RefreshResult result = executeTokenRefresh(refreshToken);
                 if (result != null && StringUtils.hasText(result.accessToken())) {
-                    sharedStore.put(sharedKey, encodeResult(result), CONCURRENT_REFRESH_GRACE);
+                    sharedStore.put(sharedKey, encodeResult(result, refreshToken), CONCURRENT_REFRESH_GRACE);
                 } else {
                     sharedStore.put(sharedKey, FAILED_MARKER, CONCURRENT_REFRESH_GRACE);
                 }
@@ -168,7 +179,7 @@ public final class OAuth2CookieTokenSupport {
         // Another node is currently rotating this refresh token (or Redis is temporarily unavailable).
         long deadline = System.currentTimeMillis() + SHARED_WAIT_TIMEOUT_MS;
         while (System.currentTimeMillis() < deadline) {
-            SharedLookup peer = lookupShared(sharedKey);
+            SharedLookup peer = lookupShared(sharedKey, refreshToken);
             if (peer.resolved()) {
                 return peer.result();
             }
@@ -196,7 +207,7 @@ public final class OAuth2CookieTokenSupport {
         }
     }
 
-    private SharedLookup lookupShared(String sharedKey) {
+    private SharedLookup lookupShared(String sharedKey, String refreshToken) {
         if (sharedStore == null) {
             return SharedLookup.MISSING;
         }
@@ -207,19 +218,63 @@ public final class OAuth2CookieTokenSupport {
         if (FAILED_MARKER.equals(raw)) {
             return SharedLookup.FAILED;
         }
-        int sep = raw.indexOf('\n');
-        String access = sep >= 0 ? raw.substring(0, sep) : raw;
-        String refresh = sep >= 0 && sep + 1 < raw.length() ? raw.substring(sep + 1) : null;
+        if (!raw.startsWith(SHARED_CIPHER_PREFIX)) {
+            return SharedLookup.MISSING;
+        }
+        String decoded = decryptResult(raw.substring(SHARED_CIPHER_PREFIX.length()), refreshToken);
+        if (decoded == null) {
+            return SharedLookup.MISSING;
+        }
+        int sep = decoded.indexOf('\n');
+        String access = sep >= 0 ? decoded.substring(0, sep) : decoded;
+        String refresh = sep >= 0 && sep + 1 < decoded.length() ? decoded.substring(sep + 1) : null;
         if (!StringUtils.hasText(access)) {
             return SharedLookup.MISSING;
         }
         return new SharedLookup(true, new TokenService.RefreshResult(access, refresh));
     }
 
-    private static String encodeResult(TokenService.RefreshResult result) {
+    private static String encodeResult(TokenService.RefreshResult result, String refreshToken) {
         String access = result.accessToken() != null ? result.accessToken() : "";
         String refresh = result.refreshToken() != null ? result.refreshToken() : "";
-        return access + "\n" + refresh;
+        byte[] plaintext = (access + "\n" + refresh).getBytes(StandardCharsets.UTF_8);
+        try {
+            byte[] iv = new byte[GCM_IV_BYTES];
+            SECURE_RANDOM.nextBytes(iv);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, deriveSharedKey(refreshToken), new GCMParameterSpec(GCM_TAG_BITS, iv));
+            byte[] ciphertext = cipher.doFinal(plaintext);
+            byte[] combined = new byte[iv.length + ciphertext.length];
+            System.arraycopy(iv, 0, combined, 0, iv.length);
+            System.arraycopy(ciphertext, 0, combined, iv.length, ciphertext.length);
+            return SHARED_CIPHER_PREFIX + Base64.getEncoder().encodeToString(combined);
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Failed to encrypt shared cookie refresh payload", ex);
+        }
+    }
+
+    @Nullable
+    private static String decryptResult(String encoded, String refreshToken) {
+        try {
+            byte[] combined = Base64.getDecoder().decode(encoded);
+            if (combined.length <= GCM_IV_BYTES + (GCM_TAG_BITS / 8)) {
+                return null;
+            }
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, deriveSharedKey(refreshToken),
+                    new GCMParameterSpec(GCM_TAG_BITS, combined, 0, GCM_IV_BYTES));
+            byte[] plaintext = cipher.doFinal(combined, GCM_IV_BYTES, combined.length - GCM_IV_BYTES);
+            return new String(plaintext, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException | GeneralSecurityException ex) {
+            log.debug("Ignoring unreadable shared cookie refresh payload", ex);
+            return null;
+        }
+    }
+
+    private static SecretKeySpec deriveSharedKey(String refreshToken) throws NoSuchAlgorithmException {
+        byte[] keyBytes = MessageDigest.getInstance("SHA-256")
+                .digest((SHARED_KEY_DOMAIN + refreshToken).getBytes(StandardCharsets.UTF_8));
+        return new SecretKeySpec(keyBytes, "AES");
     }
 
     private static String sharedRefreshKey(String refreshToken) {

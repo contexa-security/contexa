@@ -118,9 +118,7 @@ public class OAuth2AgentConfirmationAuthorizer implements AgentConfirmationAutho
         }
         OAuth2Authorization recorded = authorizations.findById(authorization.substring(PREFIX.length()));
         if (recorded != null) {
-            authorizations.save(OAuth2Authorization.from(recorded)
-                    .attribute(USED_AT, String.valueOf(used.usedAt() != null ? used.usedAt() : Instant.now()))
-                    .build());
+            authorizations.remove(recorded);
         }
     }
 

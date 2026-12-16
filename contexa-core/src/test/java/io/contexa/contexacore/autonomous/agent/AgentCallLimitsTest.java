@@ -73,7 +73,7 @@ class AgentCallLimitsTest {
         assertThat(refused.admitted()).isFalse();
         assertThat(refused.scope()).isEqualTo("DELEGATION");
         assertThat(refused.retryAfterSeconds()).isBetween(1L, 61L);
-        assertThat(guard.recentCalls(ALICE_AGENT)).isEqualTo(4);
+        assertThat(guard.recentCalls(ALICE_AGENT)).isEqualTo(3);
         // Another person's work with the same agent and the person themselves are not limited by it.
         assertThat(guard.admit(BOB_AGENT, null).admitted()).isTrue();
         assertThat(guard.admit(ZeroTrustSubject.person("alice"), null).admitted()).isTrue();
@@ -98,10 +98,11 @@ class AgentCallLimitsTest {
             clock.advance(Duration.ofSeconds(10));
         }
 
-        // Calls at 0, 10 and 20 s; the refused one at 30 s counts too, so the calls at 0 and 10 s must leave.
+        // Calls at 0, 10 and 20 s; matching Redis semantics, rejected calls at 30 s are not appended,
+        // so the oldest call at 0 s must leave before the next request fits within the limit.
         AgentCallGuard.Admission refused = guard.admit(ALICE_AGENT, null);
         assertThat(refused.admitted()).isFalse();
-        assertThat(refused.retryAfterSeconds()).isEqualTo(41);
+        assertThat(refused.retryAfterSeconds()).isEqualTo(31);
 
         clock.advance(Duration.ofSeconds(refused.retryAfterSeconds() - 2));
         assertThat(guard.admit(ALICE_AGENT, null).admitted()).as("asked to wait longer").isFalse();

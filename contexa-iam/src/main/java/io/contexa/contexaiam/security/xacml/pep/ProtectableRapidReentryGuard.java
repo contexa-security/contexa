@@ -30,15 +30,19 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 public class ProtectableRapidReentryGuard {
 
     private static final long DEFAULT_WINDOW_SECONDS = 5L;
     private static final Duration DEFAULT_WINDOW = Duration.ofSeconds(DEFAULT_WINDOW_SECONDS);
+    private static final String LOCAL_SCOPES_ATTR = ProtectableRapidReentryGuard.class.getName() + ".LOCAL_SCOPES";
 
     private final ProtectableRapidReentryRepository repository;
     private final Duration window;
+    private volatile boolean localOnlyForGeneratedRequestId;
 
     public ProtectableRapidReentryGuard(ProtectableRapidReentryRepository repository) {
         this(repository, DEFAULT_WINDOW);
@@ -47,6 +51,14 @@ public class ProtectableRapidReentryGuard {
     public ProtectableRapidReentryGuard(ProtectableRapidReentryRepository repository, Duration window) {
         this.repository = repository;
         this.window = window == null ? DEFAULT_WINDOW : window;
+    }
+
+    /**
+     * When enabled, requests that do not carry an explicit request identifier are deduplicated within the current
+     * {@link HttpServletRequest} attribute instead of issuing a distributed store round trip per request.
+     */
+    public void setLocalOnlyForGeneratedRequestId(boolean localOnlyForGeneratedRequestId) {
+        this.localOnlyForGeneratedRequestId = localOnlyForGeneratedRequestId;
     }
 
     public void check(Authentication authentication, MethodInvocation methodInvocation) {
@@ -91,7 +103,29 @@ public class ProtectableRapidReentryGuard {
         }
 
         String scopeKey = buildRequestScopeKey(request, methodInvocation, decisionBoundaryMode);
+        if (localOnlyForGeneratedRequestId && !hasExplicitRequestId(request)) {
+            return tryAcquireLocally(request, userId + "|" + contextBindingHash + "|" + scopeKey);
+        }
         return repository.tryAcquire(userId, contextBindingHash, scopeKey, window);
+    }
+
+    private boolean hasExplicitRequestId(HttpServletRequest request) {
+        Object attr = request.getAttribute("contexa.requestId");
+        return (attr instanceof String s && !s.isBlank())
+                || (request.getHeader("X-Request-Id") != null && !request.getHeader("X-Request-Id").isBlank());
+    }
+
+    @SuppressWarnings("unchecked")
+    private boolean tryAcquireLocally(HttpServletRequest request, String key) {
+        Object existing = request.getAttribute(LOCAL_SCOPES_ATTR);
+        Set<String> seen;
+        if (existing instanceof Set<?> set) {
+            seen = (Set<String>) set;
+        } else {
+            seen = ConcurrentHashMap.newKeySet();
+            request.setAttribute(LOCAL_SCOPES_ATTR, seen);
+        }
+        return seen.add(key);
     }
 
     private HttpServletRequest resolveCurrentRequest() {

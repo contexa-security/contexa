@@ -302,6 +302,17 @@ class ObjectiveDriftEvaluatorTest {
         assertThat(inScope.facts()).anyMatch(fact -> fact.contains("Current resource matches delegated raw resource constraints"));
         assertThat(otherProject.objectiveDrift()).isTrue();
         assertThat(otherProject.facts()).anyMatch(fact -> fact.contains("Current resource does not match delegated raw resource constraints"));
+
+        CanonicalSecurityContext siblingId = CanonicalSecurityContext.builder()
+                .resource(CanonicalSecurityContext.Resource.builder()
+                        .resourceCategory("PROJECT_DOCUMENTS").actionFamily("READ")
+                        .requestPath("/api/documents/HX-3100").build())
+                .build();
+        assertThat(evaluator.evaluate(delegationTo("HX-310"), siblingId).objectiveDrift()).isTrue();
+        assertThat(evaluator.evaluate(delegationTo("/api/docs/1"), read("/api/docs/10")).objectiveDrift()).isTrue();
+        assertThat(evaluator.evaluate(delegationTo("/api/docs/1"), read("/api/docs/1-secret")).objectiveDrift()).isTrue();
+        assertThat(evaluator.evaluate(delegationTo("/api/docs/1"), read("/api/docs/1/../2")).objectiveDrift()).isTrue();
+        assertThat(evaluator.evaluate(delegationTo("/api/docs/1"), read("/api/docs/1/item")).objectiveDrift()).isFalse();
     }
 
     /**

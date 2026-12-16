@@ -58,6 +58,14 @@ class TokenRequestScopeTest {
     }
 
     @Test
+    void requestWithDpopTokenBelongsToTheTokenFlow() {
+        MockHttpServletRequest request = request("GET", "/api/orders");
+        request.addHeader("Authorization", "DPoP eyJhbGciOiJFUzI1NiJ9.e30.c2ln");
+
+        assertThat(headerScope.matches(request)).isTrue();
+    }
+
+    @Test
     void browserPageWithoutTokenPassesToTheSessionFlow() {
         MockHttpServletRequest request = request("GET", "/dashboard");
         request.setCookies(new Cookie("JSESSIONID", "session-1"));

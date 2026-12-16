@@ -88,7 +88,7 @@ public class MailAgentNoticeChannel implements AgentNoticeChannel {
      * case. Copies that name different addresses name no one address, and the notice stays for the console.
      */
     private Optional<String> addressOf(AgentNotice notice) {
-        Optional<Users> account = users.findByUsername(notice.recipientId());
+        Optional<Users> account = users.findByUsername(notice.recipientId()).filter(Users::isEnabled);
         if (account.isPresent()) {
             return account.map(Users::getEmail).filter(this::mailable).map(String::trim);
         }

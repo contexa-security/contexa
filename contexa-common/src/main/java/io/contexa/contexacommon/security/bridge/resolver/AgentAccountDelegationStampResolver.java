@@ -47,9 +47,14 @@ public class AgentAccountDelegationStampResolver implements DelegationStampResol
 
     private final AgentClientDirectory agentClientDirectory;
     private final RepeatedFailure lookupFailures = new RepeatedFailure();
+    private volatile boolean failClosedOnLookupFailure;
 
     public AgentAccountDelegationStampResolver(AgentClientDirectory agentClientDirectory) {
         this.agentClientDirectory = agentClientDirectory != null ? agentClientDirectory : AgentClientDirectory.NONE;
+    }
+
+    public void setFailClosedOnLookupFailure(boolean failClosedOnLookupFailure) {
+        this.failClosedOnLookupFailure = failClosedOnLookupFailure;
     }
 
     @Override
@@ -73,6 +78,9 @@ public class AgentAccountDelegationStampResolver implements DelegationStampResol
             if (unreported > 0) {
                 log.error("The agent registry could not be asked whether account {} is an agent; it is read as a person. "
                         + "{} requests were read that way since this was last said.", account, unreported, lookupFailed);
+            }
+            if (failClosedOnLookupFailure) {
+                throw lookupFailed;
             }
             return Optional.empty();
         }

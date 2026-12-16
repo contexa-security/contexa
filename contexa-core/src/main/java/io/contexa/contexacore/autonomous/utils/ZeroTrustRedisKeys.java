@@ -387,6 +387,28 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format("%s:autonomous:agent:call-guard:outcomes:%s", NAMESPACE, ZeroTrustUserKey.of(key)));
     }
 
+    /** Sliding refused-only outcome window for O(log N) denial-rate counting across nodes. */
+    public static String agentCallGuardRefusedOutcomes(String key) {
+        validateKey(key, "Call guard outcome key");
+        return qualified(String.format("%s:autonomous:agent:call-guard:outcomes-refused:%s", NAMESPACE,
+                ZeroTrustUserKey.of(key)));
+    }
+
+    /** O(1) two-bucket sliding window counter for ingress rate limiting across nodes. */
+    public static String ingressRateLimitBucket(String tier, String subjectKey, long bucketId) {
+        validateKey(tier, "Rate limit tier");
+        validateKey(subjectKey, "Rate limit subject key");
+        return qualified(String.format(Locale.ROOT, "%s:autonomous:ingress-rl:%s:%s:%d", NAMESPACE, tier,
+                ZeroTrustUserKey.of(subjectKey), bucketId));
+    }
+
+    /** Shared atomic LLM budget counter for calls, tokens, or estimated micro-dollars. */
+    public static String llmBudgetCounter(String scope, String windowName, long bucketId) {
+        validateKey(scope, "LLM budget scope");
+        validateKey(windowName, "LLM budget window");
+        return qualified(String.format(Locale.ROOT, "%s:autonomous:llm-budget:%s:%s:%d", NAMESPACE, scope, windowName, bucketId));
+    }
+
     /** Cooldown timestamp for agent call-limit or denial-rate reports across nodes. */
     public static String agentCallGuardReport(String key) {
         validateKey(key, "Call guard report key");

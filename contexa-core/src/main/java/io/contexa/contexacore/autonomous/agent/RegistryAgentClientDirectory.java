@@ -145,7 +145,8 @@ public class RegistryAgentClientDirectory implements AgentClientDirectory {
                 answered(requestPathDatabaseGuard.call(() -> registry.findByClientId(null, clientId), null))
                         .ifPresent(registrations::add);
             }
-            return registrations.stream().anyMatch(registration -> registration.status() == AgentStatus.SUSPENDED);
+            return registrations.stream().anyMatch(registration -> registration.status() == AgentStatus.SUSPENDED
+                    || registration.status() == AgentStatus.DEREGISTERED);
         } catch (RuntimeException failed) {
             throw unreadable(clientId, "The suspension of the client " + clientId + " cannot be read", failed);
         }

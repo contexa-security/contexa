@@ -63,7 +63,9 @@ class AgentRequestBindingTest {
                 Map.of("b", new String[]{"2"}, "a", new String[]{"1", "0"}));
 
         assertThat(AgentRequestBinding.hash(null, "alice", "report-agent", "POST", "/api/export", null, null,
-                Map.of("a", new String[]{"0", "1"}, "b", new String[]{"2"}))).isEqualTo(form);
+                Map.of("a", new String[]{"1", "0"}, "b", new String[]{"2"}))).isEqualTo(form);
+        assertThat(AgentRequestBinding.hash(null, "alice", "report-agent", "POST", "/api/export", null, null,
+                Map.of("a", new String[]{"0", "1"}, "b", new String[]{"2"}))).isNotEqualTo(form);
         assertThat(AgentRequestBinding.hash(null, "alice", "report-agent", "POST", "/api/export", null, null,
                 Map.of("a", new String[]{"1"}, "b", new String[]{"2"}))).isNotEqualTo(form);
     }

@@ -15,6 +15,8 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
 import io.contexa.contexacore.autonomous.context.support.ActionFamilyResolver;
 import io.contexa.contexacore.autonomous.context.support.ResourceImportanceResolver;
@@ -209,9 +211,12 @@ public class AgentAllowReuse {
     private static final class InMemoryStore implements AgentAllowReuseStore {
 
         private final Clock clock;
-        private final Map<String, Anchor> anchors = new ConcurrentHashMap<>();
-        private final Map<String, Anchor> sensitiveAnchors = new ConcurrentHashMap<>();
-        private final Map<String, Anchor> generalAnchors = new ConcurrentHashMap<>();
+        private final Cache<String, Anchor> anchorsCache = ContexaCaffeine.newBuilder().maximumSize(CAPACITY).build();
+        private final Cache<String, Anchor> sensitiveCache = ContexaCaffeine.newBuilder().maximumSize(CAPACITY).build();
+        private final Cache<String, Anchor> generalCache = ContexaCaffeine.newBuilder().maximumSize(CAPACITY).build();
+        private final Map<String, Anchor> anchors = anchorsCache.asMap();
+        private final Map<String, Anchor> sensitiveAnchors = sensitiveCache.asMap();
+        private final Map<String, Anchor> generalAnchors = generalCache.asMap();
 
         private InMemoryStore(Clock clock) {
             this.clock = clock != null ? clock : Clock.systemUTC();
@@ -233,33 +238,10 @@ public class AgentAllowReuse {
             if (resource != null) {
                 resources.add(resource);
             }
-            if (target.size() >= CAPACITY && !target.containsKey(subjectKey)) {
-                Instant old = now.minus(ttl);
-                target.values().removeIf(anchor -> anchor.at().isBefore(old));
-                // Hard upper bound even when all active anchors are within TTL: evict oldest entries to prevent OOM.
-                if (target.size() >= CAPACITY) {
-                    evictOldest(target, Math.max(1, target.size() - CAPACITY + 1));
-                }
-            }
-            target.put(subjectKey, new Anchor(contextHash, operation, resources, Set.of(), 1, now));
-        }
-
-        private static void evictOldest(Map<String, Anchor> target, int toRemove) {
-            for (int removed = 0; removed < toRemove && !target.isEmpty(); removed++) {
-                String oldestKey = null;
-                Instant oldestAt = null;
-                for (Map.Entry<String, Anchor> entry : target.entrySet()) {
-                    Instant at = entry.getValue().at();
-                    if (oldestAt == null || at.isBefore(oldestAt)) {
-                        oldestAt = at;
-                        oldestKey = entry.getKey();
-                    }
-                }
-                if (oldestKey == null) {
-                    break;
-                }
-                target.remove(oldestKey);
-            }
+            Anchor candidate = new Anchor(contextHash, operation, resources, Set.of(), 1, now);
+            target.compute(subjectKey, (ignored, existing) ->
+                    existing != null && existing.at() != null && now != null && existing.at().isAfter(now)
+                            ? existing : candidate);
         }
 
         @Override
