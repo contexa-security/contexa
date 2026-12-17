@@ -15,6 +15,7 @@
  */
 package io.contexa.contexacore.autonomous.agent;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -125,5 +126,48 @@ public interface AgentRegistry {
      */
     default Optional<AgentRegistration> remove(String tenantId, String agentId) {
         throw new UnsupportedOperationException("Agent removal is not supported by " + getClass().getSimpleName());
+    }
+
+    /**
+     * Suspends every active agent matching {@code tenantId} (all tenants when {@code null}) and {@code agentType}
+     * (all types when blank) without an artificial row limit. Implementations backed by a database should perform a
+     * bulk update rather than issuing one round trip per agent.
+     */
+    default List<AgentRegistration> suspendMatching(String tenantId, String agentType, String reason) {
+        String type = agentType != null && !agentType.isBlank() ? agentType.trim() : null;
+        List<AgentRegistration> suspended = new ArrayList<>();
+        for (AgentRegistration agent : list(tenantId, Integer.MAX_VALUE)) {
+            if (agent.status() != AgentStatus.ACTIVE) {
+                continue;
+            }
+            if (type != null && !type.equals(agent.agentType())) {
+                continue;
+            }
+            suspend(agent.tenantId(), agent.agentId(), reason).ifPresent(suspended::add);
+        }
+        return suspended;
+    }
+
+    /**
+     * Resumes every suspended agent matching {@code tenantId}, {@code agentType}, and whose {@code statusReason} starts
+     * with {@code reasonPrefix}.
+     */
+    default List<AgentRegistration> resumeMatching(String tenantId, String agentType, String reasonPrefix,
+                                                   String newReason) {
+        String type = agentType != null && !agentType.isBlank() ? agentType.trim() : null;
+        List<AgentRegistration> resumed = new ArrayList<>();
+        for (AgentRegistration agent : list(tenantId, Integer.MAX_VALUE)) {
+            if (agent.status() != AgentStatus.SUSPENDED) {
+                continue;
+            }
+            if (type != null && !type.equals(agent.agentType())) {
+                continue;
+            }
+            if (reasonPrefix != null && (agent.statusReason() == null || !agent.statusReason().startsWith(reasonPrefix))) {
+                continue;
+            }
+            resume(agent.tenantId(), agent.agentId(), newReason).ifPresent(resumed::add);
+        }
+        return resumed;
     }
 }

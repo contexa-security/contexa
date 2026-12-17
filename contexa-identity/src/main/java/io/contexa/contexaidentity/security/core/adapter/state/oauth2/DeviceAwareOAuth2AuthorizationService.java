@@ -15,7 +15,10 @@
  */
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import io.contexa.contexacommon.cache.ContexaCaffeine;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementCallback;
@@ -27,9 +30,14 @@ import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.Assert;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -49,12 +57,21 @@ public class DeviceAwareOAuth2AuthorizationService implements OAuth2Authorizatio
             "SELECT id FROM ctxa_oauth2_authorization WHERE principal_name = ? AND registered_client_id = ?"
                     + " AND (access_token_expires_at > ? OR refresh_token_expires_at > ?)";
 
+    private static final String ROTATED_RT_KEY_PREFIX = "oauth2:rt-rotated:";
+    private static final Duration ROTATED_RT_MAX_TTL = Duration.ofDays(30);
+    private static final Duration ROTATED_RT_MIN_TTL = Duration.ofHours(1);
+
     private final OAuth2AuthorizationService delegate;
     private final JdbcTemplate jdbcTemplate;
     private final AuthContextProperties properties;
     private final TransactionTemplate transactionTemplate;
     /** Reads an authorization on one connection; null where no transaction manager was given. */
     private final TransactionTemplate readTransactions;
+    private volatile StepUpOptionsStore rotatedRefreshTokenStore;
+    private final Cache<String, String> localRotatedRefreshTokens = ContexaCaffeine.newBuilder()
+            .expireAfterWrite(ROTATED_RT_MAX_TTL)
+            .maximumSize(100_000)
+            .build();
 
     public DeviceAwareOAuth2AuthorizationService(
             OAuth2AuthorizationService delegate,
@@ -99,15 +116,101 @@ public class DeviceAwareOAuth2AuthorizationService implements OAuth2Authorizatio
         return readTransactions == null ? read.get() : readTransactions.execute(status -> read.get());
     }
 
+    /** Shares rotated refresh-token digests across nodes so reuse on another instance revokes the family. */
+    public void setRotatedRefreshTokenStore(StepUpOptionsStore rotatedRefreshTokenStore) {
+        this.rotatedRefreshTokenStore = rotatedRefreshTokenStore;
+    }
+
     @Override
     public void save(OAuth2Authorization authorization) {
         // Only a newly created authorization is a new login. Updates of an existing one, such as a
         // refresh token rotation or a logout invalidation, must not count against the login limit.
-        if (onOneConnection(() -> delegate.findById(authorization.getId())) == null) {
+        OAuth2Authorization existing = onOneConnection(() -> delegate.findById(authorization.getId()));
+        if (existing == null) {
             saveNewSignIn(authorization);
             return;
         }
         saveOnOneConnection(authorization);
+        recordRotationIfChanged(existing, authorization);
+    }
+
+    private void recordRotationIfChanged(OAuth2Authorization previous, OAuth2Authorization current) {
+        OAuth2Authorization.Token<OAuth2RefreshToken> oldRt = previous.getRefreshToken();
+        OAuth2Authorization.Token<OAuth2RefreshToken> newRt = current.getRefreshToken();
+        if (oldRt == null || newRt == null) {
+            return;
+        }
+        String oldValue = oldRt.getToken().getTokenValue();
+        String newValue = newRt.getToken().getTokenValue();
+        if (oldValue == null || oldValue.isBlank() || oldValue.equals(newValue)) {
+            return;
+        }
+        String digest = sha256Hex(oldValue);
+        Duration ttl = computeRotatedTtl(oldRt.getToken().getExpiresAt());
+        localRotatedRefreshTokens.put(digest, current.getId());
+        StepUpOptionsStore store = this.rotatedRefreshTokenStore;
+        if (store != null) {
+            try {
+                store.put(ROTATED_RT_KEY_PREFIX + digest, current.getId(), ttl);
+            } catch (RuntimeException ex) {
+                log.warn("[OAuth2] Failed to record rotated refresh token digest in shared store: {}", ex.getMessage());
+            }
+        }
+    }
+
+    /**
+     * Checks whether {@code refreshTokenValue} is an already-rotated refresh token and, if so, invalidates the entire
+     * authorization family (current refresh and access tokens) per RFC 9700 section 4.14.2.
+     *
+     * @return {@code true} when reuse of a rotated token was detected and the family lookup matched
+     */
+    public boolean revokeFamilyIfRotatedRefreshToken(String refreshTokenValue) {
+        if (refreshTokenValue == null || refreshTokenValue.isBlank()) {
+            return false;
+        }
+        String digest = sha256Hex(refreshTokenValue);
+        String authorizationId = localRotatedRefreshTokens.getIfPresent(digest);
+        StepUpOptionsStore store = this.rotatedRefreshTokenStore;
+        if (authorizationId == null && store != null) {
+            try {
+                authorizationId = store.peek(ROTATED_RT_KEY_PREFIX + digest, String.class);
+            } catch (RuntimeException ex) {
+                log.warn("[OAuth2] Failed to query rotated refresh token digest from shared store: {}", ex.getMessage());
+            }
+        }
+        if (authorizationId == null) {
+            return false;
+        }
+        OAuth2Authorization family = findById(authorizationId);
+        if (family != null) {
+            invalidateAuthorization(family);
+            log.warn("[OAuth2] Rotated refresh token reuse detected (RFC 9700); revoked authorization family id={}, principal={}",
+                    authorizationId, family.getPrincipalName());
+        }
+        return true;
+    }
+
+    private static Duration computeRotatedTtl(Instant expiresAt) {
+        if (expiresAt == null) {
+            return ROTATED_RT_MAX_TTL;
+        }
+        Duration remaining = Duration.between(Instant.now(), expiresAt);
+        if (remaining.compareTo(ROTATED_RT_MIN_TTL) < 0) {
+            return ROTATED_RT_MIN_TTL;
+        }
+        if (remaining.compareTo(ROTATED_RT_MAX_TTL) > 0) {
+            return ROTATED_RT_MAX_TTL;
+        }
+        return remaining;
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 unavailable", impossible);
+        }
     }
 
     /**

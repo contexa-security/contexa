@@ -164,6 +164,8 @@ import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacore.security.ContexaUserStore;
 import io.contexa.contexacommon.jdbc.LibraryTableNames;
+import io.contexa.contexaidentity.security.zerotrust.stepup.StepUpOptionsStore;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 
 /**
  * Contexa's OAuth2 plane: its authorization server (the internal client, the agents' clients and their tokens), its resource
@@ -447,6 +449,28 @@ public class IdentityOAuth2AutoConfiguration {
                 new JdbcOAuth2AuthorizationService.JsonMapperOAuth2AuthorizationParametersMapper(authorizationObjectMapper));
 
         return new DeviceAwareOAuth2AuthorizationService(jdbcService, jdbcTemplate, authContextProperties, transactionTemplate);
+    }
+
+    /** Shares rotated refresh-token digests across nodes through StepUpOptionsStore for RFC 9700 reuse detection. */
+    @Bean(name = "contexaRotatedRefreshTokenStoreBinding")
+    public SmartInitializingSingleton rotatedRefreshTokenStoreBinding(
+            BeanFactory beanFactory,
+            ObjectProvider<OAuth2AuthorizationService> authServiceProvider,
+            ObjectProvider<StepUpOptionsStore> stepUpStoreProvider) {
+        return () -> stepUpStoreProvider.ifAvailable(store -> {
+            try {
+                OAuth2AuthorizationService own = contexaAuthorizations(beanFactory);
+                if (own instanceof DeviceAwareOAuth2AuthorizationService device) {
+                    device.setRotatedRefreshTokenStore(store);
+                }
+            } catch (RuntimeException ignored) {
+                // No held authorization service bean in this configuration.
+            }
+            OAuth2AuthorizationService primary = authServiceProvider.getIfAvailable();
+            if (primary instanceof DeviceAwareOAuth2AuthorizationService device) {
+                device.setRotatedRefreshTokenStore(store);
+            }
+        });
     }
 
     /**

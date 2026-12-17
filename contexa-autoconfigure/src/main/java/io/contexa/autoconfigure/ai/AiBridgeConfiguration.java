@@ -56,6 +56,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
@@ -157,6 +158,21 @@ public class AiBridgeConfiguration {
     @ConditionalOnMissingBean(AgentAccountDelegationStampResolver.class)
     public DelegationStampResolver agentAccountDelegationStampResolver(ObjectProvider<AgentClientDirectory> agentClientDirectory) {
         return new AgentAccountDelegationStampResolver(agentClientDirectory.getIfAvailable(() -> AgentClientDirectory.NONE));
+    }
+
+    /** Wires opt-in fail-closed lookup policy without changing the resolver factory method signature. */
+    @Bean(name = "contexaAgentAccountDelegationStampResolverPolicy")
+    public SmartInitializingSingleton agentAccountDelegationStampResolverPolicy(
+            @Qualifier("contexaAgentAccountDelegationStampResolver")
+            ObjectProvider<DelegationStampResolver> resolverProvider,
+            ObjectProvider<BridgeProperties> bridgePropertiesProvider) {
+        return () -> resolverProvider.ifAvailable(candidate -> {
+            BridgeProperties props = bridgePropertiesProvider.getIfAvailable();
+            if (candidate instanceof AgentAccountDelegationStampResolver resolver
+                    && props != null && props.getDelegation() != null) {
+                resolver.setFailClosedOnLookupFailure(props.getDelegation().isFailClosedOnLookupFailure());
+            }
+        });
     }
 
     /**

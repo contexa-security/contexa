@@ -27,6 +27,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
+import org.springframework.security.oauth2.server.authorization.authentication.OAuth2RefreshTokenAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenExchangeAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
@@ -294,6 +295,14 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
                                 transactionTemplate, hostStore)));
             }
 
+            if (authorizationService instanceof DeviceAwareOAuth2AuthorizationService deviceAuthService
+                    && refreshTokenReuseDetectionEnabled(appContext)) {
+                configurer.tokenEndpoint(endpoint -> endpoint.authenticationProviders(providers -> providers.replaceAll(
+                        provider -> provider instanceof OAuth2RefreshTokenAuthenticationProvider refreshProvider
+                                ? new RefreshTokenReuseDetectingAuthenticationProvider(refreshProvider, deviceAuthService)
+                                : provider)));
+            }
+
             if (!tokenExchangeEnabled(appContext)) {
                 // Off: Spring's token exchange grant is taken out, so every client's request is refused as an
                 // unsupported grant type.
@@ -355,6 +364,12 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
             }
             return generator.generate(context);
         };
+    }
+
+    private boolean refreshTokenReuseDetectionEnabled(ApplicationContext appContext) {
+        AuthContextProperties properties = getOptionalBean(appContext, null, AuthContextProperties.class);
+        return properties == null || properties.getOauth2() == null
+                || properties.getOauth2().isRefreshTokenReuseDetectionEnabled();
     }
 
     private boolean tokenExchangeEnabled(ApplicationContext appContext) {

@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ServletRequestPathUtils;
 import org.springframework.web.util.UrlPathHelper;
 
@@ -113,20 +114,21 @@ public class OAuth2TokenRequestWrapper extends HttpServletRequestWrapper {
         if (INTERNAL_REQUEST_ATTRIBUTE.equals(name)) {
             return Boolean.TRUE;
         }
-        if (PATH_ATTRIBUTES.contains(name)) {
+        if (isIsolatedAttribute(name)) {
             return paths.get(name);
         }
         return super.getAttribute(name);
     }
 
     /**
-     * The parsed request path stays on this request: Spring Security 7 matches the token endpoint by a path pattern that
-     * reads the path a filter cached on the request, and the original request carries the path of the sign-in it served
-     * (and needs it back for the rest of its chain).
+     * The parsed request path and OncePerRequestFilter execution markers stay on this request: Spring Security 7
+     * matches the token endpoint by a path pattern that reads the cached path, and invoking the token endpoint filter
+     * from a handler that runs after it in the outer filter chain would otherwise be skipped by its ALREADY_FILTERED
+     * marker (leaving the outer request untouched).
      */
     @Override
     public void setAttribute(String name, Object value) {
-        if (PATH_ATTRIBUTES.contains(name)) {
+        if (isIsolatedAttribute(name)) {
             if (value == null) {
                 paths.remove(name);
             } else {
@@ -139,11 +141,16 @@ public class OAuth2TokenRequestWrapper extends HttpServletRequestWrapper {
 
     @Override
     public void removeAttribute(String name) {
-        if (PATH_ATTRIBUTES.contains(name)) {
+        if (isIsolatedAttribute(name)) {
             paths.remove(name);
             return;
         }
         super.removeAttribute(name);
+    }
+
+    private static boolean isIsolatedAttribute(String name) {
+        return name != null && (PATH_ATTRIBUTES.contains(name)
+                || name.endsWith(OncePerRequestFilter.ALREADY_FILTERED_SUFFIX));
     }
 
     /** The token endpoint under the application's context path, as the servlet path and path info below make it. */

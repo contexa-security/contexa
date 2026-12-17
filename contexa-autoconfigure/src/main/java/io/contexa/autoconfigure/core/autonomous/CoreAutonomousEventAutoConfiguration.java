@@ -579,6 +579,8 @@ public class CoreAutonomousEventAutoConfiguration {
         handler.setRiskSignalEmitters(riskSignalEmitters.orderedStream().toList());
         // What a result that names no final action ends as, the Layer2 terminal policy.
         handler.setEscalateTerminalAction(tieredStrategyProperties.getLayer2().escalateTerminalAction());
+        handler.setEnforceRestrictiveDecisionDuringAuditOutage(
+                securityZeroTrustProperties.getAnalysis().isEnforceRestrictiveDecisionDuringAuditOutage());
         return handler;
     }
 

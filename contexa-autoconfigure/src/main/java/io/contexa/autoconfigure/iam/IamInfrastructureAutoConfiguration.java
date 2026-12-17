@@ -34,9 +34,11 @@ import io.contexa.contexaiam.security.xacml.pep.AuthorizationManagerMethodInterc
 import io.contexa.contexaiam.security.xacml.pep.ProtectableLlmSuppressionWriter;
 import io.contexa.contexaiam.security.xacml.pep.ProtectableMethodAuthorizationManager;
 import io.contexa.autoconfigure.ai.ContexaServletFilterOrder;
+import io.contexa.autoconfigure.ai.ContexaSlotFilterRegistration;
 import io.contexa.contexaiam.security.xacml.pep.ProtectableRapidReentryGuard;
 import io.contexa.contexaiam.security.xacml.pep.ProtectableRefusalFilter;
 import io.contexa.contexaiam.security.xacml.pep.ProtectableResourceCertificationGate;
+import io.contexa.contexaiam.security.xacml.pep.UrlPolicyEnforcementFilter;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Duration;
@@ -136,7 +138,10 @@ public class IamInfrastructureAutoConfiguration {
             protectableResourceCertificationGateProvider.ifAvailable(resolving::setProtectableResourceCertificationGate);
             protectableLlmSuppressionWriterProvider.ifAvailable(resolving::setProtectableLlmSuppressionWriter);
             authorizationDenialRecorderProvider.ifAvailable(resolving::setAuthorizationDenialRecorder);
-            resolving.setSecurityZeroTrustProperties(securityZeroTrustProperties.getObject());
+            SecurityZeroTrustProperties ztProps = securityZeroTrustProperties.getObject();
+            resolving.setSecurityZeroTrustProperties(ztProps);
+            resolving.setFailClosedOnStoreFailureForSensitive(
+                    ztProps.getProtectable().isFailClosedOnStoreFailureForSensitive());
             delegatorAuthorityProvider.ifAvailable(resolving::setDelegatorAuthority);
             coverageCounterProvider.ifAvailable(resolving::setCoverageCounter);
             bridgeResolutionFilterProvider.ifAvailable(bridge -> resolving.setIdentityResolution(bridge::resolveAtDecision));
@@ -206,6 +211,21 @@ public class IamInfrastructureAutoConfiguration {
     @ConditionalOnMissingBean(name = "contexaRoleHierarchy")
     public HeldBean<ReloadableRoleHierarchy> roleHierarchy() {
         return new HeldBean<>(new ReloadableRoleHierarchy());
+    }
+
+    /** Wires opt-in fail-closed URL policy evaluation while keeping IamXacmlPepAutoConfiguration bean count unchanged. */
+    @Bean(name = "contexaUrlPolicyEnforcementFilterPolicy")
+    public SmartInitializingSingleton urlPolicyEnforcementFilterPolicy(
+            @Qualifier("contexaUrlPolicyEnforcementFilterRegistration")
+            ObjectProvider<ContexaSlotFilterRegistration<UrlPolicyEnforcementFilter>> registrationProvider,
+            ObjectProvider<SecurityZeroTrustProperties> zeroTrustPropertiesProvider) {
+        return () -> registrationProvider.ifAvailable(registration -> {
+            SecurityZeroTrustProperties props = zeroTrustPropertiesProvider.getIfAvailable();
+            UrlPolicyEnforcementFilter filter = registration.getFilter();
+            if (filter != null && props != null && props.getUrlPolicy() != null) {
+                filter.setFailClosedOnError(props.getUrlPolicy().isFailClosedOnError());
+            }
+        });
     }
 
 }

@@ -74,6 +74,12 @@ public class OAuth2TokenSettings {
      */
     private List<String> allowedTokenTypes = List.of();
 
+    /**
+     * Whether presenting an already-rotated refresh token revokes the entire authorization family (RFC 9700 section
+     * 4.14.2) so both the stolen old token and the newly rotated refresh/access tokens are invalidated. On by default.
+     */
+    private boolean refreshTokenReuseDetectionEnabled = true;
+
     private String jwkKeyStorePath;
     private String jwkKeyStorePassword;
     private String jwkKeyAlias;

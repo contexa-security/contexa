@@ -136,6 +136,7 @@ import io.contexa.contexacore.std.rag.properties.PgVectorStoreProperties;
 import io.contexa.contexacore.std.rag.service.PgVectorSearchSettings;
 import io.contexa.contexacore.std.rag.service.UnifiedVectorService;
 import io.contexa.contexacore.std.security.PromptContextAuthorizationService;
+import io.contexa.contexacore.std.security.PromptSafetyGuardService;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.DisposableBean;
@@ -161,6 +162,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.RedisTemplate;
+import io.contexa.contexacore.autonomous.agent.EnumerationDetector;
+import io.contexa.contexacore.autonomous.agent.IngressRateLimitService;
+import io.contexa.contexacore.autonomous.agent.LlmBudgetGuard;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.web.servlet.HandlerExceptionResolver;
@@ -513,6 +517,20 @@ public class CoreAutonomousAutoConfiguration {
             }
         });
         return new ObjectiveResourceCompatibilityCatalog(contracts);
+    }
+
+    @Bean(name = "contexaObjectiveDriftEvaluator")
+    @ConditionalOnMissingBean
+    public ObjectiveDriftEvaluator objectiveDriftEvaluator(
+            ObjectProvider<ObjectiveResourceCompatibilityCatalog> objectiveCatalog) {
+        ObjectiveResourceCompatibilityCatalog catalog = objectiveCatalog.getIfAvailable();
+        return catalog != null ? new ObjectiveDriftEvaluator(catalog) : new ObjectiveDriftEvaluator();
+    }
+
+    @Bean(name = "contexaPromptSafetyGuardService")
+    @ConditionalOnMissingBean
+    public PromptSafetyGuardService promptSafetyGuardService() {
+        return new PromptSafetyGuardService();
     }
 
     @Bean(name = "contexaPromptContextComposer")
@@ -1280,6 +1298,63 @@ public class CoreAutonomousAutoConfiguration {
             synchronizer.synchronize();
             return synchronizer;
         }
+
+        @Bean(name = "contexaRedisIngressRateLimitService")
+        @ConditionalOnMissingBean(IngressRateLimitService.class)
+        public IngressRateLimitService redisIngressRateLimitService(
+                ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties,
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+            return new IngressRateLimitService(props.getAgent().getIngressRateLimit().toSettings(),
+                    contexaStrings.getIfAvailable(stringRedisTemplate::getIfAvailable), null);
+        }
+
+        @Bean(name = "contexaRedisEnumerationDetector")
+        @ConditionalOnMissingBean(EnumerationDetector.class)
+        public EnumerationDetector redisEnumerationDetector(
+                ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties,
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+            return new EnumerationDetector(props.getAgent().getEnumeration().toSettings(),
+                    contexaStrings.getIfAvailable(stringRedisTemplate::getIfAvailable), null);
+        }
+
+        @Bean(name = "contexaRedisLlmBudgetGuard")
+        @ConditionalOnMissingBean(LlmBudgetGuard.class)
+        public LlmBudgetGuard redisLlmBudgetGuard(
+                ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties,
+                ObjectProvider<StringRedisTemplate> stringRedisTemplate,
+                @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
+            SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+            return new LlmBudgetGuard(props.getAgent().getLlmBudget().toSettings(),
+                    contexaStrings.getIfAvailable(stringRedisTemplate::getIfAvailable), null);
+        }
+    }
+
+    @Bean(name = "contexaIngressRateLimitService")
+    @ConditionalOnMissingBean(IngressRateLimitService.class)
+    public IngressRateLimitService ingressRateLimitService(
+            ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties) {
+        SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+        return new IngressRateLimitService(props.getAgent().getIngressRateLimit().toSettings());
+    }
+
+    @Bean(name = "contexaEnumerationDetector")
+    @ConditionalOnMissingBean(EnumerationDetector.class)
+    public EnumerationDetector enumerationDetector(
+            ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties) {
+        SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+        return new EnumerationDetector(props.getAgent().getEnumeration().toSettings());
+    }
+
+    @Bean(name = "contexaLlmBudgetGuard")
+    @ConditionalOnMissingBean(LlmBudgetGuard.class)
+    public LlmBudgetGuard llmBudgetGuard(
+            ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties) {
+        SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+        return new LlmBudgetGuard(props.getAgent().getLlmBudget().toSettings());
     }
 
     @Bean(name = "contexaInMemoryZeroTrustActionRepository")

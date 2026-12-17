@@ -21,6 +21,7 @@ import org.springframework.lang.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
@@ -204,6 +205,22 @@ public final class ShadowAwareActionRepository implements ZeroTrustActionReposit
     @Override
     public void removeAllUserData(String userId) {
         repository.removeAllUserData(key(userId));
+    }
+
+    @Override
+    public void blockSubjectsBatch(List<String> userIds, String reason) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        repository.blockSubjectsBatch(userIds.stream().map(this::key).toList(), reason);
+    }
+
+    @Override
+    public void removeAllUserDataBatch(List<String> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        repository.removeAllUserDataBatch(userIds.stream().map(this::key).toList());
     }
 
     @Override

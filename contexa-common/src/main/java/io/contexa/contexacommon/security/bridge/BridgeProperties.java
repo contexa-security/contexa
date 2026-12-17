@@ -156,6 +156,13 @@ public class BridgeProperties implements EnvironmentAware {
         private Token token = new Token();
 
         /**
+         * Whether {@code AgentAccountDelegationStampResolver} propagates lookup failures instead of falling back to
+         * treating the authenticated account as a person when the agent client directory cannot be reached. Off by
+         * default so transient directory outages keep serving requests.
+         */
+        private boolean failClosedOnLookupFailure = false;
+
+        /**
          * The delegation an OAuth2 access token states. An agent arrives in one of several token forms:
          * an RFC 8693 actor claim; the agent as the authorized party ({@code client_id}/{@code azp}) and the user as
          * {@code sub} (IETF WIMSE AIMS, Microsoft Entra Agent ID); snake_case delegation claims. RFC 9396

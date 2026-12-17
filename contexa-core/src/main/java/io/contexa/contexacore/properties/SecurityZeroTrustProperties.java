@@ -16,6 +16,9 @@
 package io.contexa.contexacore.properties;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacore.autonomous.agent.EnumerationDetector;
+import io.contexa.contexacore.autonomous.agent.IngressRateLimitService;
+import io.contexa.contexacore.autonomous.agent.LlmBudgetGuard;
 import io.contexa.contexacore.autonomous.context.decision.LearningPromotionPolicy;
 import io.contexa.contexacore.autonomous.context.decision.MinimumActionRules;
 import io.contexa.contexacore.autonomous.execution.ObjectiveResourceCompatibilityCatalog;
@@ -31,6 +34,7 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -184,6 +188,10 @@ public class SecurityZeroTrustProperties {
     @NestedConfigurationProperty
     private StandaloneSettings standalone = new StandaloneSettings();
 
+    /** Failure-handling settings for URL policy enforcement filter on application requests. */
+    @NestedConfigurationProperty
+    private UrlPolicySettings urlPolicy = new UrlPolicySettings();
+
     @Data
     public static class ThreatSettings {
         private double initial = 0.3;
@@ -258,6 +266,12 @@ public class SecurityZeroTrustProperties {
          * could not be written to the decision observation store.
          */
         private long auditFailureCooldownMs = 30_000L;
+
+        /**
+         * Whether a restrictive final decision (BLOCK, ESCALATE, CHALLENGE) is still enforced when the decision
+         * observation audit store is unavailable. Off by default.
+         */
+        private boolean enforceRestrictiveDecisionDuringAuditOutage = false;
 
         /**
          * How many decisions of a new context one person may ask the model for in a short window: a sign-in, and a
@@ -434,6 +448,12 @@ public class SecurityZeroTrustProperties {
          * cannot commit before LLM enforcement arrives. Routine READ endpoints remain asynchronous.
          */
         private boolean escalateHighRiskAsyncToSync = true;
+
+        /**
+         * Whether sensitive synchronous {@code @Protectable} calls fail closed when the decision store is unreachable.
+         * Off by default to preserve fail-open availability during transient store outages.
+         */
+        private boolean failClosedOnStoreFailureForSensitive = false;
     }
 
     @Data
@@ -498,6 +518,18 @@ public class SecurityZeroTrustProperties {
          * well: see {@link Flight#wait}.
          */
         private Flight flight = new Flight();
+
+        /** Deterministic two-bucket ingress rate limiting across GLOBAL, IP, AGENT, DELEGATION, and swarm tiers. */
+        @NestedConfigurationProperty
+        private IngressRateLimit ingressRateLimit = new IngressRateLimit();
+
+        /** Deterministic sequential IDOR and object enumeration detector (opt-in, off by default). */
+        @NestedConfigurationProperty
+        private Enumeration enumeration = new Enumeration();
+
+        /** Atomic per-minute call, per-hour token, and per-day estimated cost guard for LLM calls (opt-in). */
+        @NestedConfigurationProperty
+        private LlmBudget llmBudget = new LlmBudget();
 
         /**
          * The business objectives the application declares, by objective family (the family a delegation record or
@@ -764,6 +796,64 @@ public class SecurityZeroTrustProperties {
         RETURN_BUSY,
         /** Wait within the request (up to {@code agent.flight.wait}) for the verdict and answer with it directly. */
         WAIT
+    }
+
+    @Data
+    public static class UrlPolicySettings {
+        /** Whether {@code UrlPolicyEnforcementFilter} refuses a request when policy evaluation throws an error. */
+        private boolean failClosedOnError = false;
+    }
+
+    @Data
+    public static class IngressRateLimit {
+        private boolean enabled = false;
+        private Duration window = Duration.ofMinutes(1);
+        private int estimatedClusterNodes = 1;
+        private int maxLocalKeys = 100_000;
+        private Map<IngressRateLimitService.Tier, Integer> limits =
+                new EnumMap<>(IngressRateLimitService.Settings.defaults().limits());
+
+        public IngressRateLimitService.Settings toSettings() {
+            Map<IngressRateLimitService.Tier, Integer> merged =
+                    new EnumMap<>(IngressRateLimitService.Settings.defaults().limits());
+            if (limits != null) {
+                merged.putAll(limits);
+            }
+            return new IngressRateLimitService.Settings(enabled, window, estimatedClusterNodes, maxLocalKeys,
+                    Map.copyOf(merged));
+        }
+    }
+
+    @Data
+    public static class Enumeration {
+        private boolean enabled = false;
+        private Duration window = Duration.ofMinutes(1);
+        private int distinctIdThreshold = 25;
+        private int maxTrackedIdsPerSubject = 256;
+        private int maxTrackedSubjects = 20_000;
+        private double minNotFoundOrDeniedRatio = 0.4;
+        private int minSequentialSteps = 8;
+
+        public EnumerationDetector.Settings toSettings() {
+            return new EnumerationDetector.Settings(enabled, window, distinctIdThreshold, maxTrackedIdsPerSubject,
+                    maxTrackedSubjects, minNotFoundOrDeniedRatio, minSequentialSteps);
+        }
+    }
+
+    @Data
+    public static class LlmBudget {
+        private boolean enabled = false;
+        private long maxCallsPerMinute = 600;
+        private long maxTokensPerHour = 2_000_000;
+        private long maxMicroDollarsPerDay = 10_000_000;
+        private int estimatedClusterNodes = 1;
+        private long defaultEstimatedTokensPerCall = 2_000;
+        private long defaultEstimatedMicroDollarsPerCall = 500;
+
+        public LlmBudgetGuard.Settings toSettings() {
+            return new LlmBudgetGuard.Settings(enabled, maxCallsPerMinute, maxTokensPerHour, maxMicroDollarsPerDay,
+                    estimatedClusterNodes);
+        }
     }
 
     @Data

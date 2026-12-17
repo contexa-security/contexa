@@ -44,6 +44,7 @@ import java.util.stream.Stream;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisOperations;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.SessionCallback;
@@ -1521,6 +1522,114 @@ public class ZeroTrustActionRedisRepository implements ZeroTrustActionRepository
             }
         }
         return removed;
+    }
+
+    private static final int BATCH_CHUNK_SIZE = 1_000;
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public void blockSubjectsBatch(List<String> userIds, String reason) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        List<String> clean = userIds.stream().filter(id -> id != null && !id.isBlank()).distinct().toList();
+        if (clean.isEmpty()) {
+            return;
+        }
+        String nowIso = Instant.now().toString();
+        String safeReason = reason != null ? reason : "";
+        byte[] trueBytes = "true".getBytes(StandardCharsets.UTF_8);
+        byte[] blockBytes = ZeroTrustAction.BLOCK.name().getBytes(StandardCharsets.UTF_8);
+        long lastVerifiedSec = Math.max(1L, LAST_VERIFIED_ACTION_TTL.toSeconds());
+
+        RedisSerializer<Object> keySer = (RedisSerializer<Object>) redisTemplate.getKeySerializer();
+        RedisSerializer<Object> hashKeySer = (RedisSerializer<Object>) redisTemplate.getHashKeySerializer();
+        RedisSerializer<Object> hashValSer = (RedisSerializer<Object>) redisTemplate.getHashValueSerializer();
+        Map<byte[], byte[]> hashBytes = new LinkedHashMap<>();
+        hashBytes.put(hashKeySer.serialize("action"), hashValSer.serialize(canonicalizeRedisValue(ZeroTrustAction.BLOCK.name())));
+        hashBytes.put(hashKeySer.serialize("updatedAt"), hashValSer.serialize(canonicalizeRedisValue(nowIso)));
+        hashBytes.put(hashKeySer.serialize("reason"), hashValSer.serialize(canonicalizeRedisValue(safeReason)));
+        Duration analysisTtl = ttlOf(ZeroTrustAction.BLOCK, Map.of("reason", safeReason));
+
+        for (int from = 0; from < clean.size(); from += BATCH_CHUNK_SIZE) {
+            List<String> chunk = clean.subList(from, Math.min(clean.size(), from + BATCH_CHUNK_SIZE));
+            stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                for (String id : chunk) {
+                    connection.stringCommands().set(
+                            ZeroTrustRedisKeys.userBlocked(id).getBytes(StandardCharsets.UTF_8), trueBytes);
+                    connection.stringCommands().setEx(
+                            ZeroTrustRedisKeys.autonomousLastVerifiedAction(id).getBytes(StandardCharsets.UTF_8),
+                            lastVerifiedSec, blockBytes);
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(id).getBytes(StandardCharsets.UTF_8));
+                }
+                return null;
+            });
+            redisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                for (String id : chunk) {
+                    byte[] aKey = keySer.serialize(ZeroTrustRedisKeys.autonomousActionAnalysis(id));
+                    connection.keyCommands().del(aKey);
+                    connection.hashCommands().hMSet(aKey, hashBytes);
+                    if (analysisTtl != null) {
+                        connection.keyCommands().pExpire(aKey, analysisTtl.toMillis());
+                    }
+                }
+                return null;
+            });
+            for (String id : chunk) {
+                syncLocalRestrictionAfterWrite(id, ZeroTrustAction.BLOCK, false);
+            }
+        }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public void removeAllUserDataBatch(List<String> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        List<String> clean = userIds.stream().filter(id -> id != null && !id.isBlank()).distinct().toList();
+        if (clean.isEmpty()) {
+            return;
+        }
+        RedisSerializer<Object> keySer = (RedisSerializer<Object>) redisTemplate.getKeySerializer();
+        for (int from = 0; from < clean.size(); from += BATCH_CHUNK_SIZE) {
+            List<String> chunk = clean.subList(from, Math.min(clean.size(), from + BATCH_CHUNK_SIZE));
+            redisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                for (String id : chunk) {
+                    connection.keyCommands().del(keySer.serialize(ZeroTrustRedisKeys.autonomousActionAnalysis(id)));
+                }
+                return null;
+            });
+            stringRedisTemplate.executePipelined((RedisCallback<Object>) connection -> {
+                for (String id : chunk) {
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.autonomousLastVerifiedAction(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.autonomousLastVerifiedActionContext(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.userBlocked(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.userBlockedAsTyped(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.blockMfaPending(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.blockMfaVerified(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.blockMfaFailCount(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.autonomousDecisionAuditPending(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.autonomousChallengeHold(id).getBytes(StandardCharsets.UTF_8));
+                    connection.keyCommands().del(
+                            ZeroTrustRedisKeys.escalateRetry(id).getBytes(StandardCharsets.UTF_8));
+                }
+                return null;
+            });
+            for (String id : chunk) {
+                invalidateLocalRestrictionCache(id);
+            }
+        }
     }
 
     public void removeAllUserData(String userId) {

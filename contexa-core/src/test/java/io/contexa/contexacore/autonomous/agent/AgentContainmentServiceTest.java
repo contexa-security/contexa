@@ -293,6 +293,22 @@ class AgentContainmentServiceTest {
     }
 
     @Test
+    @DisplayName("The kill switch suspends and releases more than 10,000 agents without truncating at the old scope limit")
+    void theKillSwitchHandlesMoreThanTenThousandAgents() {
+        int total = 10_500;
+        for (int i = 0; i < total; i++) {
+            registry.register(new AgentRegistrationRequest(null, "bulk-" + i, "B" + i, "SWARM", "bc-" + i, "carol", true));
+        }
+        List<String> stopped = containment.killSwitch(null, "SWARM", "admin", "mass stop");
+        assertThat(stopped).hasSize(total);
+        assertThat(actions.getCurrentAction("bulk-10499")).isEqualTo(ZeroTrustAction.BLOCK);
+
+        List<String> released = containment.releaseKillSwitch(null, "SWARM", "admin", "mass release");
+        assertThat(released).hasSize(total);
+        assertThat(actions.getCurrentAction("bulk-10499")).isNotEqualTo(ZeroTrustAction.BLOCK);
+    }
+
+    @Test
     @DisplayName("A block without an explicit delegationId resolves and revokes the active delegation from the registry")
     void aBlockWithoutExplicitDelegationIdResolvesAndRevokesActiveDelegation() {
         AgentDelegation active = delegations.record(new AgentDelegationRequest(null, "alice", "report-agent", null,

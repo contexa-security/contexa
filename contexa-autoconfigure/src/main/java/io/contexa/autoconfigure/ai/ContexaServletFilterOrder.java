@@ -53,6 +53,8 @@ public final class ContexaServletFilterOrder {
      * registration of its own: an address its rules shut out reaches no chain, the application's or Contexa's.
      */
     public static final int ADDRESS_CONTROL = -2;
+    /** Opt-in ingress rate limiting ahead of address control and the Spring Security filter chain. */
+    public static final int INGRESS_RATE_LIMIT = -3;
 
     private ContexaServletFilterOrder() {
     }

@@ -409,6 +409,16 @@ public class ZeroTrustRedisKeys {
         return qualified(String.format(Locale.ROOT, "%s:autonomous:llm-budget:%s:%s:%d", NAMESPACE, scope, windowName, bucketId));
     }
 
+    /** Distributed enumeration detector state hash for a subject (hash-tagged for Redis Cluster). */
+    public static String enumerationState(String subjectKey) {
+        return qualified(String.format("%s:autonomous:enum:%s:state", NAMESPACE, flightHashTag(subjectKey)));
+    }
+
+    /** Distributed enumeration detector distinct-resource set for a subject (hash-tagged for Redis Cluster). */
+    public static String enumerationIds(String subjectKey) {
+        return qualified(String.format("%s:autonomous:enum:%s:ids", NAMESPACE, flightHashTag(subjectKey)));
+    }
+
     /** Cooldown timestamp for agent call-limit or denial-rate reports across nodes. */
     public static String agentCallGuardReport(String key) {
         validateKey(key, "Call guard report key");

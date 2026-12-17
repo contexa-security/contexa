@@ -17,19 +17,28 @@ package io.contexa.contexacore.autonomous.agent;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import io.contexa.contexacommon.cache.ContexaCaffeine;
+import io.contexa.contexacommon.store.StoreFailures;
+import io.contexa.contexacore.autonomous.utils.ZeroTrustRedisKeys;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.lang.Nullable;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Deterministic, bounded-memory detector for sequential IDOR / object enumeration bursts (OWASP ASI02, API1) without
  * invoking an LLM. Flags a subject when within a window it probes many distinct resource identifiers (especially with
- * a high 403/404 ratio or monotonically stepping numeric IDs).
+ * a high 403/404 ratio or monotonically stepping numeric IDs). Shares state across nodes via Redis Lua when a
+ * {@link StringRedisTemplate} is supplied and falls back locally during Redis outages.
  */
+@Slf4j
 public class EnumerationDetector {
 
     public record Settings(boolean enabled, Duration window, int distinctIdThreshold, int maxTrackedIdsPerSubject,
@@ -55,17 +64,70 @@ public class EnumerationDetector {
         int sequentialStreak;
     }
 
+    private static final long DEFAULT_REDIS_OUTAGE_COOLDOWN_MS = 5_000L;
+
+    @SuppressWarnings("rawtypes")
+    private static final DefaultRedisScript<List> RECORD_SCRIPT = new DefaultRedisScript<>(
+            "local stateKey = KEYS[1]\n"
+                    + "local idsKey = KEYS[2]\n"
+                    + "local resource = ARGV[1]\n"
+                    + "local rejected = tonumber(ARGV[2])\n"
+                    + "local hasNum = tonumber(ARGV[3])\n"
+                    + "local numVal = tonumber(ARGV[4])\n"
+                    + "local windowMs = tonumber(ARGV[5])\n"
+                    + "local maxIds = tonumber(ARGV[6])\n"
+                    + "local nowMs = tonumber(ARGV[7])\n"
+                    + "local winStart = tonumber(redis.call('HGET', stateKey, 'ws') or '0')\n"
+                    + "if winStart == 0 or (nowMs - winStart) >= windowMs then\n"
+                    + "  redis.call('DEL', stateKey, idsKey)\n"
+                    + "  redis.call('HSET', stateKey, 'ws', tostring(nowMs), 'tot', '0', 'den', '0', 'str', '0')\n"
+                    + "  redis.call('PEXPIRE', stateKey, windowMs)\n"
+                    + "end\n"
+                    + "local tot = redis.call('HINCRBY', stateKey, 'tot', 1)\n"
+                    + "local den = rejected == 1 and redis.call('HINCRBY', stateKey, 'den', 1) or tonumber(redis.call('HGET', stateKey, 'den') or '0')\n"
+                    + "local isNew = 0\n"
+                    + "local curSize = redis.call('SCARD', idsKey)\n"
+                    + "if curSize < maxIds then\n"
+                    + "  isNew = redis.call('SADD', idsKey, resource)\n"
+                    + "  redis.call('PEXPIRE', idsKey, windowMs)\n"
+                    + "  curSize = redis.call('SCARD', idsKey)\n"
+                    + "elseif redis.call('SISMEMBER', idsKey, resource) == 0 then\n"
+                    + "  isNew = 1\n"
+                    + "end\n"
+                    + "local streak = tonumber(redis.call('HGET', stateKey, 'str') or '0')\n"
+                    + "if isNew == 1 and hasNum == 1 then\n"
+                    + "  local lastStr = redis.call('HGET', stateKey, 'ln')\n"
+                    + "  if lastStr and math.abs(numVal - tonumber(lastStr)) == 1 then\n"
+                    + "    streak = streak + 1\n"
+                    + "  else\n"
+                    + "    streak = 1\n"
+                    + "  end\n"
+                    + "  redis.call('HSET', stateKey, 'ln', tostring(numVal), 'str', tostring(streak))\n"
+                    + "end\n"
+                    + "redis.call('PEXPIRE', stateKey, windowMs)\n"
+                    + "return {curSize, tot, den, streak}\n",
+            List.class);
+
     private final Settings settings;
+    @Nullable
+    private final StringRedisTemplate redisTemplate;
     private final Clock clock;
     private final long windowMs;
     private final Map<String, SubjectWindow> windows;
+    private final AtomicLong redisOpenUntilMillis = new AtomicLong();
 
     public EnumerationDetector(@Nullable Settings settings) {
-        this(settings, null);
+        this(settings, null, null);
     }
 
     public EnumerationDetector(@Nullable Settings settings, @Nullable Clock clock) {
+        this(settings, null, clock);
+    }
+
+    public EnumerationDetector(@Nullable Settings settings, @Nullable StringRedisTemplate redisTemplate,
+                               @Nullable Clock clock) {
         this.settings = settings != null ? settings : Settings.defaults();
+        this.redisTemplate = redisTemplate;
         this.clock = clock != null ? clock : Clock.systemUTC();
         this.windowMs = this.settings.window() != null && this.settings.window().toMillis() >= 1000L
                 ? this.settings.window().toMillis() : Duration.ofMinutes(1).toMillis();
@@ -73,6 +135,10 @@ public class EnumerationDetector {
                 .maximumSize(Math.max(1_000, this.settings.maxTrackedSubjects()))
                 .build();
         this.windows = cache.asMap();
+    }
+
+    public boolean isEnabled() {
+        return settings.enabled();
     }
 
     /**
@@ -92,6 +158,33 @@ public class EnumerationDetector {
         long nowMs = clock.millis();
         boolean rejected = httpStatus == 403 || httpStatus == 404;
         Long numeric = trailingNumber(resource);
+
+        if (redisTemplate != null && nowMs >= redisOpenUntilMillis.get()) {
+            try {
+                String stateKey = ZeroTrustRedisKeys.enumerationState(key);
+                String idsKey = ZeroTrustRedisKeys.enumerationIds(key);
+                List<?> res = redisTemplate.execute(RECORD_SCRIPT, List.of(stateKey, idsKey),
+                        resource, rejected ? "1" : "0", numeric != null ? "1" : "0",
+                        numeric != null ? Long.toString(numeric) : "0",
+                        Long.toString(windowMs), Integer.toString(Math.max(1, settings.maxTrackedIdsPerSubject())),
+                        Long.toString(nowMs));
+                if (res != null && res.size() >= 4) {
+                    if (redisOpenUntilMillis.get() != 0L) {
+                        redisOpenUntilMillis.set(0L);
+                    }
+                    int distinct = ((Number) res.get(0)).intValue();
+                    int total = ((Number) res.get(1)).intValue();
+                    int denied = ((Number) res.get(2)).intValue();
+                    int streak = ((Number) res.get(3)).intValue();
+                    return assess(distinct, total, denied, streak);
+                }
+            } catch (RuntimeException ex) {
+                redisOpenUntilMillis.set(nowMs + DEFAULT_REDIS_OUTAGE_COOLDOWN_MS);
+                if (!StoreFailures.isReportedOutage(ex)) {
+                    log.warn("[EnumerationDetector] Redis check failed; falling back locally: subject={}", key, ex);
+                }
+            }
+        }
 
         Assessment[] out = new Assessment[1];
         windows.compute(key, (ignored, existing) -> {
@@ -124,22 +217,52 @@ public class EnumerationDetector {
                 }
                 win.lastNumericId = numeric;
             }
-            double ratio = win.totalRequests > 0 ? (double) win.deniedOrNotFound / win.totalRequests : 0.0;
-            boolean highVolumeWithDenials = win.distinctIds.size() >= settings.distinctIdThreshold()
-                    && (settings.minNotFoundOrDeniedRatio() <= 0.0 || ratio >= settings.minNotFoundOrDeniedRatio());
-            boolean sequentialBurst = settings.minSequentialSteps() > 0
-                    && win.sequentialStreak >= settings.minSequentialSteps();
-            if (sequentialBurst || highVolumeWithDenials) {
-                String reason = sequentialBurst ? "SEQUENTIAL_ID_ENUMERATION" : "DISTINCT_RESOURCE_BURST";
-                out[0] = new Assessment(true, win.distinctIds.size(), win.totalRequests, win.deniedOrNotFound,
-                        win.sequentialStreak, reason);
-            } else {
-                out[0] = new Assessment(false, win.distinctIds.size(), win.totalRequests, win.deniedOrNotFound,
-                        win.sequentialStreak, null);
-            }
+            out[0] = assess(win.distinctIds.size(), win.totalRequests, win.deniedOrNotFound, win.sequentialStreak);
             return win;
         });
         return out[0];
+    }
+
+    /** Records only a post-response 403/404 status without double-counting the request recorded pre-response. */
+    public void recordOutcome(@Nullable String subjectKey, int httpStatus) {
+        if (!settings.enabled() || (httpStatus != 403 && httpStatus != 404)
+                || subjectKey == null || subjectKey.isBlank()) {
+            return;
+        }
+        String key = subjectKey.trim();
+        long nowMs = clock.millis();
+        if (redisTemplate != null && nowMs >= redisOpenUntilMillis.get()) {
+            try {
+                String stateKey = ZeroTrustRedisKeys.enumerationState(key);
+                redisTemplate.opsForHash().increment(stateKey, "den", 1L);
+                redisTemplate.expire(stateKey, Duration.ofMillis(windowMs));
+                return;
+            } catch (RuntimeException ex) {
+                redisOpenUntilMillis.set(nowMs + DEFAULT_REDIS_OUTAGE_COOLDOWN_MS);
+                if (!StoreFailures.isReportedOutage(ex)) {
+                    log.warn("[EnumerationDetector] Redis outcome update failed; falling back locally", ex);
+                }
+            }
+        }
+        windows.computeIfPresent(key, (ignored, win) -> {
+            if (nowMs - win.windowStartMs < windowMs) {
+                win.deniedOrNotFound++;
+            }
+            return win;
+        });
+    }
+
+    private Assessment assess(int distinctIds, int totalRequests, int deniedOrNotFound, int sequentialStreak) {
+        double ratio = totalRequests > 0 ? (double) deniedOrNotFound / totalRequests : 0.0;
+        boolean highVolumeWithDenials = distinctIds >= settings.distinctIdThreshold()
+                && (settings.minNotFoundOrDeniedRatio() <= 0.0 || ratio >= settings.minNotFoundOrDeniedRatio());
+        boolean sequentialBurst = settings.minSequentialSteps() > 0
+                && sequentialStreak >= settings.minSequentialSteps();
+        if (sequentialBurst || highVolumeWithDenials) {
+            String reason = sequentialBurst ? "SEQUENTIAL_ID_ENUMERATION" : "DISTINCT_RESOURCE_BURST";
+            return new Assessment(true, distinctIds, totalRequests, deniedOrNotFound, sequentialStreak, reason);
+        }
+        return new Assessment(false, distinctIds, totalRequests, deniedOrNotFound, sequentialStreak, null);
     }
 
     @Nullable

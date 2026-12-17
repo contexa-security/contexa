@@ -19,6 +19,7 @@ import io.contexa.contexacore.infra.ContexaBackgroundExecution;
 import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.utils.InfrastructureErrorDiagnostics;
 import io.contexa.contexacore.utils.SensitiveValueSanitizer;
+import io.contexa.contexacore.autonomous.agent.LlmBudgetGuard;
 import io.contexa.contexacore.autonomous.tiered.prompt.SecurityDecisionResponseLite;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
@@ -136,6 +137,9 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
     private volatile List<Advisor> cachedAdvisorSnapshot = List.of();
     private volatile ObservationRegistry observationRegistry = ObservationRegistry.NOOP;
     private volatile ModelServerGates modelServerGates;
+    private volatile LlmBudgetGuard llmBudgetGuard;
+    private volatile long llmBudgetEstimatedTokens = 2_000L;
+    private volatile long llmBudgetEstimatedMicroDollars = 500L;
     private final ProviderThrottle providerThrottle = new ProviderThrottle();
     private static final int MAX_PROVIDER_CALL_THREADS = 128;
     private static final int PROVIDER_CALL_QUEUE_CAPACITY = 512;
@@ -1044,7 +1048,42 @@ public class UnifiedLLMOrchestrator implements LLMOperations, ToolCapableLLMClie
         return false;
     }
 
+    /** Attaches an optional {@link LlmBudgetGuard} enforced before every provider chat invocation. */
+    public void setLlmBudgetGuard(LlmBudgetGuard llmBudgetGuard) {
+        this.llmBudgetGuard = llmBudgetGuard;
+    }
+
+    /** Configures default estimated tokens and micro-dollars reserved per call when the budget guard is active. */
+    public void setLlmBudgetDefaults(long estimatedTokens, long estimatedMicroDollars) {
+        this.llmBudgetEstimatedTokens = Math.max(0L, estimatedTokens);
+        this.llmBudgetEstimatedMicroDollars = Math.max(0L, estimatedMicroDollars);
+    }
+
+    private void checkLlmBudget(ExecutionContext context) {
+        LlmBudgetGuard guard = this.llmBudgetGuard;
+        if (guard == null || !guard.isEnabled()) {
+            return;
+        }
+        String scope = "global";
+        if (context != null && context.getMetadata() != null) {
+            Object tenant = context.getMetadata().get("tenantId");
+            if (tenant != null && !tenant.toString().isBlank()) {
+                scope = tenant.toString().trim();
+            }
+        }
+        LlmBudgetGuard.Permit permit = guard.tryAcquire(scope, llmBudgetEstimatedTokens, llmBudgetEstimatedMicroDollars);
+        if (!permit.admitted()) {
+            if (context != null) {
+                context.addMetadata("llmBudgetExceeded", true);
+                context.addMetadata("llmBudgetWindow", permit.exceededWindow());
+            }
+            throw new ModelServerBusyException("llm-budget",
+                    "LLM budget exceeded (" + permit.exceededWindow() + ": " + permit.currentUsage() + "/" + permit.limit() + ")");
+        }
+    }
+
     private long throttleProviderCall(ExecutionContext context, ChatModel selectedModel) {
+        checkLlmBudget(context);
         LlmProviderThrottleSettings settings = securityPlaneProperties != null
                 ? securityPlaneProperties.getLlmProviderThrottle()
                 : null;

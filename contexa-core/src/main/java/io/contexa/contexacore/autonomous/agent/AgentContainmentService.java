@@ -224,62 +224,65 @@ public class AgentContainmentService {
      * @return the agents suspended
      */
     public List<String> killSwitch(@Nullable String tenantId, @Nullable String agentType, String by, String reason) {
-        List<String> stopped = new ArrayList<>();
+        if (registry == null) {
+            throw new IllegalStateException("The kill switch needs the agent registry");
+        }
         String why = KILL_SWITCH_REASON + Objects.toString(reason, "");
-        for (AgentRegistration agent : scope(tenantId, agentType)) {
-            if (agent.status() != AgentStatus.ACTIVE) {
-                continue;
+        List<AgentRegistration> suspendedList = registry.suspendMatching(tenantId, agentType, why);
+        List<String> stopped = new ArrayList<>(suspendedList.size());
+        List<String> keysToBlock = new ArrayList<>(suspendedList.size() * 2);
+        for (AgentRegistration suspended : suspendedList) {
+            keysToBlock.add(ZeroTrustUserKey.person(suspended.agentId()));
+            if (StringUtils.hasText(suspended.clientId()) && !suspended.clientId().equals(suspended.agentId())) {
+                keysToBlock.add(ZeroTrustUserKey.person(suspended.clientId()));
             }
-            registry.suspend(agent.tenantId(), agent.agentId(), why)
-                    .ifPresent(suspended -> {
-                        try {
-                            String agentKey = ZeroTrustUserKey.person(suspended.agentId());
-                            actions.saveAction(agentKey, ZeroTrustAction.BLOCK, Map.of("reason", why));
-                            actions.setBlockedFlag(agentKey);
-                            if (StringUtils.hasText(suspended.clientId())
-                                    && !suspended.clientId().equals(suspended.agentId())) {
-                                String clientKey = ZeroTrustUserKey.person(suspended.clientId());
-                                actions.saveAction(clientKey, ZeroTrustAction.BLOCK, Map.of("reason", why));
-                                actions.setBlockedFlag(clientKey);
-                            }
-                        } catch (RuntimeException e) {
-                            log.error("Keeping kill-switch BLOCK failed for agent {}: {}", suspended.agentId(),
-                                    e.getMessage(), e);
-                        }
-                        stopped.add(suspended.agentId());
-                    });
+            stopped.add(suspended.agentId());
+        }
+        try {
+            actions.blockSubjectsBatch(keysToBlock, why);
+        } catch (RuntimeException e) {
+            log.error("Keeping kill-switch BLOCK batch failed for {} agent(s): {}", stopped.size(), e.getMessage(), e);
         }
         record(AuditEventCategory.AGENT_KILL_SWITCH, by, Objects.toString(agentType, "*"), "KILL_SWITCH_ON", reason,
-                null, null, null, tenantId, Map.of("agents", String.join(", ", stopped)));
+                null, null, null, tenantId, Map.of("agents", summarizeAgents(stopped),
+                        "count", String.valueOf(stopped.size())));
         return stopped;
     }
 
     /** Releases the agents the kill switch suspended in that scope; agents stopped otherwise stay stopped. */
     public List<String> releaseKillSwitch(@Nullable String tenantId, @Nullable String agentType, String by,
                                           String reason) {
-        List<String> released = new ArrayList<>();
-        for (AgentRegistration agent : scope(tenantId, agentType)) {
-            if (agent.status() != AgentStatus.SUSPENDED || agent.statusReason() == null
-                    || !agent.statusReason().startsWith(KILL_SWITCH_REASON)) {
-                continue;
+        if (registry == null) {
+            throw new IllegalStateException("The kill switch needs the agent registry");
+        }
+        String releaseReason = "RELEASED: " + Objects.toString(reason, "");
+        List<AgentRegistration> resumedList = registry.resumeMatching(tenantId, agentType, KILL_SWITCH_REASON,
+                releaseReason);
+        List<String> released = new ArrayList<>(resumedList.size());
+        List<String> keysToClear = new ArrayList<>(resumedList.size() * 2);
+        for (AgentRegistration resumed : resumedList) {
+            keysToClear.add(ZeroTrustUserKey.person(resumed.agentId()));
+            if (StringUtils.hasText(resumed.clientId()) && !resumed.clientId().equals(resumed.agentId())) {
+                keysToClear.add(ZeroTrustUserKey.person(resumed.clientId()));
             }
-            registry.resume(agent.tenantId(), agent.agentId(), "RELEASED: " + Objects.toString(reason, ""))
-                    .ifPresent(resumed -> {
-                        try {
-                            actions.removeAllUserData(ZeroTrustUserKey.person(resumed.agentId()));
-                            if (StringUtils.hasText(resumed.clientId())) {
-                                actions.removeAllUserData(ZeroTrustUserKey.person(resumed.clientId()));
-                            }
-                        } catch (RuntimeException e) {
-                            log.error("Clearing kill-switch BLOCK failed for agent {}: {}", resumed.agentId(),
-                                    e.getMessage(), e);
-                        }
-                        released.add(resumed.agentId());
-                    });
+            released.add(resumed.agentId());
+        }
+        try {
+            actions.removeAllUserDataBatch(keysToClear);
+        } catch (RuntimeException e) {
+            log.error("Clearing kill-switch BLOCK batch failed for {} agent(s): {}", released.size(), e.getMessage(), e);
         }
         record(AuditEventCategory.AGENT_KILL_SWITCH, by, Objects.toString(agentType, "*"), "KILL_SWITCH_OFF", reason,
-                null, null, null, tenantId, Map.of("agents", String.join(", ", released)));
+                null, null, null, tenantId, Map.of("agents", summarizeAgents(released),
+                        "count", String.valueOf(released.size())));
         return released;
+    }
+
+    private static String summarizeAgents(List<String> ids) {
+        if (ids.size() <= 100) {
+            return String.join(", ", ids);
+        }
+        return String.join(", ", ids.subList(0, 50)) + " ... (+" + (ids.size() - 50) + " more)";
     }
 
     private List<AgentRegistration> scope(@Nullable String tenantId, @Nullable String agentType) {

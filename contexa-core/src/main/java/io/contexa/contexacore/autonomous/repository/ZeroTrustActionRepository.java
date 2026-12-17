@@ -21,6 +21,7 @@ import org.springframework.lang.Nullable;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -237,6 +238,36 @@ public interface ZeroTrustActionRepository {
     long incrementBlockMfaFailCount(String userId);
 
     void removeAllUserData(String userId);
+
+    /**
+     * Marks every subject key in {@code userIds} as {@link ZeroTrustAction#BLOCK} with its blocked flag set.
+     * Distributed repositories override this with pipelined writes for bulk kill-switch operations.
+     */
+    default void blockSubjectsBatch(List<String> userIds, String reason) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        Map<String, Object> fields = Map.of("reason", reason != null ? reason : "");
+        for (String userId : userIds) {
+            if (userId == null || userId.isBlank()) {
+                continue;
+            }
+            saveAction(userId, ZeroTrustAction.BLOCK, fields);
+            setBlockedFlag(userId);
+        }
+    }
+
+    /** Removes all Zero Trust decision keys for every subject in {@code userIds}. */
+    default void removeAllUserDataBatch(List<String> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
+            return;
+        }
+        for (String userId : userIds) {
+            if (userId != null && !userId.isBlank()) {
+                removeAllUserData(userId);
+            }
+        }
+    }
 
     /**
      * Removes the decisions of every agent that acted for the user (their keys

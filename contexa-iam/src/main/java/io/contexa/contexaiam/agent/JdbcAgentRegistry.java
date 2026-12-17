@@ -35,6 +35,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -306,6 +307,87 @@ public class JdbcAgentRegistry implements AgentRegistry {
             return Optional.empty();
         }
         return read(tenantId, agentId.trim()).map(current -> save(AgentRegistrations.resumed(current, reason)));
+    }
+
+    @Override
+    public List<AgentRegistration> suspendMatching(String tenantId, String agentType, String reason) {
+        String type = text(agentType);
+        StringBuilder where = new StringBuilder(" where status = 'ACTIVE'");
+        List<Object> selectArgs = new ArrayList<>();
+        if (tenantId != null) {
+            where.append(" and tenant_key = ?");
+            selectArgs.add(AgentRegistrations.tenantKey(tenantId));
+        }
+        if (type != null) {
+            where.append(" and agent_type = ?");
+            selectArgs.add(type);
+        }
+        List<AgentRegistration> targets = jdbc.query("select " + COLUMNS + " from ctxa_agent_registration" + where,
+                ROW_MAPPER, selectArgs.toArray());
+        if (targets.isEmpty()) {
+            return List.of();
+        }
+        List<Object> updateArgs = new ArrayList<>(selectArgs.size() + 2);
+        updateArgs.add(reason);
+        updateArgs.add(Timestamp.from(clock.instant()));
+        updateArgs.addAll(selectArgs);
+        jdbc.update("update ctxa_agent_registration set status = 'SUSPENDED', status_reason = ?, updated_at = ?" + where,
+                updateArgs.toArray());
+        lookups.invalidateAll();
+        clientLookups.invalidateAll();
+        everyTenantClientLookups.invalidateAll();
+        List<AgentRegistration> suspended = new ArrayList<>(targets.size());
+        for (AgentRegistration target : targets) {
+            AgentRegistration updated = AgentRegistrations.suspended(target, reason);
+            suspended.add(updated);
+            if (updated.allowlisted()) {
+                approvalListeners.changed(AgentApproval.of(updated));
+            }
+        }
+        return suspended;
+    }
+
+    @Override
+    public List<AgentRegistration> resumeMatching(String tenantId, String agentType, String reasonPrefix,
+                                                  String newReason) {
+        String type = text(agentType);
+        StringBuilder where = new StringBuilder(" where status = 'SUSPENDED'");
+        List<Object> selectArgs = new ArrayList<>();
+        if (tenantId != null) {
+            where.append(" and tenant_key = ?");
+            selectArgs.add(AgentRegistrations.tenantKey(tenantId));
+        }
+        if (type != null) {
+            where.append(" and agent_type = ?");
+            selectArgs.add(type);
+        }
+        if (reasonPrefix != null) {
+            where.append(" and status_reason like ?");
+            selectArgs.add(reasonPrefix + "%");
+        }
+        List<AgentRegistration> targets = jdbc.query("select " + COLUMNS + " from ctxa_agent_registration" + where,
+                ROW_MAPPER, selectArgs.toArray());
+        if (targets.isEmpty()) {
+            return List.of();
+        }
+        List<Object> updateArgs = new ArrayList<>(selectArgs.size() + 2);
+        updateArgs.add(newReason);
+        updateArgs.add(Timestamp.from(clock.instant()));
+        updateArgs.addAll(selectArgs);
+        jdbc.update("update ctxa_agent_registration set status = 'ACTIVE', status_reason = ?, updated_at = ?" + where,
+                updateArgs.toArray());
+        lookups.invalidateAll();
+        clientLookups.invalidateAll();
+        everyTenantClientLookups.invalidateAll();
+        List<AgentRegistration> resumed = new ArrayList<>(targets.size());
+        for (AgentRegistration target : targets) {
+            AgentRegistration updated = AgentRegistrations.resumed(target, newReason);
+            resumed.add(updated);
+            if (updated.allowlisted()) {
+                approvalListeners.changed(AgentApproval.of(updated));
+            }
+        }
+        return resumed;
     }
 
     @Override

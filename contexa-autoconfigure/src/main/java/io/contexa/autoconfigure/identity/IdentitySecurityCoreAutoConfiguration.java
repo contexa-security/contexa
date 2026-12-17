@@ -19,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 import io.contexa.autoconfigure.core.infra.CoreInfrastructureAutoConfiguration;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
+import io.contexa.contexacommon.security.network.ClientIpResolutionPolicy;
 import io.contexa.contexacore.autonomous.store.BlockMfaStateStore;
 import io.contexa.autoconfigure.ai.ContexaSlotFilterRegistration;
 import io.contexa.autoconfigure.ai.ContexaServletFilterOrder;
@@ -56,6 +57,7 @@ import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexaidentity.security.utils.JsonAuthResponseWriter;
 import io.contexa.contexaidentity.security.zerotrust.ChallengeMfaInitializer;
+import io.contexa.contexaidentity.security.zerotrust.IngressRateLimitFilter;
 import io.contexa.contexaidentity.security.zerotrust.PasskeyRegistrationGate;
 import io.contexa.contexaidentity.security.zerotrust.ZeroTrustAccessControlFilter;
 import io.contexa.contexaidentity.security.zerotrust.ZeroTrustChallengeFilter;
@@ -65,6 +67,8 @@ import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationService;
 import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
+import io.contexa.contexacore.autonomous.agent.EnumerationDetector;
+import io.contexa.contexacore.autonomous.agent.IngressRateLimitService;
 import io.contexa.contexacore.autonomous.context.registry.ResourceContextRegistry;
 import jakarta.servlet.Filter;
 import java.util.Collections;
@@ -73,6 +77,7 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -406,6 +411,42 @@ public class IdentitySecurityCoreAutoConfiguration {
             filter.setSandboxStepUp(sandboxStepUp.getIfAvailable());
         }
         return filter;
+    }
+
+    /** Attaches opt-in subject-tier ingress rate limiter and enumeration detector to ZeroTrustAccessControlFilter. */
+    @Bean(name = "contexaZeroTrustAccessControlGuardsBinding")
+    public SmartInitializingSingleton zeroTrustAccessControlGuardsBinding(
+            ObjectProvider<ZeroTrustAccessControlFilter> filterProvider,
+            ObjectProvider<IngressRateLimitService> ingressRateLimitProvider,
+            ObjectProvider<EnumerationDetector> enumerationDetectorProvider) {
+        return () -> filterProvider.ifAvailable(filter -> {
+            filter.setIngressRateLimitService(ingressRateLimitProvider.getIfAvailable());
+            filter.setEnumerationDetector(enumerationDetectorProvider.getIfAvailable());
+        });
+    }
+
+    /** Pre-authentication GLOBAL/IP/CONFIRMATION_POLL/AUTHZEN rate limiter (registered only when explicitly enabled). */
+    @Bean(name = "contexaIngressRateLimitFilterRegistration")
+    @ConditionalOnMissingBean(name = "contexaIngressRateLimitFilterRegistration")
+    @ConditionalOnProperty(prefix = "contexa.security.zerotrust.agent.ingress-rate-limit", name = "enabled", havingValue = "true")
+    public FilterRegistrationBean<IngressRateLimitFilter> ingressRateLimitFilterRegistration(
+            IngressRateLimitService rateLimiter,
+            ObjectProvider<TieredStrategyProperties> tieredStrategyProperties,
+            ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties,
+            ObjectProvider<SecurityFilterProperties> securityProperties) {
+        TieredStrategyProperties tiered = tieredStrategyProperties.getIfAvailable(TieredStrategyProperties::new);
+        SecurityZeroTrustProperties zt = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+        TieredStrategyProperties.Security sec = tiered.getSecurity();
+        ClientIpResolutionPolicy ipPolicy = ClientIpResolutionPolicy.of(
+                sec.isTrustedProxyValidationEnabled(), sec.getTrustedProxies());
+        IngressRateLimitFilter filter = new IngressRateLimitFilter(
+                rateLimiter, ipPolicy, zt.getAuthzen().getBasePath());
+        FilterRegistrationBean<IngressRateLimitFilter> reg = new FilterRegistrationBean<>(filter);
+        reg.setName("contexaIngressRateLimitFilter");
+        reg.setOrder(ContexaServletFilterOrder.securityFilterOrder(securityProperties)
+                + ContexaServletFilterOrder.INGRESS_RATE_LIMIT);
+        reg.addUrlPatterns("/*");
+        return reg;
     }
 
     /** As the CHALLENGE filter: in Contexa's filter slot under mode SANDBOX, inside Contexa's chain only under mode FULL. */

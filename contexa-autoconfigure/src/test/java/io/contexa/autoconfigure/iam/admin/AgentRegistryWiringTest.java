@@ -71,12 +71,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -258,5 +260,29 @@ class AgentRegistryWiringTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("The agent registry lifts the shared JdbcTemplate maxRows cap while leaving the shared template intact")
+    void theAgentRegistryLiftsSharedMaxRowsCap() {
+        DataSource ds = mock(DataSource.class);
+        JdbcTemplate shared = new JdbcTemplate(ds);
+        shared.setMaxRows(1000);
+        shared.setQueryTimeout(30);
+        shared.setFetchSize(100);
+        ObjectProvider<JdbcOperations> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(shared);
+
+        AgentRegistry registry = new IamAgentRegistryAutoConfiguration().agentRegistry(provider);
+
+        assertThat(registry).isInstanceOf(JdbcAgentRegistry.class);
+        Object wired = ReflectionTestUtils.getField(registry, "jdbc");
+        assertThat(wired).isInstanceOf(JdbcTemplate.class).isNotSameAs(shared);
+        JdbcTemplate registryJdbc = (JdbcTemplate) wired;
+        assertThat(registryJdbc.getMaxRows()).isEqualTo(-1);
+        assertThat(registryJdbc.getQueryTimeout()).isEqualTo(30);
+        assertThat(registryJdbc.getFetchSize()).isEqualTo(100);
+        assertThat(shared.getMaxRows()).isEqualTo(1000);
     }
 }

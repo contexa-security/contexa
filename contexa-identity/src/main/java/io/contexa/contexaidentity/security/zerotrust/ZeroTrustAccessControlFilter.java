@@ -45,6 +45,8 @@ import io.contexa.contexaidentity.security.statemachine.enums.MfaState;
 import io.contexa.contexaidentity.security.utils.AuthResponseWriter;
 import io.contexa.contexaidentity.security.utils.WebUtil;
 import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
+import io.contexa.contexacore.autonomous.agent.EnumerationDetector;
+import io.contexa.contexacore.autonomous.agent.IngressRateLimitService;
 import io.contexa.contexacommon.security.bridge.OAuth2AuthenticationSupport;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -64,6 +66,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -108,6 +111,8 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
     private BlockMfaStateStore blockMfaStateStore;
     private boolean monitoringHeaders = true;
     private ZeroTrustAction escalateTerminalAction;
+    private volatile IngressRateLimitService ingressRateLimitService;
+    private volatile EnumerationDetector enumerationDetector;
 
     public ZeroTrustAccessControlFilter(
             ZeroTrustActionRepository actionRedisRepository,
@@ -178,6 +183,16 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         this.escalateTerminalAction = escalateTerminalAction;
     }
 
+    /** Optional per-subject ingress rate limiter enforced after authentication (off by default). */
+    public void setIngressRateLimitService(IngressRateLimitService ingressRateLimitService) {
+        this.ingressRateLimitService = ingressRateLimitService;
+    }
+
+    /** Optional sequential ID / distinct-resource enumeration detector (off by default). */
+    public void setEnumerationDetector(EnumerationDetector enumerationDetector) {
+        this.enumerationDetector = enumerationDetector;
+    }
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = RequestPaths.of(request);
@@ -221,7 +236,24 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
         if (currentAction != ZeroTrustAction.BLOCK
                 && currentAction != ZeroTrustAction.ESCALATE
                 && currentAction != ZeroTrustAction.PENDING_ANALYSIS) {
+            if (!admitSubjectIngress(response, subject, principal)) {
+                return;
+            }
+            String reqUri = RequestPaths.of(request);
+            EnumerationDetector enumDetector = this.enumerationDetector;
+            if (enumDetector != null && enumDetector.isEnabled()) {
+                EnumerationDetector.Assessment assessment = enumDetector.record(userId, reqUri, 0);
+                if (assessment.flagged()) {
+                    writeTooManyRequests(response, 60L, "ENUMERATION_DETECTED",
+                            assessment.reason() != null ? assessment.reason() : "ENUMERATION_DETECTED",
+                            assessment.distinctIds());
+                    return;
+                }
+            }
             passUntilBlocked(request, response, filterChain, userId, responseStartNanos);
+            if (enumDetector != null && enumDetector.isEnabled()) {
+                enumDetector.recordOutcome(userId, response.getStatus());
+            }
             return;
         }
 
@@ -241,9 +273,78 @@ public class ZeroTrustAccessControlFilter extends OncePerRequestFilter {
                 recordStopped(auth, ZeroTrustAction.ESCALATE);
                 handleEscalate(request, response, userId, subject);
             }
-            case PENDING_ANALYSIS -> passUntilBlocked(request, response, filterChain, userId, responseStartNanos);
+            case PENDING_ANALYSIS -> {
+                if (!admitSubjectIngress(response, subject, principal)) {
+                    return;
+                }
+                String reqUri = RequestPaths.of(request);
+                EnumerationDetector enumDetector = this.enumerationDetector;
+                if (enumDetector != null && enumDetector.isEnabled()) {
+                    EnumerationDetector.Assessment assessment = enumDetector.record(userId, reqUri, 0);
+                    if (assessment.flagged()) {
+                        writeTooManyRequests(response, 60L, "ENUMERATION_DETECTED",
+                                assessment.reason() != null ? assessment.reason() : "ENUMERATION_DETECTED",
+                                assessment.distinctIds());
+                        return;
+                    }
+                }
+                passUntilBlocked(request, response, filterChain, userId, responseStartNanos);
+                if (enumDetector != null && enumDetector.isEnabled()) {
+                    enumDetector.recordOutcome(userId, response.getStatus());
+                }
+            }
             default -> filterChain.doFilter(request, response);
         }
+    }
+
+    private boolean admitSubjectIngress(HttpServletResponse response, ZeroTrustSubject subject, String principal)
+            throws IOException {
+        IngressRateLimitService limiter = this.ingressRateLimitService;
+        if (limiter == null || !limiter.isEnabled()) {
+            return true;
+        }
+        Map<IngressRateLimitService.Tier, String> checks = new LinkedHashMap<>();
+        if (subject != null && subject.delegatedAgent()) {
+            if (StringUtils.hasText(subject.agentId())) {
+                checks.put(IngressRateLimitService.Tier.AGENT, subject.agentId());
+            }
+            if (StringUtils.hasText(subject.delegationId())) {
+                checks.put(IngressRateLimitService.Tier.DELEGATION, subject.delegationId());
+            }
+            if (StringUtils.hasText(subject.userId())) {
+                checks.put(IngressRateLimitService.Tier.DELEGATOR_SWARM, subject.userId());
+            }
+        } else if (subject != null && subject.kind() == SubjectKind.AUTONOMOUS_AGENT) {
+            String key = StringUtils.hasText(subject.agentId()) ? subject.agentId() : principal;
+            if (StringUtils.hasText(key)) {
+                checks.put(IngressRateLimitService.Tier.AGENT, key);
+            }
+        } else if (subject != null && subject.kind() == SubjectKind.SERVICE_CLIENT) {
+            if (StringUtils.hasText(principal)) {
+                checks.put(IngressRateLimitService.Tier.SERVICE_CLIENT, principal);
+            }
+        } else if (StringUtils.hasText(principal)) {
+            checks.put(IngressRateLimitService.Tier.PERSON, principal);
+        }
+        IngressRateLimitService.Decision decision = limiter.tryAdmitAll(checks);
+        if (!decision.admitted()) {
+            writeTooManyRequests(response, decision.retryAfterSeconds(), "INGRESS_RATE_LIMIT",
+                    decision.tier() != null ? decision.tier().name() : "UNKNOWN", decision.limit());
+            return false;
+        }
+        return true;
+    }
+
+    private static void writeTooManyRequests(HttpServletResponse response, long retryAfterSeconds,
+                                             String error, String detail, int limit) throws IOException {
+        if (response.isCommitted()) {
+            return;
+        }
+        response.setStatus(429);
+        response.setHeader("Retry-After", Long.toString(Math.max(1L, retryAfterSeconds)));
+        response.setContentType("application/json");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.getWriter().write("{\"error\":\"" + error + "\",\"tier\":\"" + detail + "\",\"limit\":" + limit + "}");
     }
 
     private void handleBlockWithMfa(HttpServletRequest request,

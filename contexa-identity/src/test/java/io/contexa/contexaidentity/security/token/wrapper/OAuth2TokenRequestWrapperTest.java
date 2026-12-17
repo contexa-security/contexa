@@ -86,4 +86,21 @@ class OAuth2TokenRequestWrapperTest {
         assertThat(request.getRequestURL().toString()).endsWith("/shop/oauth2/token");
         assertThat(tokenEndpoint.matches(request)).isTrue();
     }
+
+    @Test
+    @DisplayName("The token request isolates OncePerRequestFilter ALREADY_FILTERED markers from the outer request")
+    void theTokenRequestIsolatesAlreadyFilteredMarkers() {
+        String marker = "org.springframework.security.oauth2.server.authorization.web.OAuth2TokenEndpointFilter.FILTERED";
+        MockHttpServletRequest outer = new MockHttpServletRequest("POST", "/api/custom");
+        outer.setAttribute(marker, Boolean.TRUE);
+        OAuth2TokenRequestWrapper request = OAuth2TokenRequestWrapper.authenticatedUser(outer,
+                "alice", null, "internal client", "secret", Set.of("openid"));
+
+        assertThat(request.getAttribute(marker)).isNull();
+        request.setAttribute(marker, Boolean.TRUE);
+        assertThat(request.getAttribute(marker)).isEqualTo(Boolean.TRUE);
+        request.removeAttribute(marker);
+        assertThat(request.getAttribute(marker)).isNull();
+        assertThat(outer.getAttribute(marker)).isEqualTo(Boolean.TRUE);
+    }
 }

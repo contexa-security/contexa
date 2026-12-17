@@ -56,6 +56,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 
@@ -126,7 +127,28 @@ public class IamAgentRegistryAutoConfiguration {
     @ConditionalOnMissingBean(AgentRegistry.class)
     public AgentRegistry agentRegistry(@Qualifier("contexaJdbcTemplate") ObjectProvider<JdbcOperations> jdbcOperations) {
         JdbcOperations operations = jdbcOperations.getIfAvailable();
-        return operations != null ? new JdbcAgentRegistry(operations) : new InMemoryAgentRegistry();
+        if (operations == null) {
+            return new InMemoryAgentRegistry();
+        }
+        return new JdbcAgentRegistry(withoutMaxRowsCap(operations));
+    }
+
+    /**
+     * contexaJdbcTemplate sets maxRows=1000 as a global safety cap, which would silently truncate queries such as
+     * AgentContainmentService.killSwitch (scope 10,000) below its explicit SQL LIMIT. Keep the shared template intact
+     * and remove only maxRows on a sibling template so every JdbcAgentRegistry query enforces its own SQL LIMIT.
+     */
+    private static JdbcOperations withoutMaxRowsCap(JdbcOperations operations) {
+        if (operations instanceof JdbcTemplate template
+                && template.getMaxRows() > 0
+                && template.getDataSource() != null) {
+            JdbcTemplate copy = new JdbcTemplate(template.getDataSource());
+            copy.setQueryTimeout(template.getQueryTimeout());
+            copy.setFetchSize(template.getFetchSize());
+            // Leave maxRows at JdbcTemplate's default (-1) so applyStatementSettings does not call setMaxRows at all.
+            return copy;
+        }
+        return operations;
     }
 
     /** The delegations kept in the Contexa database; without it the core keeps them in memory. */

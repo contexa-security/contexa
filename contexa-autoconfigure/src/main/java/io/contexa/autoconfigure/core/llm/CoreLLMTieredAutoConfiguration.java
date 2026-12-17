@@ -27,6 +27,7 @@ import io.contexa.autoconfigure.properties.ContexaLlmBindingProperties;
 import io.contexa.autoconfigure.properties.ContexaProperties;
 import io.contexa.autoconfigure.core.llm.runtime.SpringLlmRuntimeCatalog;
 import io.contexa.autoconfigure.core.llm.runtime.SpringModelServerResolver;
+import io.contexa.contexacore.autonomous.agent.LlmBudgetGuard;
 import io.contexa.contexacore.config.TieredLLMProperties;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
@@ -68,6 +69,7 @@ import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.observation.EmbeddingModelObservationConvention;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.ai.ollama.api.OllamaEmbeddingOptions;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.OllamaEmbeddingModel;
@@ -334,6 +336,24 @@ public class CoreLLMTieredAutoConfiguration {
         orchestrator.setObservationRegistry(observationRegistry());
         orchestrator.setModelServerGates(modelServerGates.getIfAvailable());
         return orchestrator;
+    }
+
+    /** Wires optional LlmBudgetGuard into UnifiedLLMOrchestrator without altering its bean factory signature. */
+    @Bean(name = "contexaUnifiedLlmOrchestratorBudgetBinding")
+    public SmartInitializingSingleton unifiedLlmOrchestratorBudgetBinding(
+            ObjectProvider<UnifiedLLMOrchestrator> orchestratorProvider,
+            ObjectProvider<LlmBudgetGuard> budgetGuardProvider,
+            ObjectProvider<SecurityZeroTrustProperties> zeroTrustPropertiesProvider) {
+        return () -> orchestratorProvider.ifAvailable(orchestrator -> {
+            LlmBudgetGuard guard = budgetGuardProvider.getIfAvailable();
+            orchestrator.setLlmBudgetGuard(guard);
+            SecurityZeroTrustProperties props = zeroTrustPropertiesProvider.getIfAvailable();
+            if (props != null && props.getAgent() != null && props.getAgent().getLlmBudget() != null) {
+                SecurityZeroTrustProperties.LlmBudget cfg = props.getAgent().getLlmBudget();
+                orchestrator.setLlmBudgetDefaults(cfg.getDefaultEstimatedTokensPerCall(),
+                        cfg.getDefaultEstimatedMicroDollarsPerCall());
+            }
+        });
     }
 
     /** The application's observation registry, or none when it has no single one. */

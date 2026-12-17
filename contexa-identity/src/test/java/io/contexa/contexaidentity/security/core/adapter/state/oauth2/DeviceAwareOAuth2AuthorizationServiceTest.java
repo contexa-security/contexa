@@ -16,6 +16,7 @@
 package io.contexa.contexaidentity.security.core.adapter.state.oauth2;
 
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexaidentity.security.zerotrust.stepup.InMemoryStepUpOptionsStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -160,6 +162,35 @@ class DeviceAwareOAuth2AuthorizationServiceTest {
         service.save(authorization("known", "refresh-rotated", Instant.now()));
 
         verify(jdbcTemplate, never()).execute(anyString(), any(PreparedStatementCallback.class));
+    }
+
+    @Test
+    @DisplayName("Replaying a rotated refresh token across nodes revokes the entire authorization family (RFC 9700)")
+    void replayingRotatedRefreshTokenAcrossNodesRevokesFamily() {
+        InMemoryStepUpOptionsStore shared = new InMemoryStepUpOptionsStore();
+        DeviceAwareOAuth2AuthorizationService node1 = new DeviceAwareOAuth2AuthorizationService(delegate, jdbcTemplate, properties);
+        DeviceAwareOAuth2AuthorizationService node2 = new DeviceAwareOAuth2AuthorizationService(delegate, jdbcTemplate, properties);
+        node1.setRotatedRefreshTokenStore(shared);
+        node2.setRotatedRefreshTokenStore(shared);
+        when(delegate.findById(anyString())).thenAnswer(invocation -> stored.get(invocation.<String>getArgument(0)));
+        doAnswer(invocation -> {
+            OAuth2Authorization auth = invocation.getArgument(0);
+            stored.put(auth.getId(), auth);
+            return null;
+        }).when(delegate).save(any(OAuth2Authorization.class));
+
+        OAuth2Authorization initial = authorization("fam-1", "rt-1", Instant.now().minusSeconds(60));
+        stored.put(initial.getId(), initial);
+        node1.save(authorization("fam-1", "rt-2", Instant.now()));
+
+        // Unknown token triggers no revocation
+        assertThat(node2.revokeFamilyIfRotatedRefreshToken("rt-never-issued")).isFalse();
+        assertThat(stored.get("fam-1").getRefreshToken().isInvalidated()).isFalse();
+
+        // Replay of rotated rt-1 on node2 invalidates rt-2 and at-2
+        assertThat(node2.revokeFamilyIfRotatedRefreshToken("rt-1")).isTrue();
+        assertThat(stored.get("fam-1").getRefreshToken().isInvalidated()).isTrue();
+        assertThat(stored.get("fam-1").getAccessToken().isInvalidated()).isTrue();
     }
 
     private static OAuth2Authorization authorization(String id, String refreshTokenValue, Instant issuedAt) {
