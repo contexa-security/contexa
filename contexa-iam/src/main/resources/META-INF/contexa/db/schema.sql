@@ -940,6 +940,9 @@ create index ctxa_idx_oauth2_authorization_registered_client_id
 create index ctxa_idx_oauth2_authorization_principal_name
     on ctxa_oauth2_authorization (principal_name);
 
+create index ctxa_idx_oauth2_authorization_access_token_value
+    on ctxa_oauth2_authorization using hash (access_token_value);
+
 create table ctxa_oauth2_registered_client
 (
     id                            varchar(100)                        not null

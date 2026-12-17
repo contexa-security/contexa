@@ -15,11 +15,13 @@
  */
 package io.contexa.autoconfigure.iam.admin;
 
+import io.contexa.contexacore.autonomous.agent.AgentRegistry;
 import io.contexa.contexacore.infra.redis.PolicyReloadBroadcaster;
 import io.contexa.contexaiam.admin.web.auth.service.IpAccessRuleService;
 import io.contexa.contexaiam.admin.web.auth.service.SystemSettingsRuntimeApplier;
 import io.contexa.contexaiam.admin.web.menu.service.AdminMenuQueryCache;
 import io.contexa.contexaiam.admin.web.menu.service.AdminMenuService;
+import io.contexa.contexaiam.agent.JdbcAgentRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -48,7 +50,8 @@ public class IamAdminClusterStateAutoConfiguration {
             ObjectProvider<IpAccessRuleService> ipRules,
             ObjectProvider<AdminMenuService> menus,
             ObjectProvider<AdminMenuQueryCache> menuCaches,
-            ObjectProvider<SystemSettingsRuntimeApplier> runtimeSettings) {
+            ObjectProvider<SystemSettingsRuntimeApplier> runtimeSettings,
+            ObjectProvider<AgentRegistry> agentRegistries) {
         return () -> {
             PolicyReloadBroadcaster broadcaster = broadcasters.getIfUnique();
             if (broadcaster == null) {
@@ -63,6 +66,12 @@ public class IamAdminClusterStateAutoConfiguration {
             // The settings controller announces a saved setting already; the other nodes apply all of it, the zero trust
             // mode with it, where the policy reload applies the policy decision settings only.
             runtimeSettings.ifUnique(applier -> broadcaster.addReloadListener(applier::apply));
+            agentRegistries.ifUnique(candidate -> {
+                if (candidate instanceof JdbcAgentRegistry jdbcRegistry) {
+                    jdbcRegistry.onApprovalsChanged(broadcaster::broadcastReload);
+                    broadcaster.addReloadListener(jdbcRegistry::invalidateLookupCaches);
+                }
+            });
         };
     }
 }

@@ -37,6 +37,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -242,6 +243,24 @@ class JdbcAgentRegistryTest {
         assertThat(registry.findByClientId("tenant-acme", "agent-client")).isEmpty();
         assertThat(registry.find("tenant-acme", "agent-8")).isPresent();
         assertThat(registry.remove("tenant-acme", "agent-7")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Broadcasts approvals change once per batch and invalidates peer caches on demand")
+    void broadcastsApprovalsChangeOncePerBatchAndInvalidatesLookupCaches() {
+        AtomicInteger broadcasts = new AtomicInteger();
+        registry.onApprovalsChanged(broadcasts::incrementAndGet);
+        registry.register(new AgentRegistrationRequest("tenant-acme", "b-1", "B1", "BATCH", "bc-1", "carol", true));
+        registry.register(new AgentRegistrationRequest("tenant-acme", "b-2", "B2", "BATCH", "bc-2", "carol", true));
+        broadcasts.set(0);
+
+        List<AgentRegistration> suspended = registry.suspendMatching("tenant-acme", "BATCH", "stop");
+        assertThat(suspended).hasSize(2);
+        assertThat(broadcasts.get()).isEqualTo(1);
+
+        registry.invalidateLookupCaches();
+        assertThat(registry.findByClientId("tenant-acme", "bc-1")).map(AgentRegistration::status)
+                .contains(AgentStatus.SUSPENDED);
     }
 
     private static List<String> agentRegistrationDdl() throws Exception {

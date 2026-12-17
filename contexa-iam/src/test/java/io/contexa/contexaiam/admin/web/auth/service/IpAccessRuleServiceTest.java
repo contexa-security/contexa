@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -275,6 +276,39 @@ class IpAccessRuleServiceTest {
         service.refresh();
 
         assertThat(service.isIpDenied("198.51.100.7")).isFalse();
+    }
+
+    @Test
+    @DisplayName("Records failure snapshot timestamp after the slow failed read completes")
+    void recordsFailureSnapshotTimestampAfterSlowFailedReadCompletes() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        long[] failedAt = new long[1];
+        when(repository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY)).thenAnswer(inv -> {
+            if (calls.getAndIncrement() == 0) {
+                return List.of(rule("198.51.100.7", IpAccessRule.RuleType.DENY, null));
+            }
+            Thread.sleep(30L);
+            failedAt[0] = System.nanoTime();
+            throw new IllegalStateException("db down");
+        });
+        assertThat(service.isIpDenied("198.51.100.7")).isTrue();
+        var field = IpAccessRuleService.class.getDeclaredField("snapshot");
+        field.setAccessible(true);
+        Object oldSnap = field.get(service);
+        var ctor = oldSnap.getClass().getDeclaredConstructor(List.class, List.class, long.class);
+        ctor.setAccessible(true);
+        var denyAcc = oldSnap.getClass().getDeclaredMethod("deny");
+        denyAcc.setAccessible(true);
+        field.set(service, ctor.newInstance(denyAcc.invoke(oldSnap), List.of(),
+                System.nanoTime() - TimeUnit.SECONDS.toNanos(IpAccessRuleService.RULES_TTL_SECONDS + 5)));
+
+        assertThat(service.isIpDenied("198.51.100.7")).isTrue();
+        Object updated = field.get(service);
+        var readAtAcc = updated.getClass().getDeclaredMethod("readAtNanos");
+        readAtAcc.setAccessible(true);
+        assertThat((long) readAtAcc.invoke(updated)).isGreaterThanOrEqualTo(failedAt[0]);
+        assertThat(service.hasActiveAllowRules()).isFalse();
+        assertThat(calls.get()).isEqualTo(2);
     }
 
     private static IpAccessRule withId(IpAccessRule rule, Long id) {

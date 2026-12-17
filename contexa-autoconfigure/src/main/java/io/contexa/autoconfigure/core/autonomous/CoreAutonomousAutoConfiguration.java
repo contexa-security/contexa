@@ -1259,9 +1259,12 @@ public class CoreAutonomousAutoConfiguration {
         @Bean(name = "contexaRedisAgentCallGuardStore")
         @ConditionalOnMissingBean(AgentCallGuardStore.class)
         public RedisAgentCallGuardStore redisAgentCallGuardStore(
+                ObjectProvider<SecurityZeroTrustProperties> zeroTrustProperties,
                 ObjectProvider<StringRedisTemplate> stringRedisTemplate,
                 @Qualifier("contexaStringRedisTemplate") ObjectProvider<StringRedisTemplate> contexaStrings) {
-            return new RedisAgentCallGuardStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject));
+            SecurityZeroTrustProperties props = zeroTrustProperties.getIfAvailable(SecurityZeroTrustProperties::new);
+            return new RedisAgentCallGuardStore(contexaStrings.getIfAvailable(stringRedisTemplate::getObject),
+                    props.getAgent().getCallLimit().getEstimatedClusterNodes());
         }
 
         @Bean(name = "contexaRedisAgentAllowReuseStore")

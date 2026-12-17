@@ -140,7 +140,11 @@ public class RedisAgentCallGuardStore implements AgentCallGuardStore {
                 log.error("[AgentCallGuard] Distributed call limit failed; falling back locally: key={}", key, e);
             }
             int fallbackLimit = limit <= 0 ? 0 : Math.max(1, limit / estimatedClusterNodes);
-            return fallback.recordCall(key, fallbackLimit, now);
+            CallCount local = fallback.recordCall(key, fallbackLimit, now);
+            if (limit > 0 && local.count() > fallbackLimit) {
+                return new CallCount(limit + 1, local.retryAfterSeconds());
+            }
+            return local;
         }
     }
 

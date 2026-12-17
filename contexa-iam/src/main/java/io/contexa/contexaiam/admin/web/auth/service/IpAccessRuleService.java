@@ -159,14 +159,14 @@ public class IpAccessRuleService {
                 read = new RuleSnapshot(
                         List.copyOf(ipAccessRuleRepository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.DENY)),
                         List.copyOf(ipAccessRuleRepository.findByRuleTypeAndEnabledTrueOrderByCreatedAtDesc(IpAccessRule.RuleType.ALLOW)),
-                        now);
+                        System.nanoTime());
             } catch (RuntimeException e) {
                 if (current == null) {
                     throw e;
                 }
                 // the rules read last stay in force rather than none; they are read again after the next interval
                 log.warn("IP access rules could not be read again; the rules read last stay in force: {}", e.toString());
-                read = new RuleSnapshot(current.deny(), current.allow(), now);
+                read = new RuleSnapshot(current.deny(), current.allow(), System.nanoTime());
             }
             if (generation.get() == readFor) {
                 snapshot = read;

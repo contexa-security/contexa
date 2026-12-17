@@ -81,6 +81,9 @@ import java.security.interfaces.RSAPublicKey;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -628,6 +631,23 @@ public class IdentityOAuth2AutoConfiguration {
                 new ClassPathResource("contexa-oauth2-authorization-schema.sql", IdentityOAuth2AutoConfiguration.class.getClassLoader()));
         populator.setContinueOnError(false);
         populator.execute(dataSource);
+        ensurePostgresAccessTokenHashIndex(dataSource);
+    }
+
+    private static void ensurePostgresAccessTokenHashIndex(DataSource dataSource) {
+        try (Connection connection = dataSource.getConnection()) {
+            String product = connection.getMetaData() != null ? connection.getMetaData().getDatabaseProductName() : null;
+            if (product == null || !product.equalsIgnoreCase("PostgreSQL")) {
+                return;
+            }
+            try (Statement statement = connection.createStatement()) {
+                statement.execute(
+                        "CREATE INDEX IF NOT EXISTS ctxa_idx_oauth2_authorization_access_token_value "
+                                + "ON ctxa_oauth2_authorization USING hash (access_token_value)");
+            }
+        } catch (SQLException ex) {
+            log.warn("[Contexa] Failed to ensure PostgreSQL access_token_value hash index: {}", ex.getMessage());
+        }
     }
 
     /**

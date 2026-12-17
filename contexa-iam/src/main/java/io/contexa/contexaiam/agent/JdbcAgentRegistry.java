@@ -120,6 +120,7 @@ public class JdbcAgentRegistry implements AgentRegistry {
     private final JdbcOperations jdbc;
     private final Clock clock;
     private final AgentApprovalListeners approvalListeners = new AgentApprovalListeners();
+    private volatile Runnable approvalsChanged = () -> { };
     private final Cache<String, Optional<AgentRegistration>> lookups = ContexaCaffeine.newBuilder()
             .expireAfterWrite(LOOKUP_CACHE_TTL)
             .maximumSize(10_000)
@@ -258,6 +259,18 @@ public class JdbcAgentRegistry implements AgentRegistry {
         approvalListeners.add(listener);
     }
 
+    /** Registers a hook invoked once per committed lifecycle mutation so cluster peers can drop lookup caches. */
+    public void onApprovalsChanged(Runnable hook) {
+        this.approvalsChanged = hook != null ? hook : () -> { };
+    }
+
+    /** Drops all local lookup caches after a peer node announced a registry lifecycle change. */
+    public void invalidateLookupCaches() {
+        lookups.invalidateAll();
+        clientLookups.invalidateAll();
+        everyTenantClientLookups.invalidateAll();
+    }
+
     @Override
     public AgentRegistration observe(AgentSighting sighting) {
         if (sighting == null || sighting.agentId() == null || sighting.agentId().isBlank()) {
@@ -344,6 +357,7 @@ public class JdbcAgentRegistry implements AgentRegistry {
                 approvalListeners.changed(AgentApproval.of(updated));
             }
         }
+        approvalsChanged.run();
         return suspended;
     }
 
@@ -387,6 +401,7 @@ public class JdbcAgentRegistry implements AgentRegistry {
                 approvalListeners.changed(AgentApproval.of(updated));
             }
         }
+        approvalsChanged.run();
         return resumed;
     }
 
@@ -411,6 +426,7 @@ public class JdbcAgentRegistry implements AgentRegistry {
             clientLookups.invalidateAll();
             everyTenantClientLookups.invalidateAll();
             approvalListeners.changed(AgentApproval.removed(registration.tenantId(), registration.agentId()));
+            approvalsChanged.run();
         });
         return current;
     }
@@ -438,6 +454,7 @@ public class JdbcAgentRegistry implements AgentRegistry {
         everyTenantClientLookups.invalidateAll();
         AgentRegistration saved = read(registration.tenantId(), registration.agentId()).orElseThrow();
         approvalListeners.changed(AgentApproval.of(saved));
+        approvalsChanged.run();
         return saved;
     }
 
