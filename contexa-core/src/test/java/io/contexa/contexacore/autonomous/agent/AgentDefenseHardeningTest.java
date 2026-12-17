@@ -30,6 +30,9 @@ import org.springframework.ai.document.Document;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.lang.reflect.Constructor;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -204,6 +207,61 @@ class AgentDefenseHardeningTest {
         }
         assertThat(guard.admit(subject, "client-1").admitted()).isFalse();
         assertThat(guard.admit(subject, "client-1").admitted()).isFalse();
+    }
+
+    @Test
+    void standaloneGuardsLoadAndReflectWithoutSpringDataRedis() throws Exception {
+        URL classesRoot = IngressRateLimitService.class.getProtectionDomain().getCodeSource().getLocation();
+        try (URLClassLoader withoutRedis = new URLClassLoader(new URL[] {classesRoot}, getClass().getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                if (name.startsWith("org.springframework.data.redis.")) {
+                    throw new ClassNotFoundException(name);
+                }
+                if (name.equals(IngressRateLimitService.class.getName())
+                        || name.startsWith(IngressRateLimitService.class.getName() + "$")
+                        || name.equals(EnumerationDetector.class.getName())
+                        || name.startsWith(EnumerationDetector.class.getName() + "$")
+                        || name.equals(LlmBudgetGuard.class.getName())
+                        || name.startsWith(LlmBudgetGuard.class.getName() + "$")) {
+                    synchronized (getClassLoadingLock(name)) {
+                        Class<?> loaded = findLoadedClass(name);
+                        if (loaded == null) {
+                            loaded = findClass(name);
+                        }
+                        if (resolve) {
+                            resolveClass(loaded);
+                        }
+                        return loaded;
+                    }
+                }
+                return super.loadClass(name, resolve);
+            }
+        }) {
+            Class<?> ingressCls = Class.forName(IngressRateLimitService.class.getName(), true, withoutRedis);
+            assertThat(ingressCls.getDeclaredFields()).isNotEmpty();
+            assertThat(ingressCls.getDeclaredMethods()).isNotEmpty();
+            Class<?> ingressSettingsCls = Class.forName(IngressRateLimitService.Settings.class.getName(), true, withoutRedis);
+            Constructor<?> ingressCtor = ingressCls.getDeclaredConstructor(ingressSettingsCls);
+            Object ingress = ingressCtor.newInstance(ingressSettingsCls.getMethod("defaults").invoke(null));
+            assertThat(ingressCls.getMethod("isEnabled").invoke(ingress)).isEqualTo(false);
+
+            Class<?> enumCls = Class.forName(EnumerationDetector.class.getName(), true, withoutRedis);
+            assertThat(enumCls.getDeclaredFields()).isNotEmpty();
+            assertThat(enumCls.getDeclaredMethods()).isNotEmpty();
+            Class<?> enumSettingsCls = Class.forName(EnumerationDetector.Settings.class.getName(), true, withoutRedis);
+            Object detector = enumCls.getDeclaredConstructor(enumSettingsCls)
+                    .newInstance(enumSettingsCls.getMethod("defaults").invoke(null));
+            assertThat(enumCls.getMethod("isEnabled").invoke(detector)).isEqualTo(false);
+
+            Class<?> budgetCls = Class.forName(LlmBudgetGuard.class.getName(), true, withoutRedis);
+            assertThat(budgetCls.getDeclaredFields()).isNotEmpty();
+            assertThat(budgetCls.getDeclaredMethods()).isNotEmpty();
+            Class<?> budgetSettingsCls = Class.forName(LlmBudgetGuard.Settings.class.getName(), true, withoutRedis);
+            Object budget = budgetCls.getDeclaredConstructor(budgetSettingsCls)
+                    .newInstance(budgetSettingsCls.getMethod("defaults").invoke(null));
+            assertThat(budgetCls.getMethod("isEnabled").invoke(budget)).isEqualTo(false);
+        }
     }
 
     private static AgentConfirmation withAuthorization(AgentConfirmation base, String authId, Instant expiresAt,

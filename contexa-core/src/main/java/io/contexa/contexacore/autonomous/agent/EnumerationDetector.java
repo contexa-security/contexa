@@ -66,51 +66,76 @@ public class EnumerationDetector {
 
     private static final long DEFAULT_REDIS_OUTAGE_COOLDOWN_MS = 5_000L;
 
-    @SuppressWarnings("rawtypes")
-    private static final DefaultRedisScript<List> RECORD_SCRIPT = new DefaultRedisScript<>(
-            "local stateKey = KEYS[1]\n"
-                    + "local idsKey = KEYS[2]\n"
-                    + "local resource = ARGV[1]\n"
-                    + "local rejected = tonumber(ARGV[2])\n"
-                    + "local hasNum = tonumber(ARGV[3])\n"
-                    + "local numVal = tonumber(ARGV[4])\n"
-                    + "local windowMs = tonumber(ARGV[5])\n"
-                    + "local maxIds = tonumber(ARGV[6])\n"
-                    + "local nowMs = tonumber(ARGV[7])\n"
-                    + "local winStart = tonumber(redis.call('HGET', stateKey, 'ws') or '0')\n"
-                    + "if winStart == 0 or (nowMs - winStart) >= windowMs then\n"
-                    + "  redis.call('DEL', stateKey, idsKey)\n"
-                    + "  redis.call('HSET', stateKey, 'ws', tostring(nowMs), 'tot', '0', 'den', '0', 'str', '0')\n"
-                    + "  redis.call('PEXPIRE', stateKey, windowMs)\n"
-                    + "end\n"
-                    + "local tot = redis.call('HINCRBY', stateKey, 'tot', 1)\n"
-                    + "local den = rejected == 1 and redis.call('HINCRBY', stateKey, 'den', 1) or tonumber(redis.call('HGET', stateKey, 'den') or '0')\n"
-                    + "local isNew = 0\n"
-                    + "local curSize = redis.call('SCARD', idsKey)\n"
-                    + "if curSize < maxIds then\n"
-                    + "  isNew = redis.call('SADD', idsKey, resource)\n"
-                    + "  redis.call('PEXPIRE', idsKey, windowMs)\n"
-                    + "  curSize = redis.call('SCARD', idsKey)\n"
-                    + "elseif redis.call('SISMEMBER', idsKey, resource) == 0 then\n"
-                    + "  isNew = 1\n"
-                    + "end\n"
-                    + "local streak = tonumber(redis.call('HGET', stateKey, 'str') or '0')\n"
-                    + "if isNew == 1 and hasNum == 1 then\n"
-                    + "  local lastStr = redis.call('HGET', stateKey, 'ln')\n"
-                    + "  if lastStr and math.abs(numVal - tonumber(lastStr)) == 1 then\n"
-                    + "    streak = streak + 1\n"
-                    + "  else\n"
-                    + "    streak = 1\n"
-                    + "  end\n"
-                    + "  redis.call('HSET', stateKey, 'ln', tostring(numVal), 'str', tostring(streak))\n"
-                    + "end\n"
-                    + "redis.call('PEXPIRE', stateKey, windowMs)\n"
-                    + "return {curSize, tot, den, streak}\n",
-            List.class);
+    private static final class RedisSupport {
+
+        @SuppressWarnings("rawtypes")
+        private static final DefaultRedisScript<List> RECORD_SCRIPT = new DefaultRedisScript<>(
+                "local stateKey = KEYS[1]\n"
+                        + "local idsKey = KEYS[2]\n"
+                        + "local resource = ARGV[1]\n"
+                        + "local rejected = tonumber(ARGV[2])\n"
+                        + "local hasNum = tonumber(ARGV[3])\n"
+                        + "local numVal = tonumber(ARGV[4])\n"
+                        + "local windowMs = tonumber(ARGV[5])\n"
+                        + "local maxIds = tonumber(ARGV[6])\n"
+                        + "local nowMs = tonumber(ARGV[7])\n"
+                        + "local winStart = tonumber(redis.call('HGET', stateKey, 'ws') or '0')\n"
+                        + "if winStart == 0 or (nowMs - winStart) >= windowMs then\n"
+                        + "  redis.call('DEL', stateKey, idsKey)\n"
+                        + "  redis.call('HSET', stateKey, 'ws', tostring(nowMs), 'tot', '0', 'den', '0', 'str', '0')\n"
+                        + "  redis.call('PEXPIRE', stateKey, windowMs)\n"
+                        + "end\n"
+                        + "local tot = redis.call('HINCRBY', stateKey, 'tot', 1)\n"
+                        + "local den = rejected == 1 and redis.call('HINCRBY', stateKey, 'den', 1) or tonumber(redis.call('HGET', stateKey, 'den') or '0')\n"
+                        + "local isNew = 0\n"
+                        + "local curSize = redis.call('SCARD', idsKey)\n"
+                        + "if curSize < maxIds then\n"
+                        + "  isNew = redis.call('SADD', idsKey, resource)\n"
+                        + "  redis.call('PEXPIRE', idsKey, windowMs)\n"
+                        + "  curSize = redis.call('SCARD', idsKey)\n"
+                        + "elseif redis.call('SISMEMBER', idsKey, resource) == 0 then\n"
+                        + "  isNew = 1\n"
+                        + "end\n"
+                        + "local streak = tonumber(redis.call('HGET', stateKey, 'str') or '0')\n"
+                        + "if isNew == 1 and hasNum == 1 then\n"
+                        + "  local lastStr = redis.call('HGET', stateKey, 'ln')\n"
+                        + "  if lastStr and math.abs(numVal - tonumber(lastStr)) == 1 then\n"
+                        + "    streak = streak + 1\n"
+                        + "  else\n"
+                        + "    streak = 1\n"
+                        + "  end\n"
+                        + "  redis.call('HSET', stateKey, 'ln', tostring(numVal), 'str', tostring(streak))\n"
+                        + "end\n"
+                        + "redis.call('PEXPIRE', stateKey, windowMs)\n"
+                        + "return {curSize, tot, den, streak}\n",
+                List.class);
+
+        static StringRedisTemplate requireTemplate(Object candidate) {
+            if (candidate instanceof StringRedisTemplate template) {
+                return template;
+            }
+            throw new IllegalArgumentException("Expected StringRedisTemplate but received " + candidate.getClass().getName());
+        }
+
+        @Nullable
+        static List<?> record(Object redisTemplate, String stateKey, String idsKey, String resource,
+                              boolean rejected, @Nullable Long numeric, long windowMs, int maxIds, long nowMs) {
+            return ((StringRedisTemplate) redisTemplate).execute(RECORD_SCRIPT, List.of(stateKey, idsKey),
+                    resource, rejected ? "1" : "0", numeric != null ? "1" : "0",
+                    numeric != null ? Long.toString(numeric) : "0",
+                    Long.toString(windowMs), Integer.toString(maxIds), Long.toString(nowMs));
+        }
+
+        static void incrementDenied(Object redisTemplate, String stateKey, long windowMs) {
+            StringRedisTemplate template = (StringRedisTemplate) redisTemplate;
+            template.opsForHash().increment(stateKey, "den", 1L);
+            template.expire(stateKey, Duration.ofMillis(windowMs));
+        }
+    }
 
     private final Settings settings;
     @Nullable
-    private final StringRedisTemplate redisTemplate;
+    private final Object redisTemplate;
     private final Clock clock;
     private final long windowMs;
     private final Map<String, SubjectWindow> windows;
@@ -124,10 +149,14 @@ public class EnumerationDetector {
         this(settings, null, clock);
     }
 
-    public EnumerationDetector(@Nullable Settings settings, @Nullable StringRedisTemplate redisTemplate,
+    /**
+     * Accepts an optional {@link StringRedisTemplate} typed as {@link Object} so reflective inspection of constructors
+     * on standalone classpaths without Spring Data Redis does not trigger {@link NoClassDefFoundError}.
+     */
+    public EnumerationDetector(@Nullable Settings settings, @Nullable Object redisTemplate,
                                @Nullable Clock clock) {
         this.settings = settings != null ? settings : Settings.defaults();
-        this.redisTemplate = redisTemplate;
+        this.redisTemplate = redisTemplate != null ? RedisSupport.requireTemplate(redisTemplate) : null;
         this.clock = clock != null ? clock : Clock.systemUTC();
         this.windowMs = this.settings.window() != null && this.settings.window().toMillis() >= 1000L
                 ? this.settings.window().toMillis() : Duration.ofMinutes(1).toMillis();
@@ -163,11 +192,8 @@ public class EnumerationDetector {
             try {
                 String stateKey = ZeroTrustRedisKeys.enumerationState(key);
                 String idsKey = ZeroTrustRedisKeys.enumerationIds(key);
-                List<?> res = redisTemplate.execute(RECORD_SCRIPT, List.of(stateKey, idsKey),
-                        resource, rejected ? "1" : "0", numeric != null ? "1" : "0",
-                        numeric != null ? Long.toString(numeric) : "0",
-                        Long.toString(windowMs), Integer.toString(Math.max(1, settings.maxTrackedIdsPerSubject())),
-                        Long.toString(nowMs));
+                List<?> res = RedisSupport.record(redisTemplate, stateKey, idsKey, resource, rejected, numeric,
+                        windowMs, Math.max(1, settings.maxTrackedIdsPerSubject()), nowMs);
                 if (res != null && res.size() >= 4) {
                     if (redisOpenUntilMillis.get() != 0L) {
                         redisOpenUntilMillis.set(0L);
@@ -234,8 +260,7 @@ public class EnumerationDetector {
         if (redisTemplate != null && nowMs >= redisOpenUntilMillis.get()) {
             try {
                 String stateKey = ZeroTrustRedisKeys.enumerationState(key);
-                redisTemplate.opsForHash().increment(stateKey, "den", 1L);
-                redisTemplate.expire(stateKey, Duration.ofMillis(windowMs));
+                RedisSupport.incrementDenied(redisTemplate, stateKey, windowMs);
                 return;
             } catch (RuntimeException ex) {
                 redisOpenUntilMillis.set(nowMs + DEFAULT_REDIS_OUTAGE_COOLDOWN_MS);

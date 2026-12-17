@@ -58,22 +58,46 @@ public class LlmBudgetGuard {
         long value;
     }
 
-    @SuppressWarnings("rawtypes")
-    private static final DefaultRedisScript<List> TRY_CONSUME_SCRIPT = new DefaultRedisScript<>(
-            "local key = KEYS[1]\n"
-                    + "local delta = tonumber(ARGV[1])\n"
-                    + "local limit = tonumber(ARGV[2])\n"
-                    + "local ttlMs = tonumber(ARGV[3])\n"
-                    + "local cur = tonumber(redis.call('GET', key) or '0')\n"
-                    + "if cur + delta > limit then\n"
-                    + "  return {0, cur}\n"
-                    + "end\n"
-                    + "local nextVal = redis.call('INCRBY', key, delta)\n"
-                    + "if nextVal == delta then\n"
-                    + "  redis.call('PEXPIRE', key, ttlMs)\n"
-                    + "end\n"
-                    + "return {1, nextVal}\n",
-            List.class);
+    private static final class RedisSupport {
+
+        @SuppressWarnings("rawtypes")
+        private static final DefaultRedisScript<List> TRY_CONSUME_SCRIPT = new DefaultRedisScript<>(
+                "local key = KEYS[1]\n"
+                        + "local delta = tonumber(ARGV[1])\n"
+                        + "local limit = tonumber(ARGV[2])\n"
+                        + "local ttlMs = tonumber(ARGV[3])\n"
+                        + "local cur = tonumber(redis.call('GET', key) or '0')\n"
+                        + "if cur + delta > limit then\n"
+                        + "  return {0, cur}\n"
+                        + "end\n"
+                        + "local nextVal = redis.call('INCRBY', key, delta)\n"
+                        + "if nextVal == delta then\n"
+                        + "  redis.call('PEXPIRE', key, ttlMs)\n"
+                        + "end\n"
+                        + "return {1, nextVal}\n",
+                List.class);
+
+        static StringRedisTemplate requireTemplate(Object candidate) {
+            if (candidate instanceof StringRedisTemplate template) {
+                return template;
+            }
+            throw new IllegalArgumentException("Expected StringRedisTemplate but received " + candidate.getClass().getName());
+        }
+
+        @Nullable
+        static List<?> consume(Object redisTemplate, String redisKey, long delta, long limit, long ttlMs) {
+            return ((StringRedisTemplate) redisTemplate).execute(TRY_CONSUME_SCRIPT, List.of(redisKey),
+                    Long.toString(delta), Long.toString(limit), Long.toString(ttlMs));
+        }
+
+        static void consumeUnbounded(Object redisTemplate, String redisKey, long delta, long ttlMs) {
+            StringRedisTemplate template = (StringRedisTemplate) redisTemplate;
+            Long next = template.opsForValue().increment(redisKey, delta);
+            if (next != null && next == delta) {
+                template.expire(redisKey, Duration.ofMillis(ttlMs));
+            }
+        }
+    }
 
     private static final long MINUTE_MS = Duration.ofMinutes(1).toMillis();
     private static final long HOUR_MS = Duration.ofHours(1).toMillis();
@@ -82,7 +106,7 @@ public class LlmBudgetGuard {
 
     private final Settings settings;
     @Nullable
-    private final StringRedisTemplate redisTemplate;
+    private final Object redisTemplate;
     private final Clock clock;
     private final int clusterNodes;
     private final Map<String, BucketCounter> localCounters;
@@ -93,10 +117,14 @@ public class LlmBudgetGuard {
         this(settings, null, null);
     }
 
-    public LlmBudgetGuard(@Nullable Settings settings, @Nullable StringRedisTemplate redisTemplate,
+    /**
+     * Accepts an optional {@link StringRedisTemplate} typed as {@link Object} so reflective inspection of constructors
+     * on standalone classpaths without Spring Data Redis does not trigger {@link NoClassDefFoundError}.
+     */
+    public LlmBudgetGuard(@Nullable Settings settings, @Nullable Object redisTemplate,
                           @Nullable Clock clock) {
         this.settings = settings != null ? settings : Settings.defaults();
-        this.redisTemplate = redisTemplate;
+        this.redisTemplate = redisTemplate != null ? RedisSupport.requireTemplate(redisTemplate) : null;
         this.clock = clock != null ? clock : Clock.systemUTC();
         this.clusterNodes = Math.max(1, this.settings.estimatedClusterNodes());
         Cache<String, BucketCounter> cache = ContexaCaffeine.newBuilder().maximumSize(20_000).build();
@@ -167,8 +195,7 @@ public class LlmBudgetGuard {
             }
             try {
                 String redisKey = ZeroTrustRedisKeys.llmBudgetCounter(scope, windowName, bucketId);
-                List<?> result = redisTemplate.execute(TRY_CONSUME_SCRIPT, List.of(redisKey),
-                        Long.toString(delta), Long.toString(limit), Long.toString(ttlMs));
+                List<?> result = RedisSupport.consume(redisTemplate, redisKey, delta, limit, ttlMs);
                 if (result != null && result.size() >= 2) {
                     if (redisOpenUntilMillis.get() != 0L) {
                         redisOpenUntilMillis.set(0L);
@@ -196,10 +223,7 @@ public class LlmBudgetGuard {
         if (redisTemplate != null && clock.millis() >= redisOpenUntilMillis.get()) {
             try {
                 String redisKey = ZeroTrustRedisKeys.llmBudgetCounter(scope, windowName, bucketId);
-                Long next = redisTemplate.opsForValue().increment(redisKey, delta);
-                if (next != null && next == delta) {
-                    redisTemplate.expire(redisKey, Duration.ofMillis(ttlMs));
-                }
+                RedisSupport.consumeUnbounded(redisTemplate, redisKey, delta, ttlMs);
                 return;
             } catch (RuntimeException ex) {
                 if (redisOutageCooldownMillis > 0L) {

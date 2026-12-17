@@ -97,32 +97,49 @@ public class IngressRateLimitService {
      * Atomically evaluates the two-bucket weighted sliding-window estimate and increments the current bucket only when
      * the request fits inside {@code limit} (rejected excess requests never inflate the counter).
      */
-    @SuppressWarnings("rawtypes")
-    private static final DefaultRedisScript<List> TRY_ADMIT_SCRIPT = new DefaultRedisScript<>(
-            "local curKey = KEYS[1]\n"
-                    + "local prevKey = KEYS[2]\n"
-                    + "local limit = tonumber(ARGV[1])\n"
-                    + "local prevWeightScaled = tonumber(ARGV[2])\n"
-                    + "local ttlMs = tonumber(ARGV[3])\n"
-                    + "local cur = tonumber(redis.call('GET', curKey) or '0')\n"
-                    + "local prev = tonumber(redis.call('GET', prevKey) or '0')\n"
-                    + "local est = math.floor((prev * prevWeightScaled) / 1000000) + cur\n"
-                    + "if est >= limit then\n"
-                    + "  return {0, est + 1}\n"
-                    + "end\n"
-                    + "local nextCur = redis.call('INCR', curKey)\n"
-                    + "if nextCur == 1 then\n"
-                    + "  redis.call('PEXPIRE', curKey, ttlMs)\n"
-                    + "end\n"
-                    + "return {1, est + 1}\n",
-            List.class);
+    private static final class RedisSupport {
+
+        @SuppressWarnings("rawtypes")
+        private static final DefaultRedisScript<List> TRY_ADMIT_SCRIPT = new DefaultRedisScript<>(
+                "local curKey = KEYS[1]\n"
+                        + "local prevKey = KEYS[2]\n"
+                        + "local limit = tonumber(ARGV[1])\n"
+                        + "local prevWeightScaled = tonumber(ARGV[2])\n"
+                        + "local ttlMs = tonumber(ARGV[3])\n"
+                        + "local cur = tonumber(redis.call('GET', curKey) or '0')\n"
+                        + "local prev = tonumber(redis.call('GET', prevKey) or '0')\n"
+                        + "local est = math.floor((prev * prevWeightScaled) / 1000000) + cur\n"
+                        + "if est >= limit then\n"
+                        + "  return {0, est + 1}\n"
+                        + "end\n"
+                        + "local nextCur = redis.call('INCR', curKey)\n"
+                        + "if nextCur == 1 then\n"
+                        + "  redis.call('PEXPIRE', curKey, ttlMs)\n"
+                        + "end\n"
+                        + "return {1, est + 1}\n",
+                List.class);
+
+        static StringRedisTemplate requireTemplate(Object candidate) {
+            if (candidate instanceof StringRedisTemplate template) {
+                return template;
+            }
+            throw new IllegalArgumentException("Expected StringRedisTemplate but received " + candidate.getClass().getName());
+        }
+
+        @Nullable
+        static List<?> tryAdmit(Object redisTemplate, String curKey, String prevKey,
+                                int limit, long prevWeightScaled, long ttlMs) {
+            return ((StringRedisTemplate) redisTemplate).execute(TRY_ADMIT_SCRIPT, List.of(curKey, prevKey),
+                    Integer.toString(limit), Long.toString(prevWeightScaled), Long.toString(ttlMs));
+        }
+    }
 
     private static final long WEIGHT_SCALE = 1_000_000L;
     private static final long DEFAULT_REDIS_OUTAGE_COOLDOWN_MS = 5_000L;
 
     private final Settings settings;
     @Nullable
-    private final StringRedisTemplate redisTemplate;
+    private final Object redisTemplate;
     private final Clock clock;
     private final Cache<String, TwoBucket> localCache;
     private final Map<String, TwoBucket> localBuckets;
@@ -135,10 +152,14 @@ public class IngressRateLimitService {
         this(settings, null, null);
     }
 
-    public IngressRateLimitService(@Nullable Settings settings, @Nullable StringRedisTemplate redisTemplate,
+    /**
+     * Accepts an optional {@link StringRedisTemplate} typed as {@link Object} so reflective inspection of constructors
+     * on standalone classpaths without Spring Data Redis does not trigger {@link NoClassDefFoundError}.
+     */
+    public IngressRateLimitService(@Nullable Settings settings, @Nullable Object redisTemplate,
                                    @Nullable Clock clock) {
         this.settings = settings != null ? settings : Settings.defaults();
-        this.redisTemplate = redisTemplate;
+        this.redisTemplate = redisTemplate != null ? RedisSupport.requireTemplate(redisTemplate) : null;
         this.clock = clock != null ? clock : Clock.systemUTC();
         Duration window = this.settings.window() != null && this.settings.window().toMillis() >= 1000L
                 ? this.settings.window() : Duration.ofMinutes(1);
@@ -182,8 +203,8 @@ public class IngressRateLimitService {
             try {
                 String curKey = ZeroTrustRedisKeys.ingressRateLimitBucket(tier.name(), key, bucketId);
                 String prevKey = ZeroTrustRedisKeys.ingressRateLimitBucket(tier.name(), key, bucketId - 1);
-                List<?> result = redisTemplate.execute(TRY_ADMIT_SCRIPT, List.of(curKey, prevKey),
-                        Integer.toString(limit), Long.toString(prevWeightScaled), Long.toString(windowMs * 2L));
+                List<?> result = RedisSupport.tryAdmit(redisTemplate, curKey, prevKey, limit,
+                        prevWeightScaled, windowMs * 2L);
                 if (result != null && result.size() >= 2) {
                     if (redisOpenUntilMillis.get() != 0L) {
                         redisOpenUntilMillis.set(0L);
