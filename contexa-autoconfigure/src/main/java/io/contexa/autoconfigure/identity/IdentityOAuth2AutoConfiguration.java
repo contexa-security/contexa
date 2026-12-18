@@ -32,11 +32,16 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.DefaultJOSEObjectTypeVerifier;
+import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
+import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import io.contexa.autoconfigure.core.CoreDataAutoConfiguration;
 import io.contexa.contexacommon.enums.StateType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
@@ -280,16 +285,44 @@ public class IdentityOAuth2AutoConfiguration {
     }
 
     /**
-     * Checks a token's lifetime, its issuer and its configured audiences. The expected issuer is the one the
-     * authorization server issues under.
+     * Checks a token's lifetime, its issuer, its configured audiences and its allowed JOSE {@code typ} headers.
+     * When {@code contexa.auth.oauth2.allowed-token-types} is configured (for example RFC 9068 {@code at+jwt}),
+     * the Nimbus {@link DefaultJWTProcessor} must also allow those {@code typ} values via
+     * {@link DefaultJOSEObjectTypeVerifier}; otherwise Spring's default processor rejects them before
+     * {@link ResourceServerTokenValidators} ever runs.
      */
     private JwtDecoder jwtDecoder(JWKSource<SecurityContext> jwkSource, AuthorizationServerSettings serverSettings) {
-        JwtDecoder decoder = OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource);
+        OAuth2TokenSettings oauth2 = authContextProperties.getOauth2();
+        JwtDecoder decoder = buildJwtDecoder(jwkSource, oauth2);
         if (decoder instanceof NimbusJwtDecoder nimbusDecoder) {
-            OAuth2TokenSettings oauth2 = authContextProperties.getOauth2();
             nimbusDecoder.setJwtValidator(ResourceServerTokenValidators.of(oauth2, AuthorizationServerIssuer.of(serverSettings, oauth2)));
         }
         return decoder;
+    }
+
+    private static JwtDecoder buildJwtDecoder(JWKSource<SecurityContext> jwkSource, OAuth2TokenSettings oauth2) {
+        List<String> configuredTypes = oauth2 != null && oauth2.getAllowedTokenTypes() != null
+                ? oauth2.getAllowedTokenTypes().stream()
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .toList()
+                : List.of();
+        if (configuredTypes.isEmpty()) {
+            return OAuth2AuthorizationServerConfiguration.jwtDecoder(jwkSource);
+        }
+        Set<JWSAlgorithm> jwsAlgs = new LinkedHashSet<>();
+        jwsAlgs.addAll(JWSAlgorithm.Family.RSA);
+        jwsAlgs.addAll(JWSAlgorithm.Family.EC);
+        jwsAlgs.addAll(JWSAlgorithm.Family.HMAC_SHA);
+        DefaultJWTProcessor<SecurityContext> jwtProcessor = new DefaultJWTProcessor<>();
+        Set<JOSEObjectType> allowedJoseTypes = configuredTypes.stream()
+                .map(JOSEObjectType::new)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        jwtProcessor.setJWSTypeVerifier(new DefaultJOSEObjectTypeVerifier<>(allowedJoseTypes));
+        jwtProcessor.setJWSKeySelector(new JWSVerificationKeySelector<>(jwsAlgs, jwkSource));
+        jwtProcessor.setJWTClaimsSetVerifier((claims, context) -> {
+        });
+        return new NimbusJwtDecoder(jwtProcessor);
     }
 
 
