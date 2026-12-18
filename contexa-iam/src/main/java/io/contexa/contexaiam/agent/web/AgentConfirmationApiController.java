@@ -21,11 +21,15 @@ import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmation;
 import io.contexa.contexacore.autonomous.agent.AgentConfirmationService;
+import io.contexa.contexacore.autonomous.agent.AgentDelegation;
+import io.contexa.contexacore.autonomous.agent.AgentDelegations;
 import io.contexa.contexacore.autonomous.agent.AgentRequestBinding;
+import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -41,8 +45,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -56,6 +62,7 @@ import java.util.stream.Collectors;
  * application's security context. So no method security of the security context stands here; a request without a
  * signed-in user is refused with the missing authentication, which a chain's exception translation answers.
  */
+@Slf4j
 @RestController
 @RequestMapping("/contexa/api/agent-confirmations")
 public class AgentConfirmationApiController {
@@ -66,6 +73,7 @@ public class AgentConfirmationApiController {
 
     private final AgentConfirmationService confirmations;
     private AgentCallGuard callGuard;
+    private DelegationRegistry delegations;
     private String linkBaseUrl;
 
     public AgentConfirmationApiController(AgentConfirmationService confirmations) {
@@ -78,6 +86,11 @@ public class AgentConfirmationApiController {
      */
     public void setCallGuard(@Nullable AgentCallGuard callGuard) {
         this.callGuard = callGuard;
+    }
+
+    /** Verifies delegated confirmation requests against active delegations before asking the accountable person. */
+    public void setDelegations(@Nullable DelegationRegistry delegations) {
+        this.delegations = delegations;
     }
 
     /**
@@ -96,7 +109,7 @@ public class AgentConfirmationApiController {
         if (subject == null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
-        return confirmations.status(id)
+        return confirmations.statusForTenant(id, subject.tenantId())
                 .filter(confirmation -> confirmation.subjectKey().equals(subject.storageKey()))
                 .map(confirmation -> ResponseEntity.ok(ConfirmationStatus.of(confirmation)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
@@ -113,6 +126,23 @@ public class AgentConfirmationApiController {
         ResponseEntity<?> slowedDown = pastItsLimit(subject, request);
         if (slowedDown != null) {
             return slowedDown;
+        }
+        if (subject.delegatedAgent() && delegations != null) {
+            try {
+                Instant now = Instant.now();
+                Optional<AgentDelegation> delegation = AgentDelegations.forRequest(delegations, subject.tenantId(),
+                        subject.userId(), subject.agentId(), subject.delegationId(), now);
+                if (delegation.isPresent() && !delegation.get().validAt(now)) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+                }
+            } catch (RuntimeException storeFailed) {
+                log.error("Delegation lookup failed during confirmation ask: agentId={}", subject.agentId(), storeFailed);
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .header(HttpHeaders.RETRY_AFTER, "5")
+                        .body(new CallLimitAnswer("ANALYSIS_BUSY",
+                                "Delegation status is temporarily unavailable; retry later",
+                                request.getRequestURI(), "STORE_UNAVAILABLE", 0, 5));
+            }
         }
         if (ask == null || !StringUtils.hasText(ask.method()) || !StringUtils.hasText(ask.target())
                 || !ask.target().startsWith("/")) {
@@ -150,11 +180,26 @@ public class AgentConfirmationApiController {
         if (callGuard == null) {
             return null;
         }
-        AgentCallGuard.Admission admission = callGuard.admit(subject, null);
+        AgentCallGuard.Admission admission;
+        try {
+            admission = callGuard.admit(subject, null);
+        } catch (RuntimeException storeFailed) {
+            log.error("Agent call guard failed during confirmation ask: agentId={}", subject.agentId(), storeFailed);
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, "5")
+                    .body(new CallLimitAnswer("ANALYSIS_BUSY",
+                            "Agent call guard is temporarily unavailable; retry later",
+                            request.getRequestURI(), "STORE_UNAVAILABLE", 0, 5));
+        }
         if (admission.admitted()) {
             return null;
         }
-        callGuard.outcome(subject, true);
+        try {
+            callGuard.outcome(subject, true);
+        } catch (RuntimeException storeFailed) {
+            log.warn("Recording call-limit denial outcome failed during confirmation ask: agentId={}",
+                    subject.agentId(), storeFailed);
+        }
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(admission.retryAfterSeconds()))
                 .body(new CallLimitAnswer(AgentCallGuard.CALL_LIMIT, "The agent passed its call limit; slow down",

@@ -38,6 +38,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -100,7 +101,13 @@ public class AgentContainmentAdminService {
     /** An agent stopped while it acted for a person, with the record of the stop and the decision it names. */
     public record StoppedDelegation(String userId, String agentId, @Nullable String delegationId,
                                     LocalDateTime stoppedAt, @Nullable String reason, @Nullable String steps,
-                                    @Nullable Long decisionRecordId) {
+                                    @Nullable Long decisionRecordId, @Nullable String tenantId) {
+
+        public StoppedDelegation(String userId, String agentId, @Nullable String delegationId,
+                                 LocalDateTime stoppedAt, @Nullable String reason, @Nullable String steps,
+                                 @Nullable Long decisionRecordId) {
+            this(userId, agentId, delegationId, stoppedAt, reason, steps, decisionRecordId, null);
+        }
     }
 
     /** The agents suspended, latest seen first. */
@@ -121,7 +128,8 @@ public class AgentContainmentAdminService {
             if (!"DELEGATED_AGENT".equals(row.getSubjectKind()) || !StringUtils.hasText(row.getDelegatorId())) {
                 continue;
             }
-            String key = row.getDelegatorId() + "::" + row.getAgentId();
+            String key = Objects.toString(blankToNull(row.getTenantId()), "") + "::"
+                    + row.getDelegatorId() + "::" + row.getAgentId();
             if ("AGENT_RELEASED".equals(row.getEventCategory())) {
                 released.putIfAbsent(key, row.getTimestamp());
             } else if ("AGENT_STOPPED".equals(row.getEventCategory())) {
@@ -135,7 +143,8 @@ public class AgentContainmentAdminService {
                 return;
             }
             stopped.add(new StoppedDelegation(row.getDelegatorId(), row.getAgentId(), row.getDelegationId(),
-                    row.getTimestamp(), row.getReason(), stepsOf(row), decisionRecordId(row.getCorrelationId())));
+                    row.getTimestamp(), row.getReason(), stepsOf(row), decisionRecordId(row.getCorrelationId()),
+                    blankToNull(row.getTenantId())));
         });
         return stopped;
     }

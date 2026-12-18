@@ -18,6 +18,8 @@ package io.contexa.autoconfigure.iam.access;
 import io.contexa.autoconfigure.core.autonomous.CoreAutonomousAutoConfiguration;
 import io.contexa.autoconfigure.core.autonomous.CoreAutonomousEventAutoConfiguration;
 import io.contexa.contexacore.autonomous.access.AccessEvaluationService;
+import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
+import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
@@ -47,9 +49,13 @@ public class AccessEvaluationAutoConfiguration {
     public AccessEvaluationService accessEvaluationService(ZeroTrustEventPublisher events,
                                                            SynchronousProtectableDecisionService decisions,
                                                            ObjectProvider<SecurityZeroTrustProperties> properties,
-                                                           ObjectProvider<ZeroTrustCoverageCounter> coverageCounter) {
+                                                           ObjectProvider<ZeroTrustCoverageCounter> coverageCounter,
+                                                           ObjectProvider<AgentCallGuard> agentCallGuard,
+                                                           ObjectProvider<DelegationRegistry> delegationRegistry) {
         AccessEvaluationService service = new AccessEvaluationService(events, decisions, properties.getIfAvailable(), null);
         service.setCoverageCounter(coverageCounter.getIfAvailable());
+        service.setAgentCallGuard(agentCallGuard.getIfAvailable());
+        service.setDelegationRegistry(delegationRegistry.getIfAvailable());
         return service;
     }
 

@@ -48,6 +48,7 @@ import io.contexa.contexaiam.agent.JdbcAgentRegistry;
 import io.contexa.contexaiam.agent.JdbcCompanyRecordStore;
 import io.contexa.contexaiam.agent.JdbcDelegationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -584,5 +585,18 @@ public class IamAgentRegistryAutoConfiguration {
         controller.setLinkBaseUrl(properties.getIfAvailable(SecurityZeroTrustProperties::new).getAgent()
                 .getConfirmationLinkBaseUrl());
         return controller;
+    }
+
+    @Bean(name = "contexaAgentConfirmationApiDelegationWiring")
+    @ConditionalOnMissingBean(name = "contexaAgentConfirmationApiDelegationWiring")
+    public SmartInitializingSingleton agentConfirmationApiDelegationWiring(
+            ObjectProvider<AgentConfirmationApiController> controllerProvider,
+            ObjectProvider<DelegationRegistry> delegationRegistryProvider) {
+        return () -> {
+            AgentConfirmationApiController controller = controllerProvider.getIfAvailable();
+            if (controller != null) {
+                controller.setDelegations(delegationRegistryProvider.getIfAvailable());
+            }
+        };
     }
 }

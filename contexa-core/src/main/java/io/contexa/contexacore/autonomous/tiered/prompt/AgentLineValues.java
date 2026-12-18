@@ -450,7 +450,12 @@ public final class AgentLineValues {
      */
     @Nullable
     public static String argumentOrigins(@Nullable CanonicalSecurityContext context) {
-        return ArgumentOriginLines.line(context);
+        return argumentOrigins(context, true);
+    }
+
+    @Nullable
+    public static String argumentOrigins(@Nullable CanonicalSecurityContext context, boolean inlineExcerpt) {
+        return inlineExcerpt ? ArgumentOriginLines.line(context) : ArgumentOriginLines.lineWithoutInlineExcerpt(context);
     }
 
     /**

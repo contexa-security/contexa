@@ -330,7 +330,9 @@ final class SecurityDecisionPromptValues {
         // Where an argument value of the request first appeared, when the host says it was in a tool's output; a
         // v21 entry only, and no line without such a value.
         if (values.has(FACTS, DecisionFactsResolver.ARGUMENT_ORIGIN)) {
-            values.value(FACTS, DecisionFactsResolver.ARGUMENT_ORIGIN, AgentLineValues.argumentOrigins(canonical));
+            boolean inlineExcerpt = sections == null || !sections.isArgumentOriginExcerptIsolated();
+            values.value(FACTS, DecisionFactsResolver.ARGUMENT_ORIGIN,
+                    AgentLineValues.argumentOrigins(canonical, inlineExcerpt));
         }
         values.value(FACTS, "ThreatMatch",
                 collapse(sections.buildThreatLearningSectionWithoutOutsideText(context.getBehaviorAnalysis())));

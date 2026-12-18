@@ -32,6 +32,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -92,11 +94,19 @@ public class TokenDelegationStampResolver implements DelegationStampResolver {
         String actorClientId = null;
         List<String> priorActors = new ArrayList<>();
         int depth;
+        boolean truncated = false;
         if (agent.actor() != null) {
             actorClientId = AgentTokenClaims.text(agent.actor().get("client_id"));
             depth = 1;
+            Set<Map<String, Object>> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+            visited.add(agent.actor());
             Map<String, Object> prior = AgentTokenClaims.firstMap(agent.actor(), config.getActorClaims());
-            while (prior != null && depth < MAX_ACTOR_DEPTH) {
+            while (prior != null && visited.add(prior)) {
+                if (depth >= MAX_ACTOR_DEPTH) {
+                    truncated = true;
+                    depth = MAX_ACTOR_DEPTH + 1;
+                    break;
+                }
                 String priorActor = AgentTokenClaims.firstNonBlank(AgentTokenClaims.text(prior.get("sub")),
                         AgentTokenClaims.text(prior.get("client_id")));
                 if (priorActor != null) {
@@ -139,6 +149,9 @@ public class TokenDelegationStampResolver implements DelegationStampResolver {
         }
         putIfPresent(attributes, "tokenIssuer", AgentTokenClaims.text(claims.get("iss")));
         putIfPresent(attributes, "delegationSubjectType", agent.subjectType());
+        if (truncated) {
+            attributes.put("delegationChainTruncated", true);
+        }
         if (delegationExpiry != null) {
             attributes.put("delegationExpiresAtSource", EXPIRY_FROM_DELEGATION_CLAIM);
         } else if (expiresAt != null) {

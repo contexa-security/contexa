@@ -454,6 +454,13 @@ public class SecurityZeroTrustProperties {
          * Off by default to preserve fail-open availability during transient store outages.
          */
         private boolean failClosedOnStoreFailureForSensitive = false;
+
+        /**
+         * Opt-in deterministic data-flow guard: when an argument declared via {@code ArgumentOrigins} comes from an
+         * untrusted {@code TOOL_OUTPUT} and flows into a high-risk operation ({@code EXPORT}, {@code DELETE},
+         * {@code ADMIN}, or sensitive {@code WRITE}), require confirmation without waiting on the LLM (in ENFORCE).
+         */
+        private boolean deterministicArgumentOriginGuard = false;
     }
 
     @Data

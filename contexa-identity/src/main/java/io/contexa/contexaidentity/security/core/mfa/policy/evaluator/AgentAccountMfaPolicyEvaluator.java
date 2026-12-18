@@ -19,6 +19,7 @@ import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.subject.AgentClientDirectory;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexacore.autonomous.utils.ZeroTrustUserKey;
 import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
@@ -26,6 +27,8 @@ import io.contexa.contexaidentity.security.core.mfa.model.MfaDecision;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.util.StringUtils;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -152,7 +155,20 @@ public class AgentAccountMfaPolicyEvaluator implements MfaPolicyEvaluator {
             return Optional.empty();
         }
         try {
-            return directory.activeAgentForAccount(null, account.trim());
+            String trimmed = account.trim();
+            String tenantId = null;
+            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
+                    && attrs.getRequest() != null) {
+                tenantId = RequestInfoExtractor.extractTenantId(attrs.getRequest());
+            }
+            Optional<String> agent = directory.activeAgentForAccount(tenantId, trimmed);
+            if (agent.isPresent() || tenantId != null) {
+                return agent;
+            }
+            Optional<String> resolvedTenant = directory.tenantOfClient(trimmed);
+            return resolvedTenant.isPresent()
+                    ? directory.activeAgentForAccount(resolvedTenant.get(), trimmed)
+                    : Optional.empty();
         } catch (RuntimeException lookupFailed) {
             log.error("The agent registry could not be asked whether account {} is an agent; the person's policy applies",
                     account, lookupFailed);

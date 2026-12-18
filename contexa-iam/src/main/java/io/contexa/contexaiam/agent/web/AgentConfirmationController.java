@@ -27,6 +27,7 @@ import io.contexa.contexacore.autonomous.agent.AgentDelegation;
 import io.contexa.contexacore.autonomous.agent.AgentDelegations;
 import io.contexa.contexacore.autonomous.agent.AgentNoticeStore;
 import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
+import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
 import io.contexa.contexaiam.admin.web.agent.service.AgentContainmentAdminService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -109,9 +110,14 @@ public class AgentConfirmationController {
     @GetMapping
     public String list(Authentication authentication, HttpServletRequest request, Model model) {
         String person = person(authentication, request);
-        model.addAttribute("confirmations", confirmations.forRecipient(person, LIST_LIMIT));
-        model.addAttribute("notices", notices != null ? notices.forRecipient(person, LIST_LIMIT) : List.of());
-        model.addAttribute("stoppedAgents", stoppedAgents(person));
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        model.addAttribute("confirmations", confirmations.forRecipient(person, LIST_LIMIT).stream()
+                .filter(c -> AgentConfirmationService.sameTenant(c.tenantId(), tenantId))
+                .toList());
+        model.addAttribute("notices", notices != null ? notices.forRecipient(person, LIST_LIMIT).stream()
+                .filter(n -> AgentConfirmationService.sameTenant(n.tenantId(), tenantId))
+                .toList() : List.of());
+        model.addAttribute("stoppedAgents", stoppedAgents(person, tenantId));
         model.addAttribute("releasable", stops != null && stops.available());
         return "contexa/agent-confirmations";
     }
@@ -125,11 +131,12 @@ public class AgentConfirmationController {
                           @RequestParam("reason") String reason, Authentication authentication,
                           HttpServletRequest request, RedirectAttributes redirectAttributes) {
         String person = person(authentication, request);
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
         if (!StringUtils.hasText(reason)) {
             redirectAttributes.addFlashAttribute("errorMessage", message("agent.confirmations.release.reason"));
             return "redirect:/contexa/agent-confirmations";
         }
-        Optional<StoppedAgent> stopped = stoppedAgents(person).stream()
+        Optional<StoppedAgent> stopped = stoppedAgents(person, tenantId).stream()
                 .filter(agent -> agent.kind().equals(kind) && agent.agentId().equals(agentId))
                 .findFirst();
         if (stopped.isEmpty() || stopped.get().killSwitch() || stops == null || !stops.available()) {
@@ -150,18 +157,20 @@ public class AgentConfirmationController {
     }
 
     /** The person's agents that are stopped, the ones that acted for them and the ones they sponsor. */
-    private List<StoppedAgent> stoppedAgents(String person) {
+    private List<StoppedAgent> stoppedAgents(String person, @Nullable String tenantId) {
         if (stops == null) {
             return List.of();
         }
         List<StoppedAgent> stopped = new ArrayList<>();
         try {
             stops.stoppedDelegations().stream()
-                    .filter(stop -> person.equals(stop.userId()))
-                    .forEach(stop -> stopped.add(new StoppedAgent("DELEGATED", stop.agentId(), null, stop.stoppedAt(),
-                            stop.reason(), false)));
+                    .filter(stop -> person.equals(stop.userId())
+                            && AgentConfirmationService.sameTenant(stop.tenantId(), tenantId))
+                    .forEach(stop -> stopped.add(new StoppedAgent("DELEGATED", stop.agentId(), stop.tenantId(),
+                            stop.stoppedAt(), stop.reason(), false)));
             stops.suspendedAgents().stream()
-                    .filter(agent -> person.equals(agent.sponsorId()))
+                    .filter(agent -> person.equals(agent.sponsorId())
+                            && AgentConfirmationService.sameTenant(agent.tenantId(), tenantId))
                     .forEach(agent -> stopped.add(new StoppedAgent("AUTONOMOUS", agent.agentId(), agent.tenantId(),
                             null, agent.statusReason(), agent.statusReason() != null
                             && agent.statusReason().startsWith(AgentContainmentService.KILL_SWITCH_REASON))));
@@ -176,7 +185,8 @@ public class AgentConfirmationController {
     public String confirmation(@PathVariable("id") String id, Authentication authentication,
                                HttpServletRequest request, Model model) {
         String person = person(authentication, request);
-        AgentConfirmation confirmation = confirmations.status(id)
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        AgentConfirmation confirmation = confirmations.statusForTenant(id, tenantId)
                 .filter(found -> found.recipientId().equals(person))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         model.addAttribute("confirmation", confirmation);
@@ -195,7 +205,8 @@ public class AgentConfirmationController {
                           Authentication authentication, HttpServletRequest request,
                           RedirectAttributes redirectAttributes) {
         String person = person(authentication, request);
-        return decide(id, redirectAttributes, () -> confirmations.approve(id, person, note),
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        return decide(id, redirectAttributes, () -> confirmations.approve(id, person, note, tenantId),
                 "agent.confirmation.approved");
     }
 
@@ -204,7 +215,8 @@ public class AgentConfirmationController {
                          Authentication authentication, HttpServletRequest request,
                          RedirectAttributes redirectAttributes) {
         String person = person(authentication, request);
-        return decide(id, redirectAttributes, () -> confirmations.reject(id, person, note),
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        return decide(id, redirectAttributes, () -> confirmations.reject(id, person, note, tenantId),
                 "agent.confirmation.rejected");
     }
 
@@ -213,7 +225,8 @@ public class AgentConfirmationController {
                          Authentication authentication, HttpServletRequest request,
                          RedirectAttributes redirectAttributes) {
         String person = person(authentication, request);
-        return decide(id, redirectAttributes, () -> confirmations.report(id, person, note),
+        String tenantId = RequestInfoExtractor.extractTenantId(request);
+        return decide(id, redirectAttributes, () -> confirmations.report(id, person, note, tenantId),
                 "agent.confirmation.reported");
     }
 
@@ -274,6 +287,7 @@ public class AgentConfirmationController {
         try {
             return decisionRecords.findTop10ByAgentIdAndEventCategoryOrderByTimestampDesc(confirmation.agentId(),
                             "SECURITY_DECISION").stream()
+                    .filter(row -> AgentConfirmationService.sameTenant(row.getTenantId(), confirmation.tenantId()))
                     .filter(row -> !delegated || confirmation.userId().equals(row.getDelegatorId()))
                     .filter(row -> row.getTimestamp() == null || !row.getTimestamp().isAfter(asked))
                     .findFirst().orElse(null);

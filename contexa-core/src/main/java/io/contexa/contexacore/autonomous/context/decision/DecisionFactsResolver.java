@@ -115,6 +115,11 @@ public final class DecisionFactsResolver {
      */
     public static DecisionFacts resolve(CanonicalSecurityContext context, LearningContextEvidence evidence,
                                         ZoneId zone, Notation notation) {
+        return resolve(context, evidence, zone, notation, true);
+    }
+
+    public static DecisionFacts resolve(CanonicalSecurityContext context, LearningContextEvidence evidence,
+                                        ZoneId zone, Notation notation, boolean inlineArgumentOriginExcerpt) {
         if (context == null) {
             return DecisionFacts.NONE;
         }
@@ -140,7 +145,7 @@ public final class DecisionFactsResolver {
         peerCohort(facts, context, asRecords);
         movement(facts, context);
         sessionClientChanges(facts, context);
-        argumentOrigin(facts, context, asRecords);
+        argumentOrigin(facts, context, asRecords, inlineArgumentOriginExcerpt);
         return new DecisionFacts(facts.known, deviations, records.policy(), facts.unknown, facts.unavailable);
     }
 
@@ -150,8 +155,11 @@ public final class DecisionFactsResolver {
      * verdict is the model's. Only the records notation of a v21 prompt states it, and only when there is such a value:
      * a request without one has no such fact and no unknown fact, so its facts are the ones it had.
      */
-    private static void argumentOrigin(Facts facts, CanonicalSecurityContext context, boolean asRecords) {
-        String line = asRecords ? ArgumentOriginLines.line(context) : null;
+    private static void argumentOrigin(Facts facts, CanonicalSecurityContext context, boolean asRecords,
+                                       boolean inlineExcerpt) {
+        String line = asRecords
+                ? (inlineExcerpt ? ArgumentOriginLines.line(context) : ArgumentOriginLines.lineWithoutInlineExcerpt(context))
+                : null;
         if (line != null) {
             facts.add(ARGUMENT_ORIGIN, line, List.of("VALUE_FROM_UNTRUSTED_OUTPUT"), List.of(), DecisionFact.HOST);
         }

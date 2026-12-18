@@ -39,7 +39,10 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.util.Assert;
 
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -61,6 +64,8 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
  * is a token naming a user without an account.</p>
  */
 public class OAuth2JwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
+
+    private static final int MAX_ACTOR_DEPTH = 10;
 
     private final UserDetailsService userDetailsService;
     private final OAuth2AuthorizationValidator authorizationValidator;
@@ -111,7 +116,8 @@ public class OAuth2JwtAuthenticationConverter implements Converter<Jwt, Abstract
     private Optional<AbstractAuthenticationToken> clientPrincipal(Jwt jwt) {
         Map<String, Object> claims = jwt.getClaims();
         BridgeProperties.Delegation.Token tokenSettings = tokenSettings();
-        String clientId = jwt.getSubject();
+        String claimClientId = AgentTokenClaims.firstText(claims, tokenSettings.getClientIdClaims());
+        String clientId = claimClientId != null ? claimClientId : jwt.getSubject();
         if (properties != null && clientId.equals(properties.getOauth2().getClientId())) {
             return Optional.empty();
         }
@@ -143,23 +149,84 @@ public class OAuth2JwtAuthenticationConverter implements Converter<Jwt, Abstract
      * cannot read the suspension refuses the token as well, for now.
      */
     private void refuseSuspendedAgent(Jwt jwt) {
+        Map<String, Object> claims = jwt.getClaims();
         BridgeProperties.Delegation.Token tokenSettings = tokenSettings();
-        String clientId = AgentTokenClaims.firstText(jwt.getClaims(), tokenSettings.getClientIdClaims());
+        Set<String> candidates = new LinkedHashSet<>();
+        collectClientIds(claims, tokenSettings.getClientIdClaims(), candidates);
+        collectActorChainCandidates(claims, tokenSettings, candidates);
         // The internal client is the sign-in of a person, never an agent: such a token does not depend on the agent registry.
-        if (clientId == null || isInternalClient(clientId)) {
+        if (candidates.isEmpty()) {
             return;
         }
-        boolean suspended;
-        try {
-            suspended = directory().suspendedAgentClient(AgentTokenClaims.tenant(jwt.getClaims(), tokenSettings), clientId);
-        } catch (AgentClientStatusUnavailableException unreadable) {
-            // A restriction is not lifted by a failure: the token waits until the status can be read. The cause stays in the
-            // log; nothing of it is attached here, since a cause's text becomes the message of the exception.
-            throw new InvalidBearerTokenException("The status of the agent this token was issued to cannot be read now");
+        String tenantId = AgentTokenClaims.tenant(claims, tokenSettings);
+        for (String candidate : candidates) {
+            boolean suspended;
+            try {
+                suspended = directory().suspendedAgentClient(tenantId, candidate);
+            } catch (AgentClientStatusUnavailableException unreadable) {
+                // A restriction is not lifted by a failure: the token waits until the status can be read. The cause stays in the
+                // log; nothing of it is attached here, since a cause's text becomes the message of the exception.
+                throw new InvalidBearerTokenException("The status of the agent this token was issued to cannot be read now");
+            }
+            if (suspended) {
+                throw new InvalidBearerTokenException("The agent this token was issued to is suspended");
+            }
         }
-        if (suspended) {
-            throw new InvalidBearerTokenException("The agent this token was issued to is suspended");
+    }
+
+    private void collectClientIds(Map<String, Object> claims, List<String> clientIdClaims, Set<String> out) {
+        if (claims == null || clientIdClaims == null) {
+            return;
         }
+        for (String name : clientIdClaims) {
+            Object raw = claims.get(name);
+            if (raw instanceof Collection<?> || raw instanceof Map<?, ?>) {
+                continue;
+            }
+            String text = AgentTokenClaims.text(raw);
+            if (text != null && !isInternalClient(text)) {
+                out.add(text);
+            }
+        }
+    }
+
+    private void collectActorChainCandidates(Map<String, Object> claims, BridgeProperties.Delegation.Token tokenSettings,
+                                             Set<String> out) {
+        Map<String, Object> actor = firstActorMap(claims, tokenSettings.getActorClaims());
+        if (actor == null) {
+            return;
+        }
+        IdentityHashMap<Object, Boolean> visited = new IdentityHashMap<>();
+        int depth = 0;
+        while (actor != null) {
+            if (visited.put(actor, Boolean.TRUE) != null) {
+                throw new InvalidBearerTokenException("The actor delegation chain contains a cycle");
+            }
+            depth++;
+            if (depth > MAX_ACTOR_DEPTH) {
+                throw new InvalidBearerTokenException("The actor delegation chain exceeds the maximum supported depth");
+            }
+            String actorSub = AgentTokenClaims.text(actor.get("sub"));
+            if (actorSub != null && !isInternalClient(actorSub)) {
+                out.add(actorSub);
+            }
+            collectClientIds(actor, tokenSettings.getClientIdClaims(), out);
+            actor = firstActorMap(actor, tokenSettings.getActorClaims());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> firstActorMap(Map<String, Object> claims, List<String> actorClaims) {
+        if (claims == null || actorClaims == null) {
+            return null;
+        }
+        for (String name : actorClaims) {
+            Object raw = claims.get(name);
+            if (raw instanceof Map<?, ?> map && !map.isEmpty()) {
+                return (Map<String, Object>) map;
+            }
+        }
+        return null;
     }
 
     private boolean isInternalClient(String clientId) {

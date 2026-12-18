@@ -16,10 +16,20 @@
 package io.contexa.contexacore.autonomous.access;
 
 import io.contexa.contexacommon.enums.ZeroTrustAction;
+import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
+import io.contexa.contexacommon.security.subject.SubjectKind;
+import io.contexa.contexacore.autonomous.agent.AgentCallGuard;
+import io.contexa.contexacore.autonomous.agent.AgentDelegation;
+import io.contexa.contexacore.autonomous.agent.AgentDelegations;
+import io.contexa.contexacore.autonomous.agent.DelegationRegistry;
+import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
+import io.contexa.contexacore.autonomous.context.support.ActionFamily;
+import io.contexa.contexacore.autonomous.context.support.ArgumentOriginLines;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.event.publisher.ZeroTrustEventPublisher;
 import io.contexa.contexacore.autonomous.event.support.InvocationArguments;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.service.SynchronousProtectableDecisionService;
 import io.contexa.contexacore.autonomous.utils.RequestFactRedaction;
 import io.contexa.contexacore.autonomous.utils.SessionFingerprintUtil;
@@ -40,6 +50,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -79,6 +90,8 @@ public class AccessEvaluationService {
     private final SecurityZeroTrustProperties properties;
     private final Clock clock;
     private ZeroTrustCoverageCounter coverageCounter;
+    private AgentCallGuard agentCallGuard;
+    private DelegationRegistry delegationRegistry;
 
     public AccessEvaluationService(ZeroTrustEventPublisher events, SynchronousProtectableDecisionService decisions,
                                    @Nullable SecurityZeroTrustProperties properties, @Nullable Clock clock) {
@@ -91,6 +104,16 @@ public class AccessEvaluationService {
     /** An evaluation that asks for a decision is a protected call; null counts none. */
     public void setCoverageCounter(ZeroTrustCoverageCounter coverageCounter) {
         this.coverageCounter = coverageCounter;
+    }
+
+    /** Enforces agent call limits and records denial outcomes on AuthZEN evaluations. */
+    public void setAgentCallGuard(@Nullable AgentCallGuard agentCallGuard) {
+        this.agentCallGuard = agentCallGuard;
+    }
+
+    /** Verifies delegated agent evaluations against the delegation registry before analysis. */
+    public void setDelegationRegistry(@Nullable DelegationRegistry delegationRegistry) {
+        this.delegationRegistry = delegationRegistry;
     }
 
     /**
@@ -108,6 +131,51 @@ public class AccessEvaluationService {
         if (!properties.allowsLlmAnalysis()) {
             return new AccessEvaluation(true, null, null, null, described.eventId(), false, null, null);
         }
+        ZeroTrustSubject agentSubject = agentSubjectOf(described);
+        AgentCallGuard callGuard = agentCallGuard;
+        if (agentSubject != null) {
+            if (callGuard != null) {
+                String clientId = described.payload().get("clientId") instanceof String text ? text : null;
+                AgentCallGuard.Admission admission = callGuard.admit(agentSubject, clientId);
+                if (!admission.admitted()) {
+                    callGuard.outcome(agentSubject, true);
+                    String reason = "Agent call limit exceeded (" + admission.scope() + ")";
+                    return new AccessEvaluation(false, ZeroTrustAction.BLOCK, null, reason, described.eventId(),
+                            enforced, null, null);
+                }
+            }
+            DelegationRegistry registry = delegationRegistry;
+            if (agentSubject.delegatedAgent() && registry != null) {
+                Optional<AgentDelegation> delegation = AgentDelegations.forRequest(registry, agentSubject.tenantId(),
+                        agentSubject.userId(), agentSubject.agentId(), agentSubject.delegationId(), described.at());
+                if (delegation.isPresent() && !delegation.get().validAt(described.at())) {
+                    String reason = "Delegation " + delegation.get().delegationId() + " is revoked or expired";
+                    if (enforced) {
+                        if (callGuard != null) {
+                            callGuard.outcome(agentSubject, true);
+                        }
+                        return new AccessEvaluation(false, ZeroTrustAction.BLOCK, null, reason, described.eventId(),
+                                true, null, null);
+                    }
+                    log.info("[AuthZEN][SHADOW] Ended delegation observed: agentId={}, delegationId={}",
+                            agentSubject.agentId(), delegation.get().delegationId());
+                }
+            }
+            if (properties.getProtectable() != null
+                    && properties.getProtectable().isDeterministicArgumentOriginGuard()
+                    && requiresDeterministicOriginRestriction(request, described.payload())) {
+                String reason = "Untrusted tool output argument flows into high-risk operation";
+                if (enforced) {
+                    if (callGuard != null) {
+                        callGuard.outcome(agentSubject, true);
+                    }
+                    return new AccessEvaluation(false, ZeroTrustAction.CHALLENGE, null, reason, described.eventId(),
+                            true, null, null);
+                }
+                log.info("[AuthZEN][SHADOW] Deterministic argument-origin guard triggered: agentId={}, action={}",
+                        agentSubject.agentId(), request.action().name());
+            }
+        }
         ZeroTrustSpringEvent event = events.buildDescribedAuthorizationEvent(described.userId(),
                 described.sessionId(), described.clientIp(), described.userAgent(), described.resource(),
                 described.payload(), described.at());
@@ -119,6 +187,9 @@ public class AccessEvaluationService {
         ZeroTrustAction action = result.action() != null ? result.action() : ZeroTrustAction.PENDING_ANALYSIS;
         ZeroTrustActionRepository.ZeroTrustAnalysisData analysis = result.analysisData();
         boolean decision = enforced ? action == ZeroTrustAction.ALLOW : true;
+        if (agentSubject != null && callGuard != null) {
+            callGuard.outcome(agentSubject, !decision);
+        }
         return new AccessEvaluation(decision, action, analysis != null ? analysis.riskScore() : null,
                 analysis != null ? firstText(analysis.reasoningSummary(), analysis.reasoning()) : null,
                 analysis != null && analysis.requestId() != null ? analysis.requestId() : described.eventId(),
@@ -317,6 +388,47 @@ public class AccessEvaluationService {
             return first;
         }
         return second != null && !second.isBlank() ? second : null;
+    }
+
+    @Nullable
+    private static ZeroTrustSubject agentSubjectOf(Described described) {
+        Map<String, Object> payload = described.payload();
+        if (!(payload.get("agentId") instanceof String agentId) || agentId.isBlank()) {
+            return null;
+        }
+        boolean delegated = Boolean.TRUE.equals(payload.get("delegated"));
+        String tenantId = payload.get("tenantId") instanceof String text ? text : null;
+        String delegationId = payload.get("delegationId") instanceof String text ? text : null;
+        return new ZeroTrustSubject(tenantId, described.userId(),
+                delegated ? SubjectKind.DELEGATED_AGENT : SubjectKind.AUTONOMOUS_AGENT, agentId, delegationId);
+    }
+
+    private static boolean requiresDeterministicOriginRestriction(AccessEvaluationRequest request,
+                                                                  Map<String, Object> payload) {
+        Object origins = payload.get(ZeroTrustEventPublisher.ARGUMENT_ORIGINS);
+        if (origins == null) {
+            return false;
+        }
+        Map<String, Object> attrs = Map.of(ArgumentOrigins.KEY, origins);
+        CanonicalSecurityContext ctx = CanonicalSecurityContext.builder().attributes(attrs).build();
+        ActionFamily action = ActionFamily.firstOf(request.action().name(), request.resource().id(),
+                request.resource().type());
+        boolean sensitive = isSensitiveResource(request);
+        return ArgumentOriginLines.requiresDeterministicRestriction(ctx, action, sensitive);
+    }
+
+    private static boolean isSensitiveResource(AccessEvaluationRequest request) {
+        Map<String, Object> resProps = request.resource().properties();
+        if (resProps == null) {
+            return false;
+        }
+        Object flag = resProps.get("sensitive");
+        if (Boolean.TRUE.equals(flag) || "true".equalsIgnoreCase(String.valueOf(flag))) {
+            return true;
+        }
+        String sensitivity = AccessEvaluationRequest.text(resProps, "sensitivity");
+        return sensitivity != null && ("HIGH".equalsIgnoreCase(sensitivity) || "CRITICAL".equalsIgnoreCase(sensitivity)
+                || "SENSITIVE".equalsIgnoreCase(sensitivity));
     }
 
     /** The event an evaluation becomes. */

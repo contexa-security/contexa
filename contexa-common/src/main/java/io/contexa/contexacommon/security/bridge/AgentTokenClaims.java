@@ -165,6 +165,13 @@ public final class AgentTokenClaims {
                 return true;
             }
         }
+        // Standalone app/workload tokens (e.g. Entra idtyp=app) carry no act claim and a distinct sub from azp.
+        if (firstMap(claims, config.getActorClaims()) == null && firstText(claims, config.getClientIdClaims()) != null) {
+            String subjectType = firstText(claims, config.getSubjectTypeClaims());
+            if (subjectType != null && !containsIgnoreCase(config.getUserSubjectTypes(), subjectType)) {
+                return true;
+            }
+        }
         return false;
     }
 

@@ -42,9 +42,10 @@ public class IngressRateLimitFilter extends OncePerRequestFilter {
                                   String authzenBasePath) {
         this.rateLimiter = Objects.requireNonNull(rateLimiter, "rateLimiter");
         this.ipPolicy = ipPolicy;
-        this.authzenBasePath = (authzenBasePath != null && !authzenBasePath.isBlank())
-                ? authzenBasePath.replaceAll("/+$", "")
+        String normalized = (authzenBasePath != null && !authzenBasePath.isBlank())
+                ? authzenBasePath.trim().replaceAll("/+$", "")
                 : "/contexa/authzen";
+        this.authzenBasePath = normalized.isEmpty() ? "/contexa/authzen" : normalized;
     }
 
     @Override
@@ -69,7 +70,7 @@ public class IngressRateLimitFilter extends OncePerRequestFilter {
         Map<IngressRateLimitService.Tier, String> checks = new LinkedHashMap<>();
         checks.put(IngressRateLimitService.Tier.GLOBAL, "global");
         checks.put(IngressRateLimitService.Tier.IP, clientIp);
-        if (path.startsWith("/contexa/api/agent-confirmations/")) {
+        if ("/contexa/api/agent-confirmations".equals(path) || path.startsWith("/contexa/api/agent-confirmations/")) {
             checks.put(IngressRateLimitService.Tier.CONFIRMATION_POLL, clientIp);
         }
         if (path.startsWith(authzenBasePath + "/")) {

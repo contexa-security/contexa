@@ -18,11 +18,18 @@ package io.contexa.contexacore.autonomous.service;
 import io.contexa.contexacommon.security.UserAccountDisabledEvent;
 import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexacommon.security.UserPasswordChangedEvent;
+import io.contexa.contexacommon.security.subject.SubjectKind;
 import io.contexa.contexacommon.store.ContexaStores;
 import io.contexa.contexacommon.store.StoreFailures;
+import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
+import io.contexa.contexacore.autonomous.agent.AgentRegistration;
+import io.contexa.contexacore.autonomous.agent.AgentRegistry;
+import io.contexa.contexacore.autonomous.agent.AgentStatus;
+import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.lang.Nullable;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -40,6 +47,8 @@ public class UserAccountChangeListener {
 
     private final ObjectProvider<SecurityContextDataStore> store;
     private final ObjectProvider<IForceLogoutService> forceLogout;
+    private ObjectProvider<AgentRegistry> agentRegistry;
+    private ObjectProvider<AgentContainmentService> agentContainment;
     /** The version did not move on because Redis was away; it does once Redis is back. */
     private final AtomicBoolean versionOwed = new AtomicBoolean();
 
@@ -59,9 +68,53 @@ public class UserAccountChangeListener {
         advanceVersion();
     }
 
+    /** Suspends active autonomous agents sponsored by a disabled user account. */
+    public void setAgentRegistry(@Nullable ObjectProvider<AgentRegistry> agentRegistry) {
+        this.agentRegistry = agentRegistry;
+    }
+
+    /** Applies full containment (block + token revocation) when suspending sponsored agents. */
+    public void setAgentContainment(@Nullable ObjectProvider<AgentContainmentService> agentContainment) {
+        this.agentContainment = agentContainment;
+    }
+
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onAccountDisabled(UserAccountDisabledEvent event) {
         endWhatIsOpen(event.username(), DISABLED);
+        suspendSponsoredAgents(event.username());
+    }
+
+    private void suspendSponsoredAgents(String username) {
+        AgentRegistry registry = agentRegistry != null ? agentRegistry.getIfAvailable() : null;
+        if (registry == null || username == null || username.isBlank()) {
+            return;
+        }
+        String sponsor = username.trim();
+        AgentContainmentService containment = agentContainment != null ? agentContainment.getIfAvailable() : null;
+        try {
+            for (AgentRegistration agent : registry.list(null, Integer.MAX_VALUE)) {
+                if (agent.status() != AgentStatus.ACTIVE || agent.sponsorId() == null
+                        || !agent.sponsorId().trim().equals(sponsor)) {
+                    continue;
+                }
+                try {
+                    if (containment != null) {
+                        String principal = (agent.clientId() != null && !agent.clientId().isBlank())
+                                ? agent.clientId() : agent.agentId();
+                        ZeroTrustSubject subject = new ZeroTrustSubject(agent.tenantId(), principal,
+                                SubjectKind.AUTONOMOUS_AGENT, agent.agentId(), null);
+                        containment.onBlock(subject, agent.clientId(), sponsor, "Sponsor account disabled", null);
+                    } else {
+                        registry.suspend(agent.tenantId(), agent.agentId(), "SPONSOR_DISABLED: " + sponsor);
+                    }
+                } catch (RuntimeException e) {
+                    log.error("[UserAccountChange] Failed to suspend sponsored agent: sponsor={}, agentId={}",
+                            sponsor, agent.agentId(), e);
+                }
+            }
+        } catch (RuntimeException e) {
+            log.error("[UserAccountChange] Failed to list agents for disabled sponsor: sponsor={}", sponsor, e);
+        }
     }
 
     /** The change stands whatever happens here: the worst a store that is down can do is leave what is open running. */

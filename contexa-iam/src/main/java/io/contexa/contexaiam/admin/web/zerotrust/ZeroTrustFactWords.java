@@ -155,7 +155,8 @@ final class ZeroTrustFactWords {
     private static final Pattern CHANGE = Pattern.compile("^(.+) -> (.+) in the same session$");
     private static final Pattern ZONED = Pattern.compile("^(.+) \\(([A-Z][A-Z0-9_]*)\\)$");
     private static final Pattern ORIGIN = Pattern.compile("^(.+?) is not named in the user's request or in the company's"
-            + " records; it first appeared in (?:the output of (.+?)|an earlier tool output)(?:, in the text: (.+))?$");
+            + " records; it first appeared in (?:the output of (.+?)|an earlier tool output)"
+            + "(?:, (?:in the text: (.+)|see (UNTRUSTED_TEXT\\[excerpt#[0-9]+\\])))?$");
     private static final Pattern CONFLICT = Pattern.compile("^(.+?)(?: \\((.+)\\))?$");
 
     // ----- the v20 notation's verdict notes and policy details (CompanyRecordsEvaluator)
@@ -1074,7 +1075,8 @@ final class ZeroTrustFactWords {
         String where = m.group(2) != null ? message(F + "origin.tool", clause, m.group(2))
                 : message(F + "origin.earlier", clause);
         String text = message(F + "origin.value", clause, m.group(1), where);
-        return m.group(3) != null ? message(F + "origin.excerpt", clause, text, m.group(3)) : text;
+        String excerpt = m.group(3) != null ? m.group(3) : m.group(4);
+        return excerpt != null ? message(F + "origin.excerpt", clause, text, excerpt) : text;
     }
 
     // ----- codes

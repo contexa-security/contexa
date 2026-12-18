@@ -190,6 +190,7 @@ import io.contexa.contexacore.autonomous.agent.ActiveAgentList;
 import io.contexa.contexacommon.enums.ZeroTrustAction;
 import io.contexa.contexacore.autonomous.agent.AgentRegistry;
 import io.contexa.contexacore.autonomous.agent.RegistryAgentClientDirectory;
+import io.contexa.contexacore.autonomous.agent.AgentContainmentService;
 import io.contexa.contexacore.autonomous.agent.AgentRegistryRecorder;
 import io.contexa.contexacore.autonomous.agent.InMemoryAgentRegistry;
 import io.contexa.contexacore.autonomous.context.enricher.AuthenticationContextProvider;
@@ -1766,9 +1767,13 @@ public class CoreAutonomousAutoConfiguration {
     public UserAccountChangeListener userAccountChangeListener(
             ObjectProvider<SecurityContextDataStore> securityContextDataStore,
             ObjectProvider<IForceLogoutService> forceLogoutService,
-            ObjectProvider<ContexaStores> contexaStores) {
+            ObjectProvider<ContexaStores> contexaStores,
+            ObjectProvider<AgentRegistry> agentRegistry,
+            ObjectProvider<AgentContainmentService> agentContainment) {
         UserAccountChangeListener listener = new UserAccountChangeListener(securityContextDataStore, forceLogoutService);
         contexaStores.ifAvailable(listener::setContexaStores);
+        listener.setAgentRegistry(agentRegistry);
+        listener.setAgentContainment(agentContainment);
         return listener;
     }
 

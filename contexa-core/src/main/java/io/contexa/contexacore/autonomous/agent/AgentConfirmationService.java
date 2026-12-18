@@ -179,6 +179,16 @@ public class AgentConfirmationService {
         return store.find(confirmationId).map(this::expireIfOverdue);
     }
 
+    /**
+     * Tenant-scoped confirmation lookup: refuses cross-tenant reads before running overdue expiry transitions so a
+     * caller in another tenant cannot observe or mutate the confirmation.
+     */
+    public Optional<AgentConfirmation> statusForTenant(String confirmationId, @Nullable String tenantId) {
+        return store.find(confirmationId)
+                .filter(found -> sameTenant(found.tenantId(), tenantId))
+                .map(this::expireIfOverdue);
+    }
+
     /** The person's confirmations, latest first, each as it stands now. */
     public List<AgentConfirmation> forRecipient(String recipientId, int limit) {
         return store.forRecipient(recipientId, limit).stream().map(this::expireIfOverdue).toList();
@@ -192,7 +202,18 @@ public class AgentConfirmationService {
      * @throws IllegalStateException    when it was decided already or its time ran out
      */
     public AgentConfirmation approve(String confirmationId, String personId, @Nullable String note) {
-        AgentConfirmation pending = decidable(confirmationId, personId);
+        return approveInternal(confirmationId, personId, note, false, null);
+    }
+
+    /** Tenant-scoped approval: rejects callers whose tenant does not match the confirmation's tenant. */
+    public AgentConfirmation approve(String confirmationId, String personId, @Nullable String note,
+                                     @Nullable String tenantId) {
+        return approveInternal(confirmationId, personId, note, true, tenantId);
+    }
+
+    private AgentConfirmation approveInternal(String confirmationId, String personId, @Nullable String note,
+                                              boolean checkTenant, @Nullable String tenantId) {
+        AgentConfirmation pending = decidable(confirmationId, personId, checkTenant, tenantId);
         Instant at = now();
         AgentConfirmation decided = pending.decided(AgentConfirmation.Status.APPROVED, at, personId, text(note), null,
                 at.plus(timeout));
@@ -214,7 +235,18 @@ public class AgentConfirmationService {
 
     /** The person refuses the request; the refusal is recorded. */
     public AgentConfirmation reject(String confirmationId, String personId, @Nullable String note) {
-        AgentConfirmation pending = decidable(confirmationId, personId);
+        return rejectInternal(confirmationId, personId, note, false, null);
+    }
+
+    /** Tenant-scoped refusal: rejects callers whose tenant does not match the confirmation's tenant. */
+    public AgentConfirmation reject(String confirmationId, String personId, @Nullable String note,
+                                    @Nullable String tenantId) {
+        return rejectInternal(confirmationId, personId, note, true, tenantId);
+    }
+
+    private AgentConfirmation rejectInternal(String confirmationId, String personId, @Nullable String note,
+                                             boolean checkTenant, @Nullable String tenantId) {
+        AgentConfirmation pending = decidable(confirmationId, personId, checkTenant, tenantId);
         Instant at = now();
         AgentConfirmation rejected = pending.decided(AgentConfirmation.Status.REJECTED, at, personId, text(note), null,
                 pending.expiresAt());
@@ -231,7 +263,18 @@ public class AgentConfirmationService {
      * revoked or, on its own, its registration suspended.
      */
     public AgentConfirmation report(String confirmationId, String personId, @Nullable String note) {
-        AgentConfirmation pending = decidable(confirmationId, personId);
+        return reportInternal(confirmationId, personId, note, false, null);
+    }
+
+    /** Tenant-scoped report: rejects callers whose tenant does not match the confirmation's tenant. */
+    public AgentConfirmation report(String confirmationId, String personId, @Nullable String note,
+                                    @Nullable String tenantId) {
+        return reportInternal(confirmationId, personId, note, true, tenantId);
+    }
+
+    private AgentConfirmation reportInternal(String confirmationId, String personId, @Nullable String note,
+                                             boolean checkTenant, @Nullable String tenantId) {
+        AgentConfirmation pending = decidable(confirmationId, personId, checkTenant, tenantId);
         Instant at = now();
         AgentConfirmation reported = pending.decided(AgentConfirmation.Status.REPORTED, at, personId, text(note), null,
                 pending.expiresAt());
@@ -259,8 +302,11 @@ public class AgentConfirmationService {
         }
         String subjectKey = subject.storageKey();
         Optional<AgentConfirmation> approval = StringUtils.hasText(confirmationId)
-                ? store.find(confirmationId.trim()).filter(found -> found.subjectKey().equals(subjectKey))
-                : store.latest(subjectKey, requestHash, AgentConfirmation.Status.APPROVED);
+                ? store.find(confirmationId.trim())
+                        .filter(found -> found.subjectKey().equals(subjectKey)
+                                && sameTenant(found.tenantId(), subject.tenantId()))
+                : store.latest(subjectKey, requestHash, AgentConfirmation.Status.APPROVED)
+                        .filter(found -> sameTenant(found.tenantId(), subject.tenantId()));
         if (approval.isEmpty() || approval.get().status() != AgentConfirmation.Status.APPROVED) {
             return Optional.empty();
         }
@@ -397,7 +443,8 @@ public class AgentConfirmationService {
         }
     }
 
-    private AgentConfirmation decidable(String confirmationId, String personId) {
+    private AgentConfirmation decidable(String confirmationId, String personId, boolean checkTenant,
+                                        @Nullable String tenantId) {
         if (!StringUtils.hasText(confirmationId) || !StringUtils.hasText(personId)) {
             throw new IllegalArgumentException("A confirmation and a person are required");
         }
@@ -406,12 +453,20 @@ public class AgentConfirmationService {
         if (!confirmation.recipientId().equals(personId.trim())) {
             throw new IllegalArgumentException("The confirmation is not this person's to decide");
         }
+        if (checkTenant && !sameTenant(confirmation.tenantId(), tenantId)) {
+            throw new IllegalArgumentException("The confirmation belongs to another tenant");
+        }
         AgentConfirmation current = expireIfOverdue(confirmation);
         if (current.status() != AgentConfirmation.Status.PENDING) {
             throw new IllegalStateException("The confirmation is " + current.status().name().toLowerCase(Locale.ROOT)
                     + " already");
         }
         return current;
+    }
+
+    /** Strict tenant match: null matches only null; non-null matches only the same trimmed tenant ID. */
+    public static boolean sameTenant(@Nullable String storedTenantId, @Nullable String requestedTenantId) {
+        return Objects.equals(text(storedTenantId), text(requestedTenantId));
     }
 
     /** The person accountable for the subject's request: the delegator, else the agent's sponsor. */

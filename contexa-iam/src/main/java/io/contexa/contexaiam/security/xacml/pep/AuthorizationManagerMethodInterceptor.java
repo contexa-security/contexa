@@ -34,13 +34,16 @@ import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityZeroTrustProperties;
 import io.contexa.contexacommon.security.SandboxIdentityNotice;
 import io.contexa.contexacommon.security.bridge.AgentRequestConfirmation;
+import io.contexa.contexacommon.security.bridge.ArgumentOrigins;
 import io.contexa.contexacommon.security.bridge.BridgeRequestAttributes;
 import io.contexa.contexacommon.security.bridge.ContexaIdentity;
 import io.contexa.contexacommon.security.bridge.stamp.AuthenticationStamp;
 import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexacore.autonomous.agent.AgentScopeRestriction;
 import io.contexa.contexacore.autonomous.agent.AgentScopeService;
+import io.contexa.contexacore.autonomous.context.CanonicalSecurityContext;
 import io.contexa.contexacore.autonomous.context.support.ActionFamily;
+import io.contexa.contexacore.autonomous.context.support.ArgumentOriginLines;
 import io.contexa.contexacore.autonomous.event.domain.ZeroTrustSpringEvent;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustSubject;
 import io.contexa.contexacore.autonomous.utils.RequestInfoExtractor;
@@ -72,6 +75,7 @@ import org.springframework.lang.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -222,6 +226,7 @@ public class AuthorizationManagerMethodInterceptor
             checkDelegatorAuthority(mi, authentication);
             if (llmAnalysisAllowed) {
                 enforceAgentScopeNarrowing(mi, authentication, protectable);
+                enforceDeterministicArgumentOriginGuard(mi, authentication, protectable);
                 enforcePromptQualityCertificateGate(mi, authentication, protectable);
             }
 
@@ -617,6 +622,51 @@ public class AuthorizationManagerMethodInterceptor
                 refusing.get().allowed().stream().map(Enum::name).sorted().toList(),
                 refusing.get().until(),
                 operation.name());
+    }
+
+    /**
+     * Opt-in deterministic data-flow guard: when an argument originated from untrusted {@code TOOL_OUTPUT}
+     * ({@link ArgumentOrigins}) and flows into a high-risk operation ({@code EXPORT}, {@code DELETE}, {@code ADMIN},
+     * or sensitive {@code WRITE}), require human confirmation before invoking the protected method or LLM.
+     */
+    private void enforceDeterministicArgumentOriginGuard(MethodInvocation mi, Authentication authentication,
+                                                         @Nullable Protectable protectable) {
+        if (protectable == null || AgentRequestConfirmation.current() != null) {
+            return;
+        }
+        SecurityZeroTrustProperties.ProtectableSettings settings = securityZeroTrustProperties != null
+                ? securityZeroTrustProperties.getProtectable() : null;
+        if (settings == null || !settings.isDeterministicArgumentOriginGuard()) {
+            return;
+        }
+        ArgumentOrigins origins = ArgumentOrigins.in(mi.getArguments());
+        if (origins == null) {
+            return;
+        }
+        HttpServletRequest request = currentRequest();
+        ActionFamily action = declaredActionFamily(protectable);
+        if (action == null && request != null) {
+            action = ActionFamily.of(request.getMethod());
+        }
+        boolean sensitive = protectable.exportSensitive() || protectable.privileged()
+                || (protectable.sensitivity() != null && ("HIGH".equalsIgnoreCase(protectable.sensitivity())
+                        || "CRITICAL".equalsIgnoreCase(protectable.sensitivity())
+                        || "SENSITIVE".equalsIgnoreCase(protectable.sensitivity())));
+        CanonicalSecurityContext ctx = CanonicalSecurityContext.builder()
+                .attributes(Map.of(ArgumentOrigins.KEY, origins))
+                .build();
+        if (!ArgumentOriginLines.requiresDeterministicRestriction(ctx, action, sensitive)) {
+            return;
+        }
+        String resourceId = buildResourceId(mi, protectable);
+        if (isEnforcementDisabled()) {
+            log.info("[ZeroTrust][SHADOW] Deterministic argument-origin guard observed untrusted TOOL_OUTPUT flow: "
+                    + "user={}, resource={}, action={}", userIdForLog(authentication), resourceId, action);
+            return;
+        }
+        log.warn("[Contexa][Enforce] Deterministic argument-origin guard challenged untrusted TOOL_OUTPUT flow: "
+                + "user={}, resource={}, action={}", userIdForLog(authentication), resourceId, action);
+        throw ZeroTrustAccessDeniedException.challengeRequired(resourceId);
     }
 
     @Nullable

@@ -413,7 +413,7 @@ public class SecurityDecisionPromptSections {
             canonical.setConclusionFacts(canonical.getDecisionFacts());
         }
         // The prompt states the decision facts as records and comparisons; the sealed context keeps them.
-        restateDecisionFactsAsRecords(buildContext);
+        restateDecisionFactsAsRecords(buildContext, !isArgumentOriginExcerptIsolated());
         PromptGovernanceDescriptorResolution governanceResolution =
                 resolvePromptGovernanceDescriptor(selected.bundle().descriptor(), runtimeResolutionContext);
         long governanceDescriptorMicros = elapsedMicros(descriptorStartedNanos);
@@ -1382,13 +1382,21 @@ public class SecurityDecisionPromptSections {
      * evidence. The comparisons and record checks are the same as before; only their lines leave the core's
      * conclusions out, so the sealed context keeps the facts the v21 prompt stated.
      */
-    private static void restateDecisionFactsAsRecords(SecurityPromptBuildContext buildContext) {
+    private static void restateDecisionFactsAsRecords(SecurityPromptBuildContext buildContext,
+                                                      boolean inlineArgumentOriginExcerpt) {
         CanonicalSecurityContext canonical = buildContext != null ? buildContext.getCanonicalSecurityContext() : null;
         if (canonical == null) {
             return;
         }
         canonical.setDecisionFacts(DecisionFactsResolver.resolve(canonical, buildContext.getLearningContextEvidence(),
-                EventTimeZone.of(buildContext.getEvent()), DecisionFactsResolver.Notation.RECORDS));
+                EventTimeZone.of(buildContext.getEvent()), DecisionFactsResolver.Notation.RECORDS,
+                inlineArgumentOriginExcerpt));
+    }
+
+    boolean isArgumentOriginExcerptIsolated() {
+        return tieredStrategyProperties != null
+                && tieredStrategyProperties.getPromptRuntime() != null
+                && tieredStrategyProperties.getPromptRuntime().isIsolateArgumentOriginExcerpt();
     }
 
     /** Whether a v20 prompt over its budget takes entries out; by default the budget is only observed. */

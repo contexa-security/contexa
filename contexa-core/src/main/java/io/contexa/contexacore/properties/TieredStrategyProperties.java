@@ -125,6 +125,11 @@ public class TieredStrategyProperties {
          */
         private boolean telemetryEnabled = true;
         private BudgetEnforcement budgetEnforcement = BudgetEnforcement.OBSERVE_ONLY;
+        /**
+         * Opt-in isolation of untrusted tool-output excerpts inside {@code ArgumentOrigin} lines: when enabled,
+         * {@code DECISION_FACTS} emits {@code see UNTRUSTED_TEXT[excerpt#N]} instead of inlining the raw excerpt.
+         */
+        private boolean isolateArgumentOriginExcerpt = false;
 
         public boolean isNativeStructuredOutputEnabledForProfile(String profileKey) {
             if (!nativeStructuredOutputEnabled) {
