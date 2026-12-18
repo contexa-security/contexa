@@ -32,6 +32,9 @@ import io.contexa.contexacore.properties.TieredStrategyProperties;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.time.Instant;
 import java.util.List;
@@ -527,6 +530,24 @@ class RequestInfoExtractorTest {
         assertThat(requestInfo.getTenantId()).isEqualTo("tenant-a");
         assertThat(requestInfo.getOrganizationId()).isEqualTo("org-a");
         assertThat(requestInfo.getIdentity()).isSameAs(failed);
+    }
+
+    @Test
+    @DisplayName("A verified OAuth2 JWT principal supplies tenantId from tid/tenant_id when official context and stamp do not")
+    void verifiedJwtPrincipalProvidesTenantIdWhenContextAndStampDoNot() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/contexa/api/agent-confirmations");
+        Jwt jwt = Jwt.withTokenValue("tok")
+                .header("alg", "RS256")
+                .subject("alice")
+                .claim("tid", "tenant-jwt-a")
+                .build();
+        JwtAuthenticationToken auth = new JwtAuthenticationToken(jwt, List.of());
+        SecurityContextHolder.getContext().setAuthentication(auth);
+        try {
+            assertThat(RequestInfoExtractor.extractTenantId(request)).isEqualTo("tenant-jwt-a");
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     private static MockHttpServletRequest stampedRequest(String tenantId, String organizationId) {

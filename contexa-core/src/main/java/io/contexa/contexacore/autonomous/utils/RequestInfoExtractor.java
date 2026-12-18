@@ -38,6 +38,12 @@ import lombok.Builder;
 import lombok.Getter;
 import org.springframework.lang.Nullable;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.util.ClassUtils;
+
+import java.security.Principal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -286,9 +292,16 @@ public final class RequestInfoExtractor {
         }
     }
 
+    private static final boolean JWT_CLASS_PRESENT = ClassUtils.isPresent(
+            "org.springframework.security.oauth2.jwt.Jwt",
+            RequestInfoExtractor.class.getClassLoader());
+
+    private static final String[] JWT_TENANT_CLAIM_NAMES = {"tenant_id", "tenantId", "tid", "tenant"};
+
     /**
      * The tenant the request belongs to: the official context's, else the one the user of the request's resolved
-     * identity states ({@link ContexaSubject#getTenantId()}), else the authentication stamp's.
+     * identity states ({@link ContexaSubject#getTenantId()}), else the authentication stamp's, else a verified
+     * OAuth2 JWT principal's tenant claim ({@code tenant_id}, {@code tenantId}, {@code tid}, {@code tenant}).
      */
     public static String extractTenantId(HttpServletRequest request) {
         Map<String, Object> officialContextFields = OfficialContextRequestAttributes.extractSnapshot(request);
@@ -296,7 +309,42 @@ public final class RequestInfoExtractor {
         return firstNonBlankText(
                 castToText(officialContextFields.get("tenantId")),
                 subject != null ? subject.getTenantId() : null,
-                authenticationStampAttribute(request, "tenantId", "tenant_id"));
+                authenticationStampAttribute(request, "tenantId", "tenant_id", "tid", "tenant"),
+                verifiedJwtTenantClaim(request));
+    }
+
+    private static String verifiedJwtTenantClaim(HttpServletRequest request) {
+        if (!JWT_CLASS_PRESENT) {
+            return null;
+        }
+        String fromRequest = request != null ? JwtClaimTenantReader.fromPrincipal(request.getUserPrincipal()) : null;
+        if (fromRequest != null) {
+            return fromRequest;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return JwtClaimTenantReader.fromPrincipal(auth);
+    }
+
+    /** Isolated inner class so {@code Jwt} is resolved only when Spring Security JOSE is on the classpath. */
+    private static final class JwtClaimTenantReader {
+
+        private JwtClaimTenantReader() {
+        }
+
+        static String fromPrincipal(Principal principal) {
+            Object candidate = principal instanceof Authentication auth ? auth.getPrincipal() : principal;
+            if (!(candidate instanceof Jwt jwt) || jwt.getClaims() == null) {
+                return null;
+            }
+            Map<String, Object> claims = jwt.getClaims();
+            for (String key : JWT_TENANT_CLAIM_NAMES) {
+                Object raw = claims.get(key);
+                if (raw instanceof String text && !text.isBlank()) {
+                    return text.trim();
+                }
+            }
+            return null;
+        }
     }
 
     public static Instant extractObservedAt(HttpServletRequest request) {
