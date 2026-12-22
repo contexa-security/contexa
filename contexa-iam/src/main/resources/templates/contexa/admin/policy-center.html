@@ -378,7 +378,7 @@
                             </div>
                             <div>
                                 <label class="manual-form-label" th:text="#{admin.policy.center.create.quick.policy.effect}">Effect</label>
-                                <select class="modern-select" id="qp-policy-effect">
+                                <select class="modern-select" id="qp-policy-effect" onchange="PolicyCenter.QuickPanel.updateRoleGaps()">
                                     <option value="ALLOW">ALLOW</option>
                                     <option value="DENY">DENY</option>
                                 </select>
@@ -399,7 +399,7 @@
                         <p class="text-sm" style="color: #94a3b8;" th:text="#{admin.policy.center.create.manual.subtitle}">Create precise access control policies by directly setting Target, Rule, and Condition.</p>
                     </div>
 
-                    <form id="manual-create-form" th:action="@{/contexa/admin/policy-center/create-policy}" method="post" th:object="${policy}" class="space-y-6" onsubmit="return PolicyCenter.Manual.validateAndSubmit(event)">
+                    <form id="manual-create-form" th:action="@{/contexa/admin/policy-center/create-policy}" method="post" th:object="${policy}" class="space-y-6" onsubmit="return PolicyCenter.Manual.validateAndSubmit(event)" th:data-refused="${typedPolicy != null} ? 'true' : null">
                         <div class="manual-form-section">
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                 <div>
@@ -696,6 +696,7 @@
                         <div class="flex gap-4 text-sm" style="color: #94a3b8;">
                             <span id="health-conflict-count"></span>
                             <span id="health-duplicate-count"></span>
+                            <span id="health-note-count"></span>
                         </div>
                     </div>
                     <div id="health-details" class="mt-3 hidden"></div>
@@ -1231,6 +1232,8 @@
      th:data-mt-source="#{policy.center.js.manual.target.source}"
      th:data-validation-conflict="#{msg.policy.validation.conflict}"
      th:data-validation-duplicate="#{msg.policy.validation.duplicate}"
+     th:data-validation-notes="#{msg.policy.validation.notes}"
+     th:data-validation-note="#{msg.policy.validation.note}"
      th:data-validation-blocked="#{msg.policy.validation.blocked}"
      th:data-validation-confirm="#{msg.policy.validation.confirm}"
      th:data-validation-checking="#{msg.policy.validation.checking}"
@@ -1297,6 +1300,7 @@
      th:data-multi-left-out="#{policy.center.js.multi.left.out}"
      th:data-select-role-required="#{policy.center.js.select.role.required}"
      th:data-role-gap="#{policy.center.js.role.gap}"
+     th:data-role-gap-deny="#{policy.center.js.role.gap.deny}"
      th:data-mt-identifier-slash="#{policy.center.manual.target.identifier.slash}"
      th:data-validation-review="#{msg.policy.validation.review}"
      th:data-sim-search-user="#{admin.policy.center.simulator.search.user.placeholder}"
@@ -1308,6 +1312,7 @@
      th:data-sim-assume-failed="#{policy.center.js.sim.assume.failed}"
      th:data-delete-impact-removed="#{policy.center.js.delete.impact.removed}"
      th:data-delete-impact-kept="#{policy.center.js.delete.impact.kept}"
+     th:data-delete-impact-opened="#{policy.center.js.delete.impact.opened}"
      th:data-delete-impact-failed="#{policy.center.js.delete.impact.failed}">
 </div>
 

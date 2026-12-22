@@ -64,6 +64,7 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -283,7 +284,70 @@ class PolicyCenterCommandServiceTest {
 
             AuthorityProbe.Outcome holder = AuthorityProbe.evaluate(expression, "ROLE_USER", "READ", "X");
             assertThat(holder.granted()).isFalse();
-            assertThat(holder.asked()).containsExactly("ROLE_USER", injected);
+            assertThat(holder.asked()).containsExactly("ROLE_USER", injected.toUpperCase(Locale.ROOT));
+        }
+
+        @Test
+        @DisplayName("a CRUD permission is asked for as its holders are given it, in upper case")
+        void aCrudPermissionIsAskedForAsItIsGranted() {
+            assertThat(AuthorityProbe.evaluate(batchCreatedExpression("ROLE_USER", "read"), "ROLE_USER", "READ")
+                    .granted()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a role that was deleted since refuses the whole batch with its number: no policy is made without it")
+        void aDeletedRoleRefusesTheBatch() {
+            BatchCreateRequest request = twoResources();
+            request.setRoleIds(new LinkedHashSet<>(List.of(1200L, 10L, 11L)));
+            when(roleService.getRole(10L)).thenReturn(Role.builder().id(10L).roleName("USER").build());
+            when(roleService.getRole(11L)).thenThrow(new IllegalArgumentException("Role not found"));
+            when(roleService.getRole(1200L)).thenThrow(new IllegalArgumentException("Role not found"));
+
+            PolicyBatchCreateResponse res = service.batchCreatePolicies(request);
+
+            assertThat(res.success()).isFalse();
+            assertThat(res.message()).isEqualTo("msg.policy.validation.role.gone");
+            verify(messageSource).getMessage(eq("msg.policy.validation.role.gone"), eq(new Object[]{"11, 1200"}),
+                    any(Locale.class));
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("a resource whose permission was deleted since is an error of the batch, the other is made")
+        void aDeletedPermissionIsAnErrorOfItsItem() {
+            BatchCreateRequest request = twoResources();
+            request.setRoleIds(Set.of(10L));
+            request.getItems().get(0).setPermissionId(70L);
+            request.getItems().get(1).setPermissionId(71L);
+            when(roleService.getRole(10L)).thenReturn(Role.builder().id(10L).roleName("USER").build());
+            when(permissionRepository.findById(70L)).thenReturn(Optional.empty());
+            when(permissionRepository.findById(71L)).thenReturn(Optional.of(Permission.builder().id(71L).build()));
+
+            PolicyBatchCreateResponse res = service.batchCreatePolicies(request);
+
+            assertThat(res.results()).extracting(PolicyBatchItemResponse::status).containsExactly("ERROR", "CREATED");
+            verify(messageSource).getMessage(eq("msg.policy.validation.permission.gone"), eq(new Object[]{"70"}),
+                    any(Locale.class));
+            verify(policyRepository).save(any());
+        }
+
+        private BatchCreateRequest twoResources() {
+            List<BatchCreateRequest.BatchItem> items = new ArrayList<>();
+            for (String address : List.of("/api/one", "/api/two")) {
+                BatchCreateRequest.BatchItem item = new BatchCreateRequest.BatchItem();
+                item.setResourceIdentifier(address);
+                item.setCrudPermissions(Set.of("READ"));
+                items.add(item);
+            }
+            BatchCreateRequest request = new BatchCreateRequest();
+            request.setItems(items);
+            request.setEffect(Policy.Effect.ALLOW);
+            when(policyRepository.findAllWithDetails()).thenReturn(new ArrayList<>());
+            PolicyValidationReport report = mock(PolicyValidationReport.class);
+            when(report.canCreate()).thenReturn(true);
+            when(policyValidationService.validate(any(), any())).thenReturn(report);
+            when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            return request;
         }
 
         @Test

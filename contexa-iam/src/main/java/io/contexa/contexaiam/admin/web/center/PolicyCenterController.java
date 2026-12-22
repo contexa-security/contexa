@@ -222,15 +222,17 @@ public class PolicyCenterController {
 
     // ==================== Manual Mode ====================
 
+    /** A refused policy goes back to the manual form with the cause and what was typed. */
     @PostMapping("/create-policy")
     public String createPolicyFromCenter(@ModelAttribute PolicyCenterPolicyRequest request, RedirectAttributes ra) {
         PolicyActionResponse response = policyCenterCommandService.createPolicyFromCenter(request);
         if (Boolean.TRUE.equals(response.success())) {
             ra.addFlashAttribute("message", response.message());
-        } else {
-            ra.addFlashAttribute("errorMessage", response.message());
+            return "redirect:/contexa/admin/policy-center?tab=list";
         }
-        return "redirect:/contexa/admin/policy-center?tab=list";
+        ra.addFlashAttribute("errorMessage", response.message());
+        ra.addFlashAttribute("typedPolicy", request);
+        return "redirect:/contexa/admin/policy-center?tab=create";
     }
 
     // ==================== Policy Validation API ====================

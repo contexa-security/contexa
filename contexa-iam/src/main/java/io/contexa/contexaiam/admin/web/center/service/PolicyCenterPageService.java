@@ -98,7 +98,7 @@ public class PolicyCenterPageService {
         model.addAttribute("serviceOwners", serviceOwners);
         model.addAttribute("criteria", criteria);
 
-        model.addAttribute("policy", PolicyCenterPolicyRequest.emptyForForm());
+        model.addAttribute("policy", policyOfTheForm(model));
 
         // A page before the first is the first; a page after the last is the last
         Pageable policyPageable = PageRequest.of(Math.max(0, policyPage), POLICY_PAGE_SIZE, POLICY_ORDER);
@@ -174,9 +174,15 @@ public class PolicyCenterPageService {
         model.addAttribute("resourcePage", Page.empty());
         model.addAttribute("serviceOwners", Collections.emptySet());
         model.addAttribute("criteria", criteria);
-        model.addAttribute("policy", PolicyCenterPolicyRequest.emptyForForm());
+        model.addAttribute("policy", policyOfTheForm(model));
         model.addAttribute("policyPage", Page.empty());
         model.addAttribute("errorMessage", errorMessage);
+    }
+
+    /** What the manual form shows: the policy just refused as it was typed, or an empty one. */
+    private static PolicyCenterPolicyRequest policyOfTheForm(Model model) {
+        return model.getAttribute("typedPolicy") instanceof PolicyCenterPolicyRequest typed
+                ? typed.forForm() : PolicyCenterPolicyRequest.emptyForForm();
     }
 
     private Policy.ApprovalStatus parseApprovalStatus(String approvalStatus) {

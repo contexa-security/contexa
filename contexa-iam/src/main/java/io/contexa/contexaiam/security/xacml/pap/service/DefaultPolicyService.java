@@ -43,6 +43,7 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyTargetCheck;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
+import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder;
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
@@ -66,11 +67,15 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -105,6 +110,10 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
 
     @Setter
     private PolicyReloadBroadcaster policyReloadBroadcaster;
+
+    /** Tells which addresses a deletion leaves open to every signed-in user; without it the deletion names none. */
+    @Setter
+    private UnprotectedTargetFinder unprotectedTargetFinder;
 
     /** Tells the open sessions of permissions deleted with a policy; without it they learn of it at the next sign-in. */
     private ApplicationEventPublisher applicationEventPublisher;
@@ -192,12 +201,14 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         Policy existingPolicy = findById(policyDto.getId());
         checkFormValues(policyDto);
         validateConditionExpressions(policyDto);
+        refuseEditOfAnOlderState(existingPolicy, policyDto.getUpdatedAt());
         refuseSeedChange(policyDto.getId(), policyDto);
         policyVersionService.createVersion(existingPolicy,
                 PolicyVersion.ChangeType.UPDATED, policyDto.getChangeReason());
 
         Set<TargetKey> targetedBefore = targetKeys(existingPolicy);
         updateEntityFromDto(existingPolicy, policyDto);
+        existingPolicy.setUpdatedAt(LocalDateTime.now());
         validateConflicts(existingPolicy);
         policyEnrichmentService.enrichPolicyWithFriendlyDescription(existingPolicy);
         Policy updatedPolicy = policyRepository.save(existingPolicy);
@@ -218,7 +229,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         refuseSeedRemoval(policy);
         Set<TargetKey> targeted = targetKeys(policy);
 
-        auditPolicyChange(AuditEventCategory.POLICY_DELETED, policy);
+        auditPolicyDeletion(policy, changeReason);
         policyVersionService.deleteByPolicyId(id);
         policyRepository.deleteById(id);
         releaseResources(targeted, id);
@@ -303,7 +314,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         }
 
         String policyName = "AUTO_POLICY_FOR_PERM_" + permission.getName();
-        String expression = SpelLiteral.hasAuthority(permission.getName());
+        String expression = SpelLiteral.hasPermissionAuthority(permission.getName());
 
         PolicyDto policyDto = PolicyDto.builder()
                 .name(policyName)
@@ -360,8 +371,8 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         // Cleanup: revert resources and delete auto-created permissions
         cleanupResourcesForPolicy(policy, id);
 
-        // Audit before delete
-        auditPolicyChange(AuditEventCategory.POLICY_DELETED, policy);
+        // Audit before delete: the versions go with the policy, so the reason is kept nowhere else
+        auditPolicyDeletion(policy, changeReason);
 
         // Delete policy versions
         policyVersionService.deleteByPolicyId(id);
@@ -379,7 +390,8 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         Policy policy = findById(id);
         Cleanup cleanup = cleanupOf(policy, id);
         return new PolicyDeletionImpact(policy.getName(), namesOf(cleanup.permissionsToDelete()),
-                namesOf(cleanup.permissionsToKeep()));
+                namesOf(cleanup.permissionsToKeep()), unprotectedTargetFinder == null ? List.of()
+                : unprotectedTargetFinder.leftWithoutPolicy(policy.getTargets(), Set.of(id)));
     }
 
     private static List<String> namesOf(List<Permission> permissions) {
@@ -593,6 +605,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
                 i18n("msg.policy.version.before.rollback", versionNumber));
         Set<TargetKey> targetedBefore = targetKeys(existingPolicy);
         updateEntityFromDto(existingPolicy, snapshotDto);
+        existingPolicy.setUpdatedAt(LocalDateTime.now());
         validateConflicts(existingPolicy);
         policyEnrichmentService.enrichPolicyWithFriendlyDescription(existingPolicy);
         Policy savedPolicy = policyRepository.save(existingPolicy);
@@ -760,10 +773,26 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         });
     }
 
-    /** An edit that would widen what a seed policy lets through is refused. */
+    /**
+     * An edit of the policy as it was before another administrator saved it is refused instead of undoing that save. The
+     * form says which state it was opened with by the time of the last change, or of the creation when there was none; a
+     * caller that says nothing is taken as before. Two readings of one time may differ by the rounding of the database,
+     * which keeps microseconds.
+     */
+    private static void refuseEditOfAnOlderState(Policy policy, LocalDateTime opened) {
+        LocalDateTime current = policy.getUpdatedAt() != null ? policy.getUpdatedAt() : policy.getCreatedAt();
+        if (opened == null || current == null
+                || Duration.between(opened, current).abs().compareTo(Duration.of(1, ChronoUnit.MICROS)) < 0) {
+            return;
+        }
+        throw new OptimisticLockingFailureException("Policy " + policy.getId() + " was changed at " + current
+                + ", after the edit was opened (" + opened + ")");
+    }
+
+    /** An edit that would widen what a seed policy lets through, or close the sign-in page, is refused. */
     private void refuseSeedChange(Long policyId, PolicyDto dto) {
         SeedPolicyGuard.refuseChange(policyId, dto).ifPresent(key -> {
-            log.warn("Widening edit of seed policy refused. policyId={}", policyId);
+            log.warn("Edit of seed policy refused. policyId={}", policyId);
             throw new IllegalStateException(i18n(key, policyId));
         });
     }
@@ -791,13 +820,31 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         auditPolicyChange(category, policy, category.name());
     }
 
+    /** The deletion of the policy in the audit log, with the reason given for it. */
+    private void auditPolicyDeletion(Policy policy, String reason) {
+        auditPolicyChange(AuditEventCategory.POLICY_DELETED, policy, AuditEventCategory.POLICY_DELETED.name(),
+                reason == null || reason.isBlank() ? null : reason.trim());
+    }
+
     /** A change of the policy in the audit log, its action the change made (an approval, a rejection, the category). */
     private void auditPolicyChange(AuditEventCategory category, Policy policy, String action) {
+        auditPolicyChange(category, policy, action, null);
+    }
+
+    private void auditPolicyChange(AuditEventCategory category, Policy policy, String action, String reason) {
         try {
             String principal = "SYSTEM";
             var auth = SecurityContextHolder.getContext().getAuthentication();
             if (auth != null && auth.getName() != null) principal = auth.getName();
 
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("policyId", policy.getId() != null ? policy.getId() : 0L);
+            details.put("policyName", policy.getName() != null ? policy.getName() : "");
+            details.put("effect", policy.getEffect() != null ? policy.getEffect().name() : "");
+            details.put("source", policy.getSource() != null ? policy.getSource().name() : "");
+            if (reason != null) {
+                details.put("reason", reason);
+            }
             centralAuditFacade.recordAsync(AuditRecord.builder()
                     .eventCategory(category)
                     .principalName(principal)
@@ -806,11 +853,8 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
                     .action(action)
                     .decision("SUCCESS")
                     .outcome("SUCCESS")
-                    .details(Map.of(
-                            "policyId", policy.getId() != null ? policy.getId() : 0L,
-                            "policyName", policy.getName() != null ? policy.getName() : "",
-                            "effect", policy.getEffect() != null ? policy.getEffect().name() : "",
-                            "source", policy.getSource() != null ? policy.getSource().name() : ""))
+                    .reason(reason)
+                    .details(details)
                     .build());
         } catch (Exception e) {
             log.error("Failed to audit policy change: {}", policy.getName(), e);

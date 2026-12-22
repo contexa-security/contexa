@@ -31,11 +31,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /**
  * Manages policy version history, rollback, and diff comparison.
@@ -43,6 +47,13 @@ import java.util.Set;
 @Slf4j
 @RequiredArgsConstructor
 public class PolicyVersionService {
+
+    /** What the server writes into a snapshot itself: a difference in it is no change an administrator made. */
+    private static final Set<String> NOT_COMPARED = Set.of("id", "createdAt", "updatedAt", "friendlyDescription",
+            "changeReason", "aigenerated");
+    /** Lists whose order means nothing: a policy keeps its targets, rules and conditions without one. */
+    private static final Set<String> WITHOUT_ORDER = Set.of("targets", "rules", "conditions");
+    private static final Set<String> ANY_METHOD = Set.of("", "ALL", "ANY");
 
     private final PolicyVersionRepository versionRepository;
     private final ObjectMapper objectMapper;
@@ -127,10 +138,12 @@ public class PolicyVersionService {
             allKeys.addAll(map1.keySet());
             allKeys.addAll(map2.keySet());
 
+            allKeys.removeAll(NOT_COMPARED);
+
             for (String key : allKeys) {
                 Object val1 = map1.get(key);
                 Object val2 = map2.get(key);
-                if (!Objects.equals(val1, val2)) {
+                if (!Objects.equals(comparable(key, val1), comparable(key, val2))) {
                     changes.add(Map.of(
                             "field", key,
                             "before", val1 != null ? val1.toString() : "",
@@ -142,6 +155,32 @@ public class PolicyVersionService {
             log.error("Failed to compare versions {} and {} for policy {}", v1, v2, policyId, e);
             return List.of();
         }
+    }
+
+    /**
+     * A value of a snapshot as it is compared: the targets, the rules and the conditions in one order, whichever they
+     * were written in, and a target that is not limited to a method always as ANY.
+     */
+    private static Object comparable(String key, Object value) {
+        if (value instanceof Map<?, ?> fields) {
+            Map<String, Object> comparable = new TreeMap<>();
+            fields.forEach((name, field) -> {
+                if (!NOT_COMPARED.contains(String.valueOf(name))) {
+                    comparable.put(String.valueOf(name), comparable(String.valueOf(name), field));
+                }
+            });
+            return comparable;
+        }
+        if (value instanceof List<?> values) {
+            Stream<Object> comparable = values.stream().map(item -> comparable("", item));
+            return WITHOUT_ORDER.contains(key)
+                    ? comparable.sorted(Comparator.comparing(String::valueOf)).toList() : comparable.toList();
+        }
+        if ("httpMethod".equals(key)) {
+            String method = value == null ? "" : value.toString().trim().toUpperCase(Locale.ROOT);
+            return ANY_METHOD.contains(method) ? "ANY" : method;
+        }
+        return value;
     }
 
     @Transactional(transactionManager = "contexaTransactionManager")

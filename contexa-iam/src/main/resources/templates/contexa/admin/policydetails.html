@@ -30,6 +30,8 @@
 
             <form id="policy-edit-form" th:action="${policy.id != null} ? @{/contexa/admin/policies/{id}/edit(id=${policy.id})} : @{/contexa/admin/policies}" method="post" th:object="${policy}" class="space-y-6" onsubmit="return PolicyDetailValidation.validateAndSubmit(event)">
                 <input type="hidden" th:field="*{id}" th:if="${policy.id != null}" />
+                <!-- The state of the policy the form was opened with: an edit another administrator came before is refused -->
+                <input type="hidden" name="updatedAt" th:value="${policy.updatedAt != null ? policy.updatedAt : policy.createdAt}" th:if="${policy.id != null}" />
 
                 <div class="modern-card p-6 space-y-4">
                     <h2 class="text-lg font-semibold" style="color:#e2e8f0;">
@@ -261,7 +263,7 @@
         <div id="validation-result-content" class="space-y-3"></div>
         <div class="flex justify-end gap-3 mt-4">
             <button type="button" onclick="PolicyDetailValidation.closeModal()" class="dark-btn-secondary px-4 py-2" th:text="#{common.close}">Close</button>
-            <button type="button" id="validation-proceed-btn" onclick="PolicyDetailValidation.proceed()" class="modern-btn-primary px-4 py-2 hidden"><i class="fas fa-check mr-1"></i> <span th:text="#{msg.policy.validation.confirm}">Proceed</span></button>
+            <button type="button" id="validation-proceed-btn" onclick="PolicyDetailValidation.proceed()" class="modern-btn-primary px-4 py-2 hidden"><i class="fas fa-check mr-1"></i> <span th:text="#{admin.policy.center.validation.proceed}">Proceed</span></button>
         </div>
     </div>
 </div>
@@ -360,6 +362,8 @@ function updateIndices() {
         rb.querySelectorAll('.condition-block').forEach(function(cb,ci) { cb.querySelectorAll('[name]').forEach(function(e) { e.name = e.name.replace(/conditions\[\d+\]/,'conditions['+ci+']'); }); });
     });
 }
+// The priority typed, 0 and a negative one too; the usual one only when the field is empty.
+function priorityOf(value) { var priority = parseInt(value, 10); return isNaN(priority) ? 100 : priority; }
 var PolicyDetailUI = {
     runImpactAnalysis: function() {
         var form = document.getElementById('policy-edit-form');
@@ -369,7 +373,7 @@ var PolicyDetailUI = {
             name: formData.get('name'),
             description: formData.get('description'),
             effect: formData.get('effect'),
-            priority: parseInt(formData.get('priority')) || 100,
+            priority: priorityOf(formData.get('priority')),
             targets: [],
             rules: []
         };
@@ -540,8 +544,10 @@ var PolicyVersionUI = {
     compare: function() {
         var checked = document.querySelectorAll('.version-compare-cb:checked');
         if (checked.length !== 2) return;
-        var v1 = parseInt(checked[0].value);
-        var v2 = parseInt(checked[1].value);
+        // The list shows the newest version first; the older one is what was before
+        var versions = [Number(checked[0].value), Number(checked[1].value)];
+        var v1 = Math.min.apply(null, versions);
+        var v2 = Math.max.apply(null, versions);
 
         var resultDiv = document.getElementById('version-compare-result');
         resultDiv.classList.remove('hidden');
@@ -718,6 +724,11 @@ var PolicyVersionUI = {
     }
 };
 
+// The browser may bring the page back as it was left, with the form already sent.
+window.addEventListener('pageshow', function(event) {
+    if (event.persisted) delete document.getElementById('policy-edit-form').dataset.sent;
+});
+
 var PolicyDetailValidation = {
     _resolve: null,
 
@@ -729,7 +740,7 @@ var PolicyDetailValidation = {
             name: formData.get('name'),
             description: formData.get('description'),
             effect: formData.get('effect'),
-            priority: parseInt(formData.get('priority')) || 100,
+            priority: priorityOf(formData.get('priority')),
             targets: [],
             rules: []
         };
@@ -768,7 +779,7 @@ var PolicyDetailValidation = {
                 this.showModal(validation, false);
                 return false;
             }
-            if (validation.conflicts.length > 0 || validation.duplicates.length > 0) {
+            if (validation.conflicts.length > 0 || validation.duplicates.length > 0 || (validation.notes || []).length > 0) {
                 var proceed = await new Promise(function(resolve) {
                     PolicyDetailValidation._resolve = resolve;
                     PolicyDetailValidation.showModal(validation, true);
@@ -782,7 +793,9 @@ var PolicyDetailValidation = {
             if (!window.confirm(unavailable.replace('{0}', valErr.message || ''))) return false;
         }
         var form = document.getElementById('policy-edit-form');
-        form.removeAttribute('onsubmit');
+        // Sent once: a second press would send the state the first one has just changed, which is refused as an older one
+        if (form.dataset.sent) return false;
+        form.dataset.sent = 'true';
         form.submit();
         return false;
     },
@@ -815,6 +828,14 @@ var PolicyDetailValidation = {
                 html += '<div class="p-3 rounded-lg" style="background:rgba(30,41,59,0.6);border:1px solid rgba(168,85,247,0.3);">'
                     + '<span class="text-xs" style="color:#c084fc;">' + PolicyDetailValidation.escapeHtml(d.type) + '</span> '
                     + '<span class="text-sm" style="color:#e2e8f0;">' + PolicyDetailValidation.escapeHtml(d.reason) + '</span></div>';
+            });
+        }
+        if (validation.notes && validation.notes.length > 0) {
+            var notesTitle = /*[[#{msg.policy.validation.notes}]]*/ 'Check before saving';
+            html += '<h4 class="text-sm font-bold mt-3" style="color:#fbbf24;"><i class="fas fa-exclamation-circle mr-1"></i> ' + notesTitle + ' (' + validation.notes.length + ')</h4>';
+            validation.notes.forEach(function(n) {
+                html += '<div class="p-3 rounded-lg" style="background:rgba(30,41,59,0.6);border:1px solid rgba(251,191,36,0.3);">'
+                    + '<span class="text-sm" style="color:#e2e8f0;">' + PolicyDetailValidation.escapeHtml(n.message) + '</span></div>';
             });
         }
         if (!html) {

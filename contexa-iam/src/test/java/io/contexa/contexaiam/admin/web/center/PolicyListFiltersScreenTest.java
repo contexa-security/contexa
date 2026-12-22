@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.center;
 
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyActionResponse;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterAnalysisService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterCommandService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterPageService;
@@ -39,6 +40,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.spring6.view.ThymeleafViewResolver;
@@ -62,6 +64,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -76,6 +80,7 @@ class PolicyListFiltersScreenTest {
 
     private final PolicyService policies = mock(PolicyService.class);
     private final PolicyValidationService validation = mock(PolicyValidationService.class);
+    private final PolicyCenterCommandService commands = mock(PolicyCenterCommandService.class);
     private MockMvc mvc;
 
     @BeforeEach
@@ -97,7 +102,7 @@ class PolicyListFiltersScreenTest {
         views.setTemplateEngine(engine());
         views.setCharacterEncoding("UTF-8");
         mvc = MockMvcBuilders.standaloneSetup(new PolicyCenterController(messages(), pages,
-                        mock(PolicyCenterQueryService.class), mock(PolicyCenterCommandService.class),
+                        mock(PolicyCenterQueryService.class), commands,
                         mock(PolicyCenterAnalysisService.class)))
                 .setViewResolvers(views).setCustomArgumentResolvers(new PageableHandlerMethodArgumentResolver()).build();
     }
@@ -151,6 +156,50 @@ class PolicyListFiltersScreenTest {
         assertThat(pageLinks(last)).extracting(link -> Integer.parseInt(link.replaceAll(".*policyPage=(-?\\d+).*", "$1")))
                 .allMatch(number -> number >= 0 && number <= 4).contains(3, 4);
         assertThat(first).contains("class=\"modern-pagination flex-wrap justify-center\"");
+    }
+
+    @Test
+    @DisplayName("a manual policy that was refused comes back to the create tab with everything that was typed")
+    void aRefusedManualPolicyComesBackAsItWasTyped() throws Exception {
+        when(commands.createPolicyFromCenter(any())).thenReturn(new PolicyActionResponse(false, "the name is taken", null));
+        MvcResult refused = mvc.perform(post("/contexa/admin/policy-center/create-policy")
+                        .param("name", "Orders <export>").param("description", "Who may export").param("effect", "DENY")
+                        .param("priority", "0")
+                        .param("targets[0].targetType", "URL").param("targets[0].httpMethod", "POST")
+                        .param("targets[0].targetIdentifier", "/orders/export")
+                        .param("targets[1].targetType", "METHOD").param("targets[1].httpMethod", "ALL")
+                        .param("targets[1].targetIdentifier", "io.shop.Orders.export()")
+                        .param("rules[0].description", "At night")
+                        .param("rules[0].conditions[0].expression", "hasRole('TEMP')")
+                        .param("rules[0].conditions[0].authorizationPhase", "PRE_AUTHORIZE")
+                        .param("rules[0].conditions[1].expression", "!#isBusinessHours()")
+                        .param("rules[0].conditions[1].authorizationPhase", "POST_AUTHORIZE"))
+                .andExpect(redirectedUrl("/contexa/admin/policy-center?tab=create")).andReturn();
+
+        String page = mvc.perform(get("/contexa/admin/policy-center?tab=create").locale(Locale.ENGLISH)
+                .flashAttrs(refused.getFlashMap())).andReturn().getResponse().getContentAsString();
+        String form = page.substring(page.indexOf("<form id=\"manual-create-form\""));
+        form = form.substring(0, form.indexOf("</form>"));
+
+        assertThat(page).contains("the name is taken");
+        assertThat(form).contains("data-refused=\"true\"", "value=\"Orders &lt;export&gt;\"", "value=\"Who may export\"",
+                        "value=\"/orders/export\"", "value=\"io.shop.Orders.export()\"", "value=\"At night\"",
+                        "value=\"hasRole(&#39;TEMP&#39;)\"", "value=\"!#isBusinessHours()\"")
+                .containsPattern("<option value=\"DENY\"[^>]*selected=\"selected\"")
+                .containsPattern("name=\"priority\"[^>]*value=\"0\"")
+                .containsPattern("<option value=\"POST\"[^>]*selected=\"selected\"")
+                .containsPattern("<option value=\"METHOD\"[^>]*selected=\"selected\"")
+                .containsPattern("<option value=\"POST_AUTHORIZE\"[^>]*selected=\"selected\"");
+        assertThat(page("tab=create", Locale.ENGLISH)).doesNotContain("data-refused").doesNotContain("/orders/export");
+    }
+
+    @Test
+    @DisplayName("the page hands its script the sentences for a DENY policy, the targets a deletion opens and what to check")
+    void thePageHasTheSentencesOfItsScript() throws Exception {
+        assertThat(page("tab=create", Locale.KOREAN))
+                .containsPattern("data-role-gap-deny=\"[^\"]*이 거부 정책은 역할과 권한을 함께 가진 사람만 막으므로[^\"]*\"")
+                .containsPattern("data-delete-impact-opened=\"[^\"]*이 정책만 지킵니다: \\{0}[^\"]*\"")
+                .contains("data-validation-notes=\"저장하기 전에 확인하세요\"", "id=\"health-note-count\"");
     }
 
     // ----- the drawn page -----

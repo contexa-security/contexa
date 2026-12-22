@@ -18,6 +18,7 @@ package io.contexa.contexaiam.security.xacml.pap.analysis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
@@ -123,6 +124,15 @@ class AIPolicyValidatorTest {
             assertThat(report.items().stream()
                     .filter(i -> "Referential Integrity".equals(i.checkName()))
                     .findFirst().get().result()).isEqualTo(CheckResult.PASS);
+        }
+
+        @Test
+        @DisplayName("a permission named in lower case, asked for as it is granted, is a permission that exists")
+        void aPermissionInLowerCaseExists() {
+            when(permissionRepository.findAllByNameIn(Set.of("ORDERS.EXPORT"))).thenReturn(List.of(new Permission()));
+            Policy policy = buildPolicy("hasAuthority('ORDERS.EXPORT')");
+
+            assertThat(validator.validate(policy).canApprove()).isTrue();
         }
 
         @Test

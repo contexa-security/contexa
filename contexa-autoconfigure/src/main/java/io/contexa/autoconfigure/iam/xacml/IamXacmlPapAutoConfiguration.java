@@ -128,8 +128,12 @@ public class IamXacmlPapAutoConfiguration {
     public PolicyDuplicateDetector policyDuplicateDetector(
             PolicyRepository policyRepository,
             BeanFactory beanFactory,
-            MessageSource messageSource) {
-        return new PolicyDuplicateDetector(policyRepository, ContexaOwnBeans.roleHierarchy(beanFactory), messageSource);
+            MessageSource messageSource,
+            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
+        PolicyDuplicateDetector detector = new PolicyDuplicateDetector(policyRepository,
+                ContexaOwnBeans.roleHierarchy(beanFactory), messageSource);
+        policyCombiningProperties.ifAvailable(detector::setCombiningProperties);
+        return detector;
     }
 
     @Bean(name = "contexaPolicyValidationService")
@@ -249,12 +253,14 @@ public class IamXacmlPapAutoConfiguration {
             PolicySimulator contexaPolicySimulator,
             MessageSource messageSource,
             AIPolicyValidator contexaAiPolicyValidator,
+            ObjectProvider<UnprotectedTargetFinder> unprotectedTargetFinder,
             ObjectProvider<PolicyReloadBroadcaster> policyReloadBroadcasterProvider) {
         DefaultPolicyService service = new DefaultPolicyService(
                 policyRepository, policyRetrievalPoint, authorizationManager,
                 contexaPolicyEnrichmentService, eventBus, permissionRepository, managedResourceRepository,
                 contexaCentralAuditFacade, contexaPolicyConflictAnalyzer, contexaPolicyValidationService,
                 contexaPolicyVersionService, contexaPolicyImpactAnalyzer, contexaPolicySimulator, messageSource, contexaAiPolicyValidator);
+        unprotectedTargetFinder.ifAvailable(service::setUnprotectedTargetFinder);
         policyReloadBroadcasterProvider.ifAvailable(service::setPolicyReloadBroadcaster);
         return service;
     }

@@ -113,6 +113,24 @@ class SeedPolicyGuardTest {
         assertThat(SeedPolicyGuard.refuseChange(1L, noTarget)).contains(SeedPolicyGuard.LOGIN_CHANGE_REFUSED);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"hasRole('ADMIN')", "isAuthenticated()", "denyAll", "!permitAll", "permitAll and denyAll"})
+    @DisplayName("policy 1 may not close the sign-in page: its condition stays permitAll")
+    void policyOneMayNotCloseTheSignInPage(String condition) {
+        assertThat(SeedPolicyGuard.refuseChange(1L, dto(Policy.Effect.ALLOW, "URL", LOGIN, "ANY", condition)))
+                .contains(SeedPolicyGuard.LOGIN_CHANGE_REFUSED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"permitAll", " permitAll ", "permitAll()", "(permitAll)", "", "  "})
+    @DisplayName("policy 1 stays open to everyone with permitAll, however it is written, or with no condition")
+    void policyOneStaysOpen(String condition) {
+        assertThat(SeedPolicyGuard.refuseChange(1L, dto(Policy.Effect.ALLOW, "URL", LOGIN, "ANY", condition))).isEmpty();
+        PolicyDto noRule = dto(Policy.Effect.ALLOW, "URL", LOGIN, "ANY", condition);
+        noRule.setRules(List.of());
+        assertThat(SeedPolicyGuard.refuseChange(1L, noRule)).isEmpty();
+    }
+
     @Test
     @DisplayName("any other policy may be edited freely")
     void otherPoliciesAreNotGuarded() {

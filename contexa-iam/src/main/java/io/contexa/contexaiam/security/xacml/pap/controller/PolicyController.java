@@ -159,6 +159,10 @@ public class PolicyController {
         shown.setDescription(typed.getDescription());
         shown.setEffect(typed.getEffect());
         shown.setPriority(typed.getPriority());
+        if (typed.getUpdatedAt() != null) {
+            // What was typed belongs to the state it was opened with: saved again as it is, it is still refused
+            shown.setUpdatedAt(typed.getUpdatedAt());
+        }
         if (typed.getTargets() != null && !typed.getTargets().isEmpty()) {
             shown.setTargets(typed.getTargets());
         }
