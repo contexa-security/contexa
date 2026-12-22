@@ -32,8 +32,10 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -194,6 +196,7 @@ public class OAuth2TokenService implements TokenService {
         OAuth2Authorization authorization = authorizationService.findByToken(refreshToken, OAuth2TokenType.REFRESH_TOKEN);
         if (authorization == null) {
             log.warn("OAuth2Authorization not found for refresh token");
+            presentUnknownRefreshToken(refreshToken);
             throw new OAuth2AuthenticationException(
                     new OAuth2Error("invalid_token", "Authorization not found", null));
         }
@@ -262,6 +265,30 @@ public class OAuth2TokenService implements TokenService {
                 : refreshToken;
 
         return new RefreshResult(newAccessToken, newRefreshToken);
+    }
+
+    /**
+     * Sends a refresh token that no authorization holds through the refresh_token grant like any other, for the token
+     * endpoint to refuse. A rotated token is not in the store any more, and the endpoint's refresh provider is the one
+     * place that recognizes its reuse and revokes what was issued from it (RFC 9700 section 4.14.2). The endpoint's
+     * refusal ({@code invalid_grant}) reaches the caller.
+     */
+    private void presentUnknownRefreshToken(String refreshToken) {
+        ClientRegistration clientRegistration = clientRegistrationRepository.findByRegistrationId(CLIENT_REGISTRATION_ID);
+        if (clientRegistration == null) {
+            return;
+        }
+        // The token names nobody, and Spring's client sends the grant only when the access token it holds is due.
+        Authentication nobody = new AnonymousAuthenticationToken(CLIENT_REGISTRATION_ID, "anonymousUser",
+                AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+        OAuth2AccessToken dueAccessToken = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "none",
+                Instant.EPOCH, Instant.EPOCH.plusSeconds(1));
+        OAuth2AuthorizeRequest.Builder builder = OAuth2AuthorizeRequest
+                .withAuthorizedClient(new OAuth2AuthorizedClient(clientRegistration, nobody.getName(), dueAccessToken,
+                        new OAuth2RefreshToken(refreshToken, null)))
+                .principal(nobody);
+        addCurrentRequestAttributes(builder);
+        authorizedClientManager.authorize(builder.build());
     }
 
     public void setZeroTrustActionRepository(@Nullable ZeroTrustActionRepository zeroTrustActionRepository) {

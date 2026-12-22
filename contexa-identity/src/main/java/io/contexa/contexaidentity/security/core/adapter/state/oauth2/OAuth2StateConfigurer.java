@@ -295,23 +295,30 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
                                 transactionTemplate, hostStore)));
             }
 
-            if (authorizationService instanceof DeviceAwareOAuth2AuthorizationService deviceAuthService
-                    && refreshTokenReuseDetectionEnabled(appContext)) {
-                configurer.tokenEndpoint(endpoint -> endpoint.authenticationProviders(providers -> providers.replaceAll(
-                        provider -> provider instanceof OAuth2RefreshTokenAuthenticationProvider refreshProvider
-                                ? new RefreshTokenReuseDetectingAuthenticationProvider(refreshProvider, deviceAuthService)
-                                : provider)));
-            }
-
-            if (!tokenExchangeEnabled(appContext)) {
-                // Off: Spring's token exchange grant is taken out, so every client's request is refused as an
-                // unsupported grant type.
-                configurer.tokenEndpoint(endpoint -> endpoint
-                        .accessTokenRequestConverters(converters ->
-                                converters.removeIf(OAuth2TokenExchangeAuthenticationConverter.class::isInstance))
-                        .authenticationProviders(providers ->
-                                providers.removeIf(OAuth2TokenExchangeAuthenticationProvider.class::isInstance)));
-            }
+            boolean reuseDetection = refreshTokenReuseDetectionEnabled(appContext);
+            boolean tokenExchange = tokenExchangeEnabled(appContext);
+            configurer.tokenEndpoint(endpoint -> {
+                // Spring keeps a single consumer of the provider list, and a second call replaces the first. So it is
+                // set once here, with everything Contexa changes in that list.
+                endpoint.authenticationProviders(providers -> {
+                    if (reuseDetection
+                            && authorizationService instanceof DeviceAwareOAuth2AuthorizationService deviceAuthService) {
+                        providers.replaceAll(provider ->
+                                provider instanceof OAuth2RefreshTokenAuthenticationProvider refreshProvider
+                                        ? new RefreshTokenReuseDetectingAuthenticationProvider(refreshProvider, deviceAuthService)
+                                        : provider);
+                    }
+                    if (!tokenExchange) {
+                        providers.removeIf(OAuth2TokenExchangeAuthenticationProvider.class::isInstance);
+                    }
+                });
+                if (!tokenExchange) {
+                    // Off: Spring's token exchange grant is taken out, so every client's request is refused as an
+                    // unsupported grant type.
+                    endpoint.accessTokenRequestConverters(converters ->
+                            converters.removeIf(OAuth2TokenExchangeAuthenticationConverter.class::isInstance));
+                }
+            });
 
             configurer.tokenEndpoint(endpoint -> {
                 AuthenticationSuccessHandler successHandler = getOptionalBean(
@@ -367,9 +374,14 @@ public final class OAuth2StateConfigurer extends AbstractHttpConfigurer<OAuth2St
     }
 
     private boolean refreshTokenReuseDetectionEnabled(ApplicationContext appContext) {
-        AuthContextProperties properties = getOptionalBean(appContext, null, AuthContextProperties.class);
-        return properties == null || properties.getOauth2() == null
-                || properties.getOauth2().isRefreshTokenReuseDetectionEnabled();
+        if (appContext == null) {
+            return true;
+        }
+        try {
+            return appContext.getBean(AuthContextProperties.class).getOauth2().isRefreshTokenReuseDetectionEnabled();
+        } catch (NoSuchBeanDefinitionException noSettings) {
+            return true;
+        }
     }
 
     private boolean tokenExchangeEnabled(ApplicationContext appContext) {

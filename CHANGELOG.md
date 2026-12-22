@@ -45,6 +45,15 @@ The format is based on Keep a Changelog and the project follows semantic version
   up by account name only, so a person known to Contexa as the bridge's copy of the application's user got the notice
   on the console and no mail. The channel now finds that user's copy by its decision key and mails the address it
   names. Copies that name different addresses are not mailed, and an account of the recipient's name is used as before.
+- The reuse of a rotated refresh token ends the sign-in it came from (RFC 9700 section 4.14.2), which
+  `contexa.auth.oauth2.refresh-token-reuse-detection-enabled` promises and has on by default. Before, the old token was
+  refused, but the tokens issued after it went on working: at the token endpoint unless
+  `contexa.auth.oauth2.token-exchange-enabled` was on, and at `/api/refresh` and with token cookies always. So whoever
+  had stolen a refresh token and renewed it first kept the access. Now the current refresh token and access token are
+  revoked together and the user signs in again. A client that sends an old refresh token once more, by a retry or from
+  two places at once, is signed out as well: keep the refresh token of the last answer and renew once at a time. Token
+  cookies keep their three seconds in which tabs that renew together share one answer. The setting now also turns the
+  detection off; before, `false` was not read.
 
 ## [0.3.0] - 2026-12-04
 
