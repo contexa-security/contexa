@@ -46,6 +46,7 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
+import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyApiController;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyBuilderController;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyController;
@@ -110,6 +111,16 @@ public class IamXacmlPapAutoConfiguration {
     public PolicyConflictAnalyzer policyConflictAnalyzer(PolicyRepository policyRepository,
                                                          MessageSource messageSource) {
         return new PolicyConflictAnalyzer(policyRepository, messageSource);
+    }
+
+    /** Tells what a change of policies leaves without one, under the settings in force. */
+    @Bean(name = "contexaUnprotectedTargetFinder")
+    @ConditionalOnMissingBean
+    public UnprotectedTargetFinder unprotectedTargetFinder(
+            PolicyRepository policyRepository,
+            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
+        return new UnprotectedTargetFinder(policyRepository,
+                policyCombiningProperties.getIfAvailable(PolicyCombiningProperties::new));
     }
 
     @Bean(name = "contexaPolicyDuplicateDetector")
