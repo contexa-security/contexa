@@ -53,79 +53,57 @@ const PolicyCenter = {
     },
 
 
-    async refreshResources(button) {
+    /** Headers of a console call that changes something: the CSRF token, and that the page's script asks. */
+    _postHeaders(contentType) {
+        const headers = { 'X-Requested-With': 'XMLHttpRequest' };
+        headers[this.getCsrfHeader()] = this.getCsrfToken();
+        if (contentType) headers['Content-Type'] = contentType;
+        return headers;
+    },
+
+    postJson(path, body) {
+        return this.fetchJson(path, { method: 'POST', headers: this._postHeaders('application/json'), body: JSON.stringify(body) });
+    },
+
+    /** Loads the resources from the code and draws the list again; what was found is told over the new list. */
+    async refreshResources() {
         const overlay = document.getElementById('global-loading-overlay');
-        const progressBar = document.getElementById('loading-progress-bar');
-        const progressText = document.getElementById('loading-progress-text');
-        const statusText = document.getElementById('loading-status-subtext');
-        
         if (overlay) {
             overlay.classList.remove('hidden');
             overlay.style.display = 'flex';
         }
-        
-        if (progressBar) progressBar.style.width = '0%';
-        if (progressText) progressText.textContent = '0%';
-        
-        // The page language follows the console locale (html lang), not the browser language.
-        const isKo = (document.documentElement.lang || '').toLowerCase().startsWith('ko');
-        const getMsg = (koMsg, enMsg) => isKo ? koMsg : enMsg;
-        
-        let progress = 0;
-        const interval = setInterval(() => {
-            if (progress < 40) {
-                progress += Math.random() * 3 + 2; // fast rise, 2-5% per tick
-            } else if (progress < 75) {
-                progress += Math.random() * 0.8 + 0.3; // medium rise, 0.3-1.1% per tick
-            } else if (progress < 90) {
-                progress += Math.random() * 0.4 + 0.1; // slow rise, 0.1-0.5% per tick
-            } else if (progress < 98) {
-                progress += 0.05; // converging rise, 0.05% per tick
-            }
-            
-            if (progress > 98) progress = 98;
-            
-            const displayProgress = Math.floor(progress);
-            if (progressBar) progressBar.style.width = displayProgress + '%';
-            if (progressText) progressText.textContent = displayProgress + '%';
-            
-            if (statusText) {
-                if (displayProgress < 20) {
-                    statusText.textContent = getMsg("코드베이스 내 API 리소스를 스캔하고 있습니다...", "Scanning codebase for API endpoints...");
-                } else if (displayProgress < 40) {
-                    statusText.textContent = getMsg("새로 발견된 엔드포인트 목록을 비교 분석하는 중입니다...", "Analyzing newly discovered endpoints...");
-                } else if (displayProgress < 75) {
-                    statusText.textContent = getMsg("생성형 AI 모델을 통해 리소스의 기능적 상세 설명을 생성하는 중입니다...", "Generating friendly descriptions using AI models...");
-                } else if (displayProgress < 90) {
-                    statusText.textContent = getMsg("데이터베이스 테이블에 정책 매핑 상태를 검증하는 중입니다...", "Validating policy mapping status in database...");
-                } else {
-                    statusText.textContent = getMsg("동기화된 리소스의 접근 제어 상태를 통합 동기화하는 중입니다...", "Integrating access control state...");
-                }
-            }
-        }, 150);
-
         try {
-            const token = this.getCsrfToken();
-            const response = await fetch('/contexa/admin/policy-center/refresh-resources', {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': token
-                }
-            });
-            if (!response.ok) {
-                showToast(PolicyCenter._i18n('refreshFailed', 'Failed to refresh resources'), 'error');
+            const result = await this.fetchJson('/contexa/admin/policy-center/refresh-resources',
+                { method: 'POST', headers: this._postHeaders() });
+            if (!result || !result.success) throw new Error(result ? result.message : '');
+            try {
+                sessionStorage.setItem('contexa.policyCenter.refreshResult', JSON.stringify(result));
+            } catch (unavailable) {
+                // without the storage the list is drawn again and only the text about it is missing
             }
-        } catch (error) {
-            showToast(PolicyCenter._i18n('refreshError', 'Error refreshing resources:') + ' ' + error.message, 'error');
-        } finally {
-            clearInterval(interval);
-            if (progressBar) progressBar.style.width = '100%';
-            if (progressText) progressText.textContent = '100%';
-            if (statusText) statusText.textContent = getMsg("동기화 작업을 완료하고 페이지를 리로드 중입니다!", "Reloading fresh data...");
-            
-            // brief pause so the bar is seen reaching 100%
-            await new Promise(resolve => setTimeout(resolve, 400));
             window.location.href = PolicyCenter.url('/contexa/admin/policy-center?tab=resources');
+        } catch (error) {
+            if (overlay) {
+                overlay.classList.add('hidden');
+                overlay.style.display = 'none';
+            }
+            showToast(error.message || PolicyCenter._i18n('refreshFailed', 'Failed to refresh resources'), 'error', 10000);
+        }
+    },
+
+    /** Tells once what the load before this page was drawn found. */
+    showRefreshResult() {
+        let result = null;
+        try {
+            result = JSON.parse(sessionStorage.getItem('contexa.policyCenter.refreshResult'));
+            sessionStorage.removeItem('contexa.policyCenter.refreshResult');
+        } catch (unavailable) {
+            return;
+        }
+        if (!result) return;
+        showToast(result.message, 'success', 6000);
+        if (result.missingResources && result.missingResources.length > 0) {
+            PolicyCenter.MissingResources.show(result.missingResources);
         }
     },
 
@@ -241,6 +219,10 @@ const PolicyCenter = {
             modal.querySelectorAll('button').forEach(function(b) { b.disabled = false; });
             modal.classList.add('hidden');
             modal.style.display = 'none';
+            if (!ctxArr) {
+                PolicyCenter.MultiSelect.updateBar();
+                return;
+            }
 
             PolicyCenter.CreateFlow.activateWithResources(ctxArr);
             document.querySelectorAll('.pc-tab-content').forEach(function(c) { c.classList.remove('active'); });
@@ -300,6 +282,10 @@ const PolicyCenter = {
             modal.querySelectorAll('button').forEach(function(b) { b.disabled = false; });
             modal.classList.add('hidden');
             modal.style.display = 'none';
+            if (!ctxArr) {
+                PolicyCenter.MultiSelect.updateBar();
+                return;
+            }
 
             PolicyCenter.CreateFlow.activateWithResources(ctxArr);
             document.querySelectorAll('.pc-tab-content').forEach(function(c) { c.classList.remove('active'); });
@@ -327,6 +313,7 @@ const PolicyCenter = {
         }
     },
 
+    /** Defines the resources chosen; null when some failed and the person does not go on with the others. */
     async _batchDefineAndBuildContext() {
         // The names and descriptions are read now: they may have been typed after the resource was checked.
         PolicyCenter.MultiSelect.readTyped();
@@ -353,14 +340,20 @@ const PolicyCenter = {
         var results = await resp.json();
 
         var permResults = results.filter(function(r) { return r.permissionId; });
+        var failed = results.filter(function(r) { return !r.permissionId; });
+        var reasons = failed.map(function(r) {
+            var resource = PolicyCenter.MultiSelect.selectedResources.get(r.resourceId);
+            return (resource ? resource.friendlyName || resource.resourceIdentifier : '') + ': ' + (r.error || '');
+        }).join('\n');
         if (permResults.length === 0) {
-            throw new Error(PolicyCenter._i18n('multiNoPermissions', 'No permissions could be created'));
+            throw new Error(PolicyCenter._i18n('multiNoPermissions', 'No permissions could be created') + '\n' + reasons);
         }
-        var leftOut = results.filter(function(r) { return !r.permissionId; });
-        if (leftOut.length > 0) {
-            showToast(PolicyCenter._i18n('multiLeftOut', '{0} resource(s) were left out: {1}')
-                .replace('{0}', leftOut.length)
-                .replace('{1}', leftOut.map(function(r) { return r.error || ''; }).join(' ')), 'error', 8000);
+        if (failed.length > 0) {
+            var question = PolicyCenter._i18n('multiContinue', '{0} resource(s) could not be defined:\n{1}\n\nContinue with the other {2}?')
+                .replace('{0}', failed.length)
+                .replace('{2}', permResults.length)
+                .replace('{1}', function() { return reasons; });
+            if (!window.confirm(question)) return null;
         }
 
         return permResults.map(function(r) {
@@ -2635,6 +2628,217 @@ PolicyCenter.MultiSelect = {
     }
 };
 
+/** The registered resources the code no longer has, as the last load of the resources told them. */
+PolicyCenter.MissingResources = {
+    show: function(resources) {
+        var modal = document.getElementById('missing-resources-modal');
+        if (!modal) return;
+        document.getElementById('mr-count').textContent = resources.length;
+        document.getElementById('mr-body').innerHTML = resources.map(function(r) {
+            var color = r.policyConnected ? '#f87171' : '#fbbf24';
+            var warning = !r.policyConnected ? '' : r.resourceType === 'METHOD'
+                ? PolicyCenter._i18n('missingMethod', 'Its policy guards nothing any more.')
+                : PolicyCenter._i18n('missingUrl', 'The last load found no code that handles this address.');
+            return '<div style="display:flex;align-items:center;gap:0.75rem;padding:0.625rem;border-radius:0.5rem;margin-bottom:0.375rem;' +
+                'background:rgba(30,41,59,0.5);border:1px solid rgba(71,85,105,0.2);">' +
+                '<i class="fas ' + (r.policyConnected ? 'fa-exclamation-triangle' : 'fa-unlink') + '" style="color:' + color + ';font-size:1rem;"></i>' +
+                '<div style="flex:1;min-width:0;">' +
+                '<div style="font-size:0.8125rem;color:#e2e8f0;">' + PolicyCenter.escapeHtml(r.friendlyName || '') + '</div>' +
+                '<div style="font-family:monospace;font-size:0.75rem;color:#94a3b8;word-break:break-all;">' +
+                PolicyCenter.escapeHtml(r.resourceType + ' ' + r.resourceIdentifier) + '</div>' +
+                (warning ? '<div style="font-size:0.75rem;color:' + color + ';">' + PolicyCenter.escapeHtml(warning) + '</div>' : '') +
+                '</div></div>';
+        }).join('');
+        modal.style.display = 'flex';
+    },
+
+    close: function() {
+        document.getElementById('missing-resources-modal').style.display = 'none';
+    }
+};
+
+/**
+ * Names the model suggests for the resources chosen. They are asked for a few at a time, one request after another, and shown as
+ * they come; only the checked ones are stored, as they stand in the window, when the person applies them.
+ */
+PolicyCenter.ResourceNames = {
+    /** As many as the server takes in one request (PolicyCenterResourceNamingService.MAX_RESOURCES). */
+    BATCH: 5,
+    /** The rows of the open window by resource id; a row's state is waiting, asking, ready, failed or saved. */
+    _rows: new Map(),
+    _queue: [],
+    _working: false,
+
+    open: function() {
+        PolicyCenter.MultiSelect.readTyped();
+        var self = this;
+        this._rows = new Map();
+        PolicyCenter.MultiSelect.selectedResources.forEach(function(r) {
+            self._rows.set(r.id, { id: r.id, identifier: r.resourceIdentifier, name: r.friendlyName, description: r.description, state: 'waiting' });
+        });
+        this._queue = Array.from(this._rows.values());
+        var body = document.getElementById('rn-body');
+        body.innerHTML = '';
+        this._queue.forEach(function(row) {
+            var tr = document.createElement('tr');
+            tr.dataset.rnId = row.id;
+            body.appendChild(tr);
+            self._draw(row);
+        });
+        document.getElementById('rn-select-all').checked = true;
+        document.getElementById('resource-names-modal').style.display = 'flex';
+        this._work();
+    },
+
+    /** Nothing more is asked for; the answer to a request already sent changes nothing. */
+    close: function() {
+        this._queue = [];
+        this._rows = new Map();
+        document.getElementById('resource-names-modal').style.display = 'none';
+    },
+
+    retry: function(button) {
+        var row = this._rows.get(parseInt(button.closest('tr').dataset.rnId));
+        if (!row || row.state !== 'failed') return;
+        this._set(row, 'waiting');
+        this._queue.push(row);
+        this._work();
+    },
+
+    toggleAll: function(checked) {
+        document.querySelectorAll('#rn-body .rn-cb').forEach(function(cb) { cb.checked = checked; });
+    },
+
+    /** One request at a time: a window opened again waits for the request of the one before. */
+    _work: async function() {
+        if (this._working) return;
+        this._working = true;
+        try {
+            while (this._queue.length > 0) {
+                await this._ask(this._queue.splice(0, this.BATCH));
+            }
+        } finally {
+            this._working = false;
+        }
+    },
+
+    _ask: async function(batch) {
+        var self = this;
+        batch.forEach(function(row) { self._set(row, 'asking'); });
+        var names = new Map();
+        var failure = PolicyCenter._i18n('namesNoAnswer', 'The model gave no usable name for this resource.');
+        try {
+            var answer = await PolicyCenter.postJson('/contexa/admin/policy-center/api/resources/name-suggestions',
+                batch.map(function(row) { return row.id; }));
+            (answer || []).forEach(function(name) { names.set(name.resourceId, name); });
+        } catch (error) {
+            failure = error.message;
+        }
+        batch.forEach(function(row) {
+            var name = names.get(row.id);
+            if (name && name.friendlyName && !name.failureReason) {
+                row.suggestedName = name.friendlyName;
+                row.suggestedDescription = name.description || '';
+                self._set(row, 'ready');
+            } else {
+                self._set(row, 'failed', name && name.failureReason ? name.failureReason : failure);
+            }
+        });
+    },
+
+    _set: function(row, state, reason) {
+        row.state = state;
+        row.reason = reason || '';
+        this._draw(row);
+    },
+
+    /** Draws one row alone, so that what is typed in the others stays. */
+    _draw: function(row) {
+        if (this._rows.get(row.id) !== row) return;
+        var esc = PolicyCenter.escapeHtml;
+        var tr = document.querySelector('#rn-body tr[data-rn-id="' + row.id + '"]');
+        var suggestion;
+        if (row.state === 'ready') {
+            suggestion = '<input type="text" class="modern-input font-semibold rn-name" maxlength="255" value="' + esc(row.suggestedName) + '">' +
+                '<textarea class="modern-input mt-2 rn-description" rows="2" maxlength="1024">' + esc(row.suggestedDescription) + '</textarea>' +
+                (row.reason ? '<div style="font-size:0.75rem;color:#f87171;margin-top:0.25rem;">' + esc(row.reason) + '</div>' : '');
+        } else if (row.state === 'failed') {
+            suggestion = '<div style="display:flex;align-items:center;gap:0.75rem;">' +
+                '<span style="flex:1;font-size:0.8125rem;color:#f87171;">' + esc(row.reason) + '</span>' +
+                '<button type="button" class="modern-btn-secondary" style="white-space:nowrap;" onclick="PolicyCenter.ResourceNames.retry(this)">' +
+                '<i class="fas fa-redo"></i> ' + esc(PolicyCenter._i18n('namesRetry', 'Try Again')) + '</button></div>';
+        } else if (row.state === 'saved') {
+            suggestion = '<span style="color:#4ade80;"><i class="fas fa-check-circle"></i> ' + esc(row.name) + '</span>';
+        } else {
+            suggestion = '<span style="font-size:0.8125rem;color:#94a3b8;"><i class="fas ' +
+                (row.state === 'asking' ? 'fa-spinner fa-spin' : 'fa-clock') + '"></i> ' +
+                esc(row.state === 'asking' ? PolicyCenter._i18n('namesAsking', 'Asking the model') : PolicyCenter._i18n('namesWaiting', 'Waiting')) + '</span>';
+        }
+        tr.innerHTML = '<td class="py-2 px-3 text-center">' +
+            (row.state === 'ready' ? '<input type="checkbox" class="res-styled-cb rn-cb" checked aria-label="' + esc(row.suggestedName) + '">' : '') + '</td>' +
+            '<td class="py-2 px-3" style="vertical-align:top;"><div style="color:#e2e8f0;">' + esc(row.name) + '</div>' +
+            '<div style="font-family:monospace;font-size:0.75rem;color:#94a3b8;word-break:break-all;">' + esc(row.identifier) + '</div></td>' +
+            '<td class="py-2 px-3" style="vertical-align:top;">' + suggestion + '</td>';
+
+        var rows = Array.from(this._rows.values());
+        var done = rows.filter(function(r) { return r.state !== 'waiting' && r.state !== 'asking'; }).length;
+        document.getElementById('rn-progress').textContent = PolicyCenter._i18n('namesProgress', '{0} of {1} done')
+            .replace('{0}', done).replace('{1}', rows.length);
+    },
+
+    /** Stores the checked names; the ones the server refuses stay in the window with the reason. */
+    apply: async function(button) {
+        var self = this;
+        var rows = this._rows;
+        var names = [];
+        document.querySelectorAll('#rn-body .rn-cb:checked').forEach(function(cb) {
+            var tr = cb.closest('tr');
+            var row = rows.get(parseInt(tr.dataset.rnId));
+            row.suggestedName = tr.querySelector('.rn-name').value.trim();
+            row.suggestedDescription = tr.querySelector('.rn-description').value.trim();
+            names.push({ resourceId: row.id, friendlyName: row.suggestedName, description: row.suggestedDescription });
+        });
+        if (names.length === 0) {
+            showToast(PolicyCenter._i18n('namesNoneChecked', 'Check at least one name to apply.'), 'error');
+            return;
+        }
+        PolicyCenter.setLoading(button, true);
+        try {
+            var answer = await PolicyCenter.postJson('/contexa/admin/policy-center/api/resources/names', names);
+            var saved = answer.filter(function(name) { return !name.failureReason; });
+            answer.forEach(function(name) {
+                var row = rows.get(name.resourceId);
+                if (name.failureReason) {
+                    self._set(row, 'ready', name.failureReason);
+                } else {
+                    row.name = name.friendlyName;
+                    self._set(row, 'saved');
+                    self._showInList(row.id, name);
+                }
+            });
+            if (saved.length > 0) {
+                showToast(PolicyCenter._i18n('namesSaved', '{0} name(s) saved').replace('{0}', saved.length), 'success');
+            }
+            if (this._rows === rows && Array.from(rows.values()).every(function(row) { return row.state === 'saved'; })) {
+                this.close();
+            }
+        } catch (error) {
+            showToast(error.message, 'error', 8000);
+        } finally {
+            PolicyCenter.setLoading(button, false);
+        }
+    },
+
+    /** The row of the resource list takes the stored name, for what the person does with it next. */
+    _showInList: function(id, name) {
+        var tr = document.querySelector('tr[data-res-id="' + id + '"]');
+        if (!tr) return;
+        tr.dataset.resFriendly = name.friendlyName;
+        tr.querySelector('input[name="friendlyName"]').value = name.friendlyName;
+        tr.querySelector('textarea[name="description"]').value = name.description || '';
+    }
+};
+
 PolicyCenter.escapeHtml = function(str) {
     if (!str) return '';
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
@@ -3478,6 +3682,7 @@ document.addEventListener('DOMContentLoaded', () => {
     PolicyCenter._shownAddress = window.location.pathname + window.location.search;
     PolicyCenter.Manual.initHttpMethodVisibility();
     PolicyCenter.MultiSelect.init();
+    PolicyCenter.showRefreshResult();
 
     const createTab = document.getElementById('tab-create');
     if (createTab && createTab.classList.contains('active')) {
@@ -3499,6 +3704,7 @@ document.addEventListener('keydown', function(event) {
     if (event.key !== 'Escape') return;
     var ids = ['ai-item-picker-overlay', 'ai-confirm-overlay', 'validation-result-modal', 'conflict-detail-modal',
         'ai-validation-modal', 'delete-reason-modal', 'batch-result-modal', 'resource-view-modal', 'policySetupModal',
+        'missing-resources-modal', 'resource-names-modal',
         'manualTargetModal'];
     for (var i = 0; i < ids.length; i++) {
         var modal = document.getElementById(ids[i]);

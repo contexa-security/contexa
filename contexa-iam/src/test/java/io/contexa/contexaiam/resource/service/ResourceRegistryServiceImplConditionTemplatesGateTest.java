@@ -20,9 +20,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexaiam.admin.web.metadata.service.PermissionCatalogService;
-import io.contexa.contexaiam.aiam.protocol.context.ResourceNamingContext;
 import io.contexa.contexaiam.properties.IamAdminProperties;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
@@ -57,17 +55,15 @@ class ResourceRegistryServiceImplConditionTemplatesGateTest {
     }
 
     private ResourceRegistryServiceImpl createService() {
-        @SuppressWarnings("unchecked")
-        AICoreOperations<ResourceNamingContext> aiNativeProcessor = mock(AICoreOperations.class);
         return new ResourceRegistryServiceImpl(
                 List.<ResourceScanner>of(),
                 managedResourceRepository,
                 mock(PermissionCatalogService.class),
-                aiNativeProcessor,
                 autoConditionTemplateService,
                 policyRepository,
                 iamAdminProperties,
-                new StaticMessageSource());
+                new StaticMessageSource(),
+                mock(ProtectableMethodCatalog.class));
     }
 
     @Test

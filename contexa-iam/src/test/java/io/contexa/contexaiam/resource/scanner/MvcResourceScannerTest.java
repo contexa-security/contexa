@@ -15,8 +15,10 @@
  */
 package io.contexa.contexaiam.resource.scanner;
 
+import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService;
 import io.contexa.contexaiam.properties.IamAdminProperties;
+import io.swagger.v3.oas.annotations.Operation;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationContext;
@@ -27,6 +29,8 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.springframework.web.util.pattern.PathPatternParser;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 import java.util.Map;
 
@@ -67,6 +71,68 @@ class MvcResourceScannerTest {
 
         assertThat(scanner.scan()).singleElement()
                 .satisfies(resource -> assertThat(resource.getResourceIdentifier()).isEqualTo("/owners/{id}"));
+    }
+
+    /** Spring MVC takes a class for a controller by an annotation that carries @Controller, the application's own included. */
+    @Test
+    @DisplayName("should list a controller the application marks with an annotation of its own")
+    void listsAControllerWithAComposedAnnotation() throws Exception {
+        assertThat(scan(new ComposedController(), "closeAccount")).singleElement().satisfies(resource -> {
+            assertThat(resource.getResourceIdentifier()).isEqualTo("/owners/{id}");
+            assertThat(resource.getFriendlyName()).isEqualTo("Close account");
+            assertThat(resource.getDescription()).isEqualTo("URL: [GET] /owners/{id}");
+        });
+    }
+
+    @Test
+    @DisplayName("should name an address with the developer's summary and description")
+    void namesAnAddressWithTheDevelopersWords() throws Exception {
+        assertThat(scan(new ComposedController(), "documented")).singleElement().satisfies(resource -> {
+            assertThat(resource.getFriendlyName()).isEqualTo("Read an owner");
+            assertThat(resource.getDescription()).isEqualTo("With the pets");
+        });
+    }
+
+    @Test
+    @DisplayName("should leave a handler that is no controller out")
+    void leavesAHandlerThatIsNoControllerOut() throws Exception {
+        assertThat(scan(new NoController(), "handle")).isEmpty();
+    }
+
+    private static List<ManagedResource> scan(Object bean, String method) throws NoSuchMethodException {
+        ApplicationContext context = mock(ApplicationContext.class);
+        RequestMappingHandlerMapping handlerMapping = mock(RequestMappingHandlerMapping.class);
+        when(context.getBeansOfType(RequestMappingHandlerMapping.class))
+                .thenReturn(Map.of("requestMappingHandlerMapping", handlerMapping));
+        RequestMappingInfo mapping = RequestMappingInfo.paths("/owners/{id}")
+                .options(pathPatternOptions()).methods(RequestMethod.GET).build();
+        when(handlerMapping.getHandlerMethods())
+                .thenReturn(Map.of(mapping, new HandlerMethod(bean, bean.getClass().getMethod(method))));
+        return new MvcResourceScanner(context, new IamAdminProperties(), null,
+                List.of("io.contexa.contexaiam.resource.scanner")).scan();
+    }
+
+    @RestController
+    @Retention(RetentionPolicy.RUNTIME)
+    @interface AccountApi {
+    }
+
+    @AccountApi
+    static class ComposedController {
+        public String closeAccount() {
+            return "closed";
+        }
+
+        @Operation(summary = "Read an owner", description = "With the pets")
+        public String documented() {
+            return "owner";
+        }
+    }
+
+    static class NoController {
+        public String handle() {
+            return "handled";
+        }
     }
 
     private static RequestMappingInfo.BuilderConfiguration pathPatternOptions() {

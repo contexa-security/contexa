@@ -56,15 +56,15 @@ public class IamResourceAutoConfiguration {
             List<ResourceScanner> scanners,
             ManagedResourceRepository managedResourceRepository,
             PermissionCatalogService contexaPermissionCatalogService,
-            AICoreOperations contexaAiNativeProcessor,
             AutoConditionTemplateService contexaAutoConditionTemplateService,
             PolicyRepository policyRepository,
             IamAdminProperties iamAdminProperties,
-            MessageSource messageSource) {
+            MessageSource messageSource,
+            ProtectableMethodCatalog contexaProtectableMethodCatalog) {
         return new ResourceRegistryServiceImpl(
                 scanners, managedResourceRepository, contexaPermissionCatalogService,
-                contexaAiNativeProcessor, contexaAutoConditionTemplateService, policyRepository,
-                iamAdminProperties, messageSource);
+                contexaAutoConditionTemplateService, policyRepository,
+                iamAdminProperties, messageSource, contexaProtectableMethodCatalog);
     }
 
     @Bean(name = "contexaConditionCompatibilityService")

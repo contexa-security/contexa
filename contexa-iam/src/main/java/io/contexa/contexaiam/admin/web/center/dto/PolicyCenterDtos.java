@@ -179,6 +179,40 @@ public final class PolicyCenterDtos {
     ) {
     }
 
+    /** What loading the resources from the code found; {@code message} is the text to show, the reason of a failure included. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PolicyResourceRefreshResponse(
+            Boolean success,
+            String message,
+            Long added,
+            Integer missing,
+            List<PolicyMissingResource> missingResources
+    ) {
+    }
+
+    /** A registered resource the code no longer has. */
+    public record PolicyMissingResource(
+            Long resourceId,
+            String resourceType,
+            String resourceIdentifier,
+            String friendlyName,
+            boolean policyConnected
+    ) {
+    }
+
+    /** A name and a description of a resource, suggested or stored, or the reason there is none. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PolicyResourceName(
+            Long resourceId,
+            String friendlyName,
+            String description,
+            String failureReason
+    ) {
+        public static PolicyResourceName failed(Long resourceId, String reason) {
+            return new PolicyResourceName(resourceId, null, null, reason);
+        }
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PolicyBatchCreateResponse(
             Boolean success,

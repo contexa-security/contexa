@@ -20,10 +20,12 @@ import org.springframework.beans.factory.ObjectProvider;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.center.PolicyCenterController;
 import io.contexa.contexaiam.admin.web.center.PolicyCenterOperationsController;
+import io.contexa.contexaiam.admin.web.center.PolicyCenterResourceController;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterAnalysisService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterCommandService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterPageService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterQueryService;
+import io.contexa.contexaiam.admin.web.center.service.PolicyCenterResourceNamingService;
 import io.contexa.contexaiam.admin.web.metadata.service.PermissionCatalogService;
 import io.contexa.contexaiam.repository.ConditionTemplateRepository;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
@@ -41,6 +43,7 @@ import io.contexa.contexaiam.security.xacml.pap.service.PolicyVersionService;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
+import io.contexa.contexacore.std.operations.AICoreOperations;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -183,6 +186,27 @@ public class IamAdminCenterAutoConfiguration {
                 contexaPolicyCenterQueryService,
                 contexaPolicyCenterCommandService,
                 contexaPolicyCenterAnalysisService);
+    }
+
+    @Bean(name = "contexaPolicyCenterResourceNamingService")
+    @ConditionalOnMissingBean
+    public PolicyCenterResourceNamingService policyCenterResourceNamingService(
+            ManagedResourceRepository managedResourceRepository,
+            AICoreOperations contexaAiNativeProcessor,
+            MessageSource messageSource,
+            ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+        PolicyCenterResourceNamingService service = new PolicyCenterResourceNamingService(
+                managedResourceRepository, contexaAiNativeProcessor, messageSource);
+        // A name an administrator stores is audited
+        centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
+        return service;
+    }
+
+    @Bean(name = "contexaPolicyCenterResourceController")
+    @ConditionalOnMissingBean
+    public PolicyCenterResourceController policyCenterResourceController(
+            PolicyCenterResourceNamingService contexaPolicyCenterResourceNamingService) {
+        return new PolicyCenterResourceController(contexaPolicyCenterResourceNamingService);
     }
 }
 

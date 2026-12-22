@@ -29,6 +29,8 @@ import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.center.dto.BatchCreateRequest;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyActionResponse;
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyMissingResource;
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceRefreshResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyBatchCreateResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyBatchItemResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyCleanupResponse;
@@ -74,6 +76,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -126,8 +129,10 @@ public class PolicyCenterCommandService {
     private final MessageSource messageSource;
 
     @Transactional(transactionManager = "contexaTransactionManager")
-    public void refreshResources() {
+    public PolicyResourceRefreshResponse refreshResources() {
+        long before = managedResourceRepository.count();
         resourceRegistryService.refreshAndSynchronizeResources();
+        long added = managedResourceRepository.count() - before;
 
         List<Policy> policiesToUpdate = policyRepository.findByFriendlyDescriptionIsNull();
         if (!policiesToUpdate.isEmpty()) {
@@ -138,6 +143,17 @@ public class PolicyCenterCommandService {
         }
 
         synchronizeResourcePolicyStatus();
+
+        // One left out of management needs no attention; one a policy targets needs it first
+        List<PolicyMissingResource> missing = resourceRegistryService.notInCode(managedResourceRepository.findAll()).stream()
+                .filter(resource -> resource.getStatus() != ManagedResource.Status.EXCLUDED)
+                .map(resource -> new PolicyMissingResource(resource.getId(), resource.getResourceType().name(),
+                        resource.getResourceIdentifier(), resource.getFriendlyName(),
+                        resource.getStatus() == ManagedResource.Status.POLICY_CONNECTED))
+                .sorted(Comparator.comparing(PolicyMissingResource::policyConnected).reversed())
+                .toList();
+        return new PolicyResourceRefreshResponse(true, msg("msg.policy.resources.refreshed.found", added, missing.size()),
+                added, missing.size(), missing);
     }
 
     @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
