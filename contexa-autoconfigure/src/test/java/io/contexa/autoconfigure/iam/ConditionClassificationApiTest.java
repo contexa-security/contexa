@@ -32,6 +32,7 @@ import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.resource.controller.ConditionClassificationController;
 import io.contexa.contexaiam.resource.service.AutoConditionTemplateService;
 import io.contexa.contexaiam.resource.service.ConditionCompatibilityService;
+import io.contexa.contexaiam.resource.service.ProtectableMethodCatalog;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,7 @@ class ConditionClassificationApiTest {
                     assertThat(started).hasNotFailed();
                     assertThat(started).doesNotHaveBean(ConditionClassificationController.class);
                     assertThat(started).hasSingleBean(AutoConditionTemplateService.class);
+                    assertThat(started.getBean(ProtectableMethodCatalog.class).isReady()).isTrue();
                 });
     }
 
