@@ -61,6 +61,38 @@ class UrlPatternOverlapTest {
         assertThat(UrlPatternOverlap.commonPath(second, first)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "/api/**, /api/v1/{id}",
+            "/api/**, /api",
+            "/api/**, /api/v1/**",
+            "/{*rest}, /api/**",
+            "/**, /api/",
+            "/api/users/{id}, /api/users/me",
+            "/api/users/{id}, /api/users/{userId}",
+            "/api/users/*, /api/users/{id}",
+            "/api/users/{id:[0-9]+}, /api/users/{userId:[0-9]+}",
+            "/files/*.pdf, /files/a.pdf"})
+    @DisplayName("a pattern covers another when it names every request the other does")
+    void aPatternThatNamesEveryRequestOfAnother(String wide, String narrow) {
+        assertThat(UrlPatternOverlap.covers(wide, narrow)).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "/api/v1/{id}, /api/**",
+            "/api/*, /api/**",
+            "/api/users/me, /api/users/{id}",
+            "/api/users/{id:[0-9]{2}}, /api/users/{id:[0-9]{3}}",
+            "/api/users/{id:[0-9]+}, /api/users/{id}",
+            "/api/users, /api/users/",
+            "/api/users/*, /api/users",
+            "/files/*.pdf, /files/*"})
+    @DisplayName("a pattern that leaves out some requests of another does not cover it")
+    void aPatternThatLeavesSomeRequestsOut(String wide, String narrow) {
+        assertThat(UrlPatternOverlap.covers(wide, narrow)).isFalse();
+    }
+
     private static boolean matches(String pattern, String path) {
         return PathPatternParser.defaultInstance.parse(pattern).matches(PathContainer.parsePath(path));
     }
