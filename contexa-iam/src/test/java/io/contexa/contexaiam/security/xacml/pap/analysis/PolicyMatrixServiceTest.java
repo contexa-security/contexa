@@ -119,6 +119,25 @@ class PolicyMatrixServiceTest {
         }
 
         @Test
+        @DisplayName("a row of HEAD shows the policy of GET that decides it, and a row of GET none of HEAD")
+        void aHeadRowShowsTheGetPolicy() {
+            Policy get = buildPolicy(1L, "deny-get", Policy.Effect.DENY, "/api/users", "permitAll");
+            Policy head = buildPolicy(2L, "allow-head", Policy.Effect.ALLOW, "/api/users", "permitAll");
+            head.getTargets().forEach(target -> target.setHttpMethod("HEAD"));
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of(get, head));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole(1L, "ROLE_USER")));
+
+            PolicyMatrixReport report = service.generateMatrix(null, null);
+
+            assertThat(report.resources()).extracting(PolicyMatrixReport.ResourceEntry::httpMethod)
+                    .containsExactly("GET", "HEAD");
+            assertThat(report.cells().get(0).get(0).access()).isEqualTo("DENY");
+            assertThat(report.cells().get(1).get(0).access()).isEqualTo("DENY");
+            assertThat(report.conflictCells()).extracting(PolicyMatrixReport.ConflictCell::row)
+                    .as("only a HEAD request is named by both").containsExactly(1);
+        }
+
+        @Test
         @DisplayName("the matrix tells what a request of a person who holds the role's authority is told")
         void theMatrixAgreesWithTheRequest() {
             for (String roleName : List.of("O'Neil", "O", "sales", "R&D", "ROLE_SALES", "ROLE_O'Neil", "ROLE_sales")) {

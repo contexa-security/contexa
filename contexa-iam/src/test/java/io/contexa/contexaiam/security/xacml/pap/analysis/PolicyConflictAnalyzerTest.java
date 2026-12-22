@@ -246,6 +246,21 @@ class PolicyConflictAnalyzerTest {
         }
 
         @Test
+        @DisplayName("Same path, GET vs HEAD, opposite effect -> MEDIUM, whichever is saved first")
+        void getVsHeadOppositeEffect() {
+            for (List<String> methods : List.of(List.of("GET", "HEAD"), List.of("HEAD", "GET"))) {
+                Policy existing = buildPolicy(1L, "existing", Policy.Effect.ALLOW, true);
+                buildUrlTarget(existing, "/api/users", methods.get(0));
+                stubExisting(existing);
+                Policy candidate = buildPolicy(2L, "candidate", Policy.Effect.DENY, true);
+                buildUrlTarget(candidate, "/api/users", methods.get(1));
+
+                assertThat(analyzer.analyze(candidate)).as(methods.toString())
+                        .extracting(PolicyConflictDto::severity).containsExactly(Severity.MEDIUM);
+            }
+        }
+
+        @Test
         @DisplayName("Same path, null (ANY) vs POST, opposite effect -> MEDIUM")
         void nullVsSpecificMethodOppositeEffect() {
             Policy existing = buildPolicy(1L, "deny-any", Policy.Effect.DENY, true);

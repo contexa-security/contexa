@@ -139,8 +139,7 @@ public class PolicyMatrixService {
         String path = UrlPatternOverlap.samplePath(resource.identifier());
         return policies.urlPolicies().stream()
                 .filter(policy -> urlTargets.get(policy).stream()
-                        .filter(target -> target.httpMethod().equals(ANY_METHOD)
-                                || target.httpMethod().equals(resource.httpMethod()))
+                        .filter(target -> UrlPolicyTargetMatcher.coversMethod(target.httpMethod(), resource.httpMethod()))
                         .anyMatch(target -> target.identifier().equals(resource.identifier())
                                 || target.compiled() != null && target.compiled().matchesPath(path)))
                 .toList();

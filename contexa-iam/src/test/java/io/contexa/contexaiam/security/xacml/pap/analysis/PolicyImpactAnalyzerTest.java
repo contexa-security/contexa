@@ -35,6 +35,7 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -164,6 +165,24 @@ class PolicyImpactAnalyzerTest {
             assertThat(report.affectedUserCount()).isEqualTo(0);
             assertThat(report.affectedUsers()).isEmpty();
             assertThat(report.affectedResources()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("a policy of any method is compared with a method no other policy decides, which HEAD is not beside GET")
+        void aMethodNoPolicyDecidesIsCompared() {
+            List<Policy> stored = new ArrayList<>();
+            for (String method : List.of("GET", "POST", "PUT", "PATCH", "DELETE")) {
+                Policy allow = buildPolicy(10L + stored.size(), "allow-" + method, Policy.Effect.ALLOW,
+                        "/api/users", method, "permitAll");
+                allow.setPriority(10);
+                stored.add(allow);
+            }
+            Policy candidate = buildPolicy(null, "deny-the-rest", Policy.Effect.DENY, "/api/users", "ANY", "permitAll");
+            Users user = buildUser(1L, "testuser", "ROLE_USER");
+            when(policyRepository.findAllWithDetails()).thenReturn(stored);
+            when(userRepository.findAll()).thenReturn(List.of(user));
+
+            assertThat(analyzer.analyze(candidate).accessChangeSummary().lost()).isEqualTo(1);
         }
 
         @Test

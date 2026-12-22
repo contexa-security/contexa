@@ -20,6 +20,7 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.server.PathContainer;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
@@ -30,7 +31,7 @@ import java.util.Set;
 /**
  * Matches URL policy targets. The URL enforcement point compiles a target into a request matcher,
  * and the policy simulator matches a path and HTTP method against the same target with the same
- * pattern parser and HTTP method rule, so both select the same policies.
+ * pattern parser and HTTP method rule, so both select the same policies. The rule is {@link #coversMethod}.
  */
 public final class UrlPolicyTargetMatcher {
 
@@ -107,11 +108,26 @@ public final class UrlPolicyTargetMatcher {
 
     /**
      * Compiles a URL target into the request matcher used by the enforcement point. A target without
-     * an HTTP method, or with ANY or ALL, matches every method.
+     * an HTTP method, or with ANY or ALL, matches every method, and one of GET matches HEAD as well.
      */
     public static RequestMatcher requestMatcher(PolicyTarget target) {
-        return PathPatternRequestMatcher.withDefaults()
-                .matcher(restrictedMethod(target.getHttpMethod()), target.getTargetIdentifier());
+        HttpMethod method = restrictedMethod(target.getHttpMethod());
+        RequestMatcher matcher = PathPatternRequestMatcher.withDefaults().matcher(method, target.getTargetIdentifier());
+        if (!HttpMethod.GET.equals(method)) {
+            return matcher;
+        }
+        return new OrRequestMatcher(matcher,
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.HEAD, target.getTargetIdentifier()));
+    }
+
+    /**
+     * Whether a target limited to one HTTP method names a request of another: a target of any method names them all, and
+     * one of GET names HEAD too, because the handler of a GET address answers its HEAD requests. The reverse does not
+     * hold. Asked with ANY for the request, it tells whether the target is of any method itself.
+     */
+    public static boolean coversMethod(String targetMethod, String requestMethod) {
+        return targetMethod == null || isAnyMethod(targetMethod) || targetMethod.equals(requestMethod)
+                || HttpMethod.GET.name().equals(targetMethod) && HttpMethod.HEAD.name().equals(requestMethod);
     }
 
     /**
@@ -165,7 +181,7 @@ public final class UrlPolicyTargetMatcher {
 
         /** As {@link UrlPolicyTargetMatcher#matches}. */
         public boolean matches(String path, String httpMethod) {
-            return (method == null || method.name().equals(httpMethod)) && matchesPath(path);
+            return coversMethod(method != null ? method.name() : null, httpMethod) && matchesPath(path);
         }
 
         /** Whether the address matches, whatever the HTTP method. */
