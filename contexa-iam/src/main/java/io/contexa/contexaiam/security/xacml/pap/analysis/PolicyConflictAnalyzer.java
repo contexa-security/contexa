@@ -16,12 +16,12 @@
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
 import java.util.Locale;
-import java.util.Objects;
 
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto.Severity;
+import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -214,25 +214,19 @@ public class PolicyConflictAnalyzer {
     }
 
     private boolean httpMethodsOverlap(String method1, String method2) {
-        if (isAnyMethod(method1) || isAnyMethod(method2)) {
-            return true;
-        }
-        return Objects.equals(normalizeMethod(method1), normalizeMethod(method2));
+        String first = normalizeMethod(method1);
+        String second = normalizeMethod(method2);
+        return UrlPolicyTargetMatcher.coversMethod(first, second) || UrlPolicyTargetMatcher.coversMethod(second, first);
     }
 
+    /** Of two methods that overlap, whether one names requests the other does not: ANY and POST, or GET and HEAD. */
     private boolean isPartialMethodOverlap(String method1, String method2) {
-        if (isAnyMethod(method1) != isAnyMethod(method2)) {
-            return true;
-        }
-        return false;
+        return !normalizeMethod(method1).equals(normalizeMethod(method2));
     }
 
-    private boolean isAnyMethod(String method) {
-        return method == null || "ANY".equalsIgnoreCase(method) || "ALL".equalsIgnoreCase(method);
-    }
-
+    /** The method in capitals, ANY for a target that is not limited to one. */
     private String normalizeMethod(String method) {
-        if (method == null) {
+        if (method == null || "ALL".equalsIgnoreCase(method)) {
             return "ANY";
         }
         return method.toUpperCase(Locale.ROOT);

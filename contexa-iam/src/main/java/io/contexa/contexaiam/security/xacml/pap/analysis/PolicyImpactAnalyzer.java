@@ -31,6 +31,7 @@ import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport.AccessCha
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport.AffectedResource;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport.AffectedUser;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 
@@ -142,7 +143,9 @@ public class PolicyImpactAnalyzer {
             }
         }
         Set<String> methods = new LinkedHashSet<>(limitedTo);
-        HTTP_METHODS.stream().filter(method -> !limitedTo.contains(method)).findFirst().ifPresent(methods::add);
+        HTTP_METHODS.stream()
+                .filter(method -> limitedTo.stream().noneMatch(limit -> UrlPolicyTargetMatcher.coversMethod(limit, method)))
+                .findFirst().ifPresent(methods::add);
 
         Set<Comparison> comparisons = new LinkedHashSet<>();
         for (String path : paths) {

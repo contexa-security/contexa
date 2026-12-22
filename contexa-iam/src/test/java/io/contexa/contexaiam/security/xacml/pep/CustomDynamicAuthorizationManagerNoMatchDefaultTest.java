@@ -164,6 +164,31 @@ class CustomDynamicAuthorizationManagerNoMatchDefaultTest {
         assertThat(granted(manager, anonymous, SIGN_IN)).as("a DENY policy on a sign-in request still refuses it").isFalse();
     }
 
+    @ParameterizedTest
+    @EnumSource(CombiningAlgorithm.class)
+    @DisplayName("A policy limited to GET decides a HEAD request as it decides a GET one, not as a URL no policy names")
+    void aGetPolicyDecidesAHeadRequest(CombiningAlgorithm algorithm) {
+        Policy closed = limitedTo("GET", policy(1L, Policy.Effect.DENY, 10, "/h/closed", "permitAll"));
+        Policy open = limitedTo("GET", policy(2L, Policy.Effect.ALLOW, 20, "/h/open", "permitAll"));
+        Policy closedToHead = limitedTo("HEAD", policy(3L, Policy.Effect.DENY, 30, "/h/head", "permitAll"));
+        Policy closedToPost = limitedTo("POST", policy(4L, Policy.Effect.DENY, 40, "/h/post", "permitAll"));
+        CustomDynamicAuthorizationManager manager = manager(null, algorithm, closed, open, closedToHead, closedToPost);
+
+        for (String method : List.of("GET", "HEAD")) {
+            assertThat(granted(manager, user, method, "/h/closed")).as(method).isFalse();
+            assertThat(granted(manager, anonymous, method, "/h/open")).as(method).isTrue();
+            assertThat(granted(manager, user, method, "/h/post")).as(method).isTrue();
+        }
+        assertThat(granted(manager, user, "HEAD", "/h/head")).isFalse();
+        assertThat(granted(manager, user, "GET", "/h/head")).as("a HEAD policy says nothing about GET").isTrue();
+        assertThat(granted(manager, user, "POST", "/h/closed")).as("a GET policy says nothing about POST").isTrue();
+    }
+
+    private static Policy limitedTo(String httpMethod, Policy policy) {
+        policy.getTargets().forEach(target -> target.setHttpMethod(httpMethod));
+        return policy;
+    }
+
     @Test
     @DisplayName("A DENY policy whose condition is not met leaves the default to decide, sign-in included")
     void notApplicableFallsBackToTheDefault() {
@@ -217,7 +242,12 @@ class CustomDynamicAuthorizationManagerNoMatchDefaultTest {
     }
 
     private boolean granted(CustomDynamicAuthorizationManager manager, Authentication authentication, String path) {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        return granted(manager, authentication, "GET", path);
+    }
+
+    private boolean granted(CustomDynamicAuthorizationManager manager, Authentication authentication, String method,
+                            String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
         return manager.authorize(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
     }
 

@@ -103,6 +103,12 @@ The format is based on Keep a Changelog and the project follows semantic version
 - **Two policies conflict when a request matches both of their addresses.** `/api/v1/orders/**` and `/api/v1/users/**` are no
   longer reported as a conflict, and `/a/*` and `/*/b` now are. The check before saving, and the creation of several policies
   at once, refuse a `HIGH` conflict as saving a policy does.
+- **A policy limited to `GET` decides `HEAD` requests too.** The handler of a `GET` address answers its `HEAD` requests, but a
+  `GET` policy did not name them, so a `HEAD` request fell to the decision for a URL no policy covers: a signed-in user whom
+  the policy refuses still ran the handler and got the headers, without the body. A `HEAD` request is now let through or
+  refused as the `GET` one is, and the simulator, the access matrix, the impact analysis and the conflict check say the
+  same. A health check or a link checker that asks with `HEAD` needs what the `GET` policy of the address asks for. A
+  policy limited to `HEAD` still says nothing about `GET`.
 - `POST /contexa/admin/api/policies/build-from-business-rule` answers a refusal with `{"error": "..."}` in place of an empty body.
 - The policy form warns when groups or accounts hold a chosen role without the permissions chosen for the policy: they would
   not pass it. Enforcement is unchanged.
