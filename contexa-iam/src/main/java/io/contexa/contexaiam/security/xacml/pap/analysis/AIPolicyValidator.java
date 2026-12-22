@@ -51,7 +51,12 @@ public class AIPolicyValidator {
     private final PolicyDuplicateDetector duplicateDetector;
     private final MessageSource messageSource;
 
-    private static final Pattern HAS_AUTHORITY_PATTERN = Pattern.compile("hasAuthority\\(" + SpelLiteral.PATTERN + "\\)");
+    /** A name as a condition writes it: a single-quoted literal, its quotes doubled, or a double-quoted one. */
+    private static final String NAME = "(?:" + SpelLiteral.PATTERN + "|\"[^\"]*\")";
+    /** A call that asks for one authority or role, or for any of several. Group 1 is what it asks for, group 2 the names. */
+    private static final Pattern AUTHORITY_CALL = Pattern.compile(
+            "has(?:Any)?(Authority|Role)\\(\\s*(" + NAME + "(?:\\s*,\\s*" + NAME + ")*)\\s*\\)");
+    private static final Pattern NAME_IN_CALL = Pattern.compile(SpelLiteral.PATTERN + "|\"([^\"]*)\"");
     private static final int LEAST_PRIVILEGE_THRESHOLD = 10;
 
     private String i18n(String code, Object... args) {
@@ -184,9 +189,15 @@ public class AIPolicyValidator {
         Set<String> authorities = new HashSet<>();
         for (var rule : policy.getRules()) {
             for (PolicyCondition condition : rule.getConditions()) {
-                Matcher matcher = HAS_AUTHORITY_PATTERN.matcher(condition.getExpression());
-                while (matcher.find()) {
-                    authorities.add(SpelLiteral.unquote(matcher.group(1)));
+                Matcher call = AUTHORITY_CALL.matcher(condition.getExpression());
+                while (call.find()) {
+                    Matcher name = NAME_IN_CALL.matcher(call.group(2));
+                    while (name.find()) {
+                        String authority = name.group(1) != null ? SpelLiteral.unquote(name.group(1)) : name.group(2);
+                        // hasRole asks for the authority with the ROLE_ prefix, written or not.
+                        authorities.add("Role".equals(call.group(1)) && !authority.startsWith("ROLE_")
+                                ? "ROLE_" + authority : authority);
+                    }
                 }
             }
         }

@@ -71,7 +71,8 @@
                     </div>
                     <div th:if="${policy.id != null}" style="margin-bottom:0.5rem;">
                         <label class="block text-xs font-semibold mb-1" style="color:#64748b;" th:text="#{admin.policy.detail.friendly.desc}">Friendly Description</label>
-                        <textarea th:field="*{friendlyDescription}" maxlength="2048" class="modern-input" rows="2" style="font-size:0.8125rem;"></textarea>
+                        <textarea th:field="*{friendlyDescription}" maxlength="2048" class="modern-input" rows="2" style="font-size:0.8125rem;" readonly aria-describedby="friendly-desc-help"></textarea>
+                        <p id="friendly-desc-help" class="text-xs mt-1" style="color:#64748b;" th:text="#{admin.policy.detail.friendly.desc.help}">Written from the targets and conditions each time the policy is saved.</p>
                     </div>
 
                     <div th:if="${policy.isAIGenerated()}" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.15);border-radius:0.5rem;padding:0.75rem;margin-bottom:0.5rem;">
@@ -132,7 +133,8 @@
                             <div class="col-span-2">
                                 <select th:field="*{targets[__${stat.index}__].httpMethod}" class="http-method-select modern-select">
                                     <option value="ALL">ALL</option><option value="GET">GET</option><option value="POST">POST</option>
-                                    <option value="PUT">PUT</option><option value="DELETE">DELETE</option>
+                                    <option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option>
+                                    <option th:if="${target.httpMethod != null and !{'ALL','GET','POST','PUT','PATCH','DELETE'}.contains(target.httpMethod)}" th:value="${target.httpMethod}" th:text="${target.httpMethod}"></option>
                                 </select>
                             </div>
                             <div class="col-span-4">
@@ -316,7 +318,7 @@ function addTarget() {
     c.insertAdjacentHTML('beforeend',
         '<div class="target-block grid grid-cols-12 gap-2 items-center">'
         + '<div class="col-span-2"><select name="targets['+idx+'].targetType" onchange="toggleHttpMethod(this)" class="modern-select"><option value="URL">URL</option><option value="METHOD">METHOD</option></select></div>'
-        + '<div class="col-span-2"><select name="targets['+idx+'].httpMethod" class="http-method-select modern-select"><option value="ALL">ALL</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option></select></div>'
+        + '<div class="col-span-2"><select name="targets['+idx+'].httpMethod" class="http-method-select modern-select"><option value="ALL">ALL</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option></select></div>'
         + '<div class="col-span-4"><input type="text" name="targets['+idx+'].targetIdentifier" class="modern-input" maxlength="255" required /></div>'
         + '<div class="col-span-1"><input type="number" name="targets['+idx+'].targetOrder" class="modern-input text-center" value="0" min="0" max="999" style="padding:0.4rem;" /></div>'
         + '<div class="col-span-2 text-center"><input type="hidden" name="targets['+idx+'].sourceType" value="RESOURCE" /><span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(34,197,94,0.2);color:#22c55e;">' + PD_I18N.resourceBadge + '</span></div>'
@@ -325,7 +327,7 @@ function addTarget() {
 function toggleHttpMethod(sel) {
     var row = sel.closest('.target-block');
     var h = row.querySelector('.http-method-select');
-    if (h) { h.closest('div').style.display = sel.value === 'URL' ? '' : 'none'; if (sel.value !== 'URL') h.value = 'ALL'; }
+    if (h) { h.closest('div').style.display = sel.value === 'URL' ? '' : 'none'; if (sel.value !== 'URL') { h.value = 'ALL'; h.dispatchEvent(new Event('change', { bubbles: true })); } }
 }
 function addRule() {
     var c = document.getElementById('rules-container');
@@ -360,9 +362,10 @@ function updateIndices() {
 }
 var PolicyDetailUI = {
     runImpactAnalysis: function() {
-        var form = document.querySelector('form');
+        var form = document.getElementById('policy-edit-form');
         var formData = new FormData(form);
         var policyDto = {
+            id: formData.get('id') ? parseInt(formData.get('id')) : null,
             name: formData.get('name'),
             description: formData.get('description'),
             effect: formData.get('effect'),

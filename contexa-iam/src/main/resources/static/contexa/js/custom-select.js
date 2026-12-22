@@ -84,6 +84,16 @@
             wrapper.appendChild(sel);
             sel.classList.add('cs-hidden');
 
+            // A value a script sets is shown too, once the script says so with a change event.
+            sel.addEventListener('change', function() {
+                var chosen = sel.options[sel.selectedIndex];
+                label.textContent = chosen ? chosen.textContent : '';
+                label.classList.toggle('cs-placeholder', !chosen || chosen.value === '');
+                optionsPanel.querySelectorAll('.custom-select-option').forEach(function(o) {
+                    o.classList.toggle('selected', !!chosen && o.getAttribute('data-value') === chosen.value);
+                });
+            });
+
             var tcs = window.getComputedStyle(trigger);
             var wcs = window.getComputedStyle(wrapper);
 

@@ -20,8 +20,15 @@ import lombok.Getter;
 @Getter
 public class RolePermissionsChangedEvent extends DomainEvent {
     private final Long roleId;
+    /** The name the role had before this change, or null when the change did not rename it. */
+    private final String previousRoleName;
 
     public RolePermissionsChangedEvent(Long roleId) {
+        this(roleId, null);
+    }
+
+    public RolePermissionsChangedEvent(Long roleId, String previousRoleName) {
         this.roleId = roleId;
+        this.previousRoleName = previousRoleName;
     }
 }

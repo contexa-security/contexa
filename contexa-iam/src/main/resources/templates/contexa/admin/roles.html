@@ -150,6 +150,10 @@
         if (errorMessage) {
             showToast(errorMessage, 'error');
         }
+        var warningMessage = /*[[${warningMessage}]]*/ null;
+        if (warningMessage) {
+            showToast(warningMessage, 'warning', 10000);
+        }
     });
     /*]]>*/
 </script>

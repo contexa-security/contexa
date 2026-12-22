@@ -20,6 +20,7 @@ import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPolic
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,34 @@ public interface RoleService {
 
     /** The role with its permissions, or empty when there is none: for a caller that must not throw to say so. */
     Optional<Role> findRole(long id);
+
+    /** The name of the role, read without the role itself; empty when there is none. */
+    default Optional<String> nameOf(long id) {
+        return Optional.empty();
+    }
+
+    /**
+     * The names of the active policies whose conditions name the role, without the automatic ones, which follow a
+     * rename by themselves: the ones an administrator has to change after a rename.
+     */
+    default List<String> writtenPoliciesNaming(String roleName) {
+        return List.of();
+    }
+
+    /** The names of the policies the automatic policy of the role conflicts with, so that it is not written. */
+    default List<String> policiesBlockingAutomaticPolicy(long id) {
+        return List.of();
+    }
+
+    /** How many groups were given the role without any of the permissions named. */
+    default long groupsHoldingWithout(long id, Collection<String> permissionNames) {
+        return 0;
+    }
+
+    /** How many accounts were given the role directly without any of the permissions named. */
+    default long accountsHoldingWithout(long id, Collection<String> permissionNames) {
+        return 0;
+    }
 
     List<Role> getRoles();
     List<Role> getRolesWithoutExpression();

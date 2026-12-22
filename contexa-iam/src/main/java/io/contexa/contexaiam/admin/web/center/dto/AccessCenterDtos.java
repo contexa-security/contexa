@@ -38,10 +38,20 @@ public final class AccessCenterDtos {
     ) {
     }
 
+    /**
+     * The answer to a change of the access center.
+     *
+     * @param blockingPolicies the policies the automatic policy of a role whose permissions were saved conflicts with, so
+     *                         that it is not written; null when nothing blocks it
+     */
     public record AccessActionResponse(
             boolean success,
-            String message
+            String message,
+            List<String> blockingPolicies
     ) {
+        public AccessActionResponse(boolean success, String message) {
+            this(success, message, null);
+        }
     }
 
     public record AccessUserSummaryResponse(

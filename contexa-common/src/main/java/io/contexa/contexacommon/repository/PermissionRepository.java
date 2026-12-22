@@ -88,6 +88,14 @@ public interface PermissionRepository extends JpaRepository<Permission, Long> {
     @Query("SELECT COUNT(rp) FROM RolePermission rp WHERE rp.permission.id = :permissionId")
     long countRoleAssignments(@Param("permissionId") Long permissionId);
 
+    /** The name of the permission alone, without loading the permission into the session. */
+    @Query("SELECT p.name FROM Permission p WHERE p.id = :permissionId")
+    Optional<String> findNameById(@Param("permissionId") Long permissionId);
+
+    /** The roles that hold the permission. */
+    @Query("SELECT rp.role.id FROM RolePermission rp WHERE rp.permission.id = :permissionId ORDER BY rp.role.id")
+    List<Long> findRoleIdsHolding(@Param("permissionId") Long permissionId);
+
     /** How many roles given to groups carry the permission with them. */
     @Query("SELECT COUNT(grp) FROM GroupRolePermission grp WHERE grp.permission.id = :permissionId")
     long countGroupAssignments(@Param("permissionId") Long permissionId);

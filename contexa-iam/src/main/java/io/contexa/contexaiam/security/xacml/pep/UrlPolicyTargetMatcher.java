@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pep;
 
+import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.server.PathContainer;
@@ -22,6 +23,9 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
+
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * Matches URL policy targets. The URL enforcement point compiles a target into a request matcher,
@@ -31,8 +35,74 @@ import org.springframework.web.util.pattern.PathPatternParser;
 public final class UrlPolicyTargetMatcher {
 
     private static final String URL_TARGET = "URL";
+    private static final Set<String> HTTP_METHODS = Set.of(
+            "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE");
 
     private UrlPolicyTargetMatcher() {
+    }
+
+    /** What is wrong with a URL target the enforcement point could not compile, or could never match. */
+    public enum Violation {
+        /** The address does not start with a slash. */
+        NO_LEADING_SLASH("msg.policy.validation.target.url.slash"),
+        /** The address is no pattern the enforcement point can parse. */
+        UNREADABLE_PATTERN("msg.policy.validation.target.url.pattern"),
+        /** The HTTP method is none a request is made with. */
+        UNKNOWN_METHOD("msg.policy.validation.target.url.method");
+
+        private final String messageKey;
+
+        Violation(String messageKey) {
+            this.messageKey = messageKey;
+        }
+
+        /** The message that names it; its argument is the address, or the method for an unknown method. */
+        public String messageKey() {
+            return messageKey;
+        }
+    }
+
+    /**
+     * What keeps a target of the given type, identifier and method from being enforced, empty when nothing does. Only
+     * URL targets are compiled, so a target of another type has no violation.
+     */
+    public static Optional<Violation> findViolation(String targetType, String identifier, String httpMethod) {
+        if (!URL_TARGET.equals(targetType)) {
+            return Optional.empty();
+        }
+        if (identifier == null || !identifier.startsWith("/")) {
+            return Optional.of(Violation.NO_LEADING_SLASH);
+        }
+        if (httpMethod != null && !isAnyMethod(httpMethod) && !HTTP_METHODS.contains(httpMethod)) {
+            return Optional.of(Violation.UNKNOWN_METHOD);
+        }
+        try {
+            PathPatternRequestMatcher.withDefaults().matcher(restrictedMethod(httpMethod), identifier);
+            return Optional.empty();
+        } catch (IllegalArgumentException e) {
+            return Optional.of(Violation.UNREADABLE_PATTERN);
+        }
+    }
+
+    /**
+     * The first URL target of the policy whose address cannot be compiled, empty when every one can. A policy that has
+     * one is not enforced as written: its other URL targets are denied, as those of a policy whose condition is rejected.
+     */
+    public static Optional<PolicyTarget> findUnreadableTarget(Policy policy) {
+        return policy.getTargets().stream()
+                .filter(target -> URL_TARGET.equals(target.getTargetType()))
+                .filter(target -> !isReadable(target))
+                .findFirst();
+    }
+
+    /** Whether the enforcement point can compile the target into a request matcher. */
+    public static boolean isReadable(PolicyTarget target) {
+        try {
+            requestMatcher(target);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /**
@@ -53,26 +123,69 @@ public final class UrlPolicyTargetMatcher {
         if (target == null || !URL_TARGET.equals(target.getTargetType()) || path == null) {
             return false;
         }
+        return compile(target).filter(compiled -> compiled.matches(path, httpMethod)).isPresent();
+    }
+
+    /** Compiles a URL target to be asked about many requests, empty for a target that matches nothing. */
+    public static Optional<CompiledTarget> compile(PolicyTarget target) {
         String identifier = target.getTargetIdentifier();
-        if (identifier == null || !identifier.startsWith("/")) {
-            return false;
+        if (!URL_TARGET.equals(target.getTargetType()) || identifier == null || !identifier.startsWith("/")) {
+            return Optional.empty();
         }
         try {
-            HttpMethod method = restrictedMethod(target.getHttpMethod());
-            if (method != null && !method.name().equals(httpMethod)) {
+            return Optional.of(new CompiledTarget(PathPatternParser.defaultInstance.parse(identifier),
+                    restrictedMethod(target.getHttpMethod()), literalStart(identifier)));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** The text every path the pattern matches starts with: what precedes the segment of its first wildcard. */
+    private static String literalStart(String identifier) {
+        for (int index = 0; index < identifier.length(); index++) {
+            if ("*?{\\".indexOf(identifier.charAt(index)) >= 0) {
+                return identifier.substring(0, identifier.lastIndexOf('/', index));
+            }
+        }
+        return identifier;
+    }
+
+    /** A URL target ready to be matched. */
+    public static final class CompiledTarget {
+
+        private final PathPattern pattern;
+        private final HttpMethod method;
+        private final String literalStart;
+
+        private CompiledTarget(PathPattern pattern, HttpMethod method, String literalStart) {
+            this.pattern = pattern;
+            this.method = method;
+            this.literalStart = literalStart;
+        }
+
+        /** As {@link UrlPolicyTargetMatcher#matches}. */
+        public boolean matches(String path, String httpMethod) {
+            return (method == null || method.name().equals(httpMethod)) && matchesPath(path);
+        }
+
+        /** Whether the address matches, whatever the HTTP method. */
+        public boolean matchesPath(String path) {
+            // An encoded path or one with parameters is compared by the pattern alone, which decodes its segments.
+            if (!path.startsWith(literalStart) && path.indexOf('%') < 0 && path.indexOf(';') < 0) {
                 return false;
             }
-            PathPattern pattern = PathPatternParser.defaultInstance.parse(identifier);
             return pattern.matches(PathContainer.parsePath(path));
-        } catch (IllegalArgumentException e) {
-            return false;
         }
     }
 
     private static HttpMethod restrictedMethod(String httpMethod) {
-        if (httpMethod == null || "ANY".equals(httpMethod) || "ALL".equals(httpMethod)) {
+        if (httpMethod == null || isAnyMethod(httpMethod)) {
             return null;
         }
         return HttpMethod.valueOf(httpMethod);
+    }
+
+    private static boolean isAnyMethod(String httpMethod) {
+        return "ANY".equals(httpMethod) || "ALL".equals(httpMethod);
     }
 }

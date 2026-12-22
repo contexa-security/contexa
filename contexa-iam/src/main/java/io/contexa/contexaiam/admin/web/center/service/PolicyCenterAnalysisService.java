@@ -15,8 +15,6 @@
  */
 package io.contexa.contexaiam.admin.web.center.service;
 
-import io.contexa.contexacommon.entity.ManagedResource;
-import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyAiValidationResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyFullValidationResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyImpactResponse;
@@ -26,15 +24,18 @@ import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyValidat
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterPolicyRequest;
 import io.contexa.contexaiam.admin.web.center.dto.PolicySimulationRequest;
 import io.contexa.contexaiam.admin.web.center.dto.QuickPolicyRequest;
+import io.contexa.contexaiam.common.ConsoleFault;
 import io.contexa.contexaiam.domain.dto.PolicyDto;
-import io.contexa.contexaiam.domain.dto.TargetDto;
+import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
+import io.contexa.contexaiam.security.xacml.pap.service.BusinessPolicyService;
 import io.contexa.contexaiam.security.xacml.pap.service.PolicyService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @RequiredArgsConstructor
@@ -43,7 +44,7 @@ public class PolicyCenterAnalysisService {
 
     private final PolicyService policyService;
     private final PolicyValidationService policyValidationService;
-    private final PermissionRepository permissionRepository;
+    private final BusinessPolicyService businessPolicyService;
     private final PolicyMatrixService policyMatrixService;
 
     public PolicyFullValidationResponse getValidationReport() {
@@ -60,6 +61,11 @@ public class PolicyCenterAnalysisService {
         return PolicyValidationResponse.from(policyService.validateBeforeCreate(policyDto));
     }
 
+    /**
+     * The policy the creation would save, checked as it is: its conditions and every target. Outside a transaction, so
+     * that a preview refused in its own transaction is answered here and does not end this one.
+     */
+    @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
     public PolicyValidationResponse validateQuickPolicy(QuickPolicyRequest request) {
         boolean anythingChosen = request.getSpelId() != null
                 || (request.getRoleIds() != null && !request.getRoleIds().isEmpty())
@@ -69,41 +75,19 @@ public class PolicyCenterAnalysisService {
         if (!missing.isEmpty()) {
             return PolicyValidationResponse.from(PolicyValidationService.blockedFor(missing));
         }
-        PolicyDto policyDto = PolicyDto.builder()
-                .name(request.getPolicyName())
-                .description(request.getDescription())
-                .effect(request.getEffect())
-                .priority(100)
-                .build();
-
-        if ("MANUAL".equals(request.getSourceType())
-                && request.getManualTargetIdentifier() != null) {
-            policyDto.setTargets(List.of(TargetDto.builder()
-                    .targetType(request.getManualTargetType())
-                    .targetIdentifier(request.getManualTargetIdentifier())
-                    .httpMethod(request.getManualHttpMethod())
-                    .targetOrder(request.getManualTargetOrder())
-                    .build()));
-        } else if (request.getPermissionIds() != null) {
-            List<TargetDto> targets = new ArrayList<>();
-            for (Long permId : request.getPermissionIds()) {
-                permissionRepository.findById(permId).ifPresent(perm -> {
-                    ManagedResource managedResource = perm.getManagedResource();
-                    if (managedResource != null) {
-                        targets.add(TargetDto.builder()
-                                .targetType(managedResource.getResourceType().name())
-                                .targetIdentifier(managedResource.getResourceIdentifier())
-                                .httpMethod(managedResource.getHttpMethod() != null
-                                        ? managedResource.getHttpMethod().name()
-                                        : "ANY")
-                                .build());
-                    }
-                });
-            }
-            policyDto.setTargets(targets);
+        Policy candidate;
+        try {
+            candidate = businessPolicyService.previewPolicyFromBusinessRule(request.toBusinessPolicyDto());
+        } catch (IllegalArgumentException e) {
+            // What the creation would refuse, said before it is tried.
+            return PolicyValidationResponse.from(PolicyValidationService.blockedFor(List.of(ConsoleFault.textOf(e))));
         }
+        return PolicyValidationResponse.from(policyValidationService.validate(candidate));
+    }
 
-        return PolicyValidationResponse.from(policyService.validateBeforeCreate(policyDto));
+    /** What the deletion of the policy takes with it, for the administrator to see before confirming it. */
+    public PolicyDeletionImpact getDeletionImpact(Long policyId) {
+        return policyService.deletionImpact(policyId);
     }
 
     public PolicyAiValidationResponse validateAIPolicy(Long policyId) {

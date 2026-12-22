@@ -15,6 +15,9 @@
  */
 package io.contexa.contexaiam.admin.web.auth.service.impl;
 
+import org.springframework.context.ApplicationEventPublisher;
+import org.mockito.ArgumentCaptor;
+import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.repository.PermissionRepository;
@@ -360,5 +363,24 @@ class PermissionServiceImplTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("Permission not found");
         }
+    }
+
+    @Test
+    @DisplayName("a renamed permission has the automatic policy of each role that holds it written again")
+    void aRenameReachesTheAutomaticPolicies() {
+        when(permissionRepository.findWithManagedResourceById(1L))
+                .thenReturn(Optional.of(buildPermission(1L, "OLD_NAME")));
+        when(permissionRepository.save(any(Permission.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(permissionRepository.findRoleIdsHolding(1L)).thenReturn(List.of(7L, 8L));
+
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        service.setApplicationEventPublisher(publisher);
+
+        service.updatePermission(1L, buildPermissionDto("NEW_NAME"));
+
+        ArgumentCaptor<Object> told = ArgumentCaptor.forClass(Object.class);
+        verify(publisher, atLeastOnce()).publishEvent(told.capture());
+        assertThat(told.getAllValues()).filteredOn(RolePermissionsChangedEvent.class::isInstance)
+                .extracting(event -> ((RolePermissionsChangedEvent) event).getRoleId()).containsExactly(7L, 8L);
     }
 }

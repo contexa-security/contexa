@@ -29,6 +29,20 @@ public interface PermissionService {
     /** The permission with the resource it guards loaded, so that a screen can show it after the call has returned. */
     Optional<Permission> getPermission(Long id);
     List<Permission> getAllPermissions();
+
+    /** The name of the permission, read without the permission itself; empty when there is none. */
+    default Optional<String> nameOf(Long id) {
+        return Optional.empty();
+    }
+
+    /**
+     * The names of the active policies whose conditions name the permission, without the automatic ones, which follow
+     * a rename by themselves: the ones an administrator has to change after a rename.
+     */
+    default List<String> writtenPoliciesNaming(String permissionName) {
+        return List.of();
+    }
+
     /** A page of the permissions whose text contains the keyword, each with the resource it guards loaded. */
     Page<Permission> searchPermissions(String keyword, Pageable pageable);
     Optional<AffectedPoliciesResponse> getAffectedPolicies(Long id);

@@ -478,8 +478,8 @@ class DefaultPolicyServiceConflictTest {
     class Rollback {
 
         @Test
-        @DisplayName("A rollback creates a single ROLLBACK version (no extra UPDATED version)")
-        void rollbackCreatesOnlyRollbackVersion() {
+        @DisplayName("A rollback keeps the state it replaces as a version, then creates a single ROLLBACK version")
+        void rollbackKeepsTheReplacedStateAndCreatesOneRollbackVersion() {
             PolicyDto snapshotDto = buildPolicyDto("rollback-target", Policy.Effect.ALLOW);
             PolicyVersion version = PolicyVersion.builder()
                     .policyId(10L).versionNumber(1).snapshotJson("{}").build();
@@ -495,16 +495,16 @@ class DefaultPolicyServiceConflictTest {
 
             service.rollbackPolicy(10L, 1, "revert mistake");
 
-            // Only one ROLLBACK version is created (no extra UPDATED version)
+            // One ROLLBACK version is created
             verify(policyVersionService, times(1)).createVersion(
                     any(Policy.class),
                     eq(PolicyVersion.ChangeType.ROLLBACK),
                     contains("msg.policy.version.rollback.reason"));
-            // No UPDATED version is created
-            verify(policyVersionService, never()).createVersion(
+            // and one of the state it replaced, so that the rollback can be undone
+            verify(policyVersionService, times(1)).createVersion(
                     any(Policy.class),
                     eq(PolicyVersion.ChangeType.UPDATED),
-                    any());
+                    contains("msg.policy.version.before.rollback"));
         }
 
         @Test

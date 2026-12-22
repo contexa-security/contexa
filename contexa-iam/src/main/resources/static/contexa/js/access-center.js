@@ -1103,7 +1103,7 @@ const AccessCenter = {
             const permissionIds = Array.from(checkboxes).map(cb => cb.value);
 
             try {
-                await AccessCenter.fetchJson('/contexa/admin/access-center/api/roles/' + encodeURIComponent(this.selectedRoleId) + '/permissions', {
+                const saved = await AccessCenter.fetchJson('/contexa/admin/access-center/api/roles/' + encodeURIComponent(this.selectedRoleId) + '/permissions', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1112,6 +1112,10 @@ const AccessCenter = {
                     body: JSON.stringify({ permissionIds: permissionIds })
                 });
                 showToast(AccessCenter._i18n('rolePermSaved', 'Role permissions saved.'), 'success');
+                if (saved && saved.blockingPolicies && saved.blockingPolicies.length) {
+                    showToast(AccessCenter._i18n('rolePolicyBlocked', 'The automatic policy of the role was not written because it conflicts with: {0}')
+                        .replace('{0}', saved.blockingPolicies.join(', ')), 'warning', 10000);
+                }
                 this.selectRole(this.selectedRoleId);
             } catch (e) {
                 showToast(AccessCenter._i18n('rolePermFailed', 'Role permissions save failed') + ': ' + e.message, 'error');

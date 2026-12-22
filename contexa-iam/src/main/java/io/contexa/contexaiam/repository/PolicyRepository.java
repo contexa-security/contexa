@@ -215,6 +215,13 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
 
     long countByIsActiveTrue();
 
+    /** The active policies that target the resource. */
+    @Query("SELECT DISTINCT p FROM Policy p JOIN p.targets t WHERE p.isActive = true " +
+           "AND t.targetType = :targetType AND t.targetIdentifier = :targetIdentifier ORDER BY p.id")
+    List<Policy> findActivePoliciesTargeting(
+            @Param("targetType") String targetType,
+            @Param("targetIdentifier") String targetIdentifier);
+
     @Query("SELECT COUNT(p) FROM Policy p JOIN p.targets t " +
            "WHERE t.targetType = :targetType AND t.targetIdentifier = :targetIdentifier " +
            "AND p.id <> :excludePolicyId")

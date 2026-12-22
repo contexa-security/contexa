@@ -29,6 +29,7 @@ import io.contexa.contexaiam.repository.ConditionTemplateRepository;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.repository.SecuritySpelRepository;
+import io.contexa.contexaiam.repository.SecuritySpelRepository;
 import io.contexa.contexaiam.resource.service.ResourceRegistryService;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
@@ -114,6 +115,7 @@ public class IamAdminCenterAutoConfiguration {
             CentralAuditFacade contexaCentralAuditFacade,
             MessageSource messageSource,
             ObjectProvider<PolicyReloadBroadcaster> policyReloadBroadcasterProvider,
+            ObjectProvider<SecuritySpelRepository> securitySpelRepositoryProvider,
             @Qualifier("contexaTransactionManager") ObjectProvider<PlatformTransactionManager> transactionManagerProvider) {
         PolicyCenterCommandService service = new PolicyCenterCommandService(
                 contexaResourceRegistryService,
@@ -130,6 +132,7 @@ public class IamAdminCenterAutoConfiguration {
                 contexaCentralAuditFacade,
                 messageSource);
         policyReloadBroadcasterProvider.ifAvailable(service::setPolicyReloadBroadcaster);
+        securitySpelRepositoryProvider.ifAvailable(service::setSecuritySpelRepository);
         transactionManagerProvider.ifAvailable(manager -> {
             TransactionTemplate item = new TransactionTemplate(manager);
             item.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -143,12 +146,12 @@ public class IamAdminCenterAutoConfiguration {
     public PolicyCenterAnalysisService policyCenterAnalysisService(
             PolicyService contexaPolicyService,
             PolicyValidationService contexaPolicyValidationService,
-            PermissionRepository permissionRepository,
+            BusinessPolicyService contexaBusinessPolicyService,
             PolicyMatrixService contexaPolicyMatrixService) {
         return new PolicyCenterAnalysisService(
                 contexaPolicyService,
                 contexaPolicyValidationService,
-                permissionRepository,
+                contexaBusinessPolicyService,
                 contexaPolicyMatrixService);
     }
 

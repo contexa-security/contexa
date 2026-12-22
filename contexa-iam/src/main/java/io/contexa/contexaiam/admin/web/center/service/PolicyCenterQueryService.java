@@ -24,6 +24,7 @@ import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyAvailab
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyPageResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyPermissionResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceResponse;
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleGapResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicySpelPermissionResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicySystemStatsResponse;
@@ -117,6 +118,23 @@ public class PolicyCenterQueryService {
                 allMappedPermIds,
                 rolePermissionMap
         );
+    }
+
+    /** The roles that groups or accounts hold without any of the CRUD permissions a policy would ask for with them. */
+    public List<PolicyRoleGapResponse> getRoleGaps(Set<Long> roleIds, Set<String> crudPermissions) {
+        if (crudPermissions.isEmpty()) {
+            return List.of();
+        }
+        List<PolicyRoleGapResponse> gaps = new ArrayList<>();
+        for (Long roleId : roleIds) {
+            long groups = roleService.groupsHoldingWithout(roleId, crudPermissions);
+            long accounts = roleService.accountsHoldingWithout(roleId, crudPermissions);
+            if (groups > 0 || accounts > 0) {
+                roleService.nameOf(roleId)
+                        .ifPresent(name -> gaps.add(new PolicyRoleGapResponse(name, groups, accounts)));
+            }
+        }
+        return gaps;
     }
 
     public PolicyPageResponse<PolicyResourceResponse> searchResources(

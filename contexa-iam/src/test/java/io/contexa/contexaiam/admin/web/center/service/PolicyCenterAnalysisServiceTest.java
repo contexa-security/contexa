@@ -15,16 +15,14 @@
  */
 package io.contexa.contexaiam.admin.web.center.service;
 
-import io.contexa.contexacommon.entity.ManagedResource;
-import io.contexa.contexacommon.entity.Permission;
-import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexaiam.admin.web.center.dto.*;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.*;
-import io.contexa.contexaiam.domain.dto.PolicyDto;
+import io.contexa.contexaiam.domain.dto.BusinessPolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
 import io.contexa.contexaiam.security.xacml.pap.service.PolicyService;
+import io.contexa.contexaiam.security.xacml.pap.service.BusinessPolicyService;
 import io.contexa.contexaiam.security.xacml.pap.dto.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -36,11 +34,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,7 +48,7 @@ class PolicyCenterAnalysisServiceTest {
 
     @Mock private PolicyService policyService;
     @Mock private PolicyValidationService policyValidationService;
-    @Mock private PermissionRepository permissionRepository;
+    @Mock private BusinessPolicyService businessPolicyService;
     @Mock private PolicyMatrixService policyMatrixService;
 
     @InjectMocks
@@ -86,56 +85,51 @@ class PolicyCenterAnalysisServiceTest {
     @DisplayName("validateQuickPolicy")
     class ValidateQuickPolicy {
 
-        @Test
-        @DisplayName("should support MANUAL source type")
-        void manualSource() {
+        private QuickPolicyRequest request() {
             QuickPolicyRequest request = new QuickPolicyRequest();
             request.setPolicyName("QP");
             request.setEffect(Policy.Effect.ALLOW);
-            request.setSourceType("MANUAL");
-            request.setManualTargetType("URL");
-            request.setManualTargetIdentifier("/api/v1/test");
-            request.setManualHttpMethod("GET");
-            request.setManualTargetOrder(1);
-
-            when(policyService.validateBeforeCreate(any())).thenReturn(mock(PolicyValidationReport.class));
-
-            service.validateQuickPolicy(request);
-
-            verify(policyService).validateBeforeCreate(argThat(policy ->
-                    policy.getName().equals("QP") &&
-                    policy.getTargets().size() == 1 &&
-                    policy.getTargets().get(0).getTargetIdentifier().equals("/api/v1/test")
-            ));
+            request.setSourceType("PERMISSION");
+            request.setRoleIds(Set.of(3L));
+            request.setPermissionIds(Set.of(10L));
+            return request;
         }
 
         @Test
-        @DisplayName("should support PERMISSION source type")
-        void permissionSource() {
-            QuickPolicyRequest request = new QuickPolicyRequest();
-            request.setPolicyName("QP2");
-            request.setEffect(Policy.Effect.DENY);
-            request.setSourceType("PERMISSION");
-            request.setPermissionIds(Set.of(10L));
+        @DisplayName("validates the very policy the creation would build")
+        void validatesWhatWouldBeCreated() {
+            Policy built = Policy.builder().name("QP").build();
+            when(businessPolicyService.previewPolicyFromBusinessRule(any(BusinessPolicyDto.class))).thenReturn(built);
+            when(policyValidationService.validate(built)).thenReturn(mock(PolicyValidationReport.class));
 
-            ManagedResource mr = ManagedResource.builder()
-                    .resourceType(ManagedResource.ResourceType.URL)
-                    .resourceIdentifier("/api/auth")
-                    .httpMethod(ManagedResource.HttpMethod.POST)
-                    .build();
-            Permission perm = Permission.builder().id(10L).managedResource(mr).build();
+            service.validateQuickPolicy(request());
 
-            when(permissionRepository.findById(10L)).thenReturn(Optional.of(perm));
-            when(policyService.validateBeforeCreate(any())).thenReturn(mock(PolicyValidationReport.class));
+            verify(businessPolicyService).previewPolicyFromBusinessRule(argThat(dto ->
+                    dto.getPolicyName().equals("QP") && dto.getRoleIds().contains(3L)
+                            && dto.getPermissionIds().contains(10L)));
+            verify(policyValidationService).validate(same(built));
+        }
 
-            service.validateQuickPolicy(request);
+        @Test
+        @DisplayName("says what the creation would refuse instead of passing it")
+        void saysWhatTheCreationWouldRefuse() {
+            when(businessPolicyService.previewPolicyFromBusinessRule(any(BusinessPolicyDto.class)))
+                    .thenThrow(new IllegalArgumentException("no such role"));
 
-            verify(policyService).validateBeforeCreate(argThat(policy ->
-                    policy.getName().equals("QP2") &&
-                    policy.getTargets().size() == 1 &&
-                    policy.getTargets().get(0).getTargetIdentifier().equals("/api/auth") &&
-                    policy.getTargets().get(0).getHttpMethod().equals("POST")
-            ));
+            PolicyValidationResponse response = service.validateQuickPolicy(request());
+
+            assertThat(response.canCreate()).isFalse();
+            verify(policyValidationService, never()).validate(any());
+        }
+
+        @Test
+        @DisplayName("builds nothing while something needed is missing")
+        void buildsNothingWhileSomethingIsMissing() {
+            when(policyValidationService.missingForQuickCreation(any(), any(), anyBoolean()))
+                    .thenReturn(List.of("name"));
+
+            assertThat(service.validateQuickPolicy(request()).canCreate()).isFalse();
+            verifyNoInteractions(businessPolicyService);
         }
     }
 

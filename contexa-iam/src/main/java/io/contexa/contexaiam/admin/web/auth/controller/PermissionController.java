@@ -118,12 +118,32 @@ public class PermissionController {
     public String updatePermission(@PathVariable Long id, @ModelAttribute("permission") PermissionDto permissionDto,
                                    RedirectAttributes ra) {
         try {
+            String previousName = permissionService.nameOf(id).orElse(null);
             Permission permission = permissionService.updatePermission(id, permissionDto);
             ra.addFlashAttribute("message", msg("msg.permission.updated", permission.getName()));
+            if (previousName != null && !previousName.equals(permission.getName())) {
+                warnOfPoliciesNaming(previousName, ra);
+            }
             return "redirect:/contexa/admin/permissions";
         } catch (Exception e) {
             ra.addFlashAttribute("errorMessage", textOf(e, "update permission " + id));
             return "redirect:/contexa/admin/permissions/" + id;
+        }
+    }
+
+    /**
+     * The policies an administrator wrote with the name the permission had before go on asking for that name, which
+     * nobody holds any more. The permission is saved: a failure to find them is logged and changes nothing of the answer.
+     */
+    private void warnOfPoliciesNaming(String previousName, RedirectAttributes ra) {
+        try {
+            List<String> naming = permissionService.writtenPoliciesNaming(previousName);
+            if (!naming.isEmpty()) {
+                ra.addFlashAttribute("warningMessage",
+                        msg("msg.policy.names.old", previousName, String.join(", ", naming)));
+            }
+        } catch (Exception e) {
+            log.error("[PermissionManagement] Could not look for the policies that name {}", previousName, e);
         }
     }
 

@@ -15,9 +15,11 @@
  */
 package io.contexa.contexaiam.admin.web.center.dto;
 
+import io.contexa.contexaiam.domain.dto.BusinessPolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import lombok.Data;
 
+import java.util.Collections;
 import java.util.Set;
 
 @Data
@@ -38,4 +40,26 @@ public class QuickPolicyRequest {
 
     // SpEL expression permission (mutually exclusive with roleIds/permissionIds)
     private Long spelId;
+
+    /** The rule the business policy service makes the policy of, the same for its creation and for the check before it. */
+    public BusinessPolicyDto toBusinessPolicyDto() {
+        BusinessPolicyDto dto = new BusinessPolicyDto();
+        dto.setPolicyName(policyName);
+        dto.setDescription(description);
+        dto.setEffect(effect);
+        dto.setRoleIds(roleIds);
+        dto.setPermissionIds(permissionIds);
+        dto.setCrudPermissions(crudPermissions);
+        dto.setConditions(Collections.emptyMap());
+        dto.setSource(Policy.PolicySource.MANUAL);
+        dto.setSpelId(spelId);
+        if ("MANUAL".equals(sourceType)) {
+            dto.setSourceType("MANUAL");
+            dto.setManualTargetType(manualTargetType);
+            dto.setManualTargetIdentifier(manualTargetIdentifier);
+            dto.setManualHttpMethod(manualHttpMethod);
+            dto.setManualTargetOrder(manualTargetOrder);
+        }
+        return dto;
+    }
 }

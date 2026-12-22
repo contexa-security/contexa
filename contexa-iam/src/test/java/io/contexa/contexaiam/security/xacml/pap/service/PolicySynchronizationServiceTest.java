@@ -15,6 +15,10 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.service;
 
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictException;
+import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
+import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
@@ -284,5 +288,82 @@ class PolicySynchronizationServiceTest {
         @Override
         protected void doRollback(DefaultTransactionStatus status) {
         }
+    }
+
+    private PolicySynchronizationService service() {
+        return new PolicySynchronizationService(policyRepository, roleRepository, policyService);
+    }
+
+    @Test
+    @DisplayName("a renamed role takes its automatic policy along instead of leaving it and making another")
+    void aRenamedRoleTakesItsPolicyAlong() {
+        when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
+        when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_OLD"))
+                .thenReturn(Optional.of(Policy.builder().id(41L).name("AUTO_POLICY_FOR_ROLE_OLD").build()));
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_NEW", "READ", true)));
+
+        service().handleRolePermissionsChange(new RolePermissionsChangedEvent(7L, "ROLE_OLD"));
+
+        ArgumentCaptor<PolicyDto> updated = ArgumentCaptor.forClass(PolicyDto.class);
+        verify(policyService).updatePolicy(updated.capture());
+        assertThat(updated.getValue().getId()).isEqualTo(41L);
+        assertThat(updated.getValue().getName()).isEqualTo("AUTO_POLICY_FOR_ROLE_NEW");
+        assertThat(updated.getValue().getRules().get(0).getConditions().get(0).getExpression()).contains("ROLE_NEW");
+        verify(policyService, never()).createPolicy(any());
+    }
+
+    @Test
+    @DisplayName("with a policy under both names the one of the former name goes")
+    void onlyOnePolicyIsLeft() {
+        when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_OLD"))
+                .thenReturn(Optional.of(Policy.builder().id(41L).name("AUTO_POLICY_FOR_ROLE_OLD").build()));
+        when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_NEW"))
+                .thenReturn(Optional.of(Policy.builder().id(42L).name("AUTO_POLICY_FOR_ROLE_NEW").build()));
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_NEW", "READ", true)));
+
+        service().handleRolePermissionsChange(new RolePermissionsChangedEvent(7L, "ROLE_OLD"));
+
+        verify(policyService).deleteAutomaticPolicy(eq(41L), anyString());
+        verify(policyService).updatePolicy(any());
+    }
+
+    @Test
+    @DisplayName("the policy of a role that has taken the former name since is left alone")
+    void theFormerNameTakenByAnotherRole() {
+        when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_NEW")).thenReturn(Optional.empty());
+        when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_OLD"))
+                .thenReturn(Optional.of(Policy.builder().id(41L).name("AUTO_POLICY_FOR_ROLE_OLD").build()));
+        when(roleRepository.findByRoleName("ROLE_OLD"))
+                .thenReturn(Optional.of(Role.builder().id(8L).roleName("ROLE_OLD").build()));
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_NEW", "READ", true)));
+
+        service().handleRolePermissionsChange(new RolePermissionsChangedEvent(7L, "ROLE_OLD"));
+
+        verify(policyService).createPolicy(any());
+        verify(policyService, never()).deleteAutomaticPolicy(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("an automatic policy a conflict keeps from being written is recorded, and the names of the policies in its way are told")
+    void aBlockedAutomaticPolicyIsRecorded() {
+        when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_SALES", "READ", true)));
+        doThrow(new PolicyConflictException("in the way", List.of())).when(policyService).createPolicy(any());
+        CentralAuditFacade audit = mock(CentralAuditFacade.class);
+        PolicySynchronizationService service = service();
+        service.setCentralAuditFacade(audit);
+
+        assertThatCode(() -> service.handleRolePermissionsChange(new RolePermissionsChangedEvent(7L)))
+                .doesNotThrowAnyException();
+
+        ArgumentCaptor<AuditRecord> recorded = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit).recordAsync(recorded.capture());
+        assertThat(recorded.getValue().getAction()).isEqualTo("AUTO_POLICY_SYNC_BLOCKED");
+        assertThat(recorded.getValue().getResourceIdentifier()).isEqualTo("AUTO_POLICY_FOR_ROLE_SALES");
+
+        when(policyService.detectConflicts(any())).thenReturn(List.of(
+                new PolicyConflictDto(null, "a", 1L, "deny-one", "d", PolicyConflictDto.Severity.HIGH),
+                new PolicyConflictDto(null, "a", 2L, "minor", "d", PolicyConflictDto.Severity.LOW)));
+        assertThat(service.policiesConflictingWith(7L)).containsExactly("deny-one");
     }
 }

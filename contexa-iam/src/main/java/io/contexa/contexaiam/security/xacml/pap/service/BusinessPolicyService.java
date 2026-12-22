@@ -22,6 +22,13 @@ public interface BusinessPolicyService {
 
     Policy createPolicyFromBusinessRule(BusinessPolicyDto dto);
 
+    /**
+     * The policy {@link #createPolicyFromBusinessRule} would save, not saved: what a check before the creation looks at.
+     *
+     * @throws IllegalArgumentException when the creation would be refused for what the rule says
+     */
+    Policy previewPolicyFromBusinessRule(BusinessPolicyDto dto);
+
     Policy updatePolicyFromBusinessRule(Long policyId, BusinessPolicyDto dto);
 
     BusinessPolicyDto getBusinessRuleForPolicy(Long policyId);

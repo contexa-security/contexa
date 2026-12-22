@@ -33,6 +33,7 @@ import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.common.ConsoleInput;
 import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
 import io.contexa.contexaiam.common.event.service.IntegrationEventBus;
+import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.repository.RoleHierarchyRepository;
 import io.contexa.contexaiam.security.xacml.pap.service.PolicySynchronizationService;
@@ -97,6 +98,41 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public Optional<Role> findRole(long id) {
         return roleRepository.findByIdWithPermissions(id);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public Optional<String> nameOf(long id) {
+        return roleRepository.findRoleNameById(id);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public List<String> writtenPoliciesNaming(String roleName) {
+        // A condition names the authority the role gives; one written before that kept the role's own name.
+        return policyRepository.findActivePoliciesReferencing(List.of(roleName, RoleAuthority.authorityOf(roleName)))
+                .stream()
+                .map(Policy::getName)
+                .filter(name -> !PolicySynchronizationService.isAutomatic(name))
+                .toList();
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public List<String> policiesBlockingAutomaticPolicy(long id) {
+        return policySynchronizationService.policiesConflictingWith(id);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public long groupsHoldingWithout(long id, Collection<String> permissionNames) {
+        return roleRepository.countGroupsHoldingWithout(id, permissionNames);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public long accountsHoldingWithout(long id, Collection<String> permissionNames) {
+        return roleRepository.countAccountsHoldingWithout(id, permissionNames);
     }
 
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
@@ -201,8 +237,9 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
                 .orElseThrow(() -> new IllegalArgumentException(
                         msg("msg.role.not.found.id", String.valueOf(role.getId()))));
 
+        String previousName = existingRole.getRoleName();
         String roleName = ConsoleInput.required(messageSource, "crud.field.role.name", role.getRoleName(), NAME_LENGTH);
-        if (!roleName.equals(existingRole.getRoleName())) {
+        if (!roleName.equals(previousName)) {
             roleName = newRoleName(roleName, existingRole.getId());
         }
         existingRole.setRoleName(roleName);
@@ -232,7 +269,9 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
 
         Role savedRole = roleRepository.save(existingRole);
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators);
-        eventBus.publish(new RolePermissionsChangedEvent(savedRole.getId()));
+        // The automatic policy is named after the role and names the authority the role gives: a rename takes it along.
+        eventBus.publish(new RolePermissionsChangedEvent(savedRole.getId(),
+                roleName.equals(previousName) ? null : previousName));
         auditRoleChange(AuditEventCategory.ROLE_UPDATED, savedRole);
 
         return savedRole;

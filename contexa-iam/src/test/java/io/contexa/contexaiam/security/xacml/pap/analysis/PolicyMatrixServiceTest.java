@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluator;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
@@ -59,14 +61,16 @@ class PolicyMatrixServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PolicyMatrixService(policyRepository, roleRepository, roleHierarchy);
+        service = new PolicyMatrixService(policyRepository, roleRepository, roleHierarchy,
+                new PolicyDecisionEvaluator(roleHierarchy, new PolicyCombiningEvaluator(), new PolicyCombiningProperties()));
         when(roleHierarchy.getReachableGrantedAuthorities(anyCollection()))
                 .thenAnswer(inv -> inv.getArgument(0));
     }
 
     private Policy buildPolicy(Long id, String name, Policy.Effect effect,
                                 String path, String condition) {
-        Policy policy = Policy.builder().id(id).name(name).effect(effect).priority(100).isActive(true).build();
+        Policy policy = Policy.builder().id(id).name(name).effect(effect).priority(100).isActive(true)
+                .approvalStatus(Policy.ApprovalStatus.APPROVED).build();
         PolicyTarget target = PolicyTarget.builder()
                 .policy(policy).targetType("URL").targetIdentifier(path).httpMethod("GET").build();
         policy.getTargets().add(target);
@@ -268,6 +272,53 @@ class PolicyMatrixServiceTest {
 
             assertThat(report.roles()).hasSize(1);
             assertThat(report.roles().get(0)).isEqualTo("ROLE_ADMIN");
+        }
+    }
+
+    @Nested
+    @DisplayName("What the enforcement point would decide")
+    class Enforced {
+
+        @Test
+        @DisplayName("a role a condition excludes is not shown as allowed")
+        void aNegatedConditionExcludesItsRole() {
+            Policy policy = buildPolicy(1L, "all-but-guests", Policy.Effect.ALLOW,
+                    "/api/users", "!hasAuthority('ROLE_GUEST')");
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of(policy));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole(1L, "ROLE_GUEST"), buildRole(2L, "ROLE_USER")));
+
+            PolicyMatrixReport report = service.generateMatrix(null, null);
+
+            assertThat(report.cells().get(0).get(0)).isNull();
+            assertThat(report.cells().get(0).get(1).access()).isEqualTo("ALLOW");
+        }
+
+        @Test
+        @DisplayName("GET and POST of one address are rows of their own, each with its own decision")
+        void eachMethodIsARow() {
+            Policy get = buildPolicy(1L, "read", Policy.Effect.ALLOW, "/api/users", "hasAuthority('ROLE_USER')");
+            Policy post = buildPolicy(2L, "write", Policy.Effect.ALLOW, "/api/users", "hasAuthority('ROLE_ADMIN')");
+            post.getTargets().forEach(target -> target.setHttpMethod("POST"));
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of(get, post));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole(1L, "ROLE_USER")));
+
+            PolicyMatrixReport report = service.generateMatrix(null, null);
+
+            assertThat(report.resources()).extracting(PolicyMatrixReport.ResourceEntry::httpMethod)
+                    .containsExactly("GET", "POST");
+            assertThat(report.cells().get(0).get(0).access()).isEqualTo("ALLOW");
+            assertThat(report.cells().get(1).get(0)).isNull();
+        }
+
+        @Test
+        @DisplayName("a policy that is not approved shows nothing")
+        void aPolicyInApprovalIsNotShown() {
+            Policy pending = buildPolicy(1L, "pending", Policy.Effect.ALLOW, "/api/users", "permitAll");
+            pending.setApprovalStatus(Policy.ApprovalStatus.PENDING);
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of(pending));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole(1L, "ROLE_USER")));
+
+            assertThat(service.generateMatrix(null, null).resources()).isEmpty();
         }
     }
 

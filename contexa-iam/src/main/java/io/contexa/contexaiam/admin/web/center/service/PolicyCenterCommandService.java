@@ -43,10 +43,13 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyRule;
 import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
+import io.contexa.contexaiam.domain.entity.SecuritySpel;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
+import io.contexa.contexaiam.repository.SecuritySpelRepository;
 import io.contexa.contexaiam.resource.service.ResourceRegistryService;
 import io.contexa.contexaiam.resource.util.ResourceTargetKey;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyTargetCheck;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
 import io.contexa.contexaiam.security.xacml.pap.service.BusinessPolicyService;
 import io.contexa.contexaiam.security.xacml.pap.service.DefaultPolicyService;
@@ -71,7 +74,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,6 +97,7 @@ public class PolicyCenterCommandService {
 
     private static final Pattern AUTHORITY = Pattern.compile("hasAuthority\\(" + SpelLiteral.PATTERN + "\\)");
     private static final String AUTO_POLICY_PREFIX = "AUTO_POLICY_FOR_";
+    private static final int BATCH_NAME_MAX = 200;
 
     private final ResourceRegistryService resourceRegistryService;
     /** Tells the other nodes to reload in the distributed mode; null on a single node. */
@@ -106,6 +109,9 @@ public class PolicyCenterCommandService {
      */
     @Setter
     private TransactionOperations itemTransactions;
+    /** Where the expression of a batch's policies is read; without it a batch of an expression is refused. */
+    @Setter
+    private SecuritySpelRepository securitySpelRepository;
     private final PolicyService policyService;
     private final PolicyRepository policyRepository;
     private final RoleService roleService;
@@ -151,24 +157,7 @@ public class PolicyCenterCommandService {
     @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
     public PolicyQuickCreateResponse quickCreatePolicy(QuickPolicyRequest request) {
         try {
-            BusinessPolicyDto dto = new BusinessPolicyDto();
-            dto.setPolicyName(request.getPolicyName());
-            dto.setDescription(request.getDescription());
-            dto.setEffect(request.getEffect());
-            dto.setRoleIds(request.getRoleIds());
-            dto.setPermissionIds(request.getPermissionIds());
-            dto.setCrudPermissions(request.getCrudPermissions());
-            dto.setConditions(Collections.emptyMap());
-            dto.setSource(Policy.PolicySource.MANUAL);
-            dto.setSpelId(request.getSpelId());
-
-            if ("MANUAL".equals(request.getSourceType())) {
-                dto.setSourceType("MANUAL");
-                dto.setManualTargetType(request.getManualTargetType());
-                dto.setManualTargetIdentifier(request.getManualTargetIdentifier());
-                dto.setManualHttpMethod(request.getManualHttpMethod());
-                dto.setManualTargetOrder(request.getManualTargetOrder());
-            }
+            BusinessPolicyDto dto = request.toBusinessPolicyDto();
 
             List<String> duplicateAutoRoles = new ArrayList<>();
             if (request.getRoleIds() != null) {
@@ -204,6 +193,7 @@ public class PolicyCenterCommandService {
             return new PolicyActionResponse(false, msg("msg.policy.validation.target.required"), null);
         }
         int updated = 0;
+        List<String> failures = new ArrayList<>();
         for (Long id : resourceIds) {
             try {
                 boolean changed = inItsOwnTransaction(() -> {
@@ -213,6 +203,7 @@ public class PolicyCenterCommandService {
                             return;
                         }
                         Permission perm = resource.getPermission();
+                        refuseWhenGranted(perm);
                         // The reset takes the resource back to its definition and its permission with it
                         Map<String, Object> details = new LinkedHashMap<>();
                         details.put("resourceId", id);
@@ -242,9 +233,30 @@ public class PolicyCenterCommandService {
                 }
             } catch (Exception e) {
                 ConsoleFault.report(e, log, "reset the status of resource " + id);
+                failures.add(ConsoleFault.textOf(e));
             }
         }
+        if (!failures.isEmpty()) {
+            return new PolicyActionResponse(false,
+                    msg("msg.policy.reset.failed", updated, failures.size(), String.join(" ", failures)), updated);
+        }
         return new PolicyActionResponse(true, null, updated);
+    }
+
+    /**
+     * The permission goes with the reset. The database does not let go of one that a role was given to an account or a
+     * group with, by a constraint nobody can read: it is refused here with where it is used.
+     */
+    private void refuseWhenGranted(Permission permission) {
+        if (permission == null) {
+            return;
+        }
+        long groups = permissionRepository.countGroupAssignments(permission.getId());
+        long accounts = permissionRepository.countAccountAssignments(permission.getId());
+        if (groups > 0 || accounts > 0) {
+            throw new IllegalStateException(
+                    msg("msg.permission.delete.used", permission.getName(), groups, accounts));
+        }
     }
 
     @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
@@ -264,7 +276,8 @@ public class PolicyCenterCommandService {
                     }
                 }
             }
-            if (roles.isEmpty()) {
+            SecuritySpel spel = expressionOf(request.getSpelId());
+            if (roles.isEmpty() && spel == null) {
                 return new PolicyBatchCreateResponse(false, null, null, null,
                         msg("msg.policy.batch.role.required"));
             }
@@ -272,9 +285,13 @@ public class PolicyCenterCommandService {
             String roleCondition = roles.stream()
                     .map(r -> SpelLiteral.hasRoleAuthority(r.getRoleName()))
                     .collect(Collectors.joining(" or "));
-            String allRoleNames = roles.stream()
+            String allRoleNames = spel != null ? spel.getName() : roles.stream()
                     .map(Role::getRoleName)
                     .collect(Collectors.joining("_"));
+            String typedName = ConsoleInput.optional(messageSource, "policy.field.name", request.getPolicyName(),
+                    DefaultPolicyService.TEXT_MAX);
+            String typedDescription = ConsoleInput.optional(messageSource, "policy.field.description",
+                    request.getDescription(), DefaultPolicyService.TEXT_MAX);
 
             List<Policy> allExisting = policyRepository.findAllWithDetails();
             List<Policy> batchCreated = new ArrayList<>();
@@ -282,7 +299,7 @@ public class PolicyCenterCommandService {
 
             for (BatchCreateRequest.BatchItem item : request.getItems()) {
                 try {
-                    if (item.getCrudPermissions() == null || item.getCrudPermissions().isEmpty()) {
+                    if (spel == null && (item.getCrudPermissions() == null || item.getCrudPermissions().isEmpty())) {
                         results.add(new PolicyBatchItemResponse(
                                 resourceIdentifierOrUnknown(item),
                                 "SKIPPED",
@@ -295,28 +312,23 @@ public class PolicyCenterCommandService {
                     // The resource is the target and the description of the policy: refused beyond its column.
                     ConsoleInput.required(messageSource, "policy.field.target.identifier", item.getResourceIdentifier(),
                             DefaultPolicyService.TEXT_MAX);
-                    String crudCondition = new TreeSet<>(item.getCrudPermissions()).stream()
+                    PolicyTargetCheck.require(messageSource, targetTypeOf(item), item.getResourceIdentifier(),
+                            item.getHttpMethod());
+                    Set<String> cruds = item.getCrudPermissions() != null
+                            ? new TreeSet<>(item.getCrudPermissions()) : Set.of();
+                    String crudCondition = cruds.stream()
                             .map(SpelLiteral::hasAuthority)
                             .collect(Collectors.joining(" or "));
-                    String spelExpr = "(" + roleCondition + ") and (" + crudCondition + ")";
+                    String spelExpr = spel != null ? spel.getExpression()
+                            : "(" + roleCondition + ") and (" + crudCondition + ")";
                     PolicyExpressionValidator.validate(spelExpr);
 
-                    String crud = new TreeSet<>(item.getCrudPermissions()).stream()
-                            .collect(Collectors.joining("_"));
-                    String resPath = item.getResourceIdentifier() != null
-                            ? item.getResourceIdentifier().replaceAll("[/{}]", "_")
-                                    .replaceAll("^_+|_+$", "")
-                                    .toUpperCase(Locale.ROOT)
-                            : "";
-                    String rawName = request.getEffect().name() + "_" + allRoleNames + "_" + crud + "_" + resPath;
-                    String policyName = rawName.replaceAll("_+", "_");
-                    if (policyName.length() > 200) {
-                        policyName = policyName.substring(0, 200);
-                    }
+                    String policyName = batchPolicyName(request, item, typedName, allRoleNames,
+                            spel != null ? "" : String.join("_", cruds));
 
                     Policy candidate = Policy.builder()
                             .name(policyName)
-                            .description(item.getResourceIdentifier())
+                            .description(typedDescription != null ? typedDescription : item.getResourceIdentifier())
                             .effect(request.getEffect())
                             .priority(100)
                             .source(Policy.PolicySource.MANUAL)
@@ -325,9 +337,10 @@ public class PolicyCenterCommandService {
                             .build();
 
                     PolicyTarget target = PolicyTarget.builder()
-                            .targetType(item.getResourceType() != null ? item.getResourceType() : "URL")
+                            .targetType(targetTypeOf(item))
                             .targetIdentifier(item.getResourceIdentifier())
-                            .httpMethod(item.getHttpMethod() != null ? item.getHttpMethod() : "ANY")
+                            .httpMethod(PolicyTargetCheck.httpMethod(item.getHttpMethod()) != null
+                                    ? PolicyTargetCheck.httpMethod(item.getHttpMethod()) : "ANY")
                             .sourceType("RESOURCE")
                             .build();
                     candidate.addTarget(target);
@@ -411,6 +424,40 @@ public class PolicyCenterCommandService {
             return new PolicyBatchCreateResponse(false, null, null, null,
                     msg("msg.policy.create.error", ConsoleFault.textOf(e)));
         }
+    }
+
+    private static String targetTypeOf(BatchCreateRequest.BatchItem item) {
+        return item.getResourceType() != null ? item.getResourceType() : "URL";
+    }
+
+    private SecuritySpel expressionOf(Long spelId) {
+        if (spelId == null) {
+            return null;
+        }
+        return (securitySpelRepository == null ? Optional.<SecuritySpel>empty() : securitySpelRepository.findById(spelId))
+                .orElseThrow(() -> new IllegalArgumentException(msg("msg.policy.spel.not.found", spelId)));
+    }
+
+    /**
+     * The name of one policy of a batch: the name typed in, followed by the resource when the batch has several, or a
+     * name of the rule and the resource when none was typed.
+     */
+    private static String batchPolicyName(BatchCreateRequest request, BatchCreateRequest.BatchItem item,
+                                          String typedName, String allRoleNames, String crud) {
+        if (typedName != null && request.getItems().size() == 1) {
+            return typedName;
+        }
+        String resPath = item.getResourceIdentifier().replaceAll("[/{}]", "_")
+                .replaceAll("^_+|_+$", "")
+                .toUpperCase(Locale.ROOT);
+        String name = typedName != null ? typedName + "_" + resPath
+                : (request.getEffect().name() + "_" + allRoleNames + "_" + crud + "_" + resPath).replaceAll("_+", "_");
+        if (name.length() <= BATCH_NAME_MAX) {
+            return name;
+        }
+        // Cut off, the names of two resources could be one: the resource's id tells them apart.
+        String suffix = item.getResourceId() != null ? "_" + item.getResourceId() : "";
+        return name.substring(0, BATCH_NAME_MAX - suffix.length()) + suffix;
     }
 
     /**

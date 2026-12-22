@@ -106,8 +106,9 @@ public class RoleController {
 	public String createRole(@ModelAttribute("role") RoleDto roleDto, RedirectAttributes ra) {
 		try {
 			Role role = modelMapper.map(roleDto, Role.class);
-			roleService.createRole(role, roleDto.getPermissionIds());
+			Role created = roleService.createRole(role, roleDto.getPermissionIds());
 			ra.addFlashAttribute("message", msg("msg.role.created"));
+			warnOfPolicies(created != null ? created.getId() : null, null, ra);
 			return "redirect:/contexa/admin/roles";
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "create role " + roleDto.getRoleName()));
@@ -145,8 +146,10 @@ public class RoleController {
 		try {
 			roleDto.setId(id);
 			Role role = modelMapper.map(roleDto, Role.class);
+			String previousName = roleService.nameOf(id).orElse(null);
 			roleService.updateRole(role, roleDto.getPermissionIds());
 			ra.addFlashAttribute("message", msg("msg.role.updated"));
+			warnOfPolicies(id, previousName, ra);
 			return "redirect:/contexa/admin/roles";
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "update role " + id));
@@ -184,6 +187,36 @@ public class RoleController {
 		log.warn("[RoleManagement] {}", refusal.getMessage());
 		RequestContextUtils.getOutputFlashMap(request).put("errorMessage", refusal.getMessage());
 		return "redirect:/contexa/admin/roles";
+	}
+
+	/**
+	 * What the saved role does not reach by itself: the policies whose conditions still name it as it was called before,
+	 * and the policies its automatic policy conflicts with, so that it is not written. The role is saved: a failure to
+	 * find this out is logged and changes nothing of the answer.
+	 */
+	private void warnOfPolicies(Long id, String previousName, RedirectAttributes ra) {
+		if (id == null) {
+			return;
+		}
+		try {
+			List<String> warnings = new ArrayList<>();
+			String name = roleService.nameOf(id).orElse(previousName);
+			if (previousName != null && !previousName.equals(name)) {
+				List<String> naming = roleService.writtenPoliciesNaming(previousName);
+				if (!naming.isEmpty()) {
+					warnings.add(msg("msg.policy.names.old", previousName, String.join(", ", naming)));
+				}
+			}
+			List<String> blocking = roleService.policiesBlockingAutomaticPolicy(id);
+			if (!blocking.isEmpty()) {
+				warnings.add(msg("msg.role.auto.policy.blocked", String.join(", ", blocking)));
+			}
+			if (!warnings.isEmpty()) {
+				ra.addFlashAttribute("warningMessage", String.join(" ", warnings));
+			}
+		} catch (Exception e) {
+			log.error("[RoleManagement] Could not look for the policies the change of role {} concerns", id, e);
+		}
 	}
 
 	/** What the administrator is told of a failed change: a refusal is logged as one, a fault with its stack. */

@@ -54,6 +54,58 @@ The format is based on Keep a Changelog and the project follows semantic version
   two places at once, is signed out as well: keep the refresh token of the last answer and renew once at a time. Token
   cookies keep their three seconds in which tabs that renew together share one answer. The setting now also turns the
   detection off; before, `false` was not read.
+- A policy whose URL target cannot be read no longer keeps the application from starting. Before, a policy saved with an
+  address without a leading slash, or with a pattern that does not parse, stopped the policies from loading, and the
+  next start of the application failed. Such an address, and an HTTP method no request has, is now refused when the
+  policy is saved, in every form and API that makes a policy, and one that is stored already denies its own URL targets
+  and is named in the log while the others go on deciding.
+- The impact analysis, the simulator and the access matrix decide as enforcement does. Before, each worked the outcome out in
+  its own way: the matrix showed a role as allowed whose condition excludes it, and joined the methods of an address in
+  one row; the impact analysis left out what happens to a URL without a policy, so an `ALLOW` policy that takes access
+  from everyone who does not meet it was shown as harmless; and an edited policy was counted beside itself. What a
+  decision had to assume about the request or the AI assessment is told with it. Their results can differ from those of
+  an earlier version; enforcement is unchanged.
+- The detail page of a policy keeps the HTTP method of its targets. Before, a method missing from the choices, such as
+  `PATCH`, was saved as another one, and a change of the target removed its method.
+- Choosing another resource in the policy center clears what was typed for the one before, and going back in the browser
+  shows the screen of the address. Before, a policy could be made for the resource looked at earlier.
+- A change of groups or roles in the access center reaches the open sessions, as one on the user and group screens does.
+  Before, a role that was taken back there stayed in force until the next sign-in.
+- Renaming a role or a permission takes the automatic policies along. Before, a renamed role kept a second automatic
+  policy under its former name, and the automatic policies that name a renamed permission went on asking for the former
+  name, so its holders lost access. Policies written by hand that still name it are listed after the change. An automatic
+  policy that an earlier rename left behind is not removed; delete it in the policy center.
+- An automatic policy that a conflicting policy keeps from being written is recorded in the audit log as
+  `AUTO_POLICY_SYNC_BLOCKED`, and the role screen and the access center name the policies in its way.
+- Deleting a policy shows which permissions go with it before it is confirmed, records each of them, and tells the open
+  sessions. A permission a role was given to an account or a group with stays; before, the deletion of its policy failed.
+- A resource is registered for every address of its handler, and as any method (`ANY`) when handlers of one address
+  answer several. Before, only the first address and the first method were registered, and a policy made for the resource
+  left the others open to every signed-in user. A registered resource that has a policy keeps its method and is named in the log
+  at the next refresh; make its policy again to guard every method.
+- Two addresses that give one permission name, such as `/a-b` and `/a/b`, each get a permission of their own: the later one is
+  named with the id of its resource. Before, defining the second took the permission of the first over. Existing permissions
+  keep their names.
+- A policy of an expression guards the resources chosen with it. Before, the resources were left out of the policy.
+- A definition of several resources at once keeps the name, the description and the expression typed for it, and names the
+  resources it could not make a policy for.
+- A rollback of a policy keeps the state it replaces as a version of its own, so that it can be undone.
+- Taking a resource back to its definition is reported as failed when its permission is in use. Before, it was reported as done.
+- In the policy center, AI generation can be cancelled while it runs, the resources chosen stay chosen when the mode of the
+  form changes, and the manual form is filled with the address and the method of the chosen resource.
+- The in-memory store finds a short `CHALLENGE` of a user whose name has capitals, so the request is judged again after a
+  model failure as for every other user. The Redis store was not affected.
+- A `CHALLENGE` taken because the analysis failed is no longer told to the model as a past denial of the user.
+- A request that is judged again records the model calls of its own attempt, not those of the attempts before.
+
+### Changed
+
+- **Two policies conflict when a request matches both of their addresses.** `/api/v1/orders/**` and `/api/v1/users/**` are no
+  longer reported as a conflict, and `/a/*` and `/*/b` now are. The check before saving, and the creation of several policies
+  at once, refuse a `HIGH` conflict as saving a policy does.
+- `POST /contexa/admin/api/policies/build-from-business-rule` answers a refusal with `{"error": "..."}` in place of an empty body.
+- The policy form warns when groups or accounts hold a chosen role without the permissions chosen for the policy: they would
+  not pass it. Enforcement is unchanged.
 
 ## [0.3.0] - 2026-12-04
 

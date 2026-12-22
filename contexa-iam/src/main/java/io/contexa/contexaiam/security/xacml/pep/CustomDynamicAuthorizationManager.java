@@ -75,7 +75,9 @@ import java.util.function.Supplier;
  *
  * <p>A policy whose condition is rejected by {@link PolicyExpressionValidator} while loading is not
  * compiled. Its URL targets are mapped to a constant Deny instead, because dropping the policy could
- * open the target through the no-matching-policy default.</p>
+ * open the target through the no-matching-policy default. The same holds for a policy with a URL target that is no
+ * readable path pattern: that target names no request, the policy's other URL targets are denied, and the policies after
+ * it are loaded, so that one bad address neither stops the start of the server nor the reload of the others.</p>
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -127,8 +129,18 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             if (urlTargets.isEmpty()) {
                 continue;
             }
-            AuthorizationManager<RequestAuthorizationContext> policyManager = createPolicyManager(policy);
+            PolicyTarget unreadable = UrlPolicyTargetMatcher.findUnreadableTarget(policy).orElse(null);
+            if (unreadable != null) {
+                log.error("URL policy has a target that cannot be read as a path pattern, its other targets are denied. "
+                                + "policyId={}, name={}, target={}, httpMethod={}",
+                        policy.getId(), policy.getName(), unreadable.getTargetIdentifier(), unreadable.getHttpMethod());
+            }
+            AuthorizationManager<RequestAuthorizationContext> policyManager =
+                    unreadable != null ? REJECTED_POLICY_MANAGER : createPolicyManager(policy);
             for (PolicyTarget target : urlTargets) {
+                if (unreadable != null && !UrlPolicyTargetMatcher.isReadable(target)) {
+                    continue;
+                }
                 RequestMatcher matcher = UrlPolicyTargetMatcher.requestMatcher(target);
                 loadedMappings.add(new RequestMatcherEntry<>(matcher, policyManager));
             }

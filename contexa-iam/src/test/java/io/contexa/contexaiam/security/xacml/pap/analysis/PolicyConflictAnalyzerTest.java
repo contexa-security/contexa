@@ -463,4 +463,30 @@ class PolicyConflictAnalyzerTest {
             assertThat(conflict.conflictDescription()).contains("msg.policy.conflict.description");
         }
     }
+
+    @Nested
+    @DisplayName("Patterns that only look alike")
+    class Overlap {
+
+        private List<PolicyConflictDto> between(String denied, String allowed) {
+            Policy existing = buildPolicy(1L, "deny", Policy.Effect.DENY, true);
+            buildUrlTarget(existing, denied, "GET");
+            stubExisting(existing);
+            Policy candidate = buildPolicy(null, "allow", Policy.Effect.ALLOW, true);
+            buildUrlTarget(candidate, allowed, "GET");
+            return analyzer.analyze(candidate);
+        }
+
+        @Test
+        @DisplayName("two addresses under one parent are no conflict")
+        void siblingsAreNoConflict() {
+            assertThat(between("/api/v1/orders/**", "/api/v1/users/**")).isEmpty();
+        }
+
+        @Test
+        @DisplayName("two patterns with one request in common are a conflict")
+        void patternsThatCrossAreAConflict() {
+            assertThat(between("/cf/a/*", "/cf/*/b")).hasSize(1);
+        }
+    }
 }

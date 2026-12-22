@@ -85,6 +85,17 @@ public final class PolicyCenterDtos {
     ) {
     }
 
+    /**
+     * A role of a policy that some of its holders were given without any of the permissions the policy asks for: with
+     * the role alone they do not meet its condition.
+     */
+    public record PolicyRoleGapResponse(
+            String roleName,
+            long groups,
+            long accounts
+    ) {
+    }
+
     public record PolicyPermissionResponse(
             Long id,
             String name,
@@ -359,7 +370,8 @@ public final class PolicyCenterDtos {
                 List<String> userAuthorities,
                 String combiningAlgorithm,
                 String noPolicyDecision,
-                boolean noPolicyDecisionApplied
+                boolean noPolicyDecisionApplied,
+                List<String> assumptions
         ) {
             public static DecisionDetail from(SimulationReport.DecisionDetail detail) {
                 if (detail == null) {
@@ -373,7 +385,8 @@ public final class PolicyCenterDtos {
                         detail.userAuthorities(),
                         detail.combiningAlgorithm(),
                         detail.noPolicyDecision(),
-                        detail.noPolicyDecisionApplied()
+                        detail.noPolicyDecisionApplied(),
+                        detail.assumptions()
                 );
             }
         }

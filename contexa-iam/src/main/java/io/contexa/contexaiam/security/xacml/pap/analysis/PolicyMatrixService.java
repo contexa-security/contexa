@@ -15,266 +15,190 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
+import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
+import io.contexa.contexacommon.entity.RolePermission;
 import io.contexa.contexacommon.repository.RoleRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
-import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import io.contexa.contexaiam.repository.PolicyRepository;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator.Decision;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator.Policies;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator.Subject;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyMatrixReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyMatrixReport.ConflictCell;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyMatrixReport.MatrixCell;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyMatrixReport.ResourceEntry;
-import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher;
+import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher.CompiledTarget;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
-import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 /**
- * Builds a resource x role access matrix showing which roles can access which resources.
- * Reflects role hierarchy inheritance.
+ * Builds a resource x role access matrix: what the policies decide for a person who holds the role, as
+ * {@link PolicyDecisionEvaluator} decides it. A cell is ALLOW when a policy grants the role access and DENY when a policy
+ * that denies applies to it; it is empty when no policy decides on the role, or when one asks for more than it has.
+ *
+ * <p>A row is a target of a policy that is in force, with its HTTP method; a row of any method shows the policies that are
+ * not limited to one. A pattern is asked about with a path it matches, so a policy of a wider pattern shows on the rows it
+ * covers. The role is taken with every permission a person may be given with it: those the role has, READ, which a role is
+ * always given with, and the four CRUD permissions for a role that has none of them chosen.</p>
  */
-@Slf4j
 @RequiredArgsConstructor
 public class PolicyMatrixService {
+
+    private static final String METHOD_TARGET = "METHOD";
+    private static final String ANY_METHOD = "ANY";
+    private static final String READ = "READ";
+    private static final Set<String> CRUD = Set.of(READ, "WRITE", "UPDATE", "DELETE");
 
     private final PolicyRepository policyRepository;
     private final RoleRepository roleRepository;
     private final RoleHierarchy roleHierarchy;
-
-    private static final Pattern HAS_AUTHORITY_PATTERN = Pattern.compile("hasAuthority\\(" + SpelLiteral.PATTERN + "\\)");
-    private static final Pattern HAS_ANY_AUTHORITY_PATTERN = Pattern.compile("hasAnyAuthority\\(([^)]+)\\)");
-    private static final Pattern HAS_ROLE_PATTERN = Pattern.compile("hasRole\\(" + SpelLiteral.PATTERN + "\\)");
-    private static final Pattern HAS_ANY_ROLE_PATTERN = Pattern.compile("hasAnyRole\\(([^)]+)\\)");
-    private static final Pattern QUOTED_ARG_PATTERN = Pattern.compile(SpelLiteral.PATTERN);
+    private final PolicyDecisionEvaluator decisionEvaluator;
 
     public PolicyMatrixReport generateMatrix(String resourceFilter, String roleFilter) {
-        List<Policy> policies = policyRepository.findAllWithDetails().stream()
-                .filter(Policy::getIsActive)
-                .toList();
+        List<Policy> stored = policyRepository.findAllWithDetails();
+        Policies policies = decisionEvaluator.open(stored);
+        List<ResourceEntry> resources = resources(stored, resourceFilter);
 
-        // Collect all resources (URL + METHOD) from policies
-        Set<ResourceEntry> resourceEntries = new LinkedHashSet<>();
-        for (Policy policy : policies) {
-            for (PolicyTarget target : policy.getTargets()) {
-                if (resourceFilter != null && !resourceFilter.isBlank()
-                        && !target.getTargetIdentifier().contains(resourceFilter)) continue;
-                String method = "METHOD".equals(target.getTargetType()) ? "METHOD"
-                        : (target.getHttpMethod() != null ? target.getHttpMethod() : "ANY");
-                resourceEntries.add(new ResourceEntry(
-                        target.getTargetIdentifier(),
-                        method,
-                        target.getTargetIdentifier()));
-            }
-        }
-
-        // Collect all roles with pagination
-        List<Role> filteredRoles = roleRepository.findAll().stream()
+        List<Role> roles = roleRepository.findAll().stream()
                 .filter(Role::isEnabled)
-                .filter(r -> roleFilter == null || roleFilter.isBlank()
-                        || r.getRoleName().contains(roleFilter))
+                .filter(role -> roleFilter == null || roleFilter.isBlank() || role.getRoleName().contains(roleFilter))
                 .toList();
-        int totalRoles = filteredRoles.size();
-        List<String> roleNames = filteredRoles.stream()
-                .map(Role::getRoleName).toList();
+        List<RoleSubjects> subjects = roles.stream().map(this::subjects).toList();
+        Map<Policy, List<UrlTarget>> urlTargets = urlTargets(policies);
 
-        // Build hierarchy map
-        Map<String, Set<String>> hierarchyMap = buildHierarchyMap(roleNames);
-
-        // Build matrix
-        List<ResourceEntry> resourceList = new ArrayList<>(resourceEntries);
         List<List<MatrixCell>> cells = new ArrayList<>();
         List<ConflictCell> conflictCells = new ArrayList<>();
-
-        for (int row = 0; row < resourceList.size(); row++) {
-            ResourceEntry resource = resourceList.get(row);
+        for (int row = 0; row < resources.size(); row++) {
+            ResourceEntry resource = resources.get(row);
+            boolean methodTarget = METHOD_TARGET.equals(resource.httpMethod());
+            List<Policy> matching = methodTarget
+                    ? policies.matchingMethod(resource.identifier())
+                    : matchingUrl(resource, policies, urlTargets);
             List<MatrixCell> rowCells = new ArrayList<>();
-
-            for (int col = 0; col < roleNames.size(); col++) {
-                String roleName = roleNames.get(col);
-                MatrixCell cell = evaluateCell(resource, roleName, hierarchyMap, policies);
-                rowCells.add(cell);
-
-                if (cell != null && hasConflictForCell(resource, roleName, hierarchyMap, policies)) {
+            for (int col = 0; col < subjects.size(); col++) {
+                Decision decision = decide(policies, matching, subjects.get(col).reachable(), methodTarget);
+                String access = access(decision);
+                if (access == null) {
+                    rowCells.add(null);
+                } else {
+                    Decision direct = decide(policies, matching, subjects.get(col).direct(), methodTarget);
+                    rowCells.add(new MatrixCell(access, decision.decidingPolicy().getId(),
+                            decision.decidingPolicy().getName(), !access.equals(access(direct))));
+                }
+                if (decision.allowApplies() && decision.denyApplies()) {
                     conflictCells.add(new ConflictCell(row, col, "HIGH"));
                 }
             }
             cells.add(rowCells);
         }
 
-        return new PolicyMatrixReport(resourceList, roleNames, cells, conflictCells, totalRoles, 1, 0);
+        return new PolicyMatrixReport(resources, roles.stream().map(Role::getRoleName).toList(), cells, conflictCells,
+                roles.size(), 1, 0);
     }
 
-    private MatrixCell evaluateCell(ResourceEntry resource, String roleName,
-                                     Map<String, Set<String>> hierarchyMap, List<Policy> policies) {
-        // Direct match first
+    /** The targets of the policies in force, each once with its HTTP method. */
+    private static List<ResourceEntry> resources(List<Policy> policies, String resourceFilter) {
+        Set<ResourceEntry> resources = new LinkedHashSet<>();
         for (Policy policy : policies) {
-            if (policyMatchesResource(policy, resource)
-                    && policyConditionMatchesRole(policy, roleName)) {
-                return new MatrixCell(policy.getEffect().name(),
-                        policy.getId(), policy.getName(), false);
-            }
-        }
-
-        // Inherited match via hierarchy
-        Set<String> reachableBy = hierarchyMap.get(roleName);
-        if (reachableBy != null) {
-            for (String parentRole : reachableBy) {
-                if (parentRole.equals(roleName)) continue;
-                for (Policy policy : policies) {
-                    if (policyMatchesResource(policy, resource)
-                            && policyConditionMatchesRole(policy, parentRole)) {
-                        return new MatrixCell(policy.getEffect().name(),
-                                policy.getId(), policy.getName(), true);
-                    }
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private boolean hasConflictForCell(ResourceEntry resource, String roleName,
-                                       Map<String, Set<String>> hierarchyMap, List<Policy> policies) {
-        Set<String> effects = new LinkedHashSet<>();
-        Set<String> allRoles = new LinkedHashSet<>();
-        allRoles.add(roleName);
-        if (hierarchyMap.get(roleName) != null) {
-            allRoles.addAll(hierarchyMap.get(roleName));
-        }
-
-        for (String role : allRoles) {
-            for (Policy policy : policies) {
-                if (policyMatchesResource(policy, resource)
-                        && policyConditionMatchesRole(policy, role)) {
-                    effects.add(policy.getEffect().name());
-                }
-            }
-        }
-        return effects.contains("ALLOW") && effects.contains("DENY");
-    }
-
-    private boolean policyMatchesResource(Policy policy, ResourceEntry resource) {
-        return policy.getTargets().stream()
-                .anyMatch(t -> t.getTargetIdentifier().equals(resource.identifier()));
-    }
-
-    /**
-     * Checks if a policy's conditions reference or include a specific role.
-     * Supports: hasAuthority, hasAnyAuthority, hasRole, hasAnyRole,
-     * permitAll, isAuthenticated, and no-condition policies.
-     */
-    private boolean policyConditionMatchesRole(Policy policy, String roleName) {
-        // No rules or all rules have no conditions = unconditional (applies to all roles)
-        if (policy.getRules() == null || policy.getRules().isEmpty()) {
-            return true;
-        }
-        boolean hasAnyCondition = false;
-        for (var rule : policy.getRules()) {
-            if (rule.getConditions() == null || rule.getConditions().isEmpty()) {
+            if (!PolicyEvaluationOrder.isExecutable(policy)) {
                 continue;
             }
-            for (PolicyCondition condition : rule.getConditions()) {
-                hasAnyCondition = true;
-                if (expressionMatchesRole(condition.getExpression(), roleName)) {
-                    return true;
+            for (PolicyTarget target : policy.getTargets()) {
+                if (resourceFilter != null && !resourceFilter.isBlank()
+                        && !target.getTargetIdentifier().contains(resourceFilter)) {
+                    continue;
                 }
+                resources.add(new ResourceEntry(target.getTargetIdentifier(),
+                        METHOD_TARGET.equals(target.getTargetType()) ? METHOD_TARGET : methodOf(target),
+                        target.getTargetIdentifier()));
             }
         }
-        return !hasAnyCondition;
+        return new ArrayList<>(resources);
     }
 
-    private boolean expressionMatchesRole(String expression, String roleName) {
-        if (expression == null || expression.isBlank()) return true;
-
-        // permitAll / isAuthenticated = applies to all roles
-        if (expression.contains("permitAll") || expression.contains("isAuthenticated")) return true;
-
-        // AI expressions
-        if (expression.contains("#ai.")) return true;
-
-        // What a request of a person who holds the role is asked: the authority the role gives, not the name of the role
-        String roleAuthority = RoleAuthority.authorityOf(roleName);
-
-        // hasAuthority('X')
-        Matcher authMatcher = HAS_AUTHORITY_PATTERN.matcher(expression);
-        while (authMatcher.find()) {
-            String value = SpelLiteral.unquote(authMatcher.group(1));
-            if (value.equals(roleAuthority)) return true;
-        }
-
-        // hasAnyAuthority('A', 'B')
-        Matcher anyAuthMatcher = HAS_ANY_AUTHORITY_PATTERN.matcher(expression);
-        if (anyAuthMatcher.find()) {
-            if (matchesAnyQuotedArg(anyAuthMatcher.group(1), roleAuthority)) return true;
-        }
-
-        // hasRole('X')
-        Matcher roleMatcher = HAS_ROLE_PATTERN.matcher(expression);
-        while (roleMatcher.find()) {
-            String value = SpelLiteral.unquote(roleMatcher.group(1));
-            String fullRole = value.startsWith("ROLE_") ? value : "ROLE_" + value;
-            if (fullRole.equals(roleAuthority)) return true;
-        }
-
-        // hasAnyRole('A', 'B')
-        Matcher anyRoleMatcher = HAS_ANY_ROLE_PATTERN.matcher(expression);
-        if (anyRoleMatcher.find()) {
-            if (matchesAnyQuotedArgRole(anyRoleMatcher.group(1), roleAuthority)) return true;
-        }
-
-        // Plain authority name (e.g. "ROLE_ADMIN" without hasAuthority wrapper)
-        if (!expression.contains("(") && !expression.contains(" ")) {
-            String trimmed = expression.trim();
-            if (trimmed.equals(roleAuthority)) return true;
-        }
-
-        // Compound expression containing role name directly: a whole literal holds it, not a part of a longer one
-        if (matchesAnyQuotedArg(expression, roleAuthority)) {
-            return true;
-        }
-
-        return false;
+    private static List<Policy> matchingUrl(ResourceEntry resource, Policies policies,
+                                            Map<Policy, List<UrlTarget>> urlTargets) {
+        String path = UrlPatternOverlap.samplePath(resource.identifier());
+        return policies.urlPolicies().stream()
+                .filter(policy -> urlTargets.get(policy).stream()
+                        .filter(target -> target.httpMethod().equals(ANY_METHOD)
+                                || target.httpMethod().equals(resource.httpMethod()))
+                        .anyMatch(target -> target.identifier().equals(resource.identifier())
+                                || target.compiled() != null && target.compiled().matchesPath(path)))
+                .toList();
     }
 
-    private boolean matchesAnyQuotedArg(String argsString, String roleAuthority) {
-        Matcher argMatcher = QUOTED_ARG_PATTERN.matcher(argsString);
-        while (argMatcher.find()) {
-            String value = SpelLiteral.unquote(argMatcher.group(1));
-            if (value.equals(roleAuthority)) return true;
+    private static Map<Policy, List<UrlTarget>> urlTargets(Policies policies) {
+        Map<Policy, List<UrlTarget>> targets = new IdentityHashMap<>();
+        for (Policy policy : policies.urlPolicies()) {
+            targets.put(policy, policy.getTargets().stream()
+                    .filter(target -> !METHOD_TARGET.equals(target.getTargetType()))
+                    .map(target -> new UrlTarget(target.getTargetIdentifier(), methodOf(target),
+                            UrlPolicyTargetMatcher.compile(target).orElse(null)))
+                    .toList());
         }
-        return false;
+        return targets;
     }
 
-    private boolean matchesAnyQuotedArgRole(String argsString, String roleAuthority) {
-        Matcher argMatcher = QUOTED_ARG_PATTERN.matcher(argsString);
-        while (argMatcher.find()) {
-            String value = SpelLiteral.unquote(argMatcher.group(1));
-            String fullRole = value.startsWith("ROLE_") ? value : "ROLE_" + value;
-            if (fullRole.equals(roleAuthority)) return true;
-        }
-        return false;
+    private static String methodOf(PolicyTarget target) {
+        String method = target.getHttpMethod();
+        return method == null || "ALL".equals(method) ? ANY_METHOD : method;
     }
 
-    private Map<String, Set<String>> buildHierarchyMap(List<String> roleNames) {
-        Map<String, Set<String>> map = new LinkedHashMap<>();
-        for (String roleName : roleNames) {
-            Collection<? extends GrantedAuthority> reachable =
-                    roleHierarchy.getReachableGrantedAuthorities(
-                            List.of(new SimpleGrantedAuthority(roleName)));
-            Set<String> reachableNames = reachable.stream()
-                    .map(GrantedAuthority::getAuthority)
-                    .collect(Collectors.toSet());
-            map.put(roleName, reachableNames);
+    private static Decision decide(Policies policies, List<Policy> matching, Subject subject, boolean methodTarget) {
+        return methodTarget ? policies.decideMethod(matching, subject) : policies.decideUrl(matching, subject);
+    }
+
+    /** What the cell shows: an ALLOW policy whose condition the role does not meet decides, but denies nobody by itself. */
+    private static String access(Decision decision) {
+        if (decision.decidingPolicy() == null) {
+            return null;
         }
-        return map;
+        if (decision.granted()) {
+            return Policy.Effect.ALLOW.name();
+        }
+        return decision.decidingPolicy().getEffect() == Policy.Effect.DENY ? Policy.Effect.DENY.name() : null;
+    }
+
+    private RoleSubjects subjects(Role role) {
+        Set<GrantedAuthority> authorities = new HashSet<>();
+        authorities.add(new RoleAuthority(role));
+        List<Permission> permissions = Optional.ofNullable(role.getRolePermissions()).orElse(Set.of()).stream()
+                .map(RolePermission::getPermission)
+                .filter(Objects::nonNull)
+                .toList();
+        permissions.forEach(permission -> authorities.add(new PermissionAuthority(permission)));
+        authorities.add(new SimpleGrantedAuthority(READ));
+        if (permissions.stream().map(Permission::getName).noneMatch(CRUD::contains)) {
+            CRUD.forEach(name -> authorities.add(new SimpleGrantedAuthority(name)));
+        }
+        return new RoleSubjects(
+                decisionEvaluator.subject(role.getRoleName(), roleHierarchy.getReachableGrantedAuthorities(authorities)),
+                decisionEvaluator.subjectWithoutHierarchy(role.getRoleName(), authorities));
+    }
+
+    /** A person who holds the role, with what it reaches through the role hierarchy and with its own authorities only. */
+    private record RoleSubjects(Subject reachable, Subject direct) {
+    }
+
+    private record UrlTarget(String identifier, String httpMethod, CompiledTarget compiled) {
     }
 }

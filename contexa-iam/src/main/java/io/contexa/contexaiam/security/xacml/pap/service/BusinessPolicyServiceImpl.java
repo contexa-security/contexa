@@ -35,6 +35,7 @@ import io.contexa.contexaiam.repository.SecuritySpelRepository;
 import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictException;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyTargetCheck;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
@@ -114,14 +115,7 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
 
     @Override
     public Policy createPolicyFromBusinessRule(BusinessPolicyDto dto) {
-        if (dto.getSpelId() == null && CollectionUtils.isEmpty(dto.getRoleIds()) && CollectionUtils.isEmpty(dto.getPermissionIds())) {
-            throw new IllegalArgumentException(i18n("msg.policy.validation.select.required"));
-        }
-
-        Policy policy = new Policy();
-        translateAndApplyDtoToPolicy(policy, dto);
-        validateConditionExpressions(policy);
-
+        Policy policy = policyOf(dto);
         validateConflicts(policy);
         policyEnrichmentService.enrichPolicyWithFriendlyDescription(policy);
 
@@ -133,11 +127,28 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         if (!CollectionUtils.isEmpty(dto.getPermissionIds())) {
             updateResourceStatusForPermissions(dto.getPermissionIds());
         }
+        connectTypedTargets(savedPolicy);
 
         auditBusinessPolicyChange(AuditEventCategory.POLICY_CREATED, savedPolicy, dto);
         reloadAuthorization();
 
         return savedPolicy;
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public Policy previewPolicyFromBusinessRule(BusinessPolicyDto dto) {
+        return policyOf(dto);
+    }
+
+    private Policy policyOf(BusinessPolicyDto dto) {
+        if (dto.getSpelId() == null && CollectionUtils.isEmpty(dto.getRoleIds()) && CollectionUtils.isEmpty(dto.getPermissionIds())) {
+            throw new IllegalArgumentException(i18n("msg.policy.validation.select.required"));
+        }
+        Policy policy = new Policy();
+        translateAndApplyDtoToPolicy(policy, dto);
+        validateConditionExpressions(policy);
+        return policy;
     }
 
     @Override
@@ -159,6 +170,8 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         policyEnrichmentService.enrichPolicyWithFriendlyDescription(existingPolicy);
 
         Policy updatedPolicy = policyRepository.save(existingPolicy);
+        updateResourceStatusForPermissions(dto.getPermissionIds());
+        connectTypedTargets(updatedPolicy);
         auditBusinessPolicyChange(AuditEventCategory.POLICY_UPDATED, updatedPolicy, dto);
         reloadAuthorization();
 
@@ -194,6 +207,45 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         if ("MANUAL".equals(dto.getSourceType())) {
             dto.setManualTargetIdentifier(ConsoleInput.optional(messageSource, "policy.field.target.identifier",
                     dto.getManualTargetIdentifier(), DefaultPolicyService.TEXT_MAX));
+            dto.setManualHttpMethod(PolicyTargetCheck.httpMethod(dto.getManualHttpMethod()));
+            if (dto.getManualTargetIdentifier() != null) {
+                PolicyTargetCheck.require(messageSource, manualTargetTypeOf(dto), dto.getManualTargetIdentifier(),
+                        dto.getManualHttpMethod());
+            }
+        }
+    }
+
+    private static String manualTargetTypeOf(BusinessPolicyDto dto) {
+        return StringUtils.hasText(dto.getManualTargetType()) ? dto.getManualTargetType() : "URL";
+    }
+
+    /** The resources of the permissions chosen and the target typed in: what the policy guards, whatever it asks for. */
+    private void addTargets(Policy policy, BusinessPolicyDto dto) {
+        Set<Long> permIds = dto.getPermissionIds() != null ? dto.getPermissionIds() : Collections.emptySet();
+        Set<Permission> permissions = new HashSet<>(permissionRepository.findAllById(permIds));
+        Set<PolicyTarget> targets = permissions.stream()
+                .map(Permission::getManagedResource)
+                .filter(Objects::nonNull)
+                .map(mr -> PolicyTarget.builder()
+                        .targetType(mr.getResourceType().name())
+                        .targetIdentifier(mr.getResourceIdentifier())
+                        .httpMethod(mr.getHttpMethod() != null ? mr.getHttpMethod().name() : "ANY")
+                        .targetOrder(0)
+                        .sourceType("RESOURCE")
+                        .build())
+                .collect(Collectors.toSet());
+
+        targets.forEach(policy::addTarget);
+
+        if ("MANUAL".equals(dto.getSourceType()) && dto.getManualTargetIdentifier() != null) {
+            PolicyTarget manualTarget = PolicyTarget.builder()
+                    .targetType(manualTargetTypeOf(dto))
+                    .targetIdentifier(dto.getManualTargetIdentifier())
+                    .httpMethod(dto.getManualHttpMethod() != null ? dto.getManualHttpMethod() : "ANY")
+                    .targetOrder(dto.getManualTargetOrder())
+                    .sourceType("MANUAL")
+                    .build();
+            policy.addTarget(manualTarget);
         }
     }
 
@@ -230,23 +282,12 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
 
         policy.getTargets().clear();
         policy.getRules().clear();
+        addTargets(policy, dto);
 
-        // SpEL expression mode: use SecuritySpel directly, skip role/permission logic
+        // SpEL expression mode: the expression is the whole condition, no role or permission is asked for besides it
         if (dto.getSpelId() != null) {
             SecuritySpel spel = securitySpelRepository.findById(dto.getSpelId())
                     .orElseThrow(() -> new IllegalArgumentException(i18n("msg.policy.spel.not.found", dto.getSpelId())));
-
-            // Add manual target if provided
-            if ("MANUAL".equals(dto.getSourceType()) && dto.getManualTargetIdentifier() != null) {
-                PolicyTarget manualTarget = PolicyTarget.builder()
-                        .targetType(dto.getManualTargetType() != null ? dto.getManualTargetType() : "URL")
-                        .targetIdentifier(dto.getManualTargetIdentifier())
-                        .httpMethod(dto.getManualHttpMethod() != null ? dto.getManualHttpMethod() : "ANY")
-                        .targetOrder(dto.getManualTargetOrder())
-                        .sourceType("MANUAL")
-                        .build();
-                policy.addTarget(manualTarget);
-            }
 
             PolicyRule rule = PolicyRule.builder()
                     .description("SpEL expression: " + spel.getName())
@@ -258,34 +299,6 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
             rule.addCondition(condition);
             policy.addRule(rule);
             return;
-        }
-
-        Set<Long> permIds = dto.getPermissionIds() != null ? dto.getPermissionIds() : Collections.emptySet();
-        Set<Permission> permissions = new HashSet<>(permissionRepository.findAllById(permIds));
-        Set<PolicyTarget> targets = permissions.stream()
-                .map(Permission::getManagedResource)
-                .filter(Objects::nonNull)
-                .map(mr -> PolicyTarget.builder()
-                        .targetType(mr.getResourceType().name())
-                        .targetIdentifier(mr.getResourceIdentifier())
-                        .httpMethod(mr.getHttpMethod() != null ? mr.getHttpMethod().name() : "ANY")
-                        .targetOrder(0)
-                        .sourceType("RESOURCE")
-                        .build())
-                .collect(Collectors.toSet());
-
-        targets.forEach(policy::addTarget);
-
-        // Add manual target if sourceType is MANUAL
-        if ("MANUAL".equals(dto.getSourceType()) && dto.getManualTargetIdentifier() != null) {
-            PolicyTarget manualTarget = PolicyTarget.builder()
-                    .targetType(dto.getManualTargetType() != null ? dto.getManualTargetType() : "URL")
-                    .targetIdentifier(dto.getManualTargetIdentifier())
-                    .httpMethod(dto.getManualHttpMethod() != null ? dto.getManualHttpMethod() : "ANY")
-                    .targetOrder(dto.getManualTargetOrder())
-                    .sourceType("MANUAL")
-                    .build();
-            policy.addTarget(manualTarget);
         }
 
         String spelCondition = buildSpelCondition(dto);
@@ -611,6 +624,23 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
             });
         } catch (Exception e) {
             log.error("Failed to update resource status after policy creation", e);
+        }
+    }
+
+    /** The defined resource whose address was typed in is connected to the policy, as one chosen from the list is. */
+    private void connectTypedTargets(Policy policy) {
+        for (PolicyTarget target : policy.getTargets()) {
+            if (!"MANUAL".equals(target.getSourceType())) {
+                continue;
+            }
+            for (ManagedResource.ResourceType type : ManagedResource.ResourceType.values()) {
+                if (type.name().equals(target.getTargetType())) {
+                    updateResourceStatusForPermissions(permissionRepository
+                            .findByResourceTypeAndIdentifier(type, target.getTargetIdentifier()).stream()
+                            .map(Permission::getId)
+                            .collect(Collectors.toSet()));
+                }
+            }
         }
     }
 

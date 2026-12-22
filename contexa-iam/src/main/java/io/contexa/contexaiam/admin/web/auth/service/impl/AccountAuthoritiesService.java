@@ -33,8 +33,13 @@ abstract class AccountAuthoritiesService implements ApplicationEventPublisherAwa
     }
 
     protected void authoritiesChanged() {
+        publish(new UserAuthoritiesChangedEvent());
+    }
+
+    /** Publishes an event of the change, in its transaction. */
+    protected void publish(Object event) {
         if (eventPublisher != null) {
-            eventPublisher.publishEvent(new UserAuthoritiesChangedEvent());
+            eventPublisher.publishEvent(event);
         }
     }
 }

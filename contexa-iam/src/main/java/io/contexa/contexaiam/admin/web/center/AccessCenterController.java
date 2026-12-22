@@ -180,7 +180,11 @@ public class AccessCenterController {
             @PathVariable Long roleId,
             @RequestBody UpdateRolePermissionsRequest request) {
         try {
-            return ResponseEntity.ok(accessCenterService.updateRolePermissions(roleId, request));
+            AccessActionResponse saved = accessCenterService.updateRolePermissions(roleId, request);
+            // Asked for after the change has committed: the automatic policy is written from what was saved.
+            List<String> blocking = accessCenterService.policiesBlockingAutomaticPolicy(roleId);
+            return ResponseEntity.ok(blocking.isEmpty() ? saved
+                    : new AccessActionResponse(saved.success(), saved.message(), blocking));
         } catch (Exception e) {
             ConsoleFault.report(e, log, "update the permissions of role " + roleId);
             return ResponseEntity.badRequest().body(new AccessActionResponse(false, ConsoleFault.textOf(e)));

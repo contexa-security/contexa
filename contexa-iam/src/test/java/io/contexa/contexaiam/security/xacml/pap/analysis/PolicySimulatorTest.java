@@ -15,6 +15,10 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
+import io.contexa.contexacommon.security.authority.AuthorityResolver;
+import io.contexa.contexacommon.repository.RolePermissionRepository;
+import io.contexa.contexacommon.repository.GroupRolePermissionRepository;
+import io.contexa.contexacommon.repository.UserRolePermissionRepository;
 import io.contexa.contexacommon.entity.*;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
@@ -62,8 +66,10 @@ class PolicySimulatorTest {
     @BeforeEach
     void setUp() {
         combiningProperties = new PolicyCombiningProperties();
-        simulator = new PolicySimulator(userRepository, policyRepository, roleHierarchy,
-                new PolicyCombiningEvaluator(), combiningProperties);
+        simulator = new PolicySimulator(userRepository, policyRepository,
+                new AuthorityResolver(mock(UserRolePermissionRepository.class), mock(GroupRolePermissionRepository.class),
+                        mock(RolePermissionRepository.class), roleHierarchy),
+                new PolicyDecisionEvaluator(roleHierarchy, new PolicyCombiningEvaluator(), combiningProperties));
         when(roleHierarchy.getReachableGrantedAuthorities(anyCollection()))
                 .thenAnswer(inv -> inv.getArgument(0));
     }

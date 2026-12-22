@@ -15,6 +15,19 @@ const PolicyCenter = {
         return window.ContexaConsole ? window.ContexaConsole.url(path) : path;
     },
 
+    /** The address of the part of the page shown, for the back button: see the popstate listener. */
+    showAddress: function(path) {
+        history.pushState(null, '', PolicyCenter.url(path));
+        PolicyCenter._shownAddress = window.location.pathname + window.location.search;
+    },
+
+    /** Chooses a value of a select and tells the control drawn over it (custom-select.js), which shows the choice. */
+    setSelect: function(select, value) {
+        if (!select) return;
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+
     /** A console call that rejects with the server's reason, or a sentence saying it could not be reached. */
     async fetchJson(path, options) {
         if (window.ContexaConsole) {
@@ -238,7 +251,7 @@ const PolicyCenter = {
             if (createBtn) createBtn.classList.add('active');
             var modeBtn = document.querySelector('.pc-mode-card[onclick*="quick"]');
             PolicyCenter.switchCreateMode('quick', modeBtn);
-            history.pushState(null, '', PolicyCenter.url('/contexa/admin/policy-center?tab=create'));
+            PolicyCenter.showAddress('/contexa/admin/policy-center?tab=create');
             PolicyCenter.MultiSelect.updateBar();
 
         } catch (e) {
@@ -297,7 +310,7 @@ const PolicyCenter = {
             if (createBtn) createBtn.classList.add('active');
             var modeBtn = document.querySelector('.pc-mode-card[onclick*="ai"]');
             PolicyCenter.switchCreateMode('ai', modeBtn);
-            history.pushState(null, '', PolicyCenter.url('/contexa/admin/policy-center?tab=create'));
+            PolicyCenter.showAddress('/contexa/admin/policy-center?tab=create');
             PolicyCenter.MultiSelect.updateBar();
 
             var queryInput = document.getElementById('ai-query-input');
@@ -315,12 +328,14 @@ const PolicyCenter = {
     },
 
     async _batchDefineAndBuildContext() {
+        // The names and descriptions are read now: they may have been typed after the resource was checked.
+        PolicyCenter.MultiSelect.readTyped();
         var requests = [];
         PolicyCenter.MultiSelect.selectedResources.forEach(function(r) {
             requests.push({
                 resourceId: r.id,
                 friendlyName: r.friendlyName || r.resourceIdentifier,
-                description: ''
+                description: r.description
             });
         });
 
@@ -341,11 +356,19 @@ const PolicyCenter = {
         if (permResults.length === 0) {
             throw new Error(PolicyCenter._i18n('multiNoPermissions', 'No permissions could be created'));
         }
+        var leftOut = results.filter(function(r) { return !r.permissionId; });
+        if (leftOut.length > 0) {
+            showToast(PolicyCenter._i18n('multiLeftOut', '{0} resource(s) were left out: {1}')
+                .replace('{0}', leftOut.length)
+                .replace('{1}', leftOut.map(function(r) { return r.error || ''; }).join(' ')), 'error', 8000);
+        }
 
         return permResults.map(function(r) {
             var resource = PolicyCenter.MultiSelect.selectedResources.get(r.resourceId);
             return {
                 resourceId: r.resourceId,
+                friendlyName: resource ? (resource.friendlyName || resource.resourceIdentifier) : '',
+                description: resource ? resource.description : '',
                 permissionId: r.permissionId,
                 permissionName: r.permissionName,
                 resourceType: resource ? resource.resourceType : '',
@@ -382,7 +405,7 @@ const PolicyCenter = {
             }, 100);
         }
 
-        history.pushState(null, '', PolicyCenter.url('/contexa/admin/policy-center?tab=create'));
+        PolicyCenter.showAddress('/contexa/admin/policy-center?tab=create');
         PolicyCenter.MultiSelect.updateBar();
     },
 
@@ -393,7 +416,7 @@ const PolicyCenter = {
         if (resTab) resTab.classList.add('active');
         const resBtn = document.querySelector('.pc-tab-btn[href*="tab=resources"]');
         if (resBtn) resBtn.classList.add('active');
-        history.pushState(null, '', PolicyCenter.url('/contexa/admin/policy-center?tab=resources'));
+        PolicyCenter.showAddress('/contexa/admin/policy-center?tab=resources');
         PolicyCenter.MultiSelect.updateBar();
     },
 
@@ -537,7 +560,23 @@ const PolicyCenter = {
             }
         },
 
+        /** What was chosen or typed for the resource before does not reach the policy of the next one. */
+        _startOver(manualTarget) {
+            if (!manualTarget) PolicyCenter.ManualTarget._context = null;
+            var panel = PolicyCenter.QuickPanel;
+            panel._resourcePerms = [];
+            panel._autoName = '';
+            ['qp-policy-name', 'qp-policy-desc', 'qp-role-search', 'qp-spel-search', 'ai-query-input'].forEach(function(id) {
+                var input = document.getElementById(id);
+                if (input) input.value = '';
+            });
+            PolicyCenter.setSelect(document.getElementById('qp-policy-effect'), 'ALLOW');
+            PolicyCenter.AI.cancel();
+            PolicyCenter.AI.reset();
+        },
+
         activateWithResource(ctx) {
+            this._startOver(ctx.isManual);
             this.selectedResources = null;
             this.selectedResource = ctx;
             const guide = document.getElementById('create-no-resource-guide');
@@ -560,16 +599,21 @@ const PolicyCenter = {
                 (ctx.resourceType || '') + ' ' + (ctx.httpMethod || '') + ' ' + (ctx.resourceIdentifier || '');
 
             if (ctx.permissionId) {
-                PolicyCenter.QuickPanel._preSelectedPerm = {
+                PolicyCenter.QuickPanel._resourcePerms = [{
                     id: Number(ctx.permissionId),
                     name: ctx.friendlyName || 'Permission'
-                };
+                }];
             }
 
             PolicyCenter.QuickPanel._renderCrud([ctx]);
         },
 
         activateWithResources: function(ctxArr) {
+            if (ctxArr.length === 1) {
+                this.activateWithResource(ctxArr[0]);
+                return;
+            }
+            this._startOver(false);
             this.selectedResources = ctxArr;
             this.selectedResource = ctxArr[0]; // Keep first for compatibility
 
@@ -596,8 +640,8 @@ const PolicyCenter = {
             var modeCards = document.querySelectorAll('.pc-mode-card');
             modeCards.forEach(function(c) { c.classList.remove('hidden'); });
 
-            PolicyCenter.QuickPanel._preSelectedPerms = ctxArr.map(function(c) {
-                return { id: c.permissionId, name: c.permissionName };
+            PolicyCenter.QuickPanel._resourcePerms = ctxArr.filter(function(c) { return c.permissionId; }).map(function(c) {
+                return { id: Number(c.permissionId), name: c.permissionName };
             });
 
             PolicyCenter.QuickPanel._renderCrud(ctxArr);
@@ -605,12 +649,17 @@ const PolicyCenter = {
     },
 
     switchCreateMode(mode, btn) {
+        if (mode === 'ai' && this.CreateFlow.selectedResources) {
+            showToast(PolicyCenter._i18n('aiSingleOnly', 'AI mode supports single resource only. Please use Quick mode for multiple resources.'), 'error');
+            return;
+        }
         document.querySelectorAll('.pc-mode-card').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.pc-subtab-content').forEach(c => c.classList.remove('active'));
         if (btn) btn.classList.add('active');
         const panel = document.getElementById('create-' + mode);
         if (panel) panel.classList.add('active');
         if (mode === 'quick') this.QuickPanel.init();
+        if (mode === 'manual') this.Manual.fillFromSelection();
         if (mode === 'ai') this.AI.init();
     },
 
@@ -628,6 +677,10 @@ const PolicyCenter = {
         selectedSpel: null,
         spelSearchTimeout: null,
         _selectedCruds: new Set(),
+        /** The permissions of the resources chosen: they name what the policy guards, not whom it lets in. */
+        _resourcePerms: [],
+        /** The name last made up here; a name typed in is not replaced. */
+        _autoName: '',
 
         _httpMethodToCrud: function(httpMethod) {
             if (!httpMethod) return 'READ';
@@ -713,7 +766,9 @@ const PolicyCenter = {
                 PolicyCenter.QuickPanel._selectedCruds.add(cb.value);
             });
             this._updateCrudCount();
+            this.updateSummary();
             this.updateCreateButtonState();
+            this.updateRoleGaps();
         },
 
         _onMultiCrudChange: function() {
@@ -729,6 +784,7 @@ const PolicyCenter = {
             });
             this._updateCrudCount();
             this.updateCreateButtonState();
+            this.updateRoleGaps();
         },
 
         _updateCrudCount: function() {
@@ -744,7 +800,7 @@ const PolicyCenter = {
         },
 
         async _createBatchPolicies() {
-            if (this.selectedRoles.size === 0) {
+            if (!this.selectedSpel && this.selectedRoles.size === 0) {
                 showToast(PolicyCenter._i18n('selectRoleRequired', 'Please select at least one role.'), 'error');
                 return;
             }
@@ -774,7 +830,10 @@ const PolicyCenter = {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': PolicyCenter.getCsrfToken() },
                     body: JSON.stringify({
-                        roleIds: Array.from(this.selectedRoles.keys()),
+                        policyName: document.getElementById('qp-policy-name').value.trim(),
+                        description: document.getElementById('qp-policy-desc').value.trim(),
+                        roleIds: this.selectedSpel ? [] : Array.from(this.selectedRoles.keys()),
+                        spelId: this.selectedSpel ? this.selectedSpel.id : null,
                         effect: document.getElementById('qp-policy-effect').value,
                         items: items
                     })
@@ -800,22 +859,11 @@ const PolicyCenter = {
             this.selectedSpel = null;
             this._cachedSpels = [];
 
-            if (this._preSelectedPerm) {
-                this.selectedPerms.set(this._preSelectedPerm.id, this._preSelectedPerm.name);
-                this.userManualPerms.add(this._preSelectedPerm.id);
-                this._preSelectedPerm = null;
-            }
-
-            if (this._preSelectedPerms && this._preSelectedPerms.length > 0) {
-                var self = this;
-                this._preSelectedPerms.forEach(function(p) {
-                    if (p.id) {
-                        self.selectedPerms.set(p.id, p.name);
-                        self.userManualPerms.add(p.id);
-                    }
-                });
-                this._preSelectedPerms = null;
-            }
+            // Kept for the next opening of the quick mode: the resource stays chosen while the mode changes.
+            this._resourcePerms.forEach(p => {
+                this.selectedPerms.set(p.id, p.name);
+                this.userManualPerms.add(p.id);
+            });
 
             const roleCount = document.getElementById('qp-role-count');
             const permCount = document.getElementById('qp-perm-count');
@@ -829,7 +877,9 @@ const PolicyCenter = {
             this.loadSpelPermissions('');
             this.updateDisabledState();
             this.updateSummary();
+            this._updateCrudCount();
             this.updateCreateButtonState();
+            this.updateRoleGaps();
         },
 
         getRoleColor(roleId) {
@@ -925,6 +975,7 @@ const PolicyCenter = {
             this.updateDisabledState();
             this.updateSummary();
             this.updateCreateButtonState();
+            this.updateRoleGaps();
         },
 
 
@@ -1099,6 +1150,7 @@ const PolicyCenter = {
             this.updateDisabledState();
             this.updateSummary();
             this.updateCreateButtonState();
+            this.updateRoleGaps();
         },
 
         searchSpel(keyword) {
@@ -1112,7 +1164,10 @@ const PolicyCenter = {
             var roleOverlay = document.getElementById('qp-role-disabled-overlay');
             var permOverlay = document.getElementById('qp-perm-disabled-overlay');
             var hasSpel = this.selectedSpel !== null;
-            var hasRolePerm = this.selectedRoles.size > 0 || this.selectedPerms.size > 0;
+            // The permission of the resource is chosen with the resource; it does not close the expressions.
+            var resourcePerms = this._resourcePerms.map(function(p) { return p.id; });
+            var hasRolePerm = this.selectedRoles.size > 0
+                || Array.from(this.selectedPerms.keys()).some(function(id) { return resourcePerms.indexOf(id) < 0; });
 
             if (spelOverlay) spelOverlay.style.display = hasRolePerm ? '' : 'none';
             if (roleOverlay) roleOverlay.style.display = hasSpel ? '' : 'none';
@@ -1121,28 +1176,69 @@ const PolicyCenter = {
 
 
         updateSummary() {
+            // The policies of several resources are named one by one, after their resources.
+            if (PolicyCenter.CreateFlow.selectedResources) return;
             const nameInput = document.getElementById('qp-policy-name');
-            if (nameInput && !nameInput.value && (this.selectedRoles.size > 0 || this.selectedSpel)) {
+            if (nameInput && (!nameInput.value || nameInput.value === this._autoName)
+                && (this.selectedRoles.size > 0 || this.selectedSpel)) {
                 var ctx = PolicyCenter.CreateFlow.selectedResource;
                 var effect = (document.getElementById('qp-policy-effect')?.value || 'ALLOW').toUpperCase();
-                var roleName = this.selectedRoles.size > 0 ? Array.from(this.selectedRoles.values())[0] : '';
-                var crud = this._selectedCruds && this._selectedCruds.size > 0 ? Array.from(this._selectedCruds).join('_') : '';
+                var roleName = this.selectedSpel ? this.selectedSpel.name : Array.from(this.selectedRoles.values())[0];
+                var crud = !this.selectedSpel && this._selectedCruds ? Array.from(this._selectedCruds).join('_') : '';
                 var resource = ctx && ctx.resourceIdentifier ? ctx.resourceIdentifier.replace(/[\/{}]/g, '_').replace(/^_+|_+$/g, '') : '';
-                nameInput.value = [effect, roleName, crud, resource].filter(Boolean).join('_').substring(0, 200);
+                this._autoName = [effect, roleName, crud, resource].filter(Boolean).join('_').substring(0, 200);
+                nameInput.value = this._autoName;
             }
+        },
+
+        /**
+         * Says which roles chosen some groups or accounts hold without any of the CRUD permissions chosen: the policy
+         * asks for both, so they would not meet it.
+         */
+        async updateRoleGaps() {
+            const box = document.getElementById('qp-role-gaps');
+            if (!box) return;
+            const seq = this._gapsSeq = (this._gapsSeq || 0) + 1;
+            const chosen = this._selectedCrudsPerResource
+                ? Array.from(this._selectedCrudsPerResource.values()) : [this._selectedCruds || new Set()];
+            const crudLists = Array.from(new Set(chosen.filter(c => c.size > 0).map(c => Array.from(c).sort().join(','))));
+            if (this.selectedSpel || this.selectedRoles.size === 0 || crudLists.length === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+            const roleIds = Array.from(this.selectedRoles.keys()).join(',');
+            let answers;
+            try {
+                answers = await Promise.all(crudLists.map(cruds => PolicyCenter.fetchJson(
+                    '/contexa/admin/policy-center/api/role-gaps?roleIds=' + roleIds + '&crudPermissions=' + encodeURIComponent(cruds))));
+            } catch (e) {
+                console.error('Failed to look for the holders of the roles without the permissions', e);
+                answers = [];
+            }
+            if (seq !== this._gapsSeq) return;
+            const lines = [];
+            answers.forEach((gaps, index) => (gaps || []).forEach(gap => {
+                lines.push(PolicyCenter._i18n('roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
+                    .replace('{0}', gap.roleName).replace('{1}', gap.groups).replace('{2}', gap.accounts)
+                    .replace('{3}', crudLists[index].split(',').join(' / ')));
+            }));
+            box.classList.toggle('hidden', lines.length === 0);
+            box.innerHTML = lines.map(line => '<div style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.25rem 0;">'
+                + '<i class="fas fa-exclamation-triangle" style="flex-shrink:0;margin-top:0.2rem;"></i><span>'
+                + this.escapeHtml(line) + '</span></div>').join('');
         },
 
         updateCreateButtonState() {
             const btn = document.getElementById('qp-create-btn');
-            if (btn) btn.disabled = !(this.selectedRoles.size > 0 || this.selectedPerms.size > 0 || this.selectedSpel);
+            if (btn) btn.disabled = !(this.selectedRoles.size > 0 || this.selectedSpel);
         },
 
         async createPolicy() {
-            if (this._selectedCrudsPerResource && this._selectedCrudsPerResource.size > 0
-                && Array.from(this._selectedCrudsPerResource.values()).some(function(s) { return s.size > 0; })) {
+            if (PolicyCenter.CreateFlow.selectedResources) {
                 return this._createBatchPolicies();
             }
 
+            this.updateSummary();
             const name = document.getElementById('qp-policy-name').value.trim();
             if (!name) { showToast(PolicyCenter._i18n('policyNameRequired', 'Please enter a policy name.'), 'error'); return; }
             if (!this.selectedSpel && this.selectedRoles.size === 0) {
@@ -1151,21 +1247,19 @@ const PolicyCenter = {
             const btn = document.getElementById('qp-create-btn');
             PolicyCenter.setLoading(btn, true);
 
+            // One request for the check and for the creation, so that what is checked is what is created. The permissions
+            // are sent with an expression too: they say which resources the policy guards.
+            const quickRequest = Object.assign({
+                policyName: name,
+                description: document.getElementById('qp-policy-desc').value,
+                effect: document.getElementById('qp-policy-effect').value,
+                roleIds: this.selectedSpel ? [] : Array.from(this.selectedRoles.keys()),
+                permissionIds: Array.from(this.selectedPerms.keys()),
+                crudPermissions: this.selectedSpel || !this._selectedCruds ? [] : Array.from(this._selectedCruds),
+                spelId: this.selectedSpel ? this.selectedSpel.id : null
+            }, PolicyCenter.ManualTarget._context || {});
+
             try {
-                const quickRequest = {
-                    policyName: name,
-                    description: document.getElementById('qp-policy-desc').value,
-                    effect: document.getElementById('qp-policy-effect').value,
-                    roleIds: this.selectedSpel ? [] : Array.from(this.selectedRoles.keys()),
-                    permissionIds: this.selectedSpel ? [] : Array.from(this.selectedPerms.keys()),
-                    crudPermissions: this.selectedSpel ? [] : (this._selectedCruds ? Array.from(this._selectedCruds) : []),
-                    spelId: this.selectedSpel ? this.selectedSpel.id : null,
-                    sourceType: PolicyCenter.ManualTarget._context ? 'MANUAL' : 'RESOURCE',
-                    manualTargetType: PolicyCenter.ManualTarget._context?.manualTargetType || null,
-                    manualTargetIdentifier: PolicyCenter.ManualTarget._context?.manualTargetIdentifier || null,
-                    manualHttpMethod: PolicyCenter.ManualTarget._context?.manualHttpMethod || null,
-                    manualTargetOrder: PolicyCenter.ManualTarget._context?.manualTargetOrder || 0
-                };
                 const validation = await PolicyCenter.Validation.validateQuickPolicy(quickRequest);
                 if (!validation.canCreate) {
                     await PolicyCenter.ValidationModal.show(validation, false);
@@ -1193,15 +1287,7 @@ const PolicyCenter = {
                 const resp = await fetch('/contexa/admin/policy-center/api/quick-create', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': PolicyCenter.getCsrfToken() },
-                    body: JSON.stringify(Object.assign({
-                        policyName: name,
-                        description: document.getElementById('qp-policy-desc').value,
-                        roleIds: this.selectedSpel ? [] : Array.from(this.selectedRoles.keys()),
-                        permissionIds: this.selectedSpel ? [] : Array.from(this.selectedPerms.keys()),
-                        crudPermissions: this.selectedSpel ? [] : (this._selectedCruds ? Array.from(this._selectedCruds) : []),
-                        effect: document.getElementById('qp-policy-effect').value,
-                        spelId: this.selectedSpel ? this.selectedSpel.id : null
-                    }, PolicyCenter.ManualTarget._context || {}))
+                    body: JSON.stringify(quickRequest)
                 });
                 const result = await resp.json();
                 if (!resp.ok) throw new Error(result.message);
@@ -1265,6 +1351,38 @@ const PolicyCenter = {
 
 
     Manual: {
+        /** The choice of resources the targets were last filled from. */
+        _filledFrom: null,
+
+        /** Puts the resources chosen in the resource list, or typed in, into the targets of the form. */
+        fillFromSelection() {
+            const flow = PolicyCenter.CreateFlow;
+            const chosen = flow.selectedResources || (flow.selectedResource ? [flow.selectedResource] : []);
+            const container = document.getElementById('targets-container');
+            if (!container || !chosen.length || this._filledFrom === chosen[0]) return;
+            this._filledFrom = chosen[0];
+            container.querySelectorAll('.target-block').forEach(block => {
+                const identifier = block.querySelector('input[name$=".targetIdentifier"]');
+                if (block.dataset.fromSelection || !identifier || !identifier.value.trim()) block.remove();
+            });
+            chosen.forEach(resource => {
+                this.addTarget();
+                const block = container.lastElementChild;
+                block.dataset.fromSelection = 'true';
+                const type = block.querySelector('select[name$=".targetType"]');
+                type.value = resource.resourceType === 'METHOD' ? 'METHOD' : 'URL';
+                const method = (resource.httpMethod || 'ANY').toUpperCase();
+                block.querySelector('.http-method-select').value = method === 'ANY' ? 'ALL' : method;
+                block.querySelector('input[name$=".targetIdentifier"]').value = resource.resourceIdentifier || '';
+                if (resource.isManual && PolicyCenter.ManualTarget._context) {
+                    block.querySelector('input[name$=".targetOrder"]').value = PolicyCenter.ManualTarget._context.manualTargetOrder;
+                    block.querySelector('input[name$=".sourceType"]').value = 'MANUAL';
+                }
+                this.toggleHttpMethod(type);
+            });
+            this.updateTargetIndices();
+        },
+
         addTarget() {
             const container = document.getElementById('targets-container');
             const idx = container.getElementsByClassName('target-block').length;
@@ -1272,7 +1390,7 @@ const PolicyCenter = {
             block.className = 'target-block grid grid-cols-12 gap-2 items-center';
             block.innerHTML =
                 '<div class="col-span-3"><select name="targets[' + idx + '].targetType" onchange="PolicyCenter.Manual.toggleHttpMethod(this)" class="modern-select"><option value="URL">URL</option><option value="METHOD">METHOD</option></select></div>' +
-                '<div class="col-span-2"><select name="targets[' + idx + '].httpMethod" class="http-method-select modern-select"><option value="ALL">ALL</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option></select></div>' +
+                '<div class="col-span-2"><select name="targets[' + idx + '].httpMethod" class="http-method-select modern-select"><option value="ALL">ALL</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option></select></div>' +
                 '<div class="col-span-6"><input type="text" name="targets[' + idx + '].targetIdentifier" class="modern-input" maxlength="255" placeholder="/contexa/admin/** or com.example.*" required /></div>' +
                 '<input type="hidden" name="targets[' + idx + '].targetOrder" value="0" />' +
                 '<input type="hidden" name="targets[' + idx + '].sourceType" value="RESOURCE" />' +
@@ -1312,8 +1430,9 @@ const PolicyCenter = {
         toggleHttpMethod(selectEl) {
             const block = selectEl.closest('.target-block');
             const methodSelect = block.querySelector('.http-method-select');
-            if (selectEl.value === 'URL') { methodSelect.style.display = 'block'; }
-            else { methodSelect.style.display = 'none'; methodSelect.value = 'ALL'; }
+            // The cell keeps its place in the row; hidden with it is the control drawn over the select.
+            methodSelect.closest('.col-span-2').style.visibility = selectEl.value === 'URL' ? '' : 'hidden';
+            if (selectEl.value !== 'URL') PolicyCenter.setSelect(methodSelect, 'ALL');
         },
 
         removeElement(button, selector) {
@@ -1335,10 +1454,10 @@ const PolicyCenter = {
         updateTargetIndices() {
             const blocks = document.getElementById('targets-container').getElementsByClassName('target-block');
             for (let i = 0; i < blocks.length; i++) {
-                const b = blocks[i];
-                const ts = b.querySelector('select[name*="targetType"]'); if (ts) ts.name = 'targets[' + i + '].targetType';
-                const ms = b.querySelector('select[name*="httpMethod"]'); if (ms) ms.name = 'targets[' + i + '].httpMethod';
-                const ti = b.querySelector('input[name*="targetIdentifier"]'); if (ti) ti.name = 'targets[' + i + '].targetIdentifier';
+                // Every field of the target moves with it, the hidden ones too.
+                blocks[i].querySelectorAll('[name^="targets["]').forEach(field => {
+                    field.name = field.name.replace(/^targets\[\d+]/, 'targets[' + i + ']');
+                });
             }
         },
 
@@ -1436,6 +1555,8 @@ const PolicyCenter = {
         _pickerType: null,
         _pickerSelection: new Map(),
         _searchTimeout: null,
+        /** Ends the request on its way; null when there is none. */
+        _request: null,
 
 
         async init() {
@@ -1505,6 +1626,10 @@ const PolicyCenter = {
             const progress = document.getElementById('ai-progress-section');
             const result = document.getElementById('ai-result-section');
 
+            this.cancel();
+            const request = this._request = new AbortController();
+            const cancelled = () => request.signal.aborted;
+
             btn.disabled = true;
             cancelBtn.classList.remove('hidden');
             progress.classList.remove('hidden');
@@ -1518,12 +1643,14 @@ const PolicyCenter = {
             let availableItems = null;
             try {
                 const items = await this.fetchAvailableItems();
+                if (cancelled()) return;
                 availableItems = {
                     roles: (items.roles || []).map(r => ({ id: r.id, name: r.roleName || r.name, description: r.roleDesc || r.description || '' })),
                     permissions: (items.permissions || []).map(p => ({ id: p.id, name: p.friendlyName || p.name, targetType: p.targetType || '', resourceIdentifier: p.linkedResourceIdentifier || '', httpMethod: p.actionType || '', description: p.description || '' })),
                     conditions: (items.conditions || []).map(c => ({ id: c.id, name: c.name, description: c.description || '' }))
                 };
             } catch (e) {
+                if (cancelled()) return;
                 console.error('Failed to collect available items', e);
                 // Without the catalog the AI would name roles and permissions nothing can check against.
                 showToast(PolicyCenter._i18n('aiItemsLoadFailed', 'Roles, permissions and conditions could not be loaded:') + ' ' + e.message, 'error');
@@ -1551,9 +1678,12 @@ const PolicyCenter = {
                             finalCompleteText: PolicyCenter._i18n('aiFinalComplete', 'Policy generated'),
                             autoHideDelay: 1000,
                             timeoutMs: 300000,
+                            signal: request.signal,
+                            cancelText: PolicyCenter._i18n('cancel', 'Cancel'),
+                            onCancel: () => this.cancel(),
                             onComplete: (response) => {
                                 this.updateProgress('generate', 80, PolicyCenter._i18n('progressBuild', 'Building policy card...'));
-                                this.handleAIComplete(response, query);
+                                this.handleAIComplete(response, query, request.signal);
                             },
                             onError: (error) => {
                                 streamFailureShown = true;
@@ -1569,7 +1699,8 @@ const PolicyCenter = {
                             'Content-Type': 'application/json',
                             [PolicyCenter.getCsrfHeader()]: PolicyCenter.getCsrfToken()
                         },
-                        body: JSON.stringify(requestPayload)
+                        body: JSON.stringify(requestPayload),
+                        signal: request.signal
                     });
                     const text = await response.text();
                     const failure = text.match(/event:\s*error\s*\r?\ndata:\s*(.*)/);
@@ -1585,7 +1716,7 @@ const PolicyCenter = {
                         try {
                             const parsed = JSON.parse(jsonMatch[1].replace(/^data:\s*/gm, '').replace('[DONE]', '').trim());
                             this.updateProgress('generate', 80, PolicyCenter._i18n('progressBuild', 'Building policy card...'));
-                            this.handleAIComplete(parsed, query);
+                            this.handleAIComplete(parsed, query, request.signal);
                         } catch (parseErr) {
                             console.error('AI response parse failed', parseErr);
                             showToast(PolicyCenter._i18n('aiParseError', 'Failed to parse AI response. Please try again.'), 'error');
@@ -1595,13 +1726,16 @@ const PolicyCenter = {
                     }
                 }
             } catch (e) {
-                if (!streamFailureShown) {
+                if (!streamFailureShown && !cancelled()) {
                     showToast(PolicyCenter._i18n('aiGenerateError', 'AI policy generation failed: ') + e.message, 'error');
                 }
             } finally {
-                btn.disabled = false;
-                cancelBtn.classList.add('hidden');
-                progress.classList.add('hidden');
+                // A cancelled request leaves the page to the one started after it.
+                if (!cancelled()) {
+                    btn.disabled = false;
+                    cancelBtn.classList.add('hidden');
+                    progress.classList.add('hidden');
+                }
             }
         },
 
@@ -1619,14 +1753,20 @@ const PolicyCenter = {
             if (msg) msg.textContent = message;
         },
 
+        /** Ends the request on its way, if there is one: its answer is not shown. */
         cancel() {
+            if (this._request) {
+                this._request.abort();
+                this._request = null;
+            }
             document.getElementById('ai-generate-btn').disabled = false;
             document.getElementById('ai-cancel-btn').classList.add('hidden');
             document.getElementById('ai-progress-section').classList.add('hidden');
         },
 
 
-        async handleAIComplete(response, query) {
+        async handleAIComplete(response, query, signal) {
+            if (signal && signal.aborted) return;
             if (!response) { showToast(PolicyCenter._i18n('aiEmptyResponse', 'AI response is empty.'), 'warning'); return; }
 
             const processed = this.preprocessPolicyResponse(response);
@@ -1638,6 +1778,7 @@ const PolicyCenter = {
             }
 
             const validatedData = await this.validateAndFilterAIResponse(processed.policyData);
+            if (signal && signal.aborted) return;
             if (!validatedData) {
                 showToast(PolicyCenter._i18n('aiValidationFailed', 'AI response validation failed.'), 'error');
                 return;
@@ -1761,9 +1902,14 @@ const PolicyCenter = {
         },
 
         createFallbackPolicy(query) {
-            const fallback = { policyName: 'AI Generated Policy (' + new Date().toISOString().slice(0, 16) + ')', description: 'Requirement: "' + (query || '') + '"', effect: 'ALLOW', roleIds: [], crudPermissions: [], conditions: {}, aiActionEnabled: false, allowedActions: [], customConditionSpel: '' };
+            const fallback = { policyName: 'AI Generated Policy (' + new Date().toISOString().slice(0, 16) + ')', description: 'Requirement: "' + (query || '') + '"', effect: 'ALLOW', roleIds: [], permissionIds: [], crudPermissions: [], conditions: {}, aiActionEnabled: false, allowedActions: [], customConditionSpel: '' };
             this.generatedPolicyData = fallback;
             this._cachedMaps = { roles: {}, permissions: {}, conditions: {} };
+            const resource = PolicyCenter.CreateFlow.selectedResource;
+            if (resource && resource.permissionId) {
+                fallback.permissionIds.push(Number(resource.permissionId));
+                this._cachedMaps.permissions[resource.permissionId] = resource.friendlyName || 'Permission #' + resource.permissionId;
+            }
             this.renderPolicyCard(fallback, this._cachedMaps);
             this.renderConfidence(fallback);
             document.getElementById('ai-result-section').classList.remove('hidden');
@@ -1782,13 +1928,18 @@ const PolicyCenter = {
 
             this.renderChips('ai-card-roles', roleItems, 'role');
             this.renderCrudBadges('ai-card-permissions', crudItems);
+            // The permission of the resource chosen says what the policy guards: it is shown, and stays.
+            var resource = PolicyCenter.CreateFlow.selectedResource;
+            var resourcePermission = resource && resource.permissionId ? Number(resource.permissionId) : null;
+            var permItems = (data.permissionIds || []).map(id => ({ id, name: maps.permissions[id] || maps.permissions[String(id)] || 'ID:' + id, fixed: Number(id) === resourcePermission }));
+            this.renderChips('ai-card-extra-permissions', permItems, 'permission');
             this.renderChips('ai-card-conditions', condItems, 'condition');
 
             var roleCountEl = document.getElementById('ai-role-count');
             var permCountEl = document.getElementById('ai-perm-count');
             var condCountEl = document.getElementById('ai-cond-count');
             if (roleCountEl) roleCountEl.textContent = roleItems.length;
-            if (permCountEl) permCountEl.textContent = crudItems.length;
+            if (permCountEl) permCountEl.textContent = crudItems.length + permItems.length;
             if (condCountEl) condCountEl.textContent = condItems.length;
 
             var spelSection = document.getElementById('ai-card-spel-section');
@@ -1836,17 +1987,19 @@ const PolicyCenter = {
                 '<span class="ai-card-chip">' +
                 this.escapeHtml(item.name) +
                 ' <span class="chip-id">#' + this.escapeHtml(String(item.id)) + '</span>' +
-                ' <span class="chip-remove">&times;</span>' +
+                (item.fixed ? '' : ' <span class="chip-remove">&times;</span>') +
                 '</span>'
             ).join('');
             // The id may come from the model's answer; it stays a value of the listener, never script text.
-            container.querySelectorAll('.chip-remove').forEach((remove, index) => {
-                remove.addEventListener('click', () => this.removeChip(type, items[index].id));
+            container.querySelectorAll('.ai-card-chip').forEach((chip, index) => {
+                const remove = chip.querySelector('.chip-remove');
+                if (remove) remove.addEventListener('click', () => this.removeChip(type, items[index].id));
             });
         },
 
         removeChip(type, id) {
             if (!this.generatedPolicyData) return;
+            this.syncCardToData();
             if (type === 'role') {
                 this.generatedPolicyData.roleIds = (this.generatedPolicyData.roleIds || []).filter(r => r !== id);
             } else if (type === 'permission') {
@@ -2106,7 +2259,7 @@ const PolicyCenter = {
             const data = this.generatedPolicyData;
             if (!data) { showToast(PolicyCenter._i18n('aiNoData', 'No policy data. Please generate first.'), 'error'); return; }
             if (!(data.roleIds || []).length) { showToast(PolicyCenter._i18n('aiNeedRole', 'Please add at least one role.'), 'error'); return; }
-            if (!(data.permissionIds || []).length) { showToast(PolicyCenter._i18n('aiNeedPerm', 'Please add at least one permission.'), 'error'); return; }
+            if (!(data.permissionIds || []).length && !PolicyCenter.ManualTarget._context) { showToast(PolicyCenter._i18n('aiNeedPerm', 'Please add at least one permission.'), 'error'); return; }
 
             const maps = this._cachedMaps || { roles: {}, permissions: {}, conditions: {} };
             const roleNames = (data.roleIds || []).map(id => maps.roles[id] || maps.roles[String(id)] || 'ID:' + id).join(', ');
@@ -2142,11 +2295,11 @@ const PolicyCenter = {
                         'Content-Type': 'application/json',
                         [PolicyCenter.getCsrfHeader()]: PolicyCenter.getCsrfToken()
                     },
-                    body: JSON.stringify(data)
+                    body: JSON.stringify(Object.assign({}, data, PolicyCenter.ManualTarget._context || {}))
                 });
                 if (!resp.ok) {
                     var error = await resp.json();
-                    throw new Error(error.message || 'Save failed');
+                    throw new Error(error.error || error.message || 'Save failed');
                 }
                 this.closeConfirmModal();
                 showToast(PolicyCenter._i18n('aiSaveSuccess', 'Policy saved successfully.'), 'success');
@@ -2189,8 +2342,8 @@ PolicyCenter.ManualTarget = {
         var modal = document.getElementById('manualTargetModal');
         if (!modal) return;
         document.getElementById('mt-identifier').value = '';
-        document.getElementById('mt-type').value = 'URL';
-        document.getElementById('mt-http-method').value = 'ANY';
+        PolicyCenter.setSelect(document.getElementById('mt-type'), 'URL');
+        PolicyCenter.setSelect(document.getElementById('mt-http-method'), 'ANY');
         document.getElementById('mt-order').value = '1';
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
@@ -2207,11 +2360,17 @@ PolicyCenter.ManualTarget = {
     submit: function() {
         var identifier = document.getElementById('mt-identifier').value.trim();
         var targetType = document.getElementById('mt-type').value;
-        var httpMethod = document.getElementById('mt-http-method').value;
+        // Only an address is asked for with an HTTP method.
+        var httpMethod = targetType === 'URL' ? document.getElementById('mt-http-method').value : 'ANY';
         var order = parseInt(document.getElementById('mt-order').value, 10);
 
         if (!identifier) {
             showToast(PolicyCenter._i18n('mtIdentifierRequired', 'Resource path is required.'), 'error');
+            document.getElementById('mt-identifier').focus();
+            return;
+        }
+        if (targetType === 'URL' && identifier.charAt(0) !== '/') {
+            showToast(PolicyCenter._i18n('mtIdentifierSlash', 'The address must start with a slash (/).'), 'error');
             document.getElementById('mt-identifier').focus();
             return;
         }
@@ -2250,20 +2409,37 @@ PolicyCenter.MultiSelect = {
         this.updateBar();
     },
 
+    /** What a row of the resource list says of its resource, with the name and description typed into it. */
+    _read: function(tr) {
+        var name = tr.querySelector('input[name="friendlyName"]');
+        var description = tr.querySelector('textarea[name="description"]');
+        return {
+            id: parseInt(tr.dataset.resId),
+            resourceIdentifier: tr.dataset.resIdentifier || '',
+            resourceType: tr.dataset.resType || '',
+            httpMethod: tr.dataset.resHttp || 'ANY',
+            status: tr.dataset.resStatus || '',
+            friendlyName: name ? name.value.trim() : (tr.dataset.resFriendly || ''),
+            description: description ? description.value : null
+        };
+    },
+
+    /** Reads the rows of the resources chosen again. */
+    readTyped: function() {
+        var self = this;
+        this.selectedResources.forEach(function(resource, id) {
+            var tr = document.querySelector('tr[data-res-id="' + id + '"]');
+            if (tr) self.selectedResources.set(id, self._read(tr));
+        });
+    },
+
     /** Toggle a single resource checkbox */
     toggleResource: function(cbEl) {
         var tr = cbEl.closest('tr');
         var id = parseInt(tr.dataset.resId);
         if (isNaN(id)) return;
         if (cbEl.checked) {
-            this.selectedResources.set(id, {
-                id: id,
-                resourceIdentifier: tr.dataset.resIdentifier || '',
-                resourceType: tr.dataset.resType || '',
-                httpMethod: tr.dataset.resHttp || 'ANY',
-                status: tr.dataset.resStatus || '',
-                friendlyName: tr.dataset.resFriendly || ''
-            });
+            this.selectedResources.set(id, this._read(tr));
         } else {
             this.selectedResources.delete(id);
         }
@@ -2279,14 +2455,7 @@ PolicyCenter.MultiSelect = {
             var id = parseInt(tr.dataset.resId);
             if (isNaN(id)) return;
             if (checked) {
-                self.selectedResources.set(id, {
-                    id: id,
-                    resourceIdentifier: tr.dataset.resIdentifier || '',
-                    resourceType: tr.dataset.resType || '',
-                    httpMethod: tr.dataset.resHttp || 'ANY',
-                    status: tr.dataset.resStatus || '',
-                    friendlyName: tr.dataset.resFriendly || ''
-                });
+                self.selectedResources.set(id, self._read(tr));
             } else {
                 self.selectedResources.delete(id);
             }
@@ -2389,7 +2558,13 @@ PolicyCenter.MultiSelect = {
                 body: JSON.stringify(ids)
             });
             var result = await resp.json();
-            if (!resp.ok) throw new Error(result.message || 'Reset failed');
+            if (!resp.ok || !result.success) {
+                if (result.updated > 0) {
+                    // Some were reset and some were not: the list is read again, so that each row says what it is.
+                    setTimeout(function() { window.location.reload(); }, 5000);
+                }
+                throw new Error(result.message || 'Reset failed');
+            }
 
             ids.forEach(function(id) {
                 var row = document.querySelector('tr[data-res-id="' + id + '"]');
@@ -2426,7 +2601,7 @@ PolicyCenter.MultiSelect = {
             this.updateBar();
             showToast(ids.length + PolicyCenter._i18n('selectedSuffix', ' selected') + ' - ' + PolicyCenter._i18n('statusUnset', 'Reset'), 'success');
         } catch (e) {
-            showToast(e.message, 'error');
+            showToast(e.message, 'error', 8000);
         }
     },
 
@@ -2498,7 +2673,12 @@ PolicyCenter.Validation = {
         const conflictCount = document.getElementById('health-conflict-count');
         const duplicateCount = document.getElementById('health-duplicate-count');
 
-        if (report.healthStatus === 'HEALTHY') {
+        if (report.healthStatus === 'HEALTHY' && report.conflicts.length + report.duplicates.length > 0) {
+            banner.style.borderColor = 'rgba(56,189,248,0.4)';
+            icon.innerHTML = '<i class="fas fa-info-circle" style="color:#38bdf8;font-size:1.2rem;"></i>';
+            text.textContent = PolicyCenter._i18n('validationReview', 'No serious conflict; some policies overlap');
+            text.style.color = '#38bdf8';
+        } else if (report.healthStatus === 'HEALTHY') {
             banner.style.borderColor = 'rgba(34,197,94,0.4)';
             icon.innerHTML = '<i class="fas fa-check-circle" style="color:#4ade80;font-size:1.2rem;"></i>';
             text.textContent = PolicyCenter._i18n('validationNoIssues', 'No conflicts or duplicates detected');
@@ -2583,8 +2763,8 @@ PolicyCenter.Validation = {
                     '<i class="fas fa-bolt"></i> ' + conflicts.length + '</span> ';
             }
             if (dups.length > 0) {
-                html += '<span class="status-badge" style="background:rgba(168,85,247,0.2);color:#c084fc;border-color:rgba(168,85,247,0.3);font-size:0.65rem;cursor:pointer;" ' +
-                    'title="' + dups.length + ' duplicate(s)">' +
+                html += '<span class="status-badge conflict-badge" style="background:rgba(168,85,247,0.2);color:#c084fc;border-color:rgba(168,85,247,0.3);font-size:0.65rem;cursor:pointer;" ' +
+                    'title="' + dups.length + ' duplicate(s)" data-policy-id="' + policyId + '">' +
                     '<i class="fas fa-copy"></i> ' + dups.length + '</span>';
             }
             if (!html) {
@@ -2691,7 +2871,7 @@ PolicyCenter.SimulatorUI = {
 
     _buildUserInput: function() {
         return '<div class="col-span-2" style="position:relative;">'
-            + '<input type="text" class="modern-input sim-userSearch" placeholder="Search user..." '
+            + '<input type="text" class="modern-input sim-userSearch" placeholder="' + PolicyCenter.escapeHtml(PolicyCenter._i18n('simSearchUser', 'Search user...')) + '" '
             + 'oninput="if(typeof PolicyCenter!==\'undefined\')PolicyCenter.SimulatorUI.searchUser(this)" '
             + 'onkeydown="if(typeof PolicyCenter!==\'undefined\')PolicyCenter.SimulatorUI.handleKeydown(event,this)" '
             + 'autocomplete="off" />'
@@ -2707,7 +2887,7 @@ PolicyCenter.SimulatorUI = {
             + this._buildUserInput()
             + '<div class="col-span-2"><select class="modern-select sim-targetType" onchange="PolicyCenter.SimulatorUI.toggleTargetType(this)"><option value="URL">URL</option><option value="METHOD">METHOD</option></select></div>'
             + '<div class="col-span-4"><input type="text" class="modern-input sim-path" placeholder="/contexa/admin/dashboard" /></div>'
-            + '<div class="col-span-3 sim-method-wrap"><select class="modern-select sim-method"><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option></select></div>'
+            + '<div class="col-span-3 sim-method-wrap"><select class="modern-select sim-method"><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option></select></div>'
             + '<div class="col-span-1"><button type="button" onclick="this.closest(\'.sim-case\').remove()" class="remove-btn">&times;</button></div></div>');
     },
 
@@ -2717,7 +2897,7 @@ PolicyCenter.SimulatorUI = {
         var pathInput = row.querySelector('.sim-path');
         if (selectEl.value === 'METHOD') {
             methodWrap.style.display = 'none';
-            pathInput.placeholder = 'com.example.Service.method';
+            pathInput.placeholder = 'com.example.OrderService.find(Long)';
         } else {
             methodWrap.style.display = '';
             pathInput.placeholder = '/contexa/admin/dashboard';
@@ -2867,6 +3047,11 @@ PolicyCenter.SimulatorUI = {
             + '<div class="rounded-xl p-4 text-center" style="background:rgba(139,92,246,0.1);border:1px solid rgba(139,92,246,0.3);"><div class="text-2xl font-bold" style="color:#a78bfa;">' + report.results.length + '</div><div class="text-xs mt-1" style="color:#64748b;">Total</div></div>'
             + (settingsText ? '<div class="col-span-4 text-xs font-mono" style="color:#94a3b8;">' + PolicyCenter.escapeHtml(settingsText) + '</div>' : '');
 
+        var assumptionTexts = {
+            AI_ASSESSMENT_SATISFIED: PolicyCenter._i18n('simAssumeAi', 'Taken as if the AI assessment had let the request through'),
+            REQUEST_FACTS_NOT_SATISFIED: PolicyCenter._i18n('simAssumeRequest', 'A condition on the request itself (such as its IP address) is taken as not met'),
+            CONDITION_FAILED: PolicyCenter._i18n('simAssumeFailed', 'A condition could not be evaluated, which denies the request')
+        };
         var tbody = document.getElementById('sim-results-body');
         var html = '';
         report.results.forEach(function(r) {
@@ -2882,6 +3067,9 @@ PolicyCenter.SimulatorUI = {
                 + '<td class="py-3 px-4"><span class="status-badge ' + (r.testCase.httpMethod ? 'bg-blue-500/20 text-blue-400 border-blue-500/30' : 'bg-purple-500/20 text-purple-400 border-purple-500/30') + ' text-xs">' + PolicyCenter.escapeHtml(r.testCase.httpMethod || 'METHOD') + '</span></td>'
                 + '<td class="py-3 px-4"><span style="color:' + decColor + ';font-weight:600;">' + PolicyCenter.escapeHtml(dec) + '</span>'
                 + (r.currentResult.noPolicyDecisionApplied ? ' <span class="text-xs" style="color:#94a3b8;">(' + PolicyCenter.escapeHtml(PolicyCenter._i18n('simDefaultApplied', 'DEFAULT')) + ')</span>' : '')
+                + (r.currentResult.assumptions || []).map(function(assumption) {
+                    return '<div class="text-xs mt-1" style="color:#fbbf24;">' + PolicyCenter.escapeHtml(assumptionTexts[assumption] || assumption) + '</div>';
+                }).join('')
                 + '</td>'
                 + '<td class="py-3 px-4 text-xs" style="color:#c4b5fd;">' + PolicyCenter.escapeHtml(matchedPolicy) + '</td>'
                 + '<td class="py-3 px-4 font-mono text-xs" style="color:#94a3b8;max-width:300px;overflow:hidden;text-overflow:ellipsis;" title="' + PolicyCenter.escapeHtml(matchedExpr) + '">' + PolicyCenter.escapeHtml(matchedExpr || '-') + '</td>'
@@ -3144,6 +3332,32 @@ PolicyCenter.DeleteModal = {
         var modal = document.getElementById('delete-reason-modal');
         modal.classList.remove('hidden');
         modal.style.display = 'flex';
+        this.showImpact(policyId);
+    },
+
+    /** Says which permissions go with the policy, and so from the roles that hold them, before it is deleted. */
+    showImpact: async function(policyId) {
+        var box = document.getElementById('delete-impact');
+        if (!box) return;
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        var lines = [];
+        try {
+            var impact = await PolicyCenter.fetchJson('/contexa/admin/policy-center/api/' + encodeURIComponent(policyId) + '/deletion-impact');
+            if ((impact.removedPermissions || []).length) {
+                lines.push(PolicyCenter._i18n('deleteImpactRemoved', 'These permissions are deleted with it and taken from the roles that hold them: {0}')
+                    .replace('{0}', impact.removedPermissions.join(', ')));
+            }
+            if ((impact.keptPermissions || []).length) {
+                lines.push(PolicyCenter._i18n('deleteImpactKept', 'These permissions stay, because accounts or groups were given them: {0}')
+                    .replace('{0}', impact.keptPermissions.join(', ')));
+            }
+        } catch (e) {
+            lines.push(PolicyCenter._i18n('deleteImpactFailed', 'What goes with the policy could not be read:') + ' ' + e.message);
+        }
+        if (this.currentPolicyId !== policyId || !lines.length) return;
+        box.innerHTML = lines.map(function(line) { return '<p>' + PolicyCenter.escapeHtml(line) + '</p>'; }).join('');
+        box.classList.remove('hidden');
     },
 
     close: function() {
@@ -3214,6 +3428,8 @@ PolicyCenter.ResourceViewModal = {
         html += '</tbody></table>';
         document.getElementById('rv-table-body').innerHTML = html;
 
+        // Escape hides a dialog by its class as well.
+        modal.classList.remove('hidden');
         modal.style.display = 'flex';
     }
 };
@@ -3259,12 +3475,20 @@ PolicyCenter.BatchResult = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    PolicyCenter._shownAddress = window.location.pathname + window.location.search;
     PolicyCenter.Manual.initHttpMethodVisibility();
     PolicyCenter.MultiSelect.init();
 
     const createTab = document.getElementById('tab-create');
     if (createTab && createTab.classList.contains('active')) {
         PolicyCenter.CreateFlow.init();
+    }
+});
+
+/** Back and forward between the parts of the page the scripts opened: the server draws the one the address names. */
+window.addEventListener('popstate', function() {
+    if (window.location.pathname + window.location.search !== PolicyCenter._shownAddress) {
+        window.location.reload();
     }
 });
 
