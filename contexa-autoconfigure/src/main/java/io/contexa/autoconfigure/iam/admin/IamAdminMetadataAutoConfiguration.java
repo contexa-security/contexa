@@ -43,6 +43,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @AutoConfiguration
 public class IamAdminMetadataAutoConfiguration {
@@ -53,9 +56,15 @@ public class IamAdminMetadataAutoConfiguration {
             ResourceRegistryService contexaResourceRegistryService,
             ManagedResourceRepository managedResourceRepository,
             MessageSource messageSource,
-            ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+            ObjectProvider<CentralAuditFacade> centralAuditFacade,
+            @Qualifier("contexaTransactionManager") ObjectProvider<PlatformTransactionManager> transactionManagerProvider) {
         ResourceAdminService service = new ResourceAdminService(contexaResourceRegistryService,
                 managedResourceRepository, messageSource);
+        transactionManagerProvider.ifAvailable(manager -> {
+            TransactionTemplate item = new TransactionTemplate(manager);
+            item.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            service.setItemTransactions(item);
+        });
         // A change of the resources' management is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;

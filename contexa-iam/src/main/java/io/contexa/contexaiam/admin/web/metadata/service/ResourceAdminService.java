@@ -44,7 +44,9 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,6 +62,16 @@ public class ResourceAdminService {
     private final ResourceRegistryService resourceRegistryService;
     private final ManagedResourceRepository managedResourceRepository;
     private final MessageSource messageSource;
+
+    /**
+     * Where one resource of a batch is defined, in a transaction of its own, so that one that fails takes no other with it;
+     * without it the resource is defined as the caller's transaction, if there is one, has it.
+     */
+    private TransactionOperations itemTransactions = TransactionOperations.withoutTransaction();
+
+    public void setItemTransactions(TransactionOperations itemTransactions) {
+        this.itemTransactions = itemTransactions;
+    }
 
     /** A change of the resources' management is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
@@ -120,7 +132,8 @@ public class ResourceAdminService {
         );
     }
 
-    @Transactional(transactionManager = "contexaTransactionManager")
+    /** Defines each resource by itself: one that fails is answered with its reason and the others stay defined. */
+    @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
     public List<ResourceBatchDefineResult> defineResourcesBatch(List<ResourceBatchDefineRequest> requests) {
         List<ResourceBatchDefineResult> results = new ArrayList<>();
         for (ResourceBatchDefineRequest req : requests) {
@@ -129,36 +142,38 @@ public class ResourceAdminService {
                 continue;
             }
             Long resourceId = req.resourceId();
-            String friendlyName = req.friendlyName();
-            String description = req.description();
             try {
-                ManagedResource resource = managedResourceRepository.findById(resourceId).orElse(null);
-                if (resource != null && resource.getPermission() != null) {
-                    Permission existing = resource.getPermission();
-                    results.add(ResourceBatchDefineResult.skipped(
-                            resourceId,
-                            existing.getId(),
-                            existing.getFriendlyName() != null ? existing.getFriendlyName() : ""
-                    ));
-                    continue;
-                }
-                ResourceMetadataDto dto = new ResourceMetadataDto();
-                dto.setFriendlyName(friendlyName);
-                dto.setDescription(description);
-                ManagedResource.Status before = resource != null ? resource.getStatus() : null;
-                Permission perm = resourceRegistryService.defineResourceAsPermission(resourceId, dto);
-                auditResourceChange("RESOURCE_DEFINED", resourceId, before, perm);
-                results.add(ResourceBatchDefineResult.created(
-                        resourceId,
-                        perm.getId(),
-                        perm.getFriendlyName()
-                ));
+                results.add(itemTransactions.execute(status -> defineOne(req)));
             } catch (Exception e) {
                 ConsoleFault.report(e, log, "define a permission for resource " + resourceId);
                 results.add(ResourceBatchDefineResult.error(resourceId, ConsoleFault.textOf(e)));
             }
         }
         return results;
+    }
+
+    private ResourceBatchDefineResult defineOne(ResourceBatchDefineRequest req) {
+        Long resourceId = req.resourceId();
+        ManagedResource resource = managedResourceRepository.findById(resourceId).orElse(null);
+        if (resource != null && resource.getPermission() != null) {
+            Permission existing = resource.getPermission();
+            return ResourceBatchDefineResult.skipped(
+                    resourceId,
+                    existing.getId(),
+                    existing.getFriendlyName() != null ? existing.getFriendlyName() : ""
+            );
+        }
+        ResourceMetadataDto dto = new ResourceMetadataDto();
+        dto.setFriendlyName(req.friendlyName());
+        dto.setDescription(req.description());
+        ManagedResource.Status before = resource != null ? resource.getStatus() : null;
+        Permission perm = resourceRegistryService.defineResourceAsPermission(resourceId, dto);
+        auditResourceChange("RESOURCE_DEFINED", resourceId, before, perm);
+        return ResourceBatchDefineResult.created(
+                resourceId,
+                perm.getId(),
+                perm.getFriendlyName()
+        );
     }
 
     @Transactional(transactionManager = "contexaTransactionManager")
