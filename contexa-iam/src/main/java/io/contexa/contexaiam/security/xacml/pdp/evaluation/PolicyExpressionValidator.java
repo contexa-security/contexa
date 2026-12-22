@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
  */
 public final class PolicyExpressionValidator {
 
-    private static final SpelExpressionParser PARSER = new SpelExpressionParser();
+    private static final SpelExpressionParser PARSER = PolicyExpressionParsers.create();
     private static final Pattern STRING_PLACEHOLDER = Pattern.compile("%(\\d+\\$)?s");
     private static final Pattern NUMBER_PLACEHOLDER = Pattern.compile("%(\\d+\\$)?d");
 
@@ -65,7 +65,27 @@ public final class PolicyExpressionValidator {
     }
 
     /**
-     * Validates every condition expression of a policy.
+     * Rejects a condition being written, as {@link #validate(String)} does, and one that can never do what it says: a
+     * function or a name no policy knows, or a fixed value that cannot be read (an IP address, a time). One that joins
+     * more parts in one row than can be evaluated is rejected too. A stored condition is not asked for these.
+     *
+     * @throws UnsafePolicyExpressionException when the expression is rejected
+     */
+    public static void validateNew(String expression) {
+        validate(expression);
+        SpelNode condition = ((SpelExpression) PARSER.parseExpression(expression)).getAST();
+        if (PolicyExpressionParsers.isTooDeep(condition)) {
+            throw new UnsafePolicyExpressionException(
+                    expression, String.valueOf(PolicyExpressionParsers.DEPTH_MAX), "msg.policy.spel.too.deep");
+        }
+        PolicyConditionValues.Violation violation = PolicyConditionValues.findViolation(condition);
+        if (violation != null) {
+            throw new UnsafePolicyExpressionException(expression, violation.value(), violation.messageKey());
+        }
+    }
+
+    /**
+     * Validates every condition expression of a policy being written, as {@link #validateNew(String)} does.
      *
      * @throws UnsafePolicyExpressionException for the first rejected condition
      */
@@ -79,7 +99,7 @@ public final class PolicyExpressionValidator {
             }
             for (PolicyCondition condition : rule.getConditions()) {
                 if (condition != null) {
-                    validate(condition.getExpression());
+                    validateNew(condition.getExpression());
                 }
             }
         }

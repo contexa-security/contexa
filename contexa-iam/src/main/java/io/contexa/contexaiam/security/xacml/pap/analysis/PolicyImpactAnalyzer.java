@@ -31,6 +31,7 @@ import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport.AccessCha
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport.AffectedResource;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport.AffectedUser;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
 import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
@@ -101,8 +102,8 @@ public class PolicyImpactAnalyzer {
             boolean gains = false;
             boolean loses = false;
             for (Comparison comparison : comparisons) {
-                boolean before = current.decideUrl(comparison.before(), subject).granted();
-                boolean after = next.decideUrl(comparison.after(), subject).granted();
+                boolean before = current.decideUrl(comparison.before(), subject, comparison.httpMethod()).granted();
+                boolean after = next.decideUrl(comparison.after(), subject, comparison.httpMethod()).granted();
                 gains |= !before && after;
                 loses |= before && !after;
             }
@@ -143,8 +144,12 @@ public class PolicyImpactAnalyzer {
             }
         }
         Set<String> methods = new LinkedHashSet<>(limitedTo);
+        methods.addAll(methodsNamedByConditions(candidate));
+        if (replaced != null) {
+            methods.addAll(methodsNamedByConditions(replaced));
+        }
         HTTP_METHODS.stream()
-                .filter(method -> limitedTo.stream().noneMatch(limit -> UrlPolicyTargetMatcher.coversMethod(limit, method)))
+                .filter(method -> methods.stream().noneMatch(named -> UrlPolicyTargetMatcher.coversMethod(named, method)))
                 .findFirst().ifPresent(methods::add);
 
         Set<Comparison> comparisons = new LinkedHashSet<>();
@@ -153,11 +158,26 @@ public class PolicyImpactAnalyzer {
                 List<Policy> before = current.matchingUrl(path, method);
                 List<Policy> after = next.matchingUrl(path, method);
                 if (contains(after, candidate) || replaced != null && contains(before, replaced)) {
-                    comparisons.add(new Comparison(before, after));
+                    boolean asked = before.stream().anyMatch(PolicyDecisionEvaluator::asksForHttpMethod)
+                            || after.stream().anyMatch(PolicyDecisionEvaluator::asksForHttpMethod);
+                    comparisons.add(new Comparison(before, after, asked ? method : null));
                 }
             }
         }
         return comparisons;
+    }
+
+    /** The HTTP methods the conditions compare with, so that what they let through is among what is compared. */
+    private static List<String> methodsNamedByConditions(Policy policy) {
+        if (!PolicyDecisionEvaluator.asksForHttpMethod(policy)) {
+            return List.of();
+        }
+        return HTTP_METHODS.stream()
+                .filter(method -> policy.getRules().stream()
+                        .flatMap(rule -> rule.getConditions().stream())
+                        .anyMatch(condition -> condition.getExpression() != null
+                                && condition.getExpression().contains(SpelLiteral.quote(method))))
+                .toList();
     }
 
     private static void addMethods(Policy policy, Collection<String> methods) {
@@ -222,17 +242,22 @@ public class PolicyImpactAnalyzer {
         return candidate.getId() != null && candidate.getId().equals(stored.getId());
     }
 
-    /** The policies that match one request, in the order they are asked, before and after the change. */
-    private record Comparison(List<Policy> before, List<Policy> after) {
+    /**
+     * The policies that match one request, in the order they are asked, before and after the change.
+     *
+     * @param httpMethod the HTTP method of the request where a condition of them asks for it, else null
+     */
+    private record Comparison(List<Policy> before, List<Policy> after, String httpMethod) {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Comparison that && same(before, that.before) && same(after, that.after);
+            return other instanceof Comparison that && same(before, that.before) && same(after, that.after)
+                    && Objects.equals(httpMethod, that.httpMethod);
         }
 
         @Override
         public int hashCode() {
-            int hash = 1;
+            int hash = Objects.hashCode(httpMethod);
             for (Policy policy : before) {
                 hash = 31 * hash + System.identityHashCode(policy);
             }

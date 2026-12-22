@@ -19,6 +19,7 @@ import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyRule;
 import io.contexa.contexaiam.domain.dto.EntitlementDto;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexacommon.repository.GroupRepository;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
@@ -40,7 +41,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class PolicyTranslator {
 
-    private final SpelExpressionParser expressionParser = new SpelExpressionParser();
+    private final SpelExpressionParser expressionParser = PolicyExpressionParsers.create();
     private final RoleRepository roleRepository;
     private final GroupRepository groupRepository;
     private final PermissionRepository permissionRepository;

@@ -20,6 +20,7 @@ import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningPropert
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.core.Authentication;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -31,6 +32,10 @@ import java.util.Objects;
  * satisfied) and never takes part in combining. When no applicable decision remains,
  * DENY_UNLESS_PERMIT denies while every other algorithm falls back to the configured
  * no-matching-policy decision.</p>
+ *
+ * <p>The automatic policies of roles are alternatives of one another under every algorithm: once one of them lets the
+ * user in, those of the roles the user does not hold are NotApplicable. When none does, they deny as any ALLOW policy
+ * whose condition is not satisfied.</p>
  */
 public class PolicyCombiningEvaluator {
 
@@ -85,16 +90,36 @@ public class PolicyCombiningEvaluator {
             return new CombinedDecision(new AuthorizationDecision(fallback.isGrantedTo(authentication)),
                     effectiveAlgorithm, fallback, true);
         }
+        List<AuthorizationDecision> settled = settleRoleGrants(decisions);
         AuthorizationDecision combined = switch (effectiveAlgorithm) {
-            case DENY_OVERRIDES -> evaluateDenyOverrides(decisions);
-            case PERMIT_OVERRIDES -> evaluatePermitOverrides(decisions);
-            case FIRST_APPLICABLE -> evaluateFirstApplicable(decisions);
-            case DENY_UNLESS_PERMIT -> evaluateDenyUnlessPermit(decisions);
+            case DENY_OVERRIDES -> evaluateDenyOverrides(settled);
+            case PERMIT_OVERRIDES -> evaluatePermitOverrides(settled);
+            case FIRST_APPLICABLE -> evaluateFirstApplicable(settled);
+            case DENY_UNLESS_PERMIT -> evaluateDenyUnlessPermit(settled);
         };
         return combined != null
                 ? new CombinedDecision(combined, effectiveAlgorithm, fallback, false)
                 : new CombinedDecision(new AuthorizationDecision(fallback.isGrantedTo(authentication)),
                         effectiveAlgorithm, fallback, true);
+    }
+
+    /**
+     * The decisions with the Deny of an automatic role policy taken as NotApplicable where another automatic role policy
+     * grants: the user holds one of the roles, and not holding the others takes nothing away.
+     */
+    public static List<AuthorizationDecision> settleRoleGrants(List<AuthorizationDecision> decisions) {
+        if (decisions.stream().noneMatch(decision -> decision instanceof RoleGrantDecision && decision.isGranted())) {
+            return decisions;
+        }
+        List<AuthorizationDecision> settled = new ArrayList<>(decisions);
+        settled.replaceAll(decision -> decision instanceof RoleGrantDecision && !decision.isGranted() ? null : decision);
+        return settled;
+    }
+
+    /** Applies the effect of a policy to its condition result, as the automatic policy of a role when it is one. */
+    public static AuthorizationDecision applyEffect(Policy policy, boolean conditionSatisfied) {
+        return policy.grantsByRole() ? new RoleGrantDecision(conditionSatisfied)
+                : applyEffect(policy.getEffect(), conditionSatisfied);
     }
 
     /**

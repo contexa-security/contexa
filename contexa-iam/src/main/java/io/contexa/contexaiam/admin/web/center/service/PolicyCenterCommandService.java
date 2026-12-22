@@ -321,7 +321,7 @@ public class PolicyCenterCommandService {
                             .collect(Collectors.joining(" or "));
                     String spelExpr = spel != null ? spel.getExpression()
                             : "(" + roleCondition + ") and (" + crudCondition + ")";
-                    PolicyExpressionValidator.validate(spelExpr);
+                    PolicyExpressionValidator.validateNew(spelExpr);
 
                     String policyName = batchPolicyName(request, item, typedName, allRoleNames,
                             spel != null ? "" : String.join("_", cruds));

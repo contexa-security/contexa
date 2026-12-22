@@ -7,6 +7,7 @@
 package io.contexa.contexaiam.security.xacml.pdp.evaluation.method;
 
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyAuthorizationManagerFactories;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyFunctions;
 import io.contexa.contexacommon.annotation.Protectable;
 import io.contexa.contexacommon.repository.AuditLogRepository;
@@ -90,6 +91,7 @@ public class CustomMethodSecurityExpressionHandler extends DefaultMethodSecurity
         this.actionRedisRepository = actionRedisRepository;
         this.policyCombiningProperties = policyCombiningProperties != null
                 ? policyCombiningProperties : new PolicyCombiningProperties();
+        super.setExpressionParser(PolicyExpressionParsers.create());
         super.setPermissionEvaluator(compositePermissionEvaluator);
         super.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(roleHierarchy));
         this.rootAuthorizationManagerFactory = PolicyAuthorizationManagerFactories.create(roleHierarchy);
@@ -158,7 +160,7 @@ public class CustomMethodSecurityExpressionHandler extends DefaultMethodSecurity
                 .toList();
         List<MethodPolicyMetadata> metadata = executablePolicies.stream()
                 .map(policy -> new MethodPolicyMetadata(
-                        policy.getId(), policy.getEffect(), policy.getPriority()))
+                        policy.getId(), policy.getEffect(), policy.getPriority(), policy.grantsByRole()))
                 .toList();
         return new MethodPolicyPlan(
                 expressions,

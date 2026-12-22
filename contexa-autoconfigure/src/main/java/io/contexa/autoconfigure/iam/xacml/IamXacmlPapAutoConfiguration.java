@@ -38,7 +38,9 @@ import io.contexa.contexaiam.repository.PolicyTemplateRepository;
 import io.contexa.contexaiam.repository.PolicyVersionRepository;
 import io.contexa.contexaiam.repository.SecuritySpelRepository;
 import io.contexa.contexaiam.resource.service.ConditionCompatibilityService;
+import io.contexa.contexaiam.resource.service.ProtectableMethodCatalog;
 import io.contexa.contexaiam.security.xacml.pap.analysis.AIPolicyValidator;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyAdvisor;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDuplicateDetector;
@@ -127,8 +129,20 @@ public class IamXacmlPapAutoConfiguration {
             PolicyConflictAnalyzer contexaPolicyConflictAnalyzer,
             PolicyDuplicateDetector contexaPolicyDuplicateDetector,
             PolicyRepository policyRepository,
+            ObjectProvider<PolicyAdvisor> policyAdvisor,
             MessageSource messageSource) {
-        return new PolicyValidationService(contexaPolicyConflictAnalyzer, contexaPolicyDuplicateDetector, policyRepository, messageSource);
+        PolicyValidationService service = new PolicyValidationService(contexaPolicyConflictAnalyzer,
+                contexaPolicyDuplicateDetector, policyRepository, messageSource);
+        service.setPolicyAdvisor(policyAdvisor.getIfAvailable());
+        return service;
+    }
+
+    @Bean(name = "contexaPolicyAdvisor")
+    @ConditionalOnMissingBean
+    public PolicyAdvisor policyAdvisor(ObjectProvider<ProtectableMethodCatalog> methodCatalog, MessageSource messageSource) {
+        ProtectableMethodCatalog catalog = methodCatalog.getIfAvailable();
+        return new PolicyAdvisor(method -> catalog != null && catalog.isReady() && !catalog.isIntercepted(method),
+                messageSource);
     }
 
     @Bean(name = "contexaPolicyImpactAnalyzer")

@@ -24,12 +24,26 @@ public class UnsafePolicyExpressionException extends IllegalArgumentException {
     private final String expression;
     private final String reason;
     private final boolean parseFailure;
+    private final String messageKey;
 
     public UnsafePolicyExpressionException(String expression, String reason, boolean parseFailure) {
+        this(expression, reason, parseFailure, parseFailure ? "msg.policy.spel.invalid" : "msg.policy.spel.dangerous");
+    }
+
+    /**
+     * @param reason     what is wrong, the value of the message
+     * @param messageKey the message that says why it is wrong
+     */
+    UnsafePolicyExpressionException(String expression, String reason, String messageKey) {
+        this(expression, reason, false, messageKey);
+    }
+
+    private UnsafePolicyExpressionException(String expression, String reason, boolean parseFailure, String messageKey) {
         super("Policy expression rejected: " + reason);
         this.expression = expression;
         this.reason = reason;
         this.parseFailure = parseFailure;
+        this.messageKey = messageKey;
     }
 
     public String getExpression() {
@@ -48,6 +62,6 @@ public class UnsafePolicyExpressionException extends IllegalArgumentException {
      * Message key describing the rejection for admin-facing error messages.
      */
     public String getMessageKey() {
-        return parseFailure ? "msg.policy.spel.invalid" : "msg.policy.spel.dangerous";
+        return messageKey;
     }
 }

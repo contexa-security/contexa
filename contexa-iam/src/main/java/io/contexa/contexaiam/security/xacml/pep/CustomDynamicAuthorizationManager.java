@@ -29,6 +29,7 @@ import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluat
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluator.CombinedDecision;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties.NoPolicyDecision;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pdp.combining.RoleGrantDecision;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.translator.PolicyExpressionConverter;
 import io.contexa.contexaiam.security.xacml.pip.context.AuthorizationContext;
@@ -155,9 +156,11 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             violation = expressionConverter.findLoadViolation(policy, expression);
             if (violation == null) {
                 AuthorizationManager<RequestAuthorizationContext> conditionManager = managerResolver.resolve(expression);
-                AuthorizationManager<RequestAuthorizationContext> effectManager = policy.getEffect() == Policy.Effect.DENY
-                        ? new DenyEffectAuthorizationManager(conditionManager)
-                        : conditionManager;
+                // What a condition of an ALLOW policy decides is the decision itself, unless it is a role's automatic policy.
+                AuthorizationManager<RequestAuthorizationContext> effectManager =
+                        policy.getEffect() == Policy.Effect.DENY || policy.grantsByRole()
+                                ? new PolicyEffectAuthorizationManager(conditionManager, policy)
+                                : conditionManager;
                 return new FailClosedAuthorizationManager(effectManager, policy.getId(), policy.getName());
             }
         } catch (RuntimeException e) {
@@ -227,6 +230,7 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
         boolean firstApplicable = currentAlgorithm == CombiningAlgorithm.FIRST_APPLICABLE;
         // One entry per matching policy; null marks a NotApplicable DENY policy.
         List<AuthorizationDecision> matchedDecisions = new ArrayList<>();
+        boolean undecided = false;
         List<RequestMatcherEntry<AuthorizationManager<RequestAuthorizationContext>>> currentMappings = mappings;
 
         for (RequestMatcherEntry<AuthorizationManager<RequestAuthorizationContext>> mapping : currentMappings) {
@@ -236,10 +240,17 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
             }
             AuthorizationDecision decision = decisionOf(mapping.getEntry().authorize(authenticationSupplier,
                     new RequestAuthorizationContext(request, matchResult.getVariables())));
-            if (decision != null && firstApplicable) {
+            // Under FIRST_APPLICABLE the first decision is the answer. The Deny of a role's automatic policy is one only
+            // when no other role's lets the user in, so from it on the decisions are kept until one does.
+            boolean waits = undecided || decision instanceof RoleGrantDecision && !decision.isGranted();
+            if (decision != null && firstApplicable && !waits) {
                 return new Evaluation(decision, false);
             }
             matchedDecisions.add(decision);
+            undecided = waits;
+            if (firstApplicable && decision instanceof RoleGrantDecision && decision.isGranted()) {
+                break;
+            }
         }
 
         CombinedDecision combined = combiningEvaluator.combine(matchedDecisions, currentAlgorithm,
@@ -442,18 +453,18 @@ public class CustomDynamicAuthorizationManager implements AuthorizationManager<R
     }
 
     /**
-     * Applies the DENY effect to a condition: a satisfied condition is Deny and an unsatisfied
-     * condition is NotApplicable ({@code null}).
+     * Applies the effect of a policy to its condition: under DENY a satisfied condition is Deny and an unsatisfied
+     * condition is NotApplicable ({@code null}); the automatic policy of a role gives a {@link RoleGrantDecision}.
      */
-    private record DenyEffectAuthorizationManager(AuthorizationManager<RequestAuthorizationContext> condition)
+    private record PolicyEffectAuthorizationManager(AuthorizationManager<RequestAuthorizationContext> condition,
+                                                    Policy policy)
             implements AuthorizationManager<RequestAuthorizationContext> {
 
         @Override
         public AuthorizationDecision authorize(Supplier<? extends Authentication> authentication,
                                                RequestAuthorizationContext context) {
             AuthorizationResult conditionResult = condition.authorize(authentication, context);
-            return PolicyCombiningEvaluator.applyEffect(
-                    Policy.Effect.DENY, conditionResult != null && conditionResult.isGranted());
+            return PolicyCombiningEvaluator.applyEffect(policy, conditionResult != null && conditionResult.isGranted());
         }
     }
 

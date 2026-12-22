@@ -7,6 +7,7 @@ package io.contexa.contexaiam.security.xacml.pep;
 
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluator;
+import io.contexa.contexaiam.security.xacml.pdp.combining.RoleGrantDecision;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionSandbox;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.method.MethodPolicyEvaluation;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.method.MethodPolicyMetadata;
@@ -91,7 +92,8 @@ public class ProtectableMethodAuthorizationManager {
                                            MethodInvocation mi) {
         try {
             boolean conditionSatisfied = ExpressionUtils.evaluateAsBoolean(plan.policyExpressions().get(index), context);
-            return PolicyCombiningEvaluator.applyEffect(effectOf(plan, index), conditionSatisfied);
+            return grantsByRole(plan, index) ? new RoleGrantDecision(conditionSatisfied)
+                    : PolicyCombiningEvaluator.applyEffect(effectOf(plan, index), conditionSatisfied);
         } catch (RuntimeException e) {
             if (!PolicyConditionFailure.isConditionFailure(e)) {
                 throw e;
@@ -109,6 +111,10 @@ public class ProtectableMethodAuthorizationManager {
                     "Access is denied - method policy evaluation context cannot be restricted");
         }
         PolicyExpressionSandbox.apply(standardContext);
+    }
+
+    private static boolean grantsByRole(MethodPolicyPlan plan, int index) {
+        return !plan.policyMetadata().isEmpty() && plan.policyMetadata().get(index).grantsByRole();
     }
 
     private Policy.Effect effectOf(MethodPolicyPlan plan, int index) {

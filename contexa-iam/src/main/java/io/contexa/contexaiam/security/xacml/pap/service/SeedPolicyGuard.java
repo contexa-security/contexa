@@ -21,6 +21,7 @@ import io.contexa.contexaiam.domain.dto.RuleDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import org.springframework.expression.spel.SpelNode;
 import org.springframework.expression.spel.ast.MethodReference;
 import org.springframework.expression.spel.ast.OpAnd;
@@ -55,7 +56,7 @@ public final class SeedPolicyGuard {
     static final String LOGIN_CHANGE_REFUSED = "msg.policy.seed.login.change.refused";
     static final String ADMIN_CHANGE_REFUSED = "msg.policy.seed.admin.change.refused";
 
-    private static final SpelExpressionParser PARSER = new SpelExpressionParser();
+    private static final SpelExpressionParser PARSER = PolicyExpressionParsers.create();
     private static final Set<String> ANY_METHOD = Set.of("ANY", "ALL");
 
     private SeedPolicyGuard() {

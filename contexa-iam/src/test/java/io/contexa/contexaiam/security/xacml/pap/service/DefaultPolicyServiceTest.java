@@ -44,6 +44,7 @@ import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pap.analysis.AIPolicyValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.AuthorityProbe;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
@@ -54,6 +55,7 @@ import io.contexa.contexaiam.security.xacml.prp.PolicyRetrievalPoint;
 import java.util.*;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -447,7 +449,7 @@ class DefaultPolicyServiceTest {
             for (PolicyDto dto : List.of(
                     form("n".repeat(256), "/x", ok),
                     form("p", "/" + "x".repeat(255), ok),
-                    form("p", "/x", "hasRole('USER') and '" + "x".repeat(2040) + "' != ''"))) {
+                    form("p", "/x", "hasRole('USER') and '" + "x".repeat(DefaultPolicyService.CONDITION_MAX) + "' != ''"))) {
                 assertThatThrownBy(() -> policyService.createPolicy(dto))
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessage("msg.input.too.long");
@@ -822,6 +824,41 @@ class DefaultPolicyServiceTest {
                     .hasMessageContaining("msg.policy.spel.dangerous");
             verify(policyVersionService, never()).createVersion(any(), any(), any());
             verify(policyRepository, never()).save(any(Policy.class));
+        }
+
+        @Test
+        @DisplayName("should reject a condition no request can satisfy, on create and on update")
+        void shouldRejectAConditionNoRequestCanSatisfy() {
+            when(policyRepository.findByIdWithDetails(7L)).thenReturn(Optional.of(createPolicyEntity(7L, "p")));
+            Map<String, String> refused = Map.of(
+                    "hasRol('ADMIN')", "msg.policy.spel.unknown.function",
+                    "hasIpAddress('192.168.1.300')", "msg.policy.spel.ip",
+                    "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).parse('9:00'))", "msg.policy.spel.value");
+            refused.forEach((condition, message) -> {
+                PolicyDto created = createPolicyDtoWithCondition("p", condition);
+                PolicyDto edited = createPolicyDtoWithCondition("p", condition);
+                edited.setId(7L);
+
+                assertThatThrownBy(() -> policyService.createPolicy(created))
+                        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);
+                assertThatThrownBy(() -> policyService.updatePolicy(edited))
+                        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);
+            });
+            verify(policyRepository, never()).save(any(Policy.class));
+        }
+
+        @Test
+        @DisplayName("should keep a condition that names several hundred permissions")
+        void shouldKeepALongCondition() {
+            String condition = "hasAuthority('ROLE_LARGE') and (" + SpelLiteral.anyOf(IntStream.range(0, 500)
+                    .mapToObj(i -> SpelLiteral.hasAuthority("URL_ORDERS_ITEMS_" + i)).toList()) + ")";
+            when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            Policy saved = policyService.createPolicy(createPolicyDtoWithCondition("large", condition));
+
+            assertThat(condition).hasSizeGreaterThan(10_000);
+            assertThat(saved.getRules().iterator().next().getConditions().iterator().next().getExpression())
+                    .isEqualTo(condition);
         }
 
         @Test

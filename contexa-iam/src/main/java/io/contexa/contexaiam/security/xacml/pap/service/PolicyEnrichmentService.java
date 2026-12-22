@@ -22,7 +22,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PolicyEnrichmentService {
 
+    private static final String MORE = "...";
+
     private final PolicyTranslator policyTranslator;
+
+    /** A condition can be longer than its description may be; the whole of it is on the policy itself. */
+    private static String shortened(String description) {
+        return description == null || description.length() <= Policy.FRIENDLY_DESCRIPTION_MAX ? description
+                : description.substring(0, Policy.FRIENDLY_DESCRIPTION_MAX - MORE.length()) + MORE;
+    }
 
     public void enrichPolicyWithFriendlyDescription(Policy policy) {
 
@@ -31,6 +39,6 @@ public class PolicyEnrichmentService {
         }
         
         String description = policyTranslator.translatePolicyToString(policy);
-        policy.setFriendlyDescription(description);
+        policy.setFriendlyDescription(shortened(description));
     }
 }

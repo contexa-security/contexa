@@ -94,12 +94,12 @@ public class PolicyMatrixService {
                     : matchingUrl(resource, policies, urlTargets);
             List<MatrixCell> rowCells = new ArrayList<>();
             for (int col = 0; col < subjects.size(); col++) {
-                Decision decision = decide(policies, matching, subjects.get(col).reachable(), methodTarget);
+                Decision decision = decide(policies, matching, subjects.get(col).reachable(), resource.httpMethod());
                 String access = access(decision);
                 if (access == null) {
                     rowCells.add(null);
                 } else {
-                    Decision direct = decide(policies, matching, subjects.get(col).direct(), methodTarget);
+                    Decision direct = decide(policies, matching, subjects.get(col).direct(), resource.httpMethod());
                     rowCells.add(new MatrixCell(access, decision.decidingPolicy().getId(),
                             decision.decidingPolicy().getName(), !access.equals(access(direct))));
                 }
@@ -162,8 +162,9 @@ public class PolicyMatrixService {
         return method == null || "ALL".equals(method) ? ANY_METHOD : method;
     }
 
-    private static Decision decide(Policies policies, List<Policy> matching, Subject subject, boolean methodTarget) {
-        return methodTarget ? policies.decideMethod(matching, subject) : policies.decideUrl(matching, subject);
+    private static Decision decide(Policies policies, List<Policy> matching, Subject subject, String httpMethod) {
+        return METHOD_TARGET.equals(httpMethod) ? policies.decideMethod(matching, subject)
+                : policies.decideUrl(matching, subject, httpMethod);
     }
 
     /** What the cell shows: an ALLOW policy whose condition the role does not meet decides, but denies nobody by itself. */

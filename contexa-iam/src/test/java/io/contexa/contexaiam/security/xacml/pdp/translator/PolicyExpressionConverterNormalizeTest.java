@@ -15,8 +15,13 @@
  */
 package io.contexa.contexaiam.security.xacml.pdp.translator;
 
+import io.contexa.contexaiam.domain.entity.policy.Policy;
+import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
+import io.contexa.contexaiam.domain.entity.policy.PolicyRule;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 
@@ -65,6 +70,40 @@ class PolicyExpressionConverterNormalizeTest {
                 .isEqualTo("hasAuthority('it''s ROLE_X') and hasAuthority('ROLE_Y')");
         assertThat(PolicyExpressionConverter.normalize("permitAll")).isEqualTo("permitAll");
         assertThat(PolicyExpressionConverter.normalize(" ")).isEqualTo("permitAll");
+    }
+
+    @Test
+    @DisplayName("A bare authority name may hold digits, and a word that begins with one is none")
+    void aBareAuthorityNameMayHoldDigits() {
+        assertThat(PolicyExpressionConverter.normalize("ROLE_LEVEL2 or ROLE_2FA"))
+                .isEqualTo("hasAuthority('ROLE_LEVEL2') or hasAuthority('ROLE_2FA')");
+        assertThat(PolicyExpressionConverter.isAuthorityName("2FA")).isFalse();
+        assertThat(PolicyExpressionConverter.isAuthorityName("AND")).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+            "isAuthenticated() or hasPermission(#id, 'X', 'READ')               | isAuthenticated()  | permitAll",
+            "hasPermission(#id, 'X', 'READ') or isAuthenticated()               | isAuthenticated()  | permitAll",
+            "hasRole('A') and hasPermission(#id, 'X', 'READ')                   | hasRole('A')       | hasRole('A')",
+            "hasRole('A') and (hasPermission(#id, 'READ') or hasRole('B'))      | (hasRole('A') and hasRole('B')) | hasRole('A')",
+            "hasPermission(#id, 'X', 'READ')                                    | denyAll            | permitAll",
+            "!hasPermission(#id, 'X', 'READ')                                   | denyAll            | permitAll",
+            "hasPermission(#id, concat('a)', 'b')) and hasRole('A')             | hasRole('A')       | hasRole('A')",
+            "hasRole('hasPermission(x)') and hasRole('A')                       | hasRole('hasPermission(x)') and hasRole('A') | hasRole('hasPermission(x)') and hasRole('A')"
+    })
+    @DisplayName("What stands beside a permission check decides for a URL; under DENY an \"or\" with one applies to all")
+    void whatStandsBesideAPermissionCheckDecides(String condition, String allow, String deny) {
+        assertThat(toExpression(Policy.Effect.ALLOW, condition)).isEqualTo(allow);
+        assertThat(toExpression(Policy.Effect.DENY, condition)).isEqualTo(deny);
+    }
+
+    private static String toExpression(Policy.Effect effect, String condition) {
+        Policy policy = Policy.builder().name("p").effect(effect).build();
+        PolicyRule rule = PolicyRule.builder().policy(policy).build();
+        rule.setConditions(Set.of(PolicyCondition.builder().rule(rule).expression(condition).build()));
+        policy.getRules().add(rule);
+        return new PolicyExpressionConverter().toExpression(policy);
     }
 
     /** Evaluates the condition against a root with the given roles and zero trust state. */

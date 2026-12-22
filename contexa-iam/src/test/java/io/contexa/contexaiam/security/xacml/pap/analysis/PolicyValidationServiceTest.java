@@ -18,6 +18,7 @@ package io.contexa.contexaiam.security.xacml.pap.analysis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,6 +35,7 @@ import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto.Duplicate
 import io.contexa.contexaiam.security.xacml.pap.dto.FullValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto.Severity;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyNoteDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.prp.PolicyGeneration;
 import java.util.List;
@@ -150,6 +152,47 @@ class PolicyValidationServiceTest {
 
             assertThat(report.canCreate()).isTrue();
             assertThat(report.hasWarnings()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("What a policy does beside what its form says")
+    class Notes {
+
+        private final PolicyNoteDto note = new PolicyNoteDto(PolicyNoteDto.Code.METHOD_NOT_GUARDED, 1L, "p", "note");
+        private final PolicyAdvisor advisor = mock(PolicyAdvisor.class);
+
+        @BeforeEach
+        void advise() {
+            service.setPolicyAdvisor(advisor);
+        }
+
+        @Test
+        @DisplayName("is told, and does not keep the policy from being saved")
+        void isToldAndBlocksNothing() {
+            Policy candidate = buildPolicy(null, "p");
+            when(advisor.advise(candidate)).thenReturn(List.of(note));
+
+            PolicyValidationReport report = service.validate(candidate);
+
+            assertThat(report.notes()).containsExactly(note);
+            assertThat(report.hasWarnings()).isTrue();
+            assertThat(report.canCreate()).isTrue();
+            assertThat(service.validate(candidate, List.of()).notes()).containsExactly(note);
+        }
+
+        @Test
+        @DisplayName("is a WARNING of the whole system, and a CRITICAL conflict stays CRITICAL")
+        void isAWarningOfTheSystem() {
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of(buildPolicy(1L, "p")));
+            when(advisor.notInForce(any())).thenReturn(List.of(note));
+
+            assertThat(service.validateAll().healthStatus()).isEqualTo("WARNING");
+            assertThat(service.validateAll().notes()).containsExactly(note);
+
+            when(conflictAnalyzer.analyzeAll(any())).thenReturn(List.of(
+                    new PolicyConflictDto(1L, "p", 2L, "other", "Exact match", Severity.CRITICAL)));
+            assertThat(service.validateAll().healthStatus()).isEqualTo("CRITICAL");
         }
     }
 

@@ -134,6 +134,13 @@ class PolicySimulatorRuntimeParityTest {
         return policy;
     }
 
+    /** The policy the permissions of a role are written into, as PolicySynchronizationService names and orders it. */
+    private static Policy automatic(long id, TargetKind kind, String role) {
+        Policy policy = policy(id, kind, Policy.Effect.ALLOW, 500, "hasAuthority('" + role + "')");
+        policy.setName(Policy.AUTOMATIC_NAME_PREFIX + role);
+        return policy;
+    }
+
     private static PolicyCombiningProperties settings(CombiningAlgorithm algorithm, NoPolicyDecision noPolicyDecision) {
         PolicyCombiningProperties properties = new PolicyCombiningProperties();
         properties.setCombiningAlgorithm(algorithm);
@@ -351,6 +358,85 @@ class PolicySimulatorRuntimeParityTest {
         assertThat(user.decision()).isEqualTo("DENY");
         assertThat(user.noPolicyDecisionApplied()).isTrue();
         assertThat(user.noPolicyDecision()).isEqualTo("DENY");
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("everyTargetAndAlgorithm")
+    @DisplayName("The automatic policies of two roles let the users of either in and nobody else, as enforced")
+    void theAutomaticPoliciesOfRolesAreAlternatives(TargetKind kind, CombiningAlgorithm algorithm) throws Exception {
+        List<DecisionDetail> details = assertParity(kind, settings(algorithm, NoPolicyDecision.PERMIT),
+                List.of(automatic(1L, kind, "ROLE_ADMIN"), automatic(2L, kind, "ROLE_BLOCKED")));
+
+        assertThat(details).extracting(DecisionDetail::decision).containsExactly("DENY", "ALLOW", "ALLOW");
+        assertThat(details).extracting(DecisionDetail::matchedPolicyId).containsExactly(1L, 1L, 2L);
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("everyTargetAndAlgorithm")
+    @DisplayName("A written DENY before or between the automatic policies counts as it did, as enforced")
+    void aWrittenDenyCountsAmongTheAutomaticPolicies(TargetKind kind, CombiningAlgorithm algorithm) throws Exception {
+        boolean denyCounts = algorithm == CombiningAlgorithm.FIRST_APPLICABLE
+                || algorithm == CombiningAlgorithm.DENY_OVERRIDES;
+        for (int priority : new int[]{10, 500}) {
+            List<DecisionDetail> details = assertParity(kind, settings(algorithm, NoPolicyDecision.PERMIT), List.of(
+                    automatic(1L, kind, "ROLE_ADMIN"),
+                    policy(2L, kind, Policy.Effect.DENY, priority, "hasRole('BLOCKED')"),
+                    automatic(3L, kind, "ROLE_USER")));
+
+            assertThat(details).extracting(DecisionDetail::decision)
+                    .containsExactly("ALLOW", "ALLOW", denyCounts ? "DENY" : "ALLOW");
+        }
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("everyTargetAndAlgorithm")
+    @DisplayName("A written ALLOW after the automatic policies opens nothing under FIRST_APPLICABLE, as enforced")
+    void aLaterAllowOpensNothing(TargetKind kind, CombiningAlgorithm algorithm) throws Exception {
+        List<DecisionDetail> details = assertParity(kind, settings(algorithm, NoPolicyDecision.PERMIT), List.of(
+                automatic(1L, kind, "ROLE_ADMIN"), policy(2L, kind, Policy.Effect.ALLOW, 600, "isAuthenticated()")));
+
+        boolean permitCounts = algorithm == CombiningAlgorithm.PERMIT_OVERRIDES
+                || algorithm == CombiningAlgorithm.DENY_UNLESS_PERMIT;
+        assertThat(details.get(0).decision()).isEqualTo(permitCounts ? "ALLOW" : "DENY");
+        assertThat(details.get(1).decision()).isEqualTo("ALLOW");
+    }
+
+    @ParameterizedTest
+    @EnumSource(TargetKind.class)
+    @DisplayName("What a condition asks about an agent is answered as for a person, as enforced")
+    void agentConditionsAreAnsweredForAPerson(TargetKind kind) throws Exception {
+        PolicyCombiningProperties settings = settings(CombiningAlgorithm.FIRST_APPLICABLE, NoPolicyDecision.PERMIT);
+        for (String agentOnly : List.of("isAgent()", "isDelegatedAgent()", "isAgentIn('a')", "delegationAllowsOperation('x')")) {
+            assertThat(assertParity(kind, settings, List.of(policy(1L, kind, Policy.Effect.ALLOW, 10, agentOnly))))
+                    .as(agentOnly).allSatisfy(detail -> assertThat(detail.decision()).isEqualTo("DENY"));
+        }
+        for (String person : List.of("!isAgent()", "delegationChainDepth == 0", "agentCallsInLastMinuteAtMost(1)")) {
+            assertThat(assertParity(kind, settings, List.of(policy(1L, kind, Policy.Effect.ALLOW, 10, person))))
+                    .as(person).allSatisfy(detail -> assertThat(detail.decision()).isEqualTo("ALLOW"));
+        }
+    }
+
+    @Test
+    @DisplayName("A condition on the HTTP method is answered for the method that is simulated, as enforced")
+    void theHttpMethodOfTheSimulatedRequestIsKnown() throws Exception {
+        PolicyCombiningProperties settings = settings(CombiningAlgorithm.FIRST_APPLICABLE, NoPolicyDecision.PERMIT);
+
+        assertThat(assertParity(TargetKind.URL, settings,
+                List.of(policy(1L, TargetKind.URL, Policy.Effect.ALLOW, 10, "httpMethod == 'GET'"))))
+                .allSatisfy(detail -> assertThat(detail.decision()).isEqualTo("ALLOW"));
+        assertThat(assertParity(TargetKind.URL, settings,
+                List.of(policy(1L, TargetKind.URL, Policy.Effect.ALLOW, 10, "httpMethod == 'POST'"))))
+                .allSatisfy(detail -> assertThat(detail.decision()).isEqualTo("DENY"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(TargetKind.class)
+    @DisplayName("A value a condition cannot use denies, as enforced")
+    void aValueThatCannotBeReadDenies(TargetKind kind) throws Exception {
+        assertThat(assertParity(kind, settings(CombiningAlgorithm.FIRST_APPLICABLE, NoPolicyDecision.PERMIT),
+                List.of(policy(1L, kind, Policy.Effect.ALLOW, 10,
+                        "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).parse('9:00'))"))))
+                .allSatisfy(detail -> assertThat(detail.decision()).isEqualTo("DENY"));
     }
 
     @ParameterizedTest

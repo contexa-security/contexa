@@ -22,6 +22,7 @@ import io.contexa.contexaiam.security.xacml.pap.dto.FullValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyMatrixReport;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyNoteDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationTestCase;
@@ -227,14 +228,16 @@ public final class PolicyCenterDtos {
             long totalPolicies,
             String healthStatus,
             List<PolicyConflictResponse> conflicts,
-            List<PolicyDuplicateResponse> duplicates
+            List<PolicyDuplicateResponse> duplicates,
+            List<PolicyNoteDto> notes
     ) {
         public static PolicyFullValidationResponse from(FullValidationReport report) {
             return new PolicyFullValidationResponse(
                     report.totalPolicies(),
                     report.healthStatus(),
                     mapList(report.conflicts(), PolicyConflictResponse::from),
-                    mapList(report.duplicates(), PolicyDuplicateResponse::from)
+                    mapList(report.duplicates(), PolicyDuplicateResponse::from),
+                    report.notes()
             );
         }
     }
@@ -243,14 +246,21 @@ public final class PolicyCenterDtos {
             List<PolicyConflictResponse> conflicts,
             List<PolicyDuplicateResponse> duplicates,
             boolean canCreate,
-            String blockedReason
+            String blockedReason,
+            List<PolicyNoteDto> notes
     ) {
+        public PolicyValidationResponse(List<PolicyConflictResponse> conflicts, List<PolicyDuplicateResponse> duplicates,
+                                        boolean canCreate, String blockedReason) {
+            this(conflicts, duplicates, canCreate, blockedReason, List.of());
+        }
+
         public static PolicyValidationResponse from(PolicyValidationReport report) {
             return new PolicyValidationResponse(
                     mapList(report.conflicts(), PolicyConflictResponse::from),
                     mapList(report.duplicates(), PolicyDuplicateResponse::from),
                     report.canCreate(),
-                    report.blockedReason()
+                    report.blockedReason(),
+                    report.notes()
             );
         }
     }

@@ -248,6 +248,16 @@ class ProtectableMethodPolicySemanticsTest {
         }
 
         @Test
+        @DisplayName("A value the condition cannot use denies the call instead of failing it")
+        void aValueThatCannotBeUsedDeniesTheCall() throws Exception {
+            for (Policy.Effect effect : Policy.Effect.values()) {
+                assertThat(granted(manager(CombiningAlgorithm.FIRST_APPLICABLE, NoPolicyDecision.PERMIT,
+                        policy(1L, effect, 10, "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).parse('9:00'))")),
+                        user)).as(effect.name()).isFalse();
+            }
+        }
+
+        @Test
         @DisplayName("Method arguments remain available to policy conditions")
         void methodArgumentsAreAvailable() throws Exception {
             ProtectableMethodAuthorizationManager manager = manager(CombiningAlgorithm.FIRST_APPLICABLE,

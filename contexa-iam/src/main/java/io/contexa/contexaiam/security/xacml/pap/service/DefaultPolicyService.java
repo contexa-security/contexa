@@ -50,6 +50,7 @@ import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationTestCase;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.UnsafePolicyExpressionException;
@@ -119,7 +120,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
     /** The columns of a policy's name, description, target and rule description (ctxa_policy, ctxa_policy_target). */
     public static final int TEXT_MAX = 255;
     /** ctxa_policy_condition.condition_expression */
-    public static final int CONDITION_MAX = 2048;
+    public static final int CONDITION_MAX = PolicyExpressionParsers.CONDITION_MAX;
     /** ctxa_policy_version.change_reason */
     public static final int CHANGE_REASON_MAX = 1024;
     /** The audit action of a policy's approval, recorded under POLICY_UPDATED. */
@@ -746,7 +747,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
 
     private void validateConditionExpression(String expression) {
         try {
-            PolicyExpressionValidator.validate(expression);
+            PolicyExpressionValidator.validateNew(expression);
         } catch (UnsafePolicyExpressionException e) {
             throw new IllegalArgumentException(i18n(e.getMessageKey(), e.getReason()), e);
         }

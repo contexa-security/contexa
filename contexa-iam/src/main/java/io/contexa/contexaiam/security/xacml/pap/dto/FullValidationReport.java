@@ -21,7 +21,19 @@ public record FullValidationReport(
         long totalPolicies,
         String healthStatus,
         List<PolicyConflictDto> conflicts,
-        List<DuplicatePolicyDto> duplicates) {
+        List<DuplicatePolicyDto> duplicates,
+        List<PolicyNoteDto> notes) {
+
+    public FullValidationReport(long totalPolicies, String healthStatus, List<PolicyConflictDto> conflicts,
+                                List<DuplicatePolicyDto> duplicates) {
+        this(totalPolicies, healthStatus, conflicts, duplicates, List.of());
+    }
+
+    /** @param notes the policies in force that decide nothing: they are no conflict, and the system is not healthy */
+    public static String computeHealthStatus(List<PolicyConflictDto> conflicts, List<PolicyNoteDto> notes) {
+        String status = computeHealthStatus(conflicts);
+        return "HEALTHY".equals(status) && !notes.isEmpty() ? "WARNING" : status;
+    }
 
     public static String computeHealthStatus(List<PolicyConflictDto> conflicts) {
         if (conflicts.stream().anyMatch(c -> c.severity() == PolicyConflictDto.Severity.CRITICAL)) {

@@ -51,7 +51,6 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -241,10 +240,10 @@ public class PolicySynchronizationService {
             return Optional.empty();
         }
 
-        String permissionsExpression = role.getRolePermissions().stream()
+        String permissionsExpression = SpelLiteral.anyOf(role.getRolePermissions().stream()
                 .map(rp -> rp.getPermission().getName())
                 .map(SpelLiteral::hasAuthority)
-                .collect(Collectors.joining(" or "));
+                .toList());
 
         String finalCondition = SpelLiteral.hasRoleAuthority(role.getRoleName())
                 + " and (" + (StringUtils.hasText(permissionsExpression) ? permissionsExpression : "false") + ")";

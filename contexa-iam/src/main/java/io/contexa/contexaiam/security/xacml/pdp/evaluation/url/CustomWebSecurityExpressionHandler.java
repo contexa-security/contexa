@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.security.xacml.pdp.evaluation.url;
 
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyAuthorizationManagerFactories;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyFunctions;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
@@ -61,6 +62,7 @@ public class CustomWebSecurityExpressionHandler extends DefaultHttpSecurityExpre
         this.actionRedisRepository = actionRedisRepository;
         this.rootAuthorizationManagerFactory = PolicyAuthorizationManagerFactories.create(roleHierarchy);
         super.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(roleHierarchy));
+        super.setExpressionParser(PolicyExpressionParsers.create());
     }
 
     @Override

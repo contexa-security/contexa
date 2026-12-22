@@ -29,6 +29,12 @@ import java.util.Set;
 @NoArgsConstructor @AllArgsConstructor
 @Table(name = "CTXA_POLICY")
 public class Policy implements Serializable {
+
+    /** How the name of the automatic policy of a role begins; the name of the role follows. */
+    public static final String AUTOMATIC_NAME_PREFIX = "AUTO_POLICY_FOR_";
+    /** The longest description of the conditions the column keeps. */
+    public static final int FRIENDLY_DESCRIPTION_MAX = 2048;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -55,7 +61,7 @@ public class Policy implements Serializable {
     @Builder.Default
     private Set<PolicyRule> rules = new HashSet<>();
 
-    @Column(length = 2048)
+    @Column(length = FRIENDLY_DESCRIPTION_MAX)
     private String friendlyDescription;
 
     @Enumerated(EnumType.STRING)
@@ -134,6 +140,14 @@ public class Policy implements Serializable {
     public void addRule(PolicyRule rule) {
         this.rules.add(rule);
         rule.setPolicy(this);
+    }
+
+    /**
+     * Whether this is the automatic policy of a role, which says who comes in through that role. It is one alternative
+     * among those of the other roles, not a rule that shuts out everybody else.
+     */
+    public boolean grantsByRole() {
+        return effect != Effect.DENY && name != null && name.startsWith(AUTOMATIC_NAME_PREFIX);
     }
 
     public boolean isAIGenerated() {

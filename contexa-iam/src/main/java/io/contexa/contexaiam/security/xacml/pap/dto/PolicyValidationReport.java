@@ -21,9 +21,15 @@ public record PolicyValidationReport(
         List<PolicyConflictDto> conflicts,
         List<DuplicatePolicyDto> duplicates,
         boolean canCreate,
-        String blockedReason) {
+        String blockedReason,
+        List<PolicyNoteDto> notes) {
+
+    public PolicyValidationReport(List<PolicyConflictDto> conflicts, List<DuplicatePolicyDto> duplicates,
+                                  boolean canCreate, String blockedReason) {
+        this(conflicts, duplicates, canCreate, blockedReason, List.of());
+    }
 
     public boolean hasWarnings() {
-        return !conflicts.isEmpty() || !duplicates.isEmpty();
+        return !conflicts.isEmpty() || !duplicates.isEmpty() || !notes.isEmpty();
     }
 }

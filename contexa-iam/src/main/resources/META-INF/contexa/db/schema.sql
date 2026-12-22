@@ -231,10 +231,14 @@ create table ctxa_policy_condition
     rule_id              bigint                                                  not null
         references ctxa_policy_rule
             on delete cascade,
-    condition_expression varchar(2048)                                           not null,
+    condition_expression varchar(100000)                                         not null,
     authorization_phase  varchar(255) default 'PRE_AUTHORIZE'::character varying not null,
     description          varchar(255)
 );
+
+-- The condition of a role's automatic policy names every permission of the role and outgrew 2048 characters. The
+-- start's maintenance runs this only on a shorter column and never shortens one.
+alter table ctxa_policy_condition alter column condition_expression type varchar(100000);
 
 
 create table ctxa_role_hierarchy_config

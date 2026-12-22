@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
+import io.contexa.contexacommon.security.bridge.stamp.DelegationStamp;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.security.xacml.pdp.combining.CombiningAlgorithm;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluator;
@@ -22,7 +23,9 @@ import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluat
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties.NoPolicyDecision;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyEvaluationOrder;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.AbstractAISecurityExpressionRoot;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyAuthorizationManagerFactories;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionSandbox;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyFunctions;
@@ -32,17 +35,10 @@ import io.contexa.contexaiam.security.xacml.pdp.translator.PolicyExpressionConve
 import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher;
 import io.contexa.contexaiam.security.xacml.pep.UrlPolicyTargetMatcher.CompiledTarget;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.convert.TypeDescriptor;
-import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
-import org.springframework.expression.MethodExecutor;
-import org.springframework.expression.MethodResolver;
-import org.springframework.expression.TypedValue;
-import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.security.access.expression.DenyAllPermissionEvaluator;
-import org.springframework.security.access.expression.SecurityExpressionRoot;
 import org.springframework.security.access.hierarchicalroles.NullRoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -57,6 +53,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -75,18 +72,22 @@ import java.util.regex.Pattern;
  * combining evaluator with the settings {@link PolicyCombiningProperties} holds.</p>
  *
  * <p>Conditions are evaluated in the policy expression sandbox against a Spring Security expression root that holds the
- * authorities of the user. Facts that exist only for a live request or invocation cannot be known here; what was
- * assumed instead is told with the decision ({@link Assumption}).</p>
+ * authorities of the user, and answers what the roots of the enforcement points answer for a person's request: no agent
+ * makes it. Facts that exist only for a live request or invocation cannot be known here; what was assumed instead is told
+ * with the decision ({@link Assumption}).</p>
  */
 @RequiredArgsConstructor
 public class PolicyDecisionEvaluator {
 
     private static final String METHOD_TARGET = "METHOD";
     private static final String URL_TARGET = "URL";
-    private static final SimulatedAiAssessment SIMULATED_AI_ASSESSMENT = new SimulatedAiAssessment();
-    private static final MethodResolver SIMULATED_AI_RESOLVER = new SimulatedAiAssessmentResolver();
     private static final Pattern STRING_LITERAL = Pattern.compile(SpelLiteral.PATTERN + "|\"[^\"]*\"");
-    private static final Pattern AI_ASSESSMENT = Pattern.compile("#ai\\b");
+    /** What a condition asks the AI assessment of the request, on the root or on {@code #ai}, which is the root too. */
+    private static final Pattern AI_ASSESSMENT = Pattern.compile("\\b(?:isAllowed|isBlocked|needsChallenge|needsEscalation"
+            + "|isPendingAnalysis|hasAction|hasActionIn|hasActionOrDefault)\\s*\\(|\\b(?:allowed|blocked|pendingAnalysis)\\b");
+    private static final String HTTP_METHOD = "httpMethod";
+    private static final Pattern HTTP_METHOD_FACT = Pattern.compile("\\b(?:httpMethod|getHttpMethod)\\b");
+    private static final Set<String> NO_SINGLE_METHOD = Set.of("ANY", "ALL", "*");
     /** The names only the expression root of a live request or invocation has, and the variables only it sets. */
     private static final Pattern REQUEST_FACT = Pattern.compile(
             "\\b(?:hasIpAddress|hasPermission|request|filterObject|returnObject)\\b|#(?!ai\\b)\\w+(?!\\w|\\s*\\()");
@@ -103,7 +104,7 @@ public class PolicyDecisionEvaluator {
     private final PolicyCombiningEvaluator combiningEvaluator;
     private final PolicyCombiningProperties combiningProperties;
     private final PolicyExpressionConverter urlExpressionConverter = new PolicyExpressionConverter();
-    private final ExpressionParser expressionParser = new SpelExpressionParser();
+    private final ExpressionParser expressionParser = PolicyExpressionParsers.create();
 
     /** What a decision was made on without knowing it. */
     public enum Assumption {
@@ -175,26 +176,40 @@ public class PolicyDecisionEvaluator {
     public final class Subject {
 
         private final Authentication authentication;
-        private final StandardEvaluationContext context;
-        private final Map<Policy, Outcome> urlOutcomes = new IdentityHashMap<>();
+        private final UrlSimulationRoot urlRoot;
+        private final StandardEvaluationContext urlContext;
+        private final StandardEvaluationContext methodContext;
+        /** Of each URL policy by the HTTP method its condition was asked about, null where the condition asks for none. */
+        private final Map<Policy, Map<String, Outcome>> urlOutcomes = new IdentityHashMap<>();
         private final Map<Policy, Outcome> methodOutcomes = new IdentityHashMap<>();
 
         private Subject(Authentication authentication, RoleHierarchy hierarchy) {
             this.authentication = authentication;
-            SimulationExpressionRoot root = new SimulationExpressionRoot(authentication);
-            root.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(hierarchy));
-            root.setPermissionEvaluator(new DenyAllPermissionEvaluator());
-            this.context = new StandardEvaluationContext(root);
-            PolicyExpressionSandbox.apply(context);
-            PolicyFunctions.register(context);
-            context.getMethodResolvers().add(0, SIMULATED_AI_RESOLVER);
-            context.setVariable("ai", SIMULATED_AI_ASSESSMENT);
+            this.urlRoot = new UrlSimulationRoot(authentication);
+            this.urlContext = contextOf(urlRoot, hierarchy);
+            this.methodContext = contextOf(new SimulationExpressionRoot(authentication), hierarchy);
         }
 
-        private Outcome outcome(Policies policies, Policy policy, boolean methodTarget) {
-            return methodTarget
-                    ? methodOutcomes.computeIfAbsent(policy, asked -> methodOutcome(policies, asked))
-                    : urlOutcomes.computeIfAbsent(policy, asked -> urlOutcome(policies, asked));
+        private static StandardEvaluationContext contextOf(SimulationExpressionRoot root, RoleHierarchy hierarchy) {
+            root.setAuthorizationManagerFactory(PolicyAuthorizationManagerFactories.create(hierarchy));
+            root.setPermissionEvaluator(new DenyAllPermissionEvaluator());
+            StandardEvaluationContext context = new StandardEvaluationContext(root);
+            PolicyExpressionSandbox.apply(context);
+            PolicyFunctions.register(context);
+            context.setVariable("ai", root);
+            return context;
+        }
+
+        private Outcome outcome(Policies policies, Policy policy, boolean methodTarget, String httpMethod) {
+            if (methodTarget) {
+                return methodOutcomes.computeIfAbsent(policy, asked -> methodOutcome(policies, asked));
+            }
+            String askedMethod = asksForHttpMethod(policy) ? httpMethod : null;
+            return urlOutcomes.computeIfAbsent(policy, asked -> new HashMap<>())
+                    .computeIfAbsent(askedMethod, method -> {
+                        urlRoot.askAbout(method);
+                        return urlOutcome(policies, policy);
+                    });
         }
 
         /**
@@ -213,7 +228,7 @@ public class PolicyDecisionEvaluator {
                     || UrlPolicyTargetMatcher.findUnreadableTarget(policy).isPresent()) {
                 return new Outcome(new AuthorizationDecision(false), expression, false, Set.of());
             }
-            return applied(policy, evaluate(policies, expression), expression);
+            return applied(policy, evaluate(policies, expression, urlContext), expression);
         }
 
         /**
@@ -225,7 +240,7 @@ public class PolicyDecisionEvaluator {
             String evaluated = PolicyExpressionValidator.findViolation(condition).isPresent()
                     ? CustomMethodSecurityExpressionHandler.rejectedPolicyCondition(policy)
                     : condition;
-            return applied(policy, evaluate(policies, evaluated), condition);
+            return applied(policy, evaluate(policies, evaluated, methodContext), condition);
         }
 
         private Outcome applied(Policy policy, Condition condition, String expression) {
@@ -233,17 +248,18 @@ public class PolicyDecisionEvaluator {
                 // Both enforcement points deny when a condition fails to evaluate, whatever the effect of its policy.
                 return new Outcome(new AuthorizationDecision(false), expression, false, condition.assumptions());
             }
-            return new Outcome(PolicyCombiningEvaluator.applyEffect(policy.getEffect(), condition.satisfied()), expression,
+            return new Outcome(PolicyCombiningEvaluator.applyEffect(policy, condition.satisfied()), expression,
                     condition.satisfied(), condition.assumptions());
         }
 
-        private Condition evaluate(Policies policies, String expression) {
+        private Condition evaluate(Policies policies, String expression, StandardEvaluationContext context) {
             String withoutText = STRING_LITERAL.matcher(expression).replaceAll("''");
             EnumSet<Assumption> assumptions = EnumSet.noneOf(Assumption.class);
             if (AI_ASSESSMENT.matcher(withoutText).find()) {
                 assumptions.add(Assumption.AI_ASSESSMENT_SATISFIED);
             }
-            boolean requestFacts = REQUEST_FACT.matcher(withoutText).find();
+            boolean requestFacts = REQUEST_FACT.matcher(withoutText).find()
+                    || context == urlContext && urlRoot.httpMethod == null && HTTP_METHOD_FACT.matcher(withoutText).find();
             if (requestFacts) {
                 assumptions.add(Assumption.REQUEST_FACTS_NOT_SATISFIED);
             }
@@ -324,24 +340,34 @@ public class PolicyDecisionEvaluator {
             return Objects.requireNonNullElse(methodPolicies.get(methodIdentifier), List.of());
         }
 
-        /** The decision of URL policies that match a request. */
+        /** The decision of URL policies that match a request whose HTTP method is not known. */
         public Decision decideUrl(List<Policy> matching, Subject subject) {
-            return decide(matching, subject, false, noMatchingUrlPolicyDecision);
+            return decideUrl(matching, subject, null);
+        }
+
+        /**
+         * The decision of URL policies that match a request.
+         *
+         * @param httpMethod the HTTP method of the request; null, ANY and ALL when it is not a single one
+         */
+        public Decision decideUrl(List<Policy> matching, Subject subject, String httpMethod) {
+            return decide(matching, subject, false, noMatchingUrlPolicyDecision,
+                    httpMethod == null || NO_SINGLE_METHOD.contains(httpMethod) ? null : httpMethod);
         }
 
         /** The decision of method policies that are bound to a method. */
         public Decision decideMethod(List<Policy> matching, Subject subject) {
-            return decide(matching, subject, true, missingMethodPolicyDecision);
+            return decide(matching, subject, true, missingMethodPolicyDecision, null);
         }
 
         private Decision decide(List<Policy> matching, Subject subject, boolean methodTarget,
-                                NoPolicyDecision noPolicyDecision) {
+                                NoPolicyDecision noPolicyDecision, String httpMethod) {
             List<AuthorizationDecision> decisions = new ArrayList<>(matching.size());
             List<Outcome> outcomes = new ArrayList<>(matching.size());
             boolean allowApplies = false;
             boolean denyApplies = false;
             for (Policy policy : matching) {
-                Outcome outcome = subject.outcome(this, policy, methodTarget);
+                Outcome outcome = subject.outcome(this, policy, methodTarget, httpMethod);
                 outcomes.add(outcome);
                 decisions.add(outcome.decision());
                 if (outcome.satisfied()) {
@@ -353,7 +379,8 @@ public class PolicyDecisionEvaluator {
             CombinedDecision combined = combiningEvaluator.combine(decisions, algorithm, noPolicyDecision,
                     subject.authentication);
             boolean granted = combined.decision().isGranted();
-            int deciding = combined.noPolicyDecisionApplied() ? -1 : decidingIndex(decisions, granted);
+            int deciding = combined.noPolicyDecisionApplied() ? -1
+                    : decidingIndex(PolicyCombiningEvaluator.settleRoleGrants(decisions), granted);
 
             // Under FIRST_APPLICABLE the policies after the deciding one are not asked, so nothing is assumed of them.
             int asked = deciding >= 0 && combined.algorithm() == CombiningAlgorithm.FIRST_APPLICABLE
@@ -368,6 +395,14 @@ public class PolicyDecisionEvaluator {
         private Expression parsed(String expression) {
             return parsedExpressions.computeIfAbsent(expression, expressionParser::parseExpression);
         }
+    }
+
+    /** Whether a condition of the policy asks for the HTTP method, so that its outcome is one for each method. */
+    static boolean asksForHttpMethod(Policy policy) {
+        return policy.getRules().stream()
+                .flatMap(rule -> rule.getConditions().stream())
+                .anyMatch(condition -> condition.getExpression() != null
+                        && condition.getExpression().toLowerCase(Locale.ROOT).contains(HTTP_METHOD.toLowerCase(Locale.ROOT)));
     }
 
     /**
@@ -385,39 +420,82 @@ public class PolicyDecisionEvaluator {
     }
 
     /**
-     * Expression root with the Spring Security operations shared by the URL and method expression
-     * roots of the enforcement points.
+     * The expression root shared by the URL and method enforcement points, for a person's request there is none of: what
+     * it is asked about an agent is answered as for any person, and what it is asked about the AI assessment, which only a
+     * live request has, is taken as satisfied.
      */
-    private static final class SimulationExpressionRoot extends SecurityExpressionRoot<Object> {
+    private static class SimulationExpressionRoot extends AbstractAISecurityExpressionRoot {
 
-        /**
-         * The root decides on no secured object: the managers its operations ask are given {@code null}, as with the
-         * root that was built from the authentication alone.
-         */
         private SimulationExpressionRoot(Authentication authentication) {
-            super(() -> authentication, null);
+            super(authentication, null, null, null);
+        }
+
+        @Override
+        protected DelegationStamp delegationStamp() {
+            // The request being served is the administrator's, not the one asked about.
+            return null;
+        }
+
+        @Override
+        public boolean isAllowed() {
+            return true;
+        }
+
+        @Override
+        public boolean isBlocked() {
+            return true;
+        }
+
+        @Override
+        public boolean needsChallenge() {
+            return true;
+        }
+
+        @Override
+        public boolean needsEscalation() {
+            return true;
+        }
+
+        @Override
+        public boolean isPendingAnalysis() {
+            return true;
+        }
+
+        @Override
+        public boolean hasAction(String expectedAction) {
+            return true;
+        }
+
+        @Override
+        public boolean hasActionIn(String... allowedActions) {
+            return true;
+        }
+
+        @Override
+        public boolean hasActionOrDefault(String defaultAction, String... allowedActions) {
+            return true;
         }
     }
 
-    /**
-     * Stands in for the AI assessment that only exists for a live request or invocation.
-     */
-    private static final class SimulatedAiAssessment {
-    }
+    /** The root of the URL enforcement point, which also knows the HTTP method. */
+    private static final class UrlSimulationRoot extends SimulationExpressionRoot {
 
-    /**
-     * Resolves every method called on the simulated AI assessment to a satisfied result.
-     */
-    private static final class SimulatedAiAssessmentResolver implements MethodResolver {
+        private String httpMethod;
 
-        private static final TypedValue SATISFIED = new TypedValue(Boolean.TRUE);
+        private UrlSimulationRoot(Authentication authentication) {
+            super(authentication);
+        }
 
-        @Override
-        public MethodExecutor resolve(EvaluationContext context, Object targetObject, String name,
-                                      List<TypeDescriptor> argumentTypes) {
-            return targetObject instanceof SimulatedAiAssessment
-                    ? (evaluationContext, target, arguments) -> SATISFIED
-                    : null;
+        private void askAbout(String method) {
+            this.httpMethod = method;
+        }
+
+        @SuppressWarnings("unused") // read by conditions, as httpMethod
+        public String getHttpMethod() {
+            if (httpMethod == null) {
+                throw new IllegalStateException("The HTTP method of the request is not known");
+            }
+            return httpMethod;
         }
     }
 }
