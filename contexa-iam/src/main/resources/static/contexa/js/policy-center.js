@@ -2669,11 +2669,14 @@ PolicyCenter.ResourceNames = {
     _queue: [],
     _working: false,
 
-    open: function() {
+    /** For the resource of the row the button is in, or for those chosen when the bar opens it. */
+    open: function(button) {
         PolicyCenter.MultiSelect.readTyped();
         var self = this;
         this._rows = new Map();
-        PolicyCenter.MultiSelect.selectedResources.forEach(function(r) {
+        var resources = button ? [PolicyCenter.MultiSelect._read(button.closest('tr'))]
+            : Array.from(PolicyCenter.MultiSelect.selectedResources.values());
+        resources.forEach(function(r) {
             self._rows.set(r.id, { id: r.id, identifier: r.resourceIdentifier, name: r.friendlyName, description: r.description, state: 'waiting' });
         });
         this._queue = Array.from(this._rows.values());

@@ -133,8 +133,12 @@
                                 </td>
                                 <td class="table-cell-top resource-inputs-cell">
                                     <div class="input-container">
-                                        <input type="text" name="friendlyName" maxlength="255" th:value="${res.friendlyName}"
-                                               class="modern-input font-semibold mb-3" th:placeholder="#{admin.policy.center.resource.name.placeholder}" required>
+                                        <div class="mb-3" style="display:flex;align-items:center;gap:0.5rem;">
+                                            <input type="text" name="friendlyName" maxlength="255" th:value="${res.friendlyName}" style="flex:1;min-width:0;"
+                                                   class="modern-input font-semibold" th:placeholder="#{admin.policy.center.resource.name.placeholder}" required>
+                                            <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.ResourceNames.open(this)"
+                                                    th:title="#{policy.center.names.btn}" th:aria-label="#{policy.center.names.btn}"><i class="fas fa-robot"></i></button>
+                                        </div>
                                         <textarea name="description" maxlength="1024" class="modern-input" rows="2"
                                                   th:placeholder="#{admin.policy.center.resource.desc.placeholder}" th:text="${res.description}"></textarea>
                                     </div>
