@@ -136,6 +136,8 @@ public class PgVectorPastRecordQuery implements PastRecordQuery {
                 + " and metadata::jsonb ->> 'documentType' in (select jsonb_array_elements_text(cast(? as jsonb)))"
                 + " and coalesce(metadata::jsonb ->> 'timestamp', '') >= ?"
                 + " and coalesce(metadata::jsonb ->> '" + AgentDecisionRecord.ENFORCEMENT_OUTCOME + "', '') <> ?"
+                // An action taken because the analysis failed is no decision about the user.
+                + " and coalesce(metadata::jsonb ->> 'technicalFallbackApplied', '') <> 'true'"
                 + " order by metadata::jsonb ->> 'timestamp' desc nulls last, id::text limit ?";
         return jdbcTemplate.query(sql,
                 (rs, rowNum) -> new Document(rs.getString("id"), rs.getString("content"), metadata(rs.getString("metadata"))),
