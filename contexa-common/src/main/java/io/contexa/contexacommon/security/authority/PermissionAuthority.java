@@ -38,11 +38,21 @@ public class PermissionAuthority implements GrantedAuthority, Serializable {
         Assert.notNull(permission.getId(), "Permission ID cannot be null");
         Assert.hasText(permission.getName(), "Permission name cannot be empty");
 
-        this.authority = permission.getName().toUpperCase(Locale.ROOT); 
+        this.authority = authorityOf(permission.getName());
         this.permissionId = permission.getId();
         this.permissionName = permission.getName();
         this.targetType = permission.getTargetType();
         this.actionType = permission.getActionType();
+    }
+
+    /**
+     * The authority a permission gives to the people who hold it: its name in upper case. This is the one place the rule
+     * is written. A policy condition that asks for a permission, and anything that reads such a condition back, must use
+     * this name: the name of a permission in lower case is not an authority of anybody.
+     */
+    public static String authorityOf(String permissionName) {
+        Assert.hasText(permissionName, "Permission name cannot be empty");
+        return permissionName.toUpperCase(Locale.ROOT);
     }
 
     @Override

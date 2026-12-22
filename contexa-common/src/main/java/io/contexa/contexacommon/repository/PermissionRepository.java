@@ -17,6 +17,7 @@ package io.contexa.contexacommon.repository;
 
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -65,8 +66,12 @@ public interface PermissionRepository extends JpaRepository<Permission, Long> {
     Page<Permission> findByNameContainingIgnoreCaseOrFriendlyNameContainingIgnoreCaseOrDescriptionContainingIgnoreCase(
             String name, String friendlyName, String description, Pageable pageable);
 
-    
-    @Query("SELECT DISTINCT p FROM Permission p LEFT JOIN FETCH p.managedResource WHERE p.name IN :names")
+    /**
+     * The permissions of the names. A policy condition names a permission by the authority it gives its holders, its name
+     * in upper case ({@link PermissionAuthority#authorityOf}), so one with a name in lower case is found by that too.
+     */
+    @Query("SELECT DISTINCT p FROM Permission p LEFT JOIN FETCH p.managedResource "
+            + "WHERE p.name IN :names OR UPPER(p.name) IN :names")
     List<Permission> findAllByNameIn(@Param("names") Set<String> names);
 
     
