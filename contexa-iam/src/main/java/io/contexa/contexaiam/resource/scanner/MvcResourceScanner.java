@@ -15,7 +15,6 @@
  */
 package io.contexa.contexaiam.resource.scanner;
 
-import java.util.Locale;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService;
 import io.contexa.contexaiam.properties.IamAdminProperties;
@@ -23,15 +22,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.condition.PathPatternsRequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.pattern.PathPattern;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 public class MvcResourceScanner implements ResourceScanner {
@@ -84,35 +87,41 @@ public class MvcResourceScanner implements ResourceScanner {
             PathPatternsRequestCondition pathPatternsCondition = mappingInfo.getPathPatternsCondition();
             if (pathPatternsCondition == null || pathPatternsCondition.getPatterns().isEmpty()) continue;
 
-            final String urlPattern = pathPatternsCondition.getPatterns().stream().findFirst().get().getPatternString();
-            final String httpMethodStr = mappingInfo.getMethodsCondition().getMethods().stream()
-                    .findFirst().map(Enum::name).orElse("ANY");
-
-            ManagedResource.HttpMethod httpMethod;
-            try {
-                httpMethod = ManagedResource.HttpMethod.valueOf(httpMethodStr.toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                httpMethod = ManagedResource.HttpMethod.ANY;
-            }
+            final ManagedResource.HttpMethod httpMethod = httpMethodOf(mappingInfo);
 
             String friendlyName = handlerMethod.getMethod().getName();
-            String description = String.format("URL: [%s] %s", httpMethodStr, urlPattern);
-
             String docsAnchor = String.format("%s_%s", beanType.getSimpleName().toLowerCase(Locale.ROOT).replace("controller", ""), handlerMethod.getMethod().getName().toLowerCase(Locale.ROOT));
             String apiDocsUrl = String.format("%s#%s", iamAdminProperties.getRestDocsPath(), docsAnchor);
 
-            resources.add(ManagedResource.builder()
-                    .resourceIdentifier(urlPattern)
-                    .httpMethod(httpMethod)
-                    .resourceType(ManagedResource.ResourceType.URL)
-                    .friendlyName(friendlyName)
-                    .description(description)
-                    .serviceOwner(beanType.getSimpleName())
-                    .apiDocsUrl(apiDocsUrl)
-                    .status(ManagedResource.Status.NEEDS_DEFINITION)
-                    .build());
+            // A handler of several addresses answers each of them: each is a resource.
+            for (PathPattern pattern : pathPatternsCondition.getPatterns()) {
+                String urlPattern = pattern.getPatternString();
+                resources.add(ManagedResource.builder()
+                        .resourceIdentifier(urlPattern)
+                        .httpMethod(httpMethod)
+                        .resourceType(ManagedResource.ResourceType.URL)
+                        .friendlyName(friendlyName)
+                        .description(String.format("URL: [%s] %s", httpMethod, urlPattern))
+                        .serviceOwner(beanType.getSimpleName())
+                        .apiDocsUrl(apiDocsUrl)
+                        .status(ManagedResource.Status.NEEDS_DEFINITION)
+                        .build());
+            }
         }
         return resources;
+    }
+
+    /** The HTTP method of a handler of exactly one; a handler of several, of all or of one a resource has no name for is of any. */
+    private static ManagedResource.HttpMethod httpMethodOf(RequestMappingInfo mappingInfo) {
+        Set<RequestMethod> methods = mappingInfo.getMethodsCondition().getMethods();
+        if (methods.size() != 1) {
+            return ManagedResource.HttpMethod.ANY;
+        }
+        try {
+            return ManagedResource.HttpMethod.valueOf(methods.iterator().next().name());
+        } catch (IllegalArgumentException e) {
+            return ManagedResource.HttpMethod.ANY;
+        }
     }
 
     private List<String> scannerBasePackages() {

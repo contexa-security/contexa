@@ -80,6 +80,23 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     @Override
     void delete(Role role);
 
+    /** The name of the role alone, without loading the role into the session. */
+    @Query("select r.roleName from Role r where r.id = :id")
+    Optional<String> findRoleNameById(@Param("id") Long id);
+
+    /** How many groups were given the role without any of the permissions named. */
+    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :id AND NOT EXISTS ("
+            + "SELECT 1 FROM GroupRolePermission grp WHERE grp.role.id = gr.role.id AND grp.group.id = gr.group.id"
+            + " AND grp.permission.name IN :permissionNames)")
+    long countGroupsHoldingWithout(@Param("id") Long id, @Param("permissionNames") Collection<String> permissionNames);
+
+    /** How many accounts were given the role directly without any of the permissions named. */
+    @Query("SELECT COUNT(ur.user.id) FROM UserRole ur WHERE ur.role.id = :id AND NOT EXISTS ("
+            + "SELECT 1 FROM UserRolePermission urp WHERE urp.role.id = ur.role.id AND urp.user.id = ur.user.id"
+            + " AND urp.permission.name IN :permissionNames)")
+    long countAccountsHoldingWithout(@Param("id") Long id,
+                                     @Param("permissionNames") Collection<String> permissionNames);
+
     @Query("select r from Role r where r.expression = false")
     List<Role> findAllRolesWithoutExpression();
 

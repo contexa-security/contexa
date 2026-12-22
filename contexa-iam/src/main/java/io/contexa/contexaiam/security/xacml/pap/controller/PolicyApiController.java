@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.security.xacml.pap.controller;
 
 import io.contexa.contexaiam.common.ConsoleFault;
+import io.contexa.contexaiam.common.ErrorBody;
 import io.contexa.contexaiam.domain.dto.BusinessPolicyDto;
 import io.contexa.contexaiam.domain.dto.PolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
@@ -46,7 +47,7 @@ public class PolicyApiController {
     }
 
     @PostMapping("/build-from-business-rule")
-    public ResponseEntity<PolicyDto> buildPolicyFromBusinessRule(@RequestBody BusinessPolicyDto dto) {
+    public ResponseEntity<?> buildPolicyFromBusinessRule(@RequestBody BusinessPolicyDto dto) {
         try {
                         
             Policy createdPolicy = businessPolicyService.createPolicyFromBusinessRule(dto);
@@ -58,7 +59,7 @@ public class PolicyApiController {
         } catch (Exception e) {
             ConsoleFault.report(e, log, "create a policy from a business rule");
             
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(new ErrorBody(ConsoleFault.textOf(e)));
         }
     }
 

@@ -19,6 +19,7 @@ import io.contexa.contexaiam.domain.dto.PolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
@@ -49,6 +50,9 @@ public interface PolicyService {
     void updatePolicy(PolicyDto policyDto);
     void deletePolicy(Long id);
     void deletePolicy(Long id, String changeReason);
+
+    /** What {@link #deletePolicy(Long, String)} would take with the policy, as things stand now. */
+    PolicyDeletionImpact deletionImpact(Long id);
 
     /**
      * Deletes a role's automatic policy that has nothing left to target, keeping the permissions and their links

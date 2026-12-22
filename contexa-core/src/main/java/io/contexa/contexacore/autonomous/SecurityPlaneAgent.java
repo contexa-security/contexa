@@ -37,6 +37,7 @@ import io.contexa.contexacore.infra.ContexaVirtualThreads;
 import io.contexa.contexacore.monitoring.ai.AiSecurityDecisionObservationWriter;
 import io.contexa.contexacore.monitoring.zerotrust.ZeroTrustCoverageCounter;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
+import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -1039,6 +1040,10 @@ public class SecurityPlaneAgent implements CommandLineRunner, ISecurityPlaneAgen
         again.addMetadata(JUDGED_AGAIN_EVENT, firstEvent);
         again.addMetadata(JUDGED_AGAIN_TIMES, times + 1);
         again.getMetadata().remove("deferredCount");
+        // The model calls, retries and broken rules listed on the event are those of the attempt that failed.
+        again.getMetadata().remove(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES);
+        again.getMetadata().remove(PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
+        again.getMetadata().remove(PromptRuntimeTelemetrySupport.RULE_BREACHES);
         try {
             timer.schedule(() -> {
                 waitingToJudgeAgain.remove(analysisKey);

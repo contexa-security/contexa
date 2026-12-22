@@ -224,4 +224,17 @@ abstract class AbstractZeroTrustActionRepositoryUserKeyContractTest {
             ZeroTrustUserKey.unbind(properties);
         }
     }
+
+    @Test
+    @DisplayName("a short CHALLENGE is known as one under every spelling")
+    void aShortChallengeIsKnownUnderEverySpelling() {
+        repository.writeFinalAction(name, ZeroTrustAction.CHALLENGE, Map.of(
+                "observationId", "observation-1", "processingGeneration", "1", "contextBindingHash", CONTEXT,
+                ZeroTrustActionRepository.TECHNICAL_CHALLENGE, true,
+                ZeroTrustActionRepository.LLM_DECISION_PRESENT, false));
+
+        assertThat(repository.isTechnicalChallenge(name)).isTrue();
+        assertThat(repository.isTechnicalChallenge(capitals)).isTrue();
+        assertThat(repository.isTechnicalChallenge(fullWidth)).isTrue();
+    }
 }

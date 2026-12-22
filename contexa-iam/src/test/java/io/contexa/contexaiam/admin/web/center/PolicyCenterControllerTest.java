@@ -234,7 +234,7 @@ class PolicyCenterControllerTest {
         PolicyCenterAnalysisService policyCenterAnalysisService = new PolicyCenterAnalysisService(
                 policyService,
                 policyValidationService,
-                permissionRepository,
+                businessPolicyService,
                 policyMatrixService
         );
         controller = new PolicyCenterController(
@@ -1159,7 +1159,7 @@ class PolicyCenterControllerTest {
         @Test
         @DisplayName("validate-quick preserves validation failure fields")
         void validateQuickPreservesFailureFields() throws Exception {
-            when(policyService.validateBeforeCreate(any(PolicyDto.class)))
+            when(policyValidationService.validate(any()))
                     .thenReturn(new PolicyValidationReport(
                             List.of(),
                             List.of(),

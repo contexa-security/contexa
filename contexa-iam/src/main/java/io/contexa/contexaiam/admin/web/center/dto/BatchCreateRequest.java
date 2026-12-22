@@ -26,6 +26,12 @@ public class BatchCreateRequest {
     private Set<Long> roleIds;
     private Policy.Effect effect = Policy.Effect.ALLOW;
     private List<BatchItem> items;
+    /** The name typed in, the start of the name of each policy; without it each is named after its rule and resource. */
+    private String policyName;
+    /** The description of each policy; without it each is described by its resource. */
+    private String description;
+    /** An expression permission, the whole condition of each policy in place of the roles and CRUD permissions. */
+    private Long spelId;
 
     @Data
     public static class BatchItem {

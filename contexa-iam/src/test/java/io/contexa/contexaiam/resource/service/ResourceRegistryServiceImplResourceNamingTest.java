@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -340,4 +341,31 @@ class ResourceRegistryServiceImplResourceNamingTest {
                 List.of());
     }
 
+    @Test
+    @DisplayName("handlers of one address for several methods are registered as one resource of any method")
+    @SuppressWarnings("unchecked")
+    void severalMethodsOfOneAddressAreAnyMethod() {
+        ResourceRegistryServiceImpl refreshing = new ResourceRegistryServiceImpl(
+                List.of(() -> List.of(scanned("/api/items", ManagedResource.HttpMethod.GET),
+                        scanned("/api/items", ManagedResource.HttpMethod.POST),
+                        scanned("/api/other", ManagedResource.HttpMethod.GET))),
+                managedResourceRepository, mock(PermissionCatalogService.class), aiNativeProcessor,
+                mock(AutoConditionTemplateService.class), mock(PolicyRepository.class), new IamAdminProperties(),
+                new StaticMessageSource());
+        when(managedResourceRepository.findAllWithPermission()).thenReturn(List.of());
+        ArgumentCaptor<List<ManagedResource>> registered = ArgumentCaptor.forClass(List.class);
+        when(managedResourceRepository.saveAll(registered.capture())).thenReturn(List.of());
+
+        refreshing.refreshAndSynchronizeResources();
+
+        assertThat(registered.getValue()).extracting(ManagedResource::getResourceIdentifier,
+                        ManagedResource::getHttpMethod)
+                .containsExactly(tuple("/api/items", ManagedResource.HttpMethod.ANY),
+                        tuple("/api/other", ManagedResource.HttpMethod.GET));
+    }
+
+    private static ManagedResource scanned(String address, ManagedResource.HttpMethod method) {
+        return ManagedResource.builder().resourceIdentifier(address).httpMethod(method)
+                .resourceType(ManagedResource.ResourceType.URL).friendlyName("handler").build();
+    }
 }

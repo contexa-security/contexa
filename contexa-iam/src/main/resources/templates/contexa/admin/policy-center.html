@@ -99,9 +99,10 @@
                                 th:data-res-type="${res.resourceType?.name()}"
                                 th:data-res-http="${res.httpMethod?.name()}"
                                 th:data-res-status="${res.status?.name()}"
-                                th:data-res-friendly="${res.friendlyName}">
+                                th:data-res-friendly="${res.friendlyName}"
+                                th:with="settled=${res.status?.name() == 'POLICY_CONNECTED' and res.permission != null}">
                                 <td class="table-cell-top text-center" style="vertical-align:middle;width:3rem;">
-                                    <input th:if="${res.status?.name() != 'POLICY_CONNECTED' and res.status?.name() != 'EXCLUDED'}"
+                                    <input th:if="${!settled and res.status?.name() != 'EXCLUDED'}"
                                            type="checkbox" class="res-cb res-styled-cb"
                                            th:data-id="${res.id}"
                                            onchange="PolicyCenter.MultiSelect.toggleResource(this)" />
@@ -149,11 +150,11 @@
                                     <div class="space-y-2">
                                         <div th:if="${res.status?.name() != 'EXCLUDED'}">
                                             <button type="button"
-                                                    th:class="${res.status?.name() == 'POLICY_CONNECTED'
+                                                    th:class="${settled
                                                         ? 'action-badge-primary w-full text-center opacity-40 cursor-not-allowed'
                                                         : 'action-badge-primary w-full text-center'}"
                                                     style="font-size: 0.9375rem; padding: 0.625rem 1.25rem;"
-                                                    th:disabled="${res.status?.name() == 'POLICY_CONNECTED'}"
+                                                    th:disabled="${settled}"
                                                     th:attr="data-resource-id=${res.id},
                                                              data-resource-type=${res.resourceType?.name()},
                                                              data-resource-identifier=${res.resourceIdentifier},
@@ -163,7 +164,7 @@
                                                 <span style="font-weight: 700;" th:text="#{admin.policy.center.resource.create.permission.policy}">Create Permission & Policy</span>
                                             </button>
                                         </div>
-                                        <div th:if="${res.status?.name() == 'NEEDS_DEFINITION' or res.status?.name() == 'PERMISSION_CREATED'}">
+                                        <div th:if="${res.status?.name() == 'NEEDS_DEFINITION'}">
                                             <button type="button" class="action-badge-secondary w-full text-center"
                                                     th:attr="data-resource-id=${res.id}"
                                                     onclick="PolicyCenter.excludeResource(this)">
@@ -383,6 +384,7 @@
                                 </select>
                             </div>
                         </div>
+                        <div id="qp-role-gaps" class="hidden text-sm mb-4" role="status" style="color:#fbbf24;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:0.5rem;padding:0.5rem 0.75rem;"></div>
                         <div class="flex justify-end">
                             <button type="button" class="modern-btn-primary" id="qp-create-btn" onclick="PolicyCenter.QuickPanel.createPolicy()" disabled>
                                 <i class="fas fa-check mr-1"></i> <span th:text="#{admin.policy.center.create.quick.create}">Create Policy</span>
@@ -436,7 +438,7 @@
                                     <div class="col-span-2">
                                         <select th:field="*{targets[__${stat.index}__].httpMethod}" class="http-method-select modern-select">
                                             <option value="ALL">ALL</option><option value="GET">GET</option><option value="POST">POST</option>
-                                            <option value="PUT">PUT</option><option value="DELETE">DELETE</option>
+                                            <option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option>
                                         </select>
                                     </div>
                                     <div class="col-span-6">
@@ -584,6 +586,7 @@
                                         <button type="button" class="ai-add-item-btn" onclick="PolicyCenter.AI.openItemPicker('permission')" th:aria-label="#{admin.policy.center.create.ai.add.permission}"><i class="fas fa-plus"></i></button>
                                     </div>
                                     <div class="ai-card-chips" id="ai-card-permissions" style="min-height:2.5rem;"></div>
+                                    <div class="ai-card-chips" id="ai-card-extra-permissions" style="margin-top:0.5rem;"></div>
                                 </div>
                             </div>
                             <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid rgba(71,85,105,0.3);">
@@ -907,7 +910,7 @@
                             <div class="col-span-3 sim-method-wrap">
                                 <select class="modern-select sim-method">
                                     <option value="GET">GET</option><option value="POST">POST</option>
-                                    <option value="PUT">PUT</option><option value="DELETE">DELETE</option>
+                                    <option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option>
                                 </select>
                             </div>
                             <div class="col-span-1"><button type="button" onclick="this.closest('.sim-case').remove()" class="remove-btn">&times;</button></div>
@@ -971,6 +974,7 @@
                     <span><span style="display:inline-block;width:12px;height:12px;background:rgba(239,68,68,0.3);border-radius:2px;margin-right:4px;vertical-align:middle;"></span> DENY — <span th:text="#{admin.policy.center.matrix.legend.deny}">Policy explicitly denies access to this role</span></span>
                     <span><span style="display:inline-block;width:12px;height:12px;background:rgba(34,197,94,0.15);border-radius:2px;margin-right:4px;vertical-align:middle;border:1px dashed rgba(34,197,94,0.4);"></span> * <span th:text="#{admin.policy.center.matrix.legend.inherited}">Inherited via role hierarchy (not directly assigned)</span></span>
                     <span><span style="display:inline-block;width:12px;height:12px;border:2px solid #f87171;border-radius:2px;margin-right:4px;vertical-align:middle;"></span> <span th:text="#{admin.policy.center.matrix.legend.conflict}">Same resource has both ALLOW and DENY policies for this role</span></span>
+                    <span>- <span th:text="#{admin.policy.center.matrix.legend.none}">No policy allows or denies the resource by this role alone</span></span>
                 </div>
             </div>
 
@@ -1020,6 +1024,7 @@
                     <h3 class="text-lg font-bold mb-4" style="color:#e2e8f0;">
                         <i class="fas fa-trash mr-2" style="color:#f87171;"></i> <span th:text="#{common.delete}">Delete</span>
                     </h3>
+                    <div id="delete-impact" class="hidden text-sm mb-4 space-y-2" role="status" style="color:#fbbf24;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:0.5rem;padding:0.75rem;overflow-wrap:anywhere;"></div>
                     <div class="mb-4">
                         <label class="block text-sm font-medium mb-2" style="color:#cbd5e1;" th:text="#{msg.policy.version.change.reason}">Change Reason</label>
                         <textarea id="delete-reason-input" maxlength="1024" rows="3" class="modern-input w-full" required th:placeholder="#{msg.policy.version.change.reason.required}"></textarea>
@@ -1146,6 +1151,7 @@
                         <option value="GET">GET</option>
                         <option value="POST">POST</option>
                         <option value="PUT">PUT</option>
+                        <option value="PATCH">PATCH</option>
                         <option value="DELETE">DELETE</option>
                     </select>
                 </div>
@@ -1285,7 +1291,24 @@
      th:data-reset-select-policy-connected="#{policy.center.reset.select.policy.connected}"
      th:data-reset-uncheck-needs-def="#{policy.center.reset.uncheck.needs.def}"
      th:data-reset-only-policy-connected="#{policy.center.reset.only.policy.connected}"
-     th:data-ai-single-only="#{policy.center.ai.single.only}">
+     th:data-ai-single-only="#{policy.center.ai.single.only}"
+     th:data-cancel="#{common.cancel}"
+     th:data-multi-no-permissions="#{policy.center.js.multi.no.permissions}"
+     th:data-multi-left-out="#{policy.center.js.multi.left.out}"
+     th:data-select-role-required="#{policy.center.js.select.role.required}"
+     th:data-role-gap="#{policy.center.js.role.gap}"
+     th:data-mt-identifier-slash="#{policy.center.manual.target.identifier.slash}"
+     th:data-validation-review="#{msg.policy.validation.review}"
+     th:data-sim-search-user="#{admin.policy.center.simulator.search.user.placeholder}"
+     th:data-sim-combining-algorithm="#{policy.center.js.sim.combining.algorithm}"
+     th:data-sim-default-applied="#{policy.center.js.sim.default.applied}"
+     th:data-sim-no-policy-decision="#{policy.center.js.sim.no.policy.decision}"
+     th:data-sim-assume-ai="#{policy.center.js.sim.assume.ai}"
+     th:data-sim-assume-request="#{policy.center.js.sim.assume.request}"
+     th:data-sim-assume-failed="#{policy.center.js.sim.assume.failed}"
+     th:data-delete-impact-removed="#{policy.center.js.delete.impact.removed}"
+     th:data-delete-impact-kept="#{policy.center.js.delete.impact.kept}"
+     th:data-delete-impact-failed="#{policy.center.js.delete.impact.failed}">
 </div>
 
 <div id="resource-view-modal" style="display:none;position:fixed;inset:0;z-index:60000;background:rgba(0,0,0,0.6);align-items:center;justify-content:center;">

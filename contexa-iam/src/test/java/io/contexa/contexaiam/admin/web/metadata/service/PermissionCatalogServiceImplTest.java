@@ -145,4 +145,23 @@ class PermissionCatalogServiceImplTest {
 
         assertThat(result.getContent()).hasSize(1);
     }
+
+    @Test
+    @DisplayName("a resource whose name another resource's permission has gets a permission of its own")
+    void aNameAnotherResourceHasIsNotTakenOver() {
+        ManagedResource first = ManagedResource.builder().id(1L).resourceIdentifier("/a/b")
+                .resourceType(ManagedResource.ResourceType.URL).build();
+        Permission taken = Permission.builder().id(5L).name("URL_A_B").managedResource(first).build();
+        ManagedResource second = ManagedResource.builder().id(2L).resourceIdentifier("/a-b")
+                .resourceType(ManagedResource.ResourceType.URL).httpMethod(ManagedResource.HttpMethod.GET)
+                .status(ManagedResource.Status.PERMISSION_CREATED).friendlyName("second").build();
+        lenient().when(permissionRepository.findByName(anyString())).thenReturn(Optional.empty());
+        lenient().when(permissionRepository.findByName("URL_A_B")).thenReturn(Optional.of(taken));
+        when(permissionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        Permission made = service.synchronizePermissionFor(second);
+
+        assertThat(made.getName()).isEqualTo("URL_A_B_2");
+        assertThat(taken.getManagedResource()).isSameAs(first);
+    }
 }

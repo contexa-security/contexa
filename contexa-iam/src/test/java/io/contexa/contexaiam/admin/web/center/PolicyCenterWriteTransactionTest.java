@@ -285,7 +285,7 @@ class PolicyCenterWriteTransactionTest {
     }
 
     @Test
-    @DisplayName("resources that are reset one by one: one that fails is skipped and the others are reset")
+    @DisplayName("resources that are reset one by one: one that fails is told and the others are reset")
     void resourcesResetOneByOne() throws Exception {
         ManagedResource second = ManagedResource.builder().id(2L).status(ManagedResource.Status.PERMISSION_CREATED).build();
         when(resources.findById(1L)).thenThrow(new IllegalStateException("The resource cannot be read"));
@@ -294,7 +294,7 @@ class PolicyCenterWriteTransactionTest {
         PolicyActionResponse response = console.getBean(PolicyCenterCommandService.class)
                 .resetPolicyStatus(List.of(1L, 2L));
 
-        assertThat(response.success()).isTrue();
+        assertThat(response.success()).isFalse();
         assertThat(response.updated()).isEqualTo(1);
         verify(connection, times(1)).commit();
     }

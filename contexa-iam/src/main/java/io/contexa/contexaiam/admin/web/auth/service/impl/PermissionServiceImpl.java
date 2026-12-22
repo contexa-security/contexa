@@ -28,13 +28,14 @@ import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexaiam.admin.web.auth.service.PermissionService;
 import io.contexa.contexaiam.common.ConsoleInput;
 import io.contexa.contexaiam.domain.dto.PermissionDto;
+import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
+import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
+import io.contexa.contexaiam.security.xacml.pap.service.PolicySynchronizationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -60,6 +61,9 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
     private final LastAdministratorGuard lastAdministratorGuard;
     /** A change of a permission is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
+
+    /** No policy has it: the policies that target a resource are counted with none left out. */
+    private static final long NO_POLICY = -1L;
 
     /** The lengths of the columns of a permission. */
     private static final int NAME_LENGTH = 255;
@@ -88,10 +92,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
     }
 
     @Transactional(transactionManager = "contexaTransactionManager")
-    @Caching(
-            evict = {@CacheEvict(value = "usersWithAuthorities", allEntries = true)},
-            put = {@CachePut(value = "permissions", key = "#result.id")}
-    )
+    @CacheEvict(value = "usersWithAuthorities", allEntries = true)
     @Override
     public Permission createPermission(Permission permission) {
         // First in the transaction: the console's lock (LastAdministratorGuard.serializeChanges). A creation of the same
@@ -130,13 +131,13 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
                 permission.getConditionExpression(), CONDITION_LENGTH));
     }
 
-    @Cacheable(value = "permissions", key = "#id")
+    // The permissions are read as they are, never from a cache: the policy center writes and deletes them too, and a
+    // screen that offered a deleted permission, or left out a new one, would last as long as the cache keeps it.
     @Override
     public Optional<Permission> getPermission(Long id) {
         return permissionRepository.findWithManagedResourceById(id);
     }
 
-    @Cacheable(value = "permissions", key = "'allPermissions'")
     @Override
     public List<Permission> getAllPermissions() {
         return permissionRepository.findAll();
@@ -161,21 +162,43 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         return permissionRepository.findById(id)
                 .map(permission -> {
                     long roleCount = permissionRepository.countRoleAssignments(id);
-                    List<AffectedPolicyResponse> policyList = policyRepository
-                            .findActivePoliciesReferencing(List.of(permission.getName()))
-                            .stream()
+                    Map<Long, Policy> affected = new LinkedHashMap<>();
+                    policyRepository.findActivePoliciesReferencing(List.of(permission.getName()))
+                            .forEach(policy -> affected.put(policy.getId(), policy));
+                    // A policy the policy center makes guards the resource of the permission without naming it.
+                    policiesTargeting(permission.getManagedResource())
+                            .forEach(policy -> affected.putIfAbsent(policy.getId(), policy));
+                    List<AffectedPolicyResponse> policyList = affected.values().stream()
                             .map(AffectedPolicyResponse::from)
                             .toList();
                     return AffectedPoliciesResponse.forPermission(permission.getName(), policyList, roleCount);
                 });
     }
 
+    private List<Policy> policiesTargeting(ManagedResource resource) {
+        return resource == null || resource.getResourceType() == null ? List.of()
+                : policyRepository.findActivePoliciesTargeting(resource.getResourceType().name(),
+                        resource.getResourceIdentifier());
+    }
+
+    @Override
+    public Optional<String> nameOf(Long id) {
+        return permissionRepository.findNameById(id);
+    }
+
+    @Override
+    public List<String> writtenPoliciesNaming(String permissionName) {
+        return policyRepository.findActivePoliciesReferencing(List.of(permissionName)).stream()
+                .map(Policy::getName)
+                .filter(name -> !PolicySynchronizationService.isAutomatic(name))
+                .toList();
+    }
+
     @Transactional(transactionManager = "contexaTransactionManager")
     @Caching(
             evict = {
                     @CacheEvict(value = "usersWithAuthorities", allEntries = true),
-                    @CacheEvict(value = "permissions", key = "#id"),
-                    @CacheEvict(value = "permissions", key = "'allPermissions'")
+                    @CacheEvict(value = "roles", allEntries = true)
             }
     )
     @Override
@@ -204,7 +227,9 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         ManagedResource resource = permission.getManagedResource();
         if (resource != null) {
             resource.setPermission(null);
-            resource.setStatus(ManagedResource.Status.NEEDS_DEFINITION);
+            // A policy that targets the resource goes on guarding it without the permission.
+            resource.setStatus(isTargeted(resource)
+                    ? ManagedResource.Status.POLICY_CONNECTED : ManagedResource.Status.NEEDS_DEFINITION);
             permission.setManagedResource(null);
             managedResourceRepository.save(resource);
         }
@@ -213,9 +238,16 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         auditPermissionChange(AuditEventCategory.PERMISSION_DELETED, id, permission);
     }
 
+    private boolean isTargeted(ManagedResource resource) {
+        return resource.getResourceType() != null && policyRepository.countOtherPoliciesForTarget(
+                resource.getResourceType().name(), resource.getResourceIdentifier(), NO_POLICY) > 0;
+    }
+
     @Caching(
-            evict = {@CacheEvict(value = "usersWithAuthorities", allEntries = true)},
-            put = {@CachePut(value = "permissions", key = "#result.id")}
+            evict = {
+                    @CacheEvict(value = "usersWithAuthorities", allEntries = true),
+                    @CacheEvict(value = "roles", allEntries = true)
+            }
     )
     @Transactional(transactionManager = "contexaTransactionManager")
     @Override
@@ -228,7 +260,8 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
 
         String name = ConsoleInput.required(messageSource, "crud.field.permission.name", permissionDto.getName(),
                 NAME_LENGTH);
-        if (!name.equals(permission.getName())) {
+        boolean renamed = !name.equals(permission.getName());
+        if (renamed) {
             permissionRepository.findByName(name)
                     .filter(other -> !id.equals(other.getId()))
                     .ifPresent(other -> {
@@ -247,13 +280,17 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
             Permission saved = permissionRepository.save(permission);
             permissionRepository.flush();
             auditPermissionChange(AuditEventCategory.PERMISSION_UPDATED, id, saved);
+            if (renamed) {
+                // The automatic policy of each role that holds the permission names it in its condition.
+                permissionRepository.findRoleIdsHolding(id)
+                        .forEach(roleId -> publish(new RolePermissionsChangedEvent(roleId)));
+            }
             return saved;
         } catch (DataIntegrityViolationException e) {
             throw new IllegalArgumentException(msg("msg.permission.name.duplicate", name), e);
         }
     }
 
-    @Cacheable(value = "permissionsByName", key = "#name")
     @Override
     public Optional<Permission> findByName(String name) {
         return permissionRepository.findByName(name);

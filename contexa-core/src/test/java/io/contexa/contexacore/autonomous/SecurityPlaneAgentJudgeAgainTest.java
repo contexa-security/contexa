@@ -23,6 +23,7 @@ import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.impl.SecurityMonitoringService;
 import io.contexa.contexacore.autonomous.store.SecurityContextDataStore;
 import io.contexa.contexacore.properties.SecurityPlaneProperties;
+import io.contexa.contexacore.std.components.prompt.PromptRuntimeTelemetrySupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +32,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -114,6 +116,26 @@ class SecurityPlaneAgentJudgeAgainTest {
         assertThat(again.getMetadata()).containsEntry("requestId", "request-event-1")
                 .doesNotContainKey(SecurityDecisionEnforcementHandler.JUDGE_AGAIN)
                 .doesNotContainKey(SecurityPlaneAgent.EVENT_PROCESSING_OWNER_TOKEN);
+    }
+
+    @Test
+    @DisplayName("The next attempt does not carry the model calls of the attempt that failed")
+    void theNextAttemptStartsItsOwnListOfModelCalls() {
+        SecurityEvent failed = event("event-1", "session-1");
+        PromptRuntimeTelemetrySupport.appendModelCallStage(failed.getMetadata(), "Layer1");
+        PromptRuntimeTelemetrySupport.appendOutputRetries(failed.getMetadata(), "Layer1",
+                List.of(Map.of("reason", "CONTRACT")));
+        PromptRuntimeTelemetrySupport.recordRuleBreach(failed.getMetadata(), "Layer1", "RULE");
+
+        agent.processSecurityEvent(failed);
+
+        ArgumentCaptor<SecurityEvent> asked = ArgumentCaptor.forClass(SecurityEvent.class);
+        verify(monitor, timeout(2000)).deferEvent(asked.capture(), anyString());
+        assertThat(asked.getValue().getMetadata()).doesNotContainKeys(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES,
+                PromptRuntimeTelemetrySupport.OUTPUT_RETRIES, PromptRuntimeTelemetrySupport.RULE_BREACHES);
+        // The record of the attempt that failed keeps its own.
+        assertThat(failed.getMetadata()).containsKeys(PromptRuntimeTelemetrySupport.MODEL_CALL_STAGES,
+                PromptRuntimeTelemetrySupport.OUTPUT_RETRIES);
     }
 
     @Test

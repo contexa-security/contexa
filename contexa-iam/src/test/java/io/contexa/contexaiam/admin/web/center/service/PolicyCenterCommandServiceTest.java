@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.center.service;
 
+import io.contexa.contexaiam.repository.SecuritySpelRepository;
+import io.contexa.contexaiam.domain.entity.SecuritySpel;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
@@ -452,5 +454,85 @@ class PolicyCenterCommandServiceTest {
             assertThat(res.success()).isTrue();
             verify(policyService).rollbackPolicy(1L, 3, "My Reason");
         }
+    }
+
+    @Nested
+    @DisplayName("What was typed for a batch")
+    class TypedForABatch {
+
+        private List<Policy> created(BatchCreateRequest request) {
+            PolicyValidationReport report = mock(PolicyValidationReport.class);
+            when(report.canCreate()).thenReturn(true);
+            when(policyValidationService.validate(any(), any())).thenReturn(report);
+            when(policyRepository.findAllWithDetails()).thenReturn(new ArrayList<>());
+            List<Policy> saved = new ArrayList<>();
+            when(policyRepository.save(any())).thenAnswer(inv -> {
+                saved.add(inv.getArgument(0));
+                return inv.getArgument(0);
+            });
+            assertThat(service.batchCreatePolicies(request).success()).isTrue();
+            return saved;
+        }
+
+        private BatchCreateRequest request(String... addresses) {
+            BatchCreateRequest request = new BatchCreateRequest();
+            request.setEffect(Policy.Effect.ALLOW);
+            request.setPolicyName("Sales");
+            request.setDescription("For sales");
+            request.setItems(Arrays.stream(addresses).map(address -> {
+                BatchCreateRequest.BatchItem item = new BatchCreateRequest.BatchItem();
+                item.setResourceIdentifier(address);
+                item.setCrudPermissions(Set.of("READ"));
+                return item;
+            }).toList());
+            return request;
+        }
+
+        @Test
+        @DisplayName("the name and the description are kept, each policy told apart by its resource")
+        void theNameAndTheDescriptionAreKept() {
+            when(roleService.getRole(10L)).thenReturn(Role.builder().id(10L).roleName("USER").build());
+            BatchCreateRequest request = request("/api/one", "/api/two");
+            request.setRoleIds(Set.of(10L));
+
+            assertThat(created(request)).allSatisfy(policy ->
+                            assertThat(policy.getDescription()).isEqualTo("For sales"))
+                    .extracting(Policy::getName).containsExactly("Sales_API_ONE", "Sales_API_TWO");
+        }
+
+        @Test
+        @DisplayName("a chosen expression is the condition of each policy")
+        void aChosenExpressionIsTheCondition() {
+            SecuritySpelRepository expressions = mock(SecuritySpelRepository.class);
+            SecuritySpel spel = mock(SecuritySpel.class);
+            when(spel.getName()).thenReturn("Office");
+            when(spel.getExpression()).thenReturn("hasIpAddress('10.0.0.0/8')");
+            when(expressions.findById(4L)).thenReturn(Optional.of(spel));
+            service.setSecuritySpelRepository(expressions);
+            BatchCreateRequest request = request("/api/one");
+            request.setSpelId(4L);
+
+            assertThat(created(request)).singleElement().satisfies(policy ->
+                    assertThat(policy.getRules().iterator().next().getConditions().iterator().next().getExpression())
+                            .isEqualTo("hasIpAddress('10.0.0.0/8')"));
+        }
+    }
+
+    @Test
+    @DisplayName("a reset of a resource whose permission is in use is reported as failed and changes nothing")
+    void aResetOfAUsedPermissionIsReportedAsFailed() {
+        Permission used = Permission.builder().id(5L).name("URL_A").build();
+        ManagedResource resource = ManagedResource.builder().id(1L).resourceIdentifier("/a")
+                .status(ManagedResource.Status.PERMISSION_CREATED).build();
+        resource.setPermission(used);
+        when(managedResourceRepository.findById(1L)).thenReturn(Optional.of(resource));
+        when(permissionRepository.countAccountAssignments(5L)).thenReturn(2L);
+
+        PolicyActionResponse response = service.resetPolicyStatus(List.of(1L));
+
+        assertThat(response.success()).isFalse();
+        assertThat(response.message()).isEqualTo("msg.policy.reset.failed");
+        assertThat(resource.getStatus()).isEqualTo(ManagedResource.Status.PERMISSION_CREATED);
+        verify(permissionRepository, never()).deleteById(any());
     }
 }

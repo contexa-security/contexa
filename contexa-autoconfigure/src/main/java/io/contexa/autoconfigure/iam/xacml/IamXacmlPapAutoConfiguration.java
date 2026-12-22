@@ -40,6 +40,7 @@ import io.contexa.contexaiam.repository.SecuritySpelRepository;
 import io.contexa.contexaiam.resource.service.ConditionCompatibilityService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.AIPolicyValidator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDuplicateDetector;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
@@ -93,11 +94,14 @@ public class IamXacmlPapAutoConfiguration {
             PolicyRepository policyRepository,
             RoleRepository roleRepository,
             PolicyService contexaPolicyService,
-            ObjectProvider<ManagedResourceRepository> managedResourceRepository) {
+            ObjectProvider<ManagedResourceRepository> managedResourceRepository,
+            ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         PolicySynchronizationService service =
                 new PolicySynchronizationService(policyRepository, roleRepository, contexaPolicyService);
         // the resources an automatic policy targets follow it, as those of a policy the policy center makes
         service.setManagedResourceRepository(managedResourceRepository.getIfAvailable());
+        // An automatic policy a conflict keeps from being written is audited
+        service.setCentralAuditFacade(centralAuditFacade.getIfAvailable());
         return service;
     }
 
@@ -132,9 +136,22 @@ public class IamXacmlPapAutoConfiguration {
     public PolicyImpactAnalyzer policyImpactAnalyzer(
             UserRepository userRepository,
             PolicyRepository policyRepository,
+            AuthorityResolver contexaAuthorityResolver,
+            PolicyDecisionEvaluator contexaPolicyDecisionEvaluator) {
+        return new PolicyImpactAnalyzer(userRepository, policyRepository, contexaAuthorityResolver,
+                contexaPolicyDecisionEvaluator);
+    }
+
+    /** What the simulator, the access matrix and the impact analysis decide with, under the settings in force. */
+    @Bean(name = "contexaPolicyDecisionEvaluator")
+    @ConditionalOnMissingBean
+    public PolicyDecisionEvaluator policyDecisionEvaluator(
             BeanFactory beanFactory,
-            AuthorityResolver contexaAuthorityResolver) {
-        return new PolicyImpactAnalyzer(userRepository, policyRepository, ContexaOwnBeans.roleHierarchy(beanFactory), contexaAuthorityResolver);
+            ObjectProvider<PolicyCombiningEvaluator> policyCombiningEvaluator,
+            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
+        return new PolicyDecisionEvaluator(ContexaOwnBeans.roleHierarchy(beanFactory),
+                policyCombiningEvaluator.getIfAvailable(PolicyCombiningEvaluator::new),
+                policyCombiningProperties.getIfAvailable(PolicyCombiningProperties::new));
     }
 
     @Bean(name = "contexaPolicySimulator")
@@ -142,12 +159,10 @@ public class IamXacmlPapAutoConfiguration {
     public PolicySimulator policySimulator(
             UserRepository userRepository,
             PolicyRepository policyRepository,
-            BeanFactory beanFactory,
-            ObjectProvider<PolicyCombiningEvaluator> policyCombiningEvaluator,
-            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
-        return new PolicySimulator(userRepository, policyRepository, ContexaOwnBeans.roleHierarchy(beanFactory),
-                policyCombiningEvaluator.getIfAvailable(PolicyCombiningEvaluator::new),
-                policyCombiningProperties.getIfAvailable(PolicyCombiningProperties::new));
+            AuthorityResolver contexaAuthorityResolver,
+            PolicyDecisionEvaluator contexaPolicyDecisionEvaluator) {
+        return new PolicySimulator(userRepository, policyRepository, contexaAuthorityResolver,
+                contexaPolicyDecisionEvaluator);
     }
 
     @Bean(name = "contexaPolicyMatrixService")
@@ -155,8 +170,10 @@ public class IamXacmlPapAutoConfiguration {
     public PolicyMatrixService policyMatrixService(
             PolicyRepository policyRepository,
             RoleRepository roleRepository,
-            BeanFactory beanFactory) {
-        return new PolicyMatrixService(policyRepository, roleRepository, ContexaOwnBeans.roleHierarchy(beanFactory));
+            BeanFactory beanFactory,
+            PolicyDecisionEvaluator contexaPolicyDecisionEvaluator) {
+        return new PolicyMatrixService(policyRepository, roleRepository, ContexaOwnBeans.roleHierarchy(beanFactory),
+                contexaPolicyDecisionEvaluator);
     }
 
     @Bean(name = "contexaAiPolicyValidator")

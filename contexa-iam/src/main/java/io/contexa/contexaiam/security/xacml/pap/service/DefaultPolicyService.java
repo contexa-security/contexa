@@ -17,6 +17,8 @@ package io.contexa.contexaiam.security.xacml.pap.service;
 
 import java.util.Locale;
 import java.util.Optional;
+import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
+import io.contexa.contexaiam.admin.web.auth.service.AdminChangeAudit;
 import io.contexa.contexaiam.common.ConsoleInput;
 import io.contexa.contexaiam.common.event.dto.PolicyChangedEvent;
 import io.contexa.contexaiam.common.event.service.IntegrationEventBus;
@@ -39,9 +41,11 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictException;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyTargetCheck;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationReport;
@@ -58,6 +62,8 @@ import io.contexa.contexacommon.repository.PermissionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
@@ -68,6 +74,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -78,7 +85,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @RequiredArgsConstructor
 @Transactional(transactionManager = "contexaTransactionManager")
-public class DefaultPolicyService implements PolicyService {
+public class DefaultPolicyService implements PolicyService, ApplicationEventPublisherAware {
 
     private final PolicyRepository policyRepository;
     private final PolicyRetrievalPoint policyRetrievalPoint;
@@ -98,6 +105,14 @@ public class DefaultPolicyService implements PolicyService {
 
     @Setter
     private PolicyReloadBroadcaster policyReloadBroadcaster;
+
+    /** Tells the open sessions of permissions deleted with a policy; without it they learn of it at the next sign-in. */
+    private ApplicationEventPublisher applicationEventPublisher;
+
+    @Override
+    public void setApplicationEventPublisher(ApplicationEventPublisher applicationEventPublisher) {
+        this.applicationEventPublisher = applicationEventPublisher;
+    }
 
     private static final Pattern AUTHORITY_PATTERN = Pattern.compile("hasAuthority\\(" + SpelLiteral.PATTERN + "\\)");
 
@@ -160,6 +175,7 @@ public class DefaultPolicyService implements PolicyService {
         validateConflicts(policy);
         policyEnrichmentService.enrichPolicyWithFriendlyDescription(policy);
         Policy savedPolicy = policyRepository.save(policy);
+        connectResources(savedPolicy);
 
         policyVersionService.createVersion(savedPolicy,
                 PolicyVersion.ChangeType.CREATED, policyDto.getChangeReason());
@@ -187,6 +203,7 @@ public class DefaultPolicyService implements PolicyService {
         Policy updatedPolicy = policyRepository.save(existingPolicy);
         targetedBefore.removeAll(targetKeys(existingPolicy));
         releaseResources(targetedBefore, policyDto.getId());
+        connectResources(updatedPolicy);
 
         publishPolicyChangedEvent(updatedPolicy);
         auditPolicyChange(AuditEventCategory.POLICY_UPDATED, updatedPolicy);
@@ -228,6 +245,20 @@ public class DefaultPolicyService implements PolicyService {
                         managedResourceRepository.save(resource);
                         log.info("Resource no policy targets any more is back to PERMISSION_CREATED. resource={}",
                                 resource.getResourceIdentifier());
+                    });
+        }
+    }
+
+    /** The defined resources the policy targets are connected to a policy, however the policy was made. */
+    private void connectResources(Policy policy) {
+        for (TargetKey target : targetKeys(policy)) {
+            managedResourceRepository.findByResourceIdentifier(target.identifier())
+                    .filter(resource -> resource.getStatus() == ManagedResource.Status.PERMISSION_CREATED)
+                    .filter(resource -> resource.getResourceType() != null
+                            && resource.getResourceType().name().equals(target.type()))
+                    .ifPresent(resource -> {
+                        resource.setStatus(ManagedResource.Status.POLICY_CONNECTED);
+                        managedResourceRepository.save(resource);
                     });
         }
     }
@@ -342,9 +373,55 @@ public class DefaultPolicyService implements PolicyService {
         reloadAuthorizationSystem();
     }
 
-    private void cleanupResourcesForPolicy(Policy policy, Long policyId) {
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public PolicyDeletionImpact deletionImpact(Long id) {
+        Policy policy = findById(id);
+        Cleanup cleanup = cleanupOf(policy, id);
+        return new PolicyDeletionImpact(policy.getName(), namesOf(cleanup.permissionsToDelete()),
+                namesOf(cleanup.permissionsToKeep()));
+    }
+
+    private static List<String> namesOf(List<Permission> permissions) {
+        return permissions.stream().map(Permission::getName).sorted().toList();
+    }
+
+    /** What the deletion of a policy does to the resources no other policy targets, and to their permissions. */
+    private record Cleanup(List<Permission> permissionsToDelete, List<Permission> permissionsToKeep,
+                           List<ManagedResource> resourcesToReset, List<ManagedResource> resourcesToRelease) {
+    }
+
+    /**
+     * A permission made for a resource goes with the last policy of the resource, out of the roles that hold it too. One
+     * that a role was given to an account or a group with stays: the database does not let it go, and the grant is
+     * the administrator's to take back. Its resource keeps it and is defined, without a policy.
+     */
+    private Cleanup cleanupOf(Policy policy, Long policyId) {
         List<Permission> permsToDelete = new ArrayList<>();
+        List<Permission> permsToKeep = new ArrayList<>();
         List<ManagedResource> resourcesToReset = new ArrayList<>();
+        List<ManagedResource> resourcesToRelease = new ArrayList<>();
+        for (ManagedResource resource : resourcesLeftWithout(policy, policyId)) {
+            Permission perm = resource.getPermission();
+            if (perm == null) {
+                resourcesToReset.add(resource);
+            } else if (!perm.isAutoCreated()) {
+                resourcesToRelease.add(resource);
+            } else if (permissionRepository.countGroupAssignments(perm.getId()) > 0
+                    || permissionRepository.countAccountAssignments(perm.getId()) > 0) {
+                permsToKeep.add(perm);
+                resourcesToRelease.add(resource);
+            } else {
+                permsToDelete.add(perm);
+                resourcesToReset.add(resource);
+            }
+        }
+        return new Cleanup(permsToDelete, permsToKeep, resourcesToReset, resourcesToRelease);
+    }
+
+    /** The managed resources of the policy's targets and conditions that no other policy targets. */
+    private List<ManagedResource> resourcesLeftWithout(Policy policy, Long policyId) {
+        List<ManagedResource> resources = new ArrayList<>();
 
         // Collect from policy targets
         policy.getTargets().stream()
@@ -353,12 +430,9 @@ public class DefaultPolicyService implements PolicyService {
                 .forEach(identifier -> managedResourceRepository.findByResourceIdentifier(identifier).ifPresent(resource -> {
                     long otherCount = policyRepository.countOtherPoliciesForTarget(
                             resource.getResourceType().name(), resource.getResourceIdentifier(), policyId);
-                    if (otherCount == 0) {
-                        Permission perm = resource.getPermission();
-                        if (perm != null && perm.isAutoCreated()) {
-                            permsToDelete.add(perm);
-                        }
-                        resourcesToReset.add(resource);
+                    // An excluded resource was taken out of management by an administrator and stays out of it.
+                    if (otherCount == 0 && resource.getStatus() != ManagedResource.Status.EXCLUDED) {
+                        resources.add(resource);
                     }
                 }));
 
@@ -375,18 +449,22 @@ public class DefaultPolicyService implements PolicyService {
             permissionRepository.findAllByNameIn(permNames).forEach(perm -> {
                 ManagedResource resource = perm.getManagedResource();
                 if (resource != null && resource.getStatus() == ManagedResource.Status.POLICY_CONNECTED
-                        && !resourcesToReset.contains(resource)) {
+                        && !resources.contains(resource)) {
                     long otherCount = policyRepository.countOtherPoliciesForTarget(
                             resource.getResourceType().name(), resource.getResourceIdentifier(), policyId);
                     if (otherCount == 0) {
-                        if (perm.isAutoCreated() && !permsToDelete.contains(perm)) {
-                            permsToDelete.add(perm);
-                        }
-                        resourcesToReset.add(resource);
+                        resources.add(resource);
                     }
                 }
             });
         }
+        return resources;
+    }
+
+    private void cleanupResourcesForPolicy(Policy policy, Long policyId) {
+        Cleanup cleanup = cleanupOf(policy, policyId);
+        List<Permission> permsToDelete = cleanup.permissionsToDelete();
+        List<ManagedResource> resourcesToReset = cleanup.resourcesToReset();
 
         // Step 1: Unlink permissions from resources
         if (!permsToDelete.isEmpty()) {
@@ -399,6 +477,12 @@ public class DefaultPolicyService implements PolicyService {
             // Step 2: JPQL delete (bypasses Hibernate cascade re-insert)
             permissionRepository.deleteAllByIds(permIds);
             permissionRepository.flush();
+            for (int i = 0; i < permsToDelete.size(); i++) {
+                auditPermissionDeletedWith(policy, permsToDelete.get(i), permIds.get(i));
+            }
+            if (applicationEventPublisher != null) {
+                applicationEventPublisher.publishEvent(new UserAuthoritiesChangedEvent());
+            }
         }
 
         // Step 3: Reset resource status
@@ -409,6 +493,24 @@ public class DefaultPolicyService implements PolicyService {
         if (!resourcesToReset.isEmpty()) {
             managedResourceRepository.saveAll(resourcesToReset);
         }
+
+        // Step 4: A resource whose permission stays is defined, without a policy
+        for (ManagedResource resource : cleanup.resourcesToRelease()) {
+            resource.setStatus(ManagedResource.Status.PERMISSION_CREATED);
+            managedResourceRepository.save(resource);
+        }
+    }
+
+    /** A permission deleted with a policy is recorded as the permission screen records a deletion. */
+    private void auditPermissionDeletedWith(Policy policy, Permission permission, Long permissionId) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("permissionId", permissionId);
+        details.put("permissionName", permission.getName());
+        details.put("reason", "DELETED_WITH_POLICY");
+        details.put("policyId", policy.getId());
+        details.put("policyName", policy.getName());
+        AdminChangeAudit.of(centralAuditFacade).record(AuditEventCategory.PERMISSION_DELETED,
+                AuditEventCategory.PERMISSION_DELETED.name(), permission.getName(), details);
     }
 
     @Override
@@ -474,6 +576,7 @@ public class DefaultPolicyService implements PolicyService {
                 .orElseThrow(() -> new IllegalStateException(
                         i18n("msg.policy.version.deserialize.failed", versionNumber)));
         validateConditionExpressions(snapshotDto);
+        checkTargets(snapshotDto);
         refuseSeedChange(policyId, snapshotDto);
 
         String rollbackReason = i18n("msg.policy.version.rollback.reason",
@@ -485,6 +588,9 @@ public class DefaultPolicyService implements PolicyService {
         }
 
         Policy existingPolicy = findById(policyId);
+        // The state the rollback replaces is kept as a version of its own, so that the rollback can be undone.
+        policyVersionService.createVersion(existingPolicy, PolicyVersion.ChangeType.UPDATED,
+                i18n("msg.policy.version.before.rollback", versionNumber));
         Set<TargetKey> targetedBefore = targetKeys(existingPolicy);
         updateEntityFromDto(existingPolicy, snapshotDto);
         validateConflicts(existingPolicy);
@@ -492,6 +598,7 @@ public class DefaultPolicyService implements PolicyService {
         Policy savedPolicy = policyRepository.save(existingPolicy);
         targetedBefore.removeAll(targetKeys(existingPolicy));
         releaseResources(targetedBefore, policyId);
+        connectResources(savedPolicy);
 
         policyVersionService.createVersion(savedPolicy,
                 PolicyVersion.ChangeType.ROLLBACK, rollbackReason);
@@ -575,6 +682,7 @@ public class DefaultPolicyService implements PolicyService {
                 }
             }
         }
+        checkTargets(dto);
         if (dto.getRules() == null) {
             return;
         }
@@ -593,6 +701,25 @@ public class DefaultPolicyService implements PolicyService {
                 }
             }
         }
+    }
+
+    /** A target the enforcement point could not compile, or could never match, is refused before it is saved. */
+    private void checkTargets(PolicyDto dto) {
+        if (dto.getTargets() == null) {
+            return;
+        }
+        for (TargetDto target : dto.getTargets()) {
+            if (target != null) {
+                PolicyTargetCheck.require(messageSource, target.getTargetType(), target.getTargetIdentifier(),
+                        target.getHttpMethod());
+            }
+        }
+    }
+
+    /** The HTTP method a target keeps, null for every method. */
+    private static String httpMethodOf(TargetDto target) {
+        String method = PolicyTargetCheck.httpMethod(target.getHttpMethod());
+        return "ALL".equals(method) ? null : method;
     }
 
     private void validateConditionExpressions(PolicyDto dto) {
@@ -724,7 +851,7 @@ public class DefaultPolicyService implements PolicyService {
                             .policy(policy)
                             .targetType(targetDto.getTargetType())
                             .targetIdentifier(targetDto.getTargetIdentifier())
-                            .httpMethod("ALL".equals(targetDto.getHttpMethod()) ? null : targetDto.getHttpMethod())
+                            .httpMethod(httpMethodOf(targetDto))
                             .targetOrder(targetDto.getTargetOrder())
                             .sourceType(targetDto.getSourceType() != null ? targetDto.getSourceType() : "RESOURCE")
                             .build()
@@ -768,7 +895,7 @@ public class DefaultPolicyService implements PolicyService {
                         .policy(policy)
                         .targetType(targetDto.getTargetType())
                         .targetIdentifier(targetDto.getTargetIdentifier())
-                        .httpMethod("ALL".equals(targetDto.getHttpMethod()) ? null : targetDto.getHttpMethod())
+                        .httpMethod(httpMethodOf(targetDto))
                         .targetOrder(targetDto.getTargetOrder())
                         .sourceType(targetDto.getSourceType() != null ? targetDto.getSourceType() : "RESOURCE")
                         .build());

@@ -19,6 +19,7 @@ package io.contexa.contexaiam.security.xacml.pap.analysis;
 import io.contexa.contexaiam.domain.dto.ConditionDto;
 import io.contexa.contexaiam.domain.dto.PolicyDto;
 import io.contexa.contexaiam.domain.dto.RuleDto;
+import io.contexa.contexaiam.domain.dto.TargetDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto;
@@ -70,24 +71,7 @@ public class PolicyValidationService {
     public PolicyValidationReport validate(Policy candidate) {
         List<PolicyConflictDto> conflicts = conflictAnalyzer.analyze(candidate);
         List<DuplicatePolicyDto> duplicates = duplicateDetector.detect(candidate);
-
-        boolean hasCritical = conflicts.stream()
-                .anyMatch(c -> c.severity() == PolicyConflictDto.Severity.CRITICAL);
-
-        boolean hasExactDuplicate = duplicates.stream()
-                .anyMatch(d -> d.type() == DuplicateType.EXACT);
-
-        boolean canCreate = !hasCritical && !hasExactDuplicate;
-        String blockedReason = null;
-        if (hasCritical) {
-            blockedReason = messageSource.getMessage("msg.policy.validation.blocked.critical",
-                    null, LocaleContextHolder.getLocale());
-        } else if (hasExactDuplicate) {
-            blockedReason = messageSource.getMessage("msg.policy.validation.blocked.duplicate",
-                    null, LocaleContextHolder.getLocale());
-        }
-
-        return new PolicyValidationReport(conflicts, duplicates, canCreate, blockedReason);
+        return reportOf(conflicts, duplicates);
     }
 
     /**
@@ -96,21 +80,24 @@ public class PolicyValidationService {
     public PolicyValidationReport validate(Policy candidate, List<Policy> existingPolicies) {
         List<PolicyConflictDto> conflicts = conflictAnalyzer.analyze(candidate, existingPolicies);
         List<DuplicatePolicyDto> duplicates = duplicateDetector.detect(candidate, existingPolicies);
+        return reportOf(conflicts, duplicates);
+    }
 
-        boolean hasCritical = conflicts.stream()
-                .anyMatch(c -> c.severity() == PolicyConflictDto.Severity.CRITICAL);
-        boolean hasExactDuplicate = duplicates.stream()
-                .anyMatch(d -> d.type() == DuplicateType.EXACT);
-        boolean canCreate = !hasCritical && !hasExactDuplicate;
+    /** Whether the policy can be created is what saving it says: a CRITICAL or HIGH conflict keeps it from being saved. */
+    private PolicyValidationReport reportOf(List<PolicyConflictDto> conflicts, List<DuplicatePolicyDto> duplicates) {
         String blockedReason = null;
-        if (hasCritical) {
-            blockedReason = messageSource.getMessage("msg.policy.validation.blocked.critical",
-                    null, LocaleContextHolder.getLocale());
-        } else if (hasExactDuplicate) {
-            blockedReason = messageSource.getMessage("msg.policy.validation.blocked.duplicate",
-                    null, LocaleContextHolder.getLocale());
+        if (hasConflict(conflicts, PolicyConflictDto.Severity.CRITICAL)) {
+            blockedReason = msg("msg.policy.validation.blocked.critical");
+        } else if (hasConflict(conflicts, PolicyConflictDto.Severity.HIGH)) {
+            blockedReason = msg("msg.policy.validation.blocked.high");
+        } else if (duplicates.stream().anyMatch(duplicate -> duplicate.type() == DuplicateType.EXACT)) {
+            blockedReason = msg("msg.policy.validation.blocked.duplicate");
         }
-        return new PolicyValidationReport(conflicts, duplicates, canCreate, blockedReason);
+        return new PolicyValidationReport(conflicts, duplicates, blockedReason == null, blockedReason);
+    }
+
+    private static boolean hasConflict(List<PolicyConflictDto> conflicts, PolicyConflictDto.Severity severity) {
+        return conflicts.stream().anyMatch(conflict -> conflict.severity() == severity);
     }
 
     /**
@@ -169,6 +156,13 @@ public class PolicyValidationService {
         List<String> missing = missingNameAndEffect(dto.getName(), dto.getEffect());
         if (dto.getTargets() == null || dto.getTargets().isEmpty()) {
             missing.add(msg("msg.policy.validation.target.required"));
+        } else {
+            for (TargetDto target : dto.getTargets()) {
+                if (target != null) {
+                    PolicyTargetCheck.refusal(messageSource, target.getTargetType(), target.getTargetIdentifier(),
+                            target.getHttpMethod()).ifPresent(missing::add);
+                }
+            }
         }
         if (dto.getRules() != null) {
             for (RuleDto rule : dto.getRules()) {

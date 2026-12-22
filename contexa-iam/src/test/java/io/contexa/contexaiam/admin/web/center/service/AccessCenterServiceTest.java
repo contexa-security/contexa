@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.center.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexacommon.entity.*;
 import io.contexa.contexacommon.repository.*;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
@@ -369,5 +371,39 @@ class AccessCenterServiceTest {
 
             assertThat(res).containsExactly("WRITE");
         }
+    }
+
+    @Test
+    @DisplayName("each change of an assignment is told to the open sessions")
+    void eachAssignmentIsToldToTheOpenSessions() {
+        Users user = Users.builder().id(1L).username("alice").build();
+        user.setUserGroups(new HashSet<>());
+        user.setUserRoles(new HashSet<>());
+        Group group = Group.builder().id(2L).name("staff").build();
+        group.setGroupRoles(new HashSet<>());
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(groupRepository.findById(2L)).thenReturn(Optional.of(group));
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        service.setApplicationEventPublisher(publisher);
+        UpdateUserGroupsRequest groups = new UpdateUserGroupsRequest();
+        groups.setGroupIds(List.of());
+        AccessRoleAssignmentsRequest roles = new AccessRoleAssignmentsRequest();
+        roles.setRoleAssignments(List.of());
+
+        service.updateUserGroups(1L, groups);
+        service.updateUserDirectRoles(1L, roles);
+        service.updateGroupRoles(2L, roles);
+
+        verify(publisher, times(3)).publishEvent(any(UserAuthoritiesChangedEvent.class));
+    }
+
+    @Test
+    @DisplayName("the policies in the way of an automatic policy are told, and failing to look for them is no failure of the change")
+    void thePoliciesInTheWayAreTold() {
+        when(roleService.policiesBlockingAutomaticPolicy(1L)).thenReturn(List.of("deny-one"));
+        when(roleService.policiesBlockingAutomaticPolicy(2L)).thenThrow(new IllegalStateException("unreadable"));
+
+        assertThat(service.policiesBlockingAutomaticPolicy(1L)).containsExactly("deny-one");
+        assertThat(service.policiesBlockingAutomaticPolicy(2L)).isEmpty();
     }
 }

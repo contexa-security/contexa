@@ -25,6 +25,7 @@ import io.contexa.contexaiam.admin.web.center.service.PolicyCenterAnalysisServic
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterCommandService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterQueryService;
 import io.contexa.contexaiam.common.ConsoleFault;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSource;
@@ -121,6 +122,15 @@ public class PolicyCenterOperationsController {
             return ResponseEntity.internalServerError()
                     .body(new PolicyErrorResponse(msg("msg.policy.impact.failed", e.getMessage())));
         }
+    }
+
+    // ==================== Policy Deletion API ====================
+
+    /** What the deletion of the policy takes with it: the delete dialog says it before the administrator confirms. */
+    @GetMapping("/api/{policyId}/deletion-impact")
+    @ResponseBody
+    public ResponseEntity<PolicyDeletionImpact> getDeletionImpact(@PathVariable Long policyId) {
+        return ResponseEntity.ok(policyCenterAnalysisService.getDeletionImpact(policyId));
     }
 
     // ==================== Policy Version API ====================

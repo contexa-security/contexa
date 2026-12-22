@@ -412,6 +412,7 @@ public class InMemoryZeroTrustActionRepository implements ZeroTrustActionReposit
 
     @Override
     public boolean isTechnicalChallenge(String userId) {
+        userId = ZeroTrustUserKey.of(userId);
         if (isBlank(userId)) {
             return false;
         }

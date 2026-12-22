@@ -15,6 +15,10 @@
  */
 package io.contexa.contexaiam.security.xacml.pap.analysis;
 
+import io.contexa.contexacommon.security.authority.AuthorityResolver;
+import io.contexa.contexacommon.repository.RolePermissionRepository;
+import io.contexa.contexacommon.repository.GroupRolePermissionRepository;
+import io.contexa.contexacommon.repository.UserRolePermissionRepository;
 import io.contexa.contexacommon.entity.GroupRole;
 import io.contexa.contexacommon.entity.Group;
 import io.contexa.contexacommon.entity.Role;
@@ -206,8 +210,10 @@ class PolicySimulatorRuntimeParityTest {
         }
         PolicyRepository policyRepository = mock(PolicyRepository.class);
         when(policyRepository.findAllWithDetails()).thenReturn(storedPolicies);
-        return new PolicySimulator(userRepository, policyRepository, new NullRoleHierarchy(),
-                new PolicyCombiningEvaluator(), settings);
+        return new PolicySimulator(userRepository, policyRepository,
+                new AuthorityResolver(mock(UserRolePermissionRepository.class), mock(GroupRolePermissionRepository.class),
+                        mock(RolePermissionRepository.class), new NullRoleHierarchy()),
+                new PolicyDecisionEvaluator(new NullRoleHierarchy(), new PolicyCombiningEvaluator(), settings));
     }
 
     private Users user(UserFixture fixture) {

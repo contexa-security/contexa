@@ -19,6 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.ApplicationEventPublisher;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
+import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
+import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.repository.PermissionRepository;
@@ -1028,5 +1033,141 @@ class DefaultPolicyServiceTest {
         rule.setConditions(Set.of(condition));
         policy.setRules(Set.of(rule));
         return policy;
+    }
+
+    @Nested
+    @DisplayName("Targets the enforcement point cannot use")
+    class UnusableTargets {
+
+        @ParameterizedTest
+        @CsvSource({"api/users,GET", "/api/{id,GET", "/api/users,FETCH"})
+        @DisplayName("are refused before a policy is created or edited")
+        void areRefused(String address, String method) {
+            PolicyDto dto = createSimplePolicyDto("bad", "bad");
+            dto.setTargets(List.of(TargetDto.builder().targetType("URL").targetIdentifier(address)
+                    .httpMethod(method).build()));
+            dto.setId(5L);
+            when(policyRepository.findByIdWithDetails(5L))
+                    .thenReturn(Optional.of(createPolicyEntityWithCollections(5L, "bad")));
+
+            assertThatThrownBy(() -> policyService.createPolicy(dto)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("msg.policy.validation.target.url");
+            assertThatThrownBy(() -> policyService.updatePolicy(dto)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("msg.policy.validation.target.url");
+
+            verify(policyRepository, never()).save(any());
+            verify(authorizationManager, never()).reload();
+        }
+    }
+
+    @Nested
+    @DisplayName("The resources of a policy")
+    class ResourcesOfAPolicy {
+
+        private ManagedResource resource(ManagedResource.Status status, Permission permission) {
+            ManagedResource resource = ManagedResource.builder().id(9L).resourceIdentifier("/api/test")
+                    .resourceType(ManagedResource.ResourceType.URL).status(status).build();
+            resource.setPermission(permission);
+            when(managedResourceRepository.findByResourceIdentifier("/api/test")).thenReturn(Optional.of(resource));
+            return resource;
+        }
+
+        private Policy stored() {
+            Policy policy = createPolicyEntityWithCollections(5L, "guard");
+            policy.addTarget(PolicyTarget.builder().targetType("URL").targetIdentifier("/api/test").httpMethod("GET")
+                    .build());
+            when(policyRepository.findByIdWithDetails(5L)).thenReturn(Optional.of(policy));
+            return policy;
+        }
+
+        private Permission permission(boolean automatic) {
+            return Permission.builder().id(30L).name("URL_API_TEST").autoCreated(automatic).build();
+        }
+
+        @Test
+        @DisplayName("a defined resource is connected when a policy is made for its address")
+        void aDefinedResourceIsConnected() {
+            ManagedResource resource = resource(ManagedResource.Status.PERMISSION_CREATED, permission(true));
+            when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            policyService.createPolicy(createSimplePolicyDto("p", "p"));
+
+            assertThat(resource.getStatus()).isEqualTo(ManagedResource.Status.POLICY_CONNECTED);
+        }
+
+        @Test
+        @DisplayName("the deletion takes the automatic permission nobody was given, records it and tells the open sessions")
+        void theDeletionTakesTheAutomaticPermission() {
+            stored();
+            ManagedResource resource = resource(ManagedResource.Status.POLICY_CONNECTED, permission(true));
+            ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+            policyService.setApplicationEventPublisher(publisher);
+
+            PolicyDeletionImpact impact = policyService.deletionImpact(5L);
+            assertThat(impact.policyName()).isEqualTo("guard");
+            assertThat(impact.removedPermissions()).containsExactly("URL_API_TEST");
+            assertThat(impact.keptPermissions()).isEmpty();
+            verify(policyRepository, never()).deleteById(any());
+
+            policyService.deletePolicy(5L);
+
+            assertThat(resource.getStatus()).isEqualTo(ManagedResource.Status.NEEDS_DEFINITION);
+            verify(publisher).publishEvent(any(UserAuthoritiesChangedEvent.class));
+            ArgumentCaptor<AuditRecord> recorded = ArgumentCaptor.forClass(AuditRecord.class);
+            verify(centralAuditFacade, atLeastOnce()).recordAsync(recorded.capture());
+            assertThat(recorded.getAllValues()).extracting(AuditRecord::getEventCategory)
+                    .contains(AuditEventCategory.PERMISSION_DELETED, AuditEventCategory.POLICY_DELETED);
+        }
+
+        @Test
+        @DisplayName("a permission given to an account or a group stays with its resource, and the deletion goes through")
+        void aGivenPermissionStays() {
+            stored();
+            ManagedResource resource = resource(ManagedResource.Status.POLICY_CONNECTED, permission(true));
+            when(permissionRepository.countGroupAssignments(30L)).thenReturn(1L);
+
+            assertThat(policyService.deletionImpact(5L).keptPermissions()).containsExactly("URL_API_TEST");
+            policyService.deletePolicy(5L);
+
+            verify(permissionRepository, never()).deleteAllByIds(any());
+            assertThat(resource.getStatus()).isEqualTo(ManagedResource.Status.PERMISSION_CREATED);
+            verify(policyRepository).deleteById(5L);
+        }
+
+        @Test
+        @DisplayName("a permission an administrator made stays, and an excluded resource stays excluded")
+        void whatAnAdministratorDecidedStays() {
+            stored();
+            ManagedResource manual = resource(ManagedResource.Status.POLICY_CONNECTED, permission(false));
+            policyService.deletePolicy(5L);
+            assertThat(manual.getStatus()).isEqualTo(ManagedResource.Status.PERMISSION_CREATED);
+
+            ManagedResource excluded = resource(ManagedResource.Status.EXCLUDED, null);
+            policyService.deletePolicy(5L);
+            assertThat(excluded.getStatus()).isEqualTo(ManagedResource.Status.EXCLUDED);
+            verify(permissionRepository, never()).deleteAllByIds(any());
+        }
+
+        @Test
+        @DisplayName("a rollback keeps the state it replaces as a version before it changes it")
+        void aRollbackKeepsTheStateItReplaces() {
+            Policy policy = stored();
+            PolicyVersion version = mock(PolicyVersion.class);
+            when(policyVersionService.getVersion(5L, 1)).thenReturn(Optional.of(version));
+            when(policyVersionService.deserializeSnapshot(version))
+                    .thenReturn(Optional.of(createSimplePolicyDto("former", "former")));
+            when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+            List<String> kept = new ArrayList<>();
+            doAnswer(inv -> {
+                kept.add(inv.getArgument(1) + ":" + ((Policy) inv.getArgument(0)).getName());
+                return null;
+            })
+                    .when(policyVersionService).createVersion(any(), any(), any());
+
+            policyService.rollbackPolicy(5L, 1, null);
+
+            assertThat(kept).containsExactly("UPDATED:guard", "ROLLBACK:former");
+            assertThat(policy.getName()).isEqualTo("former");
+        }
     }
 }

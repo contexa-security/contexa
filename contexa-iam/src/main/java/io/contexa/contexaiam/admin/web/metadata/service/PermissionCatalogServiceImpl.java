@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -55,11 +56,10 @@ public class PermissionCatalogServiceImpl implements PermissionCatalogService {
             throw new IllegalStateException(msg("msg.permission.create.needs.definition", resource.getId()));
         }
 
-        // Create per-resource permission (for resource-policy linking and status management)
-        String permissionName = generatePermissionName(resource);
-
-        Permission permission = permissionRepository.findByName(permissionName)
-                .orElseGet(() -> Permission.builder().name(permissionName).build());
+        // The per-resource permission (for resource-policy linking and status management). The one the resource has stays
+        // its permission, whatever it has been renamed to: a resource has one permission.
+        Permission linked = resource.getPermission();
+        Permission permission = linked != null ? linked : permissionOfItsOwn(resource);
 
         permission.setFriendlyName(resource.getFriendlyName());
         permission.setDescription(resource.getDescription());
@@ -71,9 +71,32 @@ public class PermissionCatalogServiceImpl implements PermissionCatalogService {
         }
         permission.setActionType(actionType);
         permission.setManagedResource(resource);
-        permission.setAutoCreated(true);
+        if (linked == null) {
+            permission.setAutoCreated(true);
+        }
 
         return permissionRepository.save(permission);
+    }
+
+    /**
+     * The permission named after the resource. Two addresses may give one name ({@code /a-b} and {@code /a/b}): a
+     * permission of that name that already guards another resource stays that resource's, and this one gets a name with
+     * its own id, instead of taking the permission, and everyone who holds it, over to another resource.
+     */
+    private Permission permissionOfItsOwn(ManagedResource resource) {
+        String name = generatePermissionName(resource);
+        Permission named = permissionRepository.findByName(name).orElse(null);
+        if (named == null || !guardsAnother(named, resource)) {
+            return named != null ? named : Permission.builder().name(name).build();
+        }
+        String distinct = name + "_" + resource.getId();
+        return permissionRepository.findByName(distinct)
+                .orElseGet(() -> Permission.builder().name(distinct).build());
+    }
+
+    private static boolean guardsAnother(Permission permission, ManagedResource resource) {
+        ManagedResource guarded = permission.getManagedResource();
+        return guarded != null && !Objects.equals(guarded.getId(), resource.getId());
     }
 
     @Override

@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web;
 
+import io.contexa.contexaiam.security.xacml.pap.service.BusinessPolicyService;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -606,7 +607,7 @@ class ConsoleErrorTextTest {
     @DisplayName("a value that is no constant of an enum is told as an action that could not be completed, with the 400 it had")
     void aValueThatIsNoConstantOfAnEnum() {
         PolicyCenterAnalysisService analysis = new PolicyCenterAnalysisService(mock(PolicyService.class),
-                mock(PolicyValidationService.class), mock(PermissionRepository.class), mock(PolicyMatrixService.class));
+                mock(PolicyValidationService.class), mock(BusinessPolicyService.class), mock(PolicyMatrixService.class));
         PolicyCenterController center = new PolicyCenterController(messages, mock(PolicyCenterPageService.class),
                 mock(PolicyCenterQueryService.class), mock(PolicyCenterCommandService.class), analysis);
         PolicyCenterPolicyRequest policy = new PolicyCenterPolicyRequest();

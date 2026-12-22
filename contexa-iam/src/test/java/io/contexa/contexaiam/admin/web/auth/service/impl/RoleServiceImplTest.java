@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.auth.service.impl;
 
+import org.mockito.ArgumentCaptor;
+import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.entity.RolePermission;
@@ -24,6 +26,7 @@ import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.common.event.service.IntegrationEventBus;
 import io.contexa.contexaiam.domain.entity.RoleHierarchyEntity;
+import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.repository.RoleHierarchyRepository;
 import io.contexa.contexaiam.security.xacml.pap.service.PolicySynchronizationService;
 import org.junit.jupiter.api.DisplayName;
@@ -585,5 +588,30 @@ class RoleServiceImplTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("Role not found");
         }
+    }
+
+    @Test
+    @DisplayName("a rename tells the name the role had, an edit without one tells none")
+    void aRenameTellsTheFormerName() {
+        when(roleRepository.findByIdWithPermissions(1L)).thenAnswer(inv -> Optional.of(buildRole(1L, "ROLE_OLD")));
+        when(roleRepository.save(any(Role.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateRole(buildRole(1L, "ROLE_NEW"), null);
+        service.updateRole(buildRole(1L, "ROLE_OLD"), null);
+
+        ArgumentCaptor<RolePermissionsChangedEvent> told = ArgumentCaptor.forClass(RolePermissionsChangedEvent.class);
+        verify(eventBus, times(2)).publish(told.capture());
+        assertThat(told.getAllValues()).extracting(RolePermissionsChangedEvent::getPreviousRoleName)
+                .containsExactly("ROLE_OLD", null);
+    }
+
+    @Test
+    @DisplayName("the policies an administrator wrote with the role's name are listed without the automatic ones")
+    void theWrittenPoliciesNamingARole() {
+        when(policyRepository.findActivePoliciesReferencing(any())).thenReturn(List.of(
+                Policy.builder().id(1L).name("AUTO_POLICY_FOR_ROLE_OLD").build(),
+                Policy.builder().id(2L).name("Written by hand").build()));
+
+        assertThat(service.writtenPoliciesNaming("ROLE_OLD")).containsExactly("Written by hand");
     }
 }

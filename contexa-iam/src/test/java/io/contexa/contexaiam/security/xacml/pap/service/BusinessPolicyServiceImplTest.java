@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
+import io.contexa.contexaiam.domain.entity.SecuritySpel;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
@@ -709,5 +710,39 @@ class BusinessPolicyServiceImplTest {
             role.setRolePermissions(new HashSet<>());
             when(roleService.getRole(roleId)).thenReturn(role);
         }
+    }
+
+    @Test
+    @DisplayName("a policy of an expression guards the resources of the chosen permissions, and asks for the expression only")
+    void aPolicyOfAnExpressionKeepsItsTargets() {
+        SecuritySpel spel = mock(SecuritySpel.class);
+        when(spel.getExpression()).thenReturn("isAuthenticated()");
+        when(securitySpelRepository.findById(4L)).thenReturn(Optional.of(spel));
+        Permission permission = createPermission();
+        when(permissionRepository.findAllById(any())).thenReturn(List.of(permission));
+        BusinessPolicyDto dto = createBasicDto();
+        dto.setRoleIds(null);
+        dto.setSpelId(4L);
+
+        Policy policy = service.previewPolicyFromBusinessRule(dto);
+
+        assertThat(policy.getTargets()).singleElement()
+                .satisfies(target -> assertThat(target.getTargetIdentifier()).isEqualTo("/api/test"));
+        assertThat(policy.getRules()).flatExtracting(rule -> rule.getConditions().stream()
+                .map(condition -> condition.getExpression()).toList()).containsExactly("isAuthenticated()");
+        verify(policyRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("a typed address that cannot be read is refused")
+    void aTypedAddressThatCannotBeReadIsRefused() {
+        BusinessPolicyDto dto = createBasicDto();
+        dto.setSourceType("MANUAL");
+        dto.setManualTargetIdentifier("api/no-slash");
+
+        assertThatThrownBy(() -> service.createPolicyFromBusinessRule(dto))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("msg.policy.validation.target.url.slash");
+        verify(policyRepository, never()).save(any());
     }
 }

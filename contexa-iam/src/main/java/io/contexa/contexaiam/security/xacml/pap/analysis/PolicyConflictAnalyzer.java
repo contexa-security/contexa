@@ -200,15 +200,9 @@ public class PolicyConflictAnalyzer {
             return OverlapType.WILDCARD;
         }
 
-        if (hasCommonPrefix(candidatePath, existingPath)) {
-            boolean candidateIsWildcard = candidatePath.contains("*") || candidatePath.contains("{");
-            boolean existingIsWildcard = existingPath.contains("*") || existingPath.contains("{");
-            if (candidateIsWildcard && existingIsWildcard) {
-                return OverlapType.WILDCARD;
-            }
-        }
-
-        return OverlapType.NONE;
+        // Neither pattern covers the other, but a request may still be named by both: /a/*/c and /a/b/*.
+        return UrlPatternOverlap.commonPath(candidatePath, existingPath).isPresent()
+                ? OverlapType.WILDCARD : OverlapType.NONE;
     }
 
     private boolean safeMatch(String pattern, String path) {
@@ -217,27 +211,6 @@ public class PolicyConflictAnalyzer {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    private boolean hasCommonPrefix(String path1, String path2) {
-        String[] segments1 = path1.split("/");
-        String[] segments2 = path2.split("/");
-        int minLen = Math.min(segments1.length, segments2.length);
-
-        int meaningfulCommon = 0;
-        for (int i = 0; i < minLen; i++) {
-            String s1 = segments1[i];
-            String s2 = segments2[i];
-            if (s1.isEmpty() && s2.isEmpty()) {
-                continue;
-            }
-            if (s1.equals(s2) && !s1.contains("*") && !s1.contains("{")) {
-                meaningfulCommon++;
-            } else {
-                break;
-            }
-        }
-        return meaningfulCommon >= 2;
     }
 
     private boolean httpMethodsOverlap(String method1, String method2) {
@@ -311,18 +284,16 @@ public class PolicyConflictAnalyzer {
     /**
      * The targets of the policies of one effect, kept so that a target finds every target it can overlap without
      * looking at the others. A target of another type overlaps only one of its type with the same identifier. Two URL
-     * patterns overlap ({@link #findTargetOverlaps}) only when one matches the other or they share two leading literal
-     * segments and both have a wildcard. A match needs the literal segments a pattern starts with to be the first
-     * segments of the other, so the literal prefixes of the two (the segments before the first one with *, ? or {) are
-     * one a prefix of the other: a pattern is found under every prefix of its literal prefix, and by its first two
-     * segments when it has a wildcard. What this finds is checked by the same comparison as before.
+     * patterns overlap ({@link #findTargetOverlaps}) only when a path is named by both. That path starts with the literal
+     * segments each pattern starts with, so the literal prefixes of the two (the segments before the first one with *, ?
+     * or {) are one a prefix of the other: a pattern is found under every prefix of its literal prefix. What this finds
+     * is checked by the comparison of the pair.
      */
     private static final class OverlapIndex {
 
         private final Map<String, List<Integer>> sameIdentifier = new HashMap<>();
         private final Map<String, List<Integer>> literalPrefix = new HashMap<>();
         private final Map<String, List<Integer>> underPrefix = new HashMap<>();
-        private final Map<String, List<Integer>> leadingSegments = new HashMap<>();
 
         void add(int policy, Set<TargetSignature> targets) {
             for (TargetSignature target : targets) {
@@ -334,10 +305,6 @@ public class PolicyConflictAnalyzer {
                 put(literalPrefix, key(prefix, prefix.size()), policy);
                 for (int length = 0; length <= prefix.size(); length++) {
                     put(underPrefix, key(prefix, length), policy);
-                }
-                String leading = leadingSegments(target.identifier);
-                if (leading != null) {
-                    put(leadingSegments, leading, policy);
                 }
             }
         }
@@ -353,10 +320,6 @@ public class PolicyConflictAnalyzer {
                 into.addAll(underPrefix.getOrDefault(key(prefix, prefix.size()), List.of()));
                 for (int length = 0; length < prefix.size(); length++) {
                     into.addAll(literalPrefix.getOrDefault(key(prefix, length), List.of()));
-                }
-                String leading = leadingSegments(target.identifier);
-                if (leading != null) {
-                    into.addAll(leadingSegments.getOrDefault(leading, List.of()));
                 }
             }
         }
@@ -381,27 +344,6 @@ public class PolicyConflictAnalyzer {
                 prefix.add(segment);
             }
             return prefix;
-        }
-
-        /** The first two segments of a pattern with a wildcard, when neither has one: the shared prefix it can have. */
-        private static String leadingSegments(String identifier) {
-            if (identifier.indexOf('*') < 0 && identifier.indexOf('{') < 0) {
-                return null;
-            }
-            List<String> segments = new ArrayList<>(2);
-            for (String segment : identifier.split("/")) {
-                if (segment.isEmpty()) {
-                    continue;
-                }
-                if (segment.contains("*") || segment.contains("{")) {
-                    return null;
-                }
-                segments.add(segment);
-                if (segments.size() == 2) {
-                    return key(segments, 2);
-                }
-            }
-            return null;
         }
 
         private static String key(List<String> segments, int length) {

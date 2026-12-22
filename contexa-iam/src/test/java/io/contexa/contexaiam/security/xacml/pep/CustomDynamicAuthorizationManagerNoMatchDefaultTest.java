@@ -57,6 +57,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -218,5 +219,24 @@ class CustomDynamicAuthorizationManagerNoMatchDefaultTest {
     private boolean granted(CustomDynamicAuthorizationManager manager, Authentication authentication, String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         return manager.authorize(() -> authentication, new RequestAuthorizationContext(request)).isGranted();
+    }
+
+    @Test
+    @DisplayName("A stored policy with an address that cannot be read is denied by itself: the policies load and the others decide")
+    void aStoredUnreadableAddressDeniesItsOwnPolicyOnly() {
+        for (String unreadable : List.of("h/broken", "/h/{id")) {
+            Policy broken = policy(1L, Policy.Effect.ALLOW, 10, "/h/broken/**", "permitAll");
+            broken.getTargets().add(PolicyTarget.builder()
+                    .policy(broken).targetType("URL").targetIdentifier(unreadable).httpMethod("ANY").build());
+            Policy open = policy(2L, Policy.Effect.ALLOW, 20, "/h/public/**", "permitAll");
+            CustomDynamicAuthorizationManager[] loaded = new CustomDynamicAuthorizationManager[1];
+
+            assertThatCode(() -> loaded[0] = manager(null, CombiningAlgorithm.FIRST_APPLICABLE, broken, open))
+                    .as(unreadable).doesNotThrowAnyException();
+
+            assertThat(granted(loaded[0], user, "/h/broken/data")).as("a readable address of the broken policy").isFalse();
+            assertThat(granted(loaded[0], user, "/h/public/info")).isTrue();
+            assertThat(granted(loaded[0], user, UNNAMED)).isTrue();
+        }
     }
 }

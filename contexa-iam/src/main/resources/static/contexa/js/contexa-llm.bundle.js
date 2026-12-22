@@ -196,9 +196,11 @@
                     if (callbacks.onRetry) callbacks.onRetry(this.retryCount, this.config.maxRetries);
                     await this.sleep(delay);
 
-                    if (!this.isAborted) {
-                        return this.startStreaming(url, requestData, callbacks);
+                    if (this.isAborted) {
+                        if (callbacks.onAbort) callbacks.onAbort();
+                        return;
                     }
+                    return this.startStreaming(url, requestData, callbacks);
                 }
 
                 if (callbacks.onError) callbacks.onError(error);
@@ -466,6 +468,9 @@
             this.generatingResultText = options.generatingResultText || __ContexaLlmI18n.generatingResultText;
             this.analysisCompleteText = options.analysisCompleteText || __ContexaLlmI18n.analysisCompleteText;
             this.finalCompleteText = options.finalCompleteText || __ContexaLlmI18n.finalCompleteText;
+            // The dialog covers the page, so a call that can be cancelled is cancelled from the dialog itself.
+            this.cancelText = options.cancelText || '';
+            this.onCancel = options.onCancel || null;
         }
 
         onStart(query) {
@@ -476,6 +481,8 @@
             const modalHtml = this.createModalHtml(query);
             document.body.insertAdjacentHTML('beforeend', modalHtml);
             this.currentModal = document.getElementById(this.modalId);
+            const cancelButton = this.currentModal.querySelector('.ctx-modal-cancel');
+            if (cancelButton) cancelButton.addEventListener('click', () => this.onCancel());
             requestAnimationFrame(() => {
                 if (this.currentModal) this.currentModal.classList.add('show');
             });
@@ -630,6 +637,7 @@
                             <span></span><span></span><span></span>
                         </div>
                         <span class="ctx-footer-text">Processing your request...</span>
+                        ${this.onCancel ? '<button type="button" class="ctx-modal-cancel">' + this.escapeHtml(this.cancelText) + '</button>' : ''}
                     </div>
                 </div>
             </div>`;
@@ -664,6 +672,8 @@
                 @keyframes ctx-check-pop { 0% { transform: scale(0); opacity: 0; } 50% { transform: scale(1.2); } 100% { transform: scale(1); opacity: 1; } }
                 .ctx-modal-footer { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(71,85,105,0.3); }
                 .ctx-loading-dots { display: flex; gap: 4px; }
+                .ctx-modal-cancel { margin-left: auto; padding: 6px 16px; font-size: 0.8125rem; font-weight: 600; color: #cbd5e1; background: rgba(71,85,105,0.3); border: 1px solid rgba(71,85,105,0.5); border-radius: 8px; cursor: pointer; }
+                .ctx-modal-cancel:hover { background: rgba(71,85,105,0.5); }
                 .ctx-loading-dots span { width: 6px; height: 6px; background: #6366f1; border-radius: 50%; animation: ctx-bounce 1.4s ease-in-out infinite; }
                 .ctx-loading-dots span:nth-child(1) { animation-delay: -0.32s; }
                 .ctx-loading-dots span:nth-child(2) { animation-delay: -0.16s; }
@@ -853,7 +863,8 @@
          * Perform streaming LLM analysis with modal UI
          * @param {string} url - Streaming API endpoint
          * @param {Object} requestData - Request data (query field expected)
-         * @param {Object} options - Configuration options
+         * @param {Object} options - Configuration options; signal (an AbortSignal) ends the call with null and without
+         *                           onComplete, onCancel with cancelText puts a cancel button in the dialog
          * @returns {Promise<Object>} Parsed final response
          */
         async analyzeStreaming(url, requestData, options = {}) {
@@ -867,10 +878,14 @@
                 timeoutMs: options.timeoutMs || 300000,
                 onProgress: options.onProgress || null,
                 onComplete: options.onComplete || null,
-                onError: options.onError || null
+                onError: options.onError || null,
+                signal: options.signal || null
             };
+            if (config.signal && config.signal.aborted) return null;
 
             const adapter = new ModalUIAdapter({
+                cancelText: options.cancelText,
+                onCancel: options.onCancel,
                 headerText: config.modalTitle,
                 initialLoadingText: config.initialLoadingText,
                 generatingResultText: config.generatingResultText,
@@ -883,6 +898,11 @@
             adapter.onStart(query);
 
             let errorHandled = false;
+            const abort = () => {
+                client.abort();
+                adapter.hide();
+            };
+            if (config.signal) config.signal.addEventListener('abort', abort, { once: true });
 
             try {
                 const result = await client.stream(url, requestData, {
@@ -905,11 +925,13 @@
                     }
                 });
 
+                if (config.signal && config.signal.aborted) return null;
                 if (config.onComplete) config.onComplete(result);
                 setTimeout(() => adapter.hide(), config.autoHideDelay);
                 return result;
 
             } catch (error) {
+                if (config.signal && config.signal.aborted) return null;
                 if (!errorHandled) {
                     adapter.onError(error);
                     setTimeout(() => adapter.hide(), config.autoHideDelay);
@@ -918,6 +940,8 @@
                     setTimeout(() => adapter.hide(), config.autoHideDelay);
                 }
                 throw error;
+            } finally {
+                if (config.signal) config.signal.removeEventListener('abort', abort);
             }
         }
     };

@@ -41,6 +41,8 @@ public record SimulationReport(
      * @param combiningAlgorithm      the combining algorithm that was applied
      * @param noPolicyDecision        the no-matching-policy decision configured for the target type
      * @param noPolicyDecisionApplied whether the decision is that no-matching-policy decision
+     * @param assumptions             what the decision was made on without knowing it, as the names of
+     *                                {@code PolicyDecisionEvaluator.Assumption}
      */
     public record DecisionDetail(
             String decision,
@@ -50,7 +52,8 @@ public record SimulationReport(
             List<String> userAuthorities,
             String combiningAlgorithm,
             String noPolicyDecision,
-            boolean noPolicyDecisionApplied) {
+            boolean noPolicyDecisionApplied,
+            List<String> assumptions) {
     }
 
     public record SimulationSummary(

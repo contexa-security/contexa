@@ -24,9 +24,14 @@ import io.contexa.contexaiam.domain.dto.RuleDto;
 import io.contexa.contexaiam.domain.dto.TargetDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictException;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
+import io.contexa.contexacommon.enums.AuditEventCategory;
+import io.contexa.contexacore.autonomous.audit.AuditRecord;
+import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.repository.RoleRepository;
@@ -40,6 +45,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -56,6 +63,14 @@ public class PolicySynchronizationService {
     /** The resources whose state follows the automatic policies; without it their state is left as it is. */
     @Nullable
     private ManagedResourceRepository managedResourceRepository;
+
+    /** Records an automatic policy that a conflict keeps from being written; without it that is only logged. */
+    @Nullable
+    private CentralAuditFacade centralAuditFacade;
+
+    public void setCentralAuditFacade(@Nullable CentralAuditFacade centralAuditFacade) {
+        this.centralAuditFacade = centralAuditFacade;
+    }
 
     public void setManagedResourceRepository(@Nullable ManagedResourceRepository managedResourceRepository) {
         this.managedResourceRepository = managedResourceRepository;
@@ -81,6 +96,13 @@ public class PolicySynchronizationService {
     }
 
     private static final String AUTO_POLICY_PREFIX = "AUTO_POLICY_FOR_";
+    /** The audit action of an automatic policy that was not written, as for the automatic policy of a permission. */
+    static final String SYNC_BLOCKED = "AUTO_POLICY_SYNC_BLOCKED";
+
+    /** Whether the name is one of an automatic policy. */
+    public static boolean isAutomatic(String policyName) {
+        return policyName != null && policyName.startsWith(AUTO_POLICY_PREFIX);
+    }
 
     /**
      * Runs once the transaction that changed the role has committed: run earlier, on another thread, it would not see
@@ -95,7 +117,54 @@ public class PolicySynchronizationService {
         Role role = roleRepository.findByIdWithPermissionsAndResources(event.getRoleId())
                 .orElseThrow(() -> new IllegalArgumentException("Role not found for synchronization: " + event.getRoleId()));
 
-        synchronizePolicyForRole(role);
+        try {
+            synchronizePolicyForRole(role, event.getPreviousRoleName());
+        } catch (PolicyConflictException e) {
+            log.error("The automatic policy of role '{}' was not written, it conflicts with a policy: {}",
+                    role.getRoleName(), e.getMessage());
+            auditBlocked(role, e);
+            // Nothing of the synchronization is kept; the change of the role itself has committed before.
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            }
+        }
+    }
+
+    private void auditBlocked(Role role, PolicyConflictException conflict) {
+        if (centralAuditFacade == null) {
+            return;
+        }
+        centralAuditFacade.recordAsync(AuditRecord.builder()
+                .eventCategory(AuditEventCategory.POLICY_CREATED)
+                .principalName("SYSTEM")
+                .resourceIdentifier(AUTO_POLICY_PREFIX + role.getRoleName())
+                .eventSource("IAM")
+                .action(SYNC_BLOCKED)
+                .decision("BLOCKED")
+                .outcome("CONFLICT")
+                .reason(conflict.getMessage())
+                .build());
+    }
+
+    /**
+     * The names of the policies the automatic policy of the role conflicts with as they stand now, in the severity that
+     * keeps a policy from being saved. Empty when the automatic policy can be written, or when there is none to write.
+     */
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public List<String> policiesConflictingWith(long roleId) {
+        Role role = roleRepository.findByIdWithPermissionsAndResources(roleId).orElse(null);
+        PolicyDto policyDto = role == null ? null : automaticPolicyOf(role).orElse(null);
+        if (policyDto == null) {
+            return List.of();
+        }
+        policyRepository.findByName(policyDto.getName()).ifPresent(own -> policyDto.setId(own.getId()));
+        return policyService.detectConflicts(policyDto).stream()
+                .filter(conflict -> conflict.severity() == PolicyConflictDto.Severity.CRITICAL
+                        || conflict.severity() == PolicyConflictDto.Severity.HIGH)
+                .map(PolicyConflictDto::existingPolicyName)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     @Transactional(transactionManager = "contexaTransactionManager")
@@ -106,22 +175,30 @@ public class PolicySynchronizationService {
         });
     }
 
-    private void synchronizePolicyForRole(Role role) {
-        String policyName = "AUTO_POLICY_FOR_" + role.getRoleName();
+    /**
+     * The automatic policy of the role: the one of its name, or the one of the name it had before a rename, which goes
+     * on under the new name. One found under both names leaves the one of the new name alone.
+     */
+    private Optional<Policy> existingPolicyOf(Role role, @Nullable String previousRoleName) {
+        Optional<Policy> current = policyRepository.findByName(AUTO_POLICY_PREFIX + role.getRoleName());
+        if (previousRoleName == null || previousRoleName.equals(role.getRoleName())
+                // Another role has taken the name since: the policy of that name is the other role's.
+                || roleRepository.findByRoleName(previousRoleName).isPresent()) {
+            return current;
+        }
+        Optional<Policy> former = policyRepository.findByName(AUTO_POLICY_PREFIX + previousRoleName);
+        if (current.isPresent()) {
+            former.ifPresent(policy -> policyService.deleteAutomaticPolicy(policy.getId(),
+                    "Auto-cleanup: role renamed - " + previousRoleName + " to " + role.getRoleName()));
+            return current;
+        }
+        return former;
+    }
 
-        List<TargetDto> targetDtos = role.getRolePermissions().stream()
-                .map(rp -> rp.getPermission().getManagedResource())
-                .filter(Objects::nonNull)
-                .map(mr -> TargetDto.builder()
-                        .targetType(mr.getResourceType().name())
-                        .targetIdentifier(mr.getResourceIdentifier())
-                        .httpMethod(mr.getHttpMethod() != null ? mr.getHttpMethod().name() : "ANY")
-                        .build())
-                .distinct()
-                .toList();
-
-        Optional<Policy> existingPolicy = policyRepository.findByName(policyName);
-        if (targetDtos.isEmpty()) {
+    private void synchronizePolicyForRole(Role role, @Nullable String previousRoleName) {
+        Optional<Policy> existingPolicy = existingPolicyOf(role, previousRoleName);
+        PolicyDto policyDto = automaticPolicyOf(role).orElse(null);
+        if (policyDto == null) {
             // A policy needs a target, and the target is the resource a permission guards: with none, there is nothing
             // for an automatic policy to say. One made before is deleted, as when the role is deleted, instead of being
             // left active with no target and a condition that is always false; the permissions and
@@ -136,6 +213,32 @@ public class PolicySynchronizationService {
                     () -> log.info("Role '{}' holds no permission that guards a resource, so it has no automatic "
                             + "policy to make", role.getRoleName()));
             return;
+        }
+        existingPolicy.ifPresentOrElse(
+                existing -> {
+                    policyDto.setId(existing.getId());
+                    policyService.updatePolicy(policyDto);
+                },
+                () -> policyService.createPolicy(policyDto)
+        );
+        connectResources(role);
+    }
+
+    /** The automatic policy the role has as it stands, empty when no permission of it guards a resource. */
+    private Optional<PolicyDto> automaticPolicyOf(Role role) {
+        List<TargetDto> targetDtos = role.getRolePermissions().stream()
+                .map(rp -> rp.getPermission().getManagedResource())
+                .filter(Objects::nonNull)
+                .map(mr -> TargetDto.builder()
+                        .targetType(mr.getResourceType().name())
+                        .targetIdentifier(mr.getResourceIdentifier())
+                        .httpMethod(mr.getHttpMethod() != null ? mr.getHttpMethod().name() : "ANY")
+                        .build())
+                .distinct()
+                .toList();
+
+        if (targetDtos.isEmpty()) {
+            return Optional.empty();
         }
 
         String permissionsExpression = role.getRolePermissions().stream()
@@ -152,24 +255,15 @@ public class PolicySynchronizationService {
         RuleDto ruleDto = RuleDto.builder()
                 .description("Auto-sync rule for " + role.getRoleName()).conditions(List.of(conditionDto)).build();
 
-        PolicyDto policyDto = PolicyDto.builder()
-                .name(policyName)
+        return Optional.of(PolicyDto.builder()
+                .name(AUTO_POLICY_PREFIX + role.getRoleName())
                 // The role name, not its description: a description in another language would mix with the sentence.
                 .description(String.format("Auto-synchronized policy for role '%s'", role.getRoleName()))
                 .effect(Policy.Effect.ALLOW)
                 .priority(500) 
                 .targets(targetDtos)
                 .rules(List.of(ruleDto))
-                .build();
-
-        existingPolicy.ifPresentOrElse(
-                existing -> {
-                    policyDto.setId(existing.getId());
-                    policyService.updatePolicy(policyDto);
-                },
-                () -> policyService.createPolicy(policyDto)
-        );
-        connectResources(role);
+                .build());
     }
 
     /**

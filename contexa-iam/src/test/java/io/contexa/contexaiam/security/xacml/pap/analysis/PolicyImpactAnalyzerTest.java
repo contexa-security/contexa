@@ -20,6 +20,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties.NoPolicyDecision;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties;
+import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluator;
 import io.contexa.contexacommon.entity.*;
 import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.security.authority.AuthorityResolver;
@@ -58,12 +61,15 @@ class PolicyImpactAnalyzerTest {
     @Mock private RoleHierarchy roleHierarchy;
     @Mock private AuthorityResolver authorityResolver;
 
+    private PolicyCombiningProperties settings;
     private PolicyImpactAnalyzer analyzer;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        analyzer = new PolicyImpactAnalyzer(userRepository, policyRepository, roleHierarchy, authorityResolver);
+        settings = new PolicyCombiningProperties();
+        analyzer = new PolicyImpactAnalyzer(userRepository, policyRepository, authorityResolver,
+                new PolicyDecisionEvaluator(roleHierarchy, new PolicyCombiningEvaluator(), settings));
         // RoleHierarchy returns input as-is by default (no hierarchy expansion)
         when(roleHierarchy.getReachableGrantedAuthorities(anyCollection()))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -100,7 +106,8 @@ class PolicyImpactAnalyzerTest {
 
     private Policy buildPolicy(Long id, String name, Policy.Effect effect,
                                 String targetPath, String httpMethod, String condition) {
-        Policy policy = Policy.builder().id(id).name(name).effect(effect).priority(100).isActive(true).build();
+        Policy policy = Policy.builder().id(id).name(name).effect(effect).priority(100).isActive(true)
+                .approvalStatus(Policy.ApprovalStatus.APPROVED).build();
         PolicyTarget target = PolicyTarget.builder()
                 .policy(policy).targetType("URL").targetIdentifier(targetPath).httpMethod(httpMethod).build();
         policy.getTargets().add(target);
@@ -160,8 +167,9 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
-        @DisplayName("With no existing policy, adding a new ALLOW policy gives every user access")
+        @DisplayName("Where a URL without a policy is denied, a new ALLOW policy gives access to the users who meet it")
         void newAllowPolicyGrantsAccess() {
+            settings.setNoMatchingUrlPolicyDecision(NoPolicyDecision.DENY);
             Policy candidate = buildPolicy(null, "allow-users", Policy.Effect.ALLOW,
                     "/api/users", "GET", "hasAuthority('ROLE_USER')");
             Users user = buildUser(1L, "testuser", "ROLE_USER");
@@ -179,6 +187,7 @@ class PolicyImpactAnalyzerTest {
         @Test
         @DisplayName("a user of a role without the ROLE_ prefix gains access from a policy that asks for the authority the role gives")
         void aRoleWithoutThePrefixGainsAccessByItsAuthority() {
+            settings.setNoMatchingUrlPolicyDecision(NoPolicyDecision.DENY);
             Policy byAuthority = buildPolicy(null, "allow-oneil", Policy.Effect.ALLOW,
                     "/api/users", "GET", SpelLiteral.hasRoleAuthority("O'Neil"));
             Policy byBareName = buildPolicy(null, "allow-oneil-bare", Policy.Effect.ALLOW,
@@ -191,6 +200,42 @@ class PolicyImpactAnalyzerTest {
             assertThat(analyzer.analyze(byAuthority).accessChangeSummary().gained()).isEqualTo(1);
             assertThat(analyzer.analyze(byBareName).accessChangeSummary().gained())
                     .as("nobody holds the bare name of the role").isZero();
+        }
+
+        @Test
+        @DisplayName("Where every signed-in user is let through without a policy, a new ALLOW policy takes access from those who do not meet it")
+        void aNewAllowPolicyTakesAccessFromTheOthers() {
+            Policy candidate = buildPolicy(null, "allow-managers", Policy.Effect.ALLOW,
+                    "/api/users", "GET", "hasAuthority('ROLE_MANAGER')");
+            Users manager = buildUser(1L, "manager", "ROLE_MANAGER");
+            Users user = buildUser(2L, "user", "ROLE_USER");
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of());
+            when(userRepository.findAll()).thenReturn(List.of(manager, user));
+
+            PolicyImpactReport report = analyzer.analyze(candidate);
+
+            assertThat(report.accessChangeSummary().lost()).isEqualTo(1);
+            assertThat(report.accessChangeSummary().gained()).isZero();
+            assertThat(report.accessChangeSummary().unchanged()).isEqualTo(1);
+            assertThat(report.affectedUsers()).singleElement()
+                    .satisfies(affected -> assertThat(affected.username()).isEqualTo("user"));
+        }
+
+        @Test
+        @DisplayName("An edited policy is compared with what it was, not added beside itself")
+        void anEditedPolicyReplacesItself() {
+            Policy stored = buildPolicy(7L, "deny-users", Policy.Effect.DENY,
+                    "/api/users", "GET", "hasAuthority('ROLE_USER')");
+            Policy edited = buildPolicy(7L, "deny-users", Policy.Effect.DENY,
+                    "/api/users", "GET", "hasAuthority('ROLE_GUEST')");
+            Users user = buildUser(1L, "user", "ROLE_USER");
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of(stored));
+            when(userRepository.findAll()).thenReturn(List.of(user));
+
+            PolicyImpactReport report = analyzer.analyze(edited);
+
+            assertThat(report.accessChangeSummary().gained()).isEqualTo(1);
+            assertThat(report.accessChangeSummary().lost()).isZero();
         }
 
         @Test
@@ -400,6 +445,7 @@ class PolicyImpactAnalyzerTest {
         @Test
         @DisplayName("An AI condition (#ai.) counts as a match in the impact analysis")
         void aiConditionAssumedMatch() {
+            settings.setNoMatchingUrlPolicyDecision(NoPolicyDecision.DENY);
             Policy candidate = buildPolicy(null, "ai-policy", Policy.Effect.ALLOW,
                     "/api/secured", "GET", "#ai.isAllowed()");
             Users user = buildUser(1L, "user", "ROLE_USER");

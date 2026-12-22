@@ -78,6 +78,9 @@ public class ResourceRegistryServiceImpl implements ResourceRegistryService {
      */
     static final String DISABLE_OLLAMA_THINKING = "disableOllamaThinking";
 
+    /** No policy has it: the policies that target a resource are counted with none left out. */
+    private static final long NO_POLICY = -1L;
+
     private final List<ResourceScanner> scanners;
     private final ManagedResourceRepository managedResourceRepository;
     private final PermissionCatalogService permissionCatalogService;
@@ -146,21 +149,17 @@ public class ResourceRegistryServiceImpl implements ResourceRegistryService {
                 .filter(Objects::nonNull)
                 .toList();
 
-        Map<String, List<ManagedResource>> groupedByIdentifier = discoveredResources.stream()
-                .collect(Collectors.groupingBy(ManagedResource::getResourceIdentifier));
-
-        groupedByIdentifier.forEach((identifier, list) -> {
-            if (list.size() > 1) {
-//                log.error("Resource identifier conflict detected: '{}' found in {} scanners, using first occurrence", identifier, list.size());
-            }
-        });
-
-
-        Map<String, ManagedResource> discoveredResourcesMap = groupedByIdentifier.entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().get(0)));
+        // One row per address: handlers of the same address for different HTTP methods make one resource of any method,
+        // so that a policy on it guards every one of them and not only the first found.
+        Map<String, ManagedResource> discoveredResourcesMap = new LinkedHashMap<>();
+        discoveredResources.forEach(discovered -> discoveredResourcesMap.merge(discovered.getResourceIdentifier(),
+                discovered, ResourceRegistryServiceImpl::asOneResource));
 
         Map<String, ManagedResource> existingResourcesMap = managedResourceRepository.findAllWithPermission().stream()
                 .collect(Collectors.toMap(ManagedResource::getResourceIdentifier, Function.identity()));
+
+        existingResourcesMap.values().forEach(existing ->
+                followHttpMethod(existing, discoveredResourcesMap.get(existing.getResourceIdentifier())));
 
         List<ManagedResource> newResources = discoveredResourcesMap.values().stream()
                 .filter(discovered -> !existingResourcesMap.containsKey(discovered.getResourceIdentifier()))
@@ -190,6 +189,48 @@ public class ResourceRegistryServiceImpl implements ResourceRegistryService {
         synchronizeResourcePolicyStatus();
     }
 
+
+    /** The first resource found at an address, of any HTTP method when another handler answers the address to another. */
+    private static ManagedResource asOneResource(ManagedResource first, ManagedResource other) {
+        if (first.getResourceType() == ManagedResource.ResourceType.URL && methodOf(first) != methodOf(other)
+                && methodOf(first) != ManagedResource.HttpMethod.ANY) {
+            if (first.getDescription() != null) {
+                first.setDescription(first.getDescription().replace("[" + first.getHttpMethod() + "]", "[ANY]"));
+            }
+            first.setHttpMethod(ManagedResource.HttpMethod.ANY);
+        }
+        return first;
+    }
+
+    private static ManagedResource.HttpMethod methodOf(ManagedResource resource) {
+        return resource.getHttpMethod() != null ? resource.getHttpMethod() : ManagedResource.HttpMethod.ANY;
+    }
+
+    /**
+     * A registered address takes the HTTP method its handlers have now. One a policy targets keeps the method the policy
+     * was made for, and is named in the log: changing it here would change whom a policy in force lets through.
+     */
+    private void followHttpMethod(ManagedResource existing, ManagedResource discovered) {
+        if (discovered == null || existing.getResourceType() != ManagedResource.ResourceType.URL
+                || methodOf(existing) == methodOf(discovered)) {
+            return;
+        }
+        if (isTargeted(existing)) {
+            log.warn("Resource '{}' answers HTTP method {} but its policy was made for {}. Make its policy again to guard "
+                    + "every method.", existing.getResourceIdentifier(), methodOf(discovered), methodOf(existing));
+            return;
+        }
+        existing.setHttpMethod(methodOf(discovered));
+        if (existing.getPermission() != null && existing.getPermission().isAutoCreated()) {
+            existing.getPermission().setActionType(methodOf(discovered).name());
+        }
+        managedResourceRepository.save(existing);
+    }
+
+    private boolean isTargeted(ManagedResource resource) {
+        return resource.getResourceType() != null && policyRepository.countOtherPoliciesForTarget(
+                resource.getResourceType().name(), resource.getResourceIdentifier(), NO_POLICY) > 0;
+    }
 
     private void synchronizeResourcePolicyStatus() {
         List<ManagedResource> connectedResources = managedResourceRepository
@@ -443,9 +484,16 @@ public class ResourceRegistryServiceImpl implements ResourceRegistryService {
         ManagedResource resource = managedResourceRepository.findById(resourceId)
                 .orElseThrow(() -> new IllegalArgumentException("Resource not found with ID: " + resourceId));
 
-        resource.setFriendlyName(metadataDto.getFriendlyName());
-        resource.setDescription(metadataDto.getDescription());
-        resource.setStatus(ManagedResource.Status.PERMISSION_CREATED);
+        // A name or a description that was not given leaves the one the resource has.
+        if (metadataDto.getFriendlyName() != null && !metadataDto.getFriendlyName().isBlank()) {
+            resource.setFriendlyName(metadataDto.getFriendlyName());
+        }
+        if (metadataDto.getDescription() != null) {
+            resource.setDescription(metadataDto.getDescription());
+        }
+        // A resource a policy already targets is connected to it from the start.
+        resource.setStatus(isTargeted(resource)
+                ? ManagedResource.Status.POLICY_CONNECTED : ManagedResource.Status.PERMISSION_CREATED);
 
         ManagedResource savedResource = managedResourceRepository.save(resource);
 

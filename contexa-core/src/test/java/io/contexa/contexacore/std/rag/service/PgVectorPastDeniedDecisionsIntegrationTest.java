@@ -112,6 +112,19 @@ class PgVectorPastDeniedDecisionsIntegrationTest {
     }
 
     @Test
+    @DisplayName("A CHALLENGE a failed analysis left is no past decision about the user; one the model decided stays")
+    void anActionOfAFailedAnalysisIsNotAPastDeniedDecision() {
+        Document failed = record("12", "suspicious", "alice", "EXPORT", "2026-10-12T09:00:00", "s-old");
+        failed.getMetadata().put("technicalFallbackApplied", true);
+        Document decided = record("13", "suspicious", "alice", "EXPORT", "2026-10-12T08:00:00", "s-old");
+        decided.getMetadata().put("technicalFallbackApplied", false);
+        store.add(List.of(failed, decided));
+        List<Document> denied = query.deniedDecisions(new PastRecordScope("alice", PURPOSE, "EXPORT", List.of("s-now")),
+                LocalDateTime.of(2026, 9, 14, 3, 17), PastDeniedDecisions.LIMIT);
+        assertThat(denied).extracting(Document::getId).containsExactly(id("13"), id("01"), id("02"));
+    }
+
+    @Test
     @DisplayName("A verification writes its outcome on the decisions record")
     void aVerificationWritesItsOutcomeOnTheDecisionsRecord() {
         assertThat(query.recordOutcome(id("01"), PastDeniedDecisions.VERIFIED_BY_STEP_UP)).isTrue();

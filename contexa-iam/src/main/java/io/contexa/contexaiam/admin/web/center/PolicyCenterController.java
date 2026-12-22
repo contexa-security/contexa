@@ -23,6 +23,7 @@ import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyFullVal
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyPageResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyQuickCreateResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceResponse;
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleGapResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicySpelPermissionResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicySystemStatsResponse;
@@ -52,6 +53,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Policy Center - unified policy management controller.
@@ -143,6 +145,15 @@ public class PolicyCenterController {
             @RequestParam(required = false) String keyword,
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(policyCenterQueryService.getAvailablePermissions(roleIds, keyword, pageable));
+    }
+
+    /** The roles some holders have without any of the CRUD permissions chosen: the quick mode warns before it creates. */
+    @GetMapping("/api/role-gaps")
+    @ResponseBody
+    public ResponseEntity<List<PolicyRoleGapResponse>> getRoleGaps(
+            @RequestParam Set<Long> roleIds,
+            @RequestParam Set<String> crudPermissions) {
+        return ResponseEntity.ok(policyCenterQueryService.getRoleGaps(roleIds, crudPermissions));
     }
 
     @PostMapping("/api/quick-create")

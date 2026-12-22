@@ -37,6 +37,7 @@ import io.contexa.contexacommon.repository.UserRepository;
 import io.contexa.contexacommon.repository.UserRolePermissionRepository;
 import io.contexa.contexacommon.repository.UserRoleRepository;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
+import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessActionResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessCenterStats;
@@ -68,15 +69,18 @@ import java.util.Set;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @RequiredArgsConstructor
 @Slf4j
 @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
-public class AccessCenterService {
+public class AccessCenterService implements ApplicationEventPublisherAware {
 
     private final UserRepository userRepository;
     private final UserRoleRepository userRoleRepository;
@@ -94,6 +98,21 @@ public class AccessCenterService {
     static final String USER_GROUPS_ASSIGNED = "USER_GROUPS_ASSIGNED";
     static final String USER_ROLES_ASSIGNED = "USER_ROLES_ASSIGNED";
     static final String GROUP_ROLES_ASSIGNED = "GROUP_ROLES_ASSIGNED";
+
+    /** Tells the open sessions that what accounts may do has changed; without it they learn of it at the next sign-in. */
+    private ApplicationEventPublisher eventPublisher;
+
+    @Override
+    public void setApplicationEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    /** Said in the transaction of the change: the listeners run once it has committed. */
+    private void authoritiesChanged() {
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new UserAuthoritiesChangedEvent());
+        }
+    }
 
     /** Records the role assignments of the access center. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
@@ -242,6 +261,7 @@ public class AccessCenterService {
         });
         lastAdministratorGuard.refuseLosingTheLast(user, wasActiveAdministrator);
         userRepository.save(user);
+        authoritiesChanged();
         auditAssignment(USER_GROUPS_ASSIGNED, user.getUsername(), "userId", userId, "groups",
                 names(user.getUserGroups(), userGroup -> userGroup.getGroup() != null ? userGroup.getGroup().getName() : null));
 
@@ -319,6 +339,7 @@ public class AccessCenterService {
         lastAdministratorGuard.refuseLosingTheLast(user, wasActiveAdministrator);
 
         userRepository.save(user);
+        authoritiesChanged();
         auditAssignment(USER_ROLES_ASSIGNED, user.getUsername(), "userId", userId, "roles",
                 names(user.getUserRoles(), userRole -> userRole.getRole() != null ? userRole.getRole().getRoleName() : null));
         return new AccessActionResponse(true, "Direct roles updated successfully.");
@@ -427,6 +448,7 @@ public class AccessCenterService {
 
         groupRepository.save(group);
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators);
+        authoritiesChanged();
         auditAssignment(GROUP_ROLES_ASSIGNED, group.getName(), "groupId", groupId, "roles",
                 names(group.getGroupRoles(), groupRole -> groupRole.getRole() != null ? groupRole.getRole().getRoleName() : null));
         return new AccessActionResponse(true, "Group roles updated successfully.");
@@ -443,8 +465,16 @@ public class AccessCenterService {
                 .toList();
     }
 
+    /**
+     * The role as it is stored now. The one the role service keeps in its cache may be from before a change another
+     * screen made, and saving it back would undo that change. A role that is not there is refused by the service.
+     */
+    private Role currentRole(Long roleId) {
+        return roleService.findRole(roleId).orElseGet(() -> roleService.getRole(roleId));
+    }
+
     public AccessRoleDetailResponse getRoleDetail(Long roleId) {
-        Role role = roleService.getRole(roleId);
+        Role role = currentRole(roleId);
 
         List<AccessPermissionSummaryResponse> permissions = role.getRolePermissions().stream()
                 .map(rp -> new AccessPermissionSummaryResponse(
@@ -474,9 +504,21 @@ public class AccessCenterService {
 
     @Transactional(transactionManager = "contexaTransactionManager")
     public AccessActionResponse updateRolePermissions(Long roleId, UpdateRolePermissionsRequest request) {
-        Role role = roleService.getRole(roleId);
+        lastAdministratorGuard.serializeChanges();
+        Role role = currentRole(roleId);
         roleService.updateRole(role, request.permissionIdsOrEmpty());
         return new AccessActionResponse(true, "Role permissions updated successfully.");
+    }
+
+    /** The policies the automatic policy of the role conflicts with; empty when none does or they cannot be read. */
+    @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
+    public List<String> policiesBlockingAutomaticPolicy(Long roleId) {
+        try {
+            return roleService.policiesBlockingAutomaticPolicy(roleId);
+        } catch (Exception e) {
+            log.error("Could not look for the policies that block the automatic policy of role {}", roleId, e);
+            return List.of();
+        }
     }
 
     private static final Set<String> CRUD_PERMISSION_NAMES =

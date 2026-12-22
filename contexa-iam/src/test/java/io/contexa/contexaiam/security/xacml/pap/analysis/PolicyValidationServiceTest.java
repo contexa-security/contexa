@@ -111,8 +111,8 @@ class PolicyValidationServiceTest {
         }
 
         @Test
-        @DisplayName("canCreate=true with only HIGH conflicts (warning only)")
-        void highConflictAllows() {
+        @DisplayName("canCreate=false on a HIGH conflict, as the creation refuses it")
+        void highConflictBlocks() {
             when(conflictAnalyzer.analyze(any())).thenReturn(List.of(
                     new PolicyConflictDto(null, "new", 1L, "existing",
                             "Wildcard overlap", Severity.HIGH)));
@@ -120,8 +120,8 @@ class PolicyValidationServiceTest {
 
             PolicyValidationReport report = service.validate(buildPolicy(null, "warned"));
 
-            assertThat(report.canCreate()).isTrue();
-            assertThat(report.hasWarnings()).isTrue();
+            assertThat(report.canCreate()).isFalse();
+            assertThat(report.blockedReason()).isNotBlank();
         }
 
         @Test
