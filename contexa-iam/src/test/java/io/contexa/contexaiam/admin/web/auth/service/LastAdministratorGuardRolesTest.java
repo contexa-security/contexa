@@ -101,6 +101,21 @@ class LastAdministratorGuardRolesTest {
     }
 
     @Test
+    @DisplayName("a role called without ROLE_ is read by the authority it gives, as the console runs on the hierarchy")
+    void aRoleWithoutThePrefixIsReadByItsAuthority() {
+        when(roles.findAll()).thenReturn(List.of(admin, role(7L, "chief")));
+        when(users.findEnabledOwnUsernamesHoldingAnyRole(anyCollection(), any(Pageable.class))).thenAnswer(call -> {
+            Collection<Long> roleIds = call.getArgument(0);
+            return roleIds.contains(7L) ? List.of("root") : List.<String>of();
+        });
+
+        assertThatThrownBy(() -> guard.refuseRolesAboveAdministrator("chief>ROLE_ADMIN"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("chief");
+        assertThatCode(() -> guard.refuseLosingEveryAdministrator(List.of("root"), "chief > ROLE_ADMIN"))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     @DisplayName("a hierarchy below ROLE_ADMIN, or none, goes on")
     void aHierarchyBelowTheAdministratorGoesOn() {
         guard.refuseRolesAboveAdministrator("ROLE_ADMIN > ROLE_SUPERVISOR\nROLE_SUPERVISOR > ROLE_USER");

@@ -15,6 +15,8 @@
  */
 package io.contexa.contexaiam.admin.web.center.dto;
 
+import io.contexa.contexacommon.entity.Permission;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -47,11 +49,21 @@ public final class AccessCenterDtos {
     public record AccessActionResponse(
             boolean success,
             String message,
-            List<String> blockingPolicies
+            List<String> blockingPolicies,
+            String policyRefusal,
+            List<String> openedTargets
     ) {
         public AccessActionResponse(boolean success, String message) {
             this(success, message, null);
         }
+
+        public AccessActionResponse(boolean success, String message, List<String> blockingPolicies) {
+            this(success, message, blockingPolicies, null, null);
+        }
+    }
+
+    /** What saving the permissions of a role would leave without a policy: addresses, and methods. */
+    public record AccessRolePermissionCheckResponse(List<String> openedTargets) {
     }
 
     public record AccessUserSummaryResponse(
@@ -157,12 +169,23 @@ public final class AccessCenterDtos {
     ) {
     }
 
+    /** A permission; {@code guardsResource} when an address or method is linked to it. */
     public record AccessPermissionSummaryResponse(
             Long id,
             String name,
             String friendlyName,
-            String description
+            String description,
+            boolean guardsResource
     ) {
+        public static AccessPermissionSummaryResponse from(Permission permission) {
+            return new AccessPermissionSummaryResponse(
+                    permission.getId(),
+                    permission.getName(),
+                    permission.getFriendlyName(),
+                    permission.getDescription(),
+                    permission.getManagedResource() != null
+            );
+        }
     }
 
     public record AccessPermissionSourceResponse(

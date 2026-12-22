@@ -71,6 +71,9 @@
                                 <option value="" th:text="#{common.select.prompt}">-- Select --</option>
                                 <option value="URL">URL</option>
                                 <option value="METHOD">METHOD</option>
+                                <!--/* A value that is none of these, as a permission made by an application has, is kept. */-->
+                                <option th:unless="${#strings.isEmpty(permission.targetType) or permission.targetType == 'URL' or permission.targetType == 'METHOD'}"
+                                        th:value="${permission.targetType}" th:text="${permission.targetType}"></option>
                             </select>
                         </div>
 
@@ -85,6 +88,8 @@
                                 <option value="EXECUTE">EXECUTE</option>
                                 <option value="DELETE">DELETE</option>
                                 <option value="ALL">ALL</option>
+                                <option th:unless="${#strings.isEmpty(permission.actionType) or permission.actionType == 'READ' or permission.actionType == 'WRITE' or permission.actionType == 'EXECUTE' or permission.actionType == 'DELETE' or permission.actionType == 'ALL'}"
+                                        th:value="${permission.actionType}" th:text="${permission.actionType}"></option>
                             </select>
                         </div>
                     </div>

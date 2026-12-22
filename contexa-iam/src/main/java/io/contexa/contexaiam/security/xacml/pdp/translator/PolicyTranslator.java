@@ -173,7 +173,10 @@ public class PolicyTranslator {
                 subjectType = "Group";
             } else {
                 
-                String friendlyName = permissionRepository.findByName(auth).map(p -> p.getDescription()).orElse(auth);
+                // Named by its authority, which is not the name of a permission called in lower case.
+                String friendlyName = permissionRepository.findByName(auth)
+                        .or(() -> permissionRepository.findAllByNameIn(Set.of(auth)).stream().findFirst())
+                        .map(p -> p.getDescription()).orElse(auth);
                 actionDescs.add(friendlyName);
             }
         }

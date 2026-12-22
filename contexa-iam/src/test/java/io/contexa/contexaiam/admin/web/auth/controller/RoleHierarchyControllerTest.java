@@ -20,6 +20,7 @@ import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.auth.service.impl.RoleHierarchyService;
 import io.contexa.contexaiam.admin.web.auth.dto.RoleHierarchyDtos.ActiveHierarchyView;
 import io.contexa.contexaiam.domain.dto.RoleHierarchyDto;
+import io.contexa.contexaiam.domain.dto.RoleMetadataDto;
 import io.contexa.contexaiam.domain.entity.RoleHierarchyEntity;
 import io.contexa.contexacommon.entity.Group;
 import io.contexa.contexacommon.entity.Role;
@@ -286,6 +287,32 @@ class RoleHierarchyControllerTest {
 
             RoleHierarchyDto resultDto = (RoleHierarchyDto) model.getAttribute("hierarchy");
             assertThat(resultDto.getHierarchyPairs()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("every role a relation names is offered, so that saving the hierarchy loses none of them")
+        @SuppressWarnings("unchecked")
+        void everyRoleOfARelationIsOffered() {
+            String hs = "ROLE_ADMIN > ROLE_OFF\nROLE_OFF > ROLE_WRITTEN\nROLE_WRITTEN > staff\nstaff > ROLE_GONE";
+            when(roleHierarchyService.getRoleHierarchy(1L)).thenReturn(Optional.of(buildEntity(1L, hs, "H", true)));
+            when(groupService.getAllGroups()).thenReturn(Collections.emptyList());
+            when(roleHierarchyService.getAllRoleHierarchies()).thenReturn(Collections.emptyList());
+            Role admin = Role.builder().id(1L).roleName("ROLE_ADMIN").enabled(true).build();
+            Role off = Role.builder().id(2L).roleName("ROLE_OFF").roleDesc("Closed team").enabled(false).build();
+            Role written = Role.builder().id(3L).roleName("ROLE_WRITTEN").enabled(true).expression(true).build();
+            Role unused = Role.builder().id(4L).roleName("ROLE_UNUSED").enabled(true).expression(true).build();
+            Role staff = Role.builder().id(5L).roleName("Staff").enabled(true).build();
+            when(roleService.getRolesWithoutExpression()).thenReturn(List.of(admin, off, staff));
+            when(roleService.getRoles()).thenReturn(List.of(admin, off, written, unused, staff));
+            RoleHierarchyController mapped = new RoleHierarchyController(roleHierarchyService, new ModelMapper(),
+                    roleService, groupService, messageSource);
+
+            Model model = new ConcurrentModel();
+            mapped.roleHierarchyDetails(1L, model, new RedirectAttributesModelMap());
+
+            List<RoleMetadataDto> offered = (List<RoleMetadataDto>) model.getAttribute("allRoles");
+            assertThat(offered).extracting(RoleMetadataDto::getRoleName)
+                    .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_OFF", "ROLE_WRITTEN", "Staff", "staff", "ROLE_GONE");
         }
 
         @Test

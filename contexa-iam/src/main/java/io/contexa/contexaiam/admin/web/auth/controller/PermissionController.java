@@ -22,6 +22,7 @@ import io.contexa.contexaiam.domain.dto.PermissionDto;
 import io.contexa.contexaiam.domain.entity.FunctionCatalog;
 import io.contexa.contexaiam.admin.web.metadata.service.FunctionCatalogService;
 import io.contexa.contexacommon.entity.Permission;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.MessageSource;
@@ -121,7 +122,9 @@ public class PermissionController {
             String previousName = permissionService.nameOf(id).orElse(null);
             Permission permission = permissionService.updatePermission(id, permissionDto);
             ra.addFlashAttribute("message", msg("msg.permission.updated", permission.getName()));
-            if (previousName != null && !previousName.equals(permission.getName())) {
+            // A condition asks for the authority the permission gives, which another case of the same name does not change.
+            if (previousName != null && !PermissionAuthority.authorityOf(previousName)
+                    .equals(PermissionAuthority.authorityOf(permission.getName()))) {
                 warnOfPoliciesNaming(previousName, ra);
             }
             return "redirect:/contexa/admin/permissions";

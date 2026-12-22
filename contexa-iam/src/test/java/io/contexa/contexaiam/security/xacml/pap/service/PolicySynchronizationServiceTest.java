@@ -24,27 +24,36 @@ import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.entity.RolePermission;
 import io.contexa.contexacommon.repository.RoleRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
 import io.contexa.contexaiam.domain.dto.PolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
+import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.AuthorityProbe;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.event.TransactionalEventListenerFactory;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
 import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -53,9 +62,11 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -97,7 +108,7 @@ class PolicySynchronizationServiceTest {
     }
 
     @Test
-    @DisplayName("a role and a permission named to end their literal are each asked for as they are, the role by its authority")
+    @DisplayName("a role and a permission named to end their literal are each asked for as one name, by the authority they give")
     void namesThatWouldEndTheirLiteralAreAskedForAsTheyAre() {
         String name = AuthorityProbe.ALWAYS_TRUE_NAME;
         String given = RoleAuthority.authorityOf(name);
@@ -114,9 +125,10 @@ class PolicySynchronizationServiceTest {
         AuthorityProbe.Outcome nobody = AuthorityProbe.evaluate(expression, "R&D", "Ops");
         assertThat(nobody.granted()).isFalse();
         assertThat(nobody.asked()).containsExactly(given);
-        AuthorityProbe.Outcome holder = AuthorityProbe.evaluate(expression, given, name);
+        String permission = PermissionAuthority.authorityOf(name);
+        AuthorityProbe.Outcome holder = AuthorityProbe.evaluate(expression, given, permission);
         assertThat(holder.granted()).isTrue();
-        assertThat(holder.asked()).containsExactly(given, name);
+        assertThat(holder.asked()).containsExactly(given, permission);
     }
 
     @Test
@@ -173,6 +185,23 @@ class PolicySynchronizationServiceTest {
         verify(policyService).createPolicy(captor.capture());
         assertThat(captor.getValue().getRules().get(0).getConditions().get(0).getExpression())
                 .isEqualTo("hasAuthority('ROLE_SALES') and (hasAuthority('READ'))");
+    }
+
+    @Test
+    @DisplayName("a permission is asked for by the authority it gives its holders, not by a name in lower case")
+    void aPermissionIsAskedForByTheAuthorityItGives() {
+        when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
+        Role role = role("ROLE_SALES", "read_orders", true);
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role));
+        String given = new PermissionAuthority(role.getRolePermissions().iterator().next().getPermission()).getAuthority();
+
+        service().handleRolePermissionsChange(new RolePermissionsChangedEvent(7L));
+
+        ArgumentCaptor<PolicyDto> captor = ArgumentCaptor.forClass(PolicyDto.class);
+        verify(policyService).createPolicy(captor.capture());
+        String expression = captor.getValue().getRules().get(0).getConditions().get(0).getExpression();
+        assertThat(AuthorityProbe.evaluate(expression, "ROLE_SALES", given).granted()).as(expression).isTrue();
+        assertThat(AuthorityProbe.evaluate(expression, "ROLE_SALES").granted()).isFalse();
     }
 
     @Test
@@ -270,7 +299,7 @@ class PolicySynchronizationServiceTest {
     }
 
     /** A transaction manager that keeps nothing: what matters here is when its transactions commit or roll back. */
-    private static final class InMemoryTransactions extends AbstractPlatformTransactionManager {
+    private static class InMemoryTransactions extends AbstractPlatformTransactionManager {
 
         @Override
         protected Object doGetTransaction() {
@@ -365,5 +394,108 @@ class PolicySynchronizationServiceTest {
                 new PolicyConflictDto(null, "a", 1L, "deny-one", "d", PolicyConflictDto.Severity.HIGH),
                 new PolicyConflictDto(null, "a", 2L, "minor", "d", PolicyConflictDto.Severity.LOW)));
         assertThat(service.policiesConflictingWith(7L)).containsExactly("deny-one");
+    }
+
+    @Test
+    @DisplayName("why an automatic policy cannot be written is asked of the policies that would save it")
+    void whyAnAutomaticPolicyCannotBeWritten() {
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_SALES", "READ", true)));
+        when(roleRepository.findByIdWithPermissionsAndResources(8L)).thenReturn(Optional.of(role("ROLE_PLAIN", "READ", false)));
+        when(policyService.refusalOf(any())).thenReturn(Optional.of("The condition is too long."));
+
+        assertThat(service().refusalOf(7L)).contains("The condition is too long.");
+        assertThat(service().refusalOf(8L)).as("no automatic policy to write").isEmpty();
+        assertThat(service().refusalOf(9L)).as("no such role").isEmpty();
+    }
+
+    @Test
+    @DisplayName("what a smaller automatic policy leaves open is asked with the targets it keeps, of its own policy alone")
+    void whatASmallerAutomaticPolicyLeavesOpen() {
+        PolicyTarget orders = PolicyTarget.builder().targetType("URL").targetIdentifier("/orders").httpMethod("GET").build();
+        Policy automatic = Policy.builder().id(70L).name("AUTO_POLICY_FOR_ROLE_SALES").targets(Set.of(orders)).build();
+        when(policyRepository.findByName("AUTO_POLICY_FOR_ROLE_SALES")).thenReturn(Optional.of(automatic));
+        Permission kept = role("ROLE_SALES", "READ", true).getRolePermissions().iterator().next().getPermission();
+        Permission free = Permission.builder().id(9L).name("WRITE").build();
+        UnprotectedTargetFinder finder = mock(UnprotectedTargetFinder.class);
+        when(finder.leftWithoutPolicy(any(), any(), any())).thenReturn(List.of("GET /orders"));
+        PolicySynchronizationService service = service();
+        assertThat(service.targetsLeftOpen("ROLE_SALES", List.of(kept))).as("nothing to ask").isEmpty();
+        service.setUnprotectedTargetFinder(finder);
+
+        assertThat(service.targetsLeftOpen("ROLE_SALES", List.of(kept, free))).containsExactly("GET /orders");
+        assertThat(service.targetsLeftOpen("ROLE_NONE", List.of())).as("no automatic policy").isEmpty();
+
+        ArgumentCaptor<Collection<PolicyTarget>> targetsKept = ArgumentCaptor.captor();
+        verify(finder).leftWithoutPolicy(eq(automatic.getTargets()), eq(Set.of(70L)), targetsKept.capture());
+        assertThat(targetsKept.getValue()).singleElement().satisfies(target -> {
+            assertThat(target.getTargetType()).isEqualTo(kept.getManagedResource().getResourceType().name());
+            assertThat(target.getTargetIdentifier()).isEqualTo(kept.getManagedResource().getResourceIdentifier());
+        });
+    }
+
+    @Test
+    @DisplayName("whatever keeps an automatic policy from being written is recorded with its reason, not only a conflict")
+    void everyFailureIsRecorded() {
+        when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_SALES", "READ", true)));
+        CentralAuditFacade audit = mock(CentralAuditFacade.class);
+        PolicySynchronizationService service = service();
+        service.setCentralAuditFacade(audit);
+
+        doThrow(new IllegalArgumentException("the condition is too long")).when(policyService).createPolicy(any());
+        assertThatCode(() -> service.handleRolePermissionsChange(new RolePermissionsChangedEvent(7L)))
+                .doesNotThrowAnyException();
+        // the database refuses what was written
+        doReturn(null).when(policyService).createPolicy(any());
+        doThrow(new DataIntegrityViolationException("duplicate key")).when(policyRepository).flush();
+        assertThatCode(() -> service.handleRolePermissionsChange(new RolePermissionsChangedEvent(7L)))
+                .doesNotThrowAnyException();
+        // the role is not there any more
+        assertThatCode(() -> service.handleRolePermissionsChange(new RolePermissionsChangedEvent(8L)))
+                .doesNotThrowAnyException();
+
+        ArgumentCaptor<AuditRecord> recorded = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(audit, times(3)).recordAsync(recorded.capture());
+        assertThat(recorded.getAllValues()).allSatisfy(record -> {
+            assertThat(record.getAction()).isEqualTo("AUTO_POLICY_SYNC_BLOCKED");
+            assertThat(record.getDecision()).isEqualTo("BLOCKED");
+            assertThat(record.getOutcome()).isEqualTo("FAILED");
+        });
+        assertThat(recorded.getAllValues()).extracting(AuditRecord::getReason).satisfiesExactly(
+                reason -> assertThat(reason).contains("the condition is too long"),
+                reason -> assertThat(reason).contains("duplicate key"),
+                reason -> assertThat(reason).contains("8"));
+        assertThat(recorded.getAllValues().get(0).getResourceIdentifier()).isEqualTo("AUTO_POLICY_FOR_ROLE_SALES");
+    }
+
+    @Test
+    @DisplayName("a synchronisation that failed is rolled back, and the thread that ran it is not told of an exception")
+    void aFailedSynchronisationIsRolledBack() {
+        when(policyRepository.findByName(anyString())).thenReturn(Optional.empty());
+        when(roleRepository.findByIdWithPermissionsAndResources(7L)).thenReturn(Optional.of(role("ROLE_SALES", "READ", true)));
+        doThrow(new IllegalArgumentException("the condition is too long")).when(policyService).createPolicy(any());
+        AtomicInteger committed = new AtomicInteger();
+        AtomicInteger rolledBack = new AtomicInteger();
+        InMemoryTransactions transactions = new InMemoryTransactions() {
+            @Override
+            protected void doCommit(DefaultTransactionStatus status) {
+                committed.incrementAndGet();
+            }
+
+            @Override
+            protected void doRollback(DefaultTransactionStatus status) {
+                rolledBack.incrementAndGet();
+            }
+        };
+        ProxyFactory proxied = new ProxyFactory(service());
+        proxied.setProxyTargetClass(true);
+        proxied.addAdvice(new TransactionInterceptor((TransactionManager) transactions,
+                new AnnotationTransactionAttributeSource()));
+
+        ((PolicySynchronizationService) proxied.getProxy())
+                .handleRolePermissionsChange(new RolePermissionsChangedEvent(7L));
+
+        assertThat(rolledBack.get()).isEqualTo(1);
+        assertThat(committed.get()).isZero();
     }
 }

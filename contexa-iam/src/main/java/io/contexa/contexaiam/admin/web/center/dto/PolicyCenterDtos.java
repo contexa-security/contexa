@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.center.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.FullValidationReport;
@@ -88,12 +89,14 @@ public final class PolicyCenterDtos {
 
     /**
      * A role of a policy that some of its holders were given without any of the permissions the policy asks for: with
-     * the role alone they do not meet its condition.
+     * the role alone they do not meet its condition. {@code groups} and {@code accounts} were given the role itself;
+     * {@code inherited} has the ones that have it from a role above it in the role hierarchy.
      */
     public record PolicyRoleGapResponse(
             String roleName,
             long groups,
-            long accounts
+            long accounts,
+            List<InheritedRoleGap> inherited
     ) {
     }
 

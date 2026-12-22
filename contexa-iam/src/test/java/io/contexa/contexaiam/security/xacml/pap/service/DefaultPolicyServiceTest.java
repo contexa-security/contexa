@@ -26,6 +26,7 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
 import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
@@ -461,6 +462,15 @@ class DefaultPolicyServiceTest {
         }
 
         @Test
+        @DisplayName("what a save would refuse is told without saving, for a caller that has nobody to throw it at")
+        void whatASaveWouldRefuseIsToldBefore() {
+            assertThat(policyService.refusalOf(form("p", "/x", "hasRole('USER') and '" + "x".repeat(2040) + "' != ''")))
+                    .contains("msg.input.too.long");
+            assertThat(policyService.refusalOf(form("p", "/x", "hasRole('USER')"))).isEmpty();
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("an edit is checked the same way, after the policy is found, and a blank name is refused")
         void anEditIsCheckedTheSameWay() {
             Policy existing = createPolicyWithCondition(12L, "existing", "hasRole('USER')");
@@ -625,9 +635,10 @@ class DefaultPolicyServiceTest {
         }
 
         @Test
-        @DisplayName("a permission named to end its literal is asked for as it is, and is found again for the change event")
-        void aPermissionNamedToEndItsLiteralIsAskedForAsItIs() {
+        @DisplayName("a permission named to end its literal is asked for by its authority, and is found again for the change event")
+        void aPermissionNamedToEndItsLiteralIsAskedForByItsAuthority() {
             String name = AuthorityProbe.ALWAYS_TRUE_NAME;
+            String given = PermissionAuthority.authorityOf(name);
             Permission permission = mock(Permission.class);
             when(permission.getName()).thenReturn(name);
             when(permission.getFriendlyName()).thenReturn("Orders");
@@ -647,8 +658,8 @@ class DefaultPolicyServiceTest {
             String expression = saved.getValue().getRules().iterator().next().getConditions().iterator().next().getExpression();
             AuthorityProbe.Outcome nobody = AuthorityProbe.evaluate(expression, "R&D", "Ops");
             assertThat(nobody.granted()).isFalse();
-            assertThat(nobody.asked()).containsExactly(name);
-            verify(permissionRepository).findAllByNameIn(Set.of(name));
+            assertThat(nobody.asked()).containsExactly(given);
+            verify(permissionRepository).findAllByNameIn(Set.of(given));
         }
 
         @Test

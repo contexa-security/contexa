@@ -168,6 +168,30 @@
     padding: 0.5rem;
 }
 
+.ac-list-more {
+    padding: 0.75rem;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+
+.ac-list-more button {
+    margin-top: 0.5rem;
+    padding: 0.375rem 0.875rem;
+    border-radius: 0.5rem;
+    background: rgba(99, 102, 241, 0.2);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    color: #818cf8;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.ac-list-more button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .ac-list-items::-webkit-scrollbar {
     width: 6px;
 }
@@ -1334,6 +1358,25 @@
     max-height: 32rem;
     margin-top: 0.625rem;
     opacity: 1;
+}
+
+/* Role card: what a permission left out does not close */
+.ac-guard-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.5rem;
+    background: rgba(251, 191, 36, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+    color: #fbbf24;
+    font-size: 0.75rem;
+    line-height: 1.4;
+}
+
+.ac-guard-note i {
+    flex-shrink: 0;
+    margin-top: 0.125rem;
 }
 
 /* Permission assignment header: guidance text */

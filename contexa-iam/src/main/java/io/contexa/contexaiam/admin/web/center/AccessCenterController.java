@@ -80,7 +80,7 @@ public class AccessCenterController {
     @ResponseBody
     public ResponseEntity<AccessPageResponse<AccessUserSummaryResponse>> searchUsers(
             @RequestParam(required = false) String keyword,
-            @PageableDefault(size = 20) Pageable pageable) {
+            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
         return ResponseEntity.ok(accessCenterService.searchUsers(keyword, pageable));
     }
 
@@ -174,17 +174,37 @@ public class AccessCenterController {
         }
     }
 
+    /** What saving these permissions would leave without a policy, for the administrator to decide on; saves nothing. */
+    @PostMapping("/api/roles/{roleId}/permissions/check")
+    @ResponseBody
+    public ResponseEntity<?> checkRolePermissions(
+            @PathVariable Long roleId,
+            @RequestBody UpdateRolePermissionsRequest request) {
+        try {
+            return ResponseEntity.ok(accessCenterService.checkRolePermissions(roleId, request));
+        } catch (Exception e) {
+            ConsoleFault.report(e, log, "check the permissions of role " + roleId);
+            return ResponseEntity.badRequest().body(new AccessActionResponse(false, ConsoleFault.textOf(e)));
+        }
+    }
+
     @PostMapping("/api/roles/{roleId}/permissions")
     @ResponseBody
     public ResponseEntity<AccessActionResponse> updateRolePermissions(
             @PathVariable Long roleId,
             @RequestBody UpdateRolePermissionsRequest request) {
         try {
+            // Asked for before the change, while the automatic policy still guards them.
+            List<String> opened = accessCenterService.targetsOpenedBy(roleId, request);
             AccessActionResponse saved = accessCenterService.updateRolePermissions(roleId, request);
             // Asked for after the change has committed: the automatic policy is written from what was saved.
             List<String> blocking = accessCenterService.policiesBlockingAutomaticPolicy(roleId);
-            return ResponseEntity.ok(blocking.isEmpty() ? saved
-                    : new AccessActionResponse(saved.success(), saved.message(), blocking));
+            String refusal = accessCenterService.refusalOfAutomaticPolicy(roleId).orElse(null);
+            // An automatic policy that is not written stays as it was and guards what it did.
+            boolean written = blocking.isEmpty() && refusal == null;
+            return ResponseEntity.ok(written && opened.isEmpty() ? saved
+                    : new AccessActionResponse(saved.success(), saved.message(), blocking.isEmpty() ? null : blocking,
+                            refusal, written ? opened : null));
         } catch (Exception e) {
             ConsoleFault.report(e, log, "update the permissions of role " + roleId);
             return ResponseEntity.badRequest().body(new AccessActionResponse(false, ConsoleFault.textOf(e)));

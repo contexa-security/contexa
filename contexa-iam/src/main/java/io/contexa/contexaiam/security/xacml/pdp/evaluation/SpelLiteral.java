@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.security.xacml.pdp.evaluation;
 
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 
 import java.util.List;
@@ -86,6 +87,14 @@ public final class SpelLiteral {
             groups.add("(" + String.join(" or ", conditions.subList(from, Math.min(from + ROW_MAX, conditions.size()))) + ")");
         }
         return groups.toString();
+    }
+
+    /**
+     * {@code hasAuthority} of the authority the permission gives its holders, which is not always the name of the
+     * permission (see {@link PermissionAuthority#authorityOf}). A condition that asks for a permission is written with this.
+     */
+    public static String hasPermissionAuthority(String permissionName) {
+        return hasAuthority(PermissionAuthority.authorityOf(permissionName));
     }
 
     /** Whether a literal of the expression holds exactly the given name, not a longer text that contains it. */

@@ -48,6 +48,7 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
+import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyApiController;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyBuilderController;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyController;
@@ -97,13 +98,16 @@ public class IamXacmlPapAutoConfiguration {
             RoleRepository roleRepository,
             PolicyService contexaPolicyService,
             ObjectProvider<ManagedResourceRepository> managedResourceRepository,
-            ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+            ObjectProvider<CentralAuditFacade> centralAuditFacade,
+            ObjectProvider<UnprotectedTargetFinder> unprotectedTargetFinder) {
         PolicySynchronizationService service =
                 new PolicySynchronizationService(policyRepository, roleRepository, contexaPolicyService);
         // the resources an automatic policy targets follow it, as those of a policy the policy center makes
         service.setManagedResourceRepository(managedResourceRepository.getIfAvailable());
-        // An automatic policy a conflict keeps from being written is audited
+        // An automatic policy that was not written is audited
         service.setCentralAuditFacade(centralAuditFacade.getIfAvailable());
+        // An administrator is told of what a smaller automatic policy leaves without one
+        service.setUnprotectedTargetFinder(unprotectedTargetFinder.getIfAvailable());
         return service;
     }
 
@@ -112,6 +116,16 @@ public class IamXacmlPapAutoConfiguration {
     public PolicyConflictAnalyzer policyConflictAnalyzer(PolicyRepository policyRepository,
                                                          MessageSource messageSource) {
         return new PolicyConflictAnalyzer(policyRepository, messageSource);
+    }
+
+    /** Tells what a change of policies leaves without one, under the settings in force. */
+    @Bean(name = "contexaUnprotectedTargetFinder")
+    @ConditionalOnMissingBean
+    public UnprotectedTargetFinder unprotectedTargetFinder(
+            PolicyRepository policyRepository,
+            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
+        return new UnprotectedTargetFinder(policyRepository,
+                policyCombiningProperties.getIfAvailable(PolicyCombiningProperties::new));
     }
 
     @Bean(name = "contexaPolicyDuplicateDetector")

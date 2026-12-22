@@ -20,11 +20,12 @@ import org.springframework.util.AntPathMatcher;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Tells whether two URL patterns name a request in common, and gives a path both name. Patterns are compared segment by
  * segment: {@code **} and {@code {*rest}} stand for any number of segments, {@code *}, {@code ?} and {@code {name}} for
- * text of one segment.
+ * text of one segment. Also tells whether one pattern names every request the other does.
  */
 final class UrlPatternOverlap {
 
@@ -34,6 +35,8 @@ final class UrlPatternOverlap {
     private static final List<String> SAMPLES = List.of(ANY_TEXT, "1", "a", "A", "a1", "2026", "2026-01-01",
             "00000000-0000-4000-8000-000000000000");
     private static final AntPathMatcher SEGMENTS = new AntPathMatcher();
+    /** The name of a variable, which says nothing about what it stands for. */
+    private static final Pattern VARIABLE_NAME = Pattern.compile("\\{[A-Za-z_]\\w*");
 
     private UrlPatternOverlap() {
     }
@@ -64,6 +67,46 @@ final class UrlPatternOverlap {
         String common = common(firstSegments, 0, secondSegments, 0, memo);
         return common == null || common.equals(NONE) ? Optional.empty()
                 : Optional.of(common.isEmpty() ? "/" : common);
+    }
+
+    /**
+     * Whether the first pattern names every path the second one names. Where both take only some text of one segment and
+     * are not written alike it is not told apart, and the answer is no.
+     */
+    static boolean covers(String wide, String narrow) {
+        if (wide == null || narrow == null || wide.startsWith("/") != narrow.startsWith("/")) {
+            return false;
+        }
+        List<String> wideSegments = segments(wide);
+        if (endsWithSlash(wide) != endsWithSlash(narrow) && !endsWithAnySegments(wideSegments)) {
+            return false;
+        }
+        return covers(wideSegments, 0, segments(narrow), 0);
+    }
+
+    private static boolean covers(List<String> wide, int i, List<String> narrow, int j) {
+        if (i == wide.size()) {
+            return j == narrow.size();
+        }
+        if (isAnySegments(wide.get(i))) {
+            return covers(wide, i + 1, narrow, j) || j < narrow.size() && covers(wide, i, narrow, j + 1);
+        }
+        return j < narrow.size() && !isAnySegments(narrow.get(j)) && coversSegment(wide.get(i), narrow.get(j))
+                && covers(wide, i + 1, narrow, j + 1);
+    }
+
+    private static boolean coversSegment(String wide, String narrow) {
+        if (wide.equals(narrow) || wide.equals("*")) {
+            return true;
+        }
+        if (!hasWildcard(wide)) {
+            return false;
+        }
+        if (!hasWildcard(narrow)) {
+            return matches(wide, narrow);
+        }
+        String unnamed = VARIABLE_NAME.matcher(wide).replaceAll("{");
+        return unnamed.equals("{}") || unnamed.equals(VARIABLE_NAME.matcher(narrow).replaceAll("{"));
     }
 
     /** A path the pattern names, with text of its own where the pattern takes any. */

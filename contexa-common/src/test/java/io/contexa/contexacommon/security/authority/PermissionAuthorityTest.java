@@ -46,6 +46,16 @@ class PermissionAuthorityTest {
     }
 
     @Test
+    @DisplayName("a permission gives its name in upper case, wherever the rule is asked")
+    void aPermissionGivesItsNameInUpperCase() {
+        Permission permission = Permission.builder().id(1L).name("doc.read").build();
+
+        assertThat(new PermissionAuthority(permission).getAuthority()).isEqualTo("DOC.READ");
+        assertThat(PermissionAuthority.authorityOf("doc.read")).isEqualTo("DOC.READ");
+        assertThatThrownBy(() -> PermissionAuthority.authorityOf(" ")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("Constructor should throw exception when permission is null")
     void constructor_shouldThrowWhenPermissionIsNull() {
         assertThatThrownBy(() -> new PermissionAuthority(null))

@@ -34,6 +34,14 @@
                     </p>
                     <ul id="policyList" class="space-y-2 mt-2 text-sm"></ul>
                 </div>
+                <div id="openedWarning" class="hidden mb-4 p-4 rounded-lg"
+                     style="background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);">
+                    <p class="font-semibold mb-2" style="color:#fbbf24;">
+                        <i class="fas fa-lock-open mr-1"></i>
+                        <span th:text="#{msg.delete.opened.targets}">These open to every signed-in user:</span>
+                    </p>
+                    <ul id="openedList" class="space-y-2 mt-2 text-sm font-mono" style="max-height:30vh;overflow-y:auto;word-break:break-all;"></ul>
+                </div>
             </div>
         </div>
         <div class="flex justify-end gap-3">
@@ -110,6 +118,16 @@
                 } else {
                     policyWarn.classList.add('hidden');
                 }
+
+                var opened = data.openedTargets || [];
+                document.getElementById('openedWarning').classList.toggle('hidden', opened.length === 0);
+                var openedList = document.getElementById('openedList');
+                openedList.innerHTML = '';
+                opened.forEach(function(target) {
+                    var li = document.createElement('li');
+                    li.textContent = target;
+                    openedList.appendChild(li);
+                });
             })
             .catch(function() {
                 document.getElementById('deleteModalLoading').classList.add('hidden');

@@ -44,6 +44,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 @Slf4j
@@ -58,6 +59,8 @@ public class RoleController {
 	private final ModelMapper modelMapper;
 	private final MessageSource messageSource;
 
+	/** How many of the addresses a change opens a message names. */
+	private static final int TARGETS_SHOWN = 10;
 
 	public RoleController(RoleService roleService, PermissionService permissionService, @Qualifier("contexaModelMapper") ModelMapper modelMapper, MessageSource messageSource) {
 		this.roleService = roleService;
@@ -74,7 +77,7 @@ public class RoleController {
 	public String getRoles(@RequestParam(required = false) String keyword,
 						   @PageableDefault(size = 15, sort = "id", direction = Sort.Direction.DESC) Pageable pageable,
 						   Model model) {
-		Page<Role> rolePage = roleService.searchRoles(keyword, pageable);
+		Page<Role> rolePage = roleService.searchAllRoles(keyword, pageable);
 		Page<RoleDto> dtoPage = rolePage.map(role -> {
 			RoleDto dto = modelMapper.map(role, RoleDto.class);
 			dto.setPermissionCount(role.getRolePermissions() != null ? role.getRolePermissions().size() : 0);
@@ -108,7 +111,7 @@ public class RoleController {
 			Role role = modelMapper.map(roleDto, Role.class);
 			Role created = roleService.createRole(role, roleDto.getPermissionIds());
 			ra.addFlashAttribute("message", msg("msg.role.created"));
-			warnOfPolicies(created != null ? created.getId() : null, null, ra);
+			warnOfPolicies(created != null ? created.getId() : null, null, List.of(), ra);
 			return "redirect:/contexa/admin/roles";
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "create role " + roleDto.getRoleName()));
@@ -147,9 +150,11 @@ public class RoleController {
 			roleDto.setId(id);
 			Role role = modelMapper.map(roleDto, Role.class);
 			String previousName = roleService.nameOf(id).orElse(null);
+			List<String> opened = roleDto.getPermissionIds() == null ? List.of()
+					: targetsOpenedBy(id, roleDto.getPermissionIds());
 			roleService.updateRole(role, roleDto.getPermissionIds());
 			ra.addFlashAttribute("message", msg("msg.role.updated"));
-			warnOfPolicies(id, previousName, ra);
+			warnOfPolicies(id, previousName, opened, ra);
 			return "redirect:/contexa/admin/roles";
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "update role " + id));
@@ -169,8 +174,12 @@ public class RoleController {
 	@Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
 	public String deleteRole(@PathVariable Long id, RedirectAttributes ra) {
 		try {
+			List<String> opened = targetsOpenedBy(id, List.of());
 			roleService.deleteRole(id);
 			ra.addFlashAttribute("message", msg("msg.role.deleted"));
+			if (!opened.isEmpty()) {
+				ra.addFlashAttribute("warningMessage", msg("msg.role.opened.targets", shortened(opened)));
+			}
 		} catch (Exception e) {
 			ra.addFlashAttribute("errorMessage", textOf(e, "delete role " + id));
 		}
@@ -189,12 +198,28 @@ public class RoleController {
 		return "redirect:/contexa/admin/roles";
 	}
 
+	/** Asked before the change, while the automatic policy still guards them; not finding out stops no change. */
+	private List<String> targetsOpenedBy(Long id, List<Long> permissionIds) {
+		try {
+			return roleService.targetsOpenedBy(id, permissionIds);
+		} catch (Exception e) {
+			log.error("[RoleManagement] Could not look for what the change of role {} leaves without a policy", id, e);
+			return List.of();
+		}
+	}
+
+	/** The first ones, and how many more there are: a message on the screen is not a list. */
+	private static String shortened(List<String> targets) {
+		String shown = String.join(", ", targets.subList(0, Math.min(targets.size(), TARGETS_SHOWN)));
+		return targets.size() <= TARGETS_SHOWN ? shown : shown + " +" + (targets.size() - TARGETS_SHOWN);
+	}
+
 	/**
 	 * What the saved role does not reach by itself: the policies whose conditions still name it as it was called before,
-	 * and the policies its automatic policy conflicts with, so that it is not written. The role is saved: a failure to
-	 * find this out is logged and changes nothing of the answer.
+	 * the policies its automatic policy conflicts with or another reason it is not written, and what it no longer guards.
+	 * The role is saved: a failure to find this out is logged and changes nothing of the answer.
 	 */
-	private void warnOfPolicies(Long id, String previousName, RedirectAttributes ra) {
+	private void warnOfPolicies(Long id, String previousName, List<String> opened, RedirectAttributes ra) {
 		if (id == null) {
 			return;
 		}
@@ -210,6 +235,12 @@ public class RoleController {
 			List<String> blocking = roleService.policiesBlockingAutomaticPolicy(id);
 			if (!blocking.isEmpty()) {
 				warnings.add(msg("msg.role.auto.policy.blocked", String.join(", ", blocking)));
+			}
+			Optional<String> refusal = roleService.refusalOfAutomaticPolicy(id);
+			refusal.ifPresent(reason -> warnings.add(msg("msg.role.auto.policy.refused", reason)));
+			// An automatic policy that is not written stays as it was and guards what it did.
+			if (blocking.isEmpty() && refusal.isEmpty() && !opened.isEmpty()) {
+				warnings.add(msg("msg.role.opened.targets", shortened(opened)));
 			}
 			if (!warnings.isEmpty()) {
 				ra.addFlashAttribute("warningMessage", String.join(" ", warnings));

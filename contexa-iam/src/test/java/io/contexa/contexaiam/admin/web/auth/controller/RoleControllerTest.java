@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -108,7 +109,7 @@ class RoleControllerTest {
             role.setRolePermissions(Set.of(new RolePermission()));
 
             RoleDto dto = RoleDto.builder().roleName("ADMIN").build();
-            when(roleService.searchRoles(null, pageable)).thenReturn(new PageImpl<>(List.of(role)));
+            when(roleService.searchAllRoles(null, pageable)).thenReturn(new PageImpl<>(List.of(role)));
             when(modelMapper.map(role, RoleDto.class)).thenReturn(dto);
 
             String view = controller.getRoles(null, pageable, model);
@@ -126,7 +127,7 @@ class RoleControllerTest {
             role.setRolePermissions(null);
 
             RoleDto dto = RoleDto.builder().build();
-            when(roleService.searchRoles(null, pageable)).thenReturn(new PageImpl<>(List.of(role)));
+            when(roleService.searchAllRoles(null, pageable)).thenReturn(new PageImpl<>(List.of(role)));
             when(modelMapper.map(role, RoleDto.class)).thenReturn(dto);
 
             String view = controller.getRoles(null, pageable, model);
@@ -227,6 +228,40 @@ class RoleControllerTest {
             assertThat(roleDto.getId()).isEqualTo(1L);
             verify(roleService).updateRole(role, List.of(2L));
         }
+
+        @Test
+        @DisplayName("an edit that does not say the permissions passes none on, and asks for nothing it opens")
+        void withoutPermissions() {
+            RoleDto roleDto = RoleDto.builder().roleName("ADMIN").build();
+            Role role = new Role();
+            when(modelMapper.map(roleDto, Role.class)).thenReturn(role);
+
+            controller.updateRole(1L, roleDto, new RedirectAttributesModelMap());
+
+            verify(roleService).updateRole(role, null);
+            verify(roleService, never()).targetsOpenedBy(anyLong(), any());
+        }
+
+        @Test
+        @DisplayName("what the change leaves without a policy is told, or why the automatic policy was not written")
+        void whatTheChangeOpensIsTold() {
+            RoleDto roleDto = RoleDto.builder().roleName("ADMIN").permissionIds(List.of(2L)).build();
+            Role role = new Role();
+            when(modelMapper.map(roleDto, Role.class)).thenReturn(role);
+            when(roleService.targetsOpenedBy(1L, List.of(2L))).thenReturn(IntStream.rangeClosed(1, 12)
+                    .mapToObj(number -> "/a" + number).toList());
+
+            RedirectAttributes opened = new RedirectAttributesModelMap();
+            controller.updateRole(1L, roleDto, opened);
+            assertThat(opened.getFlashAttributes().get("warningMessage")).asString()
+                    .contains("msg.role.opened.targets /a1, /a2,").endsWith("/a10 +2");
+
+            when(roleService.refusalOfAutomaticPolicy(1L)).thenReturn(Optional.of("The condition is too long."));
+            RedirectAttributes refused = new RedirectAttributesModelMap();
+            controller.updateRole(1L, roleDto, refused);
+            assertThat(refused.getFlashAttributes().get("warningMessage"))
+                    .isEqualTo("msg.role.auto.policy.refused The condition is too long.");
+        }
     }
 
     @Nested
@@ -243,6 +278,21 @@ class RoleControllerTest {
             assertThat(view).isEqualTo("redirect:/contexa/admin/roles");
             assertThat(ra.getFlashAttributes().get("message")).asString().contains("msg.role.deleted");
             verify(roleService).deleteRole(1L);
+        }
+
+        @Test
+        @DisplayName("what the deletion leaves without a policy is asked before it and told after it, not of a refused one")
+        void whatTheDeletionOpensIsTold() {
+            when(roleService.targetsOpenedBy(1L, List.of())).thenReturn(List.of("GET /orders"));
+
+            RedirectAttributes deleted = new RedirectAttributesModelMap();
+            controller.deleteRole(1L, deleted);
+            assertThat(deleted.getFlashAttributes().get("warningMessage")).isEqualTo("msg.role.opened.targets GET /orders");
+
+            doThrow(new IllegalStateException("held")).when(roleService).deleteRole(1L);
+            RedirectAttributes refused = new RedirectAttributesModelMap();
+            controller.deleteRole(1L, refused);
+            assertThat(refused.getFlashAttributes()).containsKey("errorMessage").doesNotContainKey("warningMessage");
         }
     }
 

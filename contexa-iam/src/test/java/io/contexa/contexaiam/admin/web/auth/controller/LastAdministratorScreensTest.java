@@ -71,7 +71,7 @@ class LastAdministratorScreensTest {
 
     @BeforeEach
     void screens() {
-        when(roleService.searchRoles(any(), any())).thenReturn(new PageImpl<>(List.of()));
+        when(roleService.searchAllRoles(any(), any())).thenReturn(new PageImpl<>(List.of()));
         when(groupService.searchGroups(any(), any())).thenReturn(new PageImpl<>(List.of()));
         when(hierarchyService.searchRoleHierarchies(any(), any())).thenReturn(new PageImpl<>(List.of()));
         roles = MockMvcBuilders.standaloneSetup(
