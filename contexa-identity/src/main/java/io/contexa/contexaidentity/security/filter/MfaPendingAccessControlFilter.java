@@ -46,6 +46,7 @@ import org.springframework.security.authentication.AuthenticationTrustResolverIm
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.lang.Nullable;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -171,6 +172,33 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
         };
     }
 
+    /**
+     * The restriction behind a chain that is not one of Contexa's flows. An application chain reads a pending sign-in
+     * from the session like a finished one, so its requests are held here as Contexa's own chains hold theirs. The
+     * flow of Contexa's administrators keeps its sign-in under a key of its own, which no application chain reads, so
+     * its pending step restricts nothing here, and a request of the console is not held by a pending sign-in of the
+     * application. A request without a sign-in passes: the pending one gives it nothing.
+     */
+    public OncePerRequestFilter applicationChainFilter() {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request,
+                                            HttpServletResponse response,
+                                            FilterChain filterChain) throws ServletException, IOException {
+                String pendingFlowTypeName = MfaPendingSessionMarker.getPendingFlowTypeName(request);
+                if (pendingFlowTypeName == null
+                        || ContexaSignInRealm.isAdminFlowType(pendingFlowTypeName)
+                        || ConsoleSession.of(request)
+                        || isMfaProgressRequest(request)
+                        || !isSignedIn(securityContextHolderStrategy.getContext().getAuthentication())) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+                denyAccess(request, response, pendingFlowTypeName);
+            }
+        };
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -190,10 +218,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
         // A token state keeps no login in the session, so a pending MFA restricts the session whatever
         // authentication the request carries; the session state keeps its rule unchanged.
         Authentication authentication = securityContextHolderStrategy.getContext().getAuthentication();
-        if (!MfaPendingSessionMarker.isTokenStatePending(request)
-                && (authentication == null
-                || !authentication.isAuthenticated()
-                || trustResolver.isAnonymous(authentication))) {
+        if (!MfaPendingSessionMarker.isTokenStatePending(request) && !isSignedIn(authentication)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -207,7 +232,7 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
             return false;
         }
         Authentication authentication = securityContextHolderStrategy.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated() || trustResolver.isAnonymous(authentication)) {
+        if (!isSignedIn(authentication)) {
             return false;
         }
         request.setAttribute(PASSKEY_GATE_EVALUATED_ATTRIBUTE, Boolean.TRUE);
@@ -233,6 +258,10 @@ public class MfaPendingAccessControlFilter extends OncePerRequestFilter {
                 Map.of("error", PASSKEY_VERIFICATION_ERROR_CODE, "message", PASSKEY_VERIFICATION_ERROR_MESSAGE,
                         "mfaUrl", next, "nextStepUrl", next));
         return true;
+    }
+
+    private boolean isSignedIn(@Nullable Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated() && !trustResolver.isAnonymous(authentication);
     }
 
     /** Starts the verification and records that the user comes back to the registration after it. */

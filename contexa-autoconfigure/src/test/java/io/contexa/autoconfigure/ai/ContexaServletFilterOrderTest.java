@@ -29,6 +29,7 @@ import io.contexa.contexaidentity.security.zerotrust.SandboxUserPathGuard;
 import io.contexa.contexaidentity.security.zerotrust.ZeroTrustAccessControlFilter;
 import io.contexa.contexaidentity.security.zerotrust.ZeroTrustChallengeFilter;
 import jakarta.servlet.Filter;
+import io.contexa.contexaidentity.security.filter.MfaPendingAccessControlFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,9 +38,11 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * The filters of Contexa's that act on what the Spring Security filter chain
@@ -88,17 +91,17 @@ class ContexaServletFilterOrderTest {
     }
 
     @Test
-    @DisplayName("The order inside the slot: bridge, CHALLENGE, BLOCK and ESCALATE, user path guard, URL policies, session tracking")
+    @DisplayName("The order inside the slot: pending sign-in guard, bridge, CHALLENGE, BLOCK and ESCALATE, user path guard, URL policies, session tracking")
     void theOrderInsideTheSlotIsFixed() {
-        assertThat(new int[]{ContexaServletFilterOrder.BRIDGE, ContexaServletFilterOrder.CHALLENGE,
+        assertThat(new int[]{ContexaServletFilterOrder.PENDING_SIGN_IN, ContexaServletFilterOrder.BRIDGE, ContexaServletFilterOrder.CHALLENGE,
                 ContexaServletFilterOrder.ACCESS_CONTROL, ContexaServletFilterOrder.USER_PATH_GUARD,
                 ContexaServletFilterOrder.URL_POLICY, ContexaServletFilterOrder.SESSION_TRACKING}).isSorted();
         assertThat(ContexaServletFilterOrder.ADDRESS_CONTROL).as("the address control stays ahead of the chain").isNegative();
     }
 
     @Test
-    @DisplayName("The bridge is the first member of the slot whatever the mode")
-    void theBridgeIsTheFirstMemberInEveryMode() {
+    @DisplayName("The bridge is in the slot whatever the mode")
+    void theBridgeIsAMemberInEveryMode() {
         ContexaSlotFilterRegistration<BridgeResolutionFilter> bridge = new AiBridgeConfiguration()
                 .bridgeResolutionFilterRegistration(mock(BridgeResolutionFilter.class), noSecurityProperties());
 
@@ -129,6 +132,22 @@ class ContexaServletFilterOrderTest {
         assertThat(access.getFilterName()).isEqualTo("contexaZeroTrustAccessControlFilter");
         assertThat(challenge.getOrder()).isEqualTo(CHAIN + ContexaServletFilterOrder.CHALLENGE);
         assertThat(access.getOrder()).isEqualTo(CHAIN + ContexaServletFilterOrder.ACCESS_CONTROL);
+    }
+
+    @Test
+    @DisplayName("The guard of a pending sign-in is the first member of the slot, on every path, whatever the mode")
+    void thePendingSignInGuardIsTheFirstMember() {
+        MfaPendingAccessControlFilter restriction = mock(MfaPendingAccessControlFilter.class);
+        when(restriction.applicationChainFilter()).thenReturn(mock(OncePerRequestFilter.class));
+
+        ContexaSlotFilterRegistration<OncePerRequestFilter> guard = new IdentitySecurityCoreAutoConfiguration()
+                .pendingSignInFilterRegistrationBean(restriction, noSecurityProperties());
+
+        assertThat(guard.runsInSlot()).isTrue();
+        assertThat(guard.isEnabled()).isFalse();
+        assertThat(guard.getFilterName()).isEqualTo("contexaPendingSignInFilter");
+        assertThat(guard.getUrlPatterns()).containsExactly("/*");
+        assertThat(guard.getOrder()).isEqualTo(CHAIN + ContexaServletFilterOrder.PENDING_SIGN_IN);
     }
 
     @Test

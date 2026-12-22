@@ -25,6 +25,7 @@ import io.contexa.autoconfigure.ai.ContexaSlotFilterRegistration;
 import io.contexa.autoconfigure.ai.ContexaServletFilterOrder;
 import io.contexa.contexaidentity.security.zerotrust.SandboxStepUp;
 import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
+import org.springframework.web.filter.OncePerRequestFilter;
 import io.contexa.contexacore.autonomous.blocking.BlockingSignalBroadcaster;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacore.autonomous.service.IBlockedUserRecorder;
@@ -516,6 +517,20 @@ public class IdentitySecurityCoreAutoConfiguration {
         registrationBean.setFilter(contexaMfaPendingAccessControlFilter);
         registrationBean.setEnabled(false);
         return registrationBean;
+    }
+
+    /**
+     * Contexa's flow chains carry the restriction of a pending sign-in themselves. This member of the filter slot holds the
+     * requests of every other chain to it, in every mode: an application chain reads a pending sign-in from the session.
+     */
+    @Bean(name = "contexaPendingSignInFilterRegistrationBean")
+    @ConditionalOnBean(MfaPendingAccessControlFilter.class)
+    public ContexaSlotFilterRegistration<OncePerRequestFilter> pendingSignInFilterRegistrationBean(
+            MfaPendingAccessControlFilter contexaMfaPendingAccessControlFilter,
+            ObjectProvider<SecurityFilterProperties> securityProperties) {
+        return ContexaServletFilterOrder.member(
+                contexaMfaPendingAccessControlFilter.applicationChainFilter(), "contexaPendingSignInFilter",
+                ContexaServletFilterOrder.securityFilterOrder(securityProperties), ContexaServletFilterOrder.PENDING_SIGN_IN);
     }
 
     @Bean(name = "contexaMfaPendingAccessControlConfigurer")

@@ -22,8 +22,8 @@ import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilte
 /**
  * Where Contexa's servlet filters run. The ones that act on what the Spring
  * Security filter chain established run in Contexa's one filter slot ({@link ContexaFilterSlot}), mapped after that
- * chain and after every filter of the application's, whatever the mode and the ownership, in a fixed order: the bridge,
- * the CHALLENGE, the BLOCK and ESCALATE, the guard of the user paths, the URL policies, the session tracking. The
+ * chain and after every filter of the application's, whatever the mode and the ownership, in a fixed order: the guard of a
+ * pending sign-in, the bridge, the CHALLENGE, the BLOCK and ESCALATE, the guard of the user paths, the URL policies, the session tracking. The
  * application's filters have all run when they decide, and none runs between two of them, so the order the application
  * gives its own filters changes nothing in what Contexa does. Which of them is on stays the mode's
  * matter: under mode FULL the zero trust filters run inside Contexa's own chain and stay out of the slot. The address
@@ -33,6 +33,7 @@ import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilte
 public final class ContexaServletFilterOrder {
 
     /** The places inside the slot, in the order its members run. */
+    public static final int PENDING_SIGN_IN = 0;
     public static final int BRIDGE = 1;
     public static final int CHALLENGE = 2;
     public static final int ACCESS_CONTROL = 3;

@@ -25,6 +25,7 @@ import io.contexa.contexaidentity.security.core.dsl.option.PasskeyOptions;
 import io.contexa.contexaidentity.security.zerotrust.stepup.ContexaPasskeyStores;
 import io.contexa.contexaidentity.security.filter.ContexaWebAuthnRegistrationPageFilter;
 import io.contexa.contexaidentity.security.filter.ContexaWebAuthnResourceFilter;
+import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
 import io.contexa.contexaidentity.security.handler.*;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import jakarta.servlet.Filter;
@@ -37,6 +38,7 @@ import io.contexa.contexaidentity.security.handler.login.LoginFactsSuccessHandle
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter;
 import org.springframework.security.web.authentication.HttpMessageConverterAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.ui.DefaultResourcesFilter;
 import org.springframework.security.web.DefaultSecurityFilterChain;
@@ -224,6 +226,7 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                     failureHandler = StepScopedFailureHandler.of(failureHandler, failureDelegate);
 
                     boolean contexaAccounts = ContexaSignInRealm.signsInContexaAccounts(flowConfig, appContext);
+                    SessionAuthenticationStrategy strategy = null;
                     if (stateType != StateType.SESSION) {
                         authFilter.setSecurityContextRepository(new RequestAttributeSecurityContextRepository());
                     } else {
@@ -237,9 +240,15 @@ public class PasskeyFilterCustomizer extends AbstractFilterCustomizer {
                             UserDetailsService realmStore = contexaAccounts
                                     ? ContexaUserStore.forSignIn(appContext)
                                     : ContexaUserStore.of(appContext);
-                            authFilter.setSessionAuthenticationStrategy(
-                                    new PasskeySessionAuthenticationStrategy(sessionStrategy, realmStore));
+                            strategy = new PasskeySessionAuthenticationStrategy(sessionStrategy, realmStore);
                         }
+                    }
+                    if (isMfaFlow) {
+                        strategy = new PasskeyStepUserSessionStrategy(appContext.getBean(MfaStateMachineIntegrator.class),
+                                strategy != null ? strategy : new NullAuthenticatedSessionStrategy());
+                    }
+                    if (strategy != null) {
+                        authFilter.setSessionAuthenticationStrategy(strategy);
                     }
                     if (isMfaFlow) {
                         authFilter.setAuthenticationSuccessHandler(successHandler);

@@ -26,8 +26,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import io.contexa.contexacommon.properties.AuthContextProperties;
+import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacore.infra.session.MfaSessionRepository;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaPasskeyRegistrationIntent;
+import io.contexa.contexaidentity.security.core.adapter.auth.ContexaSignInRealm;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaPendingSessionMarker;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
@@ -620,6 +622,82 @@ class MfaPendingAccessControlFilterTest {
             assertThat(filter.isSignInRequest(direct)).isFalse();
             assertThat(filter.isSignInRequest(answer)).isTrue();
             assertThat(filter.isMfaProgressRequest(direct)).as("a pending MFA still reaches it").isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("Requests an application chain answers, held by the member of Contexa's filter slot")
+    class BehindAnApplicationChain {
+
+        @Test
+        @DisplayName("A pending sign-in does not pass as a sign-in: a browser is sent back to the MFA page")
+        void aPendingSignInIsHeld() throws Exception {
+            authenticate();
+            MockHttpServletRequest request = markedBrowserRequest("/h/me", "mfa");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.applicationChainFilter().doFilter(request, response, chain);
+
+            assertThat(chain.getRequest()).isNull();
+            assertThat(response.getRedirectedUrl()).isEqualTo("/mfa/select-factor");
+        }
+
+        @Test
+        @DisplayName("A pending sign-in of Contexa's administrators restricts nothing on the application's paths")
+        void aPendingConsoleSignInLeavesTheApplicationAlone() throws Exception {
+            authenticate();
+            MockHttpServletRequest request = markedBrowserRequest("/h/me", ContexaSignInRealm.adminFlowTypeName());
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.applicationChainFilter().doFilter(request, response, chain);
+
+            assertThat(chain.getRequest()).isSameAs(request);
+            verifyNoInteractions(responseWriter);
+        }
+
+        @Test
+        @DisplayName("A request of the console is not held by a pending sign-in of the application")
+        void aRequestOfTheConsolePasses() throws Exception {
+            authenticate();
+            MockHttpServletRequest request = markedBrowserRequest("/contexa/admin/dashboard", "mfa");
+            ConsoleSession.mark(request);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.applicationChainFilter().doFilter(request, response, chain);
+
+            assertThat(chain.getRequest()).isSameAs(request);
+            verifyNoInteractions(responseWriter);
+        }
+
+        @Test
+        @DisplayName("A request without a sign-in passes: the pending one gives it nothing")
+        void aRequestWithoutASignInPasses() throws Exception {
+            MockHttpServletRequest request = markedBrowserRequest("/h/public", "mfa");
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.applicationChainFilter().doFilter(request, response, chain);
+
+            assertThat(chain.getRequest()).isSameAs(request);
+            assertThat(response.getRedirectedUrl()).isNull();
+        }
+
+        @Test
+        @DisplayName("A finished sign-in passes")
+        void aFinishedSignInPasses() throws Exception {
+            authenticate();
+            MockHttpServletRequest request = browserRequest("/h/me");
+            request.getSession(true);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.applicationChainFilter().doFilter(request, response, chain);
+
+            assertThat(chain.getRequest()).isSameAs(request);
+            verifyNoInteractions(responseWriter, sessionRepository);
         }
     }
 

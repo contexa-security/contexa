@@ -16,6 +16,9 @@
 package io.contexa.contexaidentity.security.core.bootstrap.customizer;
 
 import io.contexa.contexacommon.enums.StateType;
+import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
+import io.contexa.contexaidentity.security.handler.MfaFactorProcessingSuccessHandler;
+import io.contexa.contexaidentity.security.handler.UnifiedAuthenticationFailureHandler;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexaidentity.security.core.config.AuthenticationFlowConfig;
 import io.contexa.contexaidentity.security.core.config.StateConfig;
@@ -27,6 +30,8 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 import org.springframework.security.web.webauthn.authentication.WebAuthnAuthenticationFilter;
@@ -84,6 +89,41 @@ class PasskeyFilterCustomizerSessionStrategyTest {
         customizer.replaceHandlers(chain, flow(StateType.OAUTH2), context(), false, strategyOfChain);
 
         assertThat(strategyOfFilter()).isInstanceOf(NullAuthenticatedSessionStrategy.class);
+    }
+
+    @Test
+    void aSessionFlowSavesThePasskeySignInWhereItsChainKeepsIts() {
+        SecurityContextRepository repositoryOfChain = mock(SecurityContextRepository.class);
+
+        customizer.replaceHandlers(chain, flow(StateType.SESSION), context(), false, strategyOfChain, repositoryOfChain);
+
+        assertThat(ReflectionTestUtils.getField(passkeyFilter, "securityContextRepository")).isSameAs(repositoryOfChain);
+    }
+
+    @Test
+    void aTokenFlowKeepsNoPasskeySignInInTheSession() {
+        SecurityContextRepository repositoryOfChain = mock(SecurityContextRepository.class);
+
+        customizer.replaceHandlers(chain, flow(StateType.OAUTH2), context(), false, strategyOfChain, repositoryOfChain);
+
+        assertThat(ReflectionTestUtils.getField(passkeyFilter, "securityContextRepository"))
+                .isInstanceOf(RequestAttributeSecurityContextRepository.class);
+    }
+
+    @Test
+    void anMfaFlowTakesThePasskeyOfItsOwnUserOnly() {
+        ApplicationContext context = context();
+        when(context.getBean(MfaFactorProcessingSuccessHandler.class))
+                .thenReturn(mock(MfaFactorProcessingSuccessHandler.class));
+        when(context.getBean(UnifiedAuthenticationFailureHandler.class))
+                .thenReturn(mock(UnifiedAuthenticationFailureHandler.class));
+        when(context.getBean(MfaStateMachineIntegrator.class)).thenReturn(mock(MfaStateMachineIntegrator.class));
+
+        customizer.replaceHandlers(chain, flow(StateType.SESSION), context, true, strategyOfChain);
+
+        assertThat(strategyOfFilter()).isInstanceOf(PasskeyStepUserSessionStrategy.class);
+        assertThat(ReflectionTestUtils.getField(strategyOfFilter(), "delegate"))
+                .isInstanceOf(PasskeySessionAuthenticationStrategy.class);
     }
 
     @Test
