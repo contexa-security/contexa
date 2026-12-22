@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyAiValid
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyFullValidationResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyPageResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyQuickCreateResponse;
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceRefreshResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleGapResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleResponse;
@@ -126,6 +127,22 @@ public class PolicyCenterController {
             ra.addFlashAttribute("errorMessage", msg("msg.policy.refresh.error", ConsoleFault.textOf(e)));
         }
         return "redirect:/contexa/admin/policy-center?tab=resources";
+    }
+
+    /**
+     * The same for the script of the page, which shows the answer itself: a redirect it followed would spend the flash message on
+     * a page nobody sees.
+     */
+    @PostMapping(value = "/refresh-resources", headers = "X-Requested-With=XMLHttpRequest")
+    @ResponseBody
+    public ResponseEntity<PolicyResourceRefreshResponse> refreshResourcesForScript() {
+        try {
+            return ResponseEntity.ok(policyCenterCommandService.refreshResources());
+        } catch (Exception e) {
+            log.error("Failed to refresh resources", e);
+            return ResponseEntity.internalServerError().body(new PolicyResourceRefreshResponse(
+                    false, msg("msg.policy.refresh.error", ConsoleFault.textOf(e)), null, null, null));
+        }
     }
 
     // ==================== Quick Mode API ====================

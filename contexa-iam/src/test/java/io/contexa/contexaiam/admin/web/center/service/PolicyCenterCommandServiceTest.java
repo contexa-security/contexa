@@ -62,6 +62,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
@@ -135,6 +136,32 @@ class PolicyCenterCommandServiceTest {
             verify(resourceRegistryService).refreshAndSynchronizeResources();
             verify(policyEnrichmentService).enrichPolicyWithFriendlyDescription(policy);
             verify(policyRepository).save(policy);
+        }
+
+        @Test
+        @DisplayName("should tell how many resources are new and which the code no longer has, those with a policy first")
+        void tellsWhatTheLoadFound() {
+            ManagedResource unguarded = missing(1L, ManagedResource.Status.NEEDS_DEFINITION);
+            ManagedResource guarded = missing(2L, ManagedResource.Status.POLICY_CONNECTED);
+            ManagedResource excluded = missing(3L, ManagedResource.Status.EXCLUDED);
+            List<ManagedResource> registered = List.of(unguarded, guarded, excluded);
+            when(managedResourceRepository.count()).thenReturn(5L, 8L);
+            when(managedResourceRepository.findAll()).thenReturn(registered);
+            when(resourceRegistryService.notInCode(registered)).thenReturn(registered);
+
+            PolicyResourceRefreshResponse response = service.refreshResources();
+
+            assertThat(response.success()).isTrue();
+            assertThat(response.message()).isEqualTo("msg.policy.resources.refreshed.found");
+            assertThat(response.added()).isEqualTo(3L);
+            assertThat(response.missing()).isEqualTo(2);
+            assertThat(response.missingResources()).extracting(PolicyMissingResource::resourceId, PolicyMissingResource::policyConnected)
+                    .containsExactly(tuple(2L, true), tuple(1L, false));
+        }
+
+        private static ManagedResource missing(Long id, ManagedResource.Status status) {
+            return ManagedResource.builder().id(id).resourceType(ManagedResource.ResourceType.METHOD)
+                    .resourceIdentifier("com.example.Orders.gone" + id + "()").status(status).build();
         }
     }
 

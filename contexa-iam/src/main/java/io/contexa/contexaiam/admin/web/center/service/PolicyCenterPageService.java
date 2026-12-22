@@ -38,6 +38,7 @@ import org.springframework.ui.Model;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -95,6 +96,9 @@ public class PolicyCenterPageService {
         Page<ManagedResource> resourcePage = resourceRegistryService.findResources(criteria.toCriteria(), pageable);
         Set<String> serviceOwners = resourceRegistryService.getAllServiceOwners();
         model.addAttribute("resourcePage", resourcePage);
+        model.addAttribute("notInCodeIds", resourceRegistryService.notInCode(resourcePage.getContent()).stream()
+                .map(ManagedResource::getId)
+                .collect(Collectors.toSet()));
         model.addAttribute("serviceOwners", serviceOwners);
         model.addAttribute("criteria", criteria);
 

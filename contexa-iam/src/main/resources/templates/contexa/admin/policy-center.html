@@ -100,7 +100,8 @@
                                 th:data-res-http="${res.httpMethod?.name()}"
                                 th:data-res-status="${res.status?.name()}"
                                 th:data-res-friendly="${res.friendlyName}"
-                                th:with="settled=${res.status?.name() == 'POLICY_CONNECTED' and res.permission != null}">
+                                th:with="settled=${res.status?.name() == 'POLICY_CONNECTED' and res.permission != null},
+                                         notInCode=${notInCodeIds != null and notInCodeIds.contains(res.id)}">
                                 <td class="table-cell-top text-center" style="vertical-align:middle;width:3rem;">
                                     <input th:if="${!settled and res.status?.name() != 'EXCLUDED'}"
                                            type="checkbox" class="res-cb res-styled-cb"
@@ -122,6 +123,13 @@
                                         <span th:if="${res.status?.name() == 'EXCLUDED'}" th:text="#{admin.policy.center.resource.status.excluded}">Excluded</span>
                                         <span th:if="${res.status == null}" th:text="#{admin.policy.center.resource.status.unknown}">Status Unknown</span>
                                     </span>
+                                    <div th:if="${notInCode}" class="mt-2">
+                                        <span class="status-badge bg-yellow-500/20 text-yellow-400 border-yellow-500/30"
+                                              th:title="#{admin.policy.center.resource.not.in.code.hint}">
+                                            <i class="fas fa-unlink"></i>
+                                            <span th:text="#{admin.policy.center.resource.not.in.code}">Not in code</span>
+                                        </span>
+                                    </div>
                                 </td>
                                 <td class="table-cell-top resource-inputs-cell">
                                     <div class="input-container">
@@ -145,6 +153,9 @@
                                                                'bg-slate-500/20 text-slate-400'}"></span>
                                     </div>
                                     <div class="resource-identifier" th:text="${res.resourceIdentifier}"></div>
+                                    <p th:if="${notInCode and res.status?.name() == 'POLICY_CONNECTED'}" class="text-xs mt-2" style="color:#f87171;"
+                                       th:text="${res.resourceType?.name() == 'METHOD'} ? #{admin.policy.center.resource.not.in.code.method}
+                                                : #{admin.policy.center.resource.not.in.code.url}"></p>
                                 </td>
                                 <td class="table-cell-top">
                                     <div class="space-y-2">
@@ -1276,7 +1287,15 @@
      th:data-validation-unavailable-confirm="#{policy.center.js.validation.unavailable.confirm}"
      th:data-simulation-failed="#{policy.center.js.simulation.failed}"
      th:data-refresh-failed="#{policy.center.js.refresh.failed}"
-     th:data-refresh-error="#{policy.center.js.refresh.error}"
+     th:data-missing-method="#{admin.policy.center.resource.not.in.code.method}"
+     th:data-missing-url="#{admin.policy.center.resource.not.in.code.url}"
+     th:data-names-progress="#{policy.center.names.progress}"
+     th:data-names-waiting="#{policy.center.names.waiting}"
+     th:data-names-asking="#{policy.center.names.asking}"
+     th:data-names-retry="#{policy.center.names.retry}"
+     th:data-names-saved="#{policy.center.names.saved}"
+     th:data-names-none-checked="#{policy.center.names.none.checked}"
+     th:data-names-no-answer="#{msg.resource.naming.no.answer}"
      th:data-progress-collect="#{policy.center.js.progress.collect}"
      th:data-progress-analyze="#{policy.center.js.progress.analyze}"
      th:data-progress-send="#{policy.center.js.progress.send}"
@@ -1294,7 +1313,7 @@
      th:data-ai-single-only="#{policy.center.ai.single.only}"
      th:data-cancel="#{common.cancel}"
      th:data-multi-no-permissions="#{policy.center.js.multi.no.permissions}"
-     th:data-multi-left-out="#{policy.center.js.multi.left.out}"
+     th:data-multi-continue="#{policy.center.js.multi.continue}"
      th:data-select-role-required="#{policy.center.js.select.role.required}"
      th:data-role-gap="#{policy.center.js.role.gap}"
      th:data-mt-identifier-slash="#{policy.center.manual.target.identifier.slash}"
@@ -1345,6 +1364,58 @@
     </div>
 </div>
 
+<div id="missing-resources-modal" style="display:none;position:fixed;inset:0;z-index:60000;background:rgba(0,0,0,0.6);align-items:center;justify-content:center;">
+    <div style="background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(99,102,241,0.3);border-radius:1rem;width:90%;max-width:800px;max-height:70vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+        <div style="padding:1.25rem 1.5rem;border-bottom:1px solid rgba(71,85,105,0.3);display:flex;align-items:center;justify-content:space-between;">
+            <h3 style="color:#e2e8f0;font-size:1rem;font-weight:700;margin:0;">
+                <i class="fas fa-unlink" style="color:#fbbf24;margin-right:0.5rem;"></i>
+                <span th:text="#{admin.policy.center.resource.refresh.missing.title}">Resources no longer in the code</span>
+                <span id="mr-count" style="color:#818cf8;margin-left:0.5rem;"></span>
+            </h3>
+            <button type="button" onclick="PolicyCenter.MissingResources.close()" th:aria-label="#{common.close}"
+                    style="width:2rem;height:2rem;border-radius:0.5rem;background:rgba(71,85,105,0.3);border:1px solid rgba(71,85,105,0.4);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:1rem 1.5rem;">
+            <p class="text-sm mb-4" style="color:#94a3b8;" th:text="#{admin.policy.center.resource.refresh.missing.desc}">They stay registered.</p>
+            <div id="mr-body"></div>
+        </div>
+    </div>
+</div>
+
+<div id="resource-names-modal" style="display:none;position:fixed;inset:0;z-index:60000;background:rgba(0,0,0,0.6);align-items:center;justify-content:center;">
+    <div style="background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(99,102,241,0.3);border-radius:1rem;width:90%;max-width:1000px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+        <div style="padding:1.25rem 1.5rem;border-bottom:1px solid rgba(71,85,105,0.3);display:flex;align-items:center;justify-content:space-between;">
+            <h3 style="color:#e2e8f0;font-size:1rem;font-weight:700;margin:0;">
+                <i class="fas fa-robot" style="color:#818cf8;margin-right:0.5rem;"></i>
+                <span th:text="#{policy.center.names.title}">AI Name Suggestions</span>
+                <span id="rn-progress" role="status" style="color:#818cf8;margin-left:0.5rem;"></span>
+            </h3>
+            <button type="button" onclick="PolicyCenter.ResourceNames.close()" th:aria-label="#{common.close}"
+                    style="width:2rem;height:2rem;border-radius:0.5rem;background:rgba(71,85,105,0.3);border:1px solid rgba(71,85,105,0.4);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:1rem 1.5rem;">
+            <p class="text-sm mb-4" style="color:#94a3b8;" th:text="#{policy.center.names.desc}">Nothing is saved until you apply.</p>
+            <table class="min-w-full text-sm">
+                <thead>
+                <tr>
+                    <th class="py-2 px-3 text-center" style="width:3rem;">
+                        <input type="checkbox" id="rn-select-all" class="res-styled-cb" checked th:aria-label="#{common.select.all}"
+                               onchange="PolicyCenter.ResourceNames.toggleAll(this.checked)" />
+                    </th>
+                    <th class="py-2 px-3 text-left text-white text-xs uppercase font-semibold tracking-wider" style="width:40%;" th:text="#{policy.center.names.current}">Current name</th>
+                    <th class="py-2 px-3 text-left text-white text-xs uppercase font-semibold tracking-wider" th:text="#{policy.center.names.suggested}">Suggested name</th>
+                </tr>
+                </thead>
+                <tbody id="rn-body" class="divide-y divide-gray-700"></tbody>
+            </table>
+        </div>
+        <div style="padding:1rem 1.5rem;border-top:1px solid rgba(71,85,105,0.3);display:flex;justify-content:flex-end;gap:0.75rem;">
+            <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.ResourceNames.close()"><span th:text="#{common.close}">Close</span></button>
+            <button type="button" class="modern-btn-primary" id="rn-apply" onclick="PolicyCenter.ResourceNames.apply(this)"><i class="fas fa-check mr-1"></i> <span th:text="#{policy.center.names.apply}">Apply Checked</span></button>
+        </div>
+    </div>
+</div>
+
 <div id="res-floating-bar" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.95);opacity:0;z-index:9999;
     background:linear-gradient(135deg,rgba(15,23,42,0.98),rgba(30,41,59,0.98));
     backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
@@ -1367,6 +1438,12 @@
                 background:linear-gradient(135deg,#4f46e5,#6366f1);color:white;
                 box-shadow:0 4px 12px rgba(99,102,241,0.35);">
             <i class="fas fa-shield-alt" style="font-size:1rem;"></i> <span th:text="#{admin.policy.center.resource.create.permission.policy}">Create Permission & Policy</span>
+        </button>
+        <button type="button" onclick="PolicyCenter.ResourceNames.open()" id="res-bar-names"
+                style="display:inline-flex;align-items:center;gap:0.625rem;padding:0.75rem 1.75rem;border-radius:0.75rem;
+                font-size:1rem;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;
+                background:rgba(99,102,241,0.1);color:#818cf8;border:1px solid rgba(99,102,241,0.4);">
+            <i class="fas fa-robot" style="font-size:1rem;"></i> <span th:text="#{policy.center.names.btn}">Suggest Names with AI</span>
         </button>
         <button type="button" onclick="PolicyCenter.MultiSelect.clearSelection()" th:aria-label="#{common.selection.clear}"
                 style="display:inline-flex;align-items:center;gap:0.5rem;padding:0.625rem 1rem;border-radius:0.75rem;
@@ -1396,21 +1473,6 @@
     });
 </script>
     <!-- Global loading overlay (disables the screen and animates while the resources are refreshed) -->
-    <style>
-        @keyframes shimmer-loading {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-        }
-        .progress-shimmer {
-            background: linear-gradient(90deg, 
-                rgba(255,255,255,0) 0%, 
-                rgba(255,255,255,0.25) 50%, 
-                rgba(255,255,255,0) 100%
-            );
-            background-size: 200% 100%;
-            animation: shimmer-loading 1.5s infinite linear;
-        }
-    </style>
     <div id="global-loading-overlay" class="fixed inset-0 z-[80000] hidden flex flex-col items-center justify-center bg-black/85 backdrop-blur-md transition-all duration-300">
         <div class="flex flex-col items-center justify-center p-8 rounded-2xl bg-slate-900/60 border border-slate-700/40 shadow-2xl max-w-md w-full mx-4 backdrop-blur-lg">
             <!-- Waiting logo animation -->
@@ -1423,26 +1485,9 @@
                 </div>
             </div>
             <h3 class="text-xl font-bold text-gradient mb-4 flex items-center gap-2">
-                <span th:text="#{common.loading} ?: '처리 중...'">처리 중...</span>
+                <span th:text="#{common.loading}">Loading...</span>
             </h3>
-            
-            <!-- Progress bar container -->
-            <div class="w-full bg-slate-800/80 rounded-full h-3 mb-2 overflow-hidden relative border border-slate-700/50 shadow-inner">
-                <!-- Gauge bar (gradient) -->
-                <div id="loading-progress-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-blue-500 h-full rounded-full transition-all duration-300 ease-out" style="width: 0%;">
-                    <!-- Shimmer effect mask -->
-                    <div class="progress-shimmer absolute inset-0 h-full w-full"></div>
-                </div>
-            </div>
-            
-            <!-- Progress figure and logo -->
-            <div class="flex justify-between w-full mb-4 px-1">
-                <span id="loading-progress-text" class="text-xs font-semibold text-indigo-400">0%</span>
-                <span class="text-[10px] text-slate-500 tracking-wider uppercase" th:text="#{policy.center.security.engine}">Contexa Security Engine</span>
-            </div>
-            
-            <!-- Changing guidance subtext -->
-            <p id="loading-status-subtext" class="text-xs text-dark-muted text-center leading-relaxed h-10 px-2" th:text="#{admin.policy.center.resource.refresh.loading} ?: '리소스를 스캔하고 정책 설명을 분석하는 중입니다. 잠시만 기다려주세요.'">리소스를 스캔하고 정책 설명을 분석하는 중입니다. 잠시만 기다려주세요.</p>
+            <p class="text-xs text-dark-muted text-center leading-relaxed px-2" role="status" th:text="#{admin.policy.center.resource.refresh.loading}">Looking for the resources in the code. Please wait.</p>
         </div>
     </div>
 </body>

@@ -57,8 +57,6 @@ class OrdinaryFlowLogLevelContractTest {
         DEBUG.put("DefaultStreamingHandler.java", List.of("Tools not enabled.", "No tool configuration found."));
         DEBUG.put("LoginPolicyService.java", List.of("[login-policy] success reset skipped"));
         DEBUG.put("AbstractMfaPolicyEvaluator.java", List.of("User preferred factor {} not available"));
-        DEBUG.put("ResourceRegistryServiceImpl.java", List.of(
-                "Empty batch, skipping processing", "No valid resources, skipping AI suggestion", "AI did not return suggestion for resource"));
         DEBUG.put("AutoConditionTemplateService.java", List.of("Unique name generation required timestamp fallback"));
         DEBUG.put("InMemoryZeroTrustActionRepository.java", List.of("[InMemoryZTARepository] Context binding hash mismatch detected"));
         DEBUG.put("ZeroTrustActionRedisRepository.java", List.of(
@@ -105,9 +103,8 @@ class OrdinaryFlowLogLevelContractTest {
         WARN.put("AbstractTieredStrategy.java", List.of("[{}] Unknown action '{}' from LLM", "[{}] JSON parsing failed, returning default response"));
         WARN.put("ResponseParsingStep.java", List.of("[{}] Recovered truncated JSON", "[{}] Converted to Map successfully"));
         WARN.put("JsonStreamingProcessor.java", List.of("JSON repaired: original length"));
-        WARN.put("ResourceRegistryServiceImpl.java", List.of(
-                "AI did not return a resource naming response", "AI resource naming response contained invalid entries",
-                "AI resource naming response contained identifiers that were not requested", "AI resource naming response missed"));
+        WARN.put("PolicyCenterResourceNamingService.java", List.of(
+                "No resource names were suggested", "The model left out the names of {} of {} resources"));
         WARN.put("AutoConditionTemplateService.java", List.of(
                 "Specific condition template batch response is empty", "Universal condition template response is empty", "Condition template rejected"));
         WARN.put("ResourceNamingTemplate.java", List.of("ResourceNamingTemplate batch size {} exceeds"));

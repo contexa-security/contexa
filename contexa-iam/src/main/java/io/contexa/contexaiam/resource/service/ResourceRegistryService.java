@@ -23,12 +23,21 @@ import io.contexa.contexacommon.entity.Permission;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
 public interface ResourceRegistryService {
     
     void refreshAndSynchronizeResources();
+
+    /**
+     * Those of the registered resources that the running code no longer has, as far as it is known without a scan: a policy on one
+     * of them guards nothing any more. They stay registered. A registry that does not tell names none.
+     */
+    default List<ManagedResource> notInCode(Collection<ManagedResource> resources) {
+        return List.of();
+    }
 
     Permission defineResourceAsPermission(Long resourceId, ResourceMetadataDto metadataDto);
 
