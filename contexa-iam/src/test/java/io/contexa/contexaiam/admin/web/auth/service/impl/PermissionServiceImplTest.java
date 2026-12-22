@@ -41,6 +41,7 @@ import org.springframework.context.MessageSource;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -70,14 +71,18 @@ class PermissionServiceImplTest {
     private PermissionServiceImpl service;
 
     @Test
-    @DisplayName("the policies of a permission are looked for by its name, as it is")
+    @DisplayName("the policies of a permission are looked for by the authority it gives and by its name, as it is")
     void thePoliciesOfAPermissionAreLookedForByItsName() {
         when(permissionRepository.findById(1L)).thenReturn(Optional.of(buildPermission(1L, "URL_O'Neil")));
         when(policyRepository.findActivePoliciesReferencing(any())).thenReturn(List.of());
 
         service.getAffectedPolicies(1L);
 
-        verify(policyRepository).findActivePoliciesReferencing(List.of("URL_O'Neil"));
+        verify(policyRepository).findActivePoliciesReferencing(Set.of("URL_O'NEIL", "URL_O'Neil"));
+
+        service.writtenPoliciesNaming("doc.read");
+
+        verify(policyRepository).findActivePoliciesReferencing(Set.of("DOC.READ", "doc.read"));
     }
 
     // ===== Helper methods =====

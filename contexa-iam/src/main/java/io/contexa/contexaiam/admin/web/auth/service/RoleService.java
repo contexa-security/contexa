@@ -48,6 +48,31 @@ public interface RoleService {
         return List.of();
     }
 
+    /** Why the automatic policy of the role cannot be written, when it is not for a conflict; empty when it can. */
+    default Optional<String> refusalOfAutomaticPolicy(long id) {
+        return Optional.empty();
+    }
+
+    /**
+     * What no policy guards any more once the role holds only these permissions, or with none of them once the role is
+     * deleted: addresses, as {@code GET /orders}, and methods that open to every signed-in user.
+     */
+    default List<String> targetsOpenedBy(long id, Collection<Long> permissionIds) {
+        return List.of();
+    }
+
+    /** The holders of a role above another in the role hierarchy who get none of the permissions asked for with it. */
+    record InheritedRoleGap(String roleName, long groups, long accounts) {
+    }
+
+    /**
+     * The groups and accounts that have the role by the hierarchy in force alone, from a role above it, and get none of the
+     * permissions named: one entry for each role above that has such holders.
+     */
+    default List<InheritedRoleGap> inheritedHoldersWithout(long id, Collection<String> permissionNames) {
+        return List.of();
+    }
+
     /** How many groups were given the role without any of the permissions named. */
     default long groupsHoldingWithout(long id, Collection<String> permissionNames) {
         return 0;
@@ -61,6 +86,12 @@ public interface RoleService {
     List<Role> getRoles();
     List<Role> getRolesWithoutExpression();
     Page<Role> searchRoles(String keyword, Pageable pageable);
+
+    /** As {@link #searchRoles}, with the expression roles too: for the list a role is edited and deleted from. */
+    default Page<Role> searchAllRoles(String keyword, Pageable pageable) {
+        return searchRoles(keyword, pageable);
+    }
+
     Optional<AffectedPoliciesResponse> getAffectedPolicies(Long id);
     Role createRole(Role role, List<Long> permissionIds);
     Role updateRole(Role role, List<Long> permissionIds);

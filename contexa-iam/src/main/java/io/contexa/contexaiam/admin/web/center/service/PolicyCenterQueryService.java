@@ -19,6 +19,7 @@ import java.util.Locale;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
 import io.contexa.contexaiam.admin.web.center.dto.ConditionTemplateDto;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyAvailablePermissionsResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyPageResponse;
@@ -129,9 +130,10 @@ public class PolicyCenterQueryService {
         for (Long roleId : roleIds) {
             long groups = roleService.groupsHoldingWithout(roleId, crudPermissions);
             long accounts = roleService.accountsHoldingWithout(roleId, crudPermissions);
-            if (groups > 0 || accounts > 0) {
+            List<InheritedRoleGap> inherited = roleService.inheritedHoldersWithout(roleId, crudPermissions);
+            if (groups > 0 || accounts > 0 || !inherited.isEmpty()) {
                 roleService.nameOf(roleId)
-                        .ifPresent(name -> gaps.add(new PolicyRoleGapResponse(name, groups, accounts)));
+                        .ifPresent(name -> gaps.add(new PolicyRoleGapResponse(name, groups, accounts, inherited)));
             }
         }
         return gaps;

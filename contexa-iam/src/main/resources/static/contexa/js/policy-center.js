@@ -1193,7 +1193,7 @@ const PolicyCenter = {
 
         /**
          * Says which roles chosen some groups or accounts hold without any of the CRUD permissions chosen: the policy
-         * asks for both, so they would not meet it.
+         * asks for both, so they would not meet it. The ones that have the role from a role above it are told apart.
          */
         async updateRoleGaps() {
             const box = document.getElementById('qp-role-gaps');
@@ -1218,9 +1218,17 @@ const PolicyCenter = {
             if (seq !== this._gapsSeq) return;
             const lines = [];
             answers.forEach((gaps, index) => (gaps || []).forEach(gap => {
-                lines.push(PolicyCenter._i18n('roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
-                    .replace('{0}', gap.roleName).replace('{1}', gap.groups).replace('{2}', gap.accounts)
-                    .replace('{3}', crudLists[index].split(',').join(' / ')));
+                const cruds = crudLists[index].split(',').join(' / ');
+                if (gap.groups > 0 || gap.accounts > 0) {
+                    lines.push(PolicyCenter._i18n('roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
+                        .replace('{0}', gap.roleName).replace('{1}', gap.groups).replace('{2}', gap.accounts)
+                        .replace('{3}', cruds));
+                }
+                (gap.inherited || []).forEach(upper => {
+                    lines.push(PolicyCenter._i18n('roleGapInherited', '{0}: {1} group(s) and {2} account(s) have it from {4} without {3}.')
+                        .replace('{0}', gap.roleName).replace('{1}', upper.groups).replace('{2}', upper.accounts)
+                        .replace('{3}', cruds).split('{4}').join(upper.roleName));
+                });
             }));
             box.classList.toggle('hidden', lines.length === 0);
             box.innerHTML = lines.map(line => '<div style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.25rem 0;">'

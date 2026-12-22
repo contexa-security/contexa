@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.web.auth.service.AdminChangeAudit;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.repository.PermissionRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPoliciesResponse;
 import io.contexa.contexaiam.admin.web.auth.dto.AffectedPolicyDtos.AffectedPolicyResponse;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
@@ -46,9 +47,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @RequiredArgsConstructor
 @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
@@ -163,7 +166,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
                 .map(permission -> {
                     long roleCount = permissionRepository.countRoleAssignments(id);
                     Map<Long, Policy> affected = new LinkedHashMap<>();
-                    policyRepository.findActivePoliciesReferencing(List.of(permission.getName()))
+                    policyRepository.findActivePoliciesReferencing(namesInConditions(permission.getName()))
                             .forEach(policy -> affected.put(policy.getId(), policy));
                     // A policy the policy center makes guards the resource of the permission without naming it.
                     policiesTargeting(permission.getManagedResource())
@@ -173,6 +176,14 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
                             .toList();
                     return AffectedPoliciesResponse.forPermission(permission.getName(), policyList, roleCount);
                 });
+    }
+
+    /** What a condition can call the permission: the authority it gives its holders, or its own name, written by hand. */
+    private static Set<String> namesInConditions(String permissionName) {
+        Set<String> names = new LinkedHashSet<>();
+        names.add(PermissionAuthority.authorityOf(permissionName));
+        names.add(permissionName);
+        return names;
     }
 
     private List<Policy> policiesTargeting(ManagedResource resource) {
@@ -188,7 +199,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
 
     @Override
     public List<String> writtenPoliciesNaming(String permissionName) {
-        return policyRepository.findActivePoliciesReferencing(List.of(permissionName)).stream()
+        return policyRepository.findActivePoliciesReferencing(namesInConditions(permissionName)).stream()
                 .map(Policy::getName)
                 .filter(name -> !PolicySynchronizationService.isAutomatic(name))
                 .toList();

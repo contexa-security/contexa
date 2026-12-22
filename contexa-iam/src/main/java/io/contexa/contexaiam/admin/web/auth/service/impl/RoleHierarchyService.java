@@ -23,9 +23,11 @@ import io.contexa.contexacommon.security.ConsoleSession;
 import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
+import io.contexa.contexaiam.admin.web.auth.service.RoleHierarchyText;
 import io.contexa.contexaiam.common.ConsoleInput;
 import io.contexa.contexaiam.domain.entity.RoleHierarchyEntity;
 import io.contexa.contexaiam.repository.RoleHierarchyRepository;
+import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,8 +40,11 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -261,6 +266,85 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
     }
 
     /**
+     * Gives a renamed role its new name in every hierarchy that has it, in force or not: a hierarchy knows a role by its
+     * name alone. Called in the transaction of the rename, once the role has its new name; the console runs on the
+     * changed hierarchy when that transaction has committed.
+     */
+    @Transactional(transactionManager = "contexaTransactionManager")
+    public void renameRole(String previousName, String newName) {
+        // A hierarchy may name a role in another case. One that is the name of another role stays that role's.
+        Set<String> roleNames = roleRepository.findAll().stream().map(Role::getRoleName).collect(Collectors.toSet());
+        Predicate<String> isTheRole = name -> name.equals(previousName)
+                || name.equalsIgnoreCase(previousName) && !roleNames.contains(name);
+
+        List<RoleHierarchyEntity> hierarchies = roleHierarchyRepository.findAll();
+        // A hierarchy can hold the new name from a role that is gone: with both in it, relations can repeat or turn round.
+        boolean nameInUse = hierarchies.stream()
+                .anyMatch(hierarchy -> RoleHierarchyText.names(hierarchy.getHierarchyString()).contains(newName));
+        boolean inForceChanged = false;
+        for (RoleHierarchyEntity hierarchy : hierarchies) {
+            String renamed = RoleHierarchyText.renamed(hierarchy.getHierarchyString(), isTheRole, newName);
+            if (renamed == null || renamed.equals(hierarchy.getHierarchyString())) {
+                continue;
+            }
+            roleHierarchyRepository.findByHierarchyString(renamed)
+                    .filter(other -> !Objects.equals(other.getId(), hierarchy.getId()))
+                    .ifPresent(other -> {
+                        throw new IllegalArgumentException(msg("msg.role.hierarchy.rename.duplicate", newName,
+                                nameOf(hierarchy) + ", " + nameOf(other)));
+                    });
+            if (nameInUse) {
+                validateMergedHierarchy(renamed);
+            }
+            if (isAdministratorRole(newName)) {
+                lastAdministratorGuard.refuseRolesAboveAdministrator(renamed);
+            }
+            hierarchy.setHierarchyString(renamed);
+            roleHierarchyRepository.save(hierarchy);
+            auditHierarchyChange(UPDATED, hierarchy);
+            inForceChanged |= Boolean.TRUE.equals(hierarchy.getIsActive());
+        }
+        if (inForceChanged) {
+            String merged = getMergedActiveHierarchyString();
+            if (nameInUse) {
+                validateMergedHierarchy(merged);
+            }
+            runOnAfterCommit(hierarchyToRunOn(merged));
+        }
+    }
+
+    private static String nameOf(RoleHierarchyEntity hierarchy) {
+        return StringUtils.hasText(hierarchy.getDescription()) ? hierarchy.getDescription() : "ID:" + hierarchy.getId();
+    }
+
+    /** Before the listeners of the change, which answer for the accounts by the hierarchy in force. */
+    private void runOnAfterCommit(String hierarchyInForce) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            runOn(hierarchyInForce);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public int getOrder() {
+                return HIGHEST_PRECEDENCE;
+            }
+
+            @Override
+            public void afterCommit() {
+                runOn(hierarchyInForce);
+            }
+        });
+    }
+
+    private void runOn(String hierarchyInForce) {
+        try {
+            roleHierarchy.setHierarchy(hierarchyInForce);
+        } catch (Exception e) {
+            log.error("Failed to reload RoleHierarchyImpl bean dynamically. Error: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
      * Validate merged hierarchy string for conflicts across multiple active hierarchies.
      * Checks: circular references, reverse relations, duplicate relations.
      */
@@ -272,16 +356,19 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
 
     public void reloadRoleHierarchyBean() {
         try {
-            String hierarchyString = getActiveRoleHierarchyString();
-
-            if (hierarchyString != null && hierarchyString.contains("\\n")) {
-                hierarchyString = hierarchyString.replace("\\n", "\n");
-            }
-
-            roleHierarchy.setHierarchy(withoutRolesAboveAdministrator(hierarchyString));
+            runOn(hierarchyToRunOn(getActiveRoleHierarchyString()));
         } catch (Exception e) {
             log.error("Failed to reload RoleHierarchyImpl bean dynamically. Error: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * The hierarchy in force, of the authorities the roles give: a role called {@code manager} gives {@code ROLE_MANAGER},
+     * and its relations took no effect while the hierarchy kept them under the name.
+     */
+    private static String hierarchyToRunOn(String hierarchyString) {
+        String lines = hierarchyString == null ? "" : hierarchyString.replace("\\n", "\n");
+        return RoleHierarchyText.asAuthorities(withoutRolesAboveAdministrator(lines));
     }
 
     /**

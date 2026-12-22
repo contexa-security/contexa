@@ -64,6 +64,12 @@ public interface PolicyService {
     void approvePolicy(Long id, String approver);
     void rejectPolicy(Long id, String rejector);
     List<PolicyConflictDto> detectConflicts(PolicyDto policyDto);
+
+    /** Why the policy cannot be saved as it is written, apart from a conflict; empty when nothing of it is refused. */
+    default Optional<String> refusalOf(PolicyDto policyDto) {
+        return Optional.empty();
+    }
+
     PolicyValidationReport validateBeforeCreate(PolicyDto policyDto);
     List<PolicyVersion> getVersions(Long policyId);
     Policy rollbackPolicy(Long policyId, int versionNumber, String reason);

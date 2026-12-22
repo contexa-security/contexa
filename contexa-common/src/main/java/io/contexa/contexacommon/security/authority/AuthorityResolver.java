@@ -61,58 +61,72 @@ public class AuthorityResolver {
      */
     public Set<GrantedAuthority> resolveAuthorities(Users user) {
         Set<GrantedAuthority> authorities = new HashSet<>();
+        enabledRoles(user).forEach(held -> authorities.add(new RoleAuthority(held.role())));
+        permissionGrants(user).forEach(grant -> authorities.add(new PermissionAuthority(grant.permission())));
+
+        Collection<? extends GrantedAuthority> expanded = roleHierarchy.getReachableGrantedAuthorities(authorities);
+
+        return new HashSet<>(expanded);
+    }
+
+    /** A permission a user has by a role, and the group the role came by: {@code null} for a role of the user's own. */
+    public record PermissionGrant(Role role, Group group, Permission permission) {
+    }
+
+    private record HeldRole(Role role, Group group) {
+    }
+
+    /**
+     * The permissions the roles of a user give, as a sign-in grants them: the ones chosen when the role was given to the
+     * user or the group, all of the role's own when none was chosen, and none of a role that is switched off. The roles
+     * of the user come before those of the groups. A screen that says what a user may do reads this, so that it says what
+     * the user gets.
+     */
+    public List<PermissionGrant> permissionGrants(Users user) {
         Map<Long, List<UserRolePermission>> userPermissionsByRole = loadUserPermissionsByRole(user);
         Map<Long, Map<Long, List<GroupRolePermission>>> groupPermissionsByGroupAndRole =
                 loadGroupPermissionsByGroupAndRole(user);
         Map<Long, List<RolePermission>> rolePermissionsByRole = loadRolePermissionsByRole(user);
 
+        List<PermissionGrant> grants = new ArrayList<>();
+        for (HeldRole held : enabledRoles(user)) {
+            Long roleId = held.role().getId();
+            List<Permission> chosen = held.group() == null
+                    ? userPermissionsByRole.getOrDefault(roleId, Collections.emptyList()).stream()
+                            .map(UserRolePermission::getPermission).toList()
+                    : groupPermissionsByGroupAndRole.getOrDefault(held.group().getId(), Collections.emptyMap())
+                            .getOrDefault(roleId, Collections.emptyList()).stream()
+                            .map(GroupRolePermission::getPermission).toList();
+            List<Permission> given = !chosen.isEmpty() ? chosen
+                    : rolePermissionsByRole.getOrDefault(roleId, Collections.emptyList()).stream()
+                            .map(RolePermission::getPermission).toList();
+            given.stream()
+                    .filter(Objects::nonNull)
+                    .forEach(permission -> grants.add(new PermissionGrant(held.role(), held.group(), permission)));
+        }
+        return grants;
+    }
+
+    /** The roles that are switched on, the user's own first and then the ones of each group. */
+    private static List<HeldRole> enabledRoles(Users user) {
+        List<HeldRole> held = new ArrayList<>();
         Optional.ofNullable(user.getUserRoles())
                 .orElse(Collections.emptySet()).stream()
                 .map(UserRole::getRole)
                 .filter(Objects::nonNull)
                 .filter(Role::isEnabled)
-                .forEach(role -> {
-                    authorities.add(new RoleAuthority(role));
-                    List<UserRolePermission> urps = userPermissionsByRole.getOrDefault(role.getId(), Collections.emptyList());
-                    if (!urps.isEmpty()) {
-                        urps.forEach(urp -> authorities.add(new PermissionAuthority(urp.getPermission())));
-                    } else {
-                        rolePermissionsByRole.getOrDefault(role.getId(), Collections.emptyList()).stream()
-                                .map(RolePermission::getPermission)
-                                .filter(Objects::nonNull)
-                                .forEach(p -> authorities.add(new PermissionAuthority(p)));
-                    }
-                });
-
+                .forEach(role -> held.add(new HeldRole(role, null)));
         Optional.ofNullable(user.getUserGroups())
                 .orElse(Collections.emptySet()).stream()
                 .map(UserGroup::getGroup)
                 .filter(Objects::nonNull)
-                .forEach(group -> {
-                    Optional.ofNullable(group.getGroupRoles())
-                            .orElse(Collections.emptySet()).stream()
-                            .map(GroupRole::getRole)
-                            .filter(Objects::nonNull)
-                            .filter(Role::isEnabled)
-                            .forEach(role -> {
-                                authorities.add(new RoleAuthority(role));
-                                List<GroupRolePermission> grps = groupPermissionsByGroupAndRole
-                                        .getOrDefault(group.getId(), Collections.emptyMap())
-                                        .getOrDefault(role.getId(), Collections.emptyList());
-                                if (!grps.isEmpty()) {
-                                    grps.forEach(grp -> authorities.add(new PermissionAuthority(grp.getPermission())));
-                                } else {
-                                    rolePermissionsByRole.getOrDefault(role.getId(), Collections.emptyList()).stream()
-                                            .map(RolePermission::getPermission)
-                                            .filter(Objects::nonNull)
-                                            .forEach(p -> authorities.add(new PermissionAuthority(p)));
-                                }
-                            });
-                });
-
-        Collection<? extends GrantedAuthority> expanded = roleHierarchy.getReachableGrantedAuthorities(authorities);
-
-        return new HashSet<>(expanded);
+                .forEach(group -> Optional.ofNullable(group.getGroupRoles())
+                        .orElse(Collections.emptySet()).stream()
+                        .map(GroupRole::getRole)
+                        .filter(Objects::nonNull)
+                        .filter(Role::isEnabled)
+                        .forEach(role -> held.add(new HeldRole(role, group))));
+        return held;
     }
 
     private Map<Long, List<UserRolePermission>> loadUserPermissionsByRole(Users user) {

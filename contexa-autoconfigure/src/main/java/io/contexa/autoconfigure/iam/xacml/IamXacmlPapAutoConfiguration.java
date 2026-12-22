@@ -96,13 +96,16 @@ public class IamXacmlPapAutoConfiguration {
             RoleRepository roleRepository,
             PolicyService contexaPolicyService,
             ObjectProvider<ManagedResourceRepository> managedResourceRepository,
-            ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+            ObjectProvider<CentralAuditFacade> centralAuditFacade,
+            ObjectProvider<UnprotectedTargetFinder> unprotectedTargetFinder) {
         PolicySynchronizationService service =
                 new PolicySynchronizationService(policyRepository, roleRepository, contexaPolicyService);
         // the resources an automatic policy targets follow it, as those of a policy the policy center makes
         service.setManagedResourceRepository(managedResourceRepository.getIfAvailable());
-        // An automatic policy a conflict keeps from being written is audited
+        // An automatic policy that was not written is audited
         service.setCentralAuditFacade(centralAuditFacade.getIfAvailable());
+        // An administrator is told of what a smaller automatic policy leaves without one
+        service.setUnprotectedTargetFinder(unprotectedTargetFinder.getIfAvailable());
         return service;
     }
 

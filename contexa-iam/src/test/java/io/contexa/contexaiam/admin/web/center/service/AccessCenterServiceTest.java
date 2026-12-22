@@ -176,6 +176,69 @@ class AccessCenterServiceTest {
     }
 
     @Nested
+    @DisplayName("the effective permissions of a user")
+    class EffectivePermissions {
+
+        private final Permission read = Permission.builder().id(1L).name("READ").build();
+        private final Permission write = Permission.builder().id(2L).name("WRITE").build();
+        private final Permission orders = Permission.builder().id(3L).name("URL_ORDERS").build();
+
+        private Role role(long id, String name, boolean enabled, Permission... permissions) {
+            Role role = Role.builder().id(id).roleName(name).enabled(enabled).build();
+            Set<RolePermission> held = new HashSet<>();
+            for (Permission permission : permissions) {
+                held.add(RolePermission.builder().role(role).permission(permission).build());
+            }
+            role.setRolePermissions(held);
+            return role;
+        }
+
+        private Users alice(Set<Role> own, Group group) {
+            Users user = Users.builder().id(1L).username("alice").enabled(true).build();
+            Set<UserRole> userRoles = new HashSet<>();
+            own.forEach(role -> userRoles.add(UserRole.builder().user(user).role(role).build()));
+            user.setUserRoles(userRoles);
+            user.setUserGroups(group == null ? new HashSet<>()
+                    : new HashSet<>(List.of(UserGroup.builder().user(user).group(group).build())));
+            when(userRepository.findByIdWithGroupsRolesAndPermissions(1L)).thenReturn(Optional.of(user));
+            return user;
+        }
+
+        @Test
+        @DisplayName("a permission taken out of a role when it was given is not listed, as the sign-in does not give it")
+        void aPermissionTakenOutIsNotListed() {
+            Role staff = role(10L, "ROLE_STAFF", true, read, write, orders);
+            Role sales = role(11L, "ROLE_SALES", true, read, write, orders);
+            Group group = Group.builder().id(20L).name("Sales").build();
+            group.setGroupRoles(Set.of(GroupRole.builder().group(group).role(sales).build()));
+            Users user = alice(Set.of(staff), group);
+            UserRolePermission own = new UserRolePermission();
+            own.setUser(user);
+            own.setRole(staff);
+            own.setPermission(read);
+            when(userRolePermissionRepository.findByUserId(1L)).thenReturn(List.of(own));
+            GroupRolePermission groups = new GroupRolePermission();
+            groups.setGroup(group);
+            groups.setRole(sales);
+            groups.setPermission(orders);
+            when(groupRolePermissionRepository.findByGroupIds(Set.of(20L))).thenReturn(List.of(groups));
+
+            assertThat(service.getUserDetail(1L).permissions())
+                    .extracting(permission -> permission.name() + " " + permission.source())
+                    .containsExactlyInAnyOrder("READ direct", "URL_ORDERS group");
+        }
+
+        @Test
+        @DisplayName("a role that is switched off gives nothing, and one given without a choice gives all of its permissions")
+        void aRoleSwitchedOffGivesNothing() {
+            alice(Set.of(role(10L, "ROLE_OFF", false, write), role(11L, "ROLE_ON", true, read)), null);
+
+            assertThat(service.getUserDetail(1L).permissions()).extracting(permission -> permission.name())
+                    .containsExactly("READ");
+        }
+    }
+
+    @Nested
     @DisplayName("updateUserGroups")
     class UpdateUserGroups {
         @Test

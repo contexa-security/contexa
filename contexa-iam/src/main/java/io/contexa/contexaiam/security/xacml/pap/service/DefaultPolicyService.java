@@ -303,7 +303,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         }
 
         String policyName = "AUTO_POLICY_FOR_PERM_" + permission.getName();
-        String expression = SpelLiteral.hasAuthority(permission.getName());
+        String expression = SpelLiteral.hasPermissionAuthority(permission.getName());
 
         PolicyDto policyDto = PolicyDto.builder()
                 .name(policyName)
@@ -648,6 +648,17 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
             }
         }
         return policySimulator.simulate(candidate, testCases);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public Optional<String> refusalOf(PolicyDto policyDto) {
+        try {
+            validateInput(policyDto);
+            return Optional.empty();
+        } catch (IllegalArgumentException e) {
+            return Optional.of(e.getMessage());
+        }
     }
 
     private void validateInput(PolicyDto dto) {

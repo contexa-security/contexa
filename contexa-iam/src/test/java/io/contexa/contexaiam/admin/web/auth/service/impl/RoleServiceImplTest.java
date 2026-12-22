@@ -23,6 +23,8 @@ import io.contexa.contexacommon.entity.RolePermission;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
+import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.common.event.service.IntegrationEventBus;
 import io.contexa.contexaiam.domain.entity.RoleHierarchyEntity;
@@ -50,6 +52,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.util.*;
 
@@ -250,6 +253,62 @@ class RoleServiceImplTest {
 
             assertThat(result.getTotalElements()).isEqualTo(1);
             assertThat(result.getContent().get(0).getRoleName()).isEqualTo("ROLE_ADMIN");
+        }
+    }
+
+    @Test
+    @DisplayName("the list a role is edited from has the expression roles, the newest first")
+    void theListOfRolesHasTheExpressionRoles() {
+        Pageable newestFirst = PageRequest.of(1, 15, Sort.by(Sort.Direction.DESC, "id"));
+        Role written = buildRole(3L, "ROLE_WRITTEN");
+        written.setExpression(true);
+        Page<Role> page = new PageImpl<>(List.of(written));
+        when(roleRepository.findAll(newestFirst)).thenReturn(page);
+        when(roleRepository.findByRoleNameContainingIgnoreCaseOrRoleDescContainingIgnoreCase("writ", "writ", newestFirst))
+                .thenReturn(page);
+
+        assertThat(service.searchAllRoles(" ", PageRequest.of(1, 15))).containsExactly(written);
+        assertThat(service.searchAllRoles(" writ ", PageRequest.of(1, 15))).containsExactly(written);
+    }
+
+    @Test
+    @DisplayName("what a change of a role's permissions opens is asked with the permissions that stay, for a deletion with none")
+    void whatAChangeOfPermissionsOpens() {
+        Permission read = Permission.builder().id(1L).name("READ").build();
+        when(roleRepository.findRoleNameById(5L)).thenReturn(Optional.of("ROLE_SALES"));
+        when(roleRepository.findById(5L)).thenReturn(Optional.of(buildRole(5L, "ROLE_SALES")));
+        when(permissionRepository.findAllById(List.of(1L))).thenReturn(List.of(read));
+        when(policySynchronizationService.targetsLeftOpen("ROLE_SALES", List.of(read))).thenReturn(List.of("GET /orders"));
+        when(policySynchronizationService.targetsLeftOpen("ROLE_SALES", List.of())).thenReturn(List.of("/orders", "/bills"));
+        when(policySynchronizationService.refusalOf(5L)).thenReturn(Optional.of("too long"));
+
+        assertThat(service.targetsOpenedBy(5L, List.of(1L))).containsExactly("GET /orders");
+        assertThat(service.targetsOpenedBy(6L, List.of(1L))).as("no such role").isEmpty();
+        assertThat(service.getAffectedPolicies(5L)).get().extracting("openedTargets").isEqualTo(List.of("/orders", "/bills"));
+        assertThat(service.refusalOfAutomaticPolicy(5L)).contains("too long");
+    }
+
+    @Test
+    @DisplayName("the holders of the roles above a role are counted too, role by role, by the hierarchy in force")
+    void theHoldersOfTheRolesAboveAreCounted() {
+        Role off = buildRole(4L, "ROLE_OFF");
+        off.setEnabled(false);
+        when(roleRepository.findRoleNameById(1L)).thenReturn(Optional.of("staff"));
+        when(roleRepository.findAll()).thenReturn(List.of(buildRole(1L, "staff"), buildRole(2L, "ROLE_ADMIN"),
+                buildRole(3L, "manager"), off, buildRole(5L, "ROLE_GUEST")));
+        when(roleRepository.countGroupsInheritingWithout(3L, 1L, Set.of("WRITE"))).thenReturn(2L);
+        when(roleRepository.countAccountsInheritingWithout(3L, 1L, Set.of("WRITE"))).thenReturn(1L);
+        assertThat(service.inheritedHoldersWithout(1L, Set.of("WRITE"))).as("no hierarchy").isEmpty();
+        ReloadableRoleHierarchy hierarchy = new ReloadableRoleHierarchy();
+        hierarchy.setHierarchy("ROLE_ADMIN > ROLE_MANAGER\nROLE_MANAGER > ROLE_STAFF\nROLE_OFF > ROLE_STAFF\nROLE_STAFF > ROLE_GUEST");
+        service.setRoleHierarchy(hierarchy);
+
+        assertThat(service.inheritedHoldersWithout(1L, Set.of("WRITE")))
+                .containsExactly(new InheritedRoleGap("manager", 2, 1));
+
+        verify(roleRepository).countGroupsInheritingWithout(2L, 1L, Set.of("WRITE"));
+        for (long other : new long[]{1L, 4L, 5L}) {
+            verify(roleRepository, never()).countGroupsInheritingWithout(other, 1L, Set.of("WRITE"));
         }
     }
 
@@ -464,6 +523,21 @@ class RoleServiceImplTest {
         }
 
         @Test
+        @DisplayName("an edit that does not say the permissions leaves them as they are, an empty list takes them all")
+        void permissionsNotSaidStayAsTheyAre() {
+            Role existing = buildRole(1L, "ROLE_STAFF");
+            existing.getRolePermissions().add(RolePermission.builder().role(existing)
+                    .permission(buildPermission(10L, "READ_ORDERS")).build());
+            when(roleRepository.findByIdWithPermissions(1L)).thenReturn(Optional.of(existing));
+            when(roleRepository.save(any(Role.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            Role kept = service.updateRole(buildRole(1L, "ROLE_STAFF"), null);
+            assertThat(kept.getRolePermissions()).extracting(rp -> rp.getPermission().getId()).containsExactly(10L);
+
+            assertThat(service.updateRole(buildRole(1L, "ROLE_STAFF"), List.of()).getRolePermissions()).isEmpty();
+        }
+
+        @Test
         @DisplayName("should throw when role not found")
         void shouldThrowWhenNotFound() {
             Role role = buildRole(999L, "ROLE_GHOST");
@@ -603,6 +677,23 @@ class RoleServiceImplTest {
         verify(eventBus, times(2)).publish(told.capture());
         assertThat(told.getAllValues()).extracting(RolePermissionsChangedEvent::getPreviousRoleName)
                 .containsExactly("ROLE_OLD", null);
+    }
+
+    @Test
+    @DisplayName("a rename takes the role hierarchies along, before the last administrator is checked; an edit without one does not")
+    void aRenameTakesTheHierarchiesAlong() {
+        RoleHierarchyService hierarchies = mock(RoleHierarchyService.class);
+        service.setRoleHierarchyService(hierarchies);
+        when(roleRepository.findByIdWithPermissions(1L)).thenAnswer(inv -> Optional.of(buildRole(1L, "ROLE_OLD")));
+        when(roleRepository.save(any(Role.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateRole(buildRole(1L, "ROLE_OLD"), null);
+        verifyNoInteractions(hierarchies);
+
+        service.updateRole(buildRole(1L, "ROLE_NEW"), null);
+        InOrder order = inOrder(roleRepository, hierarchies);
+        order.verify(roleRepository, times(2)).save(any(Role.class));
+        order.verify(hierarchies).renameRole("ROLE_OLD", "ROLE_NEW");
     }
 
     @Test

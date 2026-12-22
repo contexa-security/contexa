@@ -182,7 +182,10 @@ class ConsoleWriteTransactionTest {
         assertThat(flash.getFlashAttributes()).doesNotContainKey("message");
         assertThat(String.valueOf(flash.getFlashAttributes().get("errorMessage"))).contains("ROLE_SALES");
         verify(roles, never()).deleteById(anyLong());
-        verify(connection, never()).commit();
+        // What is committed is the question asked before, read-only: what the deletion would leave without a policy.
+        verify(connection, times(1)).setReadOnly(true);
+        verify(connection, times(1)).commit();
+        verify(connection, times(1)).rollback();
     }
 
     @Test
@@ -198,7 +201,9 @@ class ConsoleWriteTransactionTest {
         assertThat(view).isEqualTo("redirect:/contexa/admin/roles");
         assertThat(flash.getFlashAttributes()).containsKey("message");
         verify(roles).deleteById(5L);
-        verify(connection, times(1)).commit();
+        // Once for the deletion and once for the read-only question asked before it.
+        verify(connection, times(1)).setReadOnly(true);
+        verify(connection, times(2)).commit();
     }
 
     @Test

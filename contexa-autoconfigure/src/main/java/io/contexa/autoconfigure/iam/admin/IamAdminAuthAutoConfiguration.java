@@ -224,10 +224,17 @@ public class IamAdminAuthAutoConfiguration {
             PolicyRepository policyRepository,
             PolicySynchronizationService contexaPolicySynchronizationService,
             MessageSource messageSource,
-            LastAdministratorGuard contexaLastAdministratorGuard) {
-        return new RoleServiceImpl(roleRepository, permissionRepository, eventBus, contexaCentralAuditFacade,
-                roleHierarchyRepository, policyRepository, contexaPolicySynchronizationService, messageSource,
-                contexaLastAdministratorGuard);
+            LastAdministratorGuard contexaLastAdministratorGuard,
+            ObjectProvider<RoleHierarchyService> roleHierarchyService,
+            BeanFactory beanFactory) {
+        RoleServiceImpl service = new RoleServiceImpl(roleRepository, permissionRepository, eventBus,
+                contexaCentralAuditFacade, roleHierarchyRepository, policyRepository,
+                contexaPolicySynchronizationService, messageSource, contexaLastAdministratorGuard);
+        // A renamed role is renamed in the role hierarchies too
+        roleHierarchyService.ifAvailable(service::setRoleHierarchyService);
+        // The holders of a role count with the ones the hierarchy in force gives it to
+        service.setRoleHierarchy(ContexaOwnBeans.roleHierarchy(beanFactory));
+        return service;
     }
 
     @Bean(name = "contexaGroupService")

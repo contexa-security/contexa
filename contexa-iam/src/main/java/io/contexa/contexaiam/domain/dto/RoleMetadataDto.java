@@ -26,4 +26,9 @@ public class RoleMetadataDto {
     private Long id;
     private String roleName;
     private String roleDesc;
+    private boolean enabled = true;
+
+    public RoleMetadataDto(Long id, String roleName, String roleDesc) {
+        this(id, roleName, roleDesc, true);
+    }
 }

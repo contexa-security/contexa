@@ -32,7 +32,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.MessageSource;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
+import io.contexa.contexacommon.security.authority.RoleAuthority;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -859,6 +864,25 @@ class RoleHierarchyServiceTest {
         }
 
         @Test
+        @DisplayName("the console runs on the authorities the roles give, whatever a role is called and however the line is written")
+        void theHierarchyInForceNamesTheAuthorities() {
+            ReloadableRoleHierarchy running = new ReloadableRoleHierarchy();
+            RoleHierarchyService runningService = new RoleHierarchyService(roleHierarchyRepository, roleRepository, running,
+                    messageSource, lastAdministratorGuard);
+            stubActiveHierarchies(buildEntity(1L, "manager > Staff\\nStaff>ROLE_GUEST", "Plain names", true),
+                    buildEntity(2L, "\n ROLE_ADMIN > manager \r\n", "Mixed", true));
+
+            runningService.reloadRoleHierarchyBean();
+
+            assertThat(running.getReachableGrantedAuthorities(List.of(new RoleAuthority(
+                    Role.builder().id(1L).roleName("manager").build()))))
+                    .extracting(GrantedAuthority::getAuthority)
+                    .containsExactlyInAnyOrder("ROLE_MANAGER", "ROLE_STAFF", "ROLE_GUEST");
+            assertThat(running.getReachableGrantedAuthorities(List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                    .extracting(GrantedAuthority::getAuthority).contains("ROLE_MANAGER", "ROLE_STAFF", "ROLE_GUEST");
+        }
+
+        @Test
         @DisplayName("should not throw on bean reload failure")
         void shouldNotThrowOnFailure() {
             stubNoActiveHierarchies();
@@ -866,6 +890,93 @@ class RoleHierarchyServiceTest {
 
             // Should not throw - error is logged
             service.reloadRoleHierarchyBean();
+        }
+    }
+
+    @Nested
+    @DisplayName("renameRole")
+    class RenameRole {
+
+        @Test
+        @DisplayName("the new name takes the place of the old one in every hierarchy, only where the whole name is the old one")
+        void theNewNameTakesThePlaceOfTheOldOne() {
+            RoleHierarchyEntity active = buildEntity(1L,
+                    "ROLE_ADMIN > ROLE_OLD\\nROLE_OLD > ROLE_OLDER\nROLE_OLDER  >  ROLE_USER", "Active", true);
+            RoleHierarchyEntity inactive = buildEntity(2L, "ROLE_OLD>ROLE_USER\r\nMY_ROLE_OLD > ROLE_OLD", "Inactive", false);
+            RoleHierarchyEntity other = buildEntity(3L, "ROLE_A > ROLE_B", "Other", true);
+            when(roleHierarchyRepository.findAll()).thenReturn(List.of(active, inactive, other));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole("ROLE_NEW"), buildRole("ROLE_OLDER")));
+            stubActiveHierarchies(active, other);
+            stubNoDuplicateHierarchyString();
+            stubSaveReturnsInput();
+
+            service.renameRole("ROLE_OLD", "ROLE_NEW");
+
+            assertThat(active.getHierarchyString())
+                    .isEqualTo("ROLE_ADMIN > ROLE_NEW\\nROLE_NEW > ROLE_OLDER\nROLE_OLDER  >  ROLE_USER");
+            assertThat(inactive.getHierarchyString()).isEqualTo("ROLE_NEW>ROLE_USER\r\nMY_ROLE_OLD > ROLE_NEW");
+            assertThat(other.getHierarchyString()).isEqualTo("ROLE_A > ROLE_B");
+            verify(roleHierarchyRepository).save(active);
+            verify(roleHierarchyRepository).save(inactive);
+            verify(roleHierarchyRepository, never()).save(other);
+            verify(roleHierarchy).setHierarchy("ROLE_ADMIN > ROLE_NEW\nROLE_NEW > ROLE_OLDER\nROLE_OLDER > ROLE_USER\n"
+                    + "ROLE_A > ROLE_B");
+        }
+
+        @Test
+        @DisplayName("the console runs on the renamed hierarchy only once the rename has committed")
+        void theHierarchyInForceFollowsTheCommit() {
+            RoleHierarchyEntity active = buildEntity(1L, "ROLE_ADMIN > ROLE_OLD", "Active", true);
+            when(roleHierarchyRepository.findAll()).thenReturn(List.of(active));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole("ROLE_NEW")));
+            stubActiveHierarchies(active);
+            stubNoDuplicateHierarchyString();
+            stubSaveReturnsInput();
+            TransactionSynchronizationManager.initSynchronization();
+            try {
+                service.renameRole("ROLE_OLD", "ROLE_NEW");
+
+                verify(roleHierarchy, never()).setHierarchy(any());
+                TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+                verify(roleHierarchy).setHierarchy("ROLE_ADMIN > ROLE_NEW");
+            } finally {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
+        }
+
+        @Test
+        @DisplayName("a name written in another case is renamed too, unless it is the name of another role")
+        void aNameInAnotherCase() {
+            RoleHierarchyEntity inactive = buildEntity(1L, "ROLE_A > STAFF\nROLE_A > Staff", "Case", false);
+            when(roleHierarchyRepository.findAll()).thenReturn(List.of(inactive));
+            stubNoActiveHierarchies();
+            stubNoDuplicateHierarchyString();
+            stubSaveReturnsInput();
+
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole("members"), buildRole("STAFF")));
+            service.renameRole("Staff", "members");
+            assertThat(inactive.getHierarchyString()).isEqualTo("ROLE_A > STAFF\nROLE_A > members");
+
+            inactive.setHierarchyString("ROLE_A > STAFF");
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole("members")));
+            service.renameRole("Staff", "members");
+            assertThat(inactive.getHierarchyString()).isEqualTo("ROLE_A > members");
+            verify(roleHierarchy, never()).setHierarchy(any());
+        }
+
+        @Test
+        @DisplayName("a rename that would make two hierarchies the same is refused with both of them named")
+        void twoHierarchiesOfTheSameRelations() {
+            RoleHierarchyEntity renamed = buildEntity(1L, "ROLE_ADMIN > ROLE_OLD", "Main", true);
+            RoleHierarchyEntity stale = buildEntity(2L, "ROLE_ADMIN > ROLE_NEW", "Left over", false);
+            when(roleHierarchyRepository.findAll()).thenReturn(List.of(renamed, stale));
+            when(roleHierarchyRepository.findByHierarchyString("ROLE_ADMIN > ROLE_NEW")).thenReturn(Optional.of(stale));
+            when(roleRepository.findAll()).thenReturn(List.of(buildRole("ROLE_NEW")));
+
+            assertThatThrownBy(() -> service.renameRole("ROLE_OLD", "ROLE_NEW"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Main").hasMessageContaining("Left over");
+            verify(roleHierarchyRepository, never()).save(any());
         }
     }
 

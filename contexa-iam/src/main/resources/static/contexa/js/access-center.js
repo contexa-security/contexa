@@ -61,6 +61,89 @@ const AccessCenter = {
         else if (tab === 'roles') this.Roles.init();
     },
 
+    // How often each panel has been asked for, by its name.
+    _asked: {},
+
+    // Says for one look-up of a panel whether it is still the last one: an answer or a failure of an earlier one, for
+    // a user, group or role no longer chosen, is dropped.
+    ask(panel) {
+        const number = this._asked[panel] = (this._asked[panel] || 0) + 1;
+        return () => this._asked[panel] === number;
+    },
+
+    setSaveEnabled(buttonId, enabled) {
+        const button = document.getElementById(buttonId);
+        if (button) button.disabled = !enabled;
+    },
+
+    postJson(url, body) {
+        return this.fetchJson(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                [this.getCsrfHeader()]: this.getCsrfToken()
+            },
+            body: JSON.stringify(body)
+        });
+    },
+
+    // The permissions each of the roles was given with to the user or group (holder: 'users' or 'groups'), by role.
+    async givenPermissions(holder, holderId, roleIds) {
+        const given = await Promise.all(roleIds.map(roleId => this.fetchJson('/contexa/admin/access-center/api/'
+            + holder + '/' + encodeURIComponent(holderId) + '/roles/' + encodeURIComponent(roleId) + '/cruds')));
+        return new Map(roleIds.map((roleId, index) => [String(roleId), given[index]]));
+    },
+
+    // What a role card says while a permission of the role that guards a resource is not given: the automatic policy of
+    // the role asks for the role and for any one of its permissions.
+    guardNoteHtml(role) {
+        const guarding = (role.extraPermissions || []).filter(p => p.guardsResource).map(p => p.id);
+        if (!guarding.length) return '';
+        return '<div class="ac-guard-note" data-guard-ids="' + this.escapeHtml(guarding.join(',')) + '" style="display:none;">' +
+            '<i class="fas fa-info-circle"></i><span>' +
+            this.escapeHtml(this._i18n('guardNote', 'The automatic policy of this role opens every resource the role guards together. The resource of a permission you leave out can stay open while any other permission of the role is given.')) +
+            '</span></div>';
+    },
+
+    updateGuardNote(card) {
+        const note = card && card.querySelector('.ac-guard-note');
+        if (!note) return;
+        const guarding = note.dataset.guardIds.split(',');
+        const leftOut = card.getAttribute('data-active') === 'true'
+            && Array.from(card.querySelectorAll('.ac-extra-cb, .ac-grp-extra-cb'))
+                .some(cb => guarding.includes(cb.dataset.permId) && !cb.checked);
+        note.style.display = leftOut ? '' : 'none';
+    },
+
+    /** The first ones, and how many more there are: a message on the screen is not a list. */
+    shortened(targets) {
+        return targets.slice(0, 10).join(', ') + (targets.length > 10 ? ' +' + (targets.length - 10) : '');
+    },
+
+    _answerOpenedTargets: null,
+
+    // Asks whether to save although the addresses are left without a policy; answers true to go on.
+    confirmOpenedTargets(roleName, targets) {
+        const modal = document.getElementById('acOpenedTargets');
+        document.getElementById('acOpenedTargetsText').textContent =
+            this._i18n('openedText', 'Saving the permissions of {0} leaves these without a policy: they open to every signed-in user.')
+                .replace('{0}', () => roleName);
+        document.getElementById('acOpenedTargetsList').innerHTML =
+            targets.map(target => '<li>' + this.escapeHtml(target) + '</li>').join('');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        return new Promise(resolve => { this._answerOpenedTargets = resolve; });
+    },
+
+    answerOpenedTargets(goOn) {
+        const modal = document.getElementById('acOpenedTargets');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        const answer = this._answerOpenedTargets;
+        this._answerOpenedTargets = null;
+        if (answer) answer(goOn);
+    },
+
     // The shared console call (console-net.js): the context path, a Zero Trust challenge, and the server's reason
     // (or a sentence saying the server could not be reached) as the message of the error.
     async fetchJson(url, options) {
@@ -82,6 +165,11 @@ const AccessCenter = {
         userDetailCache: null,
         allGroupsCache: null,
         allRolesCache: null,
+        PAGE_SIZE: 20,
+        _keyword: '',
+        _page: 0,
+        _users: [],
+        _total: 0,
 
         init() {
             this.loadUsers('');
@@ -94,7 +182,13 @@ const AccessCenter = {
             }, 300);
         },
 
+        fetchUsers(keyword, page) {
+            return AccessCenter.fetchJson('/contexa/admin/access-center/api/users?keyword=' + encodeURIComponent(keyword) +
+                '&page=' + page + '&size=' + this.PAGE_SIZE);
+        },
+
         async loadUsers(keyword) {
+            const isLast = AccessCenter.ask('userList');
             const listEl = document.getElementById('ac-user-list');
             listEl.innerHTML =
                 '<div class="ac-loading">' +
@@ -103,16 +197,42 @@ const AccessCenter = {
                 '</div>';
 
             try {
-                const data = await AccessCenter.fetchJson(
-                    '/contexa/admin/access-center/api/users?keyword=' + encodeURIComponent(keyword) + '&size=20'
-                );
-                this.renderUserList(data.content || []);
+                const data = await this.fetchUsers(keyword, 0);
+                if (!isLast()) return;
+                this._keyword = keyword;
+                this._page = 0;
+                this._users = data.content || [];
+                this._total = data.totalElements || 0;
+                this.renderUserList(this._users);
             } catch (e) {
+                if (!isLast()) return;
                 listEl.innerHTML =
                     '<div class="ac-empty">' +
                     '<i class="fas fa-exclamation-triangle"></i>' +
                     '<p>' + AccessCenter._i18n('usersLoadFailed', 'Failed to load users.') + '</p>' +
                     '</div>';
+                showToast(AccessCenter._i18n('userSearchFailed', 'User search failed') + ': ' + e.message, 'error');
+            }
+        },
+
+        // The next page of the search shown, put below the users already listed.
+        async loadMoreUsers() {
+            const isLast = AccessCenter.ask('userList');
+            const button = document.querySelector('#ac-user-list .ac-list-more button');
+            if (button) button.disabled = true;
+            try {
+                const data = await this.fetchUsers(this._keyword, this._page + 1);
+                if (!isLast()) return;
+                this._page++;
+                const listed = new Set(this._users.map(u => String(u.id)));
+                const next = data.content || [];
+                this._users = this._users.concat(next.filter(u => !listed.has(String(u.id))));
+                // A page with nobody on it is the end of the list, however many were counted before.
+                this._total = next.length ? (data.totalElements || 0) : this._users.length;
+                this.renderUserList(this._users);
+            } catch (e) {
+                if (!isLast()) return;
+                if (button) button.disabled = false;
                 showToast(AccessCenter._i18n('userSearchFailed', 'User search failed') + ': ' + e.message, 'error');
             }
         },
@@ -138,13 +258,22 @@ const AccessCenter = {
                 (u.email ? ' / ' + AccessCenter.escapeHtml(u.email) : '') + '</div>' +
                 '</div>' +
                 '</div>'
-            ).join('');
+            ).join('') + (this._total > users.length ? this.moreUsersHtml(users.length) : '');
             listEl.querySelectorAll('.ac-list-item').forEach(item => {
                 item.addEventListener('click', () => this.selectUser(item.dataset.userId));
             });
         },
 
+        moreUsersHtml(shown) {
+            return '<div class="ac-list-more"><p>' +
+                AccessCenter.escapeHtml(AccessCenter._i18n('usersShown', 'Showing {1} of {0} users. Search, or show more.')
+                    .replace('{0}', this._total).replace('{1}', shown)) + '</p>' +
+                '<button type="button" onclick="AccessCenter.Users.loadMoreUsers()"><i class="fas fa-chevron-down"></i> ' +
+                AccessCenter.escapeHtml(AccessCenter._i18n('usersMore', 'Show more')) + '</button></div>';
+        },
+
         async selectUser(userId) {
+            const isLast = AccessCenter.ask('userDetail');
             const targetId = String(userId);
             this.selectedUserId = targetId;
 
@@ -173,9 +302,11 @@ const AccessCenter = {
                 const data = await AccessCenter.fetchJson(
                     '/contexa/admin/access-center/api/users/' + encodeURIComponent(userId) + '/detail'
                 );
+                if (!isLast()) return;
                 this.userDetailCache = data;
-                this.renderUserDetail(data);
+                this.renderUserDetail(data, isLast);
             } catch (e) {
+                if (!isLast()) return;
                 detailEl.innerHTML =
                     '<div class="ac-empty">' +
                     '<i class="fas fa-exclamation-triangle"></i>' +
@@ -185,7 +316,7 @@ const AccessCenter = {
             }
         },
 
-        renderUserDetail(data) {
+        renderUserDetail(data, isLast) {
             const detailEl = document.getElementById('ac-user-detail');
             detailEl.classList.add('active');
 
@@ -235,7 +366,7 @@ const AccessCenter = {
             html +=
                 '<div class="ac-section-header">' +
                 '<h4>' + AccessCenter._i18n('sectionMemberGroups', 'Manage Member Groups') + '</h4>' +
-                '<button type="button" class="ac-btn-save" onclick="AccessCenter.Users.saveGroups()">' +
+                '<button type="button" id="ac-user-groups-save" class="ac-btn-save" disabled onclick="AccessCenter.Users.saveGroups()">' +
                 '<i class="fas fa-save"></i> ' + AccessCenter._i18n('btnSave', 'Save') + '</button>' +
                 '</div>';
             html += '<div id="ac-user-groups-grid" class="ac-checkbox-grid">';
@@ -247,7 +378,7 @@ const AccessCenter = {
             html +=
                 '<div class="ac-section-header">' +
                 '<h4>' + AccessCenter._i18n('sectionDirectRoles', 'Manage Direct Roles') + '</h4>' +
-                '<button type="button" class="ac-btn-save" onclick="AccessCenter.Users.saveRoles()">' +
+                '<button type="button" id="ac-user-roles-save" class="ac-btn-save" disabled onclick="AccessCenter.Users.saveRoles()">' +
                 '<i class="fas fa-save"></i> ' + AccessCenter._i18n('btnSave', 'Save') + '</button>' +
                 '</div>';
             html += '<div id="ac-user-roles-grid" class="ac-checkbox-grid">';
@@ -273,8 +404,8 @@ const AccessCenter = {
                 permsListEl.innerHTML = this.buildPermissionsHtml(data.permissions || []);
             }
 
-            this.loadAllGroups();
-            this.loadAllRoles();
+            this.loadAllGroups(isLast);
+            this.loadAllRoles(isLast);
         },
 
         buildPermissionsHtml(permissions) {
@@ -311,7 +442,7 @@ const AccessCenter = {
             if (contentEl) contentEl.classList.add('active');
         },
 
-        async loadAllGroups() {
+        async loadAllGroups(isLast) {
             const gridEl = document.getElementById('ac-user-groups-grid');
             if (!gridEl) return;
 
@@ -319,9 +450,12 @@ const AccessCenter = {
                 if (!this.allGroupsCache) {
                     this.allGroupsCache = await AccessCenter.fetchJson('/contexa/admin/access-center/api/all-groups');
                 }
+                if (!isLast()) return;
                 const userGroups = (this.userDetailCache?.groups || []).map(g => String(g.id));
                 this.renderGroupCheckboxes(this.allGroupsCache || [], userGroups, gridEl);
+                AccessCenter.setSaveEnabled('ac-user-groups-save', true);
             } catch (e) {
+                if (!isLast()) return;
                 gridEl.innerHTML = '<div class="ac-empty" style="min-height:100px;"><i class="fas fa-exclamation-triangle"></i><p>' + AccessCenter._i18n('groupsLoadFailed', 'Failed to load groups.') + '</p></div>';
             }
         },
@@ -343,26 +477,32 @@ const AccessCenter = {
             }).join('');
         },
 
-        async loadAllRoles() {
+        async loadAllRoles(isLast) {
             const gridEl = document.getElementById('ac-user-roles-grid');
             if (!gridEl) return;
 
             try {
+                const directRoles = (this.userDetailCache?.directRoles || []).map(r => String(r.id));
+                const given = AccessCenter.givenPermissions('users', this.selectedUserId, directRoles);
+                given.catch(() => {}); // told below, once the roles are there too
                 const [roles, allPerms] = await Promise.all([
                     AccessCenter.fetchJson('/contexa/admin/access-center/api/all-roles'),
                     AccessCenter.fetchJson('/contexa/admin/access-center/api/all-permissions')
                 ]);
+                const givenByRole = await given;
+                if (!isLast()) return;
                 this.allRolesCache = roles || [];
                 const crudNames = new Set(['READ', 'WRITE', 'UPDATE', 'DELETE']);
                 this.allExtraPermsCache = (allPerms || []).filter(p => !crudNames.has(p.name));
-                const directRoles = (this.userDetailCache?.directRoles || []).map(r => String(r.id));
-                this.renderRoleCheckboxes(this.allRolesCache, directRoles, gridEl);
+                this.renderRoleCheckboxes(this.allRolesCache, directRoles, gridEl, givenByRole);
+                AccessCenter.setSaveEnabled('ac-user-roles-save', true);
             } catch (e) {
+                if (!isLast()) return;
                 gridEl.innerHTML = '<div class="ac-empty" style="min-height:100px;"><i class="fas fa-exclamation-triangle"></i><p>' + AccessCenter._i18n('rolesLoadFailed', 'Failed to load roles.') + '</p></div>';
             }
         },
 
-        renderRoleCheckboxes(allRoles, directRoleIds, container) {
+        renderRoleCheckboxes(allRoles, directRoleIds, container, givenByRole) {
             if (!allRoles.length) {
                 container.innerHTML = '<div class="ac-empty" style="min-height:100px;"><i class="fas fa-user-shield"></i><p>' + AccessCenter._i18n('noRolesRegistered', 'No roles registered.') + '</p></div>';
                 return;
@@ -411,7 +551,8 @@ const AccessCenter = {
                           const isMapped = mappedExtraIds.has(String(p.id));
                           const tooltip = AccessCenter.escapeHtml((p.name || '') + (p.description ? ' — ' + p.description : '') + (isMapped ? ' — ' + AccessCenter._i18n('mappedToRole', 'mapped to role') : ''));
                           return '<label class="ac-extra-chip' + (isMapped ? ' mapped' : '') + '" title="' + tooltip + '">' +
-                              '<input type="checkbox" class="ac-extra-cb" data-role-id="' + r.id + '" data-perm-id="' + p.id + '"' + (isMapped ? ' checked' : '') + '>' +
+                              '<input type="checkbox" class="ac-extra-cb" data-role-id="' + r.id + '" data-perm-id="' + p.id + '"' + (isMapped ? ' checked' : '') +
+                              ' onchange="AccessCenter.updateGuardNote(this.closest(\'.ac-role-card\'))">' +
                               '<span class="ac-extra-chip-body"><i class="fas fa-key"></i>' + display +
                               (isMapped ? '<i class="fas fa-link ac-mapped-mark" title="' + AccessCenter._i18n('permMappedToRole', 'Permission mapped to role') + '"></i>' : '') +
                               '</span></label>';
@@ -438,30 +579,28 @@ const AccessCenter = {
                     '<div class="ac-crud-group">' + crudHtml + '</div>' +
                     '</div>' +
                     extrasHtml +
+                    AccessCenter.guardNoteHtml(r) +
                     '</div>';
             }).join('');
 
-            if (self.selectedUserId) {
-                directRoleIds.forEach(rid => {
-                    AccessCenter.fetchJson('/contexa/admin/access-center/api/users/' + self.selectedUserId + '/roles/' + rid + '/cruds')
-                        .then(cruds => {
-                            if (!cruds) return;
-                            container.querySelectorAll('.ac-crud-cb[data-role-id="' + rid + '"]').forEach(cb => {
-                                if (cb.dataset.crud !== 'READ') {
-                                    cb.checked = cruds.includes(cb.dataset.crud);
-                                }
-                            });
-                            const extrasIndex = new Map();
-                            (self.allExtraPermsCache || []).forEach(pp => extrasIndex.set(String(pp.id), pp));
-                            container.querySelectorAll('.ac-extra-cb[data-role-id="' + rid + '"]').forEach(cb => {
-                                const perm = extrasIndex.get(String(cb.dataset.permId));
-                                if (perm) {
-                                    cb.checked = cruds.includes(perm.name);
-                                }
-                            });
-                        }).catch(() => {});
+            directRoleIds.forEach(rid => {
+                const cruds = givenByRole.get(rid);
+                if (!cruds) return;
+                container.querySelectorAll('.ac-crud-cb[data-role-id="' + rid + '"]').forEach(cb => {
+                    if (cb.dataset.crud !== 'READ') {
+                        cb.checked = cruds.includes(cb.dataset.crud);
+                    }
                 });
-            }
+                const extrasIndex = new Map();
+                (self.allExtraPermsCache || []).forEach(pp => extrasIndex.set(String(pp.id), pp));
+                container.querySelectorAll('.ac-extra-cb[data-role-id="' + rid + '"]').forEach(cb => {
+                    const perm = extrasIndex.get(String(cb.dataset.permId));
+                    if (perm) {
+                        cb.checked = cruds.includes(perm.name);
+                    }
+                });
+            });
+            container.querySelectorAll('.ac-role-card').forEach(card => AccessCenter.updateGuardNote(card));
         },
 
         toggleRoleCrud(roleCheckbox) {
@@ -485,6 +624,7 @@ const AccessCenter = {
                 });
                 item.querySelectorAll('.ac-extra-cb').forEach(cb => { cb.checked = false; });
             }
+            AccessCenter.updateGuardNote(item);
         },
 
         toggleExtraSection(btn) {
@@ -495,28 +635,24 @@ const AccessCenter = {
         },
 
         async saveGroups() {
-            if (!this.selectedUserId) return;
+            const userId = this.selectedUserId;
+            if (!userId) return;
             const checkboxes = document.querySelectorAll('#ac-user-groups-grid input[name="userGroup"]:checked');
             const groupIds = Array.from(checkboxes).map(cb => cb.value);
 
             try {
-                await AccessCenter.fetchJson('/contexa/admin/access-center/api/users/' + encodeURIComponent(this.selectedUserId) + '/groups', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        [AccessCenter.getCsrfHeader()]: AccessCenter.getCsrfToken()
-                    },
-                    body: JSON.stringify({ groupIds: groupIds })
-                });
+                await AccessCenter.postJson('/contexa/admin/access-center/api/users/' + encodeURIComponent(userId) + '/groups',
+                    { groupIds: groupIds });
                 showToast(AccessCenter._i18n('groupAssignSaved', 'Group assignment saved.'), 'success');
-                this.selectUser(this.selectedUserId);
+                if (this.selectedUserId === userId) this.selectUser(userId);
             } catch (e) {
                 showToast(AccessCenter._i18n('groupAssignFailed', 'Group assignment save failed') + ': ' + e.message, 'error');
             }
         },
 
         async saveRoles() {
-            if (!this.selectedUserId) return;
+            const userId = this.selectedUserId;
+            if (!userId) return;
             const roleAssignments = [];
             document.querySelectorAll('#ac-user-roles-grid input[name="userRole"]:checked').forEach(cb => {
                 const roleId = cb.value;
@@ -536,16 +672,10 @@ const AccessCenter = {
             });
 
             try {
-                await AccessCenter.fetchJson('/contexa/admin/access-center/api/users/' + encodeURIComponent(this.selectedUserId) + '/roles', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        [AccessCenter.getCsrfHeader()]: AccessCenter.getCsrfToken()
-                    },
-                    body: JSON.stringify({ roleAssignments: roleAssignments })
-                });
+                await AccessCenter.postJson('/contexa/admin/access-center/api/users/' + encodeURIComponent(userId) + '/roles',
+                    { roleAssignments: roleAssignments });
                 showToast(AccessCenter._i18n('roleAssignSaved', 'Role assignment saved.'), 'success');
-                this.selectUser(this.selectedUserId);
+                if (this.selectedUserId === userId) this.selectUser(userId);
             } catch (e) {
                 showToast(AccessCenter._i18n('roleAssignFailed', 'Role assignment save failed') + ': ' + e.message, 'error');
             }
@@ -628,6 +758,7 @@ const AccessCenter = {
         },
 
         async selectGroup(groupId) {
+            const isLast = AccessCenter.ask('groupDetail');
             const targetId = String(groupId);
             this.selectedGroupId = targetId;
             this.filterAndRender();
@@ -648,8 +779,10 @@ const AccessCenter = {
                 const data = await AccessCenter.fetchJson(
                     '/contexa/admin/access-center/api/groups/' + encodeURIComponent(groupId) + '/detail'
                 );
-                this.renderGroupDetail(data);
+                if (!isLast()) return;
+                this.renderGroupDetail(data, isLast);
             } catch (e) {
+                if (!isLast()) return;
                 detailEl.innerHTML =
                     '<div class="ac-empty">' +
                     '<i class="fas fa-exclamation-triangle"></i>' +
@@ -659,7 +792,7 @@ const AccessCenter = {
             }
         },
 
-        async renderGroupDetail(data) {
+        async renderGroupDetail(data, isLast) {
             const detailEl = document.getElementById('ac-group-detail');
 
             let html =
@@ -676,7 +809,7 @@ const AccessCenter = {
             html +=
                 '<div class="ac-section-header">' +
                 '<h4>' + AccessCenter._i18n('sectionRoleAssign', 'Role Assignment') + '</h4>' +
-                '<button type="button" class="ac-btn-save" onclick="AccessCenter.Groups.saveGroupRoles()">' +
+                '<button type="button" id="ac-group-roles-save" class="ac-btn-save" disabled onclick="AccessCenter.Groups.saveGroupRoles()">' +
                 '<i class="fas fa-save"></i> ' + AccessCenter._i18n('btnSave', 'Save') + '</button>' +
                 '</div>';
             html += '<div id="ac-group-roles-grid" class="ac-checkbox-grid">';
@@ -703,15 +836,19 @@ const AccessCenter = {
             detailEl.innerHTML = html;
 
             try {
+                const groupRoleIds = (data.roles || []).map(r => String(r.id));
+                const given = AccessCenter.givenPermissions('groups', this.selectedGroupId, groupRoleIds);
+                given.catch(() => {}); // told below, once the roles are there too
                 const [roles, allPerms] = await Promise.all([
                     AccessCenter.fetchJson('/contexa/admin/access-center/api/all-roles'),
                     AccessCenter.fetchJson('/contexa/admin/access-center/api/all-permissions')
                 ]);
+                const givenByRole = await given;
+                if (!isLast()) return;
                 this.allRolesCache = roles || [];
                 const crudNames = new Set(['READ', 'WRITE', 'UPDATE', 'DELETE']);
                 this.allExtraPermsCache = (allPerms || []).filter(p => !crudNames.has(p.name));
 
-                const groupRoleIds = (data.roles || []).map(r => String(r.id));
                 const gridEl = document.getElementById('ac-group-roles-grid');
                 const allRoles = this.allRolesCache;
                 const allExtras = this.allExtraPermsCache;
@@ -761,7 +898,8 @@ const AccessCenter = {
                                   const isMapped = mappedExtraIds.has(String(p.id));
                                   const tooltip = AccessCenter.escapeHtml((p.name || '') + (p.description ? ' — ' + p.description : '') + (isMapped ? ' — ' + AccessCenter._i18n('mappedToRole', 'mapped to role') : ''));
                                   return '<label class="ac-extra-chip' + (isMapped ? ' mapped' : '') + '" title="' + tooltip + '">' +
-                                      '<input type="checkbox" class="ac-grp-extra-cb" data-role-id="' + r.id + '" data-perm-id="' + p.id + '"' + (isMapped ? ' checked' : '') + '>' +
+                                      '<input type="checkbox" class="ac-grp-extra-cb" data-role-id="' + r.id + '" data-perm-id="' + p.id + '"' + (isMapped ? ' checked' : '') +
+                                      ' onchange="AccessCenter.updateGuardNote(this.closest(\'.ac-role-card\'))">' +
                                       '<span class="ac-extra-chip-body"><i class="fas fa-key"></i>' + display +
                                       (isMapped ? '<i class="fas fa-link ac-mapped-mark" title="' + AccessCenter._i18n('permMappedToRole', 'Permission mapped to role') + '"></i>' : '') +
                                       '</span></label>';
@@ -788,28 +926,28 @@ const AccessCenter = {
                             '<div class="ac-crud-group">' + crudHtml + '</div>' +
                             '</div>' +
                             extrasHtml +
+                            AccessCenter.guardNoteHtml(r) +
                             '</div>';
                     }).join('');
 
-                    if (self.selectedGroupId) {
-                        const extrasIndex = new Map();
-                        (self.allExtraPermsCache || []).forEach(pp => extrasIndex.set(String(pp.id), pp));
-                        groupRoleIds.forEach(rid => {
-                            AccessCenter.fetchJson('/contexa/admin/access-center/api/groups/' + self.selectedGroupId + '/roles/' + rid + '/cruds')
-                                .then(cruds => {
-                                    if (!cruds) return;
-                                    gridEl.querySelectorAll('.ac-grp-crud-cb[data-role-id="' + rid + '"]').forEach(cb => {
-                                        if (cb.dataset.crud !== 'READ') cb.checked = cruds.includes(cb.dataset.crud);
-                                    });
-                                    gridEl.querySelectorAll('.ac-grp-extra-cb[data-role-id="' + rid + '"]').forEach(cb => {
-                                        const perm = extrasIndex.get(String(cb.dataset.permId));
-                                        if (perm) cb.checked = cruds.includes(perm.name);
-                                    });
-                                }).catch(() => {});
+                    const extrasIndex = new Map();
+                    (self.allExtraPermsCache || []).forEach(pp => extrasIndex.set(String(pp.id), pp));
+                    groupRoleIds.forEach(rid => {
+                        const cruds = givenByRole.get(rid);
+                        if (!cruds) return;
+                        gridEl.querySelectorAll('.ac-grp-crud-cb[data-role-id="' + rid + '"]').forEach(cb => {
+                            if (cb.dataset.crud !== 'READ') cb.checked = cruds.includes(cb.dataset.crud);
                         });
-                    }
+                        gridEl.querySelectorAll('.ac-grp-extra-cb[data-role-id="' + rid + '"]').forEach(cb => {
+                            const perm = extrasIndex.get(String(cb.dataset.permId));
+                            if (perm) cb.checked = cruds.includes(perm.name);
+                        });
+                    });
+                    gridEl.querySelectorAll('.ac-role-card').forEach(card => AccessCenter.updateGuardNote(card));
                 }
+                AccessCenter.setSaveEnabled('ac-group-roles-save', true);
             } catch (e) {
+                if (!isLast()) return;
                 const gridEl = document.getElementById('ac-group-roles-grid');
                 if (gridEl) gridEl.innerHTML = '<div class="ac-empty" style="min-height:100px;"><i class="fas fa-exclamation-triangle"></i><p>' + AccessCenter._i18n('rolesLoadFailed', 'Failed to load roles.') + '</p></div>';
             }
@@ -831,6 +969,7 @@ const AccessCenter = {
                 });
                 item.querySelectorAll('.ac-grp-extra-cb').forEach(cb => { cb.checked = false; });
             }
+            AccessCenter.updateGuardNote(item);
         },
 
         toggleExtraSection(btn) {
@@ -841,7 +980,8 @@ const AccessCenter = {
         },
 
         async saveGroupRoles() {
-            if (!this.selectedGroupId) return;
+            const groupId = this.selectedGroupId;
+            if (!groupId) return;
             const roleAssignments = [];
             document.querySelectorAll('#ac-group-roles-grid input[name="groupRole"]:checked').forEach(cb => {
                 const roleId = cb.value;
@@ -861,16 +1001,10 @@ const AccessCenter = {
             });
 
             try {
-                await AccessCenter.fetchJson('/contexa/admin/access-center/api/groups/' + encodeURIComponent(this.selectedGroupId) + '/roles', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        [AccessCenter.getCsrfHeader()]: AccessCenter.getCsrfToken()
-                    },
-                    body: JSON.stringify({ roleAssignments: roleAssignments })
-                });
+                await AccessCenter.postJson('/contexa/admin/access-center/api/groups/' + encodeURIComponent(groupId) + '/roles',
+                    { roleAssignments: roleAssignments });
                 showToast(AccessCenter._i18n('groupRoleSaved', 'Group role saved.'), 'success');
-                this.selectGroup(this.selectedGroupId);
+                if (this.selectedGroupId === groupId) this.selectGroup(groupId);
             } catch (e) {
                 showToast(AccessCenter._i18n('groupRoleFailed', 'Group role save failed') + ': ' + e.message, 'error');
             }
@@ -882,6 +1016,9 @@ const AccessCenter = {
         allRoles: null,
         allPermsCache: null,
         searchKeyword: '',
+        // The ids of the permissions chosen for the role, whatever the search of the grid shows of them.
+        _permIds: null,
+        _roleName: '',
 
         init() {
             this.loadRoles();
@@ -950,8 +1087,10 @@ const AccessCenter = {
         },
 
         async selectRole(roleId) {
+            const isLast = AccessCenter.ask('roleDetail');
             const targetId = String(roleId);
             this.selectedRoleId = targetId;
+            this._permIds = null;
             this.filterAndRender();
             const matchedCount = document.querySelectorAll('#ac-role-list .ac-list-item.selected').length;
             if (matchedCount > 1) {
@@ -970,8 +1109,10 @@ const AccessCenter = {
                 const data = await AccessCenter.fetchJson(
                     '/contexa/admin/access-center/api/roles/' + encodeURIComponent(roleId) + '/detail'
                 );
-                this.renderRoleDetail(data);
+                if (!isLast()) return;
+                this.renderRoleDetail(data, isLast);
             } catch (e) {
+                if (!isLast()) return;
                 detailEl.innerHTML =
                     '<div class="ac-empty">' +
                     '<i class="fas fa-exclamation-triangle"></i>' +
@@ -981,8 +1122,9 @@ const AccessCenter = {
             }
         },
 
-        async renderRoleDetail(data) {
+        async renderRoleDetail(data, isLast) {
             const detailEl = document.getElementById('ac-role-detail');
+            this._roleName = data.name || '';
 
             let html =
                 '<div class="ac-detail-header">' +
@@ -1000,8 +1142,9 @@ const AccessCenter = {
                 '<div class="ac-section-header-text">' +
                 '<h4>' + AccessCenter._i18n('sectionPermAssign', 'Permission Assignment') + '</h4>' +
                 '<span class="ac-section-hint"><i class="fas fa-info-circle"></i> ' + AccessCenter._i18n('permAssignHint', 'Checked permissions are included by default when assigning the role to users.') + '</span>' +
+                '<span class="ac-section-hint"><i class="fas fa-info-circle"></i> ' + AccessCenter.escapeHtml(AccessCenter._i18n('roleGuardHint', 'The automatic policy of the role opens every resource the checked permissions guard together. Leaving a permission out for one user or group does not close its resource while another permission of the role is given.')) + '</span>' +
                 '</div>' +
-                '<button type="button" class="ac-btn-save" onclick="AccessCenter.Roles.saveRolePermissions()">' +
+                '<button type="button" id="ac-role-perms-save" class="ac-btn-save" disabled onclick="AccessCenter.Roles.saveRolePermissions()">' +
                 '<i class="fas fa-save"></i> ' + AccessCenter._i18n('btnSave', 'Save') + '</button>' +
                 '</div>';
             html += '<div class="ac-search-box" style="padding:0;border-bottom:none;margin-bottom:0.75rem;">' +
@@ -1037,6 +1180,7 @@ const AccessCenter = {
                 if (!this.allPermsCache) {
                     this.allPermsCache = await AccessCenter.fetchJson('/contexa/admin/access-center/api/all-permissions');
                 }
+                if (!isLast()) return;
                 const rolePermIds = (data.permissions || []).map(p => String(p.id));
                 const gridEl = document.getElementById('ac-role-perms-grid');
                 const allPerms = this.allPermsCache || [];
@@ -1044,17 +1188,20 @@ const AccessCenter = {
                 if (!allPerms.length) {
                     gridEl.innerHTML = '<div class="ac-empty" style="min-height:100px;"><i class="fas fa-key"></i><p>' + AccessCenter._i18n('noPermsRegistered', 'No permissions registered.') + '</p></div>';
                 } else {
-                    this._currentRolePermIds = rolePermIds;
-                    this._renderPermGrid(allPerms, rolePermIds, gridEl, '');
+                    this._permIds = new Set(rolePermIds);
+                    allPerms.filter(p => p.name === 'READ').forEach(p => this._permIds.add(String(p.id)));
+                    this._renderPermGrid(allPerms, gridEl, '');
+                    AccessCenter.setSaveEnabled('ac-role-perms-save', true);
                 }
             } catch (e) {
+                if (!isLast()) return;
                 const gridEl = document.getElementById('ac-role-perms-grid');
                 if (gridEl) gridEl.innerHTML = '<div class="ac-empty" style="min-height:100px;"><i class="fas fa-exclamation-triangle"></i><p>' + AccessCenter._i18n('permsLoadFailed', 'Failed to load permissions.') + '</p></div>';
             }
         },
 
-        _renderPermGrid(allPerms, rolePermIds, gridEl, keyword) {
-            let filtered = allPerms;
+        _renderPermGrid(allPerms, gridEl, keyword) {
+            let filtered = allPerms.slice();
             if (keyword) {
                 const kw = keyword.toLowerCase();
                 filtered = allPerms.filter(p =>
@@ -1068,57 +1215,70 @@ const AccessCenter = {
                 return;
             }
             filtered.sort((a, b) => {
-                const aC = rolePermIds.includes(String(a.id)) ? 0 : 1;
-                const bC = rolePermIds.includes(String(b.id)) ? 0 : 1;
+                const aC = this._permIds.has(String(a.id)) ? 0 : 1;
+                const bC = this._permIds.has(String(b.id)) ? 0 : 1;
                 return aC - bC;
             });
             gridEl.innerHTML = filtered.map(p => {
                 const isReadPerm = p.name === 'READ';
-                const checked = isReadPerm || rolePermIds.includes(String(p.id));
+                const checked = isReadPerm || this._permIds.has(String(p.id));
                 const displayName = AccessCenter.escapeHtml(p.friendlyName || p.name);
                 const baseTooltip = (p.name || '') + (p.description ? ' - ' + p.description : '');
                 const tooltip = AccessCenter.escapeHtml(isReadPerm ? baseTooltip + ' (' + AccessCenter._i18n('requiredPermNote', 'Required permission - cannot be changed') + ')' : baseTooltip);
                 return '<label class="ac-checkbox-item' + (checked ? ' checked' : '') + (isReadPerm ? ' required' : '') + '" title="' + tooltip + '">' +
                     '<input type="checkbox" name="rolePerm" value="' + AccessCenter.escapeHtml(p.id) + '"' +
                     (checked ? ' checked' : '') + (isReadPerm ? ' disabled' : '') +
-                    ' onchange="this.parentElement.classList.toggle(\'checked\', this.checked)">' +
+                    ' onchange="AccessCenter.Roles.togglePermission(this)">' +
                     '<div class="ac-checkbox-label-wrap"><div class="ac-checkbox-label-name">' + displayName +
                     (isReadPerm ? ' <span class="ac-required-badge">' + AccessCenter._i18n('labelRequired', 'Required') + '</span>' : '') +
                     '</div></div></label>';
             }).join('');
         },
 
+        togglePermission(checkbox) {
+            checkbox.parentElement.classList.toggle('checked', checkbox.checked);
+            if (!this._permIds) return;
+            if (checkbox.checked) this._permIds.add(checkbox.value);
+            else this._permIds.delete(checkbox.value);
+        },
+
         filterPermissions(keyword) {
             const gridEl = document.getElementById('ac-role-perms-grid');
-            if (!gridEl || !this.allPermsCache) return;
-            const checkedNow = new Set();
-            document.querySelectorAll('#ac-role-perms-grid input[name="rolePerm"]:checked').forEach(cb => checkedNow.add(cb.value));
-            const permIds = Array.from(checkedNow);
-            this._renderPermGrid(this.allPermsCache, permIds, gridEl, keyword);
+            if (!gridEl || !this.allPermsCache || !this._permIds) return;
+            this._renderPermGrid(this.allPermsCache, gridEl, keyword);
         },
 
         async saveRolePermissions() {
-            if (!this.selectedRoleId) return;
-            const checkboxes = document.querySelectorAll('#ac-role-perms-grid input[name="rolePerm"]:checked');
-            const permissionIds = Array.from(checkboxes).map(cb => cb.value);
+            if (!this.selectedRoleId || !this._permIds) return;
+            const roleId = this.selectedRoleId;
+            const permissions = { permissionIds: Array.from(this._permIds) };
+            const url = '/contexa/admin/access-center/api/roles/' + encodeURIComponent(roleId) + '/permissions';
 
+            AccessCenter.setSaveEnabled('ac-role-perms-save', false);
             try {
-                const saved = await AccessCenter.fetchJson('/contexa/admin/access-center/api/roles/' + encodeURIComponent(this.selectedRoleId) + '/permissions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        [AccessCenter.getCsrfHeader()]: AccessCenter.getCsrfToken()
-                    },
-                    body: JSON.stringify({ permissionIds: permissionIds })
-                });
+                const change = await AccessCenter.postJson(url + '/check', permissions);
+                const opened = (change && change.openedTargets) || [];
+                if (opened.length && !(await AccessCenter.confirmOpenedTargets(this._roleName, opened))) return;
+                const saved = await AccessCenter.postJson(url, permissions);
                 showToast(AccessCenter._i18n('rolePermSaved', 'Role permissions saved.'), 'success');
                 if (saved && saved.blockingPolicies && saved.blockingPolicies.length) {
                     showToast(AccessCenter._i18n('rolePolicyBlocked', 'The automatic policy of the role was not written because it conflicts with: {0}')
                         .replace('{0}', saved.blockingPolicies.join(', ')), 'warning', 10000);
                 }
-                this.selectRole(this.selectedRoleId);
+                if (saved && saved.policyRefusal) {
+                    showToast(AccessCenter._i18n('rolePolicyRefused', 'The automatic policy of the role was not written: {0}')
+                        .replace('{0}', () => saved.policyRefusal), 'warning', 10000);
+                }
+                if (saved && saved.openedTargets && saved.openedTargets.length) {
+                    showToast(AccessCenter._i18n('openedSaved', 'No policy guards these any more, so they are open to every signed-in user: {0}')
+                        .replace('{0}', () => AccessCenter.shortened(saved.openedTargets)), 'warning', 10000);
+                }
+                if (this.selectedRoleId === roleId) this.selectRole(roleId);
             } catch (e) {
                 showToast(AccessCenter._i18n('rolePermFailed', 'Role permissions save failed') + ': ' + e.message, 'error');
+            } finally {
+                // A role chosen meanwhile, or read again after the save, switches its button on once it is drawn.
+                if (this.selectedRoleId === roleId && this._permIds) AccessCenter.setSaveEnabled('ac-role-perms-save', true);
             }
         }
     }

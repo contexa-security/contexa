@@ -227,6 +227,25 @@ class PermissionControllerTest {
             assertThat(view).isEqualTo("redirect:/contexa/admin/permissions");
             assertThat(ra.getFlashAttributes().get("message")).asString().contains("UPDATED");
         }
+
+        @Test
+        @DisplayName("policies that name the old name are told of after a rename, not after another case of the same name")
+        void aRenameTellsOfThePolicies() {
+            Permission updated = new Permission();
+            updated.setName("DOC.READ");
+            when(permissionService.updatePermission(eq(1L), any())).thenReturn(updated);
+            when(permissionService.writtenPoliciesNaming(any())).thenReturn(List.of("Orders"));
+
+            when(permissionService.nameOf(1L)).thenReturn(Optional.of("doc.read"));
+            RedirectAttributes sameAuthority = new RedirectAttributesModelMap();
+            controller.updatePermission(1L, PermissionDto.builder().name("DOC.READ").build(), sameAuthority);
+            assertThat(sameAuthority.getFlashAttributes()).doesNotContainKey("warningMessage");
+
+            when(permissionService.nameOf(1L)).thenReturn(Optional.of("doc.view"));
+            RedirectAttributes renamed = new RedirectAttributesModelMap();
+            controller.updatePermission(1L, PermissionDto.builder().name("DOC.READ").build(), renamed);
+            assertThat(renamed.getFlashAttributes().get("warningMessage")).asString().contains("doc.view").contains("Orders");
+        }
     }
 
     @Nested
