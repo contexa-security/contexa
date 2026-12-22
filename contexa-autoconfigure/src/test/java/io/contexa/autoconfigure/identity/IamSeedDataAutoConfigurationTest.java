@@ -54,6 +54,11 @@ class IamSeedDataAutoConfigurationTest {
 
         assertThat(data).doesNotContain("INSERT INTO CTXA_USERS").doesNotContain("INSERT INTO CTXA_USER_GROUPS");
         assertThat(accountRows).contains("INSERT INTO CTXA_USERS").contains("INSERT INTO CTXA_USER_GROUPS");
+        // every sample account says when its password was set, or the password policy could never expire it
+        assertThat(accountRows).contains("created_at, password_changed_at)");
+        assertThat(accountRows.lines().filter(line -> line.contains("{bcrypt}")))
+                .hasSize(5)
+                .allMatch(line -> line.contains("CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"));
         assertThat(IamSeedDataAutoConfiguration.seedLocations(new MockEnvironment()))
                 .hasSize(IamSeedDataAutoConfiguration.SEED_LOCATIONS.length + 1)
                 .endsWith(IamSeedDataAutoConfiguration.ACCOUNT_SEED_LOCATION);

@@ -15,6 +15,15 @@
  */
 package io.contexa.autoconfigure.identity;
 
+import io.contexa.contexacommon.entity.Users;
+import io.contexa.contexacommon.repository.GroupRepository;
+import io.contexa.contexacommon.repository.UserRepository;
+import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionTemplate;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
@@ -82,6 +91,20 @@ class IamSeedAdministratorTest {
         assertThat(PasswordEncoderFactories.createDelegatingPasswordEncoder().matches("Kp7mVx2qRt9wZb4n", stored)).isTrue();
         assertThat(jdbc.queryForObject("select group_id from ctxa_user_groups where user_id = ?", Long.class, user.get("ID")))
                 .isEqualTo(IamSeedDataAutoConfiguration.ADMIN_GROUP_ID);
+    }
+
+    @Test
+    @DisplayName("Administrator seed: the account says when its password was set, so the password policy can expire it")
+    void theAdministratorPasswordHasAChangeTime() {
+        UserRepository users = mock(UserRepository.class);
+        when(users.save(any(Users.class))).thenReturn(Users.builder().id(7L).build());
+
+        new JpaAdministratorAccounts(users, mock(GroupRepository.class), mock(TransactionTemplate.class))
+                .create("admin", "admin@localhost", "{noop}secret", "Administrator");
+
+        ArgumentCaptor<Users> saved = ArgumentCaptor.forClass(Users.class);
+        verify(users).save(saved.capture());
+        assertThat(saved.getValue().getPasswordChangedAt()).isNotNull();
     }
 
     @Test

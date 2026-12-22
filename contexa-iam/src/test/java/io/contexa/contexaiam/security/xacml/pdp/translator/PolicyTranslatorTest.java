@@ -21,6 +21,7 @@ import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyRule;
+import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -113,6 +114,53 @@ class PolicyTranslatorTest {
             String result = policyTranslator.translatePolicyToString(policy);
 
             assertThat(result).isEqualTo("(No defined conditions)");
+        }
+    }
+
+    @Nested
+    @DisplayName("How the conditions of a policy combine, as the enforcement combines them")
+    class ConditionCombinationTest {
+
+        private Policy policyWith(String... targetTypes) {
+            Set<PolicyRule> rules = new LinkedHashSet<>();
+            for (String expression : new String[]{"permitAll", "denyAll"}) {
+                PolicyCondition condition = mock(PolicyCondition.class);
+                when(condition.getExpression()).thenReturn(expression);
+                PolicyRule rule = mock(PolicyRule.class);
+                doReturn(Set.of(condition)).when(rule).getConditions();
+                rules.add(rule);
+            }
+            Set<PolicyTarget> targets = new LinkedHashSet<>();
+            for (String targetType : targetTypes) {
+                PolicyTarget target = mock(PolicyTarget.class);
+                when(target.getTargetType()).thenReturn(targetType);
+                targets.add(target);
+            }
+            Policy policy = mock(Policy.class);
+            doReturn(rules).when(policy).getRules();
+            doReturn(targets).when(policy).getTargets();
+            return policy;
+        }
+
+        @Test
+        @DisplayName("A URL target: any one condition of any rule")
+        void aUrlTargetNeedsAnyCondition() {
+            assertThat(policyTranslator.translatePolicyToString(policyWith("URL")))
+                    .isEqualTo("(permitAll or denyAll)");
+        }
+
+        @Test
+        @DisplayName("A method target: every condition of every rule")
+        void aMethodTargetNeedsEveryCondition() {
+            assertThat(policyTranslator.translatePolicyToString(policyWith("METHOD")))
+                    .isEqualTo("(permitAll and denyAll)");
+        }
+
+        @Test
+        @DisplayName("Targets of both types: both readings are said")
+        void targetsOfBothTypesAreBothDescribed() {
+            assertThat(policyTranslator.translatePolicyToString(policyWith("URL", "METHOD")))
+                    .isEqualTo("URL: (permitAll or denyAll); method: (permitAll and denyAll)");
         }
     }
 

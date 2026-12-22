@@ -53,21 +53,30 @@ public class PolicyTranslator {
             return "Policy with no defined rules.";
         }
 
-        return policy.getRules().stream()
-                .map(this::translateRuleToString)
-                .collect(Collectors.joining(" or "));
-    }
-
-    private String translateRuleToString(PolicyRule rule) {
-        if (rule.getConditions() == null || rule.getConditions().isEmpty()) {
+        List<String> conditions = policy.getRules().stream()
+                .filter(rule -> rule.getConditions() != null)
+                .flatMap(rule -> rule.getConditions().stream())
+                .map(this::translateConditionToString)
+                .toList();
+        if (conditions.isEmpty()) {
             return "(No defined conditions)";
         }
 
-        String conditionsDescription = rule.getConditions().stream()
-                .map(this::translateConditionToString)
-                .collect(Collectors.joining(" and "));
+        // The description says what the enforcement does: the conditions of all rules together, any one of them for a
+        // URL target (PolicyExpressionConverter), every one of them for a method target (buildPolicyCondition).
+        String anyOf = "(" + String.join(" or ", conditions) + ")";
+        String allOf = "(" + String.join(" and ", conditions) + ")";
+        boolean method = hasTargetOfType(policy, "METHOD");
+        boolean url = !method || hasTargetOfType(policy, "URL");
+        if (url && method && conditions.size() > 1) {
+            return "URL: " + anyOf + "; method: " + allOf;
+        }
+        return url ? anyOf : allOf;
+    }
 
-        return "(" + conditionsDescription + ")";
+    private static boolean hasTargetOfType(Policy policy, String targetType) {
+        return policy.getTargets() != null && policy.getTargets().stream()
+                .anyMatch(target -> targetType.equalsIgnoreCase(target.getTargetType()));
     }
 
     private String translateConditionToString(PolicyCondition condition) {

@@ -146,12 +146,16 @@ class PolicyBuilderServiceImplTest {
             List<String> expressions = captor.getValue().getRules().iterator().next().getConditions().stream()
                     .map(PolicyCondition::getExpression)
                     .toList();
-            assertThat(expressions).hasSize(2);
-            for (String expression : expressions) {
-                AuthorityProbe.Outcome nobody = AuthorityProbe.evaluate(expression, "R&D", "Ops", "Ops_10");
-                assertThat(nobody.granted()).as(expression).isFalse();
-                assertThat(nobody.asked()).as(expression).hasSize(1).first().asString().startsWith(name);
-            }
+            assertThat(expressions).hasSize(1);
+            String expression = expressions.get(0);
+            AuthorityProbe.Outcome nobody = AuthorityProbe.evaluate(expression, "R&D", "Ops", "Ops_10");
+            assertThat(nobody.granted()).as(expression).isFalse();
+            assertThat(nobody.asked()).as(expression).hasSize(1).first().asString().startsWith(name);
+            // the subject alone is not enough, whatever the target: the permission is asked for too
+            AuthorityProbe.Outcome subjectOnly = AuthorityProbe.evaluate(expression, name + "_10");
+            assertThat(subjectOnly.granted()).as(expression).isFalse();
+            assertThat(subjectOnly.asked()).as(expression).containsExactly(name + "_10", name);
+            assertThat(AuthorityProbe.evaluate(expression, name + "_10", name).granted()).as(expression).isTrue();
         }
 
         @Test

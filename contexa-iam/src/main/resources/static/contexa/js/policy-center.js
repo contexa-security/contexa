@@ -1290,7 +1290,7 @@ const PolicyCenter = {
                 '<button type="button" onclick="PolicyCenter.Manual.removeRule(this)" class="remove-btn">&times;</button>' +
                 '<h3 class="font-semibold" style="color: #e2e8f0;">' + PolicyCenter._i18n('ruleLabel', 'Rule #') + (idx + 1) + '</h3>' +
                 '<div><label class="manual-form-label">' + PolicyCenter._i18n('ruleDescLabel', 'Rule Description') + '</label><input type="text" name="rules[' + idx + '].description" maxlength="255" class="modern-input" /></div>' +
-                '<div><label class="manual-form-label">' + PolicyCenter._i18n('conditionsLabel', 'Conditions (AND)') + '</label><div class="conditions-list space-y-2 mt-2"></div>' +
+                '<div><label class="manual-form-label">' + PolicyCenter._i18n('conditionsLabel', 'Conditions') + '</label><div class="conditions-list space-y-2 mt-2"></div>' +
                 '<button type="button" onclick="PolicyCenter.Manual.addCondition(this)" class="add-btn mt-2"><i class="fas fa-plus"></i> ' + PolicyCenter._i18n('addCondition', 'Add Condition') + '</button></div>';
             container.appendChild(block);
         },

@@ -95,7 +95,10 @@ public class PolicyBuilderServiceImpl implements PolicyBuilderService {
 
         PolicyRule rule = PolicyRule.builder().policy(policy)
                 .description("Visually built rule").build();
-        rule.setConditions(conditions.stream().map(expr -> PolicyCondition.builder().expression(expr).rule(rule).build()).collect(Collectors.toSet()));
+        // One condition, so that subjects and permissions are both required of every target: separate conditions are
+        // combined with OR for a URL and with AND for a method
+        rule.setConditions(conditions.isEmpty() ? Set.of() : Set.of(PolicyCondition.builder()
+                .expression(String.join(" and ", conditions)).rule(rule).build()));
 
         Set<PolicyTarget> targets = perms.stream()
                 .map(Permission::getManagedResource) 

@@ -161,6 +161,7 @@
                         <i class="fas fa-gavel mr-2" style="color:#818cf8;"></i>
                         <span th:text="#{admin.policy.center.create.manual.rules}">Rules</span>
                     </h2>
+                    <p class="text-xs mb-3" style="color:#94a3b8;" th:text="#{admin.policy.center.create.manual.combination}">A URL target needs any one condition (OR), a method target needs every condition (AND).</p>
                     <div id="rules-container" class="space-y-3">
                         <div th:each="rule, ruleStat : *{rules}" class="rule-block p-4 rounded-lg space-y-3 relative" style="background:rgba(30,41,59,0.4);border:1px solid rgba(71,85,105,0.3);">
                             <button type="button" onclick="removeRule(this)" class="remove-btn">&times;</button>

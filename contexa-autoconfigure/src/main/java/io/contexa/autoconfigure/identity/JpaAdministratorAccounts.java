@@ -22,6 +22,8 @@ import io.contexa.contexacommon.repository.GroupRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
+
 /** The administrator seed's accounts through the user and group repositories, in Contexa's JPA transaction. */
 final class JpaAdministratorAccounts implements AdministratorAccounts {
 
@@ -55,6 +57,8 @@ final class JpaAdministratorAccounts implements AdministratorAccounts {
                 .mfaEnabled(true)
                 .bridgeManaged(false)
                 .externalAuthOnly(false)
+                // The password policy counts a password's age from this: without it the password never expired
+                .passwordChangedAt(LocalDateTime.now())
                 .build());
         return saved.getId();
     }
