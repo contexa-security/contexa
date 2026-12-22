@@ -391,18 +391,8 @@ const PolicyCenter = {
         PolicyCenter.switchCreateMode(mode, modeBtn);
 
         if (mode === 'ai') {
-            setTimeout(() => {
-                const textarea = document.getElementById('ai-query-input');
-                if (textarea) {
-                    const parts = [];
-                    if (ctx.resourceType && ctx.resourceIdentifier) {
-                        parts.push(ctx.resourceType + ' ' + (ctx.httpMethod || '') + ' ' + ctx.resourceIdentifier);
-                    }
-                    parts.push('"' + (ctx.friendlyName || '') + '"');
-                    if (ctx.description) parts.push('(' + ctx.description + ')');
-                    textarea.value = parts.join(' ') + PolicyCenter._i18n('generatePromptSuffix', ' Generate optimal access policy for this resource');
-                }
-            }, 100);
+            // The box stays empty: what the policy has to say is the administrator's to write.
+            setTimeout(() => document.getElementById('ai-query-input').focus(), 100);
         }
 
         PolicyCenter.showAddress('/contexa/admin/policy-center?tab=create');
@@ -531,18 +521,8 @@ const PolicyCenter = {
                     this.activateWithResource(ctx);
                     const aiBtn = document.querySelector('.pc-mode-card[onclick*="ai"]');
                     if (aiBtn) PolicyCenter.switchCreateMode('ai', aiBtn);
-                    setTimeout(() => {
-                        const textarea = document.getElementById('ai-query-input');
-                        if (textarea) {
-                            const parts = [];
-                            if (ctx.resourceType && ctx.resourceIdentifier) {
-                                parts.push(ctx.resourceType + ' ' + (ctx.httpMethod || '') + ' ' + ctx.resourceIdentifier);
-                            }
-                            parts.push('"' + (ctx.friendlyName || '') + '"');
-                            if (ctx.description) parts.push('(' + ctx.description + ')');
-                            textarea.value = parts.join(' ') + PolicyCenter._i18n('generatePromptSuffix', ' Generate optimal access policy for this resource');
-                        }
-                    }, 100);
+                    // The box stays empty: what the policy has to say is the administrator's to write.
+                    setTimeout(() => document.getElementById('ai-query-input').focus(), 100);
                 } catch (e) { console.error('Failed to parse AI context', e); }
             } else if (quickCtx) {
                 sessionStorage.removeItem('quickModeContext');
@@ -1545,22 +1525,36 @@ const PolicyCenter = {
     },
 
 
+    /**
+     * The policy made from a request in words. The server reads the request, asks back what it does not say clearly,
+     * writes the expression and works out who passes; the page shows that and sends back what is chosen. Every name on
+     * the card is the server's, and what is saved is the policy of the last answer as it is.
+     */
     AI: {
-        generatedPolicyData: null,
-        _cachedMaps: null,
-        _cachedPolicySummaries: null,
-        _cachedAvailableItems: null,
-        _filteredCount: 0,
-        _wasFallback: false,
-        _pickerType: null,
-        _pickerSelection: new Map(),
-        _searchTimeout: null,
+        /** The last answer of the server; null when nothing was made yet. */
+        _answer: null,
+        /** What the request was made for; kept, so that an answer to a question is read for the same target. */
+        _target: null,
+        /** The choices made so far, in their order: [{key, value, text, label}]. */
+        _given: [],
+        /** Why the server refuses the draft as it stands on the card; '' when it does not. */
+        _refused: '',
+        _edited: false,
+        _keptCrud: null,
         /** Ends the request on its way; null when there is none. */
         _request: null,
+        _recalculating: null,
+        _recalculateTimer: null,
+        _cachedPolicySummaries: null,
+        _pickerType: null,
+        _pickerSelection: new Map(),
+        _pickerLoad: null,
+        _searchTimeout: null,
 
 
         async init() {
             this.initExampleChips();
+            this.initCard();
             this.loadContextDashboard();
         },
 
@@ -1602,543 +1596,586 @@ const PolicyCenter = {
             });
         },
 
+        initCard() {
+            const typed = (id, field) => {
+                const input = document.getElementById(id);
+                if (!input) return;
+                input.addEventListener('input', () => {
+                    if (!this._draft()) return;
+                    this._draft()[field] = input.value;
+                    this._change(500);
+                });
+            };
+            typed('ai-card-name', 'policyName');
+            typed('ai-card-description', 'description');
+            const effect = document.getElementById('ai-card-effect');
+            if (effect) effect.addEventListener('change', () => this.changeEffect(effect.value));
+        },
 
-        async generate() {
-            const queryInput = document.getElementById('ai-query-input');
-            let query = queryInput.value.trim();
-            if (!query) { showToast(PolicyCenter._i18n('policyQueryRequired', 'Please enter policy requirements.'), 'error'); queryInput.focus(); return; }
 
-            var res = PolicyCenter.CreateFlow.selectedResource;
-            if (res) {
-                var ctx = '[Target Resource: ' +
-                    (res.resourceType || '') + ' ' +
-                    (res.httpMethod || '') + ' ' +
-                    (res.resourceIdentifier || '') +
-                    ', Name: "' + (res.friendlyName || '') + '"' +
-                    (res.description ? ', Description: ' + res.description : '') +
-                    (res.permissionId ? ', PermissionID: ' + res.permissionId : '') +
-                    ']';
-                query = ctx + '\n' + query;
+        /** The resource chosen, as the server is asked about it; null when there is none. */
+        _targetChosen() {
+            const typed = PolicyCenter.ManualTarget._context;
+            const resource = PolicyCenter.CreateFlow.selectedResource;
+            if (!resource) return null;
+            if (resource.isManual) {
+                return typed ? {
+                    type: typed.manualTargetType,
+                    identifier: typed.manualTargetIdentifier,
+                    httpMethod: typed.manualHttpMethod,
+                    order: typed.manualTargetOrder
+                } : null;
             }
+            if (resource.permissionId) return { permissionId: Number(resource.permissionId) };
+            return resource.resourceId ? { resourceId: Number(resource.resourceId) } : null;
+        },
 
-            const btn = document.getElementById('ai-generate-btn');
-            const cancelBtn = document.getElementById('ai-cancel-btn');
-            const progress = document.getElementById('ai-progress-section');
-            const result = document.getElementById('ai-result-section');
-
-            this.cancel();
-            const request = this._request = new AbortController();
-            const cancelled = () => request.signal.aborted;
-
-            btn.disabled = true;
-            cancelBtn.classList.remove('hidden');
-            progress.classList.remove('hidden');
-            result.classList.add('hidden');
-            this.generatedPolicyData = null;
-            this._filteredCount = 0;
-            this._wasFallback = false;
-
-            this.updateProgress('collect', 10, PolicyCenter._i18n('progressCollect', 'Collecting system data...'));
-
-            let availableItems = null;
-            try {
-                const items = await this.fetchAvailableItems();
-                if (cancelled()) return;
-                availableItems = {
-                    roles: (items.roles || []).map(r => ({ id: r.id, name: r.roleName || r.name, description: r.roleDesc || r.description || '' })),
-                    permissions: (items.permissions || []).map(p => ({ id: p.id, name: p.friendlyName || p.name, targetType: p.targetType || '', resourceIdentifier: p.linkedResourceIdentifier || '', httpMethod: p.actionType || '', description: p.description || '' })),
-                    conditions: (items.conditions || []).map(c => ({ id: c.id, name: c.name, description: c.description || '' }))
-                };
-            } catch (e) {
-                if (cancelled()) return;
-                console.error('Failed to collect available items', e);
-                // Without the catalog the AI would name roles and permissions nothing can check against.
-                showToast(PolicyCenter._i18n('aiItemsLoadFailed', 'Roles, permissions and conditions could not be loaded:') + ' ' + e.message, 'error');
-                btn.disabled = false;
-                cancelBtn.classList.add('hidden');
-                progress.classList.add('hidden');
+        /** Reads the request in the box. Making it again reads the same words anew and keeps them in the box. */
+        async generate() {
+            const input = document.getElementById('ai-query-input');
+            const requirement = input.value.trim();
+            if (!requirement) {
+                showToast(PolicyCenter._i18n('policyQueryRequired', 'Please enter policy requirements.'), 'error');
+                input.focus();
+                return;
+            }
+            const target = this._targetChosen();
+            if (!target) {
+                showToast(PolicyCenter._i18n('aiNeedTarget', 'Choose the resource the policy is for first.'), 'error');
                 return;
             }
 
-            const requestPayload = { naturalLanguageQuery: query, availableItems: availableItems };
-            // A failed stream says its cause once: the server's error event gives it in the page language.
-            let streamFailureShown = false;
-
+            this.cancel();
+            this._clear();
+            this._target = target;
+            document.getElementById('ai-generate-btn').disabled = true;
+            document.getElementById('ai-cancel-btn').classList.remove('hidden');
+            document.getElementById('ai-progress-section').classList.remove('hidden');
+            document.getElementById('ai-result-section').classList.add('hidden');
             try {
-                if (typeof ContexaLLM !== 'undefined' && ContexaLLM.analyzeStreaming) {
-                    this.updateProgress('analyze', 40, PolicyCenter._i18n('progressAnalyze', 'AI analyzing policy requirements...'));
-                    await ContexaLLM.analyzeStreaming(
-                        '/contexa/admin/api/ai/policies/generate/stream',
-                        requestPayload,
-                        {
-                            modalTitle: PolicyCenter._i18n('aiAnalyzing', 'AI policy analysis in progress'),
-                            initialLoadingText: PolicyCenter._i18n('aiInitialLoading', 'Analyzing policy requirements...'),
-                            analysisCompleteText: PolicyCenter._i18n('aiAnalysisComplete', 'Analysis complete'),
-                            generatingResultText: PolicyCenter._i18n('aiGeneratingResult', 'Generating policy...'),
-                            finalCompleteText: PolicyCenter._i18n('aiFinalComplete', 'Policy generated'),
-                            autoHideDelay: 1000,
-                            timeoutMs: 300000,
-                            signal: request.signal,
-                            cancelText: PolicyCenter._i18n('cancel', 'Cancel'),
-                            onCancel: () => this.cancel(),
-                            onComplete: (response) => {
-                                this.updateProgress('generate', 80, PolicyCenter._i18n('progressBuild', 'Building policy card...'));
-                                this.handleAIComplete(response, query, request.signal);
-                            },
-                            onError: (error) => {
-                                streamFailureShown = true;
-                                showToast(PolicyCenter._i18n('aiGenerateError', 'AI policy generation failed: ') + (error.message || error), 'error');
-                            }
-                        }
-                    );
-                } else {
-                    this.updateProgress('analyze', 40, PolicyCenter._i18n('progressSend', 'Sending request to AI...'));
-                    const response = await fetch('/contexa/admin/api/ai/policies/generate/stream', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            [PolicyCenter.getCsrfHeader()]: PolicyCenter.getCsrfToken()
-                        },
-                        body: JSON.stringify(requestPayload),
-                        signal: request.signal
-                    });
-                    const text = await response.text();
-                    const failure = text.match(/event:\s*error\s*\r?\ndata:\s*(.*)/);
-                    if (failure) {
-                        let detail = {};
-                        try { detail = JSON.parse(failure[1]); } catch (parseErr) { detail = { message: failure[1] }; }
-                        streamFailureShown = true;
-                        showToast(PolicyCenter._i18n('aiGenerateError', 'AI policy generation failed: ') + (detail.message || detail.code), 'error');
-                        return;
-                    }
-                    const jsonMatch = text.match(/###FINAL_RESPONSE###([\s\S]*)/);
-                    if (jsonMatch) {
-                        try {
-                            const parsed = JSON.parse(jsonMatch[1].replace(/^data:\s*/gm, '').replace('[DONE]', '').trim());
-                            this.updateProgress('generate', 80, PolicyCenter._i18n('progressBuild', 'Building policy card...'));
-                            this.handleAIComplete(parsed, query, request.signal);
-                        } catch (parseErr) {
-                            console.error('AI response parse failed', parseErr);
-                            showToast(PolicyCenter._i18n('aiParseError', 'Failed to parse AI response. Please try again.'), 'error');
-                        }
-                    } else {
-                        showToast(PolicyCenter._i18n('aiParseError', 'Failed to parse AI response. Please try again.'), 'error');
-                    }
-                }
+                await this._interpret(requirement, null, []);
             } catch (e) {
-                if (!streamFailureShown && !cancelled()) {
-                    showToast(PolicyCenter._i18n('aiGenerateError', 'AI policy generation failed: ') + e.message, 'error');
-                }
+                showToast(PolicyCenter._i18n('aiGenerateError', 'AI policy generation failed: ') + e.message, 'error', 8000);
             } finally {
-                // A cancelled request leaves the page to the one started after it.
-                if (!cancelled()) {
-                    btn.disabled = false;
-                    cancelBtn.classList.add('hidden');
-                    progress.classList.add('hidden');
-                }
+                // A request that was cancelled leaves the page to the one started after it.
+                if (!this._request) this._showIdle();
             }
-        },
-
-        updateProgress(step, percent, message) {
-            const steps = ['collect', 'analyze', 'generate'];
-            const idx = steps.indexOf(step);
-            document.querySelectorAll('.ai-progress-step').forEach((el, i) => {
-                el.classList.remove('active', 'completed');
-                if (i < idx) el.classList.add('completed');
-                else if (i === idx) el.classList.add('active');
-            });
-            const fill = document.getElementById('ai-progress-fill');
-            if (fill) fill.style.width = percent + '%';
-            const msg = document.getElementById('ai-progress-message');
-            if (msg) msg.textContent = message;
         },
 
         /** Ends the request on its way, if there is one: its answer is not shown. */
         cancel() {
+            clearTimeout(this._recalculateTimer);
+            this._recalculateTimer = null;
             if (this._request) {
                 this._request.abort();
                 this._request = null;
             }
+            this._showIdle();
+        },
+
+        _showIdle() {
             document.getElementById('ai-generate-btn').disabled = false;
             document.getElementById('ai-cancel-btn').classList.add('hidden');
             document.getElementById('ai-progress-section').classList.add('hidden');
         },
 
-
-        async handleAIComplete(response, query, signal) {
-            if (signal && signal.aborted) return;
-            if (!response) { showToast(PolicyCenter._i18n('aiEmptyResponse', 'AI response is empty.'), 'warning'); return; }
-
-            const processed = this.preprocessPolicyResponse(response);
-            if (!processed || !processed.policyData) {
-                console.error('AI response preprocessing failed:', response);
-                this._wasFallback = true;
-                this.createFallbackPolicy(query);
-                return;
-            }
-
-            const validatedData = await this.validateAndFilterAIResponse(processed.policyData);
-            if (signal && signal.aborted) return;
-            if (!validatedData) {
-                showToast(PolicyCenter._i18n('aiValidationFailed', 'AI response validation failed.'), 'error');
-                return;
-            }
-
-            var res = PolicyCenter.CreateFlow.selectedResource;
-            if (res && res.permissionId) {
-                var pid = Number(res.permissionId);
-                if (!validatedData.permissionIds.includes(pid)) {
-                    validatedData.permissionIds.push(pid);
-                }
-                if (!processed.permissionIdToNameMap[pid] && !processed.permissionIdToNameMap[String(pid)]) {
-                    processed.permissionIdToNameMap[pid] = res.friendlyName || 'Permission #' + pid;
-                }
-            }
-
-            validatedData.reasoning = processed.policyData.reasoning || response.reasoning || '';
-            validatedData.source = 'AI_GENERATED';
-
-            this.generatedPolicyData = validatedData;
-            this._cachedMaps = {
-                roles: processed.roleIdToNameMap || {},
-                permissions: processed.permissionIdToNameMap || {},
-                conditions: processed.conditionIdToNameMap || {}
-            };
-
-            this.renderPolicyCard(validatedData, this._cachedMaps);
-            this.renderConfidence(validatedData);
-            this.checkConflicts(validatedData);
-            this.simulateImpact(validatedData);
-
-            document.getElementById('ai-result-section').classList.remove('hidden');
-            this.updateProgress('generate', 100, PolicyCenter._i18n('progressComplete', 'Complete!'));
+        /** Asks the server for the reading of the request with the choices given; the page changes only with its answer. */
+        async _interpret(requirement, reading, given) {
+            const answer = await this._ask('/contexa/admin/api/ai/policies/interpret', {
+                requirement: requirement,
+                target: this._target,
+                reading: reading,
+                answers: Object.fromEntries(given.map(choice => [choice.key, choice.value]))
+            });
+            if (!answer) return;
+            this._answer = answer;
+            this._given = given;
+            this._refused = '';
+            this._edited = false;
+            this._keptCrud = null;
+            this.render();
         },
 
-        preprocessPolicyResponse(response) {
-            if (!response) return null;
-            if (response.policyData && response.roleIdToNameMap !== undefined) {
-                return { policyData: response.policyData, roleIdToNameMap: response.roleIdToNameMap || {}, permissionIdToNameMap: response.permissionIdToNameMap || {}, conditionIdToNameMap: response.conditionIdToNameMap || {} };
-            }
-            if (response.policyData && response.policyData.roleIdToNameMap !== undefined) {
-                return { policyData: response.policyData, roleIdToNameMap: response.policyData.roleIdToNameMap || {}, permissionIdToNameMap: response.policyData.permissionIdToNameMap || {}, conditionIdToNameMap: response.policyData.conditionIdToNameMap || {} };
-            }
-            if (response.policyName && response.roleIds !== undefined) {
-                return { policyData: response, roleIdToNameMap: this.createIdToNameMap('role', response.roleIds || []), permissionIdToNameMap: this.createIdToNameMap('permission', response.permissionIds || []), conditionIdToNameMap: this.createIdToNameMap('condition', Object.keys(response.conditions || {})) };
-            }
-            if (response.data && typeof response.data === 'object') {
-                return this.preprocessPolicyResponse(response.data);
-            }
-            if (response.generatedPolicy || response.policyConfidenceScore !== undefined) {
-                if (response.policyData) { return { policyData: response.policyData, roleIdToNameMap: response.roleIdToNameMap || {}, permissionIdToNameMap: response.permissionIdToNameMap || {}, conditionIdToNameMap: response.conditionIdToNameMap || {} }; }
-                if (typeof response.generatedPolicy === 'string') { try { return this.preprocessPolicyResponse(JSON.parse(response.generatedPolicy)); } catch (e) { console.error('generatedPolicy parse failed:', e.message); } }
-            }
-            console.error('Unknown AI response structure:', Object.keys(response));
-            return null;
-        },
-
-        async validateAndFilterAIResponse(policyData) {
-            const validatedData = { ...policyData };
-            this._filteredCount = 0;
+        /** The JSON answer; null when another request took the place of this one meanwhile. */
+        async _ask(path, body) {
+            if (this._request) this._request.abort();
+            const request = this._request = new AbortController();
             try {
-                const availableItems = await this.fetchAvailableItems();
-                this._cachedAvailableItems = availableItems;
-                const availableRoleIds = new Set(availableItems.roles.map(r => r.id));
-                const availablePermissionIds = new Set(availableItems.permissions.map(p => p.id));
-                const availableConditionIds = new Set(availableItems.conditions.map(c => c.id));
-
-                if (validatedData.roleIds && Array.isArray(validatedData.roleIds)) {
-                    const orig = validatedData.roleIds.length;
-                    validatedData.roleIds = validatedData.roleIds.filter(id => availableRoleIds.has(id));
-                    this._filteredCount += orig - validatedData.roleIds.length;
-                } else { validatedData.roleIds = []; }
-
-                if (validatedData.permissionIds && Array.isArray(validatedData.permissionIds)) {
-                    const orig = validatedData.permissionIds.length;
-                    validatedData.permissionIds = validatedData.permissionIds.filter(id => availablePermissionIds.has(id));
-                    this._filteredCount += orig - validatedData.permissionIds.length;
-                } else { validatedData.permissionIds = []; }
-
-                if (validatedData.conditions && typeof validatedData.conditions === 'object') {
-                    const filtered = {};
-                    Object.keys(validatedData.conditions).forEach(id => {
-                        if (availableConditionIds.has(parseInt(id))) filtered[id] = validatedData.conditions[id];
-                        else this._filteredCount++;
-                    });
-                    validatedData.conditions = filtered;
-                } else { validatedData.conditions = {}; }
+                const answer = await PolicyCenter.fetchJson(path, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        [PolicyCenter.getCsrfHeader()]: PolicyCenter.getCsrfToken()
+                    },
+                    body: JSON.stringify(body),
+                    signal: request.signal
+                });
+                if (request.signal.aborted) return null;
+                if (!answer) throw new Error(PolicyCenter._i18n('aiEmptyResponse', 'AI response is empty.'));
+                return answer;
             } catch (e) {
-                console.error('Validation fallback:', e);
-                showToast(PolicyCenter._i18n('aiItemsCheckFailed', 'The AI result could not be checked against the existing items:') + ' ' + e.message, 'warning');
-                if (!Array.isArray(validatedData.roleIds)) validatedData.roleIds = [];
-                if (!Array.isArray(validatedData.permissionIds)) validatedData.permissionIds = [];
-                if (!validatedData.conditions || typeof validatedData.conditions !== 'object') validatedData.conditions = {};
-            }
-            if (!validatedData.policyName) validatedData.policyName = 'AI Generated Policy - ' + new Date().toISOString().slice(0, 16);
-            if (!validatedData.effect) validatedData.effect = 'ALLOW';
-            if (this._filteredCount > 0) showToast(PolicyCenter._i18n('aiFiltered', '{0} non-existent items removed from AI response.').replace('{0}', this._filteredCount), 'warning');
-            return validatedData;
-        },
-
-        async fetchAvailableItems() {
-            if (this._cachedAvailableItems) return this._cachedAvailableItems;
-            const [rolesResp, permsResp, condsResp] = await Promise.all([
-                PolicyCenter.fetchJson('/contexa/admin/policy-center/api/roles?size=10000'),
-                PolicyCenter.fetchJson('/contexa/admin/policy-center/api/available-permissions?size=10000'),
-                PolicyCenter.fetchJson('/contexa/admin/policy-center/api/conditions')
-            ]);
-            const rolesPage = rolesResp || {};
-            const permsPage = permsResp || {};
-            const conditions = condsResp;
-            this._cachedAvailableItems = { roles: rolesPage.content || [], permissions: permsPage.content || [], conditions: conditions || [] };
-            return this._cachedAvailableItems;
-        },
-
-        createIdToNameMap(type, ids) {
-            if (!ids || !Array.isArray(ids)) return {};
-            const map = {};
-            const src = type === 'role' ? (window.allRoles || []) : type === 'permission' ? (window.allPermissions || []) : type === 'condition' ? (window.allConditions || []) : [];
-            ids.forEach(id => { const item = src.find(x => x.id == id); if (item) map[id] = type === 'role' ? (item.roleName || item.name) : type === 'permission' ? (item.friendlyName || item.name) : item.name; });
-            return map;
-        },
-
-        createFallbackPolicy(query) {
-            const fallback = { policyName: 'AI Generated Policy (' + new Date().toISOString().slice(0, 16) + ')', description: 'Requirement: "' + (query || '') + '"', effect: 'ALLOW', roleIds: [], permissionIds: [], crudPermissions: [], conditions: {}, aiActionEnabled: false, allowedActions: [], customConditionSpel: '' };
-            this.generatedPolicyData = fallback;
-            this._cachedMaps = { roles: {}, permissions: {}, conditions: {} };
-            const resource = PolicyCenter.CreateFlow.selectedResource;
-            if (resource && resource.permissionId) {
-                fallback.permissionIds.push(Number(resource.permissionId));
-                this._cachedMaps.permissions[resource.permissionId] = resource.friendlyName || 'Permission #' + resource.permissionId;
-            }
-            this.renderPolicyCard(fallback, this._cachedMaps);
-            this.renderConfidence(fallback);
-            document.getElementById('ai-result-section').classList.remove('hidden');
-            showToast(PolicyCenter._i18n('aiFallback', 'A default policy has been created. Please modify as needed.'), 'warning');
-        },
-
-
-        renderPolicyCard(data, maps) {
-            document.getElementById('ai-card-name').value = data.policyName || '';
-            document.getElementById('ai-card-effect').value = data.effect || 'ALLOW';
-            document.getElementById('ai-card-description').value = data.description || '';
-
-            var roleItems = (data.roleIds || []).map(id => ({ id, name: maps.roles[id] || maps.roles[String(id)] || 'ID:' + id }));
-            var crudItems = (data.crudPermissions || []).map(c => ({ id: c, name: c }));
-            var condItems = Object.keys(data.conditions || {}).map(id => ({ id, name: maps.conditions[id] || maps.conditions[String(id)] || 'ID:' + id }));
-
-            this.renderChips('ai-card-roles', roleItems, 'role');
-            this.renderCrudBadges('ai-card-permissions', crudItems);
-            // The permission of the resource chosen says what the policy guards: it is shown, and stays.
-            var resource = PolicyCenter.CreateFlow.selectedResource;
-            var resourcePermission = resource && resource.permissionId ? Number(resource.permissionId) : null;
-            var permItems = (data.permissionIds || []).map(id => ({ id, name: maps.permissions[id] || maps.permissions[String(id)] || 'ID:' + id, fixed: Number(id) === resourcePermission }));
-            this.renderChips('ai-card-extra-permissions', permItems, 'permission');
-            this.renderChips('ai-card-conditions', condItems, 'condition');
-
-            var roleCountEl = document.getElementById('ai-role-count');
-            var permCountEl = document.getElementById('ai-perm-count');
-            var condCountEl = document.getElementById('ai-cond-count');
-            if (roleCountEl) roleCountEl.textContent = roleItems.length;
-            if (permCountEl) permCountEl.textContent = crudItems.length + permItems.length;
-            if (condCountEl) condCountEl.textContent = condItems.length;
-
-            var spelSection = document.getElementById('ai-card-spel-section');
-            if (data.customConditionSpel) {
-                spelSection.classList.remove('hidden');
-                document.getElementById('ai-card-spel').value = data.customConditionSpel;
-            } else {
-                spelSection.classList.add('hidden');
-            }
-
-            var reasoningSection = document.getElementById('ai-card-reasoning-section');
-            if (reasoningSection) {
-                if (data.reasoning) {
-                    reasoningSection.classList.remove('hidden');
-                    document.getElementById('ai-card-reasoning').textContent = data.reasoning;
-                } else {
-                    reasoningSection.classList.add('hidden');
-                }
+                if (request.signal.aborted) return null;
+                throw e;
+            } finally {
+                if (this._request === request) this._request = null;
             }
         },
 
-        renderCrudBadges(containerId, items) {
-            var container = document.getElementById(containerId);
-            if (!container) return;
-            var crudColors = { READ: '#4ade80', WRITE: '#60a5fa', UPDATE: '#fbbf24', DELETE: '#f87171' };
-            if (!items.length) {
-                container.innerHTML = '<span class="ai-card-chips-empty">' + PolicyCenter._i18n('none', 'None') + '</span>';
+
+        /** Answers a question; the words the model copied go back with it, so the model is not asked again. */
+        choose(open, option) {
+            const given = this._given.concat({
+                key: open.key, value: option.value, text: open.quote || open.text, label: option.label
+            });
+            return this._answerWith(given);
+        },
+
+        /** Takes a choice back, with those made after it: a later question may have come from it. */
+        takeBack(index) {
+            if (this._edited && !window.confirm(PolicyCenter._i18n('aiTakeBackConfirm',
+                    'What you changed on the card is lost. Choose again?'))) {
+                return Promise.resolve();
+            }
+            return this._answerWith(this._given.slice(0, index));
+        },
+
+        async _answerWith(given) {
+            const answer = this._answer;
+            if (!answer) return;
+            clearTimeout(this._recalculateTimer);
+            this._recalculateTimer = null;
+            const buttons = document.querySelectorAll('#ai-result-section .ai-open-option');
+            buttons.forEach(button => { button.disabled = true; });
+            try {
+                await this._interpret(answer.requirement, answer.reading, given);
+            } catch (e) {
+                buttons.forEach(button => { button.disabled = false; });
+                showToast(PolicyCenter._i18n('aiGenerateError', 'AI policy generation failed: ') + e.message, 'error', 8000);
+            }
+        },
+
+
+        _draft() {
+            return this._answer && this._answer.complete ? this._answer.draft : null;
+        },
+
+        /** The draft was changed on the card: the server writes the expression and the decisions again. */
+        _change(delay) {
+            this._edited = true;
+            clearTimeout(this._recalculateTimer);
+            // What was on its way answers a draft that is no longer on the card.
+            if (this._request) {
+                this._request.abort();
+                this._request = null;
+            }
+            if (delay) {
+                this._recalculateTimer = setTimeout(() => this.recalculate(), delay);
                 return;
             }
-            container.innerHTML = items.map(function(item) {
-                var color = crudColors[item.name] || '#94a3b8';
-                return '<span style="display:inline-flex;align-items:center;gap:0.375rem;padding:0.25rem 0.75rem;border-radius:0.375rem;' +
-                    'background:' + color + '15;border:1px solid ' + color + '40;color:' + color + ';font-weight:600;font-size:0.8125rem;">' +
-                    PolicyCenter.escapeHtml(item.name) + '</span>';
-            }).join(' ');
+            this.recalculate();
         },
 
-        renderChips(containerId, items, type) {
+        recalculate() {
+            clearTimeout(this._recalculateTimer);
+            this._recalculateTimer = null;
+            const run = this._recalculating = this._preview().finally(() => {
+                if (this._recalculating === run) this._recalculating = null;
+            });
+            return run;
+        },
+
+        async _preview() {
+            const answer = this._answer;
+            const draft = this._draft();
+            if (!draft) return;
+            let result = null;
+            let refused = '';
+            try {
+                result = await this._ask('/contexa/admin/api/ai/policies/interpret/preview', {
+                    requirement: answer.requirement,
+                    target: this._target,
+                    draft: {
+                        policyName: draft.policyName,
+                        description: draft.description,
+                        effect: draft.effect,
+                        roles: draft.roles.map(role => ({ id: role.id })),
+                        everyone: draft.everyone,
+                        crudPermissions: draft.crudPermissions,
+                        conditions: draft.conditions
+                    }
+                });
+                if (!result) return;
+            } catch (e) {
+                refused = e.message;
+            }
+            if (this._answer !== answer) return;
+            this._refused = refused;
+            answer.preview = result ? result.preview : null;
+            if (result && result.draft) answer.draft = result.draft;
+            this.render();
+        },
+
+        /** Waits until the decisions shown are those of the card as it stands. */
+        async _settled() {
+            while (this._recalculateTimer || this._recalculating) {
+                if (this._recalculateTimer) this.recalculate();
+                await this._recalculating;
+            }
+        },
+
+
+        changeEffect(effect) {
+            const draft = this._draft();
+            if (!draft || draft.effect === effect) return;
+            draft.effect = effect;
+            this._keepCrud(draft);
+            this._change();
+            this.render();
+        },
+
+        /** A denying policy and one for everyone take no action type; those chosen come back when it takes them again. */
+        _keepCrud(draft) {
+            if (!this._takesCrud(draft)) {
+                if (draft.crudPermissions.length) this._keptCrud = draft.crudPermissions;
+                draft.crudPermissions = [];
+            } else if (!draft.crudPermissions.length && this._keptCrud) {
+                draft.crudPermissions = this._keptCrud;
+                this._keptCrud = null;
+            }
+        },
+
+        _takesCrud(draft) {
+            return draft.effect === 'ALLOW' && !draft.everyone;
+        },
+
+        toggleCrud(crud) {
+            const draft = this._draft();
+            if (!draft || !this._takesCrud(draft)) return;
+            draft.crudPermissions = ['READ', 'WRITE', 'UPDATE', 'DELETE'].filter(name =>
+                name === crud ? !draft.crudPermissions.includes(name) : draft.crudPermissions.includes(name));
+            this._change();
+            this.render();
+        },
+
+        removeRole(id) {
+            const draft = this._draft();
+            if (!draft) return;
+            draft.roles = draft.roles.filter(role => role.id !== id);
+            this._change();
+            this.render();
+        },
+
+        removeEveryone() {
+            const draft = this._draft();
+            if (!draft) return;
+            draft.everyone = false;
+            this._keepCrud(draft);
+            this._change();
+            this.render();
+        },
+
+        removeCondition(index) {
+            const draft = this._draft();
+            if (!draft) return;
+            draft.conditions = draft.conditions.filter((condition, at) => at !== index);
+            this._change();
+            this.render();
+        },
+
+
+        render() {
+            const answer = this._answer;
+            if (!answer) return;
+            document.getElementById('ai-result-section').classList.remove('hidden');
+            this._renderReading(answer);
+            this._renderOpen('ai-questions', answer.questions || [], 'aiRewrite',
+                'Write this part of the request again and make the policy anew.');
+            this._renderOpen('ai-impossible', answer.impossible || [], 'aiRewriteWithout',
+                'Write the request again without this part and make the policy anew.');
+            const draft = this._draft();
+            document.getElementById('ai-draft-section').classList.toggle('hidden', !draft);
+            if (draft) this._renderDraft(draft, answer.preview);
+            this._renderState();
+        },
+
+        _renderReading(answer) {
+            const parts = {
+                EFFECT: PolicyCenter._i18n('confirmEffect', 'Effect'),
+                WHO: PolicyCenter._i18n('aiPartWho', 'Who'),
+                LIMIT: PolicyCenter._i18n('aiPartLimit', 'When'),
+                ACTION: PolicyCenter._i18n('aiPartAction', 'What'),
+                NOT_USED: PolicyCenter._i18n('aiPartNotUsed', 'Not used')
+            };
+            document.getElementById('ai-reading-request').textContent = answer.requirement || '';
+            document.getElementById('ai-reading-rows').innerHTML = (answer.rows || []).map(row =>
+                '<tr' + (row.part === 'NOT_USED' ? ' class="ai-not-used"' : '') + '>'
+                + '<th scope="row">' + this.escapeHtml(parts[row.part] || row.part) + '</th>'
+                + '<td>' + (row.quote ? this.escapeHtml(row.quote)
+                    : '<span class="ai-card-chips-empty">' + PolicyCenter._i18n('aiNotSaid', 'not in the request') + '</span>') + '</td>'
+                + '<td>' + this.escapeHtml(row.meaning) + '</td></tr>').join('');
+
+            const given = document.getElementById('ai-given');
+            given.innerHTML = this._given.map(choice =>
+                '<div class="ai-given-row"><span>' + this.escapeHtml(choice.text) + '</span>'
+                + '<strong>' + this.escapeHtml(choice.label) + '</strong>'
+                + '<button type="button" class="ai-add-item-btn">' + PolicyCenter._i18n('aiChooseAgain', 'Choose again') + '</button></div>').join('');
+            given.classList.toggle('hidden', !this._given.length);
+            given.querySelectorAll('button').forEach((button, index) => {
+                button.addEventListener('click', () => this.takeBack(index));
+            });
+
+            // What was said of the request holds for the policy read from it, not for the one changed on the card.
+            const notices = (this._edited ? [PolicyCenter._i18n('aiEdited',
+                    'You changed the card. What is saved is the card and the expression below, not this reading.')]
+                : (answer.notices || [])).concat(answer.preview ? answer.preview.notices || [] : []);
+            document.getElementById('ai-notices').innerHTML = notices.map(notice =>
+                '<div class="ai-notice"><i class="fas fa-info-circle"></i><span>' + this.escapeHtml(notice) + '</span></div>').join('');
+        },
+
+        /** What is left open, each with its answers; one without answers can only be written again. */
+        _renderOpen(id, points, rewriteKey, rewriteText) {
+            const panel = document.getElementById(id);
+            panel.classList.toggle('hidden', !points.length);
+            const list = panel.querySelector('.ai-open-list');
+            list.innerHTML = points.map(open => {
+                const options = open.options || [];
+                return '<div class="ai-open">'
+                    + (open.quote ? '<div class="ai-open-quote">&ldquo;' + this.escapeHtml(open.quote) + '&rdquo;</div>' : '')
+                    + '<div class="ai-open-text">' + this.escapeHtml(open.text) + '</div>'
+                    + (open.hint ? '<div class="ai-open-hint">' + this.escapeHtml(open.hint) + '</div>' : '')
+                    + (options.length
+                        ? '<div class="ai-open-options">' + options.map(option =>
+                            '<button type="button" class="ai-open-option">' + this.escapeHtml(option.label) + '</button>').join('') + '</div>'
+                        : '<div class="ai-open-hint">' + PolicyCenter._i18n(rewriteKey, rewriteText) + '</div>')
+                    + '</div>';
+            }).join('');
+            list.querySelectorAll('.ai-open').forEach((row, index) => {
+                row.querySelectorAll('.ai-open-option').forEach((button, at) => {
+                    button.addEventListener('click', () => this.choose(points[index], points[index].options[at]));
+                });
+            });
+        },
+
+        _renderDraft(draft, preview) {
+            const put = (id, value) => {
+                const input = document.getElementById(id);
+                // The words being typed are not replaced under the hand that types them.
+                if (input !== document.activeElement) input.value = value || '';
+            };
+            put('ai-card-name', draft.policyName);
+            put('ai-card-description', draft.description);
+            document.getElementById('ai-card-effect').value = draft.effect;
+
+            const everyone = draft.everyone ? [{ name: this._everyone(), remove: () => this.removeEveryone() }] : [];
+            this._renderChips('ai-card-roles', everyone.concat(draft.roles.map(role => (
+                { name: role.name, title: role.description, remove: () => this.removeRole(role.id) }))));
+            document.getElementById('ai-role-count').textContent = draft.roles.length + everyone.length;
+
+            this._renderCrud(draft);
+
+            this._renderChips('ai-card-conditions', draft.conditions.map((condition, index) => (
+                { name: condition.label || condition.expression, title: condition.expression, remove: () => this.removeCondition(index) })));
+            document.getElementById('ai-cond-count').textContent = draft.conditions.length;
+
+            document.getElementById('ai-card-expression').textContent = preview
+                ? preview.expression || PolicyCenter._i18n('aiNoExpression', 'No condition: it applies to everyone.') : '-';
+            document.getElementById('ai-decisions').innerHTML = this.decisionsHtml(preview);
+            // While the server works them out again, those shown are of the card as it was.
+            document.getElementById('ai-outcome').classList.toggle('ai-stale', !!this._request);
+            this.checkConflicts(draft.policyName);
+        },
+
+        _everyone() {
+            return PolicyCenter._i18n('aiEveryone', 'Everyone who is signed in');
+        },
+
+        _renderChips(containerId, items) {
             const container = document.getElementById(containerId);
             if (!items.length) {
                 container.innerHTML = '<span class="ai-card-chips-empty">' + PolicyCenter._i18n('none', 'None') + '</span>';
                 return;
             }
             container.innerHTML = items.map(item =>
-                '<span class="ai-card-chip">' +
-                this.escapeHtml(item.name) +
-                ' <span class="chip-id">#' + this.escapeHtml(String(item.id)) + '</span>' +
-                (item.fixed ? '' : ' <span class="chip-remove">&times;</span>') +
-                '</span>'
-            ).join('');
-            // The id may come from the model's answer; it stays a value of the listener, never script text.
-            container.querySelectorAll('.ai-card-chip').forEach((chip, index) => {
-                const remove = chip.querySelector('.chip-remove');
-                if (remove) remove.addEventListener('click', () => this.removeChip(type, items[index].id));
+                '<span class="ai-card-chip"' + (item.title ? ' title="' + this.escapeHtml(item.title) + '"' : '') + '>'
+                + this.escapeHtml(item.name)
+                + ' <button type="button" class="chip-remove" aria-label="' + this.escapeHtml(item.name + ' '
+                    + PolicyCenter._i18n('aiRemove', 'Remove')) + '">&times;</button></span>').join('');
+            container.querySelectorAll('.chip-remove').forEach((button, index) => {
+                button.addEventListener('click', () => items[index].remove());
             });
         },
 
-        removeChip(type, id) {
-            if (!this.generatedPolicyData) return;
-            this.syncCardToData();
-            if (type === 'role') {
-                this.generatedPolicyData.roleIds = (this.generatedPolicyData.roleIds || []).filter(r => r !== id);
-            } else if (type === 'permission') {
-                this.generatedPolicyData.permissionIds = (this.generatedPolicyData.permissionIds || []).filter(p => p !== id);
-            } else if (type === 'condition') {
-                delete this.generatedPolicyData.conditions[String(id)];
-            }
-            this.renderPolicyCard(this.generatedPolicyData, this._cachedMaps || { roles: {}, permissions: {}, conditions: {} });
-            this.renderConfidence(this.generatedPolicyData);
-            this.checkConflicts(this.generatedPolicyData);
-            this.simulateImpact(this.generatedPolicyData);
+        _renderCrud(draft) {
+            const colors = { READ: '#4ade80', WRITE: '#60a5fa', UPDATE: '#fbbf24', DELETE: '#f87171' };
+            const takes = this._takesCrud(draft);
+            const container = document.getElementById('ai-card-permissions');
+            container.innerHTML = Object.keys(colors).map(crud => {
+                const chosen = draft.crudPermissions.includes(crud);
+                const color = chosen ? colors[crud] : '#64748b';
+                return '<button type="button" class="ai-crud-toggle" aria-pressed="' + chosen + '"' + (takes ? '' : ' disabled')
+                    + ' style="background:' + color + '15;border-color:' + color + '40;color:' + color + ';">'
+                    + '<i class="fas ' + (chosen ? 'fa-check' : 'fa-plus') + '"></i> ' + crud + '</button>';
+            }).join('');
+            container.querySelectorAll('button').forEach((button, index) => {
+                button.addEventListener('click', () => this.toggleCrud(Object.keys(colors)[index]));
+            });
+            document.getElementById('ai-perm-count').textContent = draft.crudPermissions.length;
+            document.getElementById('ai-crud-hint').textContent = takes
+                ? PolicyCenter._i18n('aiCrudHint', 'The role must also hold the action types chosen. With none, the role alone is enough.')
+                : draft.effect === 'DENY'
+                    ? PolicyCenter._i18n('aiCrudDeny', 'A denying policy looks at the role alone.')
+                    : PolicyCenter._i18n('aiCrudEveryone', 'A policy for everyone does not look at action types.');
         },
 
-        syncCardToData() {
-            if (!this.generatedPolicyData) return;
-            this.generatedPolicyData.policyName = document.getElementById('ai-card-name').value;
-            this.generatedPolicyData.effect = document.getElementById('ai-card-effect').value;
-            this.generatedPolicyData.description = document.getElementById('ai-card-description').value;
-            const spel = document.getElementById('ai-card-spel');
-            if (spel) this.generatedPolicyData.customConditionSpel = spel.value;
+        /** Each active role and whether it passes the target now and once the policy is approved. */
+        decisionsHtml(preview) {
+            if (!preview || !(preview.decisions || []).length) {
+                return '<p class="ai-card-chips-empty">-</p>';
+            }
+            const cell = passes => passes === null || passes === undefined ? '<td>-</td>'
+                : '<td><span class="ai-decision ' + (passes ? 'pass' : 'stop') + '"><i class="fas ' + (passes ? 'fa-check' : 'fa-ban') + '"></i> '
+                    + (passes ? PolicyCenter._i18n('aiPasses', 'Passes') : PolicyCenter._i18n('aiDenied', 'Denied')) + '</span></td>';
+            const head = [PolicyCenter._i18n('confirmRoles', 'Roles'), PolicyCenter._i18n('aiNow', 'Now')].concat(preview.situational
+                ? [PolicyCenter._i18n('aiWhenMet', 'After approval, condition met'),
+                    PolicyCenter._i18n('aiWhenNotMet', 'After approval, condition not met')]
+                : [PolicyCenter._i18n('aiAfter', 'After approval')]);
+            return '<table class="ai-reading-table ai-decisions-table"><thead><tr>'
+                + head.map(title => '<th scope="col">' + this.escapeHtml(title) + '</th>').join('') + '</tr></thead><tbody>'
+                + preview.decisions.map(line =>
+                    '<tr' + (line.named ? ' class="ai-named"' : '') + '><th scope="row">' + this.escapeHtml(line.role)
+                    + (line.description ? '<small>' + this.escapeHtml(line.description) + '</small>' : '') + '</th>'
+                    + cell(line.now) + cell(line.whenMet) + (preview.situational ? cell(line.whenNotMet) : '') + '</tr>').join('')
+                + '</tbody></table>';
+        },
+
+        /** Nothing is saved while a question is open or the server refuses the draft. */
+        _renderState() {
+            const answer = this._answer;
+            const open = (answer.questions || []).length;
+            const impossible = (answer.impossible || []).length;
+            const state = document.getElementById('ai-state');
+            const refused = document.getElementById('ai-refused');
+            refused.classList.toggle('hidden', !this._refused);
+            document.getElementById('ai-refused-reason').textContent = this._refused;
+
+            let text;
+            let level;
+            if (impossible) {
+                text = PolicyCenter._i18n('aiStateImpossible', '{0} part(s) of the request cannot be made. Settle them to save.').replace('{0}', impossible);
+                level = 'low';
+            } else if (open) {
+                text = PolicyCenter._i18n('aiStateOpen', 'Answer {0} question(s) to save.').replace('{0}', open);
+                level = 'medium';
+            } else if (this._refused) {
+                text = PolicyCenter._i18n('aiStateRefused', 'Settle the reason above to save.');
+                level = 'low';
+            } else {
+                text = PolicyCenter._i18n('aiStateReady', 'Check the reading and the decisions, then save. It takes effect once approved.');
+                level = 'high';
+            }
+            state.textContent = text;
+            state.className = 'ai-state ' + level;
+            document.getElementById('ai-save-btn').disabled = !answer.complete || !!this._refused;
         },
 
 
         async openItemPicker(type) {
+            if (!this._draft()) return;
             this._pickerType = type;
             this._pickerSelection = new Map();
-            const titleMap = { role: PolicyCenter._i18n('pickerTitleRole', 'Add Roles'), permission: PolicyCenter._i18n('pickerTitlePermission', 'Add Permissions'), condition: PolicyCenter._i18n('pickerTitleCondition', 'Add Conditions') };
-            document.getElementById('ai-item-picker-title').textContent = titleMap[type] || 'Select Items';
+            const titleMap = { role: PolicyCenter._i18n('pickerTitleRole', 'Add Roles'), condition: PolicyCenter._i18n('pickerTitleCondition', 'Add Conditions') };
+            document.getElementById('ai-item-picker-title').textContent = titleMap[type];
             const searchInput = document.getElementById('ai-item-picker-search');
             searchInput.value = '';
             document.getElementById('ai-item-picker-overlay').classList.remove('hidden');
-            await this.loadPickerItems(type, '');
-
             const newSearch = searchInput.cloneNode(true);
             searchInput.parentNode.replaceChild(newSearch, searchInput);
             newSearch.addEventListener('input', (e) => {
                 clearTimeout(this._searchTimeout);
                 this._searchTimeout = setTimeout(() => this.loadPickerItems(type, e.target.value), 300);
             });
+            await this.loadPickerItems(type, '');
         },
 
         async loadPickerItems(type, keyword) {
             const list = document.getElementById('ai-item-picker-list');
             list.innerHTML = '<div class="pc-empty"><i class="fas fa-spinner fa-spin"></i><p>' + PolicyCenter._i18n('loading', 'Loading...') + '</p></div>';
+            const load = this._pickerLoad = {};
 
             try {
-                let items = [];
+                const draft = this._draft();
+                let items;
                 if (type === 'role') {
                     const page = (await PolicyCenter.fetchJson('/contexa/admin/policy-center/api/roles?keyword=' + encodeURIComponent(keyword || '') + '&size=50')) || {};
                     items = (page.content || []).map(r => ({ id: r.id, name: r.roleName, desc: r.roleDesc || '' }));
-                } else if (type === 'permission') {
-                    const page = (await PolicyCenter.fetchJson('/contexa/admin/policy-center/api/available-permissions?keyword=' + encodeURIComponent(keyword || '') + '&size=50')) || {};
-                    items = (page.content || []).map(p => ({ id: p.id, name: p.friendlyName || p.name, desc: p.description || '' }));
-                } else if (type === 'condition') {
+                    if (!keyword) items.unshift({ id: 0, name: this._everyone(), desc: '' });
+                } else {
                     const conditions = await PolicyCenter.fetchJson('/contexa/admin/policy-center/api/conditions?keyword=' + encodeURIComponent(keyword || ''));
                     items = (conditions || []).map(c => ({ id: c.id, name: c.name, desc: c.description || '' }));
                 }
+                if (load !== this._pickerLoad || !draft) return;
 
-                const existingIds = new Set();
-                if (this.generatedPolicyData) {
-                    if (type === 'role') (this.generatedPolicyData.roleIds || []).forEach(id => existingIds.add(id));
-                    else if (type === 'permission') (this.generatedPolicyData.permissionIds || []).forEach(id => existingIds.add(id));
-                    else if (type === 'condition') Object.keys(this.generatedPolicyData.conditions || {}).forEach(id => existingIds.add(parseInt(id)));
-                }
-
-                const available = items.filter(i => !existingIds.has(i.id));
+                const existing = new Set(type === 'role'
+                    ? draft.roles.map(role => role.id).concat(draft.everyone ? [0] : [])
+                    : draft.conditions.map(condition => condition.templateId));
+                const available = items.filter(i => !existing.has(i.id));
                 if (!available.length) {
                     list.innerHTML = '<div class="pc-empty"><p>' + PolicyCenter._i18n('noItemsAvailable', 'No items available to add.') + '</p></div>';
                     return;
                 }
 
                 list.innerHTML = available.map(item => {
-                    const checked = this._pickerSelection.has(item.id) ? 'checked' : '';
-                    const selClass = this._pickerSelection.has(item.id) ? ' selected' : '';
-                    return '<div class="wizard-item' + selClass + '" data-item-id="' + this.escapeHtml(String(item.id)) + '" data-item-name="' + this.escapeHtml(item.name) + '">' +
-                        '<input type="checkbox" ' + checked + ' onclick="event.stopPropagation()">' +
+                    const selected = this._pickerSelection.has(item.id);
+                    return '<div class="wizard-item' + (selected ? ' selected' : '') + '">' +
+                        '<input type="checkbox" ' + (selected ? 'checked' : '') + ' tabindex="-1">' +
                         '<div class="wizard-item-info"><div class="wizard-item-name">' + this.escapeHtml(item.name) + '</div>' +
                         '<div class="wizard-item-desc">' + this.escapeHtml(item.desc) + '</div></div></div>';
                 }).join('');
-                list.querySelectorAll('.wizard-item').forEach(row => {
-                    row.addEventListener('click', () => this.togglePickerItem(Number(row.dataset.itemId), row.dataset.itemName));
+                list.querySelectorAll('.wizard-item').forEach((row, index) => {
+                    row.addEventListener('click', () => {
+                        const item = available[index];
+                        const chosen = !this._pickerSelection.has(item.id);
+                        if (chosen) this._pickerSelection.set(item.id, item);
+                        else this._pickerSelection.delete(item.id);
+                        row.querySelector('input').checked = chosen;
+                        row.classList.toggle('selected', chosen);
+                    });
                 });
             } catch (e) {
+                if (load !== this._pickerLoad) return;
                 console.error('Failed to load picker items', e);
                 list.innerHTML = PolicyCenter.loadFailedHtml(e);
             }
         },
 
-        togglePickerItem(id, name) {
-            if (this._pickerSelection.has(id)) this._pickerSelection.delete(id);
-            else this._pickerSelection.set(id, name);
-            const list = document.getElementById('ai-item-picker-list');
-            list.querySelectorAll('.wizard-item').forEach(item => {
-                const cb = item.querySelector('input[type="checkbox"]');
-                const itemName = item.querySelector('.wizard-item-name');
-                if (!itemName) return;
-                if (item.dataset.itemId === String(id)) {
-                    const selected = this._pickerSelection.has(id);
-                    if (cb) cb.checked = selected;
-                    if (selected) item.classList.add('selected');
-                    else item.classList.remove('selected');
-                }
-            });
-        },
-
         applyPickerSelection() {
-            if (!this.generatedPolicyData || this._pickerSelection.size === 0) {
-                this.closeItemPicker();
-                return;
-            }
-            this.syncCardToData();
-
-            this._pickerSelection.forEach((name, id) => {
-                if (this._pickerType === 'role') {
-                    if (!this.generatedPolicyData.roleIds.includes(id)) this.generatedPolicyData.roleIds.push(id);
-                    if (this._cachedMaps) this._cachedMaps.roles[id] = name;
-                } else if (this._pickerType === 'permission') {
-                    if (!this.generatedPolicyData.permissionIds.includes(id)) this.generatedPolicyData.permissionIds.push(id);
-                    if (this._cachedMaps) this._cachedMaps.permissions[id] = name;
-                } else if (this._pickerType === 'condition') {
-                    if (!this.generatedPolicyData.conditions[String(id)]) this.generatedPolicyData.conditions[String(id)] = ['true'];
-                    if (this._cachedMaps) this._cachedMaps.conditions[id] = name;
-                }
-            });
-
-            this.renderPolicyCard(this.generatedPolicyData, this._cachedMaps);
-            this.renderConfidence(this.generatedPolicyData);
-            this.checkConflicts(this.generatedPolicyData);
-            this.simulateImpact(this.generatedPolicyData);
+            const draft = this._draft();
+            const chosen = Array.from(this._pickerSelection.values());
+            const type = this._pickerType;
             this.closeItemPicker();
+            if (!draft || !chosen.length) return;
+            if (type === 'condition') {
+                draft.conditions = draft.conditions.concat(chosen.map(item => ({ templateId: item.id, label: item.name })));
+            } else {
+                const roles = chosen.filter(item => item.id !== 0);
+                // A policy is for the roles named or for everyone, not for both: roles chosen take the place of everyone.
+                draft.everyone = !roles.length;
+                draft.roles = draft.everyone ? []
+                    : draft.roles.concat(roles.map(item => ({ id: item.id, name: item.name, description: item.desc })));
+                this._keepCrud(draft);
+            }
+            this._change();
+            this.render();
         },
 
         closeItemPicker() {
             document.getElementById('ai-item-picker-overlay').classList.add('hidden');
-            this._pickerSelection.clear();
+            this._pickerSelection = new Map();
         },
 
 
-        async checkConflicts(policyData) {
+        async checkConflicts(policyName) {
             const panel = document.getElementById('ai-conflict-panel');
             const listEl = document.getElementById('ai-conflict-list');
             const conflicts = [];
@@ -2147,16 +2184,17 @@ const PolicyCenter = {
                 if (!this._cachedPolicySummaries) {
                     this._cachedPolicySummaries = (await PolicyCenter.fetchJson('/contexa/admin/policy-center/api/policy-summaries')) || [];
                 }
+                if (!this._draft() || this._draft().policyName !== policyName) return;
 
                 const summaries = this._cachedPolicySummaries;
 
-                summaries.filter(p => p.name === policyData.policyName).forEach(p => {
+                summaries.filter(p => p.name === policyName).forEach(p => {
                     conflicts.push({ severity: 'high', message: '"' + p.name + '" ' + PolicyCenter._i18n('conflictDuplicate', 'policy name already exists') + ' (Policy #' + p.id + ')' });
                 });
 
-                if (policyData.policyName) {
-                    const lower = policyData.policyName.toLowerCase();
-                    summaries.filter(p => p.name && p.name.toLowerCase().includes(lower) && p.name !== policyData.policyName).forEach(p => {
+                if (policyName) {
+                    const lower = policyName.toLowerCase();
+                    summaries.filter(p => p.name && p.name.toLowerCase().includes(lower) && p.name !== policyName).forEach(p => {
                         conflicts.push({ severity: 'low', message: PolicyCenter._i18n('conflictSimilar', 'Similar policy name found:') + ' "' + p.name + '" (Policy #' + p.id + ')' });
                     });
                 }
@@ -2165,148 +2203,85 @@ const PolicyCenter = {
                 showToast(PolicyCenter._i18n('conflictCheckFailed', 'Policy name conflicts could not be checked:') + ' ' + e.message, 'warning');
             }
 
-            if (conflicts.length === 0) {
-                panel.classList.add('hidden');
-            } else {
-                panel.classList.remove('hidden');
-                listEl.innerHTML = conflicts.map(c =>
-                    '<div class="ai-conflict-item">' +
-                    '<span class="ai-conflict-severity ' + this.escapeHtml(c.severity) + '">' + this.escapeHtml(c.severity.toUpperCase()) + '</span>' +
-                    '<span class="ai-conflict-message">' + this.escapeHtml(c.message) + '</span>' +
-                    '</div>'
-                ).join('');
-            }
+            panel.classList.toggle('hidden', conflicts.length === 0);
+            listEl.innerHTML = conflicts.map(c =>
+                '<div class="ai-conflict-item">' +
+                '<span class="ai-conflict-severity ' + c.severity + '">' + c.severity.toUpperCase() + '</span>' +
+                '<span class="ai-conflict-message">' + this.escapeHtml(c.message) + '</span>' +
+                '</div>'
+            ).join('');
         },
 
 
-        simulateImpact(policyData) {
-            var warningsEl = document.getElementById('ai-warnings-list');
-            if (!warningsEl) return;
-            var roleCount = (policyData.roleIds || []).length;
-            var permCount = (policyData.permissionIds || []).length;
-            var condCount = Object.keys(policyData.conditions || {}).length;
-
-            var warnings = [];
-            if (roleCount > 3) warnings.push(PolicyCenter._i18n('simWarningManyRoles', 'Many roles affected ({0})').replace('{0}', roleCount));
-            if (permCount > 5) warnings.push(PolicyCenter._i18n('simWarningManyPerms', 'Many permissions granted ({0})').replace('{0}', permCount));
-            if (condCount === 0) warnings.push(PolicyCenter._i18n('simWarningNoConditions', 'No conditions - policy applies unconditionally'));
-            if (policyData.effect === 'DENY') warnings.push(PolicyCenter._i18n('simWarningDeny', 'DENY effect - may block legitimate access'));
-
-            var sensitiveCount = 0;
-            if (this._cachedAvailableItems) {
-                var perms = this._cachedAvailableItems.permissions || [];
-                var selectedPerms = perms.filter(function(p) { return (policyData.permissionIds || []).indexOf(p.id) !== -1; });
-                var sensitive = selectedPerms.filter(function(p) {
-                    var name = (p.friendlyName || p.name || '').toLowerCase();
-                    return name.includes('delete') || name.includes('admin') || name.includes('write') || name.includes('modify');
-                });
-                sensitiveCount = sensitive.length;
+        /** Shows everything that is saved, worked out for the card as it stands. */
+        async confirmSave() {
+            const saveBtn = document.getElementById('ai-save-btn');
+            saveBtn.disabled = true;
+            await this._settled();
+            if (!this._answer) return;
+            this._renderState();
+            const draft = this._draft();
+            if (!draft) { showToast(PolicyCenter._i18n('aiNoData', 'No policy data. Please generate first.'), 'error'); return; }
+            const preview = this._answer.preview;
+            if (this._refused || !preview) {
+                showToast(this._refused || PolicyCenter._i18n('aiNoData', 'No policy data. Please generate first.'), 'error', 8000);
+                return;
             }
-            if (sensitiveCount > 0) warnings.push(PolicyCenter._i18n('simWarningSensitive', '{0} sensitive permission(s) detected').replace('{0}', sensitiveCount));
 
-            var html = '';
-            warnings.forEach(function(w) {
-                html += '<div style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.375rem 0;color:#fbbf24;font-size:0.8125rem;"><i class="fas fa-exclamation-triangle" style="flex-shrink:0;margin-top:0.1rem;"></i><span>' + w + '</span></div>';
-            });
-            warningsEl.innerHTML = html;
-        },
-
-
-        renderConfidence(policyData) {
-            var score = 100;
-
-            if (this._filteredCount > 0) { score -= this._filteredCount * 10; }
-            if (!(policyData.roleIds || []).length) { score -= 30; }
-            if (!(policyData.permissionIds || []).length) { score -= 30; }
-            if (Object.keys(policyData.conditions || {}).length === 0) { score -= 10; }
-            if (this._wasFallback) { score -= 40; }
-
-            score = Math.max(0, Math.min(100, score));
-            var level = score >= 80 ? 'high' : score >= 50 ? 'medium' : 'low';
-            var color = { high: '#22c55e', medium: '#f59e0b', low: '#ef4444' };
-
-            var fill = document.getElementById('ai-confidence-fill');
-            fill.style.width = score + '%';
-            fill.className = 'ai-confidence-fill ' + level;
-
-            var valueEl = document.getElementById('ai-confidence-value');
-            valueEl.textContent = score + '%';
-            valueEl.style.color = color[level];
-
-            var statusEl = document.getElementById('ai-completeness-status');
-            if (statusEl) {
-                var statusText, statusColor;
-                if (score >= 80) {
-                    statusText = PolicyCenter._i18n('completenessGood', 'Good');
-                    statusColor = '#22c55e';
-                } else if (score >= 50) {
-                    statusText = PolicyCenter._i18n('completenessFair', 'Fair');
-                    statusColor = '#f59e0b';
-                } else {
-                    statusText = PolicyCenter._i18n('completenessInsufficient', 'Insufficient');
-                    statusColor = '#ef4444';
-                }
-                statusEl.textContent = statusText;
-                statusEl.style.color = statusColor;
-                statusEl.style.fontWeight = '600';
-                statusEl.style.fontSize = '0.8125rem';
-            }
-        },
-
-
-        confirmSave() {
-            this.syncCardToData();
-            const data = this.generatedPolicyData;
-            if (!data) { showToast(PolicyCenter._i18n('aiNoData', 'No policy data. Please generate first.'), 'error'); return; }
-            if (!(data.roleIds || []).length) { showToast(PolicyCenter._i18n('aiNeedRole', 'Please add at least one role.'), 'error'); return; }
-            if (!(data.permissionIds || []).length && !PolicyCenter.ManualTarget._context) { showToast(PolicyCenter._i18n('aiNeedPerm', 'Please add at least one permission.'), 'error'); return; }
-
-            const maps = this._cachedMaps || { roles: {}, permissions: {}, conditions: {} };
-            const roleNames = (data.roleIds || []).map(id => maps.roles[id] || maps.roles[String(id)] || 'ID:' + id).join(', ');
-            const permNames = (data.permissionIds || []).map(id => maps.permissions[id] || maps.permissions[String(id)] || 'ID:' + id).join(', ');
+            const target = this._answer.target || {};
+            const named = role => role.name + (role.description ? ' (' + role.description + ')' : '');
+            const none = PolicyCenter._i18n('none', 'None');
+            const row = (label, html) => '<div class="ai-confirm-row"><div class="ai-confirm-label">' + this.escapeHtml(label)
+                + '</div><div class="ai-confirm-value">' + html + '</div></div>';
+            const lines = values => values.length ? values.map(value => '<div>' + this.escapeHtml(value) + '</div>').join('') : this.escapeHtml(none);
 
             document.getElementById('ai-confirm-summary').innerHTML =
-                '<div class="ai-confirm-row"><div class="ai-confirm-label">' + PolicyCenter._i18n('confirmPolicyName', 'Policy Name') + '</div><div class="ai-confirm-value">' + this.escapeHtml(data.policyName) + '</div></div>' +
-                '<div class="ai-confirm-row"><div class="ai-confirm-label">' + PolicyCenter._i18n('confirmEffect', 'Effect') + '</div><div class="ai-confirm-value">' + this.escapeHtml(data.effect) + '</div></div>' +
-                '<div class="ai-confirm-row"><div class="ai-confirm-label">' + PolicyCenter._i18n('confirmRoles', 'Roles') + ' (' + (data.roleIds || []).length + ')</div><div class="ai-confirm-value">' + this.escapeHtml(roleNames) + '</div></div>' +
-                '<div class="ai-confirm-row"><div class="ai-confirm-label">' + PolicyCenter._i18n('confirmPermissions', 'Permissions') + ' (' + (data.permissionIds || []).length + ')</div><div class="ai-confirm-value">' + this.escapeHtml(permNames) + '</div></div>';
+                row(PolicyCenter._i18n('aiRequest', 'Request'), this.escapeHtml(this._answer.requirement))
+                + row(PolicyCenter._i18n('aiTarget', 'Target'), this.escapeHtml([target.name && target.name !== target.identifier ? target.name + ' -' : '',
+                    target.type, target.httpMethod, target.identifier].filter(Boolean).join(' ')))
+                + row(PolicyCenter._i18n('confirmPolicyName', 'Policy Name'), this.escapeHtml(draft.policyName))
+                + row(PolicyCenter._i18n('confirmEffect', 'Effect'), this.escapeHtml(draft.effect === 'DENY'
+                    ? PolicyCenter._i18n('effectDeny', 'DENY') : PolicyCenter._i18n('effectAllow', 'ALLOW')))
+                + row(PolicyCenter._i18n('confirmRoles', 'Roles'), lines(draft.everyone ? [this._everyone()] : draft.roles.map(named)))
+                + row(PolicyCenter._i18n('aiCrud', 'Action types'), lines(draft.crudPermissions.length ? [draft.crudPermissions.join(', ')] : []))
+                + row(PolicyCenter._i18n('aiConditions', 'Conditions'), lines(draft.conditions.map(condition => condition.label || condition.expression)))
+                + row(PolicyCenter._i18n('aiExpression', 'Saved expression'), preview.expression
+                    ? '<code class="ai-expression">' + this.escapeHtml(preview.expression) + '</code>'
+                    : this.escapeHtml(PolicyCenter._i18n('aiNoExpression', 'No condition: it applies to everyone.')))
+                + this.decisionsHtml(preview);
 
-            const warningEl = document.getElementById('ai-confirm-warnings');
-            const conflictPanel = document.getElementById('ai-conflict-panel');
-            if (!conflictPanel.classList.contains('hidden')) {
-                warningEl.innerHTML = '<div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:0.5rem;padding:0.75rem;margin-top:0.75rem;"><strong style="color:#fbbf24;">Warning:</strong> <span style="color:#e2e8f0;">' + PolicyCenter._i18n('confirmConflictWarning', 'Conflicts/duplicates detected. Please review before saving.') + '</span></div>';
-            } else {
-                warningEl.innerHTML = '';
+            const warnings = (preview.notices || []).slice();
+            if (!document.getElementById('ai-conflict-panel').classList.contains('hidden')) {
+                warnings.push(PolicyCenter._i18n('confirmConflictWarning', 'Conflicts/duplicates detected. Please review before saving.'));
             }
-
+            document.getElementById('ai-confirm-warnings').innerHTML = warnings.map(warning =>
+                '<div class="ai-notice warning"><i class="fas fa-exclamation-triangle"></i><span>' + this.escapeHtml(warning) + '</span></div>').join('');
+            document.querySelector('#ai-confirm-overlay .modern-btn-primary').disabled = false;
             document.getElementById('ai-confirm-overlay').classList.remove('hidden');
         },
 
         async executeSave() {
-            this.syncCardToData();
-            var data = this.generatedPolicyData;
-            var btn = document.querySelector('#ai-confirm-overlay .modern-btn-primary');
-            if (btn) btn.disabled = true;
+            const preview = this._answer && this._answer.preview;
+            if (!preview) return;
+            const btn = document.querySelector('#ai-confirm-overlay .modern-btn-primary');
+            btn.disabled = true;
 
             try {
-                var resp = await fetch('/contexa/admin/api/policies/build-from-business-rule', {
+                await PolicyCenter.fetchJson('/contexa/admin/api/policies/build-from-business-rule', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         [PolicyCenter.getCsrfHeader()]: PolicyCenter.getCsrfToken()
                     },
-                    body: JSON.stringify(Object.assign({}, data, PolicyCenter.ManualTarget._context || {}))
+                    body: JSON.stringify(preview.policy)
                 });
-                if (!resp.ok) {
-                    var error = await resp.json();
-                    throw new Error(error.error || error.message || 'Save failed');
-                }
                 this.closeConfirmModal();
+                document.getElementById('ai-save-btn').disabled = true;
                 showToast(PolicyCenter._i18n('aiSaveSuccess', 'Policy saved successfully.'), 'success');
                 setTimeout(function() { window.location.href = PolicyCenter.url('/contexa/admin/policy-center?tab=list'); }, 1500);
             } catch (e) {
-                showToast(PolicyCenter._i18n('aiSaveError', 'Policy save failed: ') + e.message, 'error');
-                if (btn) btn.disabled = false;
+                showToast(PolicyCenter._i18n('aiSaveError', 'Policy save failed: ') + e.message, 'error', 8000);
+                btn.disabled = false;
             }
         },
 
@@ -2315,17 +2290,23 @@ const PolicyCenter = {
         },
 
 
-        reset() {
-            this.generatedPolicyData = null;
-            this._cachedMaps = null;
+        _clear() {
+            this._answer = null;
+            this._given = [];
+            this._refused = '';
+            this._edited = false;
+            this._keptCrud = null;
             this._cachedPolicySummaries = null;
-            this._cachedAvailableItems = null;
-            this._filteredCount = 0;
-            this._wasFallback = false;
+        },
+
+        /** Starts a new request: the box is emptied and what was made is put away. */
+        reset() {
+            this.cancel();
+            this._clear();
+            this._target = null;
+            this.closeConfirmModal();
             document.getElementById('ai-query-input').value = '';
             document.getElementById('ai-result-section').classList.add('hidden');
-            document.getElementById('ai-progress-section').classList.add('hidden');
-            document.getElementById('ai-conflict-panel').classList.add('hidden');
         },
 
         escapeHtml(str) {
@@ -3155,7 +3136,11 @@ PolicyCenter.MatrixUI = {
 PolicyCenter.AIValidationModal = {
     currentPolicyId: null,
 
+    /** Counts the times the window was opened: an answer of an earlier one is not shown in it. */
+    _opened: 0,
+
     open: async function(policyId) {
+        var opened = ++this._opened;
         this.currentPolicyId = policyId;
         var modal = document.getElementById('ai-validation-modal');
         modal.classList.remove('hidden');
@@ -3164,21 +3149,24 @@ PolicyCenter.AIValidationModal = {
         var itemsDiv = document.getElementById('ai-validation-items');
         itemsDiv.innerHTML = '<p class="text-sm" style="color:#64748b;"><i class="fas fa-spinner fa-spin mr-1"></i> ' + PolicyCenter._i18n('aiAnalyzing', 'Validating...') + '</p>';
         document.getElementById('ai-validation-blocked').classList.add('hidden');
+        document.getElementById('ai-validation-policy').classList.add('hidden');
+        // Nothing can be approved before the check of this policy answers, nor after it failed.
+        document.getElementById('ai-validation-approve-btn').disabled = true;
+        document.getElementById('ai-validation-approve-form').removeAttribute('action');
 
         try {
-            var response = await fetch('/contexa/admin/policy-center/api/' + policyId + '/ai-validation', {
-                headers: { [PolicyCenter.getCsrfHeader()]: PolicyCenter.getCsrfToken() }
-            });
-            var report = await response.json();
-            this.render(report, policyId);
+            var report = await PolicyCenter.fetchJson('/contexa/admin/policy-center/api/' + encodeURIComponent(policyId) + '/ai-validation');
+            if (opened !== this._opened) return;
+            this.render(report || {}, policyId);
         } catch (err) {
+            if (opened !== this._opened) return;
             itemsDiv.innerHTML = '<p class="text-sm" style="color:#f87171;">' + PolicyCenter._i18n('aiValidateError', 'Validation failed') + ': ' + PolicyCenter.escapeHtml(err.message) + '</p>';
         }
     },
 
     render: function(report, policyId) {
         var html = '';
-        report.items.forEach(function(item) {
+        (report.items || []).forEach(function(item) {
             var icon = item.result === 'PASS' ? '<i class="fas fa-check-circle" style="color:#4ade80;"></i>' :
                 item.result === 'WARNING' ? '<i class="fas fa-exclamation-circle" style="color:#fbbf24;"></i>' :
                 '<i class="fas fa-times-circle" style="color:#f87171;"></i>';
@@ -3189,6 +3177,7 @@ PolicyCenter.AIValidationModal = {
                 + '<span class="text-xs ml-auto" style="color:#94a3b8;">' + PolicyCenter.escapeHtml(item.detail) + '</span></div>';
         });
         document.getElementById('ai-validation-items').innerHTML = html;
+        this.renderPolicy(report);
 
         var approveBtn = document.getElementById('ai-validation-approve-btn');
         var approveForm = document.getElementById('ai-validation-approve-form');
@@ -3205,7 +3194,22 @@ PolicyCenter.AIValidationModal = {
         }
     },
 
+    /** The request beside what is saved, so that the person approving can tell whether they say the same. */
+    renderPolicy: function(report) {
+        var panel = document.getElementById('ai-validation-policy');
+        panel.classList.toggle('hidden', !report.effect);
+        if (!report.effect) return;
+        document.getElementById('ai-validation-name').textContent = report.policyName || '';
+        document.getElementById('ai-validation-request').textContent = report.sourceRequest
+            || PolicyCenter._i18n('aiNoRequest', 'No request is kept with this policy.');
+        document.getElementById('ai-validation-effect').textContent = report.effect === 'DENY'
+            ? PolicyCenter._i18n('effectDeny', 'DENY') : PolicyCenter._i18n('effectAllow', 'ALLOW');
+        document.getElementById('ai-validation-expression').textContent = report.expression
+            || PolicyCenter._i18n('aiNoExpression', 'No condition: it applies to everyone.');
+    },
+
     close: function() {
+        this._opened++;
         var modal = document.getElementById('ai-validation-modal');
         modal.classList.add('hidden');
         modal.style.display = 'none';
