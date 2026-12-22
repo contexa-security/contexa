@@ -11,7 +11,7 @@ Brief description of changes.
 - [ ] Documentation update
 
 ## Testing
-- [ ] `./gradlew clean compileJava` passes
+- [ ] `./gradlew clean compileJava` and `./gradlew check` pass
 - [ ] New/updated tests included
 - [ ] Manual testing performed
 

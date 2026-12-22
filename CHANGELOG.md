@@ -8,6 +8,30 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Fixed
 
+- A sign-in that still waits for its second factor no longer passes a security filter chain of the application. Before,
+  such a chain read the pending sign-in from the session like a finished one, so behind a chain that asks only for an
+  authenticated user, such as one narrowed with `securityMatcher`, the password alone reached its pages. The pending
+  session is now held behind the application's chains as Contexa's own chains hold it: an API request is answered
+  `401 MFA_REQUIRED` and a page request is sent to the factor selection, public pages of the application included.
+  A console sign-in that waits for its second factor holds nothing back in the application, and signing out still
+  works while a factor is waited for.
+- A passkey of another account no longer completes a passkey step. Before, when a sign-in or a `CHALLENGE` asked for a
+  passkey and the passkey of a different account was presented, the request was answered with an error, but the session
+  had already been signed in as that account. The passkey is now refused with `401` before anything is kept, and the
+  attempt counts as a failed factor.
+- A passkey sign-in is kept where the other factors of its flow keep theirs. Before, under the `SESSION` state the
+  passkey filter used a session repository of its own, so a passkey sign-in to the administration console also signed
+  the administrator in to the application.
+- The policy screens and the generated description of a policy say how its conditions combine. Before, the manual policy
+  form said that rules are combined with OR and the conditions of a rule with AND, while enforcement combines the
+  conditions of all rules together: with OR for a URL target and with AND for a method target. A policy written after
+  the old text could admit more than its author meant. Enforcement is unchanged; check URL policies that hold more than
+  one condition. A stored description keeps its text until the policy is saved again.
+- A policy built from visual components asks for its subjects and its permissions in one condition, so that a URL policy
+  requires both and not either.
+- The sample accounts and the administrator from `contexa.iam.seed.admin.password` record when their password was set,
+  so the password expiry applies to them. Accounts an earlier start created have no such time and do not expire until
+  their password is changed.
 - A store failure that reaches Contexa while the application is closing no longer starts a new watcher for the store.
   Before, the watcher outlived the closed application in the same JVM (a restart by developer tools or a redeployment)
   and reported the store as down once a minute. Shutting down the process was not affected.

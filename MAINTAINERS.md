@@ -5,7 +5,7 @@ This repository is the open-source core of CONTEXA.
 ## Current Project Status
 
 - Public OSS version: `0.3.0`
-- Release stage: initial public open-source release
+- Release stage: Spring Boot 4.x release
 - Product category: AI-native post-authentication runtime control plane for Spring applications
 
 ## Maintainer Scope
