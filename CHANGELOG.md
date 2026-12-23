@@ -302,6 +302,16 @@ The format is based on Keep a Changelog and the project follows semantic version
 - The audit log says which permissions were chosen when roles are given in the access center (`permissions`), which ones a
   role gained and lost and its former name (`permissionsAdded`, `permissionsRemoved`, `previousRoleName`), and the former
   values of a permission (`previousPermissionName` and so on). Before, it held the names of the roles or the new values only.
+- The windows of the policy center (deleting a policy, the check of a policy, conflicts, the approval of an AI policy,
+  choosing roles and conditions) and the confirmation of the quality status and evidence screens open in the middle of the
+  browser window. Before, they opened in the middle of the page, out of view with a long list of policies.
+- The console fits a browser window from 768 to 1100 pixels wide: the header shows its links as icons with their names as
+  tips, the tabs of the access center and the policy center take a second row, and so does the filter of the resource list.
+  Before, the language choice, the last tab and the button that clears the filter reached past the window.
+- The numbers of roles and permissions in the user list leave out the roles that are switched off, as a sign-in does.
+- The administrator of `contexa.iam.seed.admin.password` is an administrator even when the administrators group was deleted,
+  switched off or lost `ROLE_ADMIN`: the account is given `ROLE_ADMIN` itself, and the group stays as it is. Before, the
+  account was created without it, and the console could not be entered.
 
 ### Changed
 

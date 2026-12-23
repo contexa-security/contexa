@@ -1002,6 +1002,18 @@
 /* ============================================================
    RESPONSIVE ADJUSTMENTS
    ============================================================ */
+/* A narrow window: smaller tabs, on a second row when they do not fit one. */
+@media (max-width: 1099px) {
+    .ac-tab-nav {
+        flex-wrap: wrap;
+    }
+
+    .ac-tab-btn {
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+    }
+}
+
 @media (max-width: 768px) {
     .ac-tab-nav {
         flex-wrap: wrap;

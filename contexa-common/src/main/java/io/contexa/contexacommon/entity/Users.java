@@ -22,6 +22,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Entity
 @Table(name = "ctxa_users")
@@ -178,33 +179,14 @@ public class Users {
         return lastUsedMfaFactor;
     }
 
-    /** The names of the roles of the user and of its groups; a group that is switched off gives none. */
+    /** The names of the roles of the user and of its groups; a role or a group that is switched off gives none. */
     @Transient
     @JsonIgnore
     public List<String> getRoleNames() {
-        Set<String> roleNames = new LinkedHashSet<>();
-
-        Optional.ofNullable(userRoles)
-                .orElse(Collections.emptySet()).stream()
-                .map(UserRole::getRole)
-                .filter(Objects::nonNull)
+        return rolesSwitchedOn()
                 .map(Role::getRoleName)
                 .filter(Objects::nonNull)
-                .forEach(roleNames::add);
-
-        Optional.ofNullable(userGroups)
-                .orElse(Collections.emptySet()).stream()
-                .map(UserGroup::getGroup)
-                .filter(Objects::nonNull)
-                .filter(Group::isEnabled)
-                .flatMap(group -> group.getGroupRoles().stream())
-                .map(GroupRole::getRole)
-                .filter(Objects::nonNull)
-                .map(Role::getRoleName)
-                .filter(Objects::nonNull)
-                .forEach(roleNames::add);
-
-        return roleNames.stream()
+                .distinct()
                 .sorted()
                 .collect(Collectors.toList());
     }
@@ -213,37 +195,31 @@ public class Users {
     @Transient
     @JsonIgnore
     public List<String> getPermissionNames() {
-        Set<String> permissionNames = new LinkedHashSet<>();
-
-        Optional.ofNullable(userRoles)
-                .orElse(Collections.emptySet()).stream()
-                .map(UserRole::getRole)
-                .filter(Objects::nonNull)
+        return rolesSwitchedOn()
                 .flatMap(role -> role.getRolePermissions().stream())
                 .map(RolePermission::getPermission)
                 .filter(Objects::nonNull)
                 .map(Permission::getName)
                 .filter(Objects::nonNull)
-                .forEach(permissionNames::add);
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+    }
 
-        Optional.ofNullable(userGroups)
+    private Stream<Role> rolesSwitchedOn() {
+        Stream<Role> own = Optional.ofNullable(userRoles)
+                .orElse(Collections.emptySet()).stream()
+                .map(UserRole::getRole);
+        Stream<Role> ofGroups = Optional.ofNullable(userGroups)
                 .orElse(Collections.emptySet()).stream()
                 .map(UserGroup::getGroup)
                 .filter(Objects::nonNull)
                 .filter(Group::isEnabled)
                 .flatMap(group -> group.getGroupRoles().stream())
-                .map(GroupRole::getRole)
+                .map(GroupRole::getRole);
+        return Stream.concat(own, ofGroups)
                 .filter(Objects::nonNull)
-                .flatMap(role -> role.getRolePermissions().stream())
-                .map(RolePermission::getPermission)
-                .filter(Objects::nonNull)
-                .map(Permission::getName)
-                .filter(Objects::nonNull)
-                .forEach(permissionNames::add);
-
-        return permissionNames.stream()
-                .sorted()
-                .collect(Collectors.toList());
+                .filter(Role::isEnabled);
     }
 
     @Override

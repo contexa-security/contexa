@@ -17,6 +17,7 @@ package io.contexa.autoconfigure.identity;
 
 import io.contexa.contexacommon.entity.Users;
 import io.contexa.contexacommon.repository.GroupRepository;
+import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -99,7 +100,8 @@ class IamSeedAdministratorTest {
         UserRepository users = mock(UserRepository.class);
         when(users.save(any(Users.class))).thenReturn(Users.builder().id(7L).build());
 
-        new JpaAdministratorAccounts(users, mock(GroupRepository.class), mock(TransactionTemplate.class))
+        new JpaAdministratorAccounts(users, mock(GroupRepository.class), mock(RoleRepository.class),
+                mock(TransactionTemplate.class))
                 .create("admin", "admin@localhost", "{noop}secret", "Administrator");
 
         ArgumentCaptor<Users> saved = ArgumentCaptor.forClass(Users.class);

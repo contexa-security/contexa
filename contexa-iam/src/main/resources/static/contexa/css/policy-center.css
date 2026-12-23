@@ -1834,6 +1834,22 @@
 /* ============================================================
    RESPONSIVE
    ============================================================ */
+/* A narrow window: smaller tabs, on a second row when they do not fit one, and the filter of the resource tab on two rows. */
+@media (max-width: 1099px) {
+    .pc-resource-filter-grid {
+        grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    .pc-tab-nav:not(.zt-tab-nav) {
+        flex-wrap: wrap;
+    }
+
+    .pc-tab-nav:not(.zt-tab-nav) > .pc-tab-btn {
+        padding: 0.75rem 1rem;
+        font-size: 0.875rem;
+    }
+}
+
 @media (max-width: 768px) {
     .pc-tab-nav {
         flex-wrap: wrap;

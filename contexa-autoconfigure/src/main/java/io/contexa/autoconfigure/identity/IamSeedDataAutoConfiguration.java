@@ -27,6 +27,7 @@ import org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfigur
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.InitializingBean;
 import io.contexa.contexacommon.repository.GroupRepository;
+import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacommon.repository.UserRepository;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -225,20 +226,23 @@ public class IamSeedDataAutoConfiguration {
     public SmartInitializingSingleton iamAdministratorSeed(
             ObjectProvider<UserRepository> users,
             ObjectProvider<GroupRepository> groups,
+            ObjectProvider<RoleRepository> roles,
             @Qualifier("contexaTransactionManager") ObjectProvider<PlatformTransactionManager> transactions,
             Environment environment) {
         return () -> {
             UserRepository userRepository = users.getIfAvailable();
             GroupRepository groupRepository = groups.getIfAvailable();
+            RoleRepository roleRepository = roles.getIfAvailable();
             PlatformTransactionManager transactionManager = transactions.getIfAvailable();
-            if (userRepository == null || groupRepository == null || transactionManager == null) {
+            if (userRepository == null || groupRepository == null || roleRepository == null
+                    || transactionManager == null) {
                 if (StringUtils.hasText(environment.getProperty(ADMIN_PASSWORD_PROPERTY))) {
                     log.warn("[IamSeedData] The administrator from {} is not created: Contexa's user repositories are not "
                             + "available", ADMIN_PASSWORD_PROPERTY);
                 }
                 return;
             }
-            seedAdministrator(new JpaAdministratorAccounts(userRepository, groupRepository,
+            seedAdministrator(new JpaAdministratorAccounts(userRepository, groupRepository, roleRepository,
                     new TransactionTemplate(transactionManager)), environment);
         };
     }
@@ -369,12 +373,11 @@ public class IamSeedDataAutoConfiguration {
         }
         String encoded = PasswordEncoderFactories.createDelegatingPasswordEncoder().encode(password);
         long userId = accounts.create(username, email, encoded, "Administrator");
-        if (accounts.groupExists(ADMIN_GROUP_ID)) {
-            accounts.join(userId, ADMIN_GROUP_ID);
+        if (accounts.makeAdministrator(userId, ADMIN_GROUP_ID)) {
             log.info("[IamSeedData] Administrator '{}' created from {}", username, ADMIN_PASSWORD_PROPERTY);
         } else {
-            log.warn("[IamSeedData] Administrator '{}' created from {}, but the administrators group {} is missing; "
-                    + "assign a group in the admin console", username, ADMIN_PASSWORD_PROPERTY, ADMIN_GROUP_ID);
+            log.warn("[IamSeedData] The account '{}' is created from {}, but it is no administrator: no role that is "
+                    + "switched on gives ROLE_ADMIN (ctxa_role.enabled)", username, ADMIN_PASSWORD_PROPERTY);
         }
         return AdministratorSeed.CREATED;
     }
