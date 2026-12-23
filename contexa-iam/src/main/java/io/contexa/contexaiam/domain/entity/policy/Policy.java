@@ -89,6 +89,10 @@ public class Policy implements Serializable {
     @Column(name = "reasoning", length = 4096)
     private String reasoning;
 
+    /** The request in words the policy was made from; null for a policy put together by hand. */
+    @Column(name = "source_request", columnDefinition = "text")
+    private String sourceRequest;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

@@ -148,10 +148,15 @@ class VersionedTemplateGoldenTest {
     /**
      * The cases a later product release draws otherwise than the code drew before the move, on purpose: the golden
      * prompt with the difference in place. The policy generation's release 2026.11.18 names no data with its
-     * sentence where the code drew the word null.
+     * sentence where the code drew the word null. Every release names a role with what it is for, by which people name it.
      */
-    static final Map<String, List<String>> INTENDED = Map.of("PolicyGeneration/user-nothing",
-            List.of("[Data]\nnull\n", "[Data]\nNo IAM data or similar query patterns were provided.\n"));
+    static final Map<String, List<String>> INTENDED = Map.of(
+            "PolicyGeneration/user-nothing",
+            List.of("[Data]\nnull\n", "[Data]\nNo IAM data or similar query patterns were provided.\n"),
+            "PolicyGeneration/user-full",
+            List.of("- Team Manager (ID: 101)\n", "- Team Manager (ID: 101): Manages the team\n"),
+            "PolicyGenerationStreaming/user-full",
+            List.of("- Team Manager (ID: 101)\n", "- Team Manager (ID: 101): Manages the team\n"));
 
     @TestFactory
     Stream<DynamicTest> everyCaseDrawsTheGoldenPrompt() {
@@ -190,7 +195,7 @@ class VersionedTemplateGoldenTest {
                 .isEqualTo(golden("PolicyGeneration/user-nothing"));
         assertThat(policy.generateUserPrompt(request(null, Map.of("availableItems", items(),
                 "iamDataContext", "IAM data: 3 roles"), "Let managers read documents"), "similar policy A"))
-                .isEqualTo(golden("PolicyGeneration/user-full"));
+                .isEqualTo(expected("PolicyGeneration/user-full"));
         assertThat(PolicyGenerationTemplate.drawnData(earlier, null)).isEqualTo("null");
         assertThat(PolicyGenerationTemplate.drawnData(earlier, "  ")).isEqualTo("  ");
 

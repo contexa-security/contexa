@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.aiam.labs.data;
 
+import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacore.infra.ContexaBackgroundExecution;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.auth.service.impl.RoleHierarchyService;
@@ -79,7 +80,9 @@ public class PolicyGenerationCollectionService {
     public PolicyGenerationItem.AvailableItems collectData() {
 
         CompletableFuture<List<PolicyGenerationItem.RoleItem>> roles = CompletableFuture.supplyAsync(() -> {
+            // A role that is turned off gives nobody anything, so no policy is made for one.
             return roleService.getRolesWithoutExpression().stream()
+                    .filter(Role::isEnabled)
                     .map(role -> new PolicyGenerationItem.RoleItem(role.getId(), role.getRoleName(), role.getRoleDesc()))
                     .toList();
         }, collectionExecutor);

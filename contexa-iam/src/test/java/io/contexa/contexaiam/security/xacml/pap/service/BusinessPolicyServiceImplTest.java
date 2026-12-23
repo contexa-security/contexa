@@ -834,6 +834,69 @@ class BusinessPolicyServiceImplTest {
         }
     }
 
+    @Nested
+    @DisplayName("a policy made from a request in words")
+    class ARequestInWords {
+
+        private static final String REQUEST = "Nobody may use this outside business hours";
+
+        private BusinessPolicyDto dto(Policy.Effect effect, String condition) {
+            BusinessPolicyDto dto = createBasicDto();
+            dto.setSourceType("MANUAL");
+            dto.setManualTargetIdentifier("/app/items/**");
+            dto.setRoleIds(Set.of());
+            dto.setPermissionIds(Set.of());
+            dto.setSource(Policy.PolicySource.AI_GENERATED);
+            dto.setSourceRequest(REQUEST);
+            dto.setEffect(effect);
+            dto.setCustomConditionSpel(condition);
+            return dto;
+        }
+
+        @Test
+        @DisplayName("keeps the words it was made from, also when it is changed later without them")
+        void keepsTheWords() {
+            BusinessPolicyDto dto = dto(Policy.Effect.DENY, "!#isBusinessHours()");
+            when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            Policy created = service.createPolicyFromBusinessRule(dto);
+
+            assertThat(created.getSourceRequest()).isEqualTo(REQUEST);
+            assertThat(created.getApprovalStatus()).isEqualTo(Policy.ApprovalStatus.PENDING);
+            created.setId(7L);
+            when(policyRepository.findByIdWithDetails(7L)).thenReturn(Optional.of(created));
+            dto.setSourceRequest(null);
+            dto.setSource(Policy.PolicySource.MANUAL);
+            dto.setPermissionIds(Set.of(100L));
+            Permission permission = createPermission();
+            when(permissionRepository.findAllById(any())).thenReturn(List.of(permission));
+            assertThat(service.updatePolicyFromBusinessRule(7L, dto).getSourceRequest()).isEqualTo(REQUEST);
+        }
+
+        @Test
+        @DisplayName("may concern everyone: a deny policy, or an allow policy with a condition")
+        void mayConcernEveryone() {
+            Policy denied = service.previewPolicyFromBusinessRule(dto(Policy.Effect.DENY, null));
+            assertThat(denied.getTargets()).singleElement()
+                    .satisfies(target -> assertThat(target.getTargetIdentifier()).isEqualTo("/app/items/**"));
+
+            Policy allowed = service.previewPolicyFromBusinessRule(dto(Policy.Effect.ALLOW, "isAuthenticated()"));
+            assertThat(allowed.getRules()).flatExtracting(rule -> rule.getConditions().stream()
+                    .map(PolicyCondition::getExpression).toList()).containsExactly("(isAuthenticated())");
+        }
+
+        @Test
+        @DisplayName("may not allow without anybody or any condition, and without the words a role is asked for as before")
+        void mayNotOpenAResource() {
+            assertThatThrownBy(() -> service.previewPolicyFromBusinessRule(dto(Policy.Effect.ALLOW, null)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("msg.policy.validation.select.required");
+            BusinessPolicyDto withoutWords = dto(Policy.Effect.DENY, null);
+            withoutWords.setSourceRequest(" ");
+            assertThatThrownBy(() -> service.previewPolicyFromBusinessRule(withoutWords))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("msg.policy.validation.select.required");
+        }
+    }
+
     // -- Helper methods --
 
     /** A business rule changes the policies of every node, as a policy changed in the policy service does. */

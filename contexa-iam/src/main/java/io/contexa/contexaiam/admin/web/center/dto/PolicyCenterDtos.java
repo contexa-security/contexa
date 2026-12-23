@@ -17,6 +17,8 @@ package io.contexa.contexaiam.admin.web.center.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
+import io.contexa.contexaiam.domain.entity.policy.Policy;
+import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.FullValidationReport;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public final class PolicyCenterDtos {
 
@@ -362,17 +365,40 @@ public final class PolicyCenterDtos {
         }
     }
 
+    /**
+     * @param policyId      the policy the answer is about, so that a late answer is not taken for another policy's
+     * @param sourceRequest the request in words the policy was made from; null for a policy put together by hand
+     * @param expression    the condition as it is saved; empty for a policy without one
+     */
     public record PolicyAiValidationResponse(
             List<ValidationItem> items,
             boolean canApprove,
-            String blockedReason
+            String blockedReason,
+            Long policyId,
+            String policyName,
+            String effect,
+            String sourceRequest,
+            String expression
     ) {
-        public static PolicyAiValidationResponse from(AIPolicyValidationReport report) {
+        public static PolicyAiValidationResponse from(AIPolicyValidationReport report, Policy policy) {
             return new PolicyAiValidationResponse(
                     mapList(report.items(), ValidationItem::from),
                     report.canApprove(),
-                    report.blockedReason()
+                    report.blockedReason(),
+                    policy.getId(),
+                    policy.getName(),
+                    policy.getEffect() == null ? null : policy.getEffect().name(),
+                    policy.getSourceRequest(),
+                    policy.getRules().stream()
+                            .flatMap(rule -> rule.getConditions().stream())
+                            .map(PolicyCondition::getExpression)
+                            .collect(Collectors.joining("\n"))
             );
+        }
+
+        /** The answer when the policy could not be checked, which approves nothing. */
+        public static PolicyAiValidationResponse failed(Long policyId, String reason) {
+            return new PolicyAiValidationResponse(List.of(), false, reason, policyId, null, null, null, null);
         }
 
         public record ValidationItem(

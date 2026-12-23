@@ -27,6 +27,7 @@ import io.contexa.contexaiam.aiam.labs.data.IAMDataCollectionService;
 import io.contexa.contexaiam.aiam.labs.data.PolicyGenerationCollectionService;
 import io.contexa.contexaiam.aiam.labs.policy.AdvancedPolicyGenerationLab;
 import io.contexa.contexaiam.aiam.labs.policy.PolicyGenerationVectorService;
+import io.contexa.contexaiam.aiam.labs.policy.PolicyInterpretationLab;
 import io.contexa.contexaiam.aiam.labs.resource.ResourceNamingLab;
 import io.contexa.contexaiam.repository.ConditionTemplateRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
@@ -56,6 +57,7 @@ class IamAiamLabsAutoConfigurationTest {
             assertThat(context).hasSingleBean(IAMDataCollectionService.class);
             assertThat(context).hasSingleBean(ResourceNamingLab.class);
             assertThat(context).hasSingleBean(ConditionTemplateGenerationLab.class);
+            assertThat(context).hasSingleBean(PolicyInterpretationLab.class);
             assertThat(context).doesNotHaveBean(PolicyGenerationVectorService.class);
             assertThat(context).doesNotHaveBean(AdvancedPolicyGenerationLab.class);
         });

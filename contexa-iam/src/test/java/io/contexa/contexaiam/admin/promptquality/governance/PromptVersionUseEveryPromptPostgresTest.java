@@ -44,6 +44,7 @@ import io.contexa.contexaiam.admin.promptquality.version.PromptVersionService;
 import io.contexa.contexaiam.aiam.components.prompt.ConditionTemplatePromptTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationStreamingTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationTemplate;
+import io.contexa.contexaiam.aiam.components.prompt.PolicyInterpretationTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.ResourceNamingTemplate;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
 import jakarta.persistence.EntityManager;
@@ -78,7 +79,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every prompt the build ships is used through the release gate of the screen, the security
- * decision and the seven others, each with the policy its product declares, so "use" meets no blocker; the injection
+ * decision and the eight others, each with the policy its product declares, so "use" meets no blocker; the injection
  * guard stays the security decision's; a prompt whose product the gate does not know is still blocked.
  */
 @EnabledIfEnvironmentVariable(named = "CONTEXA_TEST_DB_URL", matches = ".+")
@@ -87,7 +88,7 @@ class PromptVersionUseEveryPromptPostgresTest {
     private static final String SCOPE = "PLATFORM_GLOBAL";
     private static final VersionedPrompts OTHERS = new VersionedPrompts(List.of(new PolicyGenerationTemplate(),
             new PolicyGenerationStreamingTemplate(), new ConditionTemplatePromptTemplate(), new ResourceNamingTemplate(),
-            QueryTransformPrompt.BEHAVIOR, QueryTransformPrompt.RISK, QueryTransformPrompt.POLICY));
+            new PolicyInterpretationTemplate(), QueryTransformPrompt.BEHAVIOR, QueryTransformPrompt.RISK, QueryTransformPrompt.POLICY));
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-17T09:00:00Z"), ZoneOffset.UTC);
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
@@ -148,7 +149,7 @@ class PromptVersionUseEveryPromptPostgresTest {
         }
     }
 
-    /** The eight prompts with their product version v1.0 and an organization's version v2.0 that changes one part. */
+    /** The nine prompts with their product version v1.0 and an organization's version v2.0 that changes one part. */
     @BeforeEach
     void everyPromptWithAnOrganizationsVersion() {
         jdbc.execute("TRUNCATE ctxa_prompt_version_part, ctxa_prompt_version_trial_case, ctxa_prompt_version_trial,"
@@ -184,7 +185,7 @@ class PromptVersionUseEveryPromptPostgresTest {
         PromptVersionConsole console = console(OTHERS);
         List<String> prompts = Stream.concat(Stream.of(SecurityDecisionPromptDocument.PROMPT),
                 OTHERS.prompts().stream().map(VersionedPrompt::prompt)).toList();
-        assertThat(prompts).hasSize(8);
+        assertThat(prompts).hasSize(9);
 
         for (String prompt : prompts) {
             UseCheck check = console.useCheck(null, prompt, 2);
@@ -201,7 +202,7 @@ class PromptVersionUseEveryPromptPostgresTest {
                     .isEqualTo("APPROVED_AND_APPLIED");
         }
         assertThat(jdbc.queryForObject("select count(*) from ctxa_prompt_governance_registry where prompt_version ="
-                + " 'v2.0' and release_status = 'ACTIVE'", Integer.class)).isEqualTo(8);
+                + " 'v2.0' and release_status = 'ACTIVE'", Integer.class)).isEqualTo(9);
     }
 
     /** A prompt whose product the gate does not know has no policy and stays blocked. */

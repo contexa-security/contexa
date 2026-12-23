@@ -50,6 +50,15 @@ public class IamAiamComponentsAutoConfiguration {
         return template;
     }
 
+    @Bean(name = "contexaPolicyInterpretationTemplate")
+    @ConditionalOnMissingBean
+    public PolicyInterpretationTemplate policyInterpretationTemplate(ObjectProvider<PromptVersionInUse> promptVersions) {
+        PolicyInterpretationTemplate template = new PolicyInterpretationTemplate();
+        // The template draws the version the screens chose for it, else its product document.
+        template.setPromptVersions(promptVersions.getIfAvailable(PromptVersionInUse::productOnly));
+        return template;
+    }
+
     @Bean(name = "contexaResourceNamingTemplate")
     @ConditionalOnMissingBean
     public ResourceNamingTemplate resourceNamingTemplate(ObjectProvider<PromptVersionInUse> promptVersions) {

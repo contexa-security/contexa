@@ -91,7 +91,7 @@ public class PolicyCenterAnalysisService {
     }
 
     public PolicyAiValidationResponse validateAIPolicy(Long policyId) {
-        return PolicyAiValidationResponse.from(policyService.validateAIPolicy(policyId));
+        return PolicyAiValidationResponse.from(policyService.validateAIPolicy(policyId), policyService.findById(policyId));
     }
 
     public PolicySimulationResponse simulate(PolicySimulationRequest request) {

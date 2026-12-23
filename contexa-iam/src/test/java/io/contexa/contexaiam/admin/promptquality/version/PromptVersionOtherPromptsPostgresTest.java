@@ -34,6 +34,7 @@ import io.contexa.contexaiam.admin.promptquality.version.PromptVersionConsoleDto
 import io.contexa.contexaiam.aiam.components.prompt.ConditionTemplatePromptTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationStreamingTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationTemplate;
+import io.contexa.contexaiam.aiam.components.prompt.PolicyInterpretationTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.ResourceNamingTemplate;
 import io.contexa.contexaiam.aiam.protocol.context.ResourceNamingContext;
 import io.contexa.contexaiam.testsupport.PostgresTestDatabase;
@@ -64,7 +65,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 /**
- * On a database with the schema of a new installation: the seven prompts other than the security decision
+ * On a database with the schema of a new installation: the eight prompts other than the security decision
  * register their product document as their v1.0 beside it, each with its own numbers and registry row; the setting
  * {@code prompt-bundle.active} names a version of the security decision only; the label of another prompt is what its
  * call draws, through the store; and the version screen shows that prompt drawn with its example input.
@@ -74,7 +75,7 @@ class PromptVersionOtherPromptsPostgresTest {
 
     private static final VersionedPrompts PROMPTS = new VersionedPrompts(List.of(new PolicyGenerationTemplate(),
             new PolicyGenerationStreamingTemplate(), new ConditionTemplatePromptTemplate(), new ResourceNamingTemplate(),
-            QueryTransformPrompt.BEHAVIOR, QueryTransformPrompt.RISK, QueryTransformPrompt.POLICY));
+            new PolicyInterpretationTemplate(), QueryTransformPrompt.BEHAVIOR, QueryTransformPrompt.RISK, QueryTransformPrompt.POLICY));
     private static PostgresTestDatabase database;
     private static JdbcTemplate jdbc;
     private PromptVersionService versions;
@@ -120,12 +121,12 @@ class PromptVersionOtherPromptsPostgresTest {
     }
 
     @Test
-    void theSevenPromptsRegisterTheirV10BesideTheSecurityDecision() {
+    void theEightPromptsRegisterTheirV10BesideTheSecurityDecision() {
         versions.registerProducts(null);
 
         assertThat(versions.prompts()).containsExactly(SecurityDecisionPromptDocument.PROMPT, "PolicyGeneration",
-                "PolicyGenerationStreaming", "ConditionTemplate", "ResourceNaming", "BehaviorQueryTransform",
-                "RiskQueryTransform", "PolicyQueryTransform");
+                "PolicyGenerationStreaming", "ConditionTemplate", "ResourceNaming", "PolicyInterpretation",
+                "BehaviorQueryTransform", "RiskQueryTransform", "PolicyQueryTransform");
         for (String prompt : versions.prompts()) {
             assertThat(versions.list(null, prompt, false)).as(prompt).extracting(PromptVersionRecord::name)
                     .containsExactly("v1.0");

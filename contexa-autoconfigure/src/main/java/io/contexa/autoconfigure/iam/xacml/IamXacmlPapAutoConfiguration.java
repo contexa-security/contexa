@@ -337,8 +337,9 @@ public class IamXacmlPapAutoConfiguration {
     @ConditionalOnMissingBean
     public PolicyApiController policyApiController(
             BusinessPolicyService contexaBusinessPolicyService,
-            @Qualifier("contexaModelMapper") ModelMapper contexaModelMapper) {
-        return new PolicyApiController(contexaBusinessPolicyService, contexaModelMapper);
+            @Qualifier("contexaModelMapper") ModelMapper contexaModelMapper,
+            MessageSource messageSource) {
+        return new PolicyApiController(contexaBusinessPolicyService, contexaModelMapper, messageSource);
     }
 
     @Bean(name = "contexaPolicyBuilderController")

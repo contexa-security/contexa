@@ -149,13 +149,23 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
     }
 
     private Policy policyOf(BusinessPolicyDto dto) {
-        if (dto.getSpelId() == null && CollectionUtils.isEmpty(dto.getRoleIds()) && CollectionUtils.isEmpty(dto.getPermissionIds())) {
+        if (dto.getSpelId() == null && CollectionUtils.isEmpty(dto.getRoleIds()) && CollectionUtils.isEmpty(dto.getPermissionIds())
+                && !meansEveryone(dto)) {
             throw new IllegalArgumentException(i18n("msg.policy.validation.select.required"));
         }
         Policy policy = new Policy();
         translateAndApplyDtoToPolicy(policy, dto);
         validateConditionExpressions(policy);
         return policy;
+    }
+
+    /**
+     * Whether a policy without a role is what a request in words asked for: it denies everyone, or it has a condition for
+     * everyone. An allow policy with neither would open the resource to people who are not signed in.
+     */
+    private static boolean meansEveryone(BusinessPolicyDto dto) {
+        return StringUtils.hasText(dto.getSourceRequest()) && (dto.getEffect() == Policy.Effect.DENY
+                || StringUtils.hasText(dto.getCustomConditionSpel()) || !CollectionUtils.isEmpty(dto.getConditions()));
     }
 
     @Override
@@ -325,6 +335,9 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         }
         if (dto.getReasoning() != null) {
             policy.setReasoning(dto.getReasoning());
+        }
+        if (StringUtils.hasText(dto.getSourceRequest())) {
+            policy.setSourceRequest(dto.getSourceRequest());
         }
         policy.setIsActive(true);
 
