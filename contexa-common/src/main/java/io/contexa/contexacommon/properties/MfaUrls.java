@@ -21,6 +21,9 @@ import lombok.Data;
 @Data
 public class MfaUrls {
 
+    /** Where the MFA SDK's endpoint answers, whatever {@link #config} announces to the pages. */
+    public static final String CONFIG_ENDPOINT = "/contexa/api/mfa/config";
+
     private String selectFactor = "/mfa/select-factor";
 
     private String success = "/mfa/success";
@@ -33,5 +36,5 @@ public class MfaUrls {
 
     private String requestOttCode = "/mfa/request-ott-code";
 
-    private String config = "/api/mfa/config";
+    private String config = CONFIG_ENDPOINT;
 }

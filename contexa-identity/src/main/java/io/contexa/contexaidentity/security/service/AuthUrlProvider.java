@@ -23,6 +23,7 @@ import io.contexa.contexaidentity.security.utils.UrlPrefixes;
 import io.contexa.contexacommon.enums.AuthType;
 import io.contexa.contexacommon.properties.AuthContextProperties;
 import io.contexa.contexacommon.properties.MfaPageConfig;
+import io.contexa.contexacommon.properties.MfaUrls;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.lang.Nullable;
 import org.springframework.util.StringUtils;
@@ -421,6 +422,7 @@ public class AuthUrlProvider {
         urls.add(getMfaStatus());
         urls.add(getMfaRequestOttCode());
         urls.add(getMfaConfig());
+        urls.add(MfaUrls.CONFIG_ENDPOINT);
         return urls;
     }
 
@@ -450,6 +452,7 @@ public class AuthUrlProvider {
         addPath(paths, getMfaStatus());
         addPath(paths, getMfaRequestOttCode());
         addPath(paths, getMfaConfig());
+        addPath(paths, MfaUrls.CONFIG_ENDPOINT);
         addPath(paths, getOttRequestCodeUi());
         addPath(paths, getOttCodeGeneration());
         addPath(paths, getOttChallengeUi());

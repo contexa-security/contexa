@@ -503,16 +503,16 @@
     const ContexaMFAApiClient = {
         endpoints: {},
         initialized: false,
-        configUrl: '/api/mfa/config',
+        configUrl: '/contexa/api/mfa/config',
 
         /**
          * Initialize SDK - load endpoint configuration from the server
          *
-         * Multi-MFA support: /api/mfa/config returns URL settings matching the current MFA session Flow.
+         * Multi-MFA support: /contexa/api/mfa/config returns URL settings matching the current MFA session Flow.
          * The Flow is identified by the MFA_SID cookie.
          *
          * @param {Object} [options] - Initialization options
-         * @param {string} [options.configUrl] - Config endpoint URL (default: /api/mfa/config)
+         * @param {string} [options.configUrl] - Config endpoint URL (default: /contexa/api/mfa/config)
          */
         async init(options) {
             if (this.initialized) return;
@@ -553,7 +553,7 @@
         /**
          * Default endpoint configuration (fallback - used only when the server is unreachable)
          *
-         * During normal operation, /api/mfa/config supplies dynamic per-Flow URLs.
+         * During normal operation, /contexa/api/mfa/config supplies dynamic per-Flow URLs.
          * This fallback is only used in extreme situations when the server does not respond,
          * server-supplied configuration always takes precedence in Multi-MFA environments.
          */
@@ -574,7 +574,7 @@
                 api: {
                     selectFactor: prefix + '/mfa/select-factor',
                     requestOttCode: prefix + '/mfa/request-ott-code',
-                    config: '/api/mfa/config',
+                    config: '/contexa/api/mfa/config',
                     logout: prefix + '/logout'
                 },
                 webauthn: {

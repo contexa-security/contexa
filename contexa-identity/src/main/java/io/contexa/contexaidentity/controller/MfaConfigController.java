@@ -17,6 +17,7 @@ package io.contexa.contexaidentity.controller;
 
 import io.contexa.contexaidentity.security.core.mfa.context.FactorContext;
 import io.contexa.contexaidentity.security.core.mfa.util.MfaFlowTypeUtils;
+import io.contexa.contexacommon.properties.MfaUrls;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
@@ -26,14 +27,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/mfa")
 @RequiredArgsConstructor
 public class MfaConfigController {
 
@@ -41,7 +40,7 @@ public class MfaConfigController {
     private final MfaFlowUrlRegistry mfaFlowUrlRegistry;
     private final MfaStateMachineIntegrator stateMachineIntegrator;
 
-    @GetMapping("/config")
+    @GetMapping(MfaUrls.CONFIG_ENDPOINT)
     public ResponseEntity<Map<String, Object>> getEndpointConfig(HttpServletRequest request) {
         try {
             AuthUrlProvider effectiveProvider = resolveFlowUrlProvider(request);

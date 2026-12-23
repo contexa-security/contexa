@@ -26,9 +26,9 @@ import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilte
  * pending sign-in, the bridge, the CHALLENGE, the BLOCK and ESCALATE, the guard of the user paths, the URL policies, the session tracking. The
  * application's filters have all run when they decide, and none runs between two of them, so the order the application
  * gives its own filters changes nothing in what Contexa does. Which of them is on stays the mode's
- * matter: under mode FULL the zero trust filters run inside Contexa's own chain and stay out of the slot. The address
- * control and the refusal answer run ahead of the chain on their own registrations, and the clean-up of the sign-in
- * attempts first of all.
+ * matter: under mode FULL the zero trust filters run inside Contexa's own chain and stay out of the slot. The former
+ * address of the MFA configuration, the address control and the refusal answer run ahead of the chain on their own
+ * registrations, and the clean-up of the sign-in attempts first of all.
  */
 public final class ContexaServletFilterOrder {
 
@@ -56,6 +56,8 @@ public final class ContexaServletFilterOrder {
     public static final int ADDRESS_CONTROL = -2;
     /** Opt-in ingress rate limiting ahead of address control and the Spring Security filter chain. */
     public static final int INGRESS_RATE_LIMIT = -3;
+    /** The former address of the MFA configuration, mapped on that one path: whatever runs behind reads the present address. */
+    public static final int FORMER_MFA_CONFIG_ADDRESS = -4;
 
     private ContexaServletFilterOrder() {
     }

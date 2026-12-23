@@ -70,7 +70,7 @@ import static org.mockito.Mockito.when;
 class CustomDynamicAuthorizationManagerNoMatchDefaultTest {
 
     private static final String UNNAMED = "/h/secured/data";
-    private static final String SIGN_IN = "/api/mfa/config";
+    private static final String SIGN_IN = "/contexa/api/mfa/config";
 
     private final PolicyRetrievalPoint policyRetrievalPoint = mock(PolicyRetrievalPoint.class);
     private final ContextHandler contextHandler = mock(ContextHandler.class);
