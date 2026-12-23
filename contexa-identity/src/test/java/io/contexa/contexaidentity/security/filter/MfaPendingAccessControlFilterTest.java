@@ -235,7 +235,7 @@ class MfaPendingAccessControlFilterTest {
                 "/mfa/cancel",
                 "/mfa/status",
                 "/mfa/request-ott-code",
-                "/api/mfa/config",
+                "/contexa/api/mfa/config",
                 "/mfa/ott/request-code-ui",
                 "/mfa/ott/generate-code",
                 "/mfa/challenge/ott",
@@ -596,7 +596,7 @@ class MfaPendingAccessControlFilterTest {
     class SignInRequests {
 
         @ParameterizedTest
-        @ValueSource(strings = {"/mfa/login", "/mfa/select-factor", "/api/mfa/config", "/js/contexa-mfa-sdk.js",
+        @ValueSource(strings = {"/mfa/login", "/mfa/select-factor", "/contexa/api/mfa/config", "/js/contexa-mfa-sdk.js",
                 "/contexa/css/main.css", "/contexa/js/toast.js", "/contexa/zero-trust/blocked", "/favicon.ico",
                 "/.well-known/openid-configuration", "/logout"})
         @DisplayName("The pages, endpoints and resources of the sign-in are sign-in requests")
@@ -605,7 +605,7 @@ class MfaPendingAccessControlFilterTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"/orders", "/h/secured/data", "/js/app.js", "/api/mfa/config/../orders",
+        @ValueSource(strings = {"/orders", "/h/secured/data", "/js/app.js", "/contexa/api/mfa/config/../orders", "/api/mfa/config",
                 "/contexa/css/%2e%2e/orders", "/contexa/admin", "/webauthn/register"})
         @DisplayName("The application's paths, odd spellings and the passkey registration are no sign-in requests")
         void otherRequests(String path) {

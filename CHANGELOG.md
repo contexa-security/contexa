@@ -315,6 +315,12 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Changed
 
+- **The MFA configuration moved from `/api/mfa/config` to `/contexa/api/mfa/config`, under Contexa's own paths.** An
+  application that had `GET /api/mfa/config` itself did not start with Contexa ("Ambiguous mapping"). Now it starts and
+  answers there itself, under its own security rules. While the application has nothing at the former address, a request
+  to it is still answered as one to the new address, so a sign-in page of your own that names it keeps working; let the page
+  use the new address. `contexa-mfa-sdk.js` asks the new address by default. **Check:** a gateway or a filter of your own that
+  lets `/api/mfa/config` through has to let `/contexa/api/mfa/config` through too.
 - **A group that is switched off gives its members nothing.** The group form has always said so, but the switch was not
   saved, and a group that was made switched off gave its roles all the same. Now the switch is saved and reaches the open
   sessions, and the roles of such a group count neither at a sign-in nor among the administrators. Switching off the group

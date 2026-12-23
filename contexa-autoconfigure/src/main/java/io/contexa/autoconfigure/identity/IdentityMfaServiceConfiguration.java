@@ -15,14 +15,20 @@
  */
 package io.contexa.autoconfigure.identity;
 
+import io.contexa.autoconfigure.ai.ContexaServletFilterOrder;
 import io.contexa.contexacommon.operating.ConditionalOnMode;
 import io.contexa.contexacommon.security.bridge.SecurityMode;
 import io.contexa.contexaidentity.controller.MfaConfigController;
+import io.contexa.contexaidentity.security.filter.FormerMfaConfigAddressFilter;
 import io.contexa.contexaidentity.security.filter.handler.MfaStateMachineIntegrator;
 import io.contexa.contexaidentity.security.service.AuthUrlProvider;
 import io.contexa.contexaidentity.security.service.MfaFlowUrlRegistry;
 import io.contexa.contexaidentity.security.service.ott.MagicLinkHandler;
+import org.springframework.beans.factory.ListableBeanFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilterProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -43,12 +49,26 @@ public class IdentityMfaServiceConfiguration {
         return new MagicLinkHandler();
     }
 
-    /** The MFA SDK's endpoint, outside Contexa's own path space ({@code /api/mfa/config}): in every way of running Contexa, for its MFA flows. */
+    /** The MFA SDK's endpoint ({@code /contexa/api/mfa/config}): in every way of running Contexa, for its MFA flows. */
     @Bean(name = "contexaMfaConfigController")
     @ConditionalOnMissingBean
     public MfaConfigController mfaConfigController(AuthUrlProvider contexaAuthUrlProvider,
                                                      MfaFlowUrlRegistry contexaMfaFlowUrlRegistry,
                                                      MfaStateMachineIntegrator stateMachineIntegrator) {
         return new MfaConfigController(contexaAuthUrlProvider, contexaMfaFlowUrlRegistry, stateMachineIntegrator);
+    }
+
+    /** The endpoint's former address ({@code /api/mfa/config}), as long as the application has no handler there. */
+    @Bean(name = "contexaFormerMfaConfigAddressFilterRegistration")
+    @ConditionalOnMissingBean(name = "contexaFormerMfaConfigAddressFilterRegistration")
+    public FilterRegistrationBean<FormerMfaConfigAddressFilter> formerMfaConfigAddressFilterRegistration(
+            ListableBeanFactory beanFactory, ObjectProvider<SecurityFilterProperties> securityProperties) {
+        FilterRegistrationBean<FormerMfaConfigAddressFilter> registration =
+                new FilterRegistrationBean<>(new FormerMfaConfigAddressFilter(beanFactory));
+        registration.setName("contexaFormerMfaConfigAddressFilter");
+        registration.setOrder(ContexaServletFilterOrder.securityFilterOrder(securityProperties)
+                + ContexaServletFilterOrder.FORMER_MFA_CONFIG_ADDRESS);
+        registration.addUrlPatterns(FormerMfaConfigAddressFilter.FORMER_ADDRESS);
+        return registration;
     }
 }

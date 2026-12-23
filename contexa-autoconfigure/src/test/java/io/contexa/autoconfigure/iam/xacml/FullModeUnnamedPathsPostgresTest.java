@@ -94,7 +94,7 @@ class FullModeUnnamedPathsPostgresTest {
 
     /** Contexa's own requests that a person who is not signed in makes, or that answer such a person. */
     private static final List<String> CONTEXA_PATHS = List.of("/mfa/login", "/mfa/select-factor", "/js/contexa-mfa-sdk.js",
-            "/api/mfa/config", "/contexa/admin/login", "/contexa/admin", "/contexa/css/main.css", "/contexa/css/missing.css",
+            "/contexa/api/mfa/config", "/api/mfa/config", "/contexa/admin/login", "/contexa/admin", "/contexa/css/main.css", "/contexa/css/missing.css",
             "/favicon.ico", "/contexa/password-change", "/.well-known/authzen-configuration", "/contexa/zero-trust/blocked");
 
     private String database;
@@ -216,7 +216,9 @@ class FullModeUnnamedPathsPostgresTest {
     void contexasOwnSignInStaysOpenToWhoeverIsNotSignedIn() throws Exception {
         assertThat(anonymous("/mfa/login", "text/html").statusCode()).isEqualTo(200);
         assertThat(anonymous("/js/contexa-mfa-sdk.js", "*/*").statusCode()).isEqualTo(200);
-        assertThat(anonymous("/api/mfa/config", "application/json").statusCode()).isEqualTo(200);
+        assertThat(anonymous("/contexa/api/mfa/config", "application/json").statusCode()).isEqualTo(200);
+        assertThat(anonymous("/api/mfa/config", "application/json").statusCode())
+                .as("the former address, which this application does not have itself").isEqualTo(200);
         assertThat(anonymous("/contexa/css/main.css", "text/css").statusCode()).isEqualTo(200);
         HttpResponse<String> console = anonymous("/contexa/admin/login", "text/html");
         assertThat(console.statusCode()).isEqualTo(302);

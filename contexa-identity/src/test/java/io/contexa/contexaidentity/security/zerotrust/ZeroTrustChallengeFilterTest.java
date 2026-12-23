@@ -139,8 +139,8 @@ class ZeroTrustChallengeFilterTest {
     @Test
     @DisplayName("The MFA API paths skip the challenge filter")
     void mfa() throws Exception {
-        when(authUrlProvider.getAllMfaRelatedUrls()).thenReturn(Set.of("/api/mfa/config"));
-        when(request.getRequestURI()).thenReturn("/api/mfa/config");
+        when(authUrlProvider.getAllMfaRelatedUrls()).thenReturn(Set.of("/contexa/api/mfa/config"));
+        when(request.getRequestURI()).thenReturn("/contexa/api/mfa/config");
 
         filter.doFilter(request, response, filterChain);
 
@@ -496,11 +496,11 @@ class ZeroTrustChallengeFilterTest {
     @ValueSource(strings = {"/logout", "/logout/", "/contexa/zero-trust", "/contexa/zero-trust/blocked", "/contexa/step-up",
             "/contexa/step-up/passkey/options", "/contexa/api/agent-confirmations", "/contexa/api/agent-confirmations/c-1",
             "/contexa/admin/api/mfa/config", "/.well-known/authzen-configuration", "/.well-known/webauthn",
-            "/mfa/select-factor", "/webauthn/register", "/webauthn/register/credential-id", "/api/mfa/config",
+            "/mfa/select-factor", "/webauthn/register", "/webauthn/register/credential-id", "/contexa/api/mfa/config",
             "/api/mfa/login", "/login/webauthn", "/login/webauthn.js"})
     void contexasOwnPathsStayOutOfTheChallenge(String path) {
         when(authUrlProvider.getAllMfaRelatedUrls()).thenReturn(
-                Set.of("/mfa/select-factor", "/webauthn/register", "/api/mfa/config"));
+                Set.of("/mfa/select-factor", "/webauthn/register", "/contexa/api/mfa/config"));
         when(authUrlProvider.getPrimaryRestLoginProcessing()).thenReturn("/api/mfa/login");
         when(authUrlProvider.getSinglePasskeyLoginPage()).thenReturn("/login/webauthn");
         when(authUrlProvider.getSinglePasskeyLoginProcessing()).thenReturn("/login/webauthn");
