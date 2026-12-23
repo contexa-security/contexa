@@ -177,24 +177,18 @@ public class PolicyCenterCommandService {
         try {
             BusinessPolicyDto dto = request.toBusinessPolicyDto();
 
-            List<String> duplicateAutoRoles = new ArrayList<>();
+            List<Role> roles = new ArrayList<>();
             if (request.getRoleIds() != null) {
                 for (Long roleId : request.getRoleIds()) {
                     try {
-                        Role role = roleService.getRole(roleId);
-                        String autoPolicyName = AUTO_POLICY_PREFIX + role.getRoleName();
-                        if (policyRepository.findByName(autoPolicyName).isPresent()) {
-                            duplicateAutoRoles.add(role.getRoleName());
-                        }
+                        roles.add(roleService.getRole(roleId));
                     } catch (Exception ignored) {
                     }
                 }
             }
+            String warning = automaticPolicyWarning(roles);
 
             Policy saved = businessPolicyService.createPolicyFromBusinessRule(dto);
-            String warning = duplicateAutoRoles.isEmpty()
-                    ? null
-                    : msg("msg.policy.auto.duplicate.warning", String.join(", ", duplicateAutoRoles));
             return new PolicyQuickCreateResponse(true, saved.getId(), msg("msg.policy.created"), warning);
         } catch (DataIntegrityViolationException e) {
             log.warn("Policy creation refused, the name is taken: {}", e.getMessage());
@@ -282,7 +276,7 @@ public class PolicyCenterCommandService {
         try {
             if (request.getItems() == null || request.getItems().isEmpty()) {
                 return new PolicyBatchCreateResponse(false, null, null, null,
-                        msg("msg.policy.validation.target.required"));
+                        msg("msg.policy.validation.target.required"), null);
             }
             Set<Long> roleIds = request.getRoleIds();
             List<Role> roles = new ArrayList<>();
@@ -299,12 +293,12 @@ public class PolicyCenterCommandService {
             if (!goneRoles.isEmpty()) {
                 // Left out silently, the policies would let in other people than the ones chosen
                 return new PolicyBatchCreateResponse(false, null, null, null, msg("msg.policy.validation.role.gone",
-                        goneRoles.stream().map(String::valueOf).collect(Collectors.joining(", "))));
+                        goneRoles.stream().map(String::valueOf).collect(Collectors.joining(", "))), null);
             }
             SecuritySpel spel = expressionOf(request.getSpelId());
             if (roles.isEmpty() && spel == null) {
                 return new PolicyBatchCreateResponse(false, null, null, null,
-                        msg("msg.policy.batch.role.required"));
+                        msg("msg.policy.batch.role.required"), null);
             }
 
             String roleCondition = roles.stream()
@@ -318,6 +312,8 @@ public class PolicyCenterCommandService {
             String typedDescription = ConsoleInput.optional(messageSource, "policy.field.description",
                     request.getDescription(), DefaultPolicyService.TEXT_MAX);
 
+            // An expression takes the place of the roles
+            String warning = spel != null ? null : automaticPolicyWarning(roles);
             List<Policy> allExisting = policyRepository.findAllWithDetails();
             List<Policy> batchCreated = new ArrayList<>();
             List<PolicyBatchItemResponse> results = new ArrayList<>();
@@ -449,12 +445,22 @@ public class PolicyCenterCommandService {
                 auditBatchCreation(batchCreated.size(), request.getItems().size(), allRoleNames);
             }
 
-            return new PolicyBatchCreateResponse(true, results, batchCreated.size(), request.getItems().size(), null);
+            return new PolicyBatchCreateResponse(true, results, batchCreated.size(), request.getItems().size(), null,
+                    batchCreated.isEmpty() ? null : warning);
         } catch (Exception e) {
             log.error("Batch policy creation failed", e);
             return new PolicyBatchCreateResponse(false, null, null, null,
-                    msg("msg.policy.create.error", ConsoleFault.textOf(e)));
+                    msg("msg.policy.create.error", ConsoleFault.textOf(e)), null);
         }
+    }
+
+    /** What is said of a new policy for roles that have an automatic policy already, null when none of them has. */
+    private String automaticPolicyWarning(List<Role> roles) {
+        String names = roles.stream()
+                .map(Role::getRoleName)
+                .filter(name -> policyRepository.findByName(AUTO_POLICY_PREFIX + name).isPresent())
+                .collect(Collectors.joining(", "));
+        return names.isEmpty() ? null : msg("msg.policy.auto.duplicate.warning", names);
     }
 
     private static String targetTypeOf(BatchCreateRequest.BatchItem item) {

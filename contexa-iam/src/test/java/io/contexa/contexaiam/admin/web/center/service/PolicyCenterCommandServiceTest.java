@@ -296,6 +296,7 @@ class PolicyCenterCommandServiceTest {
             PolicyBatchCreateResponse res = service.batchCreatePolicies(request);
 
             assertThat(res.success()).isTrue();
+            assertThat(res.warning()).isNull();
             assertThat(res.created()).isEqualTo(1);
             assertThat(res.results()).hasSize(2);
             assertThat(res.results().get(0).status()).isEqualTo("CREATED");
@@ -545,6 +546,33 @@ class PolicyCenterCommandServiceTest {
             assertThat(res.success()).isTrue();
             verify(policyService).rollbackPolicy(1L, 3, "My Reason");
         }
+    }
+
+    @Test
+    @DisplayName("a batch for a role with an automatic policy says so as a single policy does, when a policy was made")
+    void aBatchTellsOfAutomaticPolicies() {
+        BatchCreateRequest.BatchItem item = new BatchCreateRequest.BatchItem();
+        item.setResourceIdentifier("/api/test");
+        item.setCrudPermissions(Set.of("READ"));
+        BatchCreateRequest request = new BatchCreateRequest();
+        request.setItems(List.of(item));
+        request.setRoleIds(Set.of(10L));
+        request.setEffect(Policy.Effect.ALLOW);
+        when(roleService.getRole(10L)).thenReturn(Role.builder().id(10L).roleName("USER").build());
+        when(policyRepository.findByName("AUTO_POLICY_FOR_USER")).thenReturn(Optional.of(new Policy()));
+        when(policyRepository.findAllWithDetails()).thenReturn(new ArrayList<>());
+        when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        PolicyValidationReport report = mock(PolicyValidationReport.class);
+        when(report.canCreate()).thenReturn(true, false);
+        when(policyValidationService.validate(any(), any())).thenReturn(report);
+
+        PolicyBatchCreateResponse made = service.batchCreatePolicies(request);
+        PolicyBatchCreateResponse skipped = service.batchCreatePolicies(request);
+
+        assertThat(made.created()).isEqualTo(1);
+        assertThat(made.warning()).isEqualTo("msg.policy.auto.duplicate.warning");
+        assertThat(skipped.created()).isZero();
+        assertThat(skipped.warning()).isNull();
     }
 
     @Nested

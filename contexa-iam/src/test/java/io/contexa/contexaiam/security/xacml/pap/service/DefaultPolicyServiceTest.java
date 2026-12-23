@@ -621,6 +621,26 @@ class DefaultPolicyServiceTest {
         }
 
         @Test
+        @DisplayName("an edit without a target or an effect is refused, as a new policy is")
+        void anEditWithoutATargetIsRefused() {
+            Policy existing = createPolicyWithCondition(12L, "existing", "hasRole('USER')");
+            when(policyRepository.findByIdWithDetails(12L)).thenReturn(Optional.of(existing));
+            PolicyDto noTarget = form("p", "/x", "hasRole('USER')");
+            noTarget.setId(12L);
+            noTarget.setTargets(List.of());
+            PolicyDto noEffect = form("p", "/x", "hasRole('USER')");
+            noEffect.setId(12L);
+            noEffect.setEffect(null);
+
+            assertThatThrownBy(() -> policyService.updatePolicy(noTarget))
+                    .hasMessage("msg.policy.validation.target.required");
+            assertThatThrownBy(() -> policyService.updatePolicy(noEffect))
+                    .hasMessage("msg.policy.validation.effect.required");
+            verify(policyVersionService, never()).createVersion(any(), any(), any());
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("values at their limits are kept, without the blanks around the name and the target")
         void valuesAtTheirLimitsAreKept() {
             PolicyDto dto = form("  " + "n".repeat(255) + "  ", " /" + "x".repeat(254) + " ", "hasRole('USER')");
@@ -674,6 +694,29 @@ class DefaultPolicyServiceTest {
             assertThatThrownBy(() -> policyService.updatePolicy(dto))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("msg.policy.seed.admin.change.refused");
+            verify(policyVersionService, never()).createVersion(any(), any(), any());
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("an edit that puts policy 1 behind policy 2 is refused before anything is written")
+        void theSignInPageStaysFirst() {
+            PolicyDto dto = PolicyDto.builder()
+                    .id(1L)
+                    .name("ALLOW_CONTEXA_ADMIN_LOGIN")
+                    .effect(Policy.Effect.ALLOW)
+                    .priority(200)
+                    .targets(List.of(TargetDto.builder().targetType("URL").targetIdentifier("/contexa/admin/login")
+                            .httpMethod("ANY").build()))
+                    .rules(List.of())
+                    .build();
+            when(policyRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(
+                    createPolicyWithCondition(1L, "ALLOW_CONTEXA_ADMIN_LOGIN", "permitAll")));
+            when(policyRepository.findById(2L)).thenReturn(Optional.of(Policy.builder().id(2L).priority(100).build()));
+
+            assertThatThrownBy(() -> policyService.updatePolicy(dto))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("msg.policy.seed.priority.refused");
             verify(policyVersionService, never()).createVersion(any(), any(), any());
             verify(policyRepository, never()).save(any());
         }

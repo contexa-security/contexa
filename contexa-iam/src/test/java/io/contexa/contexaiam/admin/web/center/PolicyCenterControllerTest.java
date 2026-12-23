@@ -784,7 +784,8 @@ class PolicyCenterControllerTest {
                     null,
                     null,
                     null,
-                    "msg.policy.validation.target.required"
+                    "msg.policy.validation.target.required",
+                    null
             ));
         }
 

@@ -256,6 +256,26 @@ The format is based on Keep a Changelog and the project follows semantic version
   answers `400` with the reason in the language of the console.
 - The wait window of `contexa-llm.bundle.js` shows the request of a policy generation, which it left blank before, and
   all of its words are in the language of the page.
+- A change of a role hierarchy reaches every instance in distributed mode. Before, a hierarchy switched on, changed or
+  switched off took effect on the instance that saved it only, and the others went on with the one they had until they
+  restarted, so a hierarchy switched off still let its people in there. It is now announced once it is committed, as
+  the policies, the IP access rules and the menus are.
+- The Access Center shows and keeps all permissions of a role that was given without a choice of permissions, as the
+  group screen gives it. Before, the card showed `READ` alone while the people had every permission of the role, and
+  saving anything on that screen took the others away from them. A role you switch on there still starts with `READ`.
+- The warning that groups or accounts hold a role without the permissions chosen for a policy counts by the permissions
+  a sign-in gives. Before, it counted groups and accounts that pass: the ones given the role without a choice of
+  permissions, and the ones that have the permission from another role.
+- Searching in a role list of the role hierarchy form keeps the role that was chosen. Before, a search that did not find
+  it emptied the list, and saving then dropped the relation.
+- The seed policy that opens the console's sign-in page can no longer be limited to one HTTP method or put behind the
+  policy of the administration area, by an edit of either. Before, such an edit was saved and closed the sign-in page.
+- An edit that leaves a policy without a target is refused, as a new policy without one is. Before, the form refused it
+  but a request sent without the form was saved, and the address the policy guarded was open to every signed-in user.
+- Renaming a role no longer tells to correct policies that need nothing: from `sales` to `ROLE_SALES` the role gives
+  the same authority as before.
+- Creating several policies at once tells which chosen roles have an automatic policy already, as creating one does
+  (`warning` in the answer of `POST /contexa/admin/policy-center/api/batch-create`).
 
 ### Changed
 

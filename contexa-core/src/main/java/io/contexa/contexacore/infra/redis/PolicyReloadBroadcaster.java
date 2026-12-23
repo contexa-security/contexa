@@ -29,8 +29,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * When any instance modifies a policy, all instances invalidate their caches and rebuild
  * the authorization manager mappings. Uses an instance ID to skip self-sent messages.
  *
- * <p>What else an instance keeps in memory of the console's state (the IP access rules, the menus, the runtime
- * settings) follows the same signal through {@link #addReloadListener}: a change of any of them is announced with
+ * <p>What else an instance keeps in memory of the console's state (the IP access rules, the menus, the role
+ * hierarchy, the runtime settings) follows the same signal through {@link #addReloadListener}: a change of any of them is announced with
  * {@link #broadcastReload()} as well.</p>
  */
 @Slf4j

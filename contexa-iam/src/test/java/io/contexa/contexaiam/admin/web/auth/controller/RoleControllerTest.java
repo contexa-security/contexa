@@ -265,6 +265,34 @@ class RoleControllerTest {
     }
 
     @Nested
+    @DisplayName("renaming a role")
+    class RenamingARole {
+
+        private Object warningOf(String previousName, String newName) {
+            RoleDto roleDto = RoleDto.builder().roleName(newName).build();
+            when(modelMapper.map(roleDto, Role.class)).thenReturn(new Role());
+            when(roleService.nameOf(1L)).thenReturn(Optional.of(previousName), Optional.of(newName));
+            when(roleService.writtenPoliciesNaming(previousName)).thenReturn(List.of("Orders"));
+            RedirectAttributes ra = new RedirectAttributesModelMap();
+            controller.updateRole(1L, roleDto, ra);
+            return ra.getFlashAttributes().get("warningMessage");
+        }
+
+        @Test
+        @DisplayName("the policies on the old name are told when the role gives another authority under the new one")
+        void anotherAuthority() {
+            assertThat(warningOf("ROLE_SALES", "ROLE_TRADE")).isEqualTo("msg.policy.names.old ROLE_SALES Orders");
+        }
+
+        @Test
+        @DisplayName("nothing is told when the authority stays the same: the conditions go on as before")
+        void theSameAuthority() {
+            assertThat(warningOf("sales", "ROLE_SALES")).isNull();
+            assertThat(warningOf("ROLE_SALES", "Sales")).isNull();
+        }
+    }
+
+    @Nested
     @DisplayName("deleteRole")
     class DeleteRole {
 

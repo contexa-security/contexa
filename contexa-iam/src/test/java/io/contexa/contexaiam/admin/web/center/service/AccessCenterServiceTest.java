@@ -41,6 +41,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -433,6 +435,39 @@ class AccessCenterServiceTest {
             List<String> res = service.getGroupRoleCruds(2L, 20L);
 
             assertThat(res).containsExactly("WRITE");
+        }
+
+        @Test
+        @DisplayName("a role given without a choice of permissions gives all of its own, as a sign-in does")
+        void aRoleGivenWithoutAChoice() {
+            Role given = roleWith(10L, "READ", "WRITE", "URL_ORDERS");
+            Group group = Group.builder().id(2L).name("Sales").build();
+            group.getGroupRoles().add(GroupRole.builder().group(group).role(given).build());
+            when(groupRepository.findByIdWithRoles(2L)).thenReturn(Optional.of(group));
+            when(userRoleRepository.findByUserIdWithRole(1L)).thenReturn(
+                    List.of(UserRole.builder().role(roleWith(11L, "DELETE")).build(), UserRole.builder().role(given).build()));
+
+            assertThat(service.getGroupRoleCruds(2L, 10L)).containsExactlyInAnyOrder("READ", "WRITE", "URL_ORDERS");
+            assertThat(service.getUserRoleCruds(1L, 10L)).containsExactlyInAnyOrder("READ", "WRITE", "URL_ORDERS");
+        }
+
+        @Test
+        @DisplayName("a role that is not given has no permissions here")
+        void aRoleThatIsNotGiven() {
+            when(groupRepository.findByIdWithRoles(2L)).thenReturn(Optional.of(Group.builder().id(2L).name("Sales").build()));
+            when(userRoleRepository.findByUserIdWithRole(1L)).thenReturn(List.of());
+
+            assertThat(service.getGroupRoleCruds(2L, 10L)).isEmpty();
+            assertThat(service.getUserRoleCruds(1L, 10L)).isEmpty();
+        }
+
+        private Role roleWith(long id, String... permissionNames) {
+            Role role = Role.builder().id(id).roleName("ROLE_" + id).build();
+            role.setRolePermissions(Stream.of(permissionNames)
+                    .map(name -> RolePermission.builder().role(role)
+                            .permission(Permission.builder().id((long) name.hashCode()).name(name).build()).build())
+                    .collect(Collectors.toSet()));
+            return role;
         }
     }
 

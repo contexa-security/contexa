@@ -181,8 +181,11 @@ public class BusinessPolicyServiceImpl implements BusinessPolicyService {
         existingPolicy.setUpdatedAt(LocalDateTime.now());
         validateConditionExpressions(existingPolicy);
         // An edit that would widen what a seed policy lets through is refused, as on the policy form.
-        SeedPolicyGuard.refuseChange(existingPolicy).ifPresent(key -> {
-            log.warn("Widening edit of seed policy refused. policyId={}", policyId);
+        Optional<String> refusal = SeedPolicyGuard.refuseChange(existingPolicy)
+                .or(() -> SeedPolicyGuard.refusePriority(policyId, existingPolicy.getPriority(),
+                        policyRepository::findById));
+        refusal.ifPresent(key -> {
+            log.warn("Edit of seed policy refused. policyId={}", policyId);
             throw new IllegalStateException(i18n(key, policyId));
         });
         validateConflicts(existingPolicy);

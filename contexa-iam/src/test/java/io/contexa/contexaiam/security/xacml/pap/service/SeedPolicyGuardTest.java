@@ -26,9 +26,11 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -129,6 +131,35 @@ class SeedPolicyGuardTest {
         PolicyDto noRule = dto(Policy.Effect.ALLOW, "URL", LOGIN, "ANY", condition);
         noRule.setRules(List.of());
         assertThat(SeedPolicyGuard.refuseChange(1L, noRule)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("policy 1 stays on the sign-in page for every method: another would leave the rest to policy 2")
+    void policyOneStaysForEveryMethod() {
+        for (String method : new String[] {"GET", "POST"}) {
+            assertThat(SeedPolicyGuard.refuseChange(1L, dto(Policy.Effect.ALLOW, "URL", LOGIN, method, "permitAll")))
+                    .contains(SeedPolicyGuard.LOGIN_CHANGE_REFUSED);
+        }
+        assertThat(SeedPolicyGuard.refuseChange(1L, dto(Policy.Effect.ALLOW, "URL", LOGIN, null, "permitAll"))).isEmpty();
+        PolicyDto everyMethodAndOne = dto(Policy.Effect.ALLOW, "URL", LOGIN, "ANY", "permitAll");
+        everyMethodAndOne.setTargets(List.of(target("URL", LOGIN, "GET"), target("URL", LOGIN, "ALL")));
+        assertThat(SeedPolicyGuard.refuseChange(1L, everyMethodAndOne)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1, 10, 100, false", "1, 99, 100, false", "1, 100, 100, true", "1, 200, 100, true",
+            "2, 100, 10, false", "2, 11, 10, false", "2, 10, 10, true", "2, 5, 10, true", "7, 1, 10, false"})
+    @DisplayName("policy 1 stays before policy 2, whichever of them is edited")
+    void policyOneStaysBeforePolicyTwo(long edited, int priority, int priorityOfTheOther, boolean refused) {
+        assertThat(SeedPolicyGuard.refusePriority(edited, priority,
+                id -> id == 3 - edited ? Optional.of(Policy.builder().id(id).priority(priorityOfTheOther).build())
+                        : Optional.empty()).isPresent()).isEqualTo(refused);
+    }
+
+    @Test
+    @DisplayName("a priority is free while the other of the two policies is not there")
+    void aPriorityWithoutTheOtherPolicy() {
+        assertThat(SeedPolicyGuard.refusePriority(1L, 500, id -> Optional.empty())).isEmpty();
     }
 
     @Test

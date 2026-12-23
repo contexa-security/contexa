@@ -985,6 +985,79 @@ class RoleHierarchyServiceTest {
     // =========================================================================
 
     @Nested
+    @DisplayName("The other nodes")
+    class TheOtherNodes {
+
+        private final Runnable announcement = mock(Runnable.class);
+
+        private void committed(Runnable change) {
+            TransactionSynchronizationManager.initSynchronization();
+            try {
+                change.run();
+                verify(announcement, never()).run();
+                TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            } finally {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
+        }
+
+        @Test
+        @DisplayName("each change of the hierarchy in force is announced once, when it is committed")
+        void eachChangeIsAnnouncedOnceCommitted() {
+            service.onHierarchyChanged(announcement);
+            stubRolesExist("ROLE_ADMIN", "ROLE_USER");
+            stubNoActiveHierarchies();
+            stubNoDuplicateHierarchyString();
+            stubSaveReturnsInput();
+            when(roleHierarchyRepository.findById(1L)).thenAnswer(inv ->
+                    Optional.of(buildEntity(1L, "ROLE_ADMIN > ROLE_USER", "H1", true)));
+            when(roleHierarchyRepository.findAll()).thenReturn(
+                    List.of(buildEntity(1L, "ROLE_ADMIN > ROLE_OLD", "H1", true)));
+
+            List<Runnable> changes = List.of(
+                    () -> service.createRoleHierarchy(buildEntity(null, "ROLE_ADMIN > ROLE_USER", "H1", true)),
+                    () -> service.updateRoleHierarchy(buildEntity(1L, "ROLE_ADMIN > ROLE_USER", "H2", false)),
+                    () -> service.activateRoleHierarchy(1L),
+                    () -> service.deleteRoleHierarchy(1L),
+                    () -> service.renameRole("ROLE_OLD", "ROLE_USER"));
+            for (Runnable change : changes) {
+                clearInvocations(announcement);
+                committed(change);
+                verify(announcement).run();
+            }
+        }
+
+        @Test
+        @DisplayName("a hierarchy made switched off, and one read again for another node's change, are not announced")
+        void whatChangesNothingInForceIsNotAnnounced() {
+            service.onHierarchyChanged(announcement);
+            stubRolesExist("ROLE_ADMIN", "ROLE_USER");
+            stubNoActiveHierarchies();
+            stubNoDuplicateHierarchyString();
+            stubSaveReturnsInput();
+
+            service.createRoleHierarchy(buildEntity(null, "ROLE_ADMIN > ROLE_USER", "H1", false));
+            service.reloadRoleHierarchyBean();
+
+            verify(announcement, never()).run();
+        }
+
+        @Test
+        @DisplayName("a failed announcement does not fail the change")
+        void aFailedAnnouncement() {
+            service.onHierarchyChanged(announcement);
+            doThrow(new IllegalStateException("down")).when(announcement).run();
+            when(roleHierarchyRepository.findById(1L)).thenReturn(
+                    Optional.of(buildEntity(1L, "ROLE_ADMIN > ROLE_USER", "H1", true)));
+            stubNoActiveHierarchies();
+            stubSaveReturnsInput();
+
+            assertThat(service.activateRoleHierarchy(1L)).isFalse();
+            verify(announcement).run();
+        }
+    }
+
+    @Nested
     @DisplayName("Edge cases")
     class EdgeCases {
 
