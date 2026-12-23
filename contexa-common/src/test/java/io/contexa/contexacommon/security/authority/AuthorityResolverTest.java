@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * A sign-in and a screen that says what a user may do read the permissions of the roles in the same place: the ones
- * chosen when a role was given, all of the role's when none was chosen, and none of a role that is switched off.
+ * chosen when a role was given, all of the role's when none was chosen, and none of a role or a group switched off.
  */
 class AuthorityResolverTest {
 
@@ -96,6 +96,26 @@ class AuthorityResolverTest {
 
         assertThat(resolver.permissionGrants(user)).extracting(grant -> grant.permission().getName())
                 .containsExactlyInAnyOrder("READ", "WRITE");
+    }
+
+    @Test
+    @DisplayName("a group that is switched off gives neither its roles nor their permissions")
+    void aGroupSwitchedOffGivesNothing() {
+        Role sales = role(11L, "ROLE_SALES", true, read, orders);
+        Group group = Group.builder().id(20L).name("Sales").enabled(false).build();
+        group.setGroupRoles(Set.of(GroupRole.builder().group(group).role(sales).build()));
+        Users user = Users.builder().id(1L).username("alice").build();
+        user.setUserRoles(Set.of(UserRole.builder().user(user).role(role(10L, "ROLE_STAFF", true, write)).build()));
+        user.setUserGroups(Set.of(UserGroup.builder().user(user).group(group).build()));
+
+        assertThat(resolver.resolveAuthorities(user)).extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_STAFF", "WRITE");
+        assertThat(user.getRoleNames()).containsExactly("ROLE_STAFF");
+        assertThat(user.getPermissionNames()).containsExactly("WRITE");
+
+        group.setEnabled(true);
+        assertThat(resolver.resolveAuthorities(user)).extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_STAFF", "WRITE", "ROLE_SALES", "READ", "URL.ORDERS");
     }
 
     private static Role role(long id, String name, boolean enabled, Permission... permissions) {

@@ -26,6 +26,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
@@ -44,11 +45,13 @@ public class IamAdminAccessCenterAutoConfiguration {
             UserRolePermissionRepository userRolePermissionRepository,
             GroupRolePermissionRepository groupRolePermissionRepository,
             LastAdministratorGuard contexaLastAdministratorGuard,
+            MessageSource messageSource,
             ObjectProvider<CentralAuditFacade> centralAuditFacade) {
         AccessCenterService service = new AccessCenterService(
                 userRepository, userRoleRepository, groupRepository,
                 roleRepository, permissionRepository, contexaRoleService,
                 userRolePermissionRepository, groupRolePermissionRepository, contexaLastAdministratorGuard);
+        service.setMessageSource(messageSource);
         // A role assignment of the access center is audited
         centralAuditFacade.ifAvailable(service::setCentralAuditFacade);
         return service;

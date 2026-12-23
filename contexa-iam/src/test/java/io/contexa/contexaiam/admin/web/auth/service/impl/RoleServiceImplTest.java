@@ -24,7 +24,9 @@ import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.KeptGrant;
 import io.contexa.contexacommon.security.authority.ReloadableRoleHierarchy;
+import io.contexa.contexacore.autonomous.audit.AuditRecord;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.common.event.service.IntegrationEventBus;
 import io.contexa.contexaiam.domain.entity.RoleHierarchyEntity;
@@ -566,7 +568,10 @@ class RoleServiceImplTest {
 
             service.deleteRole(1L);
 
-            verify(roleRepository).deleteById(1L);
+            // what groups were left with after losing the role references it and would stop the deletion
+            InOrder order = inOrder(roleRepository);
+            order.verify(roleRepository).deleteGroupPermissionsOfRoleNotHeld(1L);
+            order.verify(roleRepository).deleteById(1L);
         }
 
         @Test
@@ -677,6 +682,66 @@ class RoleServiceImplTest {
         verify(eventBus, times(2)).publish(told.capture());
         assertThat(told.getAllValues()).extracting(RolePermissionsChangedEvent::getPreviousRoleName)
                 .containsExactly("ROLE_OLD", null);
+    }
+
+    private Role roleHolding(Permission... held) {
+        Role role = buildRole(1L, "ROLE_OLD");
+        for (Permission permission : held) {
+            role.getRolePermissions().add(RolePermission.builder().role(role).permission(permission).build());
+        }
+        when(roleRepository.findByIdWithPermissions(1L)).thenReturn(Optional.of(role));
+        when(roleRepository.save(any(Role.class))).thenAnswer(inv -> inv.getArgument(0));
+        return role;
+    }
+
+    @Test
+    @DisplayName("the record of an edit says the name the role had, the permissions it gained and lost, and whether it is on")
+    void theRecordSaysWhatChanged() {
+        roleHolding(buildPermission(10L, "READ"), buildPermission(11L, "DELETE"));
+        when(permissionRepository.findAllById(Set.of(12L))).thenReturn(List.of(buildPermission(12L, "WRITE")));
+        Role edit = buildRole(1L, "ROLE_NEW");
+        edit.setEnabled(false);
+
+        service.updateRole(edit, List.of(10L, 12L));
+        service.updateRole(edit, null);
+
+        ArgumentCaptor<AuditRecord> records = ArgumentCaptor.forClass(AuditRecord.class);
+        verify(centralAuditFacade, times(2)).recordAsync(records.capture());
+        assertThat(records.getAllValues()).extracting(AuditRecord::getDetails).containsExactly(
+                Map.of("roleId", 1L, "roleName", "ROLE_NEW", "previousRoleName", "ROLE_OLD", "enabled", false,
+                        "permissionsAdded", List.of("WRITE"), "permissionsRemoved", List.of("DELETE")),
+                Map.of("roleId", 1L, "roleName", "ROLE_NEW", "enabled", false));
+    }
+
+    private static RoleRepository.ChosenPermission chosen(String permission, String holder) {
+        return new RoleRepository.ChosenPermission() {
+            @Override
+            public String getPermissionName() {
+                return permission;
+            }
+
+            @Override
+            public String getHolderName() {
+                return holder;
+            }
+        };
+    }
+
+    @Test
+    @DisplayName("who keeps a permission the role loses is told by permission; a role that loses none asks for nobody")
+    void whoKeepsAPermissionTheRoleLoses() {
+        roleHolding(buildPermission(10L, "READ"), buildPermission(11L, "DELETE"), buildPermission(12L, "WRITE"));
+        when(roleRepository.findChosenByGroups(1L, Set.of(11L, 12L)))
+                .thenReturn(List.of(chosen("DELETE", "Sales"), chosen("DELETE", "Staff")));
+        when(roleRepository.findChosenByAccounts(1L, Set.of(11L, 12L)))
+                .thenReturn(List.of(chosen("DELETE", "alice"), chosen("WRITE", "bob")));
+
+        assertThat(service.grantsKeptWithout(1L, List.of(10L))).containsExactly(
+                new KeptGrant("DELETE", List.of("Sales", "Staff"), List.of("alice")),
+                new KeptGrant("WRITE", List.of(), List.of("bob")));
+
+        assertThat(service.grantsKeptWithout(1L, List.of(10L, 11L, 12L, 13L))).isEmpty();
+        verify(roleRepository, times(1)).findChosenByGroups(any(), any());
     }
 
     @Test

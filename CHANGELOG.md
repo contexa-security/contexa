@@ -262,7 +262,7 @@ The format is based on Keep a Changelog and the project follows semantic version
   the policies, the IP access rules and the menus are.
 - The Access Center shows and keeps all permissions of a role that was given without a choice of permissions, as the
   group screen gives it. Before, the card showed `READ` alone while the people had every permission of the role, and
-  saving anything on that screen took the others away from them. A role you switch on there still starts with `READ`.
+  saving anything on that screen took the others away from them.
 - The warning that groups or accounts hold a role without the permissions chosen for a policy counts by the permissions
   a sign-in gives. Before, it counted groups and accounts that pass: the ones given the role without a choice of
   permissions, and the ones that have the permission from another role.
@@ -276,9 +276,51 @@ The format is based on Keep a Changelog and the project follows semantic version
   the same authority as before.
 - Creating several policies at once tells which chosen roles have an automatic policy already, as creating one does
   (`warning` in the answer of `POST /contexa/admin/policy-center/api/batch-create`).
+- Taking a role from a group on the group screen takes the permissions chosen with it as well. Before, that record stayed:
+  given the role again, the group got the old choice, with a permission the role had lost since, and the role and the
+  permission could not be deleted. A record left by an earlier version goes with the next save of the group and with the
+  deletion of the role or the permission.
+- Deleting a policy keeps a permission that another policy names in its conditions, and the delete dialog says which
+  policies do (`namedPermissions` in the preview of the deletion). Before, the permission was deleted without a word:
+  nobody met the other policy any more, so an allow policy refused everybody and a deny policy refused nobody.
+- "Release Policy Link" refuses a permission that a role holds or that a policy names, as the permission screen refuses to
+  delete it. Before, the role lost the permission without a word.
+- A resource defined with the name of a permission that roles hold already is guarded by the automatic policies of those
+  roles at once. Before, it stayed open to every signed-in user until the roles were saved again. The permission stays one
+  that an administrator made.
+- Saving a permission on its screen keeps its condition expression, which has no field there. Before, it was cleared.
+- The tabs of the access center show what is stored now when they are opened again. Before, the detail stayed as it was
+  first read: a permission just taken from a role in the Roles tab came back with a save in the Groups tab, and a group made
+  after the page was opened was missing in the Users tab and lost its member with a save. Changes not saved yet are kept.
+- The access center shows the roles a user has from groups, marks roles and groups that are switched off, finds users by
+  their email address as its search box says, and tells the number of permissions of a role after a save. Saving the groups
+  of a user no longer drops the roles ticked and not saved yet, nor the other way round. A warning has a color of its own.
+- A role cannot be given with no permission chosen at all. Before, this could happen once the permission `READ` was renamed,
+  and it gave all permissions of the role.
+- The detail of a group in the access center reads its members only. Before, it read every account one by one: 1.2 seconds
+  with 3,000 accounts, now 0.02.
+- The audit log says which permissions were chosen when roles are given in the access center (`permissions`), which ones a
+  role gained and lost and its former name (`permissionsAdded`, `permissionsRemoved`, `previousRoleName`), and the former
+  values of a permission (`previousPermissionName` and so on). Before, it held the names of the roles or the new values only.
 
 ### Changed
 
+- **A group that is switched off gives its members nothing.** The group form has always said so, but the switch was not
+  saved, and a group that was made switched off gave its roles all the same. Now the switch is saved and reaches the open
+  sessions, and the roles of such a group count neither at a sign-in nor among the administrators. Switching off the group
+  that the console's last administrator holds `ROLE_ADMIN` by is refused. **Before the update, look for groups that are
+  switched off already, because their members lose what the group gives them:**
+  `SELECT group_id, group_name FROM ctxa_app_group WHERE enabled = false`. Switch on the ones that are meant to work.
+- **A new permission can no longer be named like a role or like another permission.** A name that starts with `ROLE_` is
+  refused, because a permission named `ROLE_ADMIN` made its holders administrators of the console, and so is a name that
+  differs from another only in upper and lower case, because both give the same authority. Permissions that have such a name
+  already keep it and can be saved, renamed and deleted; look for them with
+  `SELECT permission_name FROM ctxa_permission WHERE upper(permission_name) LIKE 'ROLE\_%'`.
+- **A role you switch on in the Groups tab of the access center starts with all permissions of the role**, as in the Users
+  tab. Before, it started with `READ` alone. Nothing is saved until you press Save, and roles given before stay as they are.
+- Taking a permission from a role tells which groups and users keep it because it was chosen for them, in the access center
+  (`keptGrants` in the answer of `POST /contexa/admin/access-center/api/roles/{roleId}/permissions`) and on the role screen.
+  Who has the permission is unchanged.
 - **Two policies conflict when a request matches both of their addresses.** `/api/v1/orders/**` and `/api/v1/users/**` are no
   longer reported as a conflict, and `/a/*` and `/*/b` now are. The check before saving, and the creation of several policies
   at once, refuse a `HIGH` conflict as saving a policy does.

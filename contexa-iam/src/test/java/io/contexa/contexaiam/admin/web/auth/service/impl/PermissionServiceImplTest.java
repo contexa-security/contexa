@@ -21,6 +21,8 @@ import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.repository.PermissionRepository;
+import io.contexa.contexacore.autonomous.audit.AuditRecord;
+import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.domain.dto.PermissionDto;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
@@ -30,6 +32,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -44,6 +49,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -239,6 +245,27 @@ class PermissionServiceImplTest {
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("already exists");
         }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"ROLE_ADMIN", "role_admin", "Role_Reader"})
+        @DisplayName("a name that begins as the authority of a role does is refused, whatever its case")
+        void aNameOfARole(String name) {
+            assertThatThrownBy(() -> service.createPermission(buildPermission(null, name)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Permission name " + name + " begins with ROLE_");
+            verify(permissionRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("a name that differs from another only in case gives the same authority and is refused with the other")
+        void aNameOfTheSameAuthority() {
+            when(permissionRepository.findAllByNameIn(Set.of("WRITE"))).thenReturn(List.of(buildPermission(2L, "WRITE")));
+
+            assertThatThrownBy(() -> service.createPermission(buildPermission(null, "write")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("write gives the same authority as the existing permission WRITE");
+            verify(permissionRepository, never()).save(any());
+        }
     }
 
     // =========================================================================
@@ -273,6 +300,63 @@ class PermissionServiceImplTest {
             assertThatThrownBy(() -> service.updatePermission(999L, dto))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("Permission not found");
+        }
+
+        private Permission stored(String name) {
+            Permission existing = buildPermission(1L, name);
+            when(permissionRepository.findWithManagedResourceById(1L)).thenReturn(Optional.of(existing));
+            when(permissionRepository.save(any(Permission.class))).thenAnswer(inv -> inv.getArgument(0));
+            return existing;
+        }
+
+        @Test
+        @DisplayName("a rename meets the rules of a new name; the case of its own name can change, and an old name can stay")
+        void aRenameMeetsTheRulesOfANewName() {
+            Permission existing = stored("ROLE_OLD");
+            assertThat(service.updatePermission(1L, buildPermissionDto("ROLE_OLD")).getName())
+                    .as("saved before names of roles were refused").isEqualTo("ROLE_OLD");
+
+            when(permissionRepository.findAllByNameIn(Set.of("WRITE"))).thenReturn(List.of(buildPermission(2L, "WRITE")));
+            for (String refused : List.of("role_admin", "Write")) {
+                assertThatThrownBy(() -> service.updatePermission(1L, buildPermissionDto(refused)))
+                        .isInstanceOf(IllegalArgumentException.class);
+            }
+
+            existing.setName("doc.read");
+            when(permissionRepository.findAllByNameIn(Set.of("DOC.READ"))).thenReturn(List.of(existing));
+            assertThat(service.updatePermission(1L, buildPermissionDto("DOC.READ")).getName()).isEqualTo("DOC.READ");
+        }
+
+        @Test
+        @DisplayName("the condition stays when the edit does not say one, and goes with an empty one")
+        void theConditionStaysUnlessSaid() {
+            Permission existing = stored("SIGN");
+            existing.setConditionExpression("#amount < 10");
+
+            assertThat(service.updatePermission(1L, buildPermissionDto("SIGN")).getConditionExpression())
+                    .isEqualTo("#amount < 10");
+            PermissionDto emptied = buildPermissionDto("SIGN");
+            emptied.setConditionExpression("");
+            assertThat(service.updatePermission(1L, emptied).getConditionExpression()).isNull();
+        }
+
+        @Test
+        @DisplayName("the record of an edit says what each changed field was, and nothing of the others")
+        void theRecordSaysWhatChanged() {
+            CentralAuditFacade facade = mock(CentralAuditFacade.class);
+            service.setCentralAuditFacade(facade);
+            stored("SIGN");
+
+            PermissionDto edit = buildPermissionDto("APPROVE");
+            edit.setFriendlyName("Friendly SIGN");
+            service.updatePermission(1L, edit);
+
+            ArgumentCaptor<AuditRecord> record = ArgumentCaptor.forClass(AuditRecord.class);
+            verify(facade).recordAsync(record.capture());
+            assertThat(record.getValue().getDetails())
+                    .contains(entry("permissionName", "APPROVE"), entry("previousPermissionName", "SIGN"),
+                            entry("actionType", "POST"), entry("previousActionType", "GET"))
+                    .doesNotContainKeys("previousFriendlyName", "previousTargetType");
         }
     }
 
@@ -356,6 +440,20 @@ class PermissionServiceImplTest {
             assertThatThrownBy(() -> service.deletePermission(1L)).isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("0 group role assignment(s) and 4 account role assignment(s)");
             verify(permissionRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("what a group was left with after losing the role goes before the uses are counted")
+        void whatALostRoleLeftGoesFirst() {
+            Permission perm = buildPermission(1L, "READ");
+            when(permissionRepository.findById(1L)).thenReturn(Optional.of(perm));
+
+            service.deletePermission(1L);
+
+            InOrder order = inOrder(permissionRepository);
+            order.verify(permissionRepository).deleteGroupAssignmentsOfRolesNotHeld(1L);
+            order.verify(permissionRepository).countGroupAssignments(1L);
+            order.verify(permissionRepository).delete(perm);
         }
 
         @Test

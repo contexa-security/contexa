@@ -60,6 +60,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.Mock;
@@ -194,8 +195,8 @@ class AccessCenterControllerTest {
                     .department("Engineering")
                     .enabled(true)
                     .build();
-            when(userRepository.findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCase(
-                    any(), any(), any()))
+            when(userRepository.findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+                    any(), any(), any(), any()))
                     .thenReturn(new PageImpl<>(List.of(user), PageRequest.of(0, 20), 1));
 
             mockMvc.perform(get("/contexa/admin/access-center/api/users")
@@ -420,7 +421,8 @@ class AccessCenterControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].id").value(20))
                     .andExpect(jsonPath("$[0].name").value("Operators"))
-                    .andExpect(jsonPath("$[0].description").value("Ops group"));
+                    .andExpect(jsonPath("$[0].description").value("Ops group"))
+                    .andExpect(jsonPath("$[0].enabled").value(true));
         }
 
         @Test
@@ -430,7 +432,7 @@ class AccessCenterControllerTest {
             Users member = Users.builder().id(1L).username("alice").name("Alice").build();
             member.getUserGroups().add(UserGroup.builder().user(member).group(group).build());
             when(groupRepository.findById(20L)).thenReturn(Optional.of(group));
-            when(userRepository.findAll()).thenReturn(List.of(member));
+            when(userRepository.findMembersOfGroup(20L)).thenReturn(List.of(member));
 
             mockMvc.perform(get("/contexa/admin/access-center/api/groups/20/detail"))
                     .andExpect(status().isOk())
@@ -512,7 +514,8 @@ class AccessCenterControllerTest {
                     .andExpect(jsonPath("$[0].id").value(10))
                     .andExpect(jsonPath("$[0].name").value("ADMIN"))
                     .andExpect(jsonPath("$[0].desc").value("Admin role"))
-                    .andExpect(jsonPath("$[0].permCount").value(1));
+                    .andExpect(jsonPath("$[0].permCount").value(1))
+                    .andExpect(jsonPath("$[0].enabled").value(true));
         }
 
         @Test
@@ -586,6 +589,28 @@ class AccessCenterControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.policyRefusal").value("The condition is too long."))
                     .andExpect(jsonPath("$.openedTargets").isEmpty());
+        }
+
+        @Test
+        @DisplayName("who keeps a permission the role loses is asked before the change and told with the saved one")
+        void whoKeepsAPermissionIsTold() throws Exception {
+            Role role = Role.builder().id(10L).roleName("ADMIN").build();
+            when(roleService.getRole(10L)).thenReturn(role);
+            when(roleService.grantsKeptWithout(10L, List.of(100L)))
+                    .thenReturn(List.of(new RoleService.KeptGrant("DELETE", List.of("Sales"), List.of("alice"))));
+
+            mockMvc.perform(post("/contexa/admin/access-center/api/roles/10/permissions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"permissionIds\":[100]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.keptGrants[0].permissionName").value("DELETE"))
+                    .andExpect(jsonPath("$.keptGrants[0].groups[0]").value("Sales"))
+                    .andExpect(jsonPath("$.keptGrants[0].accounts[0]").value("alice"));
+
+            InOrder order = Mockito.inOrder(roleService);
+            order.verify(roleService).grantsKeptWithout(10L, List.of(100L));
+            order.verify(roleService).updateRole(role, List.of(100L));
         }
 
         @Test

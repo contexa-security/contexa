@@ -178,6 +178,7 @@ public class Users {
         return lastUsedMfaFactor;
     }
 
+    /** The names of the roles of the user and of its groups; a group that is switched off gives none. */
     @Transient
     @JsonIgnore
     public List<String> getRoleNames() {
@@ -195,6 +196,7 @@ public class Users {
                 .orElse(Collections.emptySet()).stream()
                 .map(UserGroup::getGroup)
                 .filter(Objects::nonNull)
+                .filter(Group::isEnabled)
                 .flatMap(group -> group.getGroupRoles().stream())
                 .map(GroupRole::getRole)
                 .filter(Objects::nonNull)
@@ -207,6 +209,7 @@ public class Users {
                 .collect(Collectors.toList());
     }
 
+    /** The names of the permissions of those roles ({@link #getRoleNames}). */
     @Transient
     @JsonIgnore
     public List<String> getPermissionNames() {
@@ -227,6 +230,7 @@ public class Users {
                 .orElse(Collections.emptySet()).stream()
                 .map(UserGroup::getGroup)
                 .filter(Objects::nonNull)
+                .filter(Group::isEnabled)
                 .flatMap(group -> group.getGroupRoles().stream())
                 .map(GroupRole::getRole)
                 .filter(Objects::nonNull)

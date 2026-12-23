@@ -50,6 +50,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -75,6 +76,9 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
     private static final int TYPE_LENGTH = 100;
     private static final int CONDITION_LENGTH = 2048;
 
+    /** What the authority of every role begins with. */
+    private static final String ROLE_PREFIX = "ROLE_";
+
     private String msg(String key, Object... args) {
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
     }
@@ -85,13 +89,37 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
     }
 
     private void auditPermissionChange(AuditEventCategory category, Long id, Permission permission) {
+        auditPermissionChange(category, id, permission, Map.of());
+    }
+
+    /** @param previous the fields the change gave another value, with the one they had */
+    private void auditPermissionChange(AuditEventCategory category, Long id, Permission permission,
+                                       Map<String, Object> previous) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("permissionId", id);
-        details.put("permissionName", permission.getName());
-        details.put("friendlyName", permission.getFriendlyName());
-        details.put("targetType", permission.getTargetType());
-        details.put("actionType", permission.getActionType());
+        details.putAll(auditedFields(permission));
+        details.putAll(previous);
         audit.record(category, category.name(), permission.getName(), details);
+    }
+
+    private static Map<String, Object> auditedFields(Permission permission) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("permissionName", permission.getName());
+        fields.put("friendlyName", permission.getFriendlyName());
+        fields.put("targetType", permission.getTargetType());
+        fields.put("actionType", permission.getActionType());
+        return fields;
+    }
+
+    /** {@code previousPermissionName} for {@code permissionName}, and so on, of the fields that changed. */
+    private static Map<String, Object> previousValues(Map<String, Object> before, Map<String, Object> after) {
+        Map<String, Object> previous = new LinkedHashMap<>();
+        before.forEach((field, value) -> {
+            if (!Objects.equals(value, after.get(field))) {
+                previous.put("previous" + StringUtils.capitalize(field), value);
+            }
+        });
+        return previous;
     }
 
     @Transactional(transactionManager = "contexaTransactionManager")
@@ -105,9 +133,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         permission.setName(ConsoleInput.required(messageSource, "crud.field.permission.name", permission.getName(),
                 NAME_LENGTH));
         checkFields(permission);
-        if (permissionRepository.findByName(permission.getName()).isPresent()) {
-            throw new IllegalArgumentException(msg("msg.permission.name.duplicate", permission.getName()));
-        }
+        refuseNameOfAnother(permission.getName(), null);
         try {
             // Flushed here, so that a constraint of the table, should a write from outside the console meet this one,
             // is told with its reason.
@@ -118,6 +144,31 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         } catch (DataIntegrityViolationException e) {
             throw new IllegalArgumentException(msg("msg.permission.name.duplicate", permission.getName()), e);
         }
+    }
+
+    /**
+     * A new name of a permission, checked by the authority it gives its holders ({@link PermissionAuthority#authorityOf}):
+     * one that begins with {@code ROLE_} would pass for the authority of a role, {@code ROLE_ADMIN} for that of the
+     * console's administrators, and one that differs from another only in case gives the authority of the other.
+     *
+     * @param ownId the permission being renamed, or {@code null} for a new one
+     */
+    private void refuseNameOfAnother(String name, Long ownId) {
+        permissionRepository.findByName(name)
+                .filter(other -> ownId == null || !ownId.equals(other.getId()))
+                .ifPresent(other -> {
+                    throw new IllegalArgumentException(msg("msg.permission.name.duplicate", name));
+                });
+        String authority = PermissionAuthority.authorityOf(name);
+        if (authority.startsWith(ROLE_PREFIX)) {
+            throw new IllegalArgumentException(msg("msg.permission.name.reserved", name));
+        }
+        permissionRepository.findAllByNameIn(Set.of(authority)).stream()
+                .filter(other -> ownId == null || !ownId.equals(other.getId()))
+                .findFirst()
+                .ifPresent(other -> {
+                    throw new IllegalArgumentException(msg("msg.permission.name.same.authority", name, other.getName()));
+                });
     }
 
     /** The fields of a permission other than its name, each within its column. */
@@ -229,6 +280,7 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
         // permission that roles were given to groups or accounts with, with a constraint nobody can read; it stays the
         // backstop when such a grant comes in between the count and the deletion. A permission is no part of who
         // administers the console, so the deletion does not take the lock that serializes those changes.
+        permissionRepository.deleteGroupAssignmentsOfRolesNotHeld(id);
         long groups = permissionRepository.countGroupAssignments(id);
         long accounts = permissionRepository.countAccountAssignments(id);
         if (groups > 0 || accounts > 0) {
@@ -273,24 +325,26 @@ public class PermissionServiceImpl extends AccountAuthoritiesService implements 
                 NAME_LENGTH);
         boolean renamed = !name.equals(permission.getName());
         if (renamed) {
-            permissionRepository.findByName(name)
-                    .filter(other -> !id.equals(other.getId()))
-                    .ifPresent(other -> {
-                        throw new IllegalArgumentException(msg("msg.permission.name.duplicate", name));
-                    });
+            refuseNameOfAnother(name, id);
         }
+        Map<String, Object> before = auditedFields(permission);
         permission.setName(name);
         permission.setFriendlyName(permissionDto.getFriendlyName());
         permission.setDescription(permissionDto.getDescription());
         permission.setTargetType(permissionDto.getTargetType());
         permission.setActionType(permissionDto.getActionType());
-        permission.setConditionExpression(permissionDto.getConditionExpression());
+        // The screen has no field for the condition: an edit that does not say one leaves it as it is, an empty one
+        // takes it away.
+        if (permissionDto.getConditionExpression() != null) {
+            permission.setConditionExpression(permissionDto.getConditionExpression());
+        }
         checkFields(permission);
 
         try {
             Permission saved = permissionRepository.save(permission);
             permissionRepository.flush();
-            auditPermissionChange(AuditEventCategory.PERMISSION_UPDATED, id, saved);
+            auditPermissionChange(AuditEventCategory.PERMISSION_UPDATED, id, saved,
+                    previousValues(before, auditedFields(saved)));
             if (renamed) {
                 // The automatic policy of each role that holds the permission names it in its condition.
                 permissionRepository.findRoleIdsHolding(id)

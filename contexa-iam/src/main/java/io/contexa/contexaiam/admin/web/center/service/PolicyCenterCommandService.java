@@ -256,18 +256,32 @@ public class PolicyCenterCommandService {
     }
 
     /**
-     * The permission goes with the reset. The database does not let go of one that a role was given to an account or a
-     * group with, by a constraint nobody can read: it is refused here with where it is used.
+     * The permission goes with the reset. One that is still used is refused here with where it is: one a role holds would
+     * be gone from the role without a word, one a policy names would leave a condition nobody meets, and one that a role
+     * was given to an account or a group with the database does not let go, by a constraint nobody can read.
      */
     private void refuseWhenGranted(Permission permission) {
         if (permission == null) {
             return;
         }
+        long roles = permissionRepository.countRoleAssignments(permission.getId());
+        if (roles > 0) {
+            throw new IllegalStateException(msg("msg.permission.delete.assigned", permission.getName(), roles));
+        }
+        permissionRepository.deleteGroupAssignmentsOfRolesNotHeld(permission.getId());
         long groups = permissionRepository.countGroupAssignments(permission.getId());
         long accounts = permissionRepository.countAccountAssignments(permission.getId());
         if (groups > 0 || accounts > 0) {
             throw new IllegalStateException(
                     msg("msg.permission.delete.used", permission.getName(), groups, accounts));
+        }
+        List<String> naming = policyRepository.findPoliciesReferencing(
+                        List.of(PermissionAuthority.authorityOf(permission.getName()), permission.getName())).stream()
+                .map(Policy::getName)
+                .toList();
+        if (!naming.isEmpty()) {
+            throw new IllegalStateException(
+                    msg("msg.permission.delete.named", permission.getName(), String.join(", ", naming)));
         }
     }
 

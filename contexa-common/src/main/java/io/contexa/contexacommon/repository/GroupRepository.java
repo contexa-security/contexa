@@ -64,4 +64,14 @@ public interface GroupRepository extends JpaRepository<Group, Long> {
     @Modifying
     @Query("DELETE FROM GroupRolePermission grp WHERE grp.group.id = :groupId")
     void deleteRolePermissionsOf(@Param("groupId") Long groupId);
+
+    /**
+     * The permissions that were chosen with roles the group no longer holds. They give nothing, but would come back with
+     * the role when the group is given it again, and keep the role and the permission from being deleted. Run it after
+     * the removal of the roles has reached the database and before others are given.
+     */
+    @Modifying
+    @Query("DELETE FROM GroupRolePermission grp WHERE grp.group.id = :groupId AND NOT EXISTS "
+            + "(SELECT 1 FROM GroupRole held WHERE held.group.id = grp.group.id AND held.role.id = grp.role.id)")
+    void deletePermissionsOfRolesNotHeld(@Param("groupId") Long groupId);
 }

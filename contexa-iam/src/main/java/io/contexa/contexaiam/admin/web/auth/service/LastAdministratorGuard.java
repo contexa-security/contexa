@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaiam.admin.web.auth.service;
 
+import io.contexa.contexacommon.entity.Group;
 import io.contexa.contexacommon.entity.GroupRole;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.entity.UserGroup;
@@ -48,11 +49,12 @@ import java.util.stream.Stream;
 /**
  * Keeps the console from losing its last administrator. An active administrator is an enabled account of Contexa's own
  * (not a copy of an application's user) holding {@code ROLE_ADMIN}: through a role of its own or of one of its groups,
- * the role enabled, or through a role the role hierarchy places above it, as the console's sign-in grants it. A change
+ * the role and the group enabled, or through a role the role hierarchy places above it, as the console's sign-in grants
+ * it. A change
  * that takes the last one is refused with {@link LastAdministratorException}, before anything of it is kept. The change
  * is one of a user (its groups, its direct roles, disabling it or deleting it) or one of what the users hold: a role
- * renamed or deleted, a group's roles changed or the group deleted, the role hierarchy rewritten, deleted or switched
- * off.
+ * renamed, switched off or deleted, a group's roles changed, the group switched off or deleted, the role hierarchy
+ * rewritten, deleted or switched off.
  * <p>
  * Every such change goes the same way, as the first thing in its transaction: {@link #serializeChanges()} takes the
  * lock that lets one change at a time look at the administrators, then the change is made, then it is checked
@@ -286,13 +288,14 @@ public class LastAdministratorGuard {
                 .anyMatch(reached -> ConsoleSession.ADMIN_AUTHORITY.equals(reached.getAuthority()));
     }
 
-    /** The enabled roles the user holds, directly and through its groups. */
+    /** The enabled roles the user holds, directly and through its enabled groups. */
     private static Set<Long> heldRoles(Users user) {
         Stream<Role> direct = Optional.ofNullable(user.getUserRoles()).orElse(Collections.emptySet()).stream()
                 .map(UserRole::getRole);
         Stream<Role> grouped = Optional.ofNullable(user.getUserGroups()).orElse(Collections.emptySet()).stream()
                 .map(UserGroup::getGroup)
                 .filter(Objects::nonNull)
+                .filter(Group::isEnabled)
                 .flatMap(group -> Optional.ofNullable(group.getGroupRoles())
                         .<Collection<GroupRole>>map(groupRoles -> groupRoles).orElse(Collections.emptySet()).stream())
                 .map(GroupRole::getRole);

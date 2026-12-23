@@ -74,6 +74,7 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("groupId", group.getId());
         details.put("groupName", group.getName());
+        details.put("enabled", group.isEnabled());
         if (group.getGroupRoles() != null) {
             details.put("roles", group.getGroupRoles().stream()
                     .map(groupRole -> groupRole.getRole() != null ? groupRole.getRole().getRoleName() : null)
@@ -188,11 +189,19 @@ public class GroupServiceImpl extends AccountAuthoritiesService implements Group
         existingGroup.setName(name);
         existingGroup.setDescription(ConsoleInput.optional(messageSource, "crud.field.group.description",
                 group.getDescription(), DESCRIPTION_LENGTH));
+        // Switched off, the group gives its members nothing. The check of the last administrator below refuses switching
+        // off the group that the console's last administrator holds ROLE_ADMIN by.
+        existingGroup.setEnabled(group.isEnabled());
 
         Set<Long> desiredRoleIds = selectedRoleIds != null ? new HashSet<>(selectedRoleIds) : new HashSet<>();
         Set<GroupRole> currentGroupRoles = existingGroup.getGroupRoles();
 
         currentGroupRoles.removeIf(groupRole -> !desiredRoleIds.contains(groupRole.getRole().getId()));
+
+        // What was chosen with a role goes with it: left behind, it came back with the role when the group was given it
+        // again, in place of all the permissions of the role. Gone before the new roles are given below.
+        groupRepository.flush();
+        groupRepository.deletePermissionsOfRolesNotHeld(existingGroup.getId());
 
         Set<Long> currentRoleIds = currentGroupRoles.stream()
                 .map(gr -> gr.getRole().getId())

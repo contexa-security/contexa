@@ -19,6 +19,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexacommon.entity.*;
 import io.contexa.contexacommon.repository.*;
+import io.contexa.contexacore.autonomous.audit.AuditRecord;
+import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.*;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -39,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -113,10 +117,10 @@ class AccessCenterServiceTest {
         void withKeyword() {
             PageRequest pageable = PageRequest.of(0, 10);
             Users user = Users.builder().id(2L).username("bob").build();
-            when(userRepository.findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCase("bob", "bob", pageable))
-                    .thenReturn(new PageImpl<>(List.of(user)));
+            when(userRepository.findByUsernameContainingIgnoreCaseOrNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+                    "bob", "bob", "bob", pageable)).thenReturn(new PageImpl<>(List.of(user)));
 
-            AccessPageResponse<AccessUserSummaryResponse> response = service.searchUsers("bob", pageable);
+            AccessPageResponse<AccessUserSummaryResponse> response = service.searchUsers(" bob ", pageable);
 
             assertThat(response.content()).hasSize(1);
             assertThat(response.content().get(0).username()).isEqualTo("bob");
@@ -238,6 +242,20 @@ class AccessCenterServiceTest {
             assertThat(service.getUserDetail(1L).permissions()).extracting(permission -> permission.name())
                     .containsExactly("READ");
         }
+
+        @Test
+        @DisplayName("a group that is switched off gives nothing, and its roles are still told with that")
+        void aGroupSwitchedOffGivesNothing() {
+            Group off = Group.builder().id(20L).name("Sales").enabled(false).build();
+            off.setGroupRoles(Set.of(GroupRole.builder().group(off).role(role(11L, "ROLE_SALES", true, write)).build()));
+            alice(Set.of(role(10L, "ROLE_STAFF", true, read)), off);
+
+            AccessUserDetailResponse detail = service.getUserDetail(1L);
+
+            assertThat(detail.permissions()).extracting(permission -> permission.name()).containsExactly("READ");
+            assertThat(detail.groupRoles()).containsExactly(
+                    new AccessGroupRoleSourceResponse(11L, "ROLE_SALES", null, "group", true, "Sales", false));
+        }
     }
 
     @Nested
@@ -295,7 +313,7 @@ class AccessCenterServiceTest {
         void explicitAssignments() {
             Users user = Users.builder().id(1L).build();
             user.setUserRoles(new HashSet<>());
-            Role role = Role.builder().id(10L).build();
+            Role role = Role.builder().id(10L).roleName("ROLE_STAFF").build();
             Permission readPerm = Permission.builder().id(50L).name("READ").build();
 
             when(userRepository.findById(1L)).thenReturn(Optional.of(user));
@@ -323,7 +341,7 @@ class AccessCenterServiceTest {
             Users user = Users.builder().id(1L).build();
             user.setUserRoles(new HashSet<>());
             Permission readPerm = Permission.builder().id(50L).name("READ").build();
-            Role role = Role.builder().id(10L).build();
+            Role role = Role.builder().id(10L).roleName("ROLE_STAFF").build();
             role.setRolePermissions(Set.of(RolePermission.builder().role(role).permission(readPerm).build()));
 
             when(userRepository.findById(1L)).thenReturn(Optional.of(user));
@@ -337,6 +355,80 @@ class AccessCenterServiceTest {
             assertThat(res.success()).isTrue();
             verify(userRolePermissionRepository).save(any(UserRolePermission.class));
             verify(userRepository).save(user);
+        }
+
+        private AccessRoleAssignmentsRequest staffWith(List<String> cruds, List<Long> others) {
+            AccessRoleAssignmentRequest assignment = new AccessRoleAssignmentRequest();
+            assignment.setRoleId(10L);
+            assignment.setCrudPermissions(cruds);
+            assignment.setExtraPermissionIds(others);
+            AccessRoleAssignmentsRequest request = new AccessRoleAssignmentsRequest();
+            request.setRoleAssignments(List.of(assignment));
+            return request;
+        }
+
+        private Role staff(Permission... held) {
+            Role role = Role.builder().id(10L).roleName("ROLE_STAFF").build();
+            role.setRolePermissions(Stream.of(held).map(permission ->
+                    RolePermission.builder().role(role).permission(permission).build()).collect(Collectors.toSet()));
+            when(roleRepository.findById(10L)).thenReturn(Optional.of(role));
+            return role;
+        }
+
+        @Test
+        @DisplayName("a role whose chosen permissions are all gone is refused: without a choice it would give all of its own")
+        void aChoiceThatIsGoneIsRefused() {
+            Users user = Users.builder().id(1L).username("alice").build();
+            user.setUserRoles(new HashSet<>());
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+            Group group = Group.builder().id(2L).name("Sales").build();
+            when(groupRepository.findById(2L)).thenReturn(Optional.of(group));
+            staff(Permission.builder().id(3L).name("DELETE_ALL").build());
+            when(permissionRepository.findByName(any())).thenReturn(Optional.empty());
+            when(permissionRepository.findById(9L)).thenReturn(Optional.empty());
+            AccessRoleAssignmentsRequest gone = staffWith(List.of("READ"), List.of(9L));
+
+            assertThat(assertThrows(IllegalArgumentException.class, () -> service.updateUserDirectRoles(1L, gone)))
+                    .hasMessageContaining("Choose at least one permission for role ROLE_STAFF");
+            assertThat(assertThrows(IllegalArgumentException.class, () -> service.updateGroupRoles(2L, gone)))
+                    .hasMessageContaining("Choose at least one permission for role ROLE_STAFF");
+            verify(userRepository, never()).save(any());
+            verify(groupRepository, never()).save(any());
+
+            staff();
+            assertThat(service.updateUserDirectRoles(1L, gone).success()).as("a role that has none gives none").isTrue();
+        }
+
+        @Test
+        @DisplayName("the record of an assignment says the permissions each role is given with, all of its own without a choice")
+        void theRecordSaysThePermissions() {
+            CentralAuditFacade facade = mock(CentralAuditFacade.class);
+            service.setCentralAuditFacade(facade);
+            Permission read = Permission.builder().id(1L).name("READ").build();
+            Permission orders = Permission.builder().id(3L).name("URL_ORDERS").build();
+            staff(read, orders);
+            Users user = Users.builder().id(1L).username("alice").build();
+            user.setUserRoles(new HashSet<>());
+            when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+            Group group = Group.builder().id(2L).name("Sales").build();
+            when(groupRepository.findById(2L)).thenReturn(Optional.of(group));
+            when(permissionRepository.findByName("READ")).thenReturn(Optional.of(read), Optional.empty());
+            when(permissionRepository.findById(3L)).thenReturn(Optional.of(orders));
+
+            service.updateUserDirectRoles(1L, staffWith(List.of("READ"), List.of()));
+            service.updateGroupRoles(2L, staffWith(List.of("READ"), List.of(3L)));
+            service.updateGroupRoles(2L, staffWithout());
+
+            ArgumentCaptor<AuditRecord> records = ArgumentCaptor.forClass(AuditRecord.class);
+            verify(facade, times(3)).recordAsync(records.capture());
+            assertThat(records.getAllValues()).extracting(record -> record.getDetails().get("permissions"))
+                    .containsExactly(Map.of("ROLE_STAFF", List.of("READ")), Map.of("ROLE_STAFF", List.of("URL_ORDERS")), null);
+        }
+
+        private AccessRoleAssignmentsRequest staffWithout() {
+            AccessRoleAssignmentsRequest request = new AccessRoleAssignmentsRequest();
+            request.setRoleAssignments(List.of());
+            return request;
         }
     }
 
@@ -352,7 +444,7 @@ class AccessCenterServiceTest {
 
             Users member = Users.builder().id(1L).username("alice").build();
             member.setUserGroups(new HashSet<>(List.of(UserGroup.builder().user(member).group(group).build())));
-            when(userRepository.findAll()).thenReturn(List.of(member));
+            when(userRepository.findMembersOfGroup(10L)).thenReturn(List.of(member));
 
             AccessGroupDetailResponse res = service.getGroupDetail(10L);
 
@@ -503,5 +595,18 @@ class AccessCenterServiceTest {
 
         assertThat(service.policiesBlockingAutomaticPolicy(1L)).containsExactly("deny-one");
         assertThat(service.policiesBlockingAutomaticPolicy(2L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("who keeps the permissions a role loses is told, and failing to look for them is no failure of the change")
+    void whoKeepsThePermissionsIsTold() {
+        RoleService.KeptGrant kept = new RoleService.KeptGrant("DELETE", List.of("Sales"), List.of("alice"));
+        UpdateRolePermissionsRequest request = new UpdateRolePermissionsRequest();
+        request.setPermissionIds(List.of(1L));
+        when(roleService.grantsKeptWithout(1L, List.of(1L))).thenReturn(List.of(kept));
+        when(roleService.grantsKeptWithout(2L, List.of(1L))).thenThrow(new IllegalStateException("unreadable"));
+
+        assertThat(service.grantsKeptWithout(1L, request)).containsExactly(kept);
+        assertThat(service.grantsKeptWithout(2L, request)).isEmpty();
     }
 }

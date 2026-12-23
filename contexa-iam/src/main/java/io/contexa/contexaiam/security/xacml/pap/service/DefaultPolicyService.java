@@ -47,6 +47,7 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyDeletionImpact.NamedPermission;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationReport;
@@ -61,6 +62,7 @@ import io.contexa.contexaiam.security.xacml.prp.PolicyRetrievalPoint;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.repository.PermissionRepository;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -83,6 +85,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -392,7 +395,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         Policy policy = findById(id);
         Cleanup cleanup = cleanupOf(policy, id);
         return new PolicyDeletionImpact(policy.getName(), namesOf(cleanup.permissionsToDelete()),
-                namesOf(cleanup.permissionsToKeep()), unprotectedTargetFinder == null ? List.of()
+                namesOf(cleanup.permissionsToKeep()), cleanup.permissionsNamed(), unprotectedTargetFinder == null ? List.of()
                 : unprotectedTargetFinder.leftWithoutPolicy(policy.getTargets(), Set.of(id)));
     }
 
@@ -402,17 +405,19 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
 
     /** What the deletion of a policy does to the resources no other policy targets, and to their permissions. */
     private record Cleanup(List<Permission> permissionsToDelete, List<Permission> permissionsToKeep,
-                           List<ManagedResource> resourcesToReset, List<ManagedResource> resourcesToRelease) {
+                           List<NamedPermission> permissionsNamed, List<ManagedResource> resourcesToReset, List<ManagedResource> resourcesToRelease) {
     }
 
     /**
      * A permission made for a resource goes with the last policy of the resource, out of the roles that hold it too. One
      * that a role was given to an account or a group with stays: the database does not let it go, and the grant is
-     * the administrator's to take back. Its resource keeps it and is defined, without a policy.
+     * the administrator's to take back. One that another policy names stays too: without it nobody would meet the condition
+     * of that policy any more. Its resource keeps it and is defined, without a policy.
      */
     private Cleanup cleanupOf(Policy policy, Long policyId) {
         List<Permission> permsToDelete = new ArrayList<>();
         List<Permission> permsToKeep = new ArrayList<>();
+        List<NamedPermission> permsNamed = new ArrayList<>();
         List<ManagedResource> resourcesToReset = new ArrayList<>();
         List<ManagedResource> resourcesToRelease = new ArrayList<>();
         for (ManagedResource resource : resourcesLeftWithout(policy, policyId)) {
@@ -426,11 +431,26 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
                 permsToKeep.add(perm);
                 resourcesToRelease.add(resource);
             } else {
-                permsToDelete.add(perm);
-                resourcesToReset.add(resource);
+                List<String> naming = otherPoliciesNaming(perm, policyId);
+                if (naming.isEmpty()) {
+                    permsToDelete.add(perm);
+                    resourcesToReset.add(resource);
+                } else {
+                    permsNamed.add(new NamedPermission(perm.getName(), naming));
+                    resourcesToRelease.add(resource);
+                }
             }
         }
-        return new Cleanup(permsToDelete, permsToKeep, resourcesToReset, resourcesToRelease);
+        return new Cleanup(permsToDelete, permsToKeep, permsNamed, resourcesToReset, resourcesToRelease);
+    }
+
+    /** The names of the policies other than this one, active or not, with a condition that names the permission. */
+    private List<String> otherPoliciesNaming(Permission permission, Long policyId) {
+        return policyRepository.findPoliciesReferencing(
+                        List.of(PermissionAuthority.authorityOf(permission.getName()), permission.getName())).stream()
+                .filter(other -> !Objects.equals(other.getId(), policyId))
+                .map(Policy::getName)
+                .toList();
     }
 
     /** The managed resources of the policy's targets and conditions that no other policy targets. */

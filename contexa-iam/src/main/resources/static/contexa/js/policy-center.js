@@ -3678,6 +3678,12 @@ PolicyCenter.DeleteModal = {
                 lines.push(PolicyCenter._i18n('deleteImpactKept', 'These permissions stay, because accounts or groups were given them: {0}')
                     .replace('{0}', impact.keptPermissions.join(', ')));
             }
+            if ((impact.namedPermissions || []).length) {
+                lines.push(PolicyCenter._i18n('deleteImpactNamed', 'These permissions stay, because other policies name them in their conditions: {0}')
+                    .replace('{0}', () => impact.namedPermissions.map(function(named) {
+                        return named.name + ' (' + named.policies.join(', ') + ')';
+                    }).join(', ')));
+            }
             if ((impact.openedTargets || []).length) {
                 lines.push(PolicyCenter._i18n('deleteImpactOpened', 'No other policy guards these: {0}. Once this policy is deleted, every signed-in user can open them.')
                     .replace('{0}', impact.openedTargets.join(', ')));

@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.Map;
 
 import io.contexa.contexacommon.json.ContexaJsonMappers;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.KeptGrant;
+import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessActionResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -77,6 +79,19 @@ class SeedTextResponseAdviceTest {
         assertThat(write(saved, "POST")).isSameAs(saved);
         assertThat(advice.supports(null, StringHttpMessageConverter.class)).isFalse();
         assertThat(advice.supports(null, JacksonJsonHttpMessageConverter.class)).isTrue();
+    }
+
+    @Test
+    @DisplayName("What the access center says of a change shows the seed texts in the language of the page")
+    void whatTheAccessCenterSaysOfAChange() {
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
+        Object body = new AccessActionResponse(true, "saved", null, null, null,
+                List.of(new KeptGrant("DELETE", List.of(GROUP_KO), List.of("kim"))));
+
+        JsonNode kept = ((JsonNode) write(body, "POST")).get("keptGrants").get(0);
+
+        assertThat(kept.get("groups").get(0).asText()).isEqualTo("Development division");
+        assertThat(kept.get("accounts").get(0).asText()).isEqualTo("kim");
     }
 
     private Object write(Object body, String method) {

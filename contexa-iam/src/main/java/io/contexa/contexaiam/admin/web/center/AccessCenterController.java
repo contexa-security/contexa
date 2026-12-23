@@ -30,6 +30,7 @@ import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessUserSum
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.UpdateRolePermissionsRequest;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.UpdateUserGroupsRequest;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorException;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.center.service.AccessCenterService;
 import io.contexa.contexaiam.common.ConsoleFault;
 import lombok.RequiredArgsConstructor;
@@ -196,15 +197,16 @@ public class AccessCenterController {
         try {
             // Asked for before the change, while the automatic policy still guards them.
             List<String> opened = accessCenterService.targetsOpenedBy(roleId, request);
+            List<RoleService.KeptGrant> kept = accessCenterService.grantsKeptWithout(roleId, request);
             AccessActionResponse saved = accessCenterService.updateRolePermissions(roleId, request);
             // Asked for after the change has committed: the automatic policy is written from what was saved.
             List<String> blocking = accessCenterService.policiesBlockingAutomaticPolicy(roleId);
             String refusal = accessCenterService.refusalOfAutomaticPolicy(roleId).orElse(null);
             // An automatic policy that is not written stays as it was and guards what it did.
             boolean written = blocking.isEmpty() && refusal == null;
-            return ResponseEntity.ok(written && opened.isEmpty() ? saved
+            return ResponseEntity.ok(written && opened.isEmpty() && kept.isEmpty() ? saved
                     : new AccessActionResponse(saved.success(), saved.message(), blocking.isEmpty() ? null : blocking,
-                            refusal, written ? opened : null));
+                            refusal, written ? opened : null, kept.isEmpty() ? null : kept));
         } catch (Exception e) {
             ConsoleFault.report(e, log, "update the permissions of role " + roleId);
             return ResponseEntity.badRequest().body(new AccessActionResponse(false, ConsoleFault.textOf(e)));

@@ -101,6 +101,15 @@ public interface PermissionRepository extends JpaRepository<Permission, Long> {
     @Query("SELECT rp.role.id FROM RolePermission rp WHERE rp.permission.id = :permissionId ORDER BY rp.role.id")
     List<Long> findRoleIdsHolding(@Param("permissionId") Long permissionId);
 
+    /**
+     * The choices of the permission that groups were left with after losing the role they were made for
+     * ({@link GroupRepository#deletePermissionsOfRolesNotHeld}): they give nobody the permission, yet reference it.
+     */
+    @Modifying
+    @Query("DELETE FROM GroupRolePermission grp WHERE grp.permission.id = :permissionId AND NOT EXISTS "
+            + "(SELECT 1 FROM GroupRole held WHERE held.group.id = grp.group.id AND held.role.id = grp.role.id)")
+    void deleteGroupAssignmentsOfRolesNotHeld(@Param("permissionId") Long permissionId);
+
     /** How many roles given to groups carry the permission with them. */
     @Query("SELECT COUNT(grp) FROM GroupRolePermission grp WHERE grp.permission.id = :permissionId")
     long countGroupAssignments(@Param("permissionId") Long permissionId);

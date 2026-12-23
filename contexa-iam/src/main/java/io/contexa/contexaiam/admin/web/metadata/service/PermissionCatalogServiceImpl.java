@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.admin.web.metadata.service;
 
 import java.util.Locale;
+import io.contexa.contexaiam.common.event.dto.RolePermissionsChangedEvent;
 import io.contexa.contexaiam.domain.dto.PermissionDto;
 import io.contexa.contexaiam.security.xacml.pap.service.PolicyService;
 import io.contexa.contexacommon.entity.ManagedResource;
@@ -24,6 +25,8 @@ import io.contexa.contexacommon.repository.PermissionRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ApplicationEventPublisherAware;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.data.domain.Page;
@@ -38,12 +41,20 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RequiredArgsConstructor
-public class PermissionCatalogServiceImpl implements PermissionCatalogService {
+public class PermissionCatalogServiceImpl implements PermissionCatalogService, ApplicationEventPublisherAware {
 
     private final PermissionRepository permissionRepository;
     private final ModelMapper modelMapper;
     private final PolicyService policyService;
     private final MessageSource messageSource;
+
+    /** Has the automatic policies of the roles written again; without it they are at the next change of the role. */
+    private ApplicationEventPublisher eventPublisher;
+
+    @Override
+    public void setApplicationEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     private String msg(String key, Object... args) {
         return messageSource.getMessage(key, args, LocaleContextHolder.getLocale());
@@ -71,11 +82,27 @@ public class PermissionCatalogServiceImpl implements PermissionCatalogService {
         }
         permission.setActionType(actionType);
         permission.setManagedResource(resource);
-        if (linked == null) {
+        boolean adopted = linked == null && permission.getId() != null;
+        if (linked == null && !adopted) {
             permission.setAutoCreated(true);
         }
 
-        return permissionRepository.save(permission);
+        Permission saved = permissionRepository.save(permission);
+        if (adopted) {
+            guardedByRolesHolding(saved);
+        }
+        return saved;
+    }
+
+    /**
+     * A permission that was there before the resource, made by an administrator or left by a resource that is gone, may be
+     * held by roles already: their automatic policies guard the resource from now on. The listener runs after the commit.
+     */
+    private void guardedByRolesHolding(Permission permission) {
+        if (eventPublisher != null) {
+            permissionRepository.findRoleIdsHolding(permission.getId())
+                    .forEach(roleId -> eventPublisher.publishEvent(new RolePermissionsChangedEvent(roleId)));
+        }
     }
 
     /**

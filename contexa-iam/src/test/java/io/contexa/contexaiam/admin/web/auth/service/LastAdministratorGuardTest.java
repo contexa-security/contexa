@@ -168,6 +168,17 @@ class LastAdministratorGuardTest {
     }
 
     @Test
+    void aGroupThatIsSwitchedOffMakesNoAdministrator() {
+        administrators.setEnabled(false);
+        Users stand = account(3L, "stand-in", administrators);
+        when(users.countEnabledOwnAccountsHoldingAnyRole(anyLong(), any())).thenReturn(0L);
+
+        userManagement.modifyUser(form(stand, false));
+
+        verify(users).save(stand);
+    }
+
+    @Test
     void anAdministratorByTheRoleHierarchyIsOne() {
         Users chief = account(1L, "chief", supervisors);
         noOtherAdministrator();

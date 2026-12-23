@@ -246,6 +246,12 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
            "WHERE p.isActive = true AND LOCATE(:text, c.expression) > 0")
     List<Object[]> findActiveConditionsContainingText(@Param("text") String text);
 
+    /** As {@link #findActiveConditionsContainingText}, of every policy, active or not. */
+    @Query("SELECT p.id, c.expression FROM Policy p " +
+           "JOIN p.rules r JOIN r.conditions c " +
+           "WHERE LOCATE(:text, c.expression) > 0")
+    List<Object[]> findConditionsContainingText(@Param("text") String text);
+
     /**
      * The active policies with a condition that has a SpEL literal exactly equal to one of the names: the policies a
      * role or permission is named in. A name that is only a part of a longer literal does not count, so the policies
@@ -253,12 +259,24 @@ public interface PolicyRepository extends JpaRepository<Policy, Long> {
      * that doubles the quote.
      */
     default List<Policy> findActivePoliciesReferencing(Collection<String> names) {
+        return referencing(names, this::findActiveConditionsContainingText);
+    }
+
+    /**
+     * As {@link #findActivePoliciesReferencing}, of every policy: one that waits for its approval or is switched off names
+     * what it will ask for once it is active.
+     */
+    default List<Policy> findPoliciesReferencing(Collection<String> names) {
+        return referencing(names, this::findConditionsContainingText);
+    }
+
+    private List<Policy> referencing(Collection<String> names, Function<String, List<Object[]>> conditionsWith) {
         Set<Long> ids = new TreeSet<>();
         for (String name : new LinkedHashSet<>(names)) {
             if (name == null || name.isEmpty()) {
                 continue;
             }
-            for (Object[] condition : findActiveConditionsContainingText(SpelLiteral.quote(name))) {
+            for (Object[] condition : conditionsWith.apply(SpelLiteral.quote(name))) {
                 if (SpelLiteral.holds((String) condition[1], name)) {
                     ids.add((Long) condition[0]);
                 }

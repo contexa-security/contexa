@@ -25,9 +25,14 @@ import java.util.List;
  *                           from the roles that hold them
  * @param keptPermissions    the names of the permissions made for its resources that stay, because an account or a group
  *                           was given them
+ * @param namedPermissions   the permissions made for its resources that stay, because another policy names them
  * @param openedTargets      the addresses and methods the policy guards and no other policy does: {@code GET /orders},
  *                           {@code /orders} for one of every HTTP method. Without it every signed-in user reaches them
  */
 public record PolicyDeletionImpact(String policyName, List<String> removedPermissions, List<String> keptPermissions,
-                                   List<String> openedTargets) {
+                                   List<NamedPermission> namedPermissions, List<String> openedTargets) {
+
+    /** A permission and the policies whose conditions name it. */
+    public record NamedPermission(String name, List<String> policies) {
+    }
 }
