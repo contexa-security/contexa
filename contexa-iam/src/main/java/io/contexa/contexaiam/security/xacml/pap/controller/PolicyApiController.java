@@ -23,13 +23,20 @@ import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.security.xacml.pap.service.BusinessPolicyService;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
+import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Qualifier;
+import tools.jackson.core.JacksonException;
+
+import java.util.Objects;
 
 @Slf4j
 @RestController
@@ -39,11 +46,14 @@ public class PolicyApiController {
 
     private final BusinessPolicyService businessPolicyService;
     private final ModelMapper modelMapper;
+    private final MessageSource messageSource;
 
 
-    public PolicyApiController(BusinessPolicyService businessPolicyService, @Qualifier("contexaModelMapper") ModelMapper modelMapper) {
+    public PolicyApiController(BusinessPolicyService businessPolicyService, @Qualifier("contexaModelMapper") ModelMapper modelMapper,
+                               MessageSource messageSource) {
         this.businessPolicyService = businessPolicyService;
         this.modelMapper = modelMapper;
+        this.messageSource = messageSource;
     }
 
     @PostMapping("/build-from-business-rule")
@@ -61,6 +71,23 @@ public class PolicyApiController {
             
             return ResponseEntity.badRequest().body(new ErrorBody(ConsoleFault.textOf(e)));
         }
+    }
+
+    /** A body that is no policy, told with the field whose value cannot be read: an effect that does not exist, say. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorBody> unreadablePolicy(HttpMessageNotReadableException e) {
+        log.warn("The console refused to create a policy from a business rule: {}", e.getMessage());
+        String field = null;
+        for (Throwable cause = e; cause != null && field == null; cause = cause.getCause()) {
+            if (cause instanceof JacksonException unreadable) {
+                field = unreadable.getPath().stream().map(JacksonException.Reference::getPropertyName).filter(Objects::nonNull)
+                        .findFirst().orElse(null);
+            }
+        }
+        String reason = "effect".equals(field) ? messageSource.getMessage("msg.policy.body.effect", null, LocaleContextHolder.getLocale())
+                : field != null ? messageSource.getMessage("msg.policy.body.field", new Object[]{field}, LocaleContextHolder.getLocale())
+                : messageSource.getMessage("msg.policy.body.unreadable", null, LocaleContextHolder.getLocale());
+        return ResponseEntity.badRequest().body(new ErrorBody(reason));
     }
 
 }

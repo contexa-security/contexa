@@ -21,6 +21,7 @@ import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaiam.aiam.service.DataIngestionServiceImpl;
 import io.contexa.contexaiam.aiam.strategy.ConditionTemplateDiagnosisStrategy;
 import io.contexa.contexaiam.aiam.strategy.PolicyGenerationDiagnosisStrategy;
+import io.contexa.contexaiam.aiam.strategy.PolicyInterpretationStrategy;
 import io.contexa.contexaiam.aiam.strategy.ResourceNamingDiagnosisStrategy;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,7 @@ class IamAiamServiceStrategyAutoConfigurationTest {
             assertThat(context).doesNotHaveBean(DataIngestionServiceImpl.class);
             assertThat(context).hasSingleBean(ConditionTemplateDiagnosisStrategy.class);
             assertThat(context).hasSingleBean(PolicyGenerationDiagnosisStrategy.class);
+            assertThat(context).hasSingleBean(PolicyInterpretationStrategy.class);
             assertThat(context).hasSingleBean(ResourceNamingDiagnosisStrategy.class);
         });
     }

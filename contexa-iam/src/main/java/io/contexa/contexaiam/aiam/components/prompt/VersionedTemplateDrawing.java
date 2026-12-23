@@ -65,8 +65,14 @@ final class VersionedTemplateDrawing {
         StringBuilder info = new StringBuilder();
         if (items.roles() != null && !items.roles().isEmpty()) {
             info.append(item(version, part, "role-list")).append('\n');
-            items.roles().forEach(role ->
-                    info.append(String.format(Locale.ROOT, "- %s (ID: %d)\n", role.name(), role.id())));
+            items.roles().forEach(role -> {
+                info.append(String.format(Locale.ROOT, "- %s (ID: %d)", role.name(), role.id()));
+                // People name a role by what it is for, which its name alone may not say.
+                if (role.description() != null && !role.description().isBlank()) {
+                    info.append(": ").append(role.description().strip().replaceAll("\\s+", " "));
+                }
+                info.append('\n');
+            });
         }
         if (items.permissions() != null && !items.permissions().isEmpty()) {
             info.append('\n').append(item(version, part, "permission-list")).append('\n');

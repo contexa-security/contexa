@@ -276,8 +276,7 @@ public class PolicyCenterController {
             return ResponseEntity.ok(policyCenterAnalysisService.validateAIPolicy(policyId));
         } catch (Exception e) {
             ConsoleFault.report(e, log, "validate AI policy " + policyId);
-            return ResponseEntity.ok(new PolicyAiValidationResponse(
-                    List.of(), false, ConsoleFault.textOf(e)));
+            return ResponseEntity.ok(PolicyAiValidationResponse.failed(policyId, ConsoleFault.textOf(e)));
         }
     }
 }

@@ -20,6 +20,7 @@ import io.contexa.contexacore.std.labs.AILabFactory;
 import io.contexa.contexaiam.aiam.service.DataIngestionServiceImpl;
 import io.contexa.contexaiam.aiam.strategy.ConditionTemplateDiagnosisStrategy;
 import io.contexa.contexaiam.aiam.strategy.PolicyGenerationDiagnosisStrategy;
+import io.contexa.contexaiam.aiam.strategy.PolicyInterpretationStrategy;
 import io.contexa.contexaiam.aiam.strategy.ResourceNamingDiagnosisStrategy;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -55,6 +56,12 @@ public class IamAiamServiceStrategyAutoConfiguration {
     @ConditionalOnMissingBean
     public PolicyGenerationDiagnosisStrategy policyGenerationDiagnosisStrategy(AILabFactory labFactory) {
         return new PolicyGenerationDiagnosisStrategy(labFactory);
+    }
+
+    @Bean(name = "contexaPolicyInterpretationStrategy")
+    @ConditionalOnMissingBean
+    public PolicyInterpretationStrategy policyInterpretationStrategy(AILabFactory labFactory) {
+        return new PolicyInterpretationStrategy(labFactory);
     }
 
     @Bean(name = "contexaResourceNamingDiagnosisStrategy")
