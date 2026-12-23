@@ -8,12 +8,11 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Fixed
 
-- **On Windows with Java 21, 22 or 23, Contexa no longer turns virtual threads on.** These Java versions, the latest update of
-  Java 21 included, can end the process without a log line or an error file (exit code `0xC0000005`) when a virtual thread
-  goes on after a wait (JDK-8335362, fixed in Java 24). Repeated sign-ins ended the server. There the application now runs on
-  platform threads as it does without Contexa, and one line at startup says so; everywhere else the default stays `true`. An
-  application that sets `spring.threads.virtual.enabled=true` itself keeps its value and gets a warning. **Check:** 0.3.0 turns
-  them on there; until the update set `spring.threads.virtual.enabled=false` on such a server.
+- **A server on Windows with Java 21, 22 or 23 no longer ends in the middle of its work.** These Java versions, the latest
+  update of Java 21 included, can end the process without a log line or an error file (exit code `0xC0000005`) when a
+  virtual thread goes on after a wait (JDK-8335362, fixed in Java 24), and 0.3.0 turned virtual threads on: repeated sign-ins
+  ended the server. Contexa no longer turns them on (see Changed), and an application that turns them on itself there gets a
+  warning at startup. **Check:** with 0.3.0 set `spring.threads.virtual.enabled=false` on such a server.
 - A sign-in that still waits for its second factor no longer passes a security filter chain of the application. Before,
   such a chain read the pending sign-in from the session like a finished one, so behind a chain that asks only for an
   authenticated user, such as one narrowed with `securityMatcher`, the password alone reached its pages. The pending
@@ -321,6 +320,12 @@ The format is based on Keep a Changelog and the project follows semantic version
 
 ### Changed
 
+- **Contexa no longer turns virtual threads on.** 0.3.0 gave `spring.threads.virtual.enabled` the default `true` on Java 21 or
+  later. The key is Spring Boot's, so with it the application's web server and task executors changed their threads too. Now
+  Contexa gives it no value: the application keeps the threads it had without Contexa, and Contexa's own pools run on
+  platform threads with the same sizes. An application that sets `spring.threads.virtual.enabled=true` runs on virtual
+  threads as before, Contexa's pools included. **Check:** set it to `true` to keep the virtual threads 0.3.0 gave you; without
+  them `server.tomcat.threads.max` again limits how many requests run at once.
 - **The MFA configuration moved from `/api/mfa/config` to `/contexa/api/mfa/config`, under Contexa's own paths.** An
   application that had `GET /api/mfa/config` itself did not start with Contexa ("Ambiguous mapping"). Now it starts and
   answers there itself, under its own security rules. While the application has nothing at the former address, a request

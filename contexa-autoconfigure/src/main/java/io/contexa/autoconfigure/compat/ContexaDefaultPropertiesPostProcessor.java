@@ -36,16 +36,6 @@ public class ContexaDefaultPropertiesPostProcessor implements EnvironmentPostPro
  
     static final String SOURCE_NAME = "contexaDefaultProperties";
 
-    private final boolean virtualThreadsCanEndTheJvm;
-
-    public ContexaDefaultPropertiesPostProcessor() {
-        this(ContexaVirtualThreads.canEndThisJvm());
-    }
-
-    ContexaDefaultPropertiesPostProcessor(boolean virtualThreadsCanEndTheJvm) {
-        this.virtualThreadsCanEndTheJvm = virtualThreadsCanEndTheJvm;
-    }
-
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         environment.getPropertySources().addLast(
@@ -68,13 +58,8 @@ public class ContexaDefaultPropertiesPostProcessor implements EnvironmentPostPro
         defaults.put("contexa.vectorstore.pgvector.initialize-schema", "true");
         defaults.put("contexa.vectorstore.pgvector.schema-name", "public");
         defaults.put("contexa.vectorstore.pgvector.table-name", "ctxa_vector_store");
-        // Virtual threads for the web server and Spring's task executors. Spring Boot reads this key only when the Java version is 21
-        // or newer, so the same default has no effect on Java 17; an application that sets the key itself keeps its value.
-        // Not on a JVM that virtual threads can end (Java 21 to 23 on Windows): there the threads stay as they are without
-        // Contexa, and VirtualThreadsStartupNotice says so.
-        if (!virtualThreadsCanEndTheJvm) {
-            defaults.put("spring.threads.virtual.enabled", "true");
-        }
+        // No default for spring.threads.virtual.enabled: the key is the application's, for its web server and task executors
+        // too. Contexa's own pools follow the value the application gives it (ContexaVirtualThreads).
         addExplicitModelSelectionDefaults(environment, defaults);
         return defaults;
     }
