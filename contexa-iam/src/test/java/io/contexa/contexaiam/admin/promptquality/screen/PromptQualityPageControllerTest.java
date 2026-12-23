@@ -48,7 +48,7 @@ class PromptQualityPageControllerTest {
     private final PromptQualityNavCounts counts = new PromptQualityNavCounts(() -> null, () -> null, () -> null,
             () -> null, () -> null, null);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new PromptQualityPageController(messages(),
-                    ContexaJsonMappers.mapper())).setControllerAdvice(new PromptQualityNavAdvice(counts)).build();
+                    ContexaJsonMappers.mapper())).setControllerAdvice(new PromptQualityNavAdvice(counts, () -> true)).build();
 
     PromptQualityPageControllerTest() {
         admin.setAuthenticated(true);

@@ -22,6 +22,7 @@ import io.contexa.contexacommon.entity.AdminMenuRole;
 import io.contexa.contexacommon.repository.AdminMenuRepository;
 import io.contexa.contexaiam.admin.web.menu.dto.AdminMenuIcon;
 import io.contexa.contexaiam.admin.web.menu.dto.AdminMenuUrl;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -38,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class AdminMenuService {
@@ -55,11 +57,40 @@ public class AdminMenuService {
             new String[] {"menu.zerotrust.operations", "/contexa/admin/zero-trust/operations", "zero-trust-operations"},
             new String[] {"menu.zerotrust.bridge", "/contexa/admin/zero-trust/bridge", "zero-trust-bridge"});
 
+    /**
+     * The menus of the enterprise edition and of the SaaS, each group ahead of what lies under it. The seed
+     * (data-menu.sql) holds the core menus only and runs first, so these are added beside it, where they are switched on.
+     */
+    static final List<EditionMenu> EDITION_MENUS = List.of(
+            new EditionMenu("ENTERPRISE", "menu.nav.enterprise", null, null, 9, "enterprise"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.zerotrust", "/contexa/admin/enterprise/zerotrust", "security", 6, "enterprise-zerotrust"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.incidents", "/contexa/admin/enterprise/incidents", "security", 7, "enterprise-incidents"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.home", "/contexa/admin/enterprise", "enterprise", 1, "enterprise-home"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.approvals", "/contexa/admin/enterprise/approvals", "enterprise", 2, "enterprise-approvals"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.mcp", "/contexa/admin/enterprise/mcp", "enterprise", 3, "enterprise-mcp"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.permits", "/contexa/admin/enterprise/permits", "enterprise", 4, "enterprise-permits"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.executions", "/contexa/admin/enterprise/executions", "enterprise", 5, "enterprise-executions"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.playbooks", "/contexa/admin/enterprise/playbooks", "enterprise", 6, "enterprise-playbooks"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.metrics", "/contexa/admin/enterprise/metrics", "enterprise", 7, "enterprise-metrics"),
+            new EditionMenu("ENTERPRISE", "menu.enterprise.integration", "/contexa/admin/enterprise/integration", "enterprise", 8, "enterprise-integration"),
+            new EditionMenu("SAAS", "menu.nav.saas", null, null, 10, "saas"),
+            new EditionMenu("SAAS", "menu.saas.tenants", "/contexa/admin/saas/tenants", "saas", 1, "saas-platform-tenants"),
+            new EditionMenu("SAAS", "menu.saas.billing", "/contexa/admin/saas/billing", "saas", 2, "saas-platform-billing"),
+            new EditionMenu("SAAS", "menu.saas.dedicated", "/contexa/admin/saas/dedicated", "saas", 3, "saas-platform-dedicated"),
+            new EditionMenu("SAAS", "menu.saas.release.governance", "/contexa/admin/saas/release-governance", "saas", 4, "saas-release-governance"),
+            new EditionMenu("SAAS", "menu.saas.tenant.workspace", "/contexa/admin/saas/tenant/workspace", "saas", 5, "saas-tenant-workspace"),
+            new EditionMenu("SAAS", "menu.saas.learning", "/contexa/admin/saas/learning/overview", "saas", 6, "saas-learning-overview"));
+
+    /** A menu of an edition; the group is the data page of the menu it lies under, null for a group itself. */
+    record EditionMenu(String type, String name, String url, String group, int order, String dataPage) {
+    }
+
     private final AdminMenuRepository menuRepository;
     private final AdminMenuQueryCache menuQueryCache;
     private final boolean enterpriseEnabled;
     private final boolean saasEnabled;
     private volatile Runnable menusChanged = () -> { };
+    private volatile Predicate<String> screenHere = dataPage -> true;
 
     public AdminMenuService(AdminMenuRepository menuRepository,
                             AdminMenuQueryCache menuQueryCache,
@@ -77,6 +108,14 @@ public class AdminMenuService {
      */
     public void onMenusChanged(Runnable hook) {
         this.menusChanged = hook != null ? hook : () -> { };
+    }
+
+    /**
+     * Sets which menus, by their data page, have their screen in this application. The others are shown nowhere, as they
+     * would open an address that answers nothing.
+     */
+    public void showMenusWithScreen(Predicate<String> screenHere) {
+        this.screenHere = screenHere != null ? screenHere : dataPage -> true;
     }
 
     /**
@@ -98,7 +137,7 @@ public class AdminMenuService {
     }
 
     /**
-     * Initialize default menus if the table is empty and backfill new enterprise/saas menus in existing deployments.
+     * Initialize the core menus if the table is empty, and add the menus of the editions that are switched on and not there yet.
      */
     @Transactional(transactionManager = "contexaTransactionManager")
     public void initializeDefaultMenusIfEmpty() {
@@ -110,8 +149,6 @@ public class AdminMenuService {
             Long securityId = createMenu("menu.nav.security", null, svgEye(), null, 5, "CORE", "security");
             Long agentsId = createMenu("menu.nav.agents", null, svgAgents(), null, 6, "CORE", "agents");
             Long aiMonitorId = createMenu("menu.nav.aiMonitor", null, svgAiMonitor(), null, 7, "CORE", "ai-monitor");
-            Long enterpriseId = createMenu("menu.nav.enterprise", null, svgBuilding(), null, 9, "ENTERPRISE", "enterprise");
-            Long saasId = createMenu("menu.nav.saas", null, svgCloud(), null, 10, "SAAS", "saas");
 
             createMenu("menu.policy.center", "/contexa/admin/policy-center", "", policyId, 1, "CORE", "policy-center");
             createMenu("menu.access.center", "/contexa/admin/access-center", "", accessId, 1, "CORE", "access-center");
@@ -133,26 +170,11 @@ public class AdminMenuService {
                 String[] menu = ZERO_TRUST_MENUS.get(i);
                 createMenu(menu[0], menu[1], "", aiMonitorId, i + 1, "CORE", menu[2]);
             }
-            createMenu("menu.enterprise.zerotrust", "/contexa/admin/enterprise/zerotrust", "", securityId, 6, "ENTERPRISE", "enterprise-zerotrust");
-            createMenu("menu.enterprise.incidents", "/contexa/admin/enterprise/incidents", "", securityId, 7, "ENTERPRISE", "enterprise-incidents");
-            createMenu("menu.enterprise.home", "/contexa/admin/enterprise", "", enterpriseId, 1, "ENTERPRISE", "enterprise-home");
-            createMenu("menu.enterprise.approvals", "/contexa/admin/enterprise/approvals", "", enterpriseId, 2, "ENTERPRISE", "enterprise-approvals");
-            createMenu("menu.enterprise.mcp", "/contexa/admin/enterprise/mcp", "", enterpriseId, 3, "ENTERPRISE", "enterprise-mcp");
-            createMenu("menu.enterprise.permits", "/contexa/admin/enterprise/permits", "", enterpriseId, 4, "ENTERPRISE", "enterprise-permits");
-            createMenu("menu.enterprise.executions", "/contexa/admin/enterprise/executions", "", enterpriseId, 5, "ENTERPRISE", "enterprise-executions");
-            createMenu("menu.enterprise.playbooks", "/contexa/admin/enterprise/playbooks", "", enterpriseId, 6, "ENTERPRISE", "enterprise-playbooks");
-            createMenu("menu.enterprise.metrics", "/contexa/admin/enterprise/metrics", "", enterpriseId, 7, "ENTERPRISE", "enterprise-metrics");
-            createMenu("menu.enterprise.integration", "/contexa/admin/enterprise/integration", "", enterpriseId, 8, "ENTERPRISE", "enterprise-integration");
-            createMenu("menu.saas.tenants", "/contexa/admin/saas/tenants", "", saasId, 1, "SAAS", "saas-platform-tenants");
-            createMenu("menu.saas.billing", "/contexa/admin/saas/billing", "", saasId, 2, "SAAS", "saas-platform-billing");
-            createMenu("menu.saas.dedicated", "/contexa/admin/saas/dedicated", "", saasId, 3, "SAAS", "saas-platform-dedicated");
-            createMenu("menu.saas.release.governance", "/contexa/admin/saas/release-governance", "", saasId, 4, "SAAS", "saas-release-governance");
-            createMenu("menu.saas.tenant.workspace", "/contexa/admin/saas/tenant/workspace", "", saasId, 5, "SAAS", "saas-tenant-workspace");
         }
 
         deduplicateMenusByDataPage();
         ensureAiMonitorMenus();
-        ensureLearningMenus();
+        ensureEditionMenus();
     }
 
     private void deduplicateMenusByDataPage() {
@@ -193,13 +215,47 @@ public class AdminMenuService {
         menuQueryCache.invalidate();
     }
 
-    private void ensureLearningMenus() {
-        if (!enterpriseEnabled || !saasEnabled) {
+    private void ensureEditionMenus() {
+        EDITION_MENUS.stream().filter(menu -> isMenuTypeAllowed(menu.type())).forEach(this::ensureEditionMenu);
+    }
+
+    /**
+     * Adds the menu when it is not there. One that is there gets its present name, address and place in the tree; its order
+     * and whether it is on stay as the administrators left them.
+     */
+    private void ensureEditionMenu(EditionMenu menu) {
+        Long parentId = null;
+        if (menu.group() != null) {
+            parentId = storedMenu(menu.group()).map(AdminMenu::getId).orElse(null);
+            if (parentId == null) {
+                return;
+            }
+        }
+        String icon = "enterprise".equals(menu.dataPage()) ? svgBuilding() : "saas".equals(menu.dataPage()) ? svgCloud() : "";
+        Optional<AdminMenu> stored = storedMenu(menu.dataPage());
+        if (stored.isEmpty()) {
+            try {
+                createMenu(menu.name(), menu.url(), icon, parentId, menu.order(), menu.type(), menu.dataPage());
+            } catch (DataIntegrityViolationException raced) {
+                // Another node that starts at the same moment has just added it.
+                if (storedMenu(menu.dataPage()).isEmpty()) {
+                    throw raced;
+                }
+            }
             return;
         }
-        // After the prompt quality group (8, data-menu.sql) and the enterprise group (9): each top menu has its own order.
-        Long saasId = ensureMenu("menu.nav.saas", null, svgCloud(), null, 10, "SAAS", "saas");
-        ensureMenu("menu.saas.learning", "/contexa/admin/saas/learning/overview", "", saasId, 6, "SAAS", "saas-learning-overview");
+        AdminMenu present = stored.get();
+        present.setName(menu.name());
+        present.setUrl(menu.url());
+        present.setIcon(icon);
+        present.setParentId(parentId);
+        present.setMenuType(menu.type());
+        menuRepository.save(present);
+        menuQueryCache.invalidate();
+    }
+
+    private Optional<AdminMenu> storedMenu(String dataPage) {
+        return menuRepository.findAllByDataPageOrderByIdAsc(dataPage).stream().findFirst();
     }
 
     private void ensureAiMonitorMenus() {
@@ -276,7 +332,7 @@ public class AdminMenuService {
 
         List<AdminMenu> filtered = allMenus.stream()
                 .filter(AdminMenu::isEnabled)
-                .filter(this::isMenuVisibleInCurrentEdition)
+                .filter(this::isMenuVisibleHere)
                 .filter(m -> isMenuAllowedForUser(m, userAuthorities))
                 .toList();
 
@@ -289,7 +345,7 @@ public class AdminMenuService {
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public List<AdminMenu> getAllMenus() {
         return menuQueryCache.findAllWithRoles().stream()
-                .filter(this::isMenuVisibleInCurrentEdition)
+                .filter(this::isMenuVisibleHere)
                 .toList();
     }
 
@@ -386,35 +442,12 @@ public class AdminMenuService {
         return true;
     }
 
-    private boolean isMenuVisibleInCurrentEdition(AdminMenu menu) {
-        if (!isMenuTypeAllowed(menu.getMenuType())) {
-            return false;
-        }
-        return !isEnterprisePromptQualityCoreChild(menu);
-    }
-
-    private boolean isEnterprisePromptQualityCoreChild(AdminMenu menu) {
-        return enterpriseEnabled
-                && menu.getParentId() != null
-                && "CORE".equals(normalizeMenuType(menu.getMenuType()))
-                && isPromptQualityMenu(menu);
-    }
-
-    private boolean isPromptQualityMenu(AdminMenu menu) {
-        String name = normalizeMenuText(menu.getName());
-        String url = normalizeMenuText(menu.getUrl());
-        String dataPage = normalizeMenuText(menu.getDataPage());
-        return name.startsWith("menu.pqa.")
-                || url.contains("/prompt-quality")
-                || dataPage.startsWith("prompt-quality");
+    private boolean isMenuVisibleHere(AdminMenu menu) {
+        return isMenuTypeAllowed(menu.getMenuType()) && screenHere.test(menu.getDataPage());
     }
 
     private String normalizeMenuType(String menuType) {
         return menuType == null ? "" : menuType.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private String normalizeMenuText(String text) {
-        return text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
     }
 
     private boolean isMenuAllowedForUser(AdminMenu menu, Set<String> userAuthorities) {

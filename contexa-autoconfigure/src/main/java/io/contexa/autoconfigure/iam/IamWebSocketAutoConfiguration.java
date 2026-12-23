@@ -15,6 +15,7 @@
  */
 package io.contexa.autoconfigure.iam;
 
+import io.contexa.contexacommon.security.ContexaConsolePaths;
 import io.contexa.contexaiam.aiam.config.WebSocketConfig;
 import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import lombok.extern.slf4j.Slf4j;
@@ -62,9 +63,9 @@ public class IamWebSocketAutoConfiguration {
         public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
             List<String> taken = NAMES.stream().filter(context.getBeanFactory()::containsBean).toList();
             if (!taken.isEmpty()) {
-                log.warn("Contexa's console WebSocket (/ws-soar) is not started: the application has beans named {}, the names of Spring's message "
+                log.warn("Contexa's console WebSocket ({}) is not started: the application has beans named {}, the names of Spring's message "
                         + "broker beans, which Contexa's broker would define again. Rename them, or switch the console WebSocket off with "
-                        + "contexa.iam.websocket.enabled=false to silence this message.", taken);
+                        + "contexa.iam.websocket.enabled=false to silence this message.", ContexaConsolePaths.WEB_SOCKET, taken);
             }
             return taken.isEmpty();
         }

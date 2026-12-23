@@ -117,7 +117,7 @@ class IamWebSocketCoexistenceTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean("userRegistry")).as("the application's own bean of that name").isEqualTo("the application's registry");
             assertThat(context).as("no broker of Contexa's in an application that uses the name").doesNotHaveBean("clientInboundChannel");
-            assertThat(output).as("never silently").contains("/ws-soar", "userRegistry", "contexa.iam.websocket.enabled=false");
+            assertThat(output).as("never silently").contains("(/contexa/admin/api/ws-soar)", "userRegistry", "contexa.iam.websocket.enabled=false");
         });
     }
 
@@ -126,7 +126,7 @@ class IamWebSocketCoexistenceTest {
         autoConfigured(ApplicationWithItsOwnUserRegistry.class).withPropertyValues("contexa.iam.websocket.enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).doesNotHaveBean("clientInboundChannel");
-            assertThat(output).doesNotContain("console WebSocket (/ws-soar) is not started");
+            assertThat(output).doesNotContain("console WebSocket (/contexa/admin/api/ws-soar) is not started");
         });
     }
 

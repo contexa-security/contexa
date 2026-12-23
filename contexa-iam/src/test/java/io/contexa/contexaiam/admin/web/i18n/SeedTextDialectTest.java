@@ -39,6 +39,8 @@ class SeedTextDialectTest {
 
     private static final String PAGE = "<ul><li th:text=\"${name}\">x</li><li>  " + GROUP_KO + "  </li></ul>"
             + "<input name=\"name\" th:value=\"${name}\"/><textarea name=\"description\" th:text=\"${name}\"></textarea>"
+            + "<textarea name=\"note\" th:text=\"${name}\" readonly></textarea><textarea id=\"typed\" th:text=\"${name}\"></textarea>"
+            + "<textarea id=\"shown\" th:text=\"${name}\" readonly></textarea><b th:text=\"${name}\">x</b>"
             + "<script>var name = '" + GROUP_KO + "';</script>"
             + "<p th:text=\"${quoted}\">x</p>";
 
@@ -61,6 +63,16 @@ class SeedTextDialectTest {
                 "<p>Auto-synchronized policy for role &#39;ROLE_USER&#39;</p>");
         assertThat(render("contexa/admin/groups", Locale.KOREAN)).contains("<li>" + GROUP_KO + "</li>",
                 "<p>역할 &#39;ROLE_USER&#39; 의 자동 동기화 정책</p>");
+    }
+
+    @Test
+    @DisplayName("A text area that is read only and that no form sends back is text the page shows; any other keeps what is stored")
+    void aTextAreaThatOnlyShowsIsWrittenInThePagesLanguage() {
+        String html = render("contexa/admin/policydetails", Locale.ENGLISH);
+
+        assertThat(html).contains("<textarea id=\"shown\" readonly>Development division</textarea><b>Development division</b>",
+                "<textarea name=\"note\" readonly>" + GROUP_KO + "</textarea>",
+                "<textarea id=\"typed\">" + GROUP_KO + "</textarea>");
     }
 
     @Test

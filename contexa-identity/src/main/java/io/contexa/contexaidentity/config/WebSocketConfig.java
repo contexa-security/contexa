@@ -15,6 +15,7 @@
  */
 package io.contexa.contexaidentity.config;
 
+import io.contexa.contexacommon.security.ContexaConsolePaths;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -95,13 +96,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        
-        registry.addEndpoint("/ws-soar")
-                .setAllowedOriginPatterns("*")
+        // Under the console's own API; pages of the same origin only, as Spring has it without a pattern
+        registry.addEndpoint(ContexaConsolePaths.WEB_SOCKET)
                 .setHandshakeHandler(handshakeHandler)
                 .withSockJS();
-
-            }
+    }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {

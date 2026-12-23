@@ -73,7 +73,7 @@
                     </div>
                     <div th:if="${policy.id != null}" style="margin-bottom:0.5rem;">
                         <label class="block text-xs font-semibold mb-1" style="color:#64748b;" th:text="#{admin.policy.detail.friendly.desc}">Friendly Description</label>
-                        <textarea th:field="*{friendlyDescription}" maxlength="2048" class="modern-input" rows="2" style="font-size:0.8125rem;" readonly aria-describedby="friendly-desc-help"></textarea>
+                        <textarea id="friendlyDescription" th:text="*{friendlyDescription}" class="modern-input" rows="2" style="font-size:0.8125rem;" readonly aria-describedby="friendly-desc-help"></textarea>
                         <p id="friendly-desc-help" class="text-xs mt-1" style="color:#64748b;" th:text="#{admin.policy.detail.friendly.desc.help}">Written from the targets and conditions each time the policy is saved.</p>
                     </div>
 

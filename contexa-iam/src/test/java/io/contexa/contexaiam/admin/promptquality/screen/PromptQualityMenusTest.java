@@ -37,9 +37,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * The menus the seed puts in the prompt quality assurance group are the menus of the screens' menu
- * bar, at the same addresses and in the same order. In the open source edition the side menu shows them; with the
- * enterprise edition on, the rule that hides the open source prompt quality menus (the enterprise edition brings its
- * own) hides the new menus as it hides the earlier ones.
+ * bar, at the same addresses and in the same order. The side menu shows them in every edition, as the enterprise edition
+ * has no prompt quality screens of its own; a menu whose screen the application does not have is left out of both.
  */
 class PromptQualityMenusTest {
 
@@ -58,23 +57,29 @@ class PromptQualityMenusTest {
     }
 
     @Test
-    void theOpenSourceEditionShowsTheMenusAndTheEnterpriseEditionHidesThemAsItHidesTheEarlierOnes() throws IOException {
+    void everyEditionShowsTheMenusOfTheGroup() throws IOException {
         List<AdminMenu> menus = new ArrayList<>();
         menus.add(AdminMenu.builder().id(1L).name("menu.nav.pqa").menuOrder(8).menuType("CORE")
                 .dataPage("prompt-quality").build());
         menus.addAll(seededGroup());
 
-        assertThat(tree(menus, false)).singleElement().satisfies(group -> assertThat(group.children())
-                .extracting(MenuNode::name).containsExactly("menu.pqa.status", "menu.pqa.cases", "menu.pqa.measure",
-                        "menu.pqa.versions", "menu.pqa.evidence"));
-        assertThat(tree(menus, true)).singleElement().satisfies(group -> assertThat(group.children()).isEmpty());
+        for (boolean enterprise : new boolean[] {false, true}) {
+            assertThat(tree(menus, enterprise, true)).singleElement().satisfies(group -> assertThat(group.children())
+                    .extracting(MenuNode::name).containsExactly("menu.pqa.status", "menu.pqa.cases", "menu.pqa.measure",
+                            "menu.pqa.versions", "menu.pqa.evidence"));
+            assertThat(tree(menus, enterprise, false)).singleElement().satisfies(group -> assertThat(group.children())
+                    .extracting(MenuNode::url).containsExactlyElementsOf(PromptQualityScreens.menus(false).stream()
+                            .map(PromptQualityScreens.Menu::path).toList()).doesNotContain(PromptQualityScreens.EVIDENCE)
+                    .hasSize(4));
+        }
     }
 
-    private static List<MenuNode> tree(List<AdminMenu> menus, boolean enterprise) {
+    private static List<MenuNode> tree(List<AdminMenu> menus, boolean enterprise, boolean evidenceHere) {
         AdminMenuQueryCache cache = mock(AdminMenuQueryCache.class);
         when(cache.findAllWithRoles()).thenReturn(menus);
-        return new AdminMenuService(mock(AdminMenuRepository.class), cache, enterprise, false)
-                .getMenuTreeForUser(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+        AdminMenuService service = new AdminMenuService(mock(AdminMenuRepository.class), cache, enterprise, false);
+        service.showMenusWithScreen(dataPage -> evidenceHere || !"prompt-quality-evidence".equals(dataPage));
+        return service.getMenuTreeForUser(List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
     }
 
     /** The rows of the seed under the prompt quality group, in their order. */

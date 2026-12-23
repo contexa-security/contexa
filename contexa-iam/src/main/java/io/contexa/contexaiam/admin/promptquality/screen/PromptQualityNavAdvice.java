@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * The menu bar for every page of the prompt quality assurance group, so a screen calls the bar
@@ -34,13 +35,16 @@ public class PromptQualityNavAdvice {
     public static final String ATTRIBUTE = "pqaNav";
 
     private final PromptQualityNavCounts counts;
+    private final BooleanSupplier evidenceHere;
 
-    public PromptQualityNavAdvice(PromptQualityNavCounts counts) {
+    /** @param evidenceHere whether this application has the screen of the sealed evidence */
+    public PromptQualityNavAdvice(PromptQualityNavCounts counts, BooleanSupplier evidenceHere) {
         this.counts = Objects.requireNonNull(counts, "counts");
+        this.evidenceHere = Objects.requireNonNull(evidenceHere, "evidenceHere");
     }
 
     @ModelAttribute(ATTRIBUTE)
     public PromptQualityNav pqaNav(@RequestParam(name = "scope", required = false) String scope, Locale locale) {
-        return new PromptQualityNav(PromptQualityScreens.MENUS, counts::count, scope, locale);
+        return new PromptQualityNav(PromptQualityScreens.menus(evidenceHere.getAsBoolean()), counts::count, scope, locale);
     }
 }
