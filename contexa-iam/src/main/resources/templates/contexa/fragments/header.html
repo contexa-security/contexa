@@ -9,14 +9,14 @@
                 <img th:src="@{/contexa/img/logo.png}" alt="Contexa" class="header-logo" />
             </a>
             <nav class="header-actions flex items-center space-x-2">
-                <a id="homeLink" th:href="@{/contexa/admin/dashboard}" class="nav-link group">
+                <a id="homeLink" th:href="@{/contexa/admin/dashboard}" th:title="#{header.home}" class="nav-link group">
                     <span class="nav-icon"><i class="fas fa-home"></i></span>
                     <span th:text="#{header.home}">Home</span>
                     <span class="nav-glow"></span>
                 </a>
 
                 <th:block sec:authorize="isAnonymous()">
-                    <a id="loginLink" th:href="@{/contexa/admin/login}" class="nav-link group">
+                    <a id="loginLink" th:href="@{/contexa/admin/login}" th:title="#{header.login}" class="nav-link group">
                         <span class="nav-icon"><i class="fas fa-sign-in-alt"></i></span>
                         <span th:text="#{header.login}">Login</span>
                         <span class="nav-glow"></span>
@@ -26,23 +26,25 @@
                 <th:block sec:authorize="isAuthenticated()">
                     <!--/* The console has no profile page of its own: an administrator finds the own account in the user list. */-->
                     <a id="usersLink" sec:authorize="hasAuthority('ROLE_ADMIN')"
-                       th:href="@{/contexa/admin/users(keyword=${#authentication.name})}" class="nav-link group">
+                       th:href="@{/contexa/admin/users(keyword=${#authentication.name})}" th:title="#{header.user.info}"
+                       class="nav-link group">
                         <span class="nav-icon"><i class="fas fa-users"></i></span>
                         <span th:text="#{header.user.info}">User Info</span>
                         <span class="nav-glow"></span>
                     </a>
-                    <a id="adminLink" th:href="@{/contexa/admin/dashboard}" class="nav-link group nav-admin">
+                    <a id="adminLink" th:href="@{/contexa/admin/dashboard}" th:title="#{header.admin}" class="nav-link group nav-admin">
                         <span class="nav-icon"><i class="fas fa-shield-alt"></i></span>
                         <span th:text="#{header.admin}">Admin</span>
                         <span class="nav-glow"></span>
                     </a>
-                    <a th:href="@{/contexa/password-change(username=${#authentication.name})}" class="nav-link group">
+                    <a th:href="@{/contexa/password-change(username=${#authentication.name})}" th:title="#{header.change.password}"
+                       class="nav-link group">
                         <span class="nav-icon"><i class="fas fa-key"></i></span>
                         <span th:text="#{header.change.password}">Change Password</span>
                         <span class="nav-glow"></span>
                     </a>
                     <form th:action="${adminLogoutUrl != null} ? @{${adminLogoutUrl}} : @{/logout}" method="post" class="nav-logout-form">
-                        <button type="submit" class="nav-link group nav-logout">
+                        <button type="submit" th:title="#{header.logout}" class="nav-link group nav-logout">
                             <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
                             <span th:text="#{header.logout}">Logout</span>
                             <span class="nav-glow"></span>
@@ -78,6 +80,26 @@
             white-space: nowrap;
         }
 
+        /* A narrow window: icons only, so the actions fit beside the brand; the names stay for screen readers and as the
+           tips of the icons. */
+        @media (max-width: 1099px) {
+            header .nav-link {
+                padding: 0.5rem;
+            }
+
+            header .nav-link > span:not(.nav-icon):not(.nav-glow) {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                padding: 0;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
+            }
+        }
+
         /* Phones: the side menu is hidden there, so the brand needs no room for it, and the
            actions wrap onto more rows instead of widening every console screen. */
         @media (max-width: 767px) {
@@ -106,23 +128,6 @@
 
             header .header-actions > :not([hidden]) ~ :not([hidden]) {
                 margin-left: 0;
-            }
-
-            /* Icons only, so the actions fit one row; the names stay for screen readers. */
-            header .nav-link {
-                padding: 0.5rem;
-            }
-
-            header .nav-link > span:not(.nav-icon):not(.nav-glow) {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                margin: -1px;
-                padding: 0;
-                overflow: hidden;
-                clip: rect(0, 0, 0, 0);
-                white-space: nowrap;
-                border: 0;
             }
         }
 

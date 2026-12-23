@@ -667,43 +667,6 @@
                             </button>
                         </div>
                     </div>
-
-                    <div class="ai-item-picker-overlay hidden" id="ai-item-picker-overlay">
-                        <div class="ai-item-picker-modal">
-                            <div class="ai-item-picker-header">
-                                <h4 id="ai-item-picker-title" th:text="#{admin.policy.center.create.ai.picker.title}">Select Item</h4>
-                                <button type="button" class="modal-close-x" style="position:static;width:1.75rem;height:1.75rem;" onclick="PolicyCenter.AI.closeItemPicker()">&times;</button>
-                            </div>
-                            <input type="text" class="modern-input mb-3" id="ai-item-picker-search" th:placeholder="#{common.search.placeholder}" placeholder="Search..." />
-                            <div class="ai-item-picker-list" id="ai-item-picker-list"></div>
-                            <div class="ai-item-picker-actions">
-                                <button type="button" class="modern-btn-primary" onclick="PolicyCenter.AI.applyPickerSelection()">
-                                    <i class="fas fa-check"></i> <span th:text="#{common.confirm}">Confirm</span>
-                                </button>
-                                <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.closeItemPicker()" th:text="#{common.cancel}">Cancel</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="ai-confirm-overlay hidden" id="ai-confirm-overlay">
-                        <div class="ai-confirm-modal" style="position:relative;">
-                            <button type="button" class="modal-close-x" onclick="PolicyCenter.AI.closeConfirmModal()">&times;</button>
-                            <h4 class="text-lg font-bold mb-4" style="color: #e2e8f0;">
-                                <i class="fas fa-shield-alt mr-2" style="color: #a78bfa;"></i><span th:text="#{admin.policy.center.create.ai.final.confirm}">Final Confirmation</span>
-                            </h4>
-                            <div id="ai-confirm-summary"></div>
-                            <div id="ai-confirm-warnings"></div>
-                            <div class="ai-confirm-actions">
-                                <button type="button" class="modern-btn-primary" onclick="PolicyCenter.AI.executeSave()">
-                                    <i class="fas fa-check-circle"></i> <span th:text="#{admin.policy.center.create.ai.confirm.save}">Confirm & Save</span>
-                                </button>
-                                <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.closeConfirmModal()" th:text="#{common.cancel}">
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
             </div>
 
@@ -1018,74 +981,112 @@
                 </div>
             </div>
 
-            <div id="ai-validation-modal" class="hidden" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
-                <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:36rem;width:100%;max-height:80vh;overflow-y:auto;">
-                    <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
-                        <i class="fas fa-robot mr-2" style="color:#a78bfa;"></i> <span th:text="#{admin.policy.center.ai.validation.title}">AI Policy Validation</span>
-                    </h3>
-                    <div id="ai-validation-policy" class="hidden mb-6">
-                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.name.ph}">Policy Name</div><div class="ai-confirm-value" id="ai-validation-name"></div></div>
-                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.request}">Request</div><div class="ai-confirm-value" id="ai-validation-request"></div></div>
-                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.manual.effect}">Effect</div><div class="ai-confirm-value" id="ai-validation-effect"></div></div>
-                        <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.expression}">Expression saved</div><div class="ai-confirm-value"><code class="ai-expression" id="ai-validation-expression"></code></div></div>
-                    </div>
-                    <div id="ai-validation-items" class="space-y-3 mb-6"></div>
-                    <div id="ai-validation-blocked" class="hidden p-4 rounded-xl mb-4" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#f87171;"></div>
-                    <div class="flex justify-end gap-3">
-                        <button type="button" onclick="PolicyCenter.AIValidationModal.close()" class="modern-btn-secondary" th:text="#{common.close}">Close</button>
-                        <form id="ai-validation-approve-form" method="post" th:action="@{/contexa/admin/policies/approve}" style="display:inline;">
-                            <button type="submit" id="ai-validation-approve-btn" class="modern-btn-primary" th:text="#{admin.policy.center.list.approve}">Approve</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <div id="validation-result-modal" class="hidden" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
-                <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:40rem;width:100%;max-height:80vh;overflow-y:auto;">
-                    <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
-                        <i class="fas fa-shield-alt mr-2" style="color:#fbbf24;"></i> <span th:text="#{msg.policy.validation.health.title}">Policy Validation</span>
-                    </h3>
-                    <div id="validation-result-content" class="space-y-4 mb-6"></div>
-                    <div class="flex justify-end gap-3">
-                        <button type="button" onclick="PolicyCenter.ValidationModal.close()" class="modern-btn-secondary" th:text="#{common.close}">Close</button>
-                        <button type="button" id="validation-proceed-btn" class="modern-btn-primary hidden" onclick="PolicyCenter.ValidationModal.proceed()" th:text="#{admin.policy.center.validation.proceed}">Proceed Anyway</button>
-                    </div>
-                </div>
-            </div>
-
-            <div id="conflict-detail-modal" class="hidden" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
-                <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:40rem;width:100%;max-height:80vh;overflow-y:auto;">
-                    <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
-                        <i class="fas fa-bolt mr-2" style="color:#f87171;"></i> <span th:text="#{msg.policy.validation.conflict}">Conflict</span> / <span th:text="#{msg.policy.validation.duplicate}">Duplicate</span> <span th:text="#{admin.policy.center.validation.details}">Details</span>
-                    </h3>
-                    <div id="conflict-detail-content" class="space-y-3 mb-6"></div>
-                    <div class="flex justify-end">
-                        <button type="button" onclick="document.getElementById('conflict-detail-modal').classList.add('hidden');document.getElementById('conflict-detail-modal').style.display='none';" class="modern-btn-secondary" th:text="#{common.close}">Close</button>
-                    </div>
-                </div>
-            </div>
-
-            <div id="delete-reason-modal" class="hidden" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
-                <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:30rem;width:100%;">
-                    <h3 class="text-lg font-bold mb-4" style="color:#e2e8f0;">
-                        <i class="fas fa-trash mr-2" style="color:#f87171;"></i> <span th:text="#{common.delete}">Delete</span>
-                    </h3>
-                    <div id="delete-impact" class="hidden text-sm mb-4 space-y-2" role="status" style="color:#fbbf24;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:0.5rem;padding:0.75rem;overflow-wrap:anywhere;"></div>
-                    <div class="mb-4">
-                        <label class="block text-sm font-medium mb-2" style="color:#cbd5e1;" th:text="#{msg.policy.version.change.reason}">Change Reason</label>
-                        <textarea id="delete-reason-input" maxlength="1024" rows="3" class="modern-input w-full" required th:placeholder="#{msg.policy.version.change.reason.required}"></textarea>
-                    </div>
-                    <div class="flex justify-end gap-3">
-                        <button type="button" onclick="PolicyCenter.DeleteModal.close()" class="modern-btn-secondary" th:text="#{common.cancel}">Cancel</button>
-                        <button type="button" onclick="PolicyCenter.DeleteModal.submit()" class="modern-btn-primary" style="background:linear-gradient(135deg,#ef4444,#dc2626);"><i class="fas fa-trash mr-1"></i> <span th:text="#{common.delete}">Delete</span></button>
-                    </div>
-                </div>
-            </div>
-
         </div>
     </main>
 </div>
 
+
+<!--/* The windows stand outside the page card: its backdrop filter makes it the box a fixed element is placed in, so a
+      window inside it opens in the middle of the card, out of view on a long list. */-->
+<div class="ai-item-picker-overlay hidden" id="ai-item-picker-overlay">
+    <div class="ai-item-picker-modal">
+        <div class="ai-item-picker-header">
+            <h4 id="ai-item-picker-title" th:text="#{admin.policy.center.create.ai.picker.title}">Select Item</h4>
+            <button type="button" class="modal-close-x" style="position:static;width:1.75rem;height:1.75rem;" onclick="PolicyCenter.AI.closeItemPicker()">&times;</button>
+        </div>
+        <input type="text" class="modern-input mb-3" id="ai-item-picker-search" th:placeholder="#{common.search.placeholder}" placeholder="Search..." />
+        <div class="ai-item-picker-list" id="ai-item-picker-list"></div>
+        <div class="ai-item-picker-actions">
+            <button type="button" class="modern-btn-primary" onclick="PolicyCenter.AI.applyPickerSelection()">
+                <i class="fas fa-check"></i> <span th:text="#{common.confirm}">Confirm</span>
+            </button>
+            <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.closeItemPicker()" th:text="#{common.cancel}">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div class="ai-confirm-overlay hidden" id="ai-confirm-overlay">
+    <div class="ai-confirm-modal" style="position:relative;">
+        <button type="button" class="modal-close-x" onclick="PolicyCenter.AI.closeConfirmModal()">&times;</button>
+        <h4 class="text-lg font-bold mb-4" style="color: #e2e8f0;">
+            <i class="fas fa-shield-alt mr-2" style="color: #a78bfa;"></i><span th:text="#{admin.policy.center.create.ai.final.confirm}">Final Confirmation</span>
+        </h4>
+        <div id="ai-confirm-summary"></div>
+        <div id="ai-confirm-warnings"></div>
+        <div class="ai-confirm-actions">
+            <button type="button" class="modern-btn-primary" onclick="PolicyCenter.AI.executeSave()">
+                <i class="fas fa-check-circle"></i> <span th:text="#{admin.policy.center.create.ai.confirm.save}">Confirm & Save</span>
+            </button>
+            <button type="button" class="modern-btn-secondary" onclick="PolicyCenter.AI.closeConfirmModal()" th:text="#{common.cancel}">
+                Cancel
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="ai-validation-modal" class="hidden" style="position:fixed;inset:0;z-index:60000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
+    <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:36rem;width:100%;max-height:80vh;overflow-y:auto;">
+        <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
+            <i class="fas fa-robot mr-2" style="color:#a78bfa;"></i> <span th:text="#{admin.policy.center.ai.validation.title}">AI Policy Validation</span>
+        </h3>
+        <div id="ai-validation-policy" class="hidden mb-6">
+            <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.name.ph}">Policy Name</div><div class="ai-confirm-value" id="ai-validation-name"></div></div>
+            <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.request}">Request</div><div class="ai-confirm-value" id="ai-validation-request"></div></div>
+            <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.manual.effect}">Effect</div><div class="ai-confirm-value" id="ai-validation-effect"></div></div>
+            <div class="ai-confirm-row"><div class="ai-confirm-label" th:text="#{admin.policy.center.create.ai.expression}">Expression saved</div><div class="ai-confirm-value"><code class="ai-expression" id="ai-validation-expression"></code></div></div>
+        </div>
+        <div id="ai-validation-items" class="space-y-3 mb-6"></div>
+        <div id="ai-validation-blocked" class="hidden p-4 rounded-xl mb-4" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#f87171;"></div>
+        <div class="flex justify-end gap-3">
+            <button type="button" onclick="PolicyCenter.AIValidationModal.close()" class="modern-btn-secondary" th:text="#{common.close}">Close</button>
+            <form id="ai-validation-approve-form" method="post" th:action="@{/contexa/admin/policies/approve}" style="display:inline;">
+                <button type="submit" id="ai-validation-approve-btn" class="modern-btn-primary" th:text="#{admin.policy.center.list.approve}">Approve</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="validation-result-modal" class="hidden" style="position:fixed;inset:0;z-index:60000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
+    <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:40rem;width:100%;max-height:80vh;overflow-y:auto;">
+        <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
+            <i class="fas fa-shield-alt mr-2" style="color:#fbbf24;"></i> <span th:text="#{msg.policy.validation.health.title}">Policy Validation</span>
+        </h3>
+        <div id="validation-result-content" class="space-y-4 mb-6"></div>
+        <div class="flex justify-end gap-3">
+            <button type="button" onclick="PolicyCenter.ValidationModal.close()" class="modern-btn-secondary" th:text="#{common.close}">Close</button>
+            <button type="button" id="validation-proceed-btn" class="modern-btn-primary hidden" onclick="PolicyCenter.ValidationModal.proceed()" th:text="#{admin.policy.center.validation.proceed}">Proceed Anyway</button>
+        </div>
+    </div>
+</div>
+
+<div id="conflict-detail-modal" class="hidden" style="position:fixed;inset:0;z-index:60000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
+    <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:40rem;width:100%;max-height:80vh;overflow-y:auto;">
+        <h3 class="text-lg font-bold mb-6" style="color:#e2e8f0;">
+            <i class="fas fa-bolt mr-2" style="color:#f87171;"></i> <span th:text="#{msg.policy.validation.conflict}">Conflict</span> / <span th:text="#{msg.policy.validation.duplicate}">Duplicate</span> <span th:text="#{admin.policy.center.validation.details}">Details</span>
+        </h3>
+        <div id="conflict-detail-content" class="space-y-3 mb-6"></div>
+        <div class="flex justify-end">
+            <button type="button" onclick="document.getElementById('conflict-detail-modal').classList.add('hidden');document.getElementById('conflict-detail-modal').style.display='none';" class="modern-btn-secondary" th:text="#{common.close}">Close</button>
+        </div>
+    </div>
+</div>
+
+<div id="delete-reason-modal" class="hidden" style="position:fixed;inset:0;z-index:60000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);">
+    <div class="rounded-2xl p-8" style="background:#1e293b;border:1px solid rgba(71,85,105,0.5);max-width:30rem;width:100%;max-height:80vh;overflow-y:auto;">
+        <h3 class="text-lg font-bold mb-4" style="color:#e2e8f0;">
+            <i class="fas fa-trash mr-2" style="color:#f87171;"></i> <span th:text="#{common.delete}">Delete</span>
+        </h3>
+        <div id="delete-impact" class="hidden text-sm mb-4 space-y-2" role="status" style="color:#fbbf24;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:0.5rem;padding:0.75rem;overflow-wrap:anywhere;"></div>
+        <div class="mb-4">
+            <label class="block text-sm font-medium mb-2" style="color:#cbd5e1;" th:text="#{msg.policy.version.change.reason}">Change Reason</label>
+            <textarea id="delete-reason-input" maxlength="1024" rows="3" class="modern-input w-full" required th:placeholder="#{msg.policy.version.change.reason.required}"></textarea>
+        </div>
+        <div class="flex justify-end gap-3">
+            <button type="button" onclick="PolicyCenter.DeleteModal.close()" class="modern-btn-secondary" th:text="#{common.cancel}">Cancel</button>
+            <button type="button" onclick="PolicyCenter.DeleteModal.submit()" class="modern-btn-primary" style="background:linear-gradient(135deg,#ef4444,#dc2626);"><i class="fas fa-trash mr-1"></i> <span th:text="#{common.delete}">Delete</span></button>
+        </div>
+    </div>
+</div>
 
 <div id="policySetupModal" class="fixed inset-0 z-50 hidden flex items-center justify-center">
     <div class="fixed inset-0 bg-black/90 backdrop-blur-lg transition-all duration-500"></div>

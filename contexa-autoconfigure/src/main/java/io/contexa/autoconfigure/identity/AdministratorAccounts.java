@@ -27,8 +27,12 @@ interface AdministratorAccounts {
     /** Creates the administrator, enabled and unlocked, signing in with two steps; returns its id. */
     long create(String username, String email, String encodedPassword, String name);
 
-    boolean groupExists(long groupId);
-
-    /** The user joins the group. */
-    void join(long userId, long groupId);
+    /**
+     * Makes the user an administrator: a member of the administrators group, and given {@code ROLE_ADMIN} itself when the
+     * group is gone, is switched off or no longer gives it.
+     *
+     * @return whether the user is an administrator now; {@code false} when no role that is switched on gives
+     *         {@code ROLE_ADMIN}
+     */
+    boolean makeAdministrator(long userId, long administratorsGroupId);
 }

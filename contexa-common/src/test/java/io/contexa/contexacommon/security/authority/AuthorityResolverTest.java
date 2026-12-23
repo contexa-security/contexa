@@ -118,6 +118,23 @@ class AuthorityResolverTest {
                 .containsExactlyInAnyOrder("ROLE_STAFF", "WRITE", "ROLE_SALES", "READ", "URL.ORDERS");
     }
 
+    @Test
+    @DisplayName("a role that is switched off is not among the names of the user's roles, nor are its permissions")
+    void aRoleSwitchedOffIsNotNamed() {
+        Role off = role(12L, "ROLE_OFF", false, orders);
+        Group group = Group.builder().id(20L).name("Sales").build();
+        group.setGroupRoles(Set.of(GroupRole.builder().group(group).role(off).build(),
+                GroupRole.builder().group(group).role(role(11L, "ROLE_SALES", true, read)).build()));
+        Users user = Users.builder().id(1L).username("alice").build();
+        user.setUserRoles(new LinkedHashSet<>(List.of(
+                UserRole.builder().user(user).role(role(10L, "ROLE_STAFF", true, read, write)).build(),
+                UserRole.builder().user(user).role(role(13L, "ROLE_FORMER", false, orders)).build())));
+        user.setUserGroups(Set.of(UserGroup.builder().user(user).group(group).build()));
+
+        assertThat(user.getRoleNames()).containsExactly("ROLE_SALES", "ROLE_STAFF");
+        assertThat(user.getPermissionNames()).containsExactly("READ", "WRITE");
+    }
+
     private static Role role(long id, String name, boolean enabled, Permission... permissions) {
         Role role = Role.builder().id(id).roleName(name).enabled(enabled).build();
         role.setRolePermissions(Arrays.stream(permissions)

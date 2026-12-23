@@ -47,15 +47,8 @@ final class JdbcTestAdministratorAccounts implements AdministratorAccounts {
     }
 
     @Override
-    public boolean groupExists(long groupId) {
-        Integer count = jdbc.queryForObject("select count(*) from ctxa_app_group where group_id = ?", Integer.class,
-                groupId);
-        return count != null && count > 0;
-    }
-
-    @Override
-    public void join(long userId, long groupId) {
-        jdbc.update("insert into ctxa_user_groups (user_id, group_id, assigned_at) values (?, ?, current_timestamp)",
-                userId, groupId);
+    public boolean makeAdministrator(long userId, long administratorsGroupId) {
+        return jdbc.update("insert into ctxa_user_groups (user_id, group_id, assigned_at) values (?, ?, current_timestamp)",
+                userId, administratorsGroupId) == 1;
     }
 }
