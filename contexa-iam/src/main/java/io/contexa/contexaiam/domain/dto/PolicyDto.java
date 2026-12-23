@@ -20,6 +20,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -53,6 +54,8 @@ public class PolicyDto {
     private String aiModel;
     private String reasoning;
     private LocalDateTime createdAt;
+    /** In an edit, the time of the policy as the form was opened with it; empty when the caller does not say. */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime updatedAt;
     private String changeReason;
 

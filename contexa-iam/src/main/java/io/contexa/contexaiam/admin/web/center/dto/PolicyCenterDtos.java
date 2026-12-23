@@ -16,12 +16,16 @@
 package io.contexa.contexaiam.admin.web.center.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
+import io.contexa.contexaiam.domain.entity.policy.Policy;
+import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.DuplicatePolicyDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.FullValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyConflictDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyImpactReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyMatrixReport;
+import io.contexa.contexaiam.security.xacml.pap.dto.PolicyNoteDto;
 import io.contexa.contexaiam.security.xacml.pap.dto.PolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationReport;
 import io.contexa.contexaiam.security.xacml.pap.dto.SimulationTestCase;
@@ -31,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 public final class PolicyCenterDtos {
 
@@ -87,12 +92,14 @@ public final class PolicyCenterDtos {
 
     /**
      * A role of a policy that some of its holders were given without any of the permissions the policy asks for: with
-     * the role alone they do not meet its condition.
+     * the role alone they do not meet its condition. {@code groups} and {@code accounts} were given the role itself;
+     * {@code inherited} has the ones that have it from a role above it in the role hierarchy.
      */
     public record PolicyRoleGapResponse(
             String roleName,
             long groups,
-            long accounts
+            long accounts,
+            List<InheritedRoleGap> inherited
     ) {
     }
 
@@ -179,6 +186,40 @@ public final class PolicyCenterDtos {
     ) {
     }
 
+    /** What loading the resources from the code found; {@code message} is the text to show, the reason of a failure included. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PolicyResourceRefreshResponse(
+            Boolean success,
+            String message,
+            Long added,
+            Integer missing,
+            List<PolicyMissingResource> missingResources
+    ) {
+    }
+
+    /** A registered resource the code no longer has. */
+    public record PolicyMissingResource(
+            Long resourceId,
+            String resourceType,
+            String resourceIdentifier,
+            String friendlyName,
+            boolean policyConnected
+    ) {
+    }
+
+    /** A name and a description of a resource, suggested or stored, or the reason there is none. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record PolicyResourceName(
+            Long resourceId,
+            String friendlyName,
+            String description,
+            String failureReason
+    ) {
+        public static PolicyResourceName failed(Long resourceId, String reason) {
+            return new PolicyResourceName(resourceId, null, null, reason);
+        }
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PolicyBatchCreateResponse(
             Boolean success,
@@ -227,14 +268,16 @@ public final class PolicyCenterDtos {
             long totalPolicies,
             String healthStatus,
             List<PolicyConflictResponse> conflicts,
-            List<PolicyDuplicateResponse> duplicates
+            List<PolicyDuplicateResponse> duplicates,
+            List<PolicyNoteResponse> notes
     ) {
         public static PolicyFullValidationResponse from(FullValidationReport report) {
             return new PolicyFullValidationResponse(
                     report.totalPolicies(),
                     report.healthStatus(),
                     mapList(report.conflicts(), PolicyConflictResponse::from),
-                    mapList(report.duplicates(), PolicyDuplicateResponse::from)
+                    mapList(report.duplicates(), PolicyDuplicateResponse::from),
+                    mapList(report.notes(), PolicyNoteResponse::from)
             );
         }
     }
@@ -243,14 +286,37 @@ public final class PolicyCenterDtos {
             List<PolicyConflictResponse> conflicts,
             List<PolicyDuplicateResponse> duplicates,
             boolean canCreate,
-            String blockedReason
+            String blockedReason,
+            List<PolicyNoteResponse> notes
     ) {
+        public PolicyValidationResponse(List<PolicyConflictResponse> conflicts, List<PolicyDuplicateResponse> duplicates,
+                                        boolean canCreate, String blockedReason) {
+            this(conflicts, duplicates, canCreate, blockedReason, List.of());
+        }
+
         public static PolicyValidationResponse from(PolicyValidationReport report) {
             return new PolicyValidationResponse(
                     mapList(report.conflicts(), PolicyConflictResponse::from),
                     mapList(report.duplicates(), PolicyDuplicateResponse::from),
                     report.canCreate(),
-                    report.blockedReason()
+                    report.blockedReason(),
+                    mapList(report.notes(), PolicyNoteResponse::from)
+            );
+        }
+    }
+
+    public record PolicyNoteResponse(
+            String code,
+            Long policyId,
+            String policyName,
+            String message
+    ) {
+        public static PolicyNoteResponse from(PolicyNoteDto note) {
+            return new PolicyNoteResponse(
+                    note.code() == null ? null : note.code().name(),
+                    note.policyId(),
+                    note.policyName(),
+                    note.message()
             );
         }
     }
@@ -279,29 +345,60 @@ public final class PolicyCenterDtos {
             String reason,
             List<Long> policyIds,
             String policySignature,
-            String type
+            String type,
+            Long redundantPolicyId,
+            String redundantPolicyName,
+            Long keptPolicyId,
+            String keptPolicyName
     ) {
         public static PolicyDuplicateResponse from(DuplicatePolicyDto duplicate) {
             return new PolicyDuplicateResponse(
                     duplicate.reason(),
                     duplicate.policyIds(),
                     duplicate.policySignature(),
-                    duplicate.type() == null ? null : duplicate.type().name()
+                    duplicate.type() == null ? null : duplicate.type().name(),
+                    duplicate.redundantPolicyId(),
+                    duplicate.redundantPolicyName(),
+                    duplicate.keptPolicyId(),
+                    duplicate.keptPolicyName()
             );
         }
     }
 
+    /**
+     * @param policyId      the policy the answer is about, so that a late answer is not taken for another policy's
+     * @param sourceRequest the request in words the policy was made from; null for a policy put together by hand
+     * @param expression    the condition as it is saved; empty for a policy without one
+     */
     public record PolicyAiValidationResponse(
             List<ValidationItem> items,
             boolean canApprove,
-            String blockedReason
+            String blockedReason,
+            Long policyId,
+            String policyName,
+            String effect,
+            String sourceRequest,
+            String expression
     ) {
-        public static PolicyAiValidationResponse from(AIPolicyValidationReport report) {
+        public static PolicyAiValidationResponse from(AIPolicyValidationReport report, Policy policy) {
             return new PolicyAiValidationResponse(
                     mapList(report.items(), ValidationItem::from),
                     report.canApprove(),
-                    report.blockedReason()
+                    report.blockedReason(),
+                    policy.getId(),
+                    policy.getName(),
+                    policy.getEffect() == null ? null : policy.getEffect().name(),
+                    policy.getSourceRequest(),
+                    policy.getRules().stream()
+                            .flatMap(rule -> rule.getConditions().stream())
+                            .map(PolicyCondition::getExpression)
+                            .collect(Collectors.joining("\n"))
             );
+        }
+
+        /** The answer when the policy could not be checked, which approves nothing. */
+        public static PolicyAiValidationResponse failed(Long policyId, String reason) {
+            return new PolicyAiValidationResponse(List.of(), false, reason, policyId, null, null, null, null);
         }
 
         public record ValidationItem(

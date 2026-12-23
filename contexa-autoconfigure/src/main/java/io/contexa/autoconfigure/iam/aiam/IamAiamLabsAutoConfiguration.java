@@ -32,6 +32,7 @@ import io.contexa.contexaiam.aiam.labs.data.IAMDataCollectionService;
 import io.contexa.contexaiam.aiam.labs.data.PolicyGenerationCollectionService;
 import io.contexa.contexaiam.aiam.labs.policy.AdvancedPolicyGenerationLab;
 import io.contexa.contexaiam.aiam.labs.policy.PolicyGenerationVectorService;
+import io.contexa.contexaiam.aiam.labs.policy.PolicyInterpretationLab;
 import io.contexa.contexaiam.aiam.labs.resource.ResourceNamingLab;
 import io.contexa.contexaiam.repository.ConditionTemplateRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
@@ -110,6 +111,13 @@ public class IamAiamLabsAutoConfiguration {
             IAMDataCollectionService dataCollectionService,
             PolicyGenerationVectorService vectorService) {
         return new AdvancedPolicyGenerationLab(orchestrator, dataCollectionService, vectorService);
+    }
+
+    @Bean(name = "contexaPolicyInterpretationLab")
+    @ConditionalOnMissingBean
+    public PolicyInterpretationLab policyInterpretationLab(
+            PipelineOrchestrator orchestrator) {
+        return new PolicyInterpretationLab(orchestrator);
     }
 
     @Bean(name = "contexaResourceNamingLab")

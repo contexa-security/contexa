@@ -50,10 +50,18 @@ public class PolicyCenterPolicyRequest {
     private String changeReason;
 
     public static PolicyCenterPolicyRequest emptyForForm() {
-        PolicyCenterPolicyRequest request = new PolicyCenterPolicyRequest();
-        request.getTargets().add(new TargetRequest());
-        request.getRules().add(new RuleRequest());
-        return request;
+        return new PolicyCenterPolicyRequest().forForm();
+    }
+
+    /** The request with at least one target and one rule for the form to show. */
+    public PolicyCenterPolicyRequest forForm() {
+        if (targets == null || targets.isEmpty()) {
+            targets = new ArrayList<>(List.of(new TargetRequest()));
+        }
+        if (rules == null || rules.isEmpty()) {
+            rules = new ArrayList<>(List.of(new RuleRequest()));
+        }
+        return this;
     }
 
     public PolicyDto toPolicyDto() {

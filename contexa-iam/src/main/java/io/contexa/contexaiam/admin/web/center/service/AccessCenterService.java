@@ -38,6 +38,7 @@ import io.contexa.contexacommon.repository.UserRolePermissionRepository;
 import io.contexa.contexacommon.repository.UserRoleRepository;
 import io.contexa.contexaiam.admin.web.auth.service.LastAdministratorGuard;
 import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
+import io.contexa.contexacommon.security.authority.AuthorityResolver;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessActionResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessCenterStats;
@@ -52,6 +53,7 @@ import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleAss
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleDetailResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleListResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleOptionResponse;
+import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRolePermissionCheckResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleSourceResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessRoleSummaryResponse;
 import io.contexa.contexaiam.admin.web.center.dto.AccessCenterDtos.AccessUserDetailResponse;
@@ -65,6 +67,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
@@ -195,36 +198,17 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                         )))
                 .toList();
 
-        Set<Long> allRoleIds = new HashSet<>();
-        user.getUserRoles().forEach(ur -> allRoleIds.add(ur.getRole().getId()));
-        user.getUserGroups().forEach(ug ->
-                ug.getGroup().getGroupRoles().forEach(gr -> allRoleIds.add(gr.getRole().getId())));
-
+        // What a sign-in grants, which is not every permission of the roles: some were left out when a role was given.
         Set<String> seenPermNames = new HashSet<>();
-        List<AccessPermissionSourceResponse> permissions = new ArrayList<>();
-        user.getUserRoles().stream()
-                .flatMap(ur -> ur.getRole().getRolePermissions().stream())
-                .forEach(rp -> {
-                    if (seenPermNames.add(rp.getPermission().getName())) {
-                        permissions.add(new AccessPermissionSourceResponse(
-                                rp.getPermission().getName(),
-                                rp.getPermission().getFriendlyName(),
-                                "direct"
-                        ));
-                    }
-                });
-        user.getUserGroups().stream()
-                .flatMap(ug -> ug.getGroup().getGroupRoles().stream())
-                .flatMap(gr -> gr.getRole().getRolePermissions().stream())
-                .forEach(rp -> {
-                    if (seenPermNames.add(rp.getPermission().getName())) {
-                        permissions.add(new AccessPermissionSourceResponse(
-                                rp.getPermission().getName(),
-                                rp.getPermission().getFriendlyName(),
-                                "group"
-                        ));
-                    }
-                });
+        List<AccessPermissionSourceResponse> permissions = new AuthorityResolver(
+                userRolePermissionRepository, groupRolePermissionRepository, null).permissionGrants(user).stream()
+                .filter(grant -> seenPermNames.add(grant.permission().getName()))
+                .map(grant -> new AccessPermissionSourceResponse(
+                        grant.permission().getName(),
+                        grant.permission().getFriendlyName(),
+                        grant.group() == null ? "direct" : "group"
+                ))
+                .toList();
 
         return new AccessUserDetailResponse(
                 user.getId(),
@@ -477,12 +461,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         Role role = currentRole(roleId);
 
         List<AccessPermissionSummaryResponse> permissions = role.getRolePermissions().stream()
-                .map(rp -> new AccessPermissionSummaryResponse(
-                        rp.getPermission().getId(),
-                        rp.getPermission().getName(),
-                        rp.getPermission().getFriendlyName(),
-                        rp.getPermission().getDescription()
-                ))
+                .map(rp -> AccessPermissionSummaryResponse.from(rp.getPermission()))
                 .toList();
 
         List<AccessUserMemberResponse> directUsers = userRoleRepository.findByRoleIdWithUser(roleId).stream()
@@ -508,6 +487,34 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
         Role role = currentRole(roleId);
         roleService.updateRole(role, request.permissionIdsOrEmpty());
         return new AccessActionResponse(true, "Role permissions updated successfully.");
+    }
+
+    /** What saving these permissions would leave without a policy; nothing is changed. */
+    public AccessRolePermissionCheckResponse checkRolePermissions(Long roleId, UpdateRolePermissionsRequest request) {
+        return new AccessRolePermissionCheckResponse(
+                roleService.targetsOpenedBy(roleId, request.permissionIdsOrEmpty()));
+    }
+
+    /** As {@link #checkRolePermissions}, for a save, which goes on when it cannot be found out. */
+    @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
+    public List<String> targetsOpenedBy(Long roleId, UpdateRolePermissionsRequest request) {
+        try {
+            return roleService.targetsOpenedBy(roleId, request.permissionIdsOrEmpty());
+        } catch (Exception e) {
+            log.error("Could not look for what the permissions of role {} leave without a policy", roleId, e);
+            return List.of();
+        }
+    }
+
+    /** Why the automatic policy of the role cannot be written, apart from a conflict; empty when it can or is not known. */
+    @Transactional(transactionManager = "contexaTransactionManager", propagation = Propagation.NOT_SUPPORTED)
+    public Optional<String> refusalOfAutomaticPolicy(Long roleId) {
+        try {
+            return roleService.refusalOfAutomaticPolicy(roleId);
+        } catch (Exception e) {
+            log.error("Could not check the automatic policy of role {}", roleId, e);
+            return Optional.empty();
+        }
     }
 
     /** The policies the automatic policy of the role conflicts with; empty when none does or they cannot be read. */
@@ -545,11 +552,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                             .toList();
                     List<AccessPermissionSummaryResponse> extras = mapped.stream()
                             .filter(p -> !isCrudPermission(p))
-                            .map(p -> new AccessPermissionSummaryResponse(
-                                    p.getId(),
-                                    p.getName(),
-                                    p.getFriendlyName(),
-                                    p.getDescription()))
+                            .map(AccessPermissionSummaryResponse::from)
                             .toList();
                     // Return only the CRUDs actually mapped to this role.
                     // Empty list means "no CRUD mapped" — JS shows all 4 chips but only READ default-checked.
@@ -566,12 +569,7 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
 
     public List<AccessPermissionSummaryResponse> getAllPermissions() {
         return permissionRepository.findAll().stream()
-                .map(p -> new AccessPermissionSummaryResponse(
-                        p.getId(),
-                        p.getName(),
-                        p.getFriendlyName(),
-                        p.getDescription()
-                ))
+                .map(AccessPermissionSummaryResponse::from)
                 .toList();
     }
 

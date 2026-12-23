@@ -110,18 +110,19 @@ class PromptVersionAutoConfigurationTest {
     }
 
     /**
-     * The seven prompts other than the security decision run from their versions: the version service
+     * The eight prompts other than the security decision run from their versions: the version service
      * registers their product documents after the security decision's, and their calls read the version in use.
      */
     @Test
-    @DisplayName("The seven other prompts are versioned beside the security decision")
-    void theSevenOtherPromptsAreVersionedBesideTheSecurityDecision() {
+    @DisplayName("The eight other prompts are versioned beside the security decision")
+    void theEightOtherPromptsAreVersionedBesideTheSecurityDecision() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(VersionedPrompts.class).prompts()).extracting(VersionedPrompt::prompt)
                     .containsExactly("PolicyGeneration", "PolicyGenerationStreaming", "ConditionTemplate",
-                            "ResourceNaming", "BehaviorQueryTransform", "RiskQueryTransform", "PolicyQueryTransform");
-            assertThat(context.getBean(PromptVersionService.class).prompts()).hasSize(8)
+                            "ResourceNaming", "PolicyInterpretation", "BehaviorQueryTransform", "RiskQueryTransform",
+                            "PolicyQueryTransform");
+            assertThat(context.getBean(PromptVersionService.class).prompts()).hasSize(9)
                     .startsWith(SecurityDecisionPromptDocument.PROMPT);
             assertThat(context).hasSingleBean(PromptVersionInUse.class);
             assertThat(context.getBean(PromptVersionStore.class).find("ResourceNaming", "2026.11.17-v1.0"))

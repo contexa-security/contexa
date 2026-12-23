@@ -50,7 +50,9 @@ import org.springframework.web.servlet.support.RequestContextUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 @Controller
@@ -278,11 +280,7 @@ public class RoleHierarchyController {
             model.addAttribute("ungroupedRoles", ungroupedRoles);
             model.addAttribute("hierarchyPairs", existingPairs);
 
-            List<RoleMetadataDto> allRoles = roleService.getRolesWithoutExpression().stream()
-                    .filter(Role::isEnabled)
-                    .map(role -> modelMapper.map(role, RoleMetadataDto.class))
-                    .collect(Collectors.toList());
-            model.addAttribute("allRoles", allRoles);
+            model.addAttribute("allRoles", rolesOffered(existingPairs));
 
             // Active hierarchies for client-side cross-validation (exclude current editing hierarchy)
             List<ActiveHierarchyView> activeHierarchies = roleHierarchyService.getAllRoleHierarchies().stream()
@@ -299,6 +297,35 @@ public class RoleHierarchyController {
             model.addAttribute("allRoles", new ArrayList<>());
             model.addAttribute("activeHierarchies", new ArrayList<>());
         }
+    }
+
+    /**
+     * The roles a relation can be made of, and every role the relations of the hierarchy already have: an expression role,
+     * a name written in another case, one that is gone. The form sends back the choices of its lists, so a role left out
+     * of them, as one that is switched off was, took its relations out of the hierarchy with the next save.
+     */
+    private List<RoleMetadataDto> rolesOffered(List<RoleHierarchyDto.HierarchyPair> pairs) {
+        List<RoleMetadataDto> offered = new ArrayList<>();
+        roleService.getRolesWithoutExpression().forEach(role -> offered.add(offeredAs(role.getRoleName(), role)));
+        Set<String> names = offered.stream().map(RoleMetadataDto::getRoleName).collect(Collectors.toSet());
+        List<String> missing = pairs.stream()
+                .flatMap(pair -> Stream.of(pair.parentRole(), pair.childRole()))
+                .filter(name -> !names.contains(name))
+                .distinct()
+                .toList();
+        if (!missing.isEmpty()) {
+            List<Role> roles = roleService.getRoles();
+            missing.forEach(name -> offered.add(roles.stream()
+                    .filter(role -> name.equalsIgnoreCase(role.getRoleName()))
+                    .findFirst()
+                    .map(role -> offeredAs(name, role))
+                    .orElseGet(() -> new RoleMetadataDto(null, name, null, false))));
+        }
+        return offered;
+    }
+
+    private static RoleMetadataDto offeredAs(String name, Role role) {
+        return new RoleMetadataDto(role.getId(), name, role.getRoleDesc(), role.isEnabled());
     }
 
     private Collection<GroupRole> groupRoles(Group group) {

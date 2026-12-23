@@ -574,8 +574,9 @@ class PolicyCenterControllerTest {
 
             String view = controller.createPolicyFromCenter(request, ra);
 
-            assertThat(view).isEqualTo("redirect:/contexa/admin/policy-center?tab=list");
+            assertThat(view).isEqualTo("redirect:/contexa/admin/policy-center?tab=create");
             assertThat(ra.getFlashAttributes().get("errorMessage")).asString().contains("The action could not be completed. See the server log.").doesNotContain("Duplicate policy name");
+            assertThat(ra.getFlashAttributes().get("typedPolicy")).isSameAs(request);
         }
     }
 
@@ -1193,13 +1194,20 @@ class PolicyCenterControllerTest {
                             "ok")),
                     true,
                     null));
+            when(policyService.findById(10L)).thenReturn(Policy.builder().id(10L).name("Orders").effect(Policy.Effect.DENY)
+                    .sourceRequest("Nobody may delete orders").build());
 
             mockMvc.perform(get("/contexa/admin/policy-center/api/10/ai-validation"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].checkName").value("conflict"))
                     .andExpect(jsonPath("$.items[0].result").value("PASS"))
                     .andExpect(jsonPath("$.items[0].detail").value("ok"))
-                    .andExpect(jsonPath("$.canApprove").value(true));
+                    .andExpect(jsonPath("$.canApprove").value(true))
+                    .andExpect(jsonPath("$.policyId").value(10))
+                    .andExpect(jsonPath("$.policyName").value("Orders"))
+                    .andExpect(jsonPath("$.effect").value("DENY"))
+                    .andExpect(jsonPath("$.sourceRequest").value("Nobody may delete orders"))
+                    .andExpect(jsonPath("$.expression").value(""));
         }
 
         @Test

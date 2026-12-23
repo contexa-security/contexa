@@ -41,6 +41,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.hierarchicalroles.NullRoleHierarchy;
@@ -107,6 +109,22 @@ class CustomDynamicAuthorizationManagerConditionFailureTest {
             AuthorizationDecision decision = check(manager);
 
             assertThat(decision.isGranted()).as(effect.name()).isFalse();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "hasIpAddress('192.168.1.300')",
+            "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).parse('9:00'))",
+            "1 / 0 == 1"
+    })
+    @DisplayName("a value the condition cannot use denies the request, whatever its function throws")
+    void aValueThatCannotBeUsedDeniesTheRequest(String condition) {
+        for (Policy.Effect effect : Policy.Effect.values()) {
+            CustomDynamicAuthorizationManager manager = manager(
+                    policy(1L, effect, 10, condition), policy(2L, Policy.Effect.ALLOW, 20, "permitAll"));
+
+            assertThat(check(manager).isGranted()).as(effect.name()).isFalse();
         }
     }
 

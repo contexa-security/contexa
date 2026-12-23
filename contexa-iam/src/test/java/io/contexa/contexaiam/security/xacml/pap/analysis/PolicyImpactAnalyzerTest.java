@@ -478,6 +478,23 @@ class PolicyImpactAnalyzerTest {
         }
 
         @Test
+        @DisplayName("A condition on the HTTP method takes access away for the methods it does not name")
+        void aConditionOnTheHttpMethodIsCompared() {
+            Users user = buildUser(1L, "user", "ROLE_USER");
+            when(policyRepository.findAllWithDetails()).thenReturn(List.of());
+            when(userRepository.findAll()).thenReturn(List.of(user));
+
+            Policy onlyGet = buildPolicy(null, "only-get", Policy.Effect.ALLOW, "/api/users", "ANY", "httpMethod == 'GET'");
+            assertThat(analyzer.analyze(onlyGet).accessChangeSummary().lost()).isEqualTo(1);
+
+            Policy getOfGet = buildPolicy(null, "get-of-get", Policy.Effect.ALLOW, "/api/users", "GET", "httpMethod == 'GET'");
+            assertThat(analyzer.analyze(getOfGet).accessChangeSummary().lost()).isZero();
+
+            Policy denyDelete = buildPolicy(null, "no-delete", Policy.Effect.DENY, "/api/users", "ANY", "httpMethod == 'DELETE'");
+            assertThat(analyzer.analyze(denyDelete).accessChangeSummary().lost()).isEqualTo(1);
+        }
+
+        @Test
         @DisplayName("hasRole('ADMIN') is evaluated the same as hasAuthority('ROLE_ADMIN')")
         void hasRoleEquivalent() {
             Policy candidate = buildPolicy(null, "role-deny", Policy.Effect.DENY,

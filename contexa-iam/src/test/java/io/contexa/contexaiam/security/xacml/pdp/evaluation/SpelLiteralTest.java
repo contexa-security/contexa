@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import static io.contexa.contexaiam.security.xacml.pdp.evaluation.AuthorityProbe.ALWAYS_TRUE_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,6 +47,18 @@ class SpelLiteralTest {
     void aNameWithNoQuoteIsWrittenAsBefore() {
         assertThat(SpelLiteral.hasAuthority("ROLE_ADMIN")).isEqualTo("hasAuthority('ROLE_ADMIN')");
         assertThat(SpelLiteral.quote("URL_/api/x$1\\y")).isEqualTo("'URL_/api/x$1\\y'");
+    }
+
+    @Test
+    @DisplayName("up to a hundred conditions are one row, as stored expressions are, and more are grouped")
+    void moreThanAHundredConditionsAreGrouped() {
+        List<String> row = IntStream.range(0, 100).mapToObj(i -> "a" + i).toList();
+        List<String> more = IntStream.range(0, 201).mapToObj(i -> "a" + i).toList();
+
+        assertThat(SpelLiteral.anyOf(List.of())).isEmpty();
+        assertThat(SpelLiteral.anyOf(row)).isEqualTo(String.join(" or ", row));
+        assertThat(SpelLiteral.anyOf(more)).startsWith("(a0 or a1").contains("a99) or (a100").endsWith("a199) or (a200)");
+        assertThat(SpelLiteral.anyOf(more).replaceAll("[()]", "")).isEqualTo(String.join(" or ", more));
     }
 
     @Test

@@ -19,11 +19,14 @@ import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacore.autonomous.audit.CentralAuditFacade;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
 import io.contexa.contexaiam.admin.web.center.PolicyCenterController;
+import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexaiam.admin.web.center.PolicyCenterOperationsController;
+import io.contexa.contexaiam.admin.web.center.PolicyCenterResourceController;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterAnalysisService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterCommandService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterPageService;
 import io.contexa.contexaiam.admin.web.center.service.PolicyCenterQueryService;
+import io.contexa.contexaiam.admin.web.center.service.PolicyCenterResourceNamingService;
 import io.contexa.contexaiam.admin.web.metadata.service.PermissionCatalogService;
 import io.contexa.contexaiam.repository.ConditionTemplateRepository;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
@@ -59,6 +62,7 @@ class IamAdminCenterAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(IamAdminCenterAutoConfiguration.class))
             .withBean(PlatformConfig.class, () -> PlatformConfig.builder().build())
             .withBean(ResourceRegistryService.class, () -> mock(ResourceRegistryService.class))
+            .withBean(AICoreOperations.class, () -> mock(AICoreOperations.class))
             .withBean(RoleService.class, () -> mock(RoleService.class))
             .withBean(PermissionCatalogService.class, () -> mock(PermissionCatalogService.class))
             .withBean(ConditionTemplateRepository.class, () -> mock(ConditionTemplateRepository.class))
@@ -91,6 +95,8 @@ class IamAdminCenterAutoConfigurationTest {
                 assertThat(context).hasSingleBean(PolicyCenterAnalysisService.class);
                 assertThat(context).hasSingleBean(PolicyCenterController.class);
                 assertThat(context).hasSingleBean(PolicyCenterOperationsController.class);
+                assertThat(context).hasSingleBean(PolicyCenterResourceNamingService.class);
+                assertThat(context).hasSingleBean(PolicyCenterResourceController.class);
             });
         }
     }

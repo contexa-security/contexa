@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningEvaluator.CombinedDecision;
 import io.contexa.contexaiam.security.xacml.pdp.combining.PolicyCombiningProperties.NoPolicyDecision;
@@ -40,10 +42,61 @@ class PolicyCombiningEvaluatorTest {
 
     private static final AuthorizationDecision ALLOW = new AuthorizationDecision(true);
     private static final AuthorizationDecision DENY = new AuthorizationDecision(false);
+    private static final AuthorizationDecision ROLE_ALLOW = new RoleGrantDecision(true);
+    private static final AuthorizationDecision ROLE_DENY = new RoleGrantDecision(false);
 
     @BeforeEach
     void setUp() {
         evaluator = new PolicyCombiningEvaluator();
+    }
+
+    @Nested
+    @DisplayName("Automatic policies of roles")
+    class RoleGrants {
+
+        @ParameterizedTest
+        @EnumSource(CombiningAlgorithm.class)
+        @DisplayName("one role that lets the user in is enough, whichever policy is asked first")
+        void oneGrantingRoleIsEnough(CombiningAlgorithm algorithm) {
+            assertThat(evaluator.evaluate(List.of(ROLE_DENY, ROLE_ALLOW), algorithm).isGranted()).isTrue();
+            assertThat(evaluator.evaluate(List.of(ROLE_ALLOW, ROLE_DENY), algorithm).isGranted()).isTrue();
+        }
+
+        @ParameterizedTest
+        @EnumSource(CombiningAlgorithm.class)
+        @DisplayName("without a role that lets the user in they deny, also where nothing matching permits")
+        void noGrantingRoleDenies(CombiningAlgorithm algorithm) {
+            CombinedDecision combined = evaluator.combine(
+                    List.of(ROLE_DENY, ROLE_DENY), algorithm, NoPolicyDecision.PERMIT);
+
+            assertThat(combined.decision().isGranted()).isFalse();
+            assertThat(combined.noPolicyDecisionApplied()).isFalse();
+        }
+
+        @Test
+        @DisplayName("a written policy keeps its place: a DENY before the roles denies, and a later ALLOW opens nothing")
+        void aWrittenPolicyKeepsItsPlace() {
+            assertThat(evaluator.evaluate(List.of(DENY, ROLE_ALLOW), CombiningAlgorithm.FIRST_APPLICABLE).isGranted())
+                    .isFalse();
+            assertThat(evaluator.evaluate(List.of(ROLE_DENY, ALLOW), CombiningAlgorithm.FIRST_APPLICABLE).isGranted())
+                    .isFalse();
+            assertThat(evaluator.evaluate(List.of(ROLE_DENY, ROLE_ALLOW, DENY), CombiningAlgorithm.DENY_OVERRIDES)
+                    .isGranted()).isFalse();
+        }
+
+        @Test
+        @DisplayName("only an ALLOW policy named as the automatic policy of a role is one")
+        void onlyTheAutomaticPolicyOfARoleGrantsByRole() {
+            Policy automatic = Policy.builder().name(Policy.AUTOMATIC_NAME_PREFIX + "ROLE_USER")
+                    .effect(Policy.Effect.ALLOW).build();
+            Policy deny = Policy.builder().name(Policy.AUTOMATIC_NAME_PREFIX + "ROLE_USER")
+                    .effect(Policy.Effect.DENY).build();
+            Policy written = Policy.builder().name("orders").effect(Policy.Effect.ALLOW).build();
+
+            assertThat(PolicyCombiningEvaluator.applyEffect(automatic, false)).isInstanceOf(RoleGrantDecision.class);
+            assertThat(PolicyCombiningEvaluator.applyEffect(deny, true)).isNotInstanceOf(RoleGrantDecision.class);
+            assertThat(PolicyCombiningEvaluator.applyEffect(written, false)).isNotInstanceOf(RoleGrantDecision.class);
+        }
     }
 
     @Nested

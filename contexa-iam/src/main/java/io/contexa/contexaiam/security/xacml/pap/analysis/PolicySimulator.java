@@ -110,7 +110,7 @@ public class PolicySimulator {
         Decision decision = METHOD_TARGET.equals(testCase.resolvedTargetType())
                 ? policies.decideMethod(policies.matchingMethod(testCase.path()), subject)
                 : policies.decideUrl(policies.matchingUrl(testCase.path(), normalizeHttpMethod(testCase.httpMethod())),
-                        subject);
+                        subject, normalizeHttpMethod(testCase.httpMethod()));
         Policy decidingPolicy = decision.decidingPolicy();
         return new DecisionDetail(
                 decision.granted() ? "ALLOW" : "DENY",

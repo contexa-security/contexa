@@ -19,6 +19,8 @@ import io.contexa.contexaiam.admin.web.center.dto.*;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.*;
 import io.contexa.contexaiam.domain.dto.BusinessPolicyDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
+import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
+import io.contexa.contexaiam.domain.entity.policy.PolicyRule;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
 import io.contexa.contexaiam.security.xacml.pap.service.PolicyService;
@@ -134,14 +136,20 @@ class PolicyCenterAnalysisServiceTest {
     }
 
     @Test
-    @DisplayName("validateAIPolicy should delegate to policyService")
+    @DisplayName("an AI policy is checked together with the words it was made from and the condition it is saved with")
     void validateAIPolicy() {
-        when(policyService.validateAIPolicy(1L)).thenReturn(mock(AIPolicyValidationReport.class));
+        PolicyRule rule = PolicyRule.builder().build();
+        rule.addCondition(PolicyCondition.builder().expression("hasAuthority('ROLE_FINANCE')").build());
+        Policy policy = Policy.builder().id(1L).name("Items - finance").effect(Policy.Effect.ALLOW)
+                .sourceRequest("Only the finance team may view this").build();
+        policy.addRule(rule);
+        when(policyService.validateAIPolicy(1L)).thenReturn(new AIPolicyValidationReport(List.of(), true, null));
+        when(policyService.findById(1L)).thenReturn(policy);
 
-        PolicyAiValidationResponse res = service.validateAIPolicy(1L);
+        PolicyAiValidationResponse response = service.validateAIPolicy(1L);
 
-        assertThat(res).isNotNull();
-        verify(policyService).validateAIPolicy(1L);
+        assertThat(response).isEqualTo(new PolicyAiValidationResponse(List.of(), true, null, 1L, "Items - finance", "ALLOW",
+                "Only the finance team may view this", "hasAuthority('ROLE_FINANCE')"));
     }
 
     @Test

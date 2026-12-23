@@ -82,8 +82,11 @@ class PolicyValidationAtScaleTest {
         for (Policy policy : policies) {
             if (policy.getIsActive()) {
                 everyPairConflicts.addAll(conflicts.analyze(policy, policies));
-                everyPairDuplicates.addAll(duplicates.detect(policy, policies));
             }
+        }
+        List<PolicyDuplicateDetector.Facts> active = PolicyDuplicateDetector.activeOf(policies);
+        for (PolicyDuplicateDetector.Facts policy : active) {
+            duplicates.redundancyOf(policy, active, active, true, duplicates.reachable()).ifPresent(everyPairDuplicates::add);
         }
         List<PolicyConflictDto> allConflicts = conflicts.analyzeAll(policies);
         List<DuplicatePolicyDto> allDuplicates = duplicates.detectAll(policies);
@@ -138,7 +141,10 @@ class PolicyValidationAtScaleTest {
         for (int index = 0; index < count; index++) {
             Policy.Effect effect = random.nextInt(10) < 7 ? Policy.Effect.ALLOW : Policy.Effect.DENY;
             Policy policy = Policy.builder().id((long) index + 1).name("generated-" + index).effect(effect)
-                    .priority(random.nextInt(500)).isActive(random.nextInt(20) != 0).build();
+                    .priority(random.nextInt(500)).isActive(random.nextInt(20) != 0)
+                    // Only a policy in force decides in place of another
+                    .approvalStatus(random.nextInt(10) != 0
+                            ? Policy.ApprovalStatus.NOT_REQUIRED : Policy.ApprovalStatus.PENDING).build();
             int targetCount = 1 + random.nextInt(3);
             for (int target = 0; target < targetCount; target++) {
                 if (random.nextInt(8) == 0) {
@@ -165,7 +171,8 @@ class PolicyValidationAtScaleTest {
 
     private static Policy policy(long id, String name, Policy.Effect effect, boolean active, Map<String, String> targets,
                                  String condition) {
-        Policy policy = Policy.builder().id(id).name(name).effect(effect).priority(100).isActive(active).build();
+        Policy policy = Policy.builder().id(id).name(name).effect(effect).priority(100).isActive(active)
+                .approvalStatus(Policy.ApprovalStatus.NOT_REQUIRED).build();
         targets.forEach((path, method) -> policy.addTarget(
                 PolicyTarget.builder().targetType("URL").targetIdentifier(path).httpMethod(method).build()));
         PolicyRule rule = PolicyRule.builder().build();

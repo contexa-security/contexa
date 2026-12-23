@@ -18,8 +18,14 @@ package io.contexa.contexaiam.security.xacml.pdp.translator;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyRule;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
+import org.springframework.expression.spel.SpelNode;
+import org.springframework.expression.spel.ast.MethodReference;
+import org.springframework.expression.spel.ast.OpAnd;
+import org.springframework.expression.spel.ast.OpOr;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
 
 import java.util.List;
 import java.util.Set;
@@ -38,12 +44,18 @@ import java.util.stream.Collectors;
  */
 public class PolicyExpressionConverter {
 
-    private static final Pattern AUTHORITY_PATTERN = Pattern.compile("^[A-Z_]+$");
+    private static final Pattern AUTHORITY_PATTERN = Pattern.compile("^[A-Z_][A-Z0-9_]*$");
     /** SpEL operator keywords written in upper case, which are no authority names. */
     private static final Set<String> SPEL_KEYWORDS = Set.of("AND", "OR", "NOT", "TRUE", "FALSE", "NULL",
             "INSTANCEOF", "MATCHES", "BETWEEN", "LT", "GT", "LE", "GE", "EQ", "NE", "DIV", "MOD", "T");
-    private static final Pattern HAS_PERMISSION_PATTERN =
-            Pattern.compile("\\s*(?:and\\s+)?hasPermission\\([^)]*\\)(?:\\s*and)?\\s*");
+    /** The object-level permission check, which is left out of the condition of a URL. */
+    public static final String PERMISSION_CHECK = "hasPermission";
+    private static final SpelExpressionParser PARSER = PolicyExpressionParsers.create();
+
+    /** Whether the word is an authority name written alone, as {@code ROLE_ADMIN}. */
+    public static boolean isAuthorityName(String word) {
+        return AUTHORITY_PATTERN.matcher(word).matches() && !SPEL_KEYWORDS.contains(word);
+    }
 
     /**
      * Converts a Policy entity's conditions into a single SpEL condition expression string.
@@ -79,11 +91,12 @@ public class PolicyExpressionConverter {
             }
         }
 
-        String stripped = removePermissionChecks(finalExpression);
-        if (stripped.isEmpty()) {
+        boolean deny = policy.getEffect() == Policy.Effect.DENY;
+        String stripped = removePermissionChecks(finalExpression, deny);
+        if (stripped == null) {
             // Object-level permission checks cannot be evaluated for a URL. Fail closed for both
             // effects: an ALLOW policy never permits and a DENY policy always applies.
-            return policy.getEffect() == Policy.Effect.DENY ? "permitAll" : "denyAll";
+            return deny ? "permitAll" : "denyAll";
         }
         return stripped;
     }
@@ -185,7 +198,7 @@ public class PolicyExpressionConverter {
     }
 
     private static boolean isBareAuthority(String expression, int start, int end, String word) {
-        if (!AUTHORITY_PATTERN.matcher(word).matches() || SPEL_KEYWORDS.contains(word)) {
+        if (!isAuthorityName(word)) {
             return false;
         }
         char before = start > 0 ? expression.charAt(start - 1) : ' ';
@@ -204,15 +217,56 @@ public class PolicyExpressionConverter {
      * Strips hasPermission() calls from URL-type policy expressions.
      */
     public static String stripHasPermission(String expression) {
-        String cleaned = removePermissionChecks(expression);
-        return cleaned.isEmpty() ? "denyAll" : cleaned;
+        String cleaned = removePermissionChecks(expression, false);
+        return cleaned == null ? "denyAll" : cleaned;
     }
 
-    private static String removePermissionChecks(String expression) {
-        String cleaned = HAS_PERMISSION_PATTERN.matcher(expression).replaceAll(" ");
-        cleaned = cleaned.replaceAll("\\s+and\\s+and\\s+", " and ");
-        cleaned = cleaned.replaceAll("^\\s*and\\s+", "");
-        cleaned = cleaned.replaceAll("\\s+and\\s*$", "");
-        return cleaned.trim();
+    /**
+     * The expression without its hasPermission() calls, or {@code null} when nothing of it can be decided for a URL.
+     * A check joined by "and" is left out. One joined by "or" lets nobody in by itself under an ALLOW policy, so what
+     * stands beside it decides; under a DENY policy it could have applied to anybody, so the whole "or" applies. The
+     * syntax tree is read, not the text: cutting the text left "isAuthenticated() or" behind, which nothing parses,
+     * and every target of the policy was denied.
+     */
+    private static String removePermissionChecks(String expression, boolean deny) {
+        if (!expression.contains(PERMISSION_CHECK)) {
+            return expression.trim();
+        }
+        SpelNode node;
+        try {
+            node = PARSER.parseRaw(expression).getAST();
+        } catch (RuntimeException e) {
+            // An expression that cannot be parsed is refused when the policy is loaded.
+            return expression.trim();
+        }
+        return asksForPermission(node) ? withoutPermissionChecks(node, deny) : expression.trim();
+    }
+
+    private static String withoutPermissionChecks(SpelNode node, boolean deny) {
+        if (!asksForPermission(node)) {
+            return node.toStringAST();
+        }
+        if (!(node instanceof OpAnd) && !(node instanceof OpOr)) {
+            return null;
+        }
+        String left = withoutPermissionChecks(node.getChild(0), deny);
+        String right = withoutPermissionChecks(node.getChild(1), deny);
+        if (left == null || right == null) {
+            boolean undecided = node instanceof OpOr && deny;
+            return undecided ? null : left == null ? right : left;
+        }
+        return "(" + left + (node instanceof OpAnd ? " and " : " or ") + right + ")";
+    }
+
+    private static boolean asksForPermission(SpelNode node) {
+        if (node instanceof MethodReference method && PERMISSION_CHECK.equals(method.getName())) {
+            return true;
+        }
+        for (int index = 0; index < node.getChildCount(); index++) {
+            if (asksForPermission(node.getChild(index))) {
+                return true;
+            }
+        }
+        return false;
     }
 }

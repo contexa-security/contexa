@@ -67,7 +67,8 @@
                                  onclick="onRoleClick(this)"
                                  onmouseover="showTooltip(event, this)"
                                  onmouseout="hideTooltip()">
-                                <div class="role-item-name" th:text="${role.roleName}"></div>
+                                <div class="role-item-name" th:with="mark=${role.id == null} ? #{admin.role.hierarchy.detail.role.missing} : (${role.enabled} ? '' : #{common.status.inactive})"
+                                     th:text="${#strings.isEmpty(mark)} ? ${role.roleName} : |${role.roleName} (${mark})|"></div>
                                 <div class="role-item-desc" th:text="${role.roleDesc}"></div>
                             </div>
                             <div th:if="${#lists.isEmpty(allRoles)}" class="text-center py-4" style="color: #64748b; font-size: 0.8125rem;">
@@ -120,8 +121,9 @@
                                                 <select class="parent-role modern-select" onchange="validateAndUpdate()">
                                                     <option value="" th:text="#{admin.role.hierarchy.detail.select.parent}">Select parent role</option>
                                                     <option th:each="role : ${allRoles}"
+                                                            th:with="mark=${role.id == null} ? #{admin.role.hierarchy.detail.role.missing} : (${role.enabled} ? '' : #{common.status.inactive})"
                                                             th:value="${role.roleName}"
-                                                            th:text="${role.roleName}"
+                                                            th:text="${#strings.isEmpty(mark)} ? ${role.roleName} : |${role.roleName} (${mark})|"
                                                             th:title="${role.roleDesc}"
                                                             th:selected="${role.roleName == pair.parentRole}"></option>
                                                 </select>
@@ -142,8 +144,9 @@
                                                 <select class="child-role modern-select" onchange="validateAndUpdate()">
                                                     <option value="" th:text="#{admin.role.hierarchy.detail.select.child}">Select child role</option>
                                                     <option th:each="role : ${allRoles}"
+                                                            th:with="mark=${role.id == null} ? #{admin.role.hierarchy.detail.role.missing} : (${role.enabled} ? '' : #{common.status.inactive})"
                                                             th:value="${role.roleName}"
-                                                            th:text="${role.roleName}"
+                                                            th:text="${#strings.isEmpty(mark)} ? ${role.roleName} : |${role.roleName} (${mark})|"
                                                             th:title="${role.roleDesc}"
                                                             th:selected="${role.roleName == pair.childRole}"></option>
                                                 </select>
@@ -241,6 +244,8 @@
      th:data-select-parent="#{admin.role.hierarchy.detail.js.select.parent}"
      th:data-select-child="#{admin.role.hierarchy.detail.js.select.child}"
      th:data-search-role="#{admin.role.hierarchy.detail.js.search.role}"
+     th:data-role-missing="#{admin.role.hierarchy.detail.role.missing}"
+     th:data-role-inactive="#{common.status.inactive}"
      th:data-delete-relation="#{admin.role.hierarchy.detail.js.delete.relation}"
      th:data-preview-empty="#{admin.role.hierarchy.detail.js.preview.empty}"
      th:data-error-same-role="#{admin.role.hierarchy.detail.js.error.same.role}"
@@ -466,7 +471,9 @@
         (allRolesFromServer || []).forEach(role => {
             if (!seen.has(role.roleName)) {
                 seen.add(role.roleName);
-                roles.push({ roleName: role.roleName, roleDesc: role.roleDesc || role.roleName, disabled: false });
+                const mark = role.id == null ? _i18n.roleMissing : (role.enabled ? '' : _i18n.roleInactive);
+                roles.push({ roleName: role.roleName, roleDesc: role.roleDesc || role.roleName, disabled: false,
+                    label: mark ? role.roleName + ' (' + mark + ')' : role.roleName });
             }
         });
         return roles;
@@ -481,7 +488,7 @@
             if (lower && !role.roleName.toLowerCase().includes(lower) && !role.roleDesc.toLowerCase().includes(lower)) return;
             // The name alone fits the narrow select; the description is its tooltip.
             optionsHtml += '<option value="' + escapeHtml(role.roleName) + '" title="' + escapeHtml(role.roleDesc) + '">'
-                + escapeHtml(role.roleName) + '</option>';
+                + escapeHtml(role.label) + '</option>';
         });
 
         return optionsHtml;

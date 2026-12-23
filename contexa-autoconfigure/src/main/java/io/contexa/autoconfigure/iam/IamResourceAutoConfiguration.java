@@ -30,11 +30,13 @@ import io.contexa.contexaiam.resource.scanner.MvcResourceScanner;
 import io.contexa.contexaiam.resource.scanner.ResourceScanner;
 import io.contexa.contexaiam.resource.service.AutoConditionTemplateService;
 import io.contexa.contexaiam.resource.service.ConditionCompatibilityService;
+import io.contexa.contexaiam.resource.service.ProtectableMethodCatalog;
 import io.contexa.contexaiam.resource.service.ResourceRegistryService;
 import io.contexa.contexaiam.resource.service.ResourceRegistryServiceImpl;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -54,15 +56,15 @@ public class IamResourceAutoConfiguration {
             List<ResourceScanner> scanners,
             ManagedResourceRepository managedResourceRepository,
             PermissionCatalogService contexaPermissionCatalogService,
-            AICoreOperations contexaAiNativeProcessor,
             AutoConditionTemplateService contexaAutoConditionTemplateService,
             PolicyRepository policyRepository,
             IamAdminProperties iamAdminProperties,
-            MessageSource messageSource) {
+            MessageSource messageSource,
+            ProtectableMethodCatalog contexaProtectableMethodCatalog) {
         return new ResourceRegistryServiceImpl(
                 scanners, managedResourceRepository, contexaPermissionCatalogService,
-                contexaAiNativeProcessor, contexaAutoConditionTemplateService, policyRepository,
-                iamAdminProperties, messageSource);
+                contexaAutoConditionTemplateService, policyRepository,
+                iamAdminProperties, messageSource, contexaProtectableMethodCatalog);
     }
 
     @Bean(name = "contexaConditionCompatibilityService")
@@ -106,6 +108,13 @@ public class IamResourceAutoConfiguration {
     /** The packages the application auto-configures from: its own, as Spring Boot knows them. */
     static List<String> applicationPackages(BeanFactory beanFactory) {
         return AutoConfigurationPackages.has(beanFactory) ? AutoConfigurationPackages.get(beanFactory) : List.of();
+    }
+
+    /** Tells whether a METHOD policy's target is a method the running code intercepts for {@code @Protectable}. */
+    @Bean(name = "contexaProtectableMethodCatalog")
+    @ConditionalOnMissingBean
+    public ProtectableMethodCatalog protectableMethodCatalog(ConfigurableListableBeanFactory beanFactory) {
+        return new ProtectableMethodCatalog(beanFactory);
     }
 
     @Bean(name = "contexaMvcResourceScanner")

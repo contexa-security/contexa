@@ -26,6 +26,7 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyVersion;
 import io.contexa.contexacommon.security.UserAuthoritiesChangedEvent;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.repository.PermissionRepository;
 import io.contexa.contexacommon.enums.AuditEventCategory;
 import io.contexa.contexacore.autonomous.audit.AuditRecord;
@@ -43,7 +44,9 @@ import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
 import io.contexa.contexaiam.repository.ManagedResourceRepository;
 import io.contexa.contexaiam.repository.PolicyRepository;
 import io.contexa.contexaiam.security.xacml.pap.analysis.AIPolicyValidator;
+import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.AuthorityProbe;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.SpelLiteral;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
@@ -51,9 +54,11 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService
 import io.contexa.contexaiam.security.xacml.pap.dto.AIPolicyValidationReport;
 import io.contexa.contexaiam.security.xacml.pep.CustomDynamicAuthorizationManager;
 import io.contexa.contexaiam.security.xacml.prp.PolicyRetrievalPoint;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -67,6 +72,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.Mock;
 import org.mockito.quality.Strictness;
 import org.springframework.context.MessageSource;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -313,8 +319,137 @@ class DefaultPolicyServiceTest {
     }
 
     @Nested
+    @DisplayName("A policy another administrator saved first")
+    class SavedByAnotherFirst {
+
+        private final LocalDateTime created = LocalDateTime.of(2026, 12, 1, 9, 0, 0, 123456000);
+        private final LocalDateTime updated = LocalDateTime.of(2026, 12, 2, 10, 0, 0, 654321000);
+
+        private Policy stored(LocalDateTime updatedAt) {
+            Policy policy = createPolicyEntityWithCollections(10L, "stored");
+            policy.setCreatedAt(created);
+            policy.setUpdatedAt(updatedAt);
+            when(policyRepository.findByIdWithDetails(10L)).thenReturn(Optional.of(policy));
+            when(policyRepository.save(any(Policy.class))).thenAnswer(inv -> inv.getArgument(0));
+            return policy;
+        }
+
+        private PolicyDto openedAt(LocalDateTime time) {
+            PolicyDto dto = createSimplePolicyDto("stored", "mine");
+            dto.setId(10L);
+            dto.setUpdatedAt(time);
+            return dto;
+        }
+
+        @Test
+        @DisplayName("an edit of the policy as it was before the other's save is refused, and nothing is written")
+        void anEditOfAnOlderStateIsRefused() {
+            Policy policy = stored(updated);
+
+            for (LocalDateTime opened : List.of(created, updated.minusNanos(1000))) {
+                assertThatThrownBy(() -> policyService.updatePolicy(openedAt(opened)))
+                        .isInstanceOf(OptimisticLockingFailureException.class);
+            }
+
+            assertThat(policy.getDescription()).isNotEqualTo("mine");
+            verify(policyVersionService, never()).createVersion(any(), any(), any());
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("an edit of the policy as it stands is saved, and moves its time even when only a target changed")
+        void anEditOfTheCurrentStateIsSaved() {
+            Policy policy = stored(updated);
+
+            policyService.updatePolicy(openedAt(updated));
+
+            assertThat(policy.getUpdatedAt()).isAfter(updated);
+            assertThatThrownBy(() -> policyService.updatePolicy(openedAt(updated)))
+                    .isInstanceOf(OptimisticLockingFailureException.class);
+        }
+
+        @Test
+        @DisplayName("a policy never edited is told by the time it was made")
+        void aPolicyNeverEditedIsToldByItsCreation() {
+            Policy policy = stored(null);
+
+            policyService.updatePolicy(openedAt(created));
+
+            assertThat(policy.getDescription()).isEqualTo("mine");
+            assertThatThrownBy(() -> policyService.updatePolicy(openedAt(created)))
+                    .isInstanceOf(OptimisticLockingFailureException.class);
+        }
+
+        @Test
+        @DisplayName("a caller that does not say what it edited is taken as before")
+        void aCallerThatDoesNotSayIsTakenAsBefore() {
+            Policy policy = stored(updated);
+
+            policyService.updatePolicy(openedAt(null));
+
+            assertThat(policy.getDescription()).isEqualTo("mine");
+        }
+
+        @Test
+        @DisplayName("a rollback moves the time too, so an edit opened before it is refused")
+        void aRollbackMovesTheTime() {
+            Policy policy = stored(updated);
+            PolicyVersion version = mock(PolicyVersion.class);
+            when(policyVersionService.getVersion(10L, 1)).thenReturn(Optional.of(version));
+            when(policyVersionService.deserializeSnapshot(version))
+                    .thenReturn(Optional.of(createSimplePolicyDto("former", "former")));
+
+            policyService.rollbackPolicy(10L, 1, null);
+
+            assertThat(policy.getUpdatedAt()).isAfter(updated);
+        }
+    }
+
+    @Nested
     @DisplayName("Policy deletion")
     class PolicyDeletion {
+
+        private AuditRecord recordedDeletion() {
+            ArgumentCaptor<AuditRecord> recorded = ArgumentCaptor.forClass(AuditRecord.class);
+            verify(centralAuditFacade).recordAsync(recorded.capture());
+            assertThat(recorded.getValue().getEventCategory()).isEqualTo(AuditEventCategory.POLICY_DELETED);
+            return recorded.getValue();
+        }
+
+        @Test
+        @DisplayName("the reason typed for the deletion is kept in the audit record")
+        void theReasonIsKeptInTheAuditRecord() {
+            when(policyRepository.findByIdWithDetails(52L)).thenReturn(Optional.of(createPolicyEntity(52L, "gone")));
+
+            policyService.deletePolicy(52L, " Replaced by the new rule ");
+
+            AuditRecord deletion = recordedDeletion();
+            assertThat(deletion.getReason()).isEqualTo("Replaced by the new rule");
+            assertThat(deletion.getDetails()).containsEntry("reason", "Replaced by the new rule")
+                    .containsEntry("policyName", "gone");
+        }
+
+        @Test
+        @DisplayName("a deletion without a reason is recorded without one")
+        void aDeletionWithoutAReasonIsRecordedWithoutOne() {
+            when(policyRepository.findByIdWithDetails(53L)).thenReturn(Optional.of(createPolicyEntity(53L, "gone")));
+
+            policyService.deletePolicy(53L);
+
+            AuditRecord deletion = recordedDeletion();
+            assertThat(deletion.getReason()).isNull();
+            assertThat(deletion.getDetails()).doesNotContainKey("reason");
+        }
+
+        @Test
+        @DisplayName("the deletion of an automatic policy records why it went")
+        void theDeletionOfAnAutomaticPolicyRecordsWhy() {
+            when(policyRepository.findByIdWithDetails(54L)).thenReturn(Optional.of(createPolicyEntity(54L, "auto")));
+
+            policyService.deleteAutomaticPolicy(54L, "Auto-cleanup: role renamed");
+
+            assertThat(recordedDeletion().getReason()).isEqualTo("Auto-cleanup: role renamed");
+        }
 
         @Test
         @DisplayName("should delete policy by ID and publish event")
@@ -447,7 +582,7 @@ class DefaultPolicyServiceTest {
             for (PolicyDto dto : List.of(
                     form("n".repeat(256), "/x", ok),
                     form("p", "/" + "x".repeat(255), ok),
-                    form("p", "/x", "hasRole('USER') and '" + "x".repeat(2040) + "' != ''"))) {
+                    form("p", "/x", "hasRole('USER') and '" + "x".repeat(DefaultPolicyService.CONDITION_MAX) + "' != ''"))) {
                 assertThatThrownBy(() -> policyService.createPolicy(dto))
                         .isInstanceOf(IllegalArgumentException.class)
                         .hasMessage("msg.input.too.long");
@@ -455,6 +590,16 @@ class DefaultPolicyServiceTest {
             PolicyDto longReason = form("p", "/x", ok);
             longReason.setChangeReason("r".repeat(1025));
             assertThatThrownBy(() -> policyService.createPolicy(longReason)).hasMessage("msg.input.too.long");
+            verify(policyRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("what a save would refuse is told without saving, for a caller that has nobody to throw it at")
+        void whatASaveWouldRefuseIsToldBefore() {
+            assertThat(policyService.refusalOf(form("p", "/x",
+                    "hasRole('USER') and '" + "x".repeat(DefaultPolicyService.CONDITION_MAX) + "' != ''")))
+                    .contains("msg.input.too.long");
+            assertThat(policyService.refusalOf(form("p", "/x", "hasRole('USER')"))).isEmpty();
             verify(policyRepository, never()).save(any());
         }
 
@@ -623,9 +768,10 @@ class DefaultPolicyServiceTest {
         }
 
         @Test
-        @DisplayName("a permission named to end its literal is asked for as it is, and is found again for the change event")
-        void aPermissionNamedToEndItsLiteralIsAskedForAsItIs() {
+        @DisplayName("a permission named to end its literal is asked for by its authority, and is found again for the change event")
+        void aPermissionNamedToEndItsLiteralIsAskedForByItsAuthority() {
             String name = AuthorityProbe.ALWAYS_TRUE_NAME;
+            String given = PermissionAuthority.authorityOf(name);
             Permission permission = mock(Permission.class);
             when(permission.getName()).thenReturn(name);
             when(permission.getFriendlyName()).thenReturn("Orders");
@@ -645,8 +791,8 @@ class DefaultPolicyServiceTest {
             String expression = saved.getValue().getRules().iterator().next().getConditions().iterator().next().getExpression();
             AuthorityProbe.Outcome nobody = AuthorityProbe.evaluate(expression, "R&D", "Ops");
             assertThat(nobody.granted()).isFalse();
-            assertThat(nobody.asked()).containsExactly(name);
-            verify(permissionRepository).findAllByNameIn(Set.of(name));
+            assertThat(nobody.asked()).containsExactly(given);
+            verify(permissionRepository).findAllByNameIn(Set.of(given));
         }
 
         @Test
@@ -822,6 +968,41 @@ class DefaultPolicyServiceTest {
                     .hasMessageContaining("msg.policy.spel.dangerous");
             verify(policyVersionService, never()).createVersion(any(), any(), any());
             verify(policyRepository, never()).save(any(Policy.class));
+        }
+
+        @Test
+        @DisplayName("should reject a condition no request can satisfy, on create and on update")
+        void shouldRejectAConditionNoRequestCanSatisfy() {
+            when(policyRepository.findByIdWithDetails(7L)).thenReturn(Optional.of(createPolicyEntity(7L, "p")));
+            Map<String, String> refused = Map.of(
+                    "hasRol('ADMIN')", "msg.policy.spel.unknown.function",
+                    "hasIpAddress('192.168.1.300')", "msg.policy.spel.ip",
+                    "T(java.time.LocalTime).now().isAfter(T(java.time.LocalTime).parse('9:00'))", "msg.policy.spel.value");
+            refused.forEach((condition, message) -> {
+                PolicyDto created = createPolicyDtoWithCondition("p", condition);
+                PolicyDto edited = createPolicyDtoWithCondition("p", condition);
+                edited.setId(7L);
+
+                assertThatThrownBy(() -> policyService.createPolicy(created))
+                        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);
+                assertThatThrownBy(() -> policyService.updatePolicy(edited))
+                        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);
+            });
+            verify(policyRepository, never()).save(any(Policy.class));
+        }
+
+        @Test
+        @DisplayName("should keep a condition that names several hundred permissions")
+        void shouldKeepALongCondition() {
+            String condition = "hasAuthority('ROLE_LARGE') and (" + SpelLiteral.anyOf(IntStream.range(0, 500)
+                    .mapToObj(i -> SpelLiteral.hasAuthority("URL_ORDERS_ITEMS_" + i)).toList()) + ")";
+            when(policyRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            Policy saved = policyService.createPolicy(createPolicyDtoWithCondition("large", condition));
+
+            assertThat(condition).hasSizeGreaterThan(10_000);
+            assertThat(saved.getRules().iterator().next().getConditions().iterator().next().getExpression())
+                    .isEqualTo(condition);
         }
 
         @Test
@@ -1107,6 +1288,7 @@ class DefaultPolicyServiceTest {
             assertThat(impact.policyName()).isEqualTo("guard");
             assertThat(impact.removedPermissions()).containsExactly("URL_API_TEST");
             assertThat(impact.keptPermissions()).isEmpty();
+            assertThat(impact.openedTargets()).isEmpty();
             verify(policyRepository, never()).deleteById(any());
 
             policyService.deletePolicy(5L);
@@ -1117,6 +1299,18 @@ class DefaultPolicyServiceTest {
             verify(centralAuditFacade, atLeastOnce()).recordAsync(recorded.capture());
             assertThat(recorded.getAllValues()).extracting(AuditRecord::getEventCategory)
                     .contains(AuditEventCategory.PERMISSION_DELETED, AuditEventCategory.POLICY_DELETED);
+        }
+
+        @Test
+        @DisplayName("the targets no other policy guards are told before the deletion, and nothing is deleted by asking")
+        void whatTheDeletionOpensIsTold() {
+            Policy policy = stored();
+            UnprotectedTargetFinder finder = mock(UnprotectedTargetFinder.class);
+            when(finder.leftWithoutPolicy(policy.getTargets(), Set.of(5L))).thenReturn(List.of("GET /api/test"));
+            policyService.setUnprotectedTargetFinder(finder);
+
+            assertThat(policyService.deletionImpact(5L).openedTargets()).containsExactly("GET /api/test");
+            verify(policyRepository, never()).deleteById(any());
         }
 
         @Test

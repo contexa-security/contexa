@@ -16,6 +16,7 @@
 package io.contexa.contexaiam.domain.entity.policy;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionValidator;
 import jakarta.persistence.*;
 import lombok.*;
@@ -35,7 +36,7 @@ public class PolicyCondition implements Serializable {
     @JsonBackReference("rule-conditions")
     private PolicyRule rule;
 
-    @Column(name = "condition_expression", length = 2048, nullable = false)
+    @Column(name = "condition_expression", length = PolicyExpressionParsers.CONDITION_MAX, nullable = false)
     private String expression; 
 
     @Enumerated(EnumType.STRING)

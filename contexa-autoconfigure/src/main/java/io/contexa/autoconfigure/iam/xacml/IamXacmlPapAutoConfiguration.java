@@ -38,7 +38,9 @@ import io.contexa.contexaiam.repository.PolicyTemplateRepository;
 import io.contexa.contexaiam.repository.PolicyVersionRepository;
 import io.contexa.contexaiam.repository.SecuritySpelRepository;
 import io.contexa.contexaiam.resource.service.ConditionCompatibilityService;
+import io.contexa.contexaiam.resource.service.ProtectableMethodCatalog;
 import io.contexa.contexaiam.security.xacml.pap.analysis.AIPolicyValidator;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyAdvisor;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyConflictAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDuplicateDetector;
@@ -46,6 +48,7 @@ import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyImpactAnalyzer;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyMatrixService;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicySimulator;
 import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyValidationService;
+import io.contexa.contexaiam.security.xacml.pap.analysis.UnprotectedTargetFinder;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyApiController;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyBuilderController;
 import io.contexa.contexaiam.security.xacml.pap.controller.PolicyController;
@@ -95,13 +98,16 @@ public class IamXacmlPapAutoConfiguration {
             RoleRepository roleRepository,
             PolicyService contexaPolicyService,
             ObjectProvider<ManagedResourceRepository> managedResourceRepository,
-            ObjectProvider<CentralAuditFacade> centralAuditFacade) {
+            ObjectProvider<CentralAuditFacade> centralAuditFacade,
+            ObjectProvider<UnprotectedTargetFinder> unprotectedTargetFinder) {
         PolicySynchronizationService service =
                 new PolicySynchronizationService(policyRepository, roleRepository, contexaPolicyService);
         // the resources an automatic policy targets follow it, as those of a policy the policy center makes
         service.setManagedResourceRepository(managedResourceRepository.getIfAvailable());
-        // An automatic policy a conflict keeps from being written is audited
+        // An automatic policy that was not written is audited
         service.setCentralAuditFacade(centralAuditFacade.getIfAvailable());
+        // An administrator is told of what a smaller automatic policy leaves without one
+        service.setUnprotectedTargetFinder(unprotectedTargetFinder.getIfAvailable());
         return service;
     }
 
@@ -112,13 +118,27 @@ public class IamXacmlPapAutoConfiguration {
         return new PolicyConflictAnalyzer(policyRepository, messageSource);
     }
 
+    /** Tells what a change of policies leaves without one, under the settings in force. */
+    @Bean(name = "contexaUnprotectedTargetFinder")
+    @ConditionalOnMissingBean
+    public UnprotectedTargetFinder unprotectedTargetFinder(
+            PolicyRepository policyRepository,
+            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
+        return new UnprotectedTargetFinder(policyRepository,
+                policyCombiningProperties.getIfAvailable(PolicyCombiningProperties::new));
+    }
+
     @Bean(name = "contexaPolicyDuplicateDetector")
     @ConditionalOnMissingBean
     public PolicyDuplicateDetector policyDuplicateDetector(
             PolicyRepository policyRepository,
             BeanFactory beanFactory,
-            MessageSource messageSource) {
-        return new PolicyDuplicateDetector(policyRepository, ContexaOwnBeans.roleHierarchy(beanFactory), messageSource);
+            MessageSource messageSource,
+            ObjectProvider<PolicyCombiningProperties> policyCombiningProperties) {
+        PolicyDuplicateDetector detector = new PolicyDuplicateDetector(policyRepository,
+                ContexaOwnBeans.roleHierarchy(beanFactory), messageSource);
+        policyCombiningProperties.ifAvailable(detector::setCombiningProperties);
+        return detector;
     }
 
     @Bean(name = "contexaPolicyValidationService")
@@ -127,8 +147,20 @@ public class IamXacmlPapAutoConfiguration {
             PolicyConflictAnalyzer contexaPolicyConflictAnalyzer,
             PolicyDuplicateDetector contexaPolicyDuplicateDetector,
             PolicyRepository policyRepository,
+            ObjectProvider<PolicyAdvisor> policyAdvisor,
             MessageSource messageSource) {
-        return new PolicyValidationService(contexaPolicyConflictAnalyzer, contexaPolicyDuplicateDetector, policyRepository, messageSource);
+        PolicyValidationService service = new PolicyValidationService(contexaPolicyConflictAnalyzer,
+                contexaPolicyDuplicateDetector, policyRepository, messageSource);
+        service.setPolicyAdvisor(policyAdvisor.getIfAvailable());
+        return service;
+    }
+
+    @Bean(name = "contexaPolicyAdvisor")
+    @ConditionalOnMissingBean
+    public PolicyAdvisor policyAdvisor(ObjectProvider<ProtectableMethodCatalog> methodCatalog, MessageSource messageSource) {
+        ProtectableMethodCatalog catalog = methodCatalog.getIfAvailable();
+        return new PolicyAdvisor(method -> catalog != null && catalog.isReady() && !catalog.isIntercepted(method),
+                messageSource);
     }
 
     @Bean(name = "contexaPolicyImpactAnalyzer")
@@ -238,12 +270,14 @@ public class IamXacmlPapAutoConfiguration {
             PolicySimulator contexaPolicySimulator,
             MessageSource messageSource,
             AIPolicyValidator contexaAiPolicyValidator,
+            ObjectProvider<UnprotectedTargetFinder> unprotectedTargetFinder,
             ObjectProvider<PolicyReloadBroadcaster> policyReloadBroadcasterProvider) {
         DefaultPolicyService service = new DefaultPolicyService(
                 policyRepository, policyRetrievalPoint, authorizationManager,
                 contexaPolicyEnrichmentService, eventBus, permissionRepository, managedResourceRepository,
                 contexaCentralAuditFacade, contexaPolicyConflictAnalyzer, contexaPolicyValidationService,
                 contexaPolicyVersionService, contexaPolicyImpactAnalyzer, contexaPolicySimulator, messageSource, contexaAiPolicyValidator);
+        unprotectedTargetFinder.ifAvailable(service::setUnprotectedTargetFinder);
         policyReloadBroadcasterProvider.ifAvailable(service::setPolicyReloadBroadcaster);
         return service;
     }
@@ -303,8 +337,9 @@ public class IamXacmlPapAutoConfiguration {
     @ConditionalOnMissingBean
     public PolicyApiController policyApiController(
             BusinessPolicyService contexaBusinessPolicyService,
-            @Qualifier("contexaModelMapper") ModelMapper contexaModelMapper) {
-        return new PolicyApiController(contexaBusinessPolicyService, contexaModelMapper);
+            @Qualifier("contexaModelMapper") ModelMapper contexaModelMapper,
+            MessageSource messageSource) {
+        return new PolicyApiController(contexaBusinessPolicyService, contexaModelMapper, messageSource);
     }
 
     @Bean(name = "contexaPolicyBuilderController")

@@ -46,6 +46,8 @@ public class BusinessPolicyDto {
     private Double confidenceScore;
     private String aiModel;
     private Policy.PolicySource source;
+    /** The request in words the policy was made from; null for a policy put together by hand. */
+    private String sourceRequest;
 
     // SpEL expression permission (mutually exclusive with roleIds/permissionIds)
     private Long spelId;

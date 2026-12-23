@@ -245,8 +245,7 @@ public class LastAdministratorGuard {
     }
 
     private static RoleHierarchy hierarchyOf(String hierarchy) {
-        String lines = hierarchy == null ? "" : hierarchy.replace("\\n", "\n");
-        return RoleHierarchyImpl.fromHierarchy(lines);
+        return RoleHierarchyImpl.fromHierarchy(RoleHierarchyText.asAuthorities(hierarchy));
     }
 
     private List<String> administrators(RoleHierarchy hierarchyToRead) {

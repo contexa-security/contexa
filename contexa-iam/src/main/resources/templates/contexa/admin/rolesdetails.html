@@ -94,9 +94,13 @@
                         </div>
                     </div>
 
-                    <div th:each="pid : ${selectedPermissionIds}">
-                        <input type="hidden" name="permissionIds" th:value="${pid}" />
-                    </div>
+                    <!--/* Not sent for a role that is there: they are changed in the access center, and this page may be
+                         older than what was saved there. */-->
+                    <th:block th:if="${role.id == null}">
+                        <div th:each="pid : ${selectedPermissionIds}">
+                            <input type="hidden" name="permissionIds" th:value="${pid}" />
+                        </div>
+                    </th:block>
                 </div>
 
                 <div th:if="${role.id != null}" class="pt-6 border-t" style="border-color: rgba(71, 85, 105, 0.3);">
@@ -252,7 +256,7 @@
     }
 </style>
 
-<script>
+<script th:inline="javascript">
     function showToast(message, type) {
         var toastContainer = document.getElementById('toast-container');
         if (!toastContainer) return;

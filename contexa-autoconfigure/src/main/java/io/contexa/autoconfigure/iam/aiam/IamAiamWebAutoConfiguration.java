@@ -15,6 +15,9 @@
  */
 package io.contexa.autoconfigure.iam.aiam;
 
+import io.contexa.autoconfigure.core.ContexaOwnBeans;
+import io.contexa.contexacommon.repository.PermissionRepository;
+import io.contexa.contexacommon.repository.RoleRepository;
 import io.contexa.contexacore.autonomous.repository.ZeroTrustActionRepository;
 import io.contexa.contexacommon.security.bridge.BridgeProperties;
 import io.contexa.contexacore.autonomous.store.BlockMfaStateStore;
@@ -24,13 +27,26 @@ import io.contexa.contexacore.autonomous.store.RedisBlockMfaStateStore;
 import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexacore.std.streaming.StandardStreamingService;
 import io.contexa.contexaiam.admin.web.auth.service.BlockedUserService;
+import io.contexa.contexaiam.admin.web.i18n.SeedTexts;
+import io.contexa.contexaiam.aiam.interpretation.InterpretationSources;
+import io.contexa.contexaiam.aiam.interpretation.MethodTargets;
+import io.contexa.contexaiam.aiam.interpretation.PolicyDrafts;
+import io.contexa.contexaiam.aiam.interpretation.PolicyInterpretationService;
 import io.contexa.contexaiam.aiam.protocol.context.PolicyContext;
 import io.contexa.contexaiam.aiam.event.ZeroTrustSsePublisher;
 import io.contexa.contexaiam.aiam.web.*;
 import io.contexa.contexaiam.properties.SecurityStepUpProperties;
 import io.contexa.contexaiam.repository.BlockedUserJpaRepository;
+import io.contexa.contexaiam.repository.ConditionTemplateRepository;
+import io.contexa.contexaiam.repository.ManagedResourceRepository;
+import io.contexa.contexaiam.repository.PolicyRepository;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDecisionEvaluator;
+import io.contexa.contexaiam.security.xacml.pap.analysis.PolicyDraftSimulator;
+import io.contexa.contexaiam.security.xacml.pap.service.BusinessPolicyService;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.method.DomainPermissionEvaluator;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -41,6 +57,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 
 
 @AutoConfiguration
@@ -58,6 +75,42 @@ public class IamAiamWebAutoConfiguration {
             StandardStreamingService streamingService,
             ObjectProvider<MessageSource> messageSource) {
         return new AiApiController(contexaAiNativeProcessor, streamingService, messageSource.getIfAvailable());
+    }
+
+    /** Works out what a policy request means for this installation: its roles, its conditions and the resource chosen. */
+    @Bean(name = "contexaPolicyInterpretationService")
+    @ConditionalOnMissingBean
+    public PolicyInterpretationService policyInterpretationService(
+            RoleRepository roleRepository,
+            PermissionRepository permissionRepository,
+            ManagedResourceRepository managedResourceRepository,
+            ConditionTemplateRepository conditionTemplateRepository,
+            PolicyRepository policyRepository,
+            BusinessPolicyService contexaBusinessPolicyService,
+            PolicyDecisionEvaluator contexaPolicyDecisionEvaluator,
+            ObjectProvider<DomainPermissionEvaluator> domainPermissionEvaluators,
+            ObjectProvider<SeedTexts> seedTexts,
+            ConfigurableBeanFactory beanFactory,
+            MessageSource messageSource) {
+        RoleHierarchy roleHierarchy = ContexaOwnBeans.roleHierarchy(beanFactory);
+        InterpretationSources sources = new InterpretationSources(roleRepository, permissionRepository, managedResourceRepository,
+                conditionTemplateRepository, roleHierarchy, seedTexts.getIfAvailable(), messageSource);
+        PolicyDraftSimulator simulator = new PolicyDraftSimulator(policyRepository, roleRepository, roleHierarchy,
+                contexaPolicyDecisionEvaluator);
+        return new PolicyInterpretationService(sources,
+                new MethodTargets(beanFactory.getBeanClassLoader(), domainPermissionEvaluators.orderedStream().toList()),
+                new PolicyDrafts(sources, contexaBusinessPolicyService, simulator, policyRepository, conditionTemplateRepository));
+    }
+
+    @Bean(name = "contexaPolicyInterpretationController")
+    @ConditionalOnMissingBean
+    public PolicyInterpretationController policyInterpretationController(
+            AICoreOperations<PolicyContext> contexaAiNativeProcessor,
+            StandardStreamingService streamingService,
+            PolicyInterpretationService contexaPolicyInterpretationService,
+            MessageSource messageSource) {
+        return new PolicyInterpretationController(contexaAiNativeProcessor, streamingService, contexaPolicyInterpretationService,
+                messageSource);
     }
 
     @Bean(name = "contexaZeroTrustSseController")

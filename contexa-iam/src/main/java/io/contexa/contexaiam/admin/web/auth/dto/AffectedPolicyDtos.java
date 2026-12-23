@@ -30,19 +30,28 @@ public final class AffectedPolicyDtos {
             String entityName,
             List<AffectedPolicyResponse> policies,
             int policyCount,
-            Long roleCount
+            Long roleCount,
+            List<String> openedTargets
     ) {
         public static AffectedPoliciesResponse forPermission(
                 String entityName,
                 List<AffectedPolicyResponse> policies,
                 long roleCount) {
-            return new AffectedPoliciesResponse(entityName, policies, policies.size(), roleCount);
+            return new AffectedPoliciesResponse(entityName, policies, policies.size(), roleCount, null);
         }
 
         public static AffectedPoliciesResponse forRole(
                 String entityName,
                 List<AffectedPolicyResponse> policies) {
-            return new AffectedPoliciesResponse(entityName, policies, policies.size(), null);
+            return forRole(entityName, policies, null);
+        }
+
+        /** With the addresses and methods no policy guards any more once the role is deleted. */
+        public static AffectedPoliciesResponse forRole(
+                String entityName,
+                List<AffectedPolicyResponse> policies,
+                List<String> openedTargets) {
+            return new AffectedPoliciesResponse(entityName, policies, policies.size(), null, openedTargets);
         }
     }
 

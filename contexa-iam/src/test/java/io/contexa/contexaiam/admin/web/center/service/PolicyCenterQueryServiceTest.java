@@ -21,6 +21,7 @@ import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.entity.RolePermission;
 import io.contexa.contexacommon.repository.AuditLogRepository;
 import io.contexa.contexaiam.admin.web.auth.service.RoleService;
+import io.contexa.contexaiam.admin.web.auth.service.RoleService.InheritedRoleGap;
 import io.contexa.contexaiam.admin.web.center.dto.ConditionTemplateDto;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.*;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyResourceSearchRequest;
@@ -87,6 +88,20 @@ class PolicyCenterQueryServiceTest {
 
         assertThat(res.content()).hasSize(1);
         assertThat(res.content().get(0).roleName()).isEqualTo("ADMIN");
+    }
+
+    @Test
+    @DisplayName("a role whose holders lack the permissions is told with the ones that have it from a role above, apart")
+    void roleGapsTellTheInheritedApart() {
+        InheritedRoleGap managers = new InheritedRoleGap("ROLE_MANAGER", 2, 1);
+        when(roleService.groupsHoldingWithout(1L, Set.of("WRITE"))).thenReturn(0L);
+        when(roleService.accountsHoldingWithout(1L, Set.of("WRITE"))).thenReturn(0L);
+        when(roleService.inheritedHoldersWithout(1L, Set.of("WRITE"))).thenReturn(List.of(managers));
+        when(roleService.inheritedHoldersWithout(2L, Set.of("WRITE"))).thenReturn(List.of());
+        when(roleService.nameOf(1L)).thenReturn(Optional.of("ROLE_STAFF"));
+
+        assertThat(service.getRoleGaps(new LinkedHashSet<>(List.of(1L, 2L)), Set.of("WRITE")))
+                .containsExactly(new PolicyRoleGapResponse("ROLE_STAFF", 0, 0, List.of(managers)));
     }
 
     @Nested

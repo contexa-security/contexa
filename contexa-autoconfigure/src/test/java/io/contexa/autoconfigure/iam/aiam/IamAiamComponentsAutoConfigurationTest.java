@@ -19,6 +19,7 @@ import io.contexa.contexaidentity.security.core.config.PlatformConfig;
 import io.contexa.contexaiam.aiam.components.prompt.ConditionTemplatePromptTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationStreamingTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationTemplate;
+import io.contexa.contexaiam.aiam.components.prompt.PolicyInterpretationTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.ResourceNamingTemplate;
 import io.contexa.contexaiam.aiam.components.retriever.ConditionTemplateContextRetriever;
 import io.contexa.contexaiam.aiam.components.retriever.PolicyGenerationContextRetriever;
@@ -41,6 +42,7 @@ class IamAiamComponentsAutoConfigurationTest {
         contextRunner.run(context -> {
             assertThat(context).hasSingleBean(PolicyGenerationTemplate.class);
             assertThat(context).hasSingleBean(PolicyGenerationStreamingTemplate.class);
+            assertThat(context).hasSingleBean(PolicyInterpretationTemplate.class);
             assertThat(context).hasSingleBean(ResourceNamingTemplate.class);
             assertThat(context).hasSingleBean(ConditionTemplatePromptTemplate.class);
         });

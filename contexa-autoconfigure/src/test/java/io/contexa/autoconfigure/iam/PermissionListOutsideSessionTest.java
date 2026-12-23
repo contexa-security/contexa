@@ -59,6 +59,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -170,6 +171,17 @@ class PermissionListOutsideSessionTest {
 
         assertThat(listed(model)).extracting(PermissionDto::getName).containsExactly("URL_RC_COUNTS");
         assertThat(((Page<?>) model.getAttribute("page")).getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("the permissions a policy names are found by their name and by the authority in capitals, no other")
+    void thePermissionsAPolicyNamesAreFound() {
+        permissions.save(Permission.builder().name("order_export").friendlyName("Export orders").build());
+
+        assertThat(permissions.findAllByNameIn(Set.of("ORDER_EXPORT", "URL_RC_COUNTS")))
+                .extracting(Permission::getName).containsExactlyInAnyOrder("order_export", "URL_RC_COUNTS");
+        assertThat(permissions.findAllByNameIn(Set.of("order_export"))).hasSize(1);
+        assertThat(permissions.findAllByNameIn(Set.of("Order_Export", "plain_permission"))).isEmpty();
     }
 
     @Test

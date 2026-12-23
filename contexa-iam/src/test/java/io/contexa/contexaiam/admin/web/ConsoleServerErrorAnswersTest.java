@@ -192,6 +192,7 @@ class ConsoleServerErrorAnswersTest {
     void aFailedTemplateGenerationDoesNotTellWhy() throws Exception {
         AutoConditionTemplateService generation = mock(AutoConditionTemplateService.class);
         when(generation.generateConditionTemplates()).thenThrow(new RuntimeException(INTERNAL_CAUSE));
+        when(generation.makeReplacementTemplates()).thenThrow(new RuntimeException(INTERNAL_CAUSE));
         ManagedResourceRepository resources = mock(ManagedResourceRepository.class);
         when(resources.count()).thenReturn(3L);
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new ConditionClassificationController(

@@ -42,6 +42,7 @@ import org.mockito.quality.Strictness;
 import org.modelmapper.ModelMapper;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -258,6 +259,52 @@ class PolicyVersionServiceTest {
             List<Map<String, String>> changes = service.compareVersions(10L, 1, 2);
 
             assertThat(changes).isEmpty();
+        }
+
+        @Test
+        @DisplayName("The order of targets, rules and conditions, and what the server writes itself, are no changes")
+        void whatNobodyChangedIsNoChange() {
+            assertThat(comparedAsStored("""
+                    {"id":10,"name":"p","priority":100,"createdAt":"2026-12-23T01:00:00.123456789","updatedAt":null,
+                     "friendlyDescription":"a then b","targets":[
+                      {"targetType":"URL","targetIdentifier":"/a","httpMethod":null,"targetOrder":0},
+                      {"targetType":"URL","targetIdentifier":"/b","httpMethod":"GET","targetOrder":0}],
+                     "rules":[{"description":"r1","conditions":[{"expression":"x"},{"expression":"y"}]},
+                              {"description":"r2","conditions":[]}]}""", """
+                    {"id":11,"name":"p","priority":100,"createdAt":"2026-12-23T01:00:00.123457","updatedAt":"2026-12-23T02:00:00",
+                     "friendlyDescription":"b then a","targets":[
+                      {"targetType":"URL","targetIdentifier":"/b","httpMethod":"GET","targetOrder":0},
+                      {"targetType":"URL","targetIdentifier":"/a","httpMethod":"ANY","targetOrder":0}],
+                     "rules":[{"description":"r2","conditions":[]},
+                              {"description":"r1","conditions":[{"expression":"y"},{"expression":"x"}]}]}""")).isEmpty();
+        }
+
+        @Test
+        @DisplayName("A target added, a method narrowed, a condition changed and a priority changed are told")
+        void whatWasChangedIsTold() {
+            String before = """
+                    {"priority":100,"targets":[{"targetIdentifier":"/a","httpMethod":"ANY"}],
+                     "rules":[{"conditions":[{"expression":"x"}]}]}""";
+
+            assertThat(comparedAsStored(before, before.replace("100", "0")))
+                    .containsExactly(Map.of("field", "priority", "before", "100", "after", "0"));
+            assertThat(comparedAsStored(before, before.replace("ANY", "GET"))).singleElement()
+                    .satisfies(change -> assertThat(change.get("field")).isEqualTo("targets"));
+            assertThat(comparedAsStored(before, before.replace("\"x\"", "\"y\""))).singleElement()
+                    .satisfies(change -> assertThat(change.get("field")).isEqualTo("rules"));
+            assertThat(comparedAsStored(before, before.replace("[{\"targetIdentifier\"",
+                    "[{\"targetIdentifier\":\"/a\",\"httpMethod\":\"ANY\"},{\"targetIdentifier\""))).singleElement()
+                    .satisfies(change -> assertThat(change.get("field")).isEqualTo("targets"));
+        }
+
+        private List<Map<String, String>> comparedAsStored(String older, String newer) {
+            PolicyVersionService stored = new PolicyVersionService(versionRepository, JsonMapper.builder().build(),
+                    modelMapper);
+            when(versionRepository.findByPolicyIdAndVersionNumber(10L, 1)).thenReturn(Optional.of(
+                    PolicyVersion.builder().policyId(10L).versionNumber(1).snapshotJson(older).build()));
+            when(versionRepository.findByPolicyIdAndVersionNumber(10L, 2)).thenReturn(Optional.of(
+                    PolicyVersion.builder().policyId(10L).versionNumber(2).snapshotJson(newer).build()));
+            return stored.compareVersions(10L, 1, 2);
         }
 
         @Test

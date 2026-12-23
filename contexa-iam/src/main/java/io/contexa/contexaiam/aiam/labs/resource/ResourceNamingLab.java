@@ -17,6 +17,7 @@ package io.contexa.contexaiam.aiam.labs.resource;
 
 import io.contexa.contexacommon.domain.LabSpecialization;
 import io.contexa.contexacore.std.pipeline.PipelineConfiguration;
+import io.contexa.contexacore.std.pipeline.PipelineFailurePolicy;
 import io.contexa.contexacore.std.pipeline.PipelineOrchestrator;
 import io.contexa.contexaiam.aiam.labs.AbstractIAMLab;
 import io.contexa.contexaiam.aiam.protocol.request.ResourceNamingSuggestionRequest;
@@ -48,7 +49,9 @@ public class ResourceNamingLab extends AbstractIAMLab<ResourceNamingSuggestionRe
 
     private Mono<ResourceNamingSuggestionResponse> processResourceNamingAsync(ResourceNamingSuggestionRequest request) {
         return orchestrator.execute(request, PipelineConfiguration.createPipelineConfig(), ResourceNamingSuggestionResponse.class)
-                .onErrorResume(error -> {
+                // a caller that asked for the failure itself gets it, as from the pipeline
+                .onErrorResume(error -> !PipelineFailurePolicy.PROPAGATE_ERROR.name().equals(
+                        request.getParameter("pipelineFailurePolicy", String.class)), error -> {
                     log.error("Resource naming pipeline failed", error);
                     return Mono.just(createFallbackResponse(
                             request.getResources(), ((Throwable)error).getMessage()));

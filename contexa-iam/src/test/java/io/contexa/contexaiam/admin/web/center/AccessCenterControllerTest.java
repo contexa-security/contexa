@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.contexa.contexacommon.entity.Group;
 import io.contexa.contexacommon.entity.GroupRole;
 import io.contexa.contexacommon.entity.GroupRolePermission;
+import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexacommon.entity.Permission;
 import io.contexa.contexacommon.entity.Role;
 import io.contexa.contexacommon.entity.RolePermission;
@@ -557,6 +559,54 @@ class AccessCenterControllerTest {
         }
 
         @Test
+        @DisplayName("what a change of a role's permissions opens is told before it, without saving, and with the saved change")
+        void whatAChangeOpensIsTold() throws Exception {
+            when(roleService.getRole(10L)).thenReturn(Role.builder().id(10L).roleName("ADMIN").build());
+            when(roleService.targetsOpenedBy(10L, List.of(100L))).thenReturn(List.of("GET /orders"));
+
+            mockMvc.perform(post("/contexa/admin/access-center/api/roles/10/permissions/check")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"permissionIds\":[100]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.openedTargets[0]").value("GET /orders"));
+            verify(roleService, never()).updateRole(any(), any());
+
+            mockMvc.perform(post("/contexa/admin/access-center/api/roles/10/permissions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"permissionIds\":[100]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.openedTargets[0]").value("GET /orders"));
+
+            // the automatic policy is not written, stays as it was and goes on guarding the address
+            when(roleService.refusalOfAutomaticPolicy(10L)).thenReturn(Optional.of("The condition is too long."));
+            mockMvc.perform(post("/contexa/admin/access-center/api/roles/10/permissions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"permissionIds\":[100]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.policyRefusal").value("The condition is too long."))
+                    .andExpect(jsonPath("$.openedTargets").isEmpty());
+        }
+
+        @Test
+        @DisplayName("a failure to find out what a change opens does not stop the save, and stops the question before it")
+        void notFindingOutDoesNotStopTheSave() throws Exception {
+            when(roleService.getRole(10L)).thenReturn(Role.builder().id(10L).roleName("ADMIN").build());
+            when(roleService.targetsOpenedBy(10L, List.of(100L))).thenThrow(new IllegalStateException("no answer"));
+
+            mockMvc.perform(post("/contexa/admin/access-center/api/roles/10/permissions")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"permissionIds\":[100]}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success").value(true));
+            mockMvc.perform(post("/contexa/admin/access-center/api/roles/10/permissions/check")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"permissionIds\":[100]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false));
+        }
+
+        @Test
         @DisplayName("role permission update rejects explicit null permissionIds instead of treating it as empty")
         void updateRolePermissionsRejectsExplicitNullPermissionIds() throws Exception {
             Role role = Role.builder().id(10L).roleName("ADMIN").build();
@@ -617,7 +667,12 @@ class AccessCenterControllerTest {
                     .andExpect(jsonPath("$[0].id").value(100))
                     .andExpect(jsonPath("$[0].name").value("READ"))
                     .andExpect(jsonPath("$[0].friendlyName").value("Read"))
-                    .andExpect(jsonPath("$[0].description").value("Read access"));
+                    .andExpect(jsonPath("$[0].description").value("Read access"))
+                    .andExpect(jsonPath("$[0].guardsResource").value(false));
+
+            permission.setManagedResource(ManagedResource.builder().id(1L).build());
+            mockMvc.perform(get("/contexa/admin/access-center/api/all-permissions"))
+                    .andExpect(jsonPath("$[0].guardsResource").value(true));
         }
 
         @Test

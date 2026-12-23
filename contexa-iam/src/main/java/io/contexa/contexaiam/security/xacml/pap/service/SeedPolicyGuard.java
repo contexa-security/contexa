@@ -21,9 +21,11 @@ import io.contexa.contexaiam.domain.dto.RuleDto;
 import io.contexa.contexaiam.domain.entity.policy.Policy;
 import io.contexa.contexaiam.domain.entity.policy.PolicyCondition;
 import io.contexa.contexaiam.domain.entity.policy.PolicyTarget;
+import io.contexa.contexaiam.security.xacml.pdp.evaluation.PolicyExpressionParsers;
 import org.springframework.expression.spel.SpelNode;
 import org.springframework.expression.spel.ast.MethodReference;
 import org.springframework.expression.spel.ast.OpAnd;
+import org.springframework.expression.spel.ast.PropertyOrFieldReference;
 import org.springframework.expression.spel.ast.StringLiteral;
 import org.springframework.expression.spel.standard.SpelExpression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
@@ -39,8 +41,9 @@ import java.util.Set;
  * Keeps the two seed policies that guard the console. Policy 1 opens the sign-in page
  * {@code /contexa/admin/login}; policy 2 keeps the rest of {@code /contexa/admin/**} to administrators. Neither is deleted
  * or disabled: without policy 1 nobody can sign in, and without policy 2 the admin area falls to the decision for a URL
- * no policy covers, which lets anyone in. An edit of either is refused when it would widen what the policy lets through:
- * policy 1 stays an ALLOW policy on the sign-in page only, and policy 2 stays an ALLOW policy on {@code /contexa/admin/**}
+ * no policy covers, which lets anyone in. An edit of either is refused when it would widen what the policy lets through,
+ * and one of policy 1 also when it would close the sign-in page: policy 1 stays an ALLOW policy on the sign-in page only,
+ * open to everyone ({@code permitAll}, or no condition), and policy 2 stays an ALLOW policy on {@code /contexa/admin/**}
  * whose every condition requires {@code hasRole('ADMIN')}, alone or joined with {@code and}.
  */
 public final class SeedPolicyGuard {
@@ -55,7 +58,7 @@ public final class SeedPolicyGuard {
     static final String LOGIN_CHANGE_REFUSED = "msg.policy.seed.login.change.refused";
     static final String ADMIN_CHANGE_REFUSED = "msg.policy.seed.admin.change.refused";
 
-    private static final SpelExpressionParser PARSER = new SpelExpressionParser();
+    private static final SpelExpressionParser PARSER = PolicyExpressionParsers.create();
     private static final Set<String> ANY_METHOD = Set.of("ANY", "ALL");
 
     private SeedPolicyGuard() {
@@ -112,7 +115,12 @@ public final class SeedPolicyGuard {
         if (policyId == LOGIN_POLICY_ID) {
             boolean onlyTheSignInPage = !targets.isEmpty()
                     && targets.stream().allMatch(target -> target.isUrl(LOGIN_PATH));
-            return effect == Policy.Effect.ALLOW && onlyTheSignInPage
+            List<String> written = conditions.stream()
+                    .filter(condition -> condition != null && !condition.isBlank())
+                    .toList();
+            // The conditions of a policy on a URL are joined with or: one that lets everyone in keeps the page open.
+            boolean openToEveryone = written.isEmpty() || written.stream().anyMatch(SeedPolicyGuard::permitsEveryone);
+            return effect == Policy.Effect.ALLOW && onlyTheSignInPage && openToEveryone
                     ? Optional.empty() : Optional.of(LOGIN_CHANGE_REFUSED);
         }
         boolean coversTheAdminArea = targets.stream()
@@ -121,6 +129,18 @@ public final class SeedPolicyGuard {
                 && conditions.stream().allMatch(SeedPolicyGuard::requiresAdministrator);
         return effect == Policy.Effect.ALLOW && coversTheAdminArea && administratorsOnly
                 ? Optional.empty() : Optional.of(ADMIN_CHANGE_REFUSED);
+    }
+
+    /** Whether a condition is {@code permitAll}, as the property or the function, alone. */
+    private static boolean permitsEveryone(String expression) {
+        try {
+            SpelNode node = ((SpelExpression) PARSER.parseExpression(expression)).getAST();
+            return node instanceof PropertyOrFieldReference property && "permitAll".equals(property.getName())
+                    || node instanceof MethodReference method && "permitAll".equals(method.getName())
+                    && node.getChildCount() == 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**

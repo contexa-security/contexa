@@ -18,12 +18,13 @@ package io.contexa.contexaiam.resource.scanner;
 import io.contexa.contexacommon.entity.ManagedResource;
 import io.contexa.contexaiam.admin.web.auth.service.SystemRuntimeSettingsService;
 import io.contexa.contexaiam.properties.IamAdminProperties;
+import io.contexa.contexaiam.resource.util.ResourceNamesInCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.condition.PathPatternsRequestCondition;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
@@ -81,15 +82,16 @@ public class MvcResourceScanner implements ResourceScanner {
             final Class<?> beanType = handlerMethod.getBeanType();
 
             if (!isConfiguredScannerPackage(beanType, basePackages)) continue;
-            if (!beanType.isAnnotationPresent(Controller.class) && !beanType.isAnnotationPresent(RestController.class))
-                continue;
+            // as Spring MVC tells a controller: an annotation of the application's own that carries @Controller counts
+            if (!AnnotatedElementUtils.hasAnnotation(beanType, Controller.class)) continue;
 
             PathPatternsRequestCondition pathPatternsCondition = mappingInfo.getPathPatternsCondition();
             if (pathPatternsCondition == null || pathPatternsCondition.getPatterns().isEmpty()) continue;
 
             final ManagedResource.HttpMethod httpMethod = httpMethodOf(mappingInfo);
 
-            String friendlyName = handlerMethod.getMethod().getName();
+            String friendlyName = ResourceNamesInCode.nameOf(handlerMethod.getMethod());
+            String description = ResourceNamesInCode.descriptionOf(handlerMethod.getMethod());
             String docsAnchor = String.format("%s_%s", beanType.getSimpleName().toLowerCase(Locale.ROOT).replace("controller", ""), handlerMethod.getMethod().getName().toLowerCase(Locale.ROOT));
             String apiDocsUrl = String.format("%s#%s", iamAdminProperties.getRestDocsPath(), docsAnchor);
 
@@ -101,7 +103,7 @@ public class MvcResourceScanner implements ResourceScanner {
                         .httpMethod(httpMethod)
                         .resourceType(ManagedResource.ResourceType.URL)
                         .friendlyName(friendlyName)
-                        .description(String.format("URL: [%s] %s", httpMethod, urlPattern))
+                        .description(description != null ? description : String.format("URL: [%s] %s", httpMethod, urlPattern))
                         .serviceOwner(beanType.getSimpleName())
                         .apiDocsUrl(apiDocsUrl)
                         .status(ManagedResource.Status.NEEDS_DEFINITION)

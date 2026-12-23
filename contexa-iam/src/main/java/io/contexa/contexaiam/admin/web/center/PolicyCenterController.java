@@ -22,6 +22,7 @@ import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyAiValid
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyFullValidationResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyPageResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyQuickCreateResponse;
+import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceRefreshResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyResourceResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleGapResponse;
 import io.contexa.contexaiam.admin.web.center.dto.PolicyCenterDtos.PolicyRoleResponse;
@@ -128,6 +129,22 @@ public class PolicyCenterController {
         return "redirect:/contexa/admin/policy-center?tab=resources";
     }
 
+    /**
+     * The same for the script of the page, which shows the answer itself: a redirect it followed would spend the flash message on
+     * a page nobody sees.
+     */
+    @PostMapping(value = "/refresh-resources", headers = "X-Requested-With=XMLHttpRequest")
+    @ResponseBody
+    public ResponseEntity<PolicyResourceRefreshResponse> refreshResourcesForScript() {
+        try {
+            return ResponseEntity.ok(policyCenterCommandService.refreshResources());
+        } catch (Exception e) {
+            log.error("Failed to refresh resources", e);
+            return ResponseEntity.internalServerError().body(new PolicyResourceRefreshResponse(
+                    false, msg("msg.policy.refresh.error", ConsoleFault.textOf(e)), null, null, null));
+        }
+    }
+
     // ==================== Quick Mode API ====================
 
     @GetMapping("/api/roles")
@@ -222,15 +239,17 @@ public class PolicyCenterController {
 
     // ==================== Manual Mode ====================
 
+    /** A refused policy goes back to the manual form with the cause and what was typed. */
     @PostMapping("/create-policy")
     public String createPolicyFromCenter(@ModelAttribute PolicyCenterPolicyRequest request, RedirectAttributes ra) {
         PolicyActionResponse response = policyCenterCommandService.createPolicyFromCenter(request);
         if (Boolean.TRUE.equals(response.success())) {
             ra.addFlashAttribute("message", response.message());
-        } else {
-            ra.addFlashAttribute("errorMessage", response.message());
+            return "redirect:/contexa/admin/policy-center?tab=list";
         }
-        return "redirect:/contexa/admin/policy-center?tab=list";
+        ra.addFlashAttribute("errorMessage", response.message());
+        ra.addFlashAttribute("typedPolicy", request);
+        return "redirect:/contexa/admin/policy-center?tab=create";
     }
 
     // ==================== Policy Validation API ====================
@@ -276,8 +295,7 @@ public class PolicyCenterController {
             return ResponseEntity.ok(policyCenterAnalysisService.validateAIPolicy(policyId));
         } catch (Exception e) {
             ConsoleFault.report(e, log, "validate AI policy " + policyId);
-            return ResponseEntity.ok(new PolicyAiValidationResponse(
-                    List.of(), false, ConsoleFault.textOf(e)));
+            return ResponseEntity.ok(PolicyAiValidationResponse.failed(policyId, ConsoleFault.textOf(e)));
         }
     }
 }

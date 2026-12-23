@@ -42,6 +42,7 @@ import io.contexa.contexaiam.admin.promptquality.governance.JdbcPromptGovernance
 import io.contexa.contexaiam.aiam.components.prompt.ConditionTemplatePromptTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationStreamingTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.PolicyGenerationTemplate;
+import io.contexa.contexaiam.aiam.components.prompt.PolicyInterpretationTemplate;
 import io.contexa.contexaiam.aiam.components.prompt.ResourceNamingTemplate;
 import io.contexa.contexaiam.admin.promptquality.version.AuditLogPromptVersionAudit;
 import io.contexa.contexaiam.admin.promptquality.version.JdbcPromptVersionCatalog;
@@ -142,7 +143,7 @@ public class PromptVersionAutoConfiguration {
     public VersionedPrompts versionedPrompts() {
         List<VersionedPrompt> prompts = new ArrayList<>(List.of(new PolicyGenerationTemplate(),
                 new PolicyGenerationStreamingTemplate(), new ConditionTemplatePromptTemplate(),
-                new ResourceNamingTemplate()));
+                new ResourceNamingTemplate(), new PolicyInterpretationTemplate()));
         prompts.addAll(QueryTransformPrompt.ALL);
         return new VersionedPrompts(prompts);
     }

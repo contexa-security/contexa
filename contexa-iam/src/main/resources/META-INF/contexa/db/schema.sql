@@ -194,7 +194,8 @@ create table ctxa_policy
     updated_at           timestamp(6),
     created_at           timestamp(6) default CURRENT_TIMESTAMP not null,
     is_active            boolean      default true              not null,
-    reasoning            varchar(4096)
+    reasoning            varchar(4096),
+    source_request       text
 );
 
 
@@ -231,10 +232,14 @@ create table ctxa_policy_condition
     rule_id              bigint                                                  not null
         references ctxa_policy_rule
             on delete cascade,
-    condition_expression varchar(2048)                                           not null,
+    condition_expression varchar(100000)                                         not null,
     authorization_phase  varchar(255) default 'PRE_AUTHORIZE'::character varying not null,
     description          varchar(255)
 );
+
+-- The condition of a role's automatic policy names every permission of the role and outgrew 2048 characters. The
+-- start's maintenance runs this only on a shorter column and never shortens one.
+alter table ctxa_policy_condition alter column condition_expression type varchar(100000);
 
 
 create table ctxa_role_hierarchy_config
@@ -1462,6 +1467,10 @@ alter table ctxa_system_settings add column if not exists missing_method_policy_
 -- The Zero Trust console's settings an operator chose, as one JSON object; NULL, or a key left out,
 -- leaves the matching contexa.security.zerotrust.console.* property in effect.
 alter table ctxa_system_settings add column if not exists zero_trust_console_settings text;
+
+-- The request in words a policy was made from, shown beside its condition when it is checked before the approval. NULL
+-- for a policy put together by hand and for one made before the column.
+alter table ctxa_policy add column if not exists source_request text;
 
 -- The tenant of a blocked request, so that an administrator's release learns within it.
 alter table ctxa_blocked_user add column if not exists tenant_id varchar(255);

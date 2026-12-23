@@ -50,6 +50,10 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.lang.Nullable;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -72,6 +76,22 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
     private final PolicySynchronizationService policySynchronizationService;
     private final MessageSource messageSource;
     private final LastAdministratorGuard lastAdministratorGuard;
+
+    /** The role hierarchies a renamed role is kept in; without it they keep the old name. */
+    @Nullable
+    private RoleHierarchyService roleHierarchyService;
+
+    public void setRoleHierarchyService(@Nullable RoleHierarchyService roleHierarchyService) {
+        this.roleHierarchyService = roleHierarchyService;
+    }
+
+    /** The hierarchy in force; without it nobody is known to have a role by it. */
+    @Nullable
+    private RoleHierarchy roleHierarchy;
+
+    public void setRoleHierarchy(@Nullable RoleHierarchy roleHierarchy) {
+        this.roleHierarchy = roleHierarchy;
+    }
 
     /** The lengths of the columns of a role. */
     private static final int NAME_LENGTH = 100;
@@ -125,6 +145,49 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
 
     @Override
     @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public Optional<String> refusalOfAutomaticPolicy(long id) {
+        return policySynchronizationService.refusalOf(id);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public List<String> targetsOpenedBy(long id, Collection<Long> permissionIds) {
+        return roleRepository.findRoleNameById(id)
+                .map(name -> policySynchronizationService.targetsLeftOpen(name,
+                        permissionRepository.findAllById(permissionIds)))
+                .orElseGet(List::of);
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public List<InheritedRoleGap> inheritedHoldersWithout(long id, Collection<String> permissionNames) {
+        String authority = roleRepository.findRoleNameById(id).map(RoleAuthority::authorityOf).orElse(null);
+        if (roleHierarchy == null || authority == null) {
+            return List.of();
+        }
+        List<InheritedRoleGap> gaps = new ArrayList<>();
+        for (Role upper : roleRepository.findAll()) {
+            if (!upper.isEnabled() || upper.getId() == id || !reaches(upper.getRoleName(), authority)) {
+                continue;
+            }
+            long groups = roleRepository.countGroupsInheritingWithout(upper.getId(), id, permissionNames);
+            long accounts = roleRepository.countAccountsInheritingWithout(upper.getId(), id, permissionNames);
+            if (groups > 0 || accounts > 0) {
+                gaps.add(new InheritedRoleGap(upper.getRoleName(), groups, accounts));
+            }
+        }
+        return gaps;
+    }
+
+    /** Whether the hierarchy in force gives the authority to the people who hold the role. */
+    private boolean reaches(String roleName, String authority) {
+        return roleHierarchy.getReachableGrantedAuthorities(
+                        List.of(new SimpleGrantedAuthority(RoleAuthority.authorityOf(roleName)))).stream()
+                .anyMatch(granted -> authority.equals(granted.getAuthority()));
+    }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
     public long groupsHoldingWithout(long id, Collection<String> permissionNames) {
         return roleRepository.countGroupsHoldingWithout(id, permissionNames);
     }
@@ -154,6 +217,19 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         Pageable effectivePageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         return roleRepository.searchByKeyword(effectiveKeyword, effectivePageable);
     }
+
+    @Override
+    @Transactional(transactionManager = "contexaTransactionManager", readOnly = true)
+    public Page<Role> searchAllRoles(String keyword, Pageable pageable) {
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "id"));
+        if (!StringUtils.hasText(keyword)) {
+            return roleRepository.findAll(newestFirst);
+        }
+        String text = keyword.trim();
+        return roleRepository.findByRoleNameContainingIgnoreCaseOrRoleDescContainingIgnoreCase(text, text, newestFirst);
+    }
+
     @Override
     public Optional<AffectedPoliciesResponse> getAffectedPolicies(Long id) {
         return roleRepository.findById(id)
@@ -168,7 +244,8 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
                             .stream()
                             .map(AffectedPolicyResponse::from)
                             .toList();
-                    return AffectedPoliciesResponse.forRole(role.getRoleName(), policyList);
+                    return AffectedPoliciesResponse.forRole(role.getRoleName(), policyList,
+                            policySynchronizationService.targetsLeftOpen(role.getRoleName(), List.of()));
                 });
     }
 
@@ -250,8 +327,10 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         // off the role that the console's last administrator holds ROLE_ADMIN by.
         existingRole.setEnabled(role.isEnabled());
 
-        Set<Long> desiredPermissionIds = permissionIds != null ? new HashSet<>(permissionIds) : new HashSet<>();
         Set<RolePermission> currentRolePermissions = existingRole.getRolePermissions();
+        // An edit that does not say the permissions leaves them as they are; an empty list takes them all.
+        Set<Long> desiredPermissionIds = permissionIds != null ? new HashSet<>(permissionIds)
+                : currentRolePermissions.stream().map(rp -> rp.getPermission().getId()).collect(Collectors.toSet());
 
         currentRolePermissions.removeIf(rp -> !desiredPermissionIds.contains(rp.getPermission().getId()));
 
@@ -268,6 +347,9 @@ public class RoleServiceImpl extends AccountAuthoritiesService implements RoleSe
         }
 
         Role savedRole = roleRepository.save(existingRole);
+        if (roleHierarchyService != null && !roleName.equals(previousName)) {
+            roleHierarchyService.renameRole(previousName, roleName);
+        }
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators);
         // The automatic policy is named after the role and names the authority the role gives: a rename takes it along.
         eventBus.publish(new RolePermissionsChangedEvent(savedRole.getId(),

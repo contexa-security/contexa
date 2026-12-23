@@ -15,8 +15,11 @@
  */
 package io.contexa.contexaiam.security.xacml.pdp.evaluation;
 
+import io.contexa.contexacommon.security.authority.PermissionAuthority;
 import io.contexa.contexacommon.security.authority.RoleAuthority;
 
+import java.util.List;
+import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +39,8 @@ public final class SpelLiteral {
     public static final String PATTERN = "'((?:[^']|'')*+)'";
 
     private static final Pattern LITERAL = Pattern.compile(PATTERN);
+    /** The most conditions {@link #anyOf} writes in one row. */
+    private static final int ROW_MAX = 100;
 
     private SpelLiteral() {
     }
@@ -67,6 +72,29 @@ public final class SpelLiteral {
      */
     public static String hasRoleAuthority(String roleName) {
         return hasAuthority(RoleAuthority.authorityOf(roleName));
+    }
+
+    /**
+     * The conditions joined with {@code or}. More than a hundred are written in groups of a hundred: each part of a row is
+     * evaluated inside the one after it, so one row of all the permissions of a large role would use up the stack.
+     */
+    public static String anyOf(List<String> conditions) {
+        if (conditions.size() <= ROW_MAX) {
+            return String.join(" or ", conditions);
+        }
+        StringJoiner groups = new StringJoiner(" or ");
+        for (int from = 0; from < conditions.size(); from += ROW_MAX) {
+            groups.add("(" + String.join(" or ", conditions.subList(from, Math.min(from + ROW_MAX, conditions.size()))) + ")");
+        }
+        return groups.toString();
+    }
+
+    /**
+     * {@code hasAuthority} of the authority the permission gives its holders, which is not always the name of the
+     * permission (see {@link PermissionAuthority#authorityOf}). A condition that asks for a permission is written with this.
+     */
+    public static String hasPermissionAuthority(String permissionName) {
+        return hasAuthority(PermissionAuthority.authorityOf(permissionName));
     }
 
     /** Whether a literal of the expression holds exactly the given name, not a longer text that contains it. */

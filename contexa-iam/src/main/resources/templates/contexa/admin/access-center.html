@@ -252,9 +252,39 @@
     </main>
 </div>
 
+<!-- Asked before the permissions of a role are saved in a way that leaves addresses or methods without a policy -->
+<div id="acOpenedTargets" class="fixed inset-0 z-50 hidden items-center justify-center"
+     style="background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);">
+    <div class="dark-card rounded-2xl p-6 w-full max-w-lg mx-4" style="border:1px solid rgba(71,85,105,0.4);">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-bold" style="color:#fbbf24;">
+                <i class="fas fa-exclamation-triangle mr-2"></i>
+                <span th:text="#{admin.access.center.opened.title}">Some addresses will open</span>
+            </h3>
+            <button type="button" onclick="AccessCenter.answerOpenedTargets(false)" class="text-gray-400 hover:text-white text-xl">&times;</button>
+        </div>
+        <div class="mb-6" style="color:#e2e8f0;">
+            <p id="acOpenedTargetsText" class="mb-3"></p>
+            <div class="p-4 rounded-lg" style="background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);max-height:40vh;overflow-y:auto;">
+                <ul id="acOpenedTargetsList" class="space-y-2 text-sm font-mono" style="word-break:break-all;"></ul>
+            </div>
+        </div>
+        <div class="flex justify-end gap-3">
+            <button type="button" onclick="AccessCenter.answerOpenedTargets(false)" class="px-4 py-2 rounded-lg text-sm font-medium"
+                    style="color:#94a3b8;border:1px solid rgba(71,85,105,0.5);"
+                    th:text="#{common.cancel}">Cancel</button>
+            <button type="button" onclick="AccessCenter.answerOpenedTargets(true)" class="px-4 py-2 rounded-lg text-sm font-medium text-white"
+                    style="background:linear-gradient(135deg,#f59e0b,#d97706);"
+                    th:text="#{admin.access.center.opened.save}">Save anyway</button>
+        </div>
+    </div>
+</div>
+
 <div id="i18nAccessCenter" style="display:none"
      th:data-searching="#{admin.access.center.js.searching}"
      th:data-users-load-failed="#{admin.access.center.js.users.load.failed}"
+     th:data-users-shown="#{admin.access.center.js.users.shown}"
+     th:data-users-more="#{admin.access.center.js.users.more}"
      th:data-user-search-failed="#{admin.access.center.js.user.search.failed}"
      th:data-no-search-results="#{admin.access.center.js.no.search.results}"
      th:data-user-loading="#{admin.access.center.js.user.loading}"
@@ -287,6 +317,8 @@
      th:data-perm-mapped-to-role="#{admin.access.center.js.perm.mapped.to.role}"
      th:data-more-perms="#{admin.access.center.js.more.perms}"
      th:data-crud-perms="#{admin.access.center.js.crud.perms}"
+     th:data-guard-note="#{admin.access.center.js.guard.note}"
+     th:data-role-guard-hint="#{admin.access.center.js.role.guard.hint}"
      th:data-group-assign-saved="#{admin.access.center.js.group.assign.saved}"
      th:data-group-assign-failed="#{admin.access.center.js.group.assign.failed}"
      th:data-role-assign-saved="#{admin.access.center.js.role.assign.saved}"
@@ -318,6 +350,9 @@
      th:data-role-perm-saved="#{admin.access.center.js.role.perm.saved}"
      th:data-role-perm-failed="#{admin.access.center.js.role.perm.failed}"
      th:data-role-policy-blocked="#{admin.access.center.js.role.policy.blocked}"
+     th:data-role-policy-refused="#{admin.access.center.js.role.policy.refused}"
+     th:data-opened-text="#{admin.access.center.js.opened.text}"
+     th:data-opened-saved="#{admin.access.center.js.opened.saved}"
      th:data-perm-count-suffix="#{admin.access.center.js.perm.count.suffix}"
      th:data-count-unit="#{admin.access.center.js.count.unit}">
 </div>
