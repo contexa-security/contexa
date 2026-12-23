@@ -1431,7 +1431,7 @@ const PolicyCenter = {
             block.className = 'condition-block grid grid-cols-12 gap-2 items-center';
             block.innerHTML =
                 '<div class="col-span-3"><select name="rules[' + ruleIdx + '].conditions[' + condIdx + '].authorizationPhase" class="modern-select text-sm"><option value="PRE_AUTHORIZE">' + PolicyCenter._i18n('preAuthorize', 'Pre-Authorize') + '</option><option value="POST_AUTHORIZE">' + PolicyCenter._i18n('postAuthorize', 'Post-Authorize') + '</option></select></div>' +
-                '<div class="col-span-8"><input type="text" name="rules[' + ruleIdx + '].conditions[' + condIdx + '].expression" maxlength="2048" class="modern-input font-mono text-sm" placeholder="SpEL expression" /></div>' +
+                '<div class="col-span-8"><input type="text" name="rules[' + ruleIdx + '].conditions[' + condIdx + '].expression" maxlength="100000" class="modern-input font-mono text-sm" placeholder="SpEL expression" /></div>' +
                 '<div class="col-span-1 text-center"><button type="button" onclick="PolicyCenter.Manual.removeElement(this, \'.condition-block\')" class="remove-btn">&times;</button></div>';
             condList.appendChild(block);
         },

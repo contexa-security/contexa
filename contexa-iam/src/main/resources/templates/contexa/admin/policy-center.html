@@ -491,7 +491,7 @@
                                                     </select>
                                                 </div>
                                                 <div class="col-span-8">
-                                                    <input type="text" th:field="*{rules[__${ruleStat.index}__].conditions[__${condStat.index}__].expression}" maxlength="2048"
+                                                    <input type="text" th:field="*{rules[__${ruleStat.index}__].conditions[__${condStat.index}__].expression}" maxlength="100000"
                                                            class="modern-input font-mono text-sm" th:placeholder="#{admin.policy.center.create.manual.spel.ph}" placeholder="SpEL expression" />
                                                 </div>
                                                 <div class="col-span-1 text-center">

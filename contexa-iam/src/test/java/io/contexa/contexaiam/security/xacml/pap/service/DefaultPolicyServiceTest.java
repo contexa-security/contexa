@@ -596,7 +596,8 @@ class DefaultPolicyServiceTest {
         @Test
         @DisplayName("what a save would refuse is told without saving, for a caller that has nobody to throw it at")
         void whatASaveWouldRefuseIsToldBefore() {
-            assertThat(policyService.refusalOf(form("p", "/x", "hasRole('USER') and '" + "x".repeat(2040) + "' != ''")))
+            assertThat(policyService.refusalOf(form("p", "/x",
+                    "hasRole('USER') and '" + "x".repeat(DefaultPolicyService.CONDITION_MAX) + "' != ''")))
                     .contains("msg.input.too.long");
             assertThat(policyService.refusalOf(form("p", "/x", "hasRole('USER')"))).isEmpty();
             verify(policyRepository, never()).save(any());

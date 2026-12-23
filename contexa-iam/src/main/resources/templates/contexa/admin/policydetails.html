@@ -185,7 +185,7 @@
                                             </select>
                                         </div>
                                         <div class="col-span-8">
-                                            <input type="text" th:field="*{rules[__${ruleStat.index}__].conditions[__${condStat.index}__].expression}" maxlength="2048" class="modern-input font-mono text-sm" />
+                                            <input type="text" th:field="*{rules[__${ruleStat.index}__].conditions[__${condStat.index}__].expression}" maxlength="100000" class="modern-input font-mono text-sm" />
                                         </div>
                                         <div class="col-span-1 text-center">
                                             <button type="button" onclick="removeElement(this, '.condition-block')" class="remove-btn">&times;</button>
@@ -349,7 +349,7 @@ function addCondition(btn) {
     cl.insertAdjacentHTML('beforeend',
         '<div class="condition-block grid grid-cols-12 gap-2 items-center">'
         + '<div class="col-span-3"><select name="rules['+ri+'].conditions['+ci+'].authorizationPhase" class="modern-select text-sm"><option value="PRE_AUTHORIZE">PRE_AUTHORIZE</option><option value="POST_AUTHORIZE">POST_AUTHORIZE</option></select></div>'
-        + '<div class="col-span-8"><input type="text" name="rules['+ri+'].conditions['+ci+'].expression" class="modern-input font-mono text-sm" maxlength="2048" /></div>'
+        + '<div class="col-span-8"><input type="text" name="rules['+ri+'].conditions['+ci+'].expression" class="modern-input font-mono text-sm" maxlength="100000" /></div>'
         + '<div class="col-span-1 text-center"><button type="button" onclick="removeElement(this,\'.condition-block\')" class="remove-btn">&times;</button></div></div>');
 }
 function removeElement(btn, sel) { btn.closest(sel).remove(); updateIndices(); }

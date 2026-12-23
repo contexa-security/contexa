@@ -266,7 +266,7 @@ public final class PolicyCenterDtos {
             String healthStatus,
             List<PolicyConflictResponse> conflicts,
             List<PolicyDuplicateResponse> duplicates,
-            List<PolicyNoteDto> notes
+            List<PolicyNoteResponse> notes
     ) {
         public static PolicyFullValidationResponse from(FullValidationReport report) {
             return new PolicyFullValidationResponse(
@@ -274,7 +274,7 @@ public final class PolicyCenterDtos {
                     report.healthStatus(),
                     mapList(report.conflicts(), PolicyConflictResponse::from),
                     mapList(report.duplicates(), PolicyDuplicateResponse::from),
-                    report.notes()
+                    mapList(report.notes(), PolicyNoteResponse::from)
             );
         }
     }
@@ -284,7 +284,7 @@ public final class PolicyCenterDtos {
             List<PolicyDuplicateResponse> duplicates,
             boolean canCreate,
             String blockedReason,
-            List<PolicyNoteDto> notes
+            List<PolicyNoteResponse> notes
     ) {
         public PolicyValidationResponse(List<PolicyConflictResponse> conflicts, List<PolicyDuplicateResponse> duplicates,
                                         boolean canCreate, String blockedReason) {
@@ -297,7 +297,23 @@ public final class PolicyCenterDtos {
                     mapList(report.duplicates(), PolicyDuplicateResponse::from),
                     report.canCreate(),
                     report.blockedReason(),
-                    report.notes()
+                    mapList(report.notes(), PolicyNoteResponse::from)
+            );
+        }
+    }
+
+    public record PolicyNoteResponse(
+            String code,
+            Long policyId,
+            String policyName,
+            String message
+    ) {
+        public static PolicyNoteResponse from(PolicyNoteDto note) {
+            return new PolicyNoteResponse(
+                    note.code() == null ? null : note.code().name(),
+                    note.policyId(),
+                    note.policyName(),
+                    note.message()
             );
         }
     }
