@@ -35,6 +35,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 
@@ -55,6 +56,13 @@ import org.springframework.kafka.core.KafkaTemplate;
 public class CoreInfrastructureAutoConfiguration {
 
     public CoreInfrastructureAutoConfiguration() {
+    }
+
+    /** Java 21 to 23 on Windows: says whether virtual threads are off there, or on by the application's own setting. */
+    @Bean(name = "contexaVirtualThreadsStartupNotice")
+    @ConditionalOnMissingBean
+    public VirtualThreadsStartupNotice virtualThreadsStartupNotice(Environment environment) {
+        return new VirtualThreadsStartupNotice(environment);
     }
 
     @Configuration
