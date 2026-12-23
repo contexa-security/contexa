@@ -17,9 +17,12 @@ function word(language, key) {
     return line.slice(key.length + 1).replace(/\\u([0-9a-f]{4})/gi, (match, code) => String.fromCharCode(parseInt(code, 16)));
 }
 
-async function warned(language, gaps) {
+async function warned(language, gaps, effect = 'ALLOW') {
     const document = documentOf(`<div id="i18nPolicyCenter" data-role-gap="${word(language, 'policy.center.js.role.gap')}" `
-        + `data-role-gap-inherited="${word(language, 'policy.center.js.role.gap.inherited')}"></div>`
+        + `data-role-gap-inherited="${word(language, 'policy.center.js.role.gap.inherited')}" `
+        + `data-role-gap-deny="${word(language, 'policy.center.js.role.gap.deny')}" `
+        + `data-role-gap-inherited-deny="${word(language, 'policy.center.js.role.gap.inherited.deny')}"></div>`
+        + `<input id="qp-policy-effect" value="${effect}">`
         + '<div id="qp-role-gaps" class="hidden"></div>');
     document.addEventListener = () => {};
     const window = {addEventListener() {}, location: {pathname: '', search: ''},
@@ -50,6 +53,16 @@ test('the holders by the role itself and by a role above it are told in lines of
     assert.deepEqual(onlyAbove.lines.length, 1);
     assert.match(onlyAbove.lines[0], /^ROLE_STAFF: 2 group\(s\) and 1 account\(s\) have this role from ROLE_MANAGER, .* without WRITE\./);
     assert.doesNotMatch(onlyAbove.lines[0], /\{\d}/);
+});
+
+test('a DENY policy is told by the people it does not keep out', async () => {
+    const gaps = [{roleName: 'ROLE_STAFF', groups: 3, accounts: 4, inherited: [{roleName: 'ROLE_MANAGER', groups: 2, accounts: 1}]}];
+    const korean = await warned('ko', gaps, 'DENY');
+    assert.match(korean.lines[0], /^ROLE_STAFF: 그룹 3개와 계정 4개가 WRITE 권한 없이 .* 막히지 않습니다/);
+    assert.match(korean.lines[1], /윗역할 ROLE_MANAGER\(으\)로 .* 막히지 않습니다/);
+    const english = await warned('en', gaps, 'DENY');
+    english.lines.forEach(line => assert.match(line, /they are not kept out\./));
+    english.lines.forEach(line => assert.doesNotMatch(line, /\{\d}/));
 });
 
 test('nothing is said when every holder has one of the permissions', async () => {
