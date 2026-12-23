@@ -75,6 +75,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class PolicyListFiltersScreenTest {
 
+    /** The part of the page the server draws open. */
+    private static final String SHOWN = "id=\"%s\" class=\"pc-tab-content\\s+active\"";
     private static final Pattern PAGE_LINK = Pattern.compile("class=\"page-link\"[^>]*href=\"([^\"]*)\"|"
             + "href=\"([^\"]*)\"[^>]*class=\"page-link\"");
 
@@ -181,7 +183,8 @@ class PolicyListFiltersScreenTest {
         String form = page.substring(page.indexOf("<form id=\"manual-create-form\""));
         form = form.substring(0, form.indexOf("</form>"));
 
-        assertThat(page).contains("the name is taken");
+        assertThat(page).contains("the name is taken").containsPattern(SHOWN.formatted("tab-create"))
+                .doesNotContainPattern(SHOWN.formatted("tab-resources"));
         assertThat(form).contains("data-refused=\"true\"", "value=\"Orders &lt;export&gt;\"", "value=\"Who may export\"",
                         "value=\"/orders/export\"", "value=\"io.shop.Orders.export()\"", "value=\"At night\"",
                         "value=\"hasRole(&#39;TEMP&#39;)\"", "value=\"!#isBusinessHours()\"")
@@ -190,7 +193,8 @@ class PolicyListFiltersScreenTest {
                 .containsPattern("<option value=\"POST\"[^>]*selected=\"selected\"")
                 .containsPattern("<option value=\"METHOD\"[^>]*selected=\"selected\"")
                 .containsPattern("<option value=\"POST_AUTHORIZE\"[^>]*selected=\"selected\"");
-        assertThat(page("tab=create", Locale.ENGLISH)).doesNotContain("data-refused").doesNotContain("/orders/export");
+        assertThat(page("tab=create", Locale.ENGLISH)).doesNotContain("data-refused").doesNotContain("/orders/export")
+                .containsPattern(SHOWN.formatted("tab-resources")).doesNotContainPattern(SHOWN.formatted("tab-create"));
     }
 
     @Test

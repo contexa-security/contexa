@@ -148,6 +148,28 @@ test('the action types come back when the policy takes them again', async () => 
         [['READ', 'DELETE'], [], ['READ', 'DELETE']]);
 });
 
+test('the accounts that hold the role without the action type are told on the card and before it is saved', async () => {
+    const lacking = accounts => [{ roleName: 'ROLE_FINANCE', groups: 1, accounts: accounts, inherited: [] }];
+    const { ai, elements } = load({
+        '/interpret': body => answer(body.requirement),
+        '/interpret/preview': body => ({ draft: { ...answer('').draft, crudPermissions: body.draft.crudPermissions }, preview: previewOf(answer('').draft) }),
+        'roleIds=4&crudPermissions=READ': () => lacking(2),
+        'roleIds=4&crudPermissions=READ%2CWRITE': () => [],
+    });
+    elements('ai-query-input').value = 'finance only';
+    await ai.generate();
+    await ai._gaps.found;
+    assert.match(elements('ai-role-gaps').innerHTML, /ROLE_FINANCE: 1 group\(s\) and 2 account\(s\) hold it without READ/);
+
+    await ai.confirmSave();
+    assert.match(elements('ai-confirm-warnings').innerHTML, /2 account\(s\) hold it without READ/);
+
+    ai.toggleCrud('WRITE');
+    await ai._settled();
+    await ai._gaps.found;
+    assert.equal(elements('ai-role-gaps').innerHTML, '');
+});
+
 test('the reason of a refused card is shown and the card cannot be saved', async () => {
     const { ai, elements } = load({
         '/interpret': body => answer(body.requirement),

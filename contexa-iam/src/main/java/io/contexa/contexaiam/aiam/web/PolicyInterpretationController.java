@@ -17,6 +17,7 @@ package io.contexa.contexaiam.aiam.web;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.contexa.contexacore.exception.StrategicOperationConflictException;
+import io.contexa.contexacore.infra.ContexaBackgroundExecution;
 import io.contexa.contexacore.std.llm.gate.ModelServerSignals;
 import io.contexa.contexacore.std.operations.AICoreOperations;
 import io.contexa.contexacore.std.pipeline.PipelineFailurePolicy;
@@ -48,11 +49,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -77,14 +76,6 @@ public class PolicyInterpretationController {
     private final StandardStreamingService streamingService;
     private final PolicyInterpretationService interpretationService;
     private final MessageSource messageSource;
-
-    /**
-     * @param reading what the model copied, sent back with the answers; null to have the request read
-     * @param answers the answers given so far, by the key of the question
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record InterpretCommand(String requirement, PolicyTargetChoice target, PolicyReading reading, Map<String, String> answers) {
-    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PreviewCommand(String requirement, PolicyTargetChoice target, EditedDraft draft) {
@@ -117,7 +108,7 @@ public class PolicyInterpretationController {
     }
 
     @PostMapping
-    public Mono<ResponseEntity<Object>> interpret(@RequestBody InterpretCommand command) {
+    public Mono<ResponseEntity<Object>> interpret(@RequestBody PolicyInterpretCommand command) {
         Locale locale = LocaleContextHolder.getLocale();
         ResponseEntity<Object> refused = refusedRequirement(command.requirement(), locale);
         if (refused != null) {
@@ -128,7 +119,7 @@ public class PolicyInterpretationController {
             // Checked first, so that nobody waits for a model to be told that the resource is gone.
             Target target = interpretationService.target(command.target(), locale);
             Mono<PolicyReading> reading = command.reading() != null ? Mono.just(command.reading())
-                    : read(requirement).publishOn(Schedulers.boundedElastic());
+                    : read(requirement).publishOn(ContexaBackgroundExecution.scheduler());
             return reading.<ResponseEntity<Object>>map(words -> ResponseEntity.ok(
                     interpretationService.interpret(requirement, target, words, command.answers(), locale)));
         }).switchIfEmpty(Mono.fromSupplier(() -> {

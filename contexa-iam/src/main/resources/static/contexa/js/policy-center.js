@@ -495,6 +495,36 @@ const PolicyCenter = {
 
 
 
+    /**
+     * One line for each role that some groups or accounts hold without any of the CRUD permissions of a list; none when
+     * they cannot be looked up.
+     */
+    async roleGapLines(roleIds, crudLists, denies) {
+        let answers;
+        try {
+            answers = await Promise.all(crudLists.map(cruds => PolicyCenter.fetchJson(
+                '/contexa/admin/policy-center/api/role-gaps?roleIds=' + roleIds.join(',') + '&crudPermissions=' + encodeURIComponent(cruds))));
+        } catch (e) {
+            console.error('Failed to look for the holders of the roles without the permissions', e);
+            return [];
+        }
+        const lines = [];
+        answers.forEach((gaps, index) => (gaps || []).forEach(gap => {
+            const cruds = crudLists[index].split(',').join(' / ');
+            if (gap.groups > 0 || gap.accounts > 0) {
+                lines.push(PolicyCenter._i18n(denies ? 'roleGapDeny' : 'roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
+                    .replace('{0}', gap.roleName).replace('{1}', gap.groups).replace('{2}', gap.accounts)
+                    .replace('{3}', cruds));
+            }
+            (gap.inherited || []).forEach(upper => {
+                lines.push(PolicyCenter._i18n(denies ? 'roleGapInheritedDeny' : 'roleGapInherited', '{0}: {1} group(s) and {2} account(s) have it from {4} without {3}.')
+                    .replace('{0}', gap.roleName).replace('{1}', upper.groups).replace('{2}', upper.accounts)
+                    .replace('{3}', cruds).split('{4}').join(upper.roleName));
+            });
+        }));
+        return lines;
+    },
+
     CreateFlow: {
         selectedResource: null,
 
@@ -1185,32 +1215,10 @@ const PolicyCenter = {
                 box.classList.add('hidden');
                 return;
             }
-            const roleIds = Array.from(this.selectedRoles.keys()).join(',');
-            let answers;
-            try {
-                answers = await Promise.all(crudLists.map(cruds => PolicyCenter.fetchJson(
-                    '/contexa/admin/policy-center/api/role-gaps?roleIds=' + roleIds + '&crudPermissions=' + encodeURIComponent(cruds))));
-            } catch (e) {
-                console.error('Failed to look for the holders of the roles without the permissions', e);
-                answers = [];
-            }
-            if (seq !== this._gapsSeq) return;
-            const lines = [];
             // Whom the policy does not reach is kept from getting in by an ALLOW policy, and not kept out by a DENY one
             const denies = (document.getElementById('qp-policy-effect') || {}).value === 'DENY';
-            answers.forEach((gaps, index) => (gaps || []).forEach(gap => {
-                const cruds = crudLists[index].split(',').join(' / ');
-                if (gap.groups > 0 || gap.accounts > 0) {
-                    lines.push(PolicyCenter._i18n(denies ? 'roleGapDeny' : 'roleGap', '{0}: {1} group(s) and {2} account(s) hold it without {3}.')
-                        .replace('{0}', gap.roleName).replace('{1}', gap.groups).replace('{2}', gap.accounts)
-                        .replace('{3}', cruds));
-                }
-                (gap.inherited || []).forEach(upper => {
-                    lines.push(PolicyCenter._i18n(denies ? 'roleGapInheritedDeny' : 'roleGapInherited', '{0}: {1} group(s) and {2} account(s) have it from {4} without {3}.')
-                        .replace('{0}', gap.roleName).replace('{1}', upper.groups).replace('{2}', upper.accounts)
-                        .replace('{3}', cruds).split('{4}').join(upper.roleName));
-                });
-            }));
+            const lines = await PolicyCenter.roleGapLines(Array.from(this.selectedRoles.keys()), crudLists, denies);
+            if (seq !== this._gapsSeq) return;
             box.classList.toggle('hidden', lines.length === 0);
             box.innerHTML = lines.map(line => '<div style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.25rem 0;">'
                 + '<i class="fas fa-exclamation-triangle" style="flex-shrink:0;margin-top:0.2rem;"></i><span>'
@@ -1550,6 +1558,8 @@ const PolicyCenter = {
         _refused: '',
         _edited: false,
         _keptCrud: null,
+        /** Who holds the roles of the card without its action types: {key, lines, found}. */
+        _gaps: { key: '', lines: [], found: null },
         /** Ends the request on its way; null when there is none. */
         _request: null,
         _recalculating: null,
@@ -1905,7 +1915,36 @@ const PolicyCenter = {
             const draft = this._draft();
             document.getElementById('ai-draft-section').classList.toggle('hidden', !draft);
             if (draft) this._renderDraft(draft, answer.preview);
+            this._findGaps(draft);
             this._renderState();
+        },
+
+        /**
+         * Looks for the holders of the roles who lack the action type. The decisions take a role with the permissions
+         * tied to it, so an account that was given the role without them passes there and is refused in fact.
+         */
+        _findGaps(draft) {
+            const asked = draft && this._takesCrud(draft) && draft.roles.length && draft.crudPermissions.length;
+            const roleIds = asked ? draft.roles.map(role => role.id) : [];
+            const cruds = asked ? draft.crudPermissions.join(',') : '';
+            const key = roleIds.join(',') + '|' + cruds;
+            if (this._gaps.key === key) return;
+            const gaps = this._gaps = { key: key, lines: [], found: null };
+            this._renderGaps();
+            if (!asked) return;
+            gaps.found = PolicyCenter.roleGapLines(roleIds, [cruds], false).then(lines => {
+                gaps.lines = lines;
+                if (this._gaps === gaps) this._renderGaps();
+            });
+        },
+
+        _renderGaps() {
+            document.getElementById('ai-role-gaps').innerHTML = this._warningsHtml(this._gaps.lines);
+        },
+
+        _warningsHtml(warnings) {
+            return warnings.map(warning =>
+                '<div class="ai-notice warning"><i class="fas fa-exclamation-triangle"></i><span>' + this.escapeHtml(warning) + '</span></div>').join('');
         },
 
         _renderReading(answer) {
@@ -2215,7 +2254,7 @@ const PolicyCenter = {
             panel.classList.toggle('hidden', conflicts.length === 0);
             listEl.innerHTML = conflicts.map(c =>
                 '<div class="ai-conflict-item">' +
-                '<span class="ai-conflict-severity ' + c.severity + '">' + c.severity.toUpperCase() + '</span>' +
+                '<span class="ai-conflict-severity ' + this.escapeHtml(c.severity) + '">' + this.escapeHtml(c.severity.toUpperCase()) + '</span>' +
                 '<span class="ai-conflict-message">' + this.escapeHtml(c.message) + '</span>' +
                 '</div>'
             ).join('');
@@ -2227,6 +2266,7 @@ const PolicyCenter = {
             const saveBtn = document.getElementById('ai-save-btn');
             saveBtn.disabled = true;
             await this._settled();
+            await this._gaps.found;
             if (!this._answer) return;
             this._renderState();
             const draft = this._draft();
@@ -2259,12 +2299,11 @@ const PolicyCenter = {
                     : this.escapeHtml(PolicyCenter._i18n('aiNoExpression', 'No condition: it applies to everyone.')))
                 + this.decisionsHtml(preview);
 
-            const warnings = (preview.notices || []).slice();
+            const warnings = (preview.notices || []).concat(this._gaps.lines);
             if (!document.getElementById('ai-conflict-panel').classList.contains('hidden')) {
                 warnings.push(PolicyCenter._i18n('confirmConflictWarning', 'Conflicts/duplicates detected. Please review before saving.'));
             }
-            document.getElementById('ai-confirm-warnings').innerHTML = warnings.map(warning =>
-                '<div class="ai-notice warning"><i class="fas fa-exclamation-triangle"></i><span>' + this.escapeHtml(warning) + '</span></div>').join('');
+            document.getElementById('ai-confirm-warnings').innerHTML = this._warningsHtml(warnings);
             document.querySelector('#ai-confirm-overlay .modern-btn-primary').disabled = false;
             document.getElementById('ai-confirm-overlay').classList.remove('hidden');
         },
@@ -2305,6 +2344,7 @@ const PolicyCenter = {
             this._refused = '';
             this._edited = false;
             this._keptCrud = null;
+            this._gaps = { key: '', lines: [], found: null };
             this._cachedPolicySummaries = null;
         },
 
