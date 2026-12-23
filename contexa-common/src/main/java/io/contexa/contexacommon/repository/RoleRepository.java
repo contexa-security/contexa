@@ -84,53 +84,36 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     @Query("select r.roleName from Role r where r.id = :id")
     Optional<String> findRoleNameById(@Param("id") Long id);
 
-    /** How many groups were given the role without any of the permissions named. */
-    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :id AND NOT EXISTS ("
-            + "SELECT 1 FROM GroupRolePermission grp WHERE grp.role.id = gr.role.id AND grp.group.id = gr.group.id"
-            + " AND grp.permission.name IN :permissionNames)")
+    /**
+     * How many groups were given the role and get none of the permissions named by any of their roles: a role given
+     * without a choice of permissions gives all of its own.
+     */
+    @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :id" + RoleHolderQueries.GROUP_WITHOUT)
     long countGroupsHoldingWithout(@Param("id") Long id, @Param("permissionNames") Collection<String> permissionNames);
 
-    /** How many accounts were given the role directly without any of the permissions named. */
-    @Query("SELECT COUNT(ur.user.id) FROM UserRole ur WHERE ur.role.id = :id AND NOT EXISTS ("
-            + "SELECT 1 FROM UserRolePermission urp WHERE urp.role.id = ur.role.id AND urp.user.id = ur.user.id"
-            + " AND urp.permission.name IN :permissionNames)")
+    /**
+     * As {@link #countGroupsHoldingWithout}, for the accounts given the role directly: the permissions counted are the
+     * ones of their own roles and of the roles of their groups.
+     */
+    @Query("SELECT COUNT(ur.user.id) FROM UserRole ur WHERE ur.role.id = :id" + RoleHolderQueries.ACCOUNT_WITHOUT)
     long countAccountsHoldingWithout(@Param("id") Long id,
                                      @Param("permissionNames") Collection<String> permissionNames);
 
     /**
-     * How many groups were given the upper role, but not the role itself, and get none of the permissions named by any
-     * of their roles: a role given without a choice of permissions gives all of its own.
+     * As {@link #countGroupsHoldingWithout}, for the groups given the upper role, but not the role itself.
      */
     @Query("SELECT COUNT(gr.group.id) FROM GroupRole gr WHERE gr.role.id = :upperId"
             + " AND NOT EXISTS (SELECT 1 FROM GroupRole own WHERE own.group.id = gr.group.id AND own.role.id = :id)"
-            + " AND NOT EXISTS (SELECT 1 FROM GroupRolePermission grp WHERE grp.group.id = gr.group.id"
-            + " AND grp.role.enabled = true AND grp.permission.name IN :permissionNames)"
-            + " AND NOT EXISTS (SELECT 1 FROM GroupRole held JOIN held.role.rolePermissions rp"
-            + " WHERE held.group.id = gr.group.id AND held.role.enabled = true AND rp.permission.name IN :permissionNames"
-            + " AND NOT EXISTS (SELECT 1 FROM GroupRolePermission chosen WHERE chosen.group.id = held.group.id"
-            + " AND chosen.role.id = held.role.id))")
+            + RoleHolderQueries.GROUP_WITHOUT)
     long countGroupsInheritingWithout(@Param("upperId") Long upperId, @Param("id") Long id,
                                       @Param("permissionNames") Collection<String> permissionNames);
 
     /**
-     * As {@link #countGroupsInheritingWithout}, for the accounts given the upper role directly: the permissions counted
-     * are the ones of their own roles and of the roles of their groups.
+     * As {@link #countAccountsHoldingWithout}, for the accounts given the upper role directly, but not the role itself.
      */
     @Query("SELECT COUNT(ur.user.id) FROM UserRole ur WHERE ur.role.id = :upperId"
             + " AND NOT EXISTS (SELECT 1 FROM UserRole own WHERE own.user.id = ur.user.id AND own.role.id = :id)"
-            + " AND NOT EXISTS (SELECT 1 FROM UserRolePermission urp WHERE urp.user.id = ur.user.id"
-            + " AND urp.role.enabled = true AND urp.permission.name IN :permissionNames)"
-            + " AND NOT EXISTS (SELECT 1 FROM UserRole held JOIN held.role.rolePermissions rp"
-            + " WHERE held.user.id = ur.user.id AND held.role.enabled = true AND rp.permission.name IN :permissionNames"
-            + " AND NOT EXISTS (SELECT 1 FROM UserRolePermission chosen WHERE chosen.user.id = held.user.id"
-            + " AND chosen.role.id = held.role.id))"
-            + " AND NOT EXISTS (SELECT 1 FROM UserGroup ug, GroupRolePermission grp WHERE ug.user.id = ur.user.id"
-            + " AND grp.group.id = ug.group.id AND grp.role.enabled = true AND grp.permission.name IN :permissionNames)"
-            + " AND NOT EXISTS (SELECT 1 FROM UserGroup ug, GroupRole held JOIN held.role.rolePermissions rp"
-            + " WHERE ug.user.id = ur.user.id AND held.group.id = ug.group.id AND held.role.enabled = true"
-            + " AND rp.permission.name IN :permissionNames"
-            + " AND NOT EXISTS (SELECT 1 FROM GroupRolePermission chosen WHERE chosen.group.id = held.group.id"
-            + " AND chosen.role.id = held.role.id))")
+            + RoleHolderQueries.ACCOUNT_WITHOUT)
     long countAccountsInheritingWithout(@Param("upperId") Long upperId, @Param("id") Long id,
                                         @Param("permissionNames") Collection<String> permissionNames);
 

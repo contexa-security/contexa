@@ -46,8 +46,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The queries behind the console's words on who holds a role: the groups and accounts that have it from a role above it
- * and get none of the permissions asked for, by the permissions a sign-in would give them; the permissions a condition
+ * The queries behind the console's words on who holds a role: the groups and accounts that have it, given or from a role
+ * above it, and get none of the permissions asked for, by the permissions a sign-in would give them; the permissions a condition
  * names by their authority; and the list of roles with the expression roles in it.
  */
 @DataJpaTest(properties = {
@@ -126,6 +126,35 @@ class RoleHoldersTest {
 
         assertThat(roles.countAccountsInheritingWithout(manager.getId(), staff.getId(), WRITE)).isEqualTo(1);
         assertThat(roles.countAccountsInheritingWithout(manager.getId(), staff.getId(), Set.of("READ"))).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("a group or an account given the role counts when no role of it gives the permission")
+    void holdersWithout() {
+        Role writers = role("ROLE_WRITERS", true, write);
+        Role off = role("ROLE_OFF", false, write);
+        Group readsAlone = group("chosen without the permission", manager);
+        give(readsAlone, manager, read);
+        give(group("chosen with the permission", manager), manager, write);
+        group("given without a choice, so with all of the role's", manager);
+        give(group("given the permission by another role", manager, writers), manager, read);
+        group("a role without the permission, given without a choice", staff);
+        Users reader = account("reader", manager);
+        give(reader, manager, read);
+        account("given without a choice", manager);
+        give(account("given another role that has it", manager, writers), manager, read);
+        Users member = account("member of a group that has it", manager);
+        give(member, manager, read);
+        keep(UserGroup.builder().user(member).group(group("writers", writers)).build());
+        account("given a role switched off", off);
+        clear();
+
+        assertThat(roles.countGroupsHoldingWithout(manager.getId(), WRITE)).isEqualTo(1);
+        assertThat(roles.countGroupsHoldingWithout(manager.getId(), Set.of("READ", "WRITE"))).isZero();
+        assertThat(roles.countGroupsHoldingWithout(staff.getId(), WRITE)).isEqualTo(1);
+        assertThat(roles.countAccountsHoldingWithout(manager.getId(), WRITE)).isEqualTo(1);
+        assertThat(roles.countAccountsHoldingWithout(manager.getId(), Set.of("READ"))).isZero();
+        assertThat(roles.countAccountsHoldingWithout(off.getId(), WRITE)).isEqualTo(1);
     }
 
     @Test

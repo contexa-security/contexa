@@ -226,7 +226,8 @@ public final class PolicyCenterDtos {
             List<PolicyBatchItemResponse> results,
             Integer created,
             Integer total,
-            String message
+            String message,
+            String warning
     ) {
     }
 

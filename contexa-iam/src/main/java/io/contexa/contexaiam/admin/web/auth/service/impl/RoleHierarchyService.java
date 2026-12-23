@@ -60,6 +60,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
     private final LastAdministratorGuard lastAdministratorGuard;
     /** A change of a role hierarchy is audited; without the facade nothing is recorded. */
     private AdminChangeAudit audit = AdminChangeAudit.NONE;
+    private volatile Runnable hierarchyChanged = () -> { };
 
     /** The actions of the role hierarchy changes. */
     static final String CREATED = "ROLE_HIERARCHY_CREATED";
@@ -78,6 +79,14 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
     /** Records the changes of the role hierarchies. */
     public void setCentralAuditFacade(CentralAuditFacade centralAuditFacade) {
         this.audit = AdminChangeAudit.of(centralAuditFacade);
+    }
+
+    /**
+     * Sets what runs once a change of the hierarchy in force made here is committed, as the announcement to the other
+     * nodes: each node keeps the hierarchy it runs on in memory.
+     */
+    public void onHierarchyChanged(Runnable hook) {
+        this.hierarchyChanged = hook != null ? hook : () -> { };
     }
 
     private void auditHierarchyChange(String action, RoleHierarchyEntity hierarchy) {
@@ -162,7 +171,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
         RoleHierarchyEntity savedEntity = roleHierarchyRepository.save(roleHierarchyEntity);
 
         if (savedEntity.getIsActive()) {
-            reloadRoleHierarchyBean();
+            hierarchyChangedHere();
         }
         auditHierarchyChange(CREATED, savedEntity);
         return savedEntity;
@@ -212,7 +221,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
 
         // Read by the hierarchy the change leaves, before the console runs on it.
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators, merged);
-        reloadRoleHierarchyBean();
+        hierarchyChangedHere();
         auditHierarchyChange(UPDATED, updatedEntity);
 
         return updatedEntity;
@@ -229,7 +238,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
                         msg("msg.role.hierarchy.not.found.id", String.valueOf(id))));
         roleHierarchyRepository.delete(target);
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators, getMergedActiveHierarchyString());
-        reloadRoleHierarchyBean();
+        hierarchyChangedHere();
         auditHierarchyChange(DELETED, target);
     }
 
@@ -260,7 +269,7 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
         target.setIsActive(newState);
         roleHierarchyRepository.save(target);
         lastAdministratorGuard.refuseLosingEveryAdministrator(administrators, getMergedActiveHierarchyString());
-        reloadRoleHierarchyBean();
+        hierarchyChangedHere();
         auditHierarchyChange(newState ? ACTIVATED : DEACTIVATED, target);
         return newState;
     }
@@ -310,11 +319,40 @@ public class RoleHierarchyService extends AccountAuthoritiesService {
                 validateMergedHierarchy(merged);
             }
             runOnAfterCommit(hierarchyToRunOn(merged));
+            announceAfterCommit();
         }
     }
 
     private static String nameOf(RoleHierarchyEntity hierarchy) {
         return StringUtils.hasText(hierarchy.getDescription()) ? hierarchy.getDescription() : "ID:" + hierarchy.getId();
+    }
+
+    /** Runs the console on the hierarchies as they are now, and announces the change to the other nodes. */
+    private void hierarchyChangedHere() {
+        reloadRoleHierarchyBean();
+        announceAfterCommit();
+    }
+
+    /** The other nodes read the hierarchies from the database, where the change is once it is committed. */
+    private void announceAfterCommit() {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            announce();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                announce();
+            }
+        });
+    }
+
+    private void announce() {
+        try {
+            hierarchyChanged.run();
+        } catch (RuntimeException e) {
+            log.error("The change of the role hierarchy could not be announced to the other nodes", e);
+        }
     }
 
     /** Before the listeners of the change, which answer for the accounts by the hierarchy in force. */

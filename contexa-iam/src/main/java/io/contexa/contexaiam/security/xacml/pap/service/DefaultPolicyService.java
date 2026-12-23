@@ -200,6 +200,7 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
     @Override
     public void updatePolicy(PolicyDto policyDto) {
         Policy existingPolicy = findById(policyDto.getId());
+        requireEffectAndTarget(policyDto);
         checkFormValues(policyDto);
         validateConditionExpressions(policyDto);
         refuseEditOfAnOlderState(existingPolicy, policyDto.getUpdatedAt());
@@ -679,14 +680,19 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
         if (dto.getName() == null || dto.getName().isBlank()) {
             throw new IllegalArgumentException(i18n("msg.policy.validation.name.required"));
         }
+        requireEffectAndTarget(dto);
+        checkFormValues(dto);
+        validateConditionExpressions(dto);
+    }
+
+    /** A policy without a target is never evaluated: what it guarded would fall to the default decision. */
+    private void requireEffectAndTarget(PolicyDto dto) {
         if (dto.getEffect() == null) {
             throw new IllegalArgumentException(i18n("msg.policy.validation.effect.required"));
         }
         if (dto.getTargets() == null || dto.getTargets().isEmpty()) {
             throw new IllegalArgumentException(i18n("msg.policy.validation.target.required"));
         }
-        checkFormValues(dto);
-        validateConditionExpressions(dto);
     }
 
     /**
@@ -803,7 +809,9 @@ public class DefaultPolicyService implements PolicyService, ApplicationEventPubl
 
     /** An edit that would widen what a seed policy lets through, or close the sign-in page, is refused. */
     private void refuseSeedChange(Long policyId, PolicyDto dto) {
-        SeedPolicyGuard.refuseChange(policyId, dto).ifPresent(key -> {
+        Optional<String> refusal = SeedPolicyGuard.refuseChange(policyId, dto)
+                .or(() -> SeedPolicyGuard.refusePriority(policyId, dto.getPriority(), policyRepository::findById));
+        refusal.ifPresent(key -> {
             log.warn("Edit of seed policy refused. policyId={}", policyId);
             throw new IllegalStateException(i18n(key, policyId));
         });

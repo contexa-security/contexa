@@ -513,13 +513,17 @@
         const keyword = searchInput.value;
         const wrapper = searchInput.closest('.searchable-select-wrapper');
         const select = wrapper.querySelector('select');
-        const currentValue = select.value;
+        const chosen = select.value ? select.selectedOptions[0] : null;
 
         const isParent = select.classList.contains('parent-role');
         const firstOptionText = isParent ? _i18n.selectParent : _i18n.selectChild;
         select.innerHTML = '<option value="">' + firstOptionText + '</option>' + generateOptionsHtml(keyword);
 
-        if (currentValue) select.value = currentValue;
+        if (chosen) {
+            // A chosen role the search does not find stays chosen: left empty, its relation would be gone from the save.
+            if (![...select.options].some(option => option.value === chosen.value)) select.options[0].after(chosen);
+            select.value = chosen.value;
+        }
     }
 
     function addRow() {

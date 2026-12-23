@@ -850,7 +850,8 @@ const PolicyCenter = {
                 var result = await resp.json();
                 if (!resp.ok) throw new Error(result.message || PolicyCenter._i18n('policyCreateFailed', 'Batch creation failed'));
 
-                PolicyCenter.BatchResult.show(result.results || [], result.created || 0, result.total || items.length);
+                PolicyCenter.BatchResult.show(result.results || [], result.created || 0, result.total || items.length,
+                    result.warning);
             } catch (e) {
                 PolicyCenter.MultiSelect.selectedResources.clear();
                 showToast(PolicyCenter._i18n('policyCreateFailed', 'Batch creation failed: ') + e.message, 'error');
@@ -3765,11 +3766,16 @@ PolicyCenter.ResourceViewModal = {
 
 
 PolicyCenter.BatchResult = {
-    show: function(results, created, total) {
+    show: function(results, created, total, warning) {
         var modal = document.getElementById('batch-result-modal');
         document.getElementById('br-title').textContent = created + '/' + total + ' ' + PolicyCenter._i18n('policyCreated', 'policies created');
 
-        var html = '';
+        var html = warning
+            ? '<div style="display:flex;align-items:center;gap:0.75rem;padding:0.625rem;border-radius:0.5rem;margin-bottom:0.75rem;' +
+                'background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);color:#fbbf24;">' +
+                '<i class="fas fa-exclamation-triangle" style="font-size:1rem;"></i>' +
+                '<div style="flex:1;font-size:0.8125rem;">' + PolicyCenter.escapeHtml(warning) + '</div></div>'
+            : '';
         results.forEach(function(r) {
             var icon, color;
             if (r.status === 'CREATED') { icon = 'fa-check-circle'; color = '#4ade80'; }

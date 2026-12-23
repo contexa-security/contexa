@@ -23,6 +23,7 @@ import io.contexa.contexaiam.common.ConsoleFault;
 import io.contexa.contexaiam.domain.dto.PermissionDto;
 import io.contexa.contexaiam.domain.dto.RoleDto;
 import io.contexa.contexacommon.entity.Role;
+import io.contexa.contexacommon.security.authority.RoleAuthority;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.MessageSource;
@@ -226,7 +227,9 @@ public class RoleController {
 		try {
 			List<String> warnings = new ArrayList<>();
 			String name = roleService.nameOf(id).orElse(previousName);
-			if (previousName != null && !previousName.equals(name)) {
+			// A new name of the same authority (sales, now ROLE_SALES) changes nothing for the conditions.
+			if (previousName != null
+					&& !RoleAuthority.authorityOf(previousName).equals(RoleAuthority.authorityOf(name))) {
 				List<String> naming = roleService.writtenPoliciesNaming(previousName);
 				if (!naming.isEmpty()) {
 					warnings.add(msg("msg.policy.names.old", previousName, String.join(", ", naming)));

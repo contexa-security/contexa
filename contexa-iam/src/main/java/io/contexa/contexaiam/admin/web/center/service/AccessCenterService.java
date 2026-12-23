@@ -70,6 +70,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -573,14 +574,34 @@ public class AccessCenterService implements ApplicationEventPublisherAware {
                 .toList();
     }
 
+    /**
+     * The permissions the user has with the role, by the rule of a sign-in ({@link AuthorityResolver}): the ones chosen
+     * when the role was given, or all of the role's when it was given without a choice, as the group screen gives it.
+     */
     public List<String> getUserRoleCruds(Long userId, Long roleId) {
-        return userRolePermissionRepository.findByUserIdAndRoleId(userId, roleId)
+        List<String> chosen = userRolePermissionRepository.findByUserIdAndRoleId(userId, roleId)
                 .stream().map(urp -> urp.getPermission().getName()).toList();
+        return !chosen.isEmpty() ? chosen
+                : permissionNamesOf(roleId, userRoleRepository.findByUserIdWithRole(userId).stream()
+                        .map(UserRole::getRole));
     }
 
+    /** As {@link #getUserRoleCruds}, for the role a group was given. */
     public List<String> getGroupRoleCruds(Long groupId, Long roleId) {
-        return groupRolePermissionRepository.findByGroupIdAndRoleId(groupId, roleId)
+        List<String> chosen = groupRolePermissionRepository.findByGroupIdAndRoleId(groupId, roleId)
                 .stream().map(grp -> grp.getPermission().getName()).toList();
+        return !chosen.isEmpty() ? chosen
+                : permissionNamesOf(roleId, groupRepository.findByIdWithRoles(groupId).stream()
+                        .flatMap(group -> group.getGroupRoles().stream())
+                        .map(GroupRole::getRole));
+    }
+
+    /** The names of the permissions of the role, none when it is not among the roles given. */
+    private static List<String> permissionNamesOf(Long roleId, Stream<Role> given) {
+        return given.filter(role -> Objects.equals(role.getId(), roleId))
+                .flatMap(role -> role.getRolePermissions().stream())
+                .map(rolePermission -> rolePermission.getPermission().getName())
+                .toList();
     }
 
     private String extractCurrentUsername() {

@@ -36,15 +36,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Keeps the two seed policies that guard the console. Policy 1 opens the sign-in page
  * {@code /contexa/admin/login}; policy 2 keeps the rest of {@code /contexa/admin/**} to administrators. Neither is deleted
  * or disabled: without policy 1 nobody can sign in, and without policy 2 the admin area falls to the decision for a URL
  * no policy covers, which lets anyone in. An edit of either is refused when it would widen what the policy lets through,
- * and one of policy 1 also when it would close the sign-in page: policy 1 stays an ALLOW policy on the sign-in page only,
- * open to everyone ({@code permitAll}, or no condition), and policy 2 stays an ALLOW policy on {@code /contexa/admin/**}
- * whose every condition requires {@code hasRole('ADMIN')}, alone or joined with {@code and}.
+ * or would close the sign-in page: policy 1 stays an ALLOW policy on the sign-in page only, for every method, open to
+ * everyone ({@code permitAll}, or no condition), and policy 2 stays an ALLOW policy on {@code /contexa/admin/**} whose
+ * every condition requires {@code hasRole('ADMIN')}, alone or joined with {@code and}. Policy 2 covers the sign-in page
+ * as well, so policy 1 keeps the lower priority number of the two and is evaluated first.
  */
 public final class SeedPolicyGuard {
 
@@ -57,6 +59,7 @@ public final class SeedPolicyGuard {
     static final String REMOVAL_REFUSED = "msg.policy.seed.removal.refused";
     static final String LOGIN_CHANGE_REFUSED = "msg.policy.seed.login.change.refused";
     static final String ADMIN_CHANGE_REFUSED = "msg.policy.seed.admin.change.refused";
+    static final String PRIORITY_REFUSED = "msg.policy.seed.priority.refused";
 
     private static final SpelExpressionParser PARSER = PolicyExpressionParsers.create();
     private static final Set<String> ANY_METHOD = Set.of("ANY", "ALL");
@@ -110,11 +113,28 @@ public final class SeedPolicyGuard {
         return refuseChange(policy.getId(), policy.getEffect(), targets, conditions);
     }
 
+    /**
+     * The message key of the refusal of a priority with which policy 1 would no longer be evaluated before policy 2, or
+     * empty when it is allowed.
+     *
+     * @param stored finds a stored policy by its id
+     */
+    public static Optional<String> refusePriority(Long policyId, int priority, Function<Long, Optional<Policy>> stored) {
+        if (!isSeedPolicy(policyId)) {
+            return Optional.empty();
+        }
+        boolean signInPage = policyId == LOGIN_POLICY_ID;
+        return stored.apply(signInPage ? ADMIN_AREA_POLICY_ID : LOGIN_POLICY_ID)
+                .map(Policy::getPriority)
+                .filter(other -> signInPage ? priority >= other : other >= priority)
+                .map(other -> PRIORITY_REFUSED);
+    }
+
     private static Optional<String> refuseChange(Long policyId, Policy.Effect effect, List<Target> targets,
                                                  Collection<String> conditions) {
         if (policyId == LOGIN_POLICY_ID) {
-            boolean onlyTheSignInPage = !targets.isEmpty()
-                    && targets.stream().allMatch(target -> target.isUrl(LOGIN_PATH));
+            boolean onlyTheSignInPage = targets.stream().allMatch(target -> target.isUrl(LOGIN_PATH))
+                    && targets.stream().anyMatch(Target::anyMethod);
             List<String> written = conditions.stream()
                     .filter(condition -> condition != null && !condition.isBlank())
                     .toList();
